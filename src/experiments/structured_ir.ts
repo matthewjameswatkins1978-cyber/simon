@@ -4,7 +4,7 @@
  */
 
 import { checkAst } from "../core/checker.js";
-import { DataBoundaryError, isPlainObject, readOwnDataProperty, utf8ByteLength } from "../core/data.js";
+import { DataBoundaryError, hasLoneSurrogate, isPlainObject, readOwnDataProperty, utf8ByteLength } from "../core/data.js";
 import { format } from "../core/format.js";
 import { sha256Hex } from "../core/hash.js";
 import {
@@ -265,6 +265,7 @@ export function irToAst(
       if (op === "txt" && arr.length === 2) {
         const s = readProp(arr, "1", "txt");
         if (typeof s !== "string") fail("INVALID_TEXT", "['txt', s] expects string");
+        if (hasLoneSurrogate(s)) fail("INVALID_UNICODE", "['txt', s] contains unpaired UTF-16 surrogate");
         if (s.length > limits.maxStringLength) fail("STRING_TOO_LONG", "Text literal exceeds maxStringLength");
         return { id: alloc(), kind: "TextLit", value: s, span: ZERO_SPAN };
       }

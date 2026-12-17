@@ -21,6 +21,20 @@ export function utf8ByteLength(s: string): number {
   return ENCODER.encode(s).byteLength;
 }
 
+export function hasLoneSurrogate(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = i + 1 < s.length ? s.charCodeAt(i + 1) : 0;
+      if (next < 0xdc00 || next > 0xdfff) return true;
+      i++;
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export class DataBoundaryError extends Error {
   constructor(readonly code: string, message: string) {
     super(message);
@@ -152,6 +166,9 @@ export function snapshotPlainValue(
       if (typeof raw !== "string") {
         throw new DataBoundaryError("INVALID_INPUT", `${path} expected text`);
       }
+      if (hasLoneSurrogate(raw)) {
+        throw new DataBoundaryError("INVALID_UNICODE", `${path}: unpaired UTF-16 surrogate forbidden`);
+      }
       if (opts.maxStringLength !== undefined && raw.length > opts.maxStringLength) {
         throw new DataBoundaryError("STRING_TOO_LONG", `${path} exceeds maxStringLength (${opts.maxStringLength})`);
       }
@@ -256,6 +273,7 @@ export function snapshotUntypedPlainData(
       return v;
     }
     if (typeof v === "string") {
+      if (hasLoneSurrogate(v)) throw new DataBoundaryError("INVALID_UNICODE", `${path}: unpaired UTF-16 surrogate forbidden`);
       addBytes(budget, jsonStringBytes(v), path);
       return v;
     }
@@ -317,6 +335,9 @@ export function exportBoundedJsonWithBudget(
     return v;
   }
   if (typeof v === "string") {
+    if (hasLoneSurrogate(v)) {
+      throw new DataBoundaryError("INVALID_UNICODE", "Output contains unpaired UTF-16 surrogate");
+    }
     addBytes(budget, jsonStringBytes(v), "output");
     return v;
   }

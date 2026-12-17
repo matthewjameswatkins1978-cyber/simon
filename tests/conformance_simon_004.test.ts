@@ -86,9 +86,34 @@ test("Unicode string escapes \\uXXXX and \\u{...} + invalid surrogate rejection"
   assert.equal(p.ok, true);
   if (p.ok) assert.equal(p.state, "é 🎵");
 
-  const badSurrogate = check(`fn f() -> text { "\\u{D800}" }`, ctx);
-  assert.equal(badSurrogate.status, "invalid");
-  assert.equal(badSurrogate.diagnostics[0]?.code, "INVALID_ESCAPE");
+  // Valid paired short surrogate escape equals literal astral character and roundtrips via format()
+  const paired = check(`on u() -> { state: text, actions: list<action> } { { state: "\\uD83C\\uDFB5", actions: [] } }`, ctx);
+  assert.equal(paired.status, "valid");
+  const pairedPlan = plan(paired, "u", null, null);
+  assert.equal(pairedPlan.ok, true);
+  if (pairedPlan.ok) assert.equal(pairedPlan.state, "🎵");
+
+  // Rejected lone surrogates (brace, short high, short low, reversed pair, literal source, and data boundary)
+  for (const badSrc of [
+    `fn f() -> text { "\\u{D800}" }`,
+    `fn f() -> text { "\\uD800" }`,
+    `fn f() -> text { "\\uDC00" }`,
+    `fn f() -> text { "\\uDC00\\uD800" }`,
+    `fn f() -> text { "\uD800" }`,
+  ]) {
+    const bad = check(badSrc, ctx);
+    assert.equal(bad.status, "invalid");
+    assert.equal(bad.diagnostics[0]?.code, "INVALID_ESCAPE");
+  }
+
+  const echoChecked = check(`on echo(st: text, e: { s: text }) -> { state: text, actions: list<action> } { { state: e.s, actions: [] } }`, ctx);
+  assert.equal(echoChecked.status, "valid");
+  const badInput = plan(echoChecked, "echo", { s: "\uD800" }, "ok");
+  assert.equal(badInput.ok, false);
+  if (!badInput.ok) assert.equal(badInput.error.code, "INVALID_UNICODE");
+  const badState = plan(echoChecked, "echo", { s: "ok" }, "\uDC00");
+  assert.equal(badState.ok, false);
+  if (!badState.ok) assert.equal(badState.error.code, "INVALID_UNICODE");
 });
 
 test("10 new sequence built-ins: positive and negative conformance", () => {

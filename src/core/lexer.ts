@@ -1,3 +1,4 @@
+import { hasLoneSurrogate } from "./data.js";
 import { DEFAULT_LIMITS, Diagnostic, Limits, Span } from "./types.js";
 
 export type TokenKind =
@@ -172,6 +173,7 @@ export function lex(
       col++;
       let text = "";
       let closed = false;
+      let hadEscapeError = false;
       while (i < source.length) {
         const c = source[i]!;
         if (c === '"') {
@@ -196,10 +198,12 @@ export function lex(
               const closeBrace = source.indexOf("}", i + 2);
               const hex = closeBrace !== -1 ? source.slice(i + 2, closeBrace) : "";
               if (closeBrace === -1 || !/^[0-9a-fA-F]{1,6}$/.test(hex)) {
+                hadEscapeError = true;
                 pushError("INVALID_ESCAPE", "Invalid \\u{...} Unicode escape", i - 1, i + 2, line, col - 1);
               } else {
                 const cp = parseInt(hex, 16);
                 if (cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) {
+                  hadEscapeError = true;
                   pushError("INVALID_ESCAPE", `Invalid Unicode scalar value U+${hex}`, i - 1, closeBrace + 1, line, col - 1);
                 } else {
                   text += String.fromCodePoint(cp);
@@ -211,6 +215,7 @@ export function lex(
             } else {
               const hex = source.slice(i + 1, i + 5);
               if (!/^[0-9a-fA-F]{4}$/.test(hex)) {
+                hadEscapeError = true;
                 pushError("INVALID_ESCAPE", "Invalid \\uXXXX Unicode escape", i - 1, i + 1, line, col - 1);
               } else {
                 text += String.fromCharCode(parseInt(hex, 16));
@@ -219,6 +224,7 @@ export function lex(
               }
             }
           } else {
+            hadEscapeError = true;
             pushError("INVALID_ESCAPE", `Unsupported escape sequence \\${esc}`, i - 1, i + 1, line, col - 1);
           }
           i++;
@@ -231,6 +237,8 @@ export function lex(
       }
       if (!closed) {
         pushError("UNTERMINATED_STRING", "Unterminated string literal", start, i, sLine, sCol);
+      } else if (!hadEscapeError && hasLoneSurrogate(text)) {
+        pushError("INVALID_ESCAPE", "Unpaired UTF-16 surrogate in string literal", start, i, sLine, sCol);
       } else if (text.length > limits.maxStringLength) {
         pushError("STRING_TOO_LONG", `String length ${text.length} exceeds maxStringLength (${limits.maxStringLength})`, start, i, sLine, sCol);
       } else {
