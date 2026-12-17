@@ -1,3 +1,5 @@
+import { isCheckedProgramAuthentic } from "./checker.js";
+import { utf8ByteLength } from "./data.js";
 import { CheckedProgram, HoleInfo, NodeMeta, RequiredCapability, typeToString } from "./types.js";
 
 export type InspectQuery =
@@ -64,6 +66,13 @@ export function patchNode(
   nodeId: number,
   replacementSource: string
 ): PatchResult {
+  if (!isCheckedProgramAuthentic(checked)) {
+    return {
+      ok: false,
+      code: "UNVERIFIED_PROGRAM",
+      message: "CheckedProgram was not produced by Simon's checker",
+    };
+  }
   if (checked.revision !== revision) {
     return {
       ok: false,
@@ -79,7 +88,21 @@ export function patchNode(
       message: `No node with id ${nodeId} in revision ${revision}`,
     };
   }
+  if (meta.span.start < 0 || meta.span.end < meta.span.start || meta.span.end > checked.source.length) {
+    return {
+      ok: false,
+      code: "INVALID_SPAN",
+      message: `Invalid span [${meta.span.start}, ${meta.span.end}]`,
+    };
+  }
   const patched =
     checked.source.slice(0, meta.span.start) + replacementSource + checked.source.slice(meta.span.end);
+  if (utf8ByteLength(patched) > checked.limits.maxSourceBytes) {
+    return {
+      ok: false,
+      code: "SOURCE_TOO_LARGE",
+      message: `Patched source exceeds maxSourceBytes (${checked.limits.maxSourceBytes})`,
+    };
+  }
   return { ok: true, source: patched };
 }

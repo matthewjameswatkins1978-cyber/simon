@@ -1,3 +1,14 @@
+import { isCheckedProgramAuthentic } from "./checker.js";
+import {
+  addBytes,
+  ByteBudget,
+  DataBoundaryError,
+  exportBoundedJsonWithBudget,
+  snapshotPlainValue,
+  snapshotUntypedPlainData,
+  utf8ByteLength,
+  validateScalarConstraint,
+} from "./data.js";
 import {
   ActionValue,
   BlockExpr,
@@ -5,17 +16,14 @@ import {
   CheckedFnSig,
   CheckedProgram,
   Expr,
-  FORBIDDEN_KEYS,
   isActionValue,
   isUnitValue,
   Limits,
   PlannedAction,
   PlanResult,
   ResourceMetrics,
-  SimonType,
   SimonValue,
   Span,
-  typeToString,
   UNIT_VALUE,
 } from "./types.js";
 
@@ -38,7 +46,6 @@ class Tracker {
   callDepth = 0;
   maxCallDepthReached = 0;
   actionCount = 0;
-  readonly encoder = new TextEncoder();
 
   constructor(readonly limits: Limits) {}
 
@@ -80,92 +87,10 @@ class Tracker {
   }
 }
 
-function toPlainJson(v: SimonValue): unknown {
-  if (typeof v === "number" || typeof v === "boolean" || typeof v === "string") return v;
-  if (isUnitValue(v)) return null;
-  if (isActionValue(v)) {
-    throw new EvalError("ACTION_NOT_ALLOWED_IN_STATE", "Action values cannot be serialized into state");
-  }
-  if (Array.isArray(v)) return v.map((item) => toPlainJson(item));
-  const out: Record<string, unknown> = {};
-  for (const k of Object.keys(v)) {
-    out[k] = toPlainJson((v as Record<string, SimonValue>)[k]!);
-  }
-  return out;
-}
-
-function importExternalValue(raw: unknown, expected: SimonType, tracker: Tracker, label: string, depth = 0): SimonValue {
+function valuesEqual(a: SimonValue, b: SimonValue, tracker: Tracker, depth = 0): boolean {
   if (depth > tracker.limits.maxNesting) {
-    throw new EvalError("INPUT_TOO_DEEP", `${label} exceeds maxNesting (${tracker.limits.maxNesting})`);
+    throw new EvalError("INPUT_TOO_DEEP", `Equality comparison exceeds maxNesting (${tracker.limits.maxNesting})`);
   }
-  tracker.burnFuel();
-  switch (expected.kind) {
-    case "num": {
-      if (typeof raw !== "number" || !Number.isFinite(raw)) {
-        throw new EvalError("INVALID_INPUT", `${label} expected finite num`);
-      }
-      return raw === 0 ? 0 : raw;
-    }
-    case "bool": {
-      if (typeof raw !== "boolean") throw new EvalError("INVALID_INPUT", `${label} expected bool`);
-      return raw;
-    }
-    case "text": {
-      if (typeof raw !== "string") throw new EvalError("INVALID_INPUT", `${label} expected text`);
-      if (raw.length > tracker.limits.maxStringLength) {
-        throw new EvalError("STRING_TOO_LONG", `${label} exceeds maxStringLength (${tracker.limits.maxStringLength})`);
-      }
-      return raw;
-    }
-    case "unit": {
-      if (raw !== null && raw !== undefined && !isUnitValue(raw)) {
-        throw new EvalError("INVALID_INPUT", `${label} expected unit (null)`);
-      }
-      return UNIT_VALUE;
-    }
-    case "list": {
-      if (!Array.isArray(raw)) throw new EvalError("INVALID_INPUT", `${label} expected list`);
-      if (raw.length > tracker.limits.maxListLength) {
-        throw new EvalError("LIST_TOO_LONG", `${label} exceeds maxListLength (${tracker.limits.maxListLength})`);
-      }
-      tracker.alloc();
-      const arr = raw.map((item, idx) => importExternalValue(item, expected.item, tracker, `${label}[${idx}]`, depth + 1));
-      return Object.freeze(arr);
-    }
-    case "record": {
-      if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-        throw new EvalError("INVALID_INPUT", `${label} expected record`);
-      }
-      const proto = Object.getPrototypeOf(raw);
-      if (proto !== Object.prototype && proto !== null) {
-        throw new EvalError("INVALID_INPUT", `${label} must be a plain record object`);
-      }
-      const keys = Object.keys(raw);
-      if (keys.length > tracker.limits.maxRecordFields) {
-        throw new EvalError("RECORD_TOO_LARGE", `${label} exceeds maxRecordFields`);
-      }
-      for (const k of keys) {
-        if (FORBIDDEN_KEYS.has(k)) throw new EvalError("FORBIDDEN_KEY", `Forbidden key '${k}' in ${label}`);
-      }
-      const rec: Record<string, SimonValue> = Object.create(null);
-      for (const [field, ftype] of Object.entries(expected.fields)) {
-        if (!Object.prototype.hasOwnProperty.call(raw, field)) {
-          throw new EvalError("INVALID_INPUT", `${label} missing required field '${field}'`);
-        }
-        rec[field] = importExternalValue((raw as Record<string, unknown>)[field], ftype, tracker, `${label}.${field}`, depth + 1);
-      }
-      if (keys.length !== Object.keys(expected.fields).length) {
-        throw new EvalError("INVALID_INPUT", `${label} contains unexpected extra fields`);
-      }
-      tracker.alloc();
-      return Object.freeze(rec);
-    }
-    default:
-      throw new EvalError("INVALID_INPUT", `${label} has unsupported input type '${typeToString(expected)}'`);
-  }
-}
-
-function valuesEqual(a: SimonValue, b: SimonValue, tracker: Tracker): boolean {
   tracker.burnFuel();
   if (a === b) return true;
   if (typeof a !== typeof b) return false;
@@ -173,50 +98,57 @@ function valuesEqual(a: SimonValue, b: SimonValue, tracker: Tracker): boolean {
   if (Array.isArray(a) && Array.isArray(b)) {
     if (a.length !== b.length) return false;
     for (let i = 0; i < a.length; i++) {
-      if (!valuesEqual(a[i]!, b[i]!, tracker)) return false;
+      if (!valuesEqual(a[i]!, b[i]!, tracker, depth + 1)) return false;
     }
     return true;
   }
   if (typeof a === "object" && a !== null && typeof b === "object" && b !== null) {
     if (isActionValue(a) || isActionValue(b)) {
       if (!isActionValue(a) || !isActionValue(b)) return false;
-      return a.capability === b.capability && a.version === b.version && valuesEqual(a.args, b.args, tracker);
+      return a.capability === b.capability && a.version === b.version && valuesEqual(a.args, b.args, tracker, depth + 1);
     }
     const ak = Object.keys(a);
     const bk = Object.keys(b);
     if (ak.length !== bk.length) return false;
     for (const k of ak) {
       if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
-      if (!valuesEqual((a as Record<string, SimonValue>)[k]!, (b as Record<string, SimonValue>)[k]!, tracker)) return false;
+      if (!valuesEqual((a as Record<string, SimonValue>)[k]!, (b as Record<string, SimonValue>)[k]!, tracker, depth + 1)) return false;
     }
     return true;
   }
   return false;
 }
 
-function validateCapabilityArg(contract: CapabilityContract, idx: number, val: SimonValue, span: Span): void {
-  const p = contract.parameters[idx]!;
-  if (isActionValue(val)) {
-    throw new EvalError("NESTED_ACTION_FORBIDDEN", "Action values cannot be nested inside capability arguments", span);
+function validateCapabilityArgValue(
+  contract: CapabilityContract,
+  idx: number,
+  val: SimonValue,
+  span: Span,
+  depth = 0,
+  maxDepth = 32
+): void {
+  if (depth > maxDepth) {
+    throw new EvalError("INPUT_TOO_DEEP", `Capability argument exceeds maxNesting (${maxDepth})`, span);
   }
-  if (typeof val === "number") {
-    if (!Number.isFinite(val)) throw new EvalError("NON_FINITE_NUMBER", `Non-finite argument for '${p.name}'`, span);
-    if (p.integer && !Number.isInteger(val)) {
-      throw new EvalError("CAPABILITY_ARG_NOT_INTEGER", `Parameter '${p.name}' of '${contract.name}' requires an integer, got ${val}`, span);
+  const p = contract.parameters[idx]!;
+  const checkNested = (v: SimonValue, d: number): void => {
+    if (d > maxDepth) throw new EvalError("INPUT_TOO_DEEP", `Capability argument exceeds maxNesting (${maxDepth})`, span);
+    if (isActionValue(v)) {
+      throw new EvalError("NESTED_ACTION_FORBIDDEN", "Action values cannot be nested inside capability arguments", span);
     }
-    if ((p.min !== undefined && val < p.min) || (p.max !== undefined && val > p.max)) {
-      throw new EvalError("CAPABILITY_ARG_OUT_OF_RANGE", `Parameter '${p.name}' of '${contract.name}' value ${val} is outside [${p.min ?? "-inf"}, ${p.max ?? "+inf"}]`, span);
+    if (typeof v === "number" && !Number.isFinite(v)) {
+      throw new EvalError("NON_FINITE_NUMBER", `Non-finite argument for '${p.name}'`, span);
     }
-    if (p.enum && !p.enum.includes(val)) {
-      throw new EvalError("CAPABILITY_ARG_ENUM", `Parameter '${p.name}' of '${contract.name}' must be one of: ${p.enum.join(", ")}`, span);
+    if (Array.isArray(v)) {
+      for (const item of v) checkNested(item, d + 1);
+    } else if (typeof v === "object" && v !== null && !isUnitValue(v)) {
+      for (const k of Object.keys(v)) checkNested((v as Record<string, SimonValue>)[k]!, d + 1);
     }
-  } else if (typeof val === "string") {
-    if (p.maxLength !== undefined && val.length > p.maxLength) {
-      throw new EvalError("CAPABILITY_ARG_TOO_LONG", `Parameter '${p.name}' exceeds maxLength ${p.maxLength}`, span);
-    }
-    if (p.enum && !p.enum.includes(val)) {
-      throw new EvalError("CAPABILITY_ARG_ENUM", `Parameter '${p.name}' of '${contract.name}' must be one of: ${p.enum.join(", ")}`, span);
-    }
+  };
+  checkNested(val, depth);
+  if (typeof val === "number" || typeof val === "string") {
+    const err = validateScalarConstraint(p, val, contract.name);
+    if (err) throw new EvalError(err.code, err.message, span);
   }
 }
 
@@ -229,6 +161,14 @@ export function plan(
 ): PlanResult {
   const limits: Limits = { ...checked.limits, ...overrideLimits };
   const tracker = new Tracker(limits);
+
+  if (!isCheckedProgramAuthentic(checked)) {
+    return {
+      ok: false,
+      error: { code: "UNVERIFIED_PROGRAM", message: "Program was not produced by Simon's checker" },
+      metrics: tracker.metrics(),
+    };
+  }
 
   if (checked.status !== "valid" || !checked.ast) {
     return {
@@ -252,25 +192,38 @@ export function plan(
 
   try {
     const scope = new Map<string, SimonValue>();
-    let inputStatePlain: unknown = state;
+    let inputStatePlain: unknown = null;
+
+    const importOpts = {
+      maxDepth: limits.maxNesting,
+      maxListLength: limits.maxListLength,
+      maxRecordFields: limits.maxRecordFields,
+      maxStringLength: limits.maxStringLength,
+      freeze: true,
+      onStep: () => tracker.burnFuel(1),
+    };
 
     if (handler.mode === "stateless") {
+      if (state !== null && state !== undefined) {
+        inputStatePlain = snapshotUntypedPlainData(state, limits.maxStateBytes, limits.maxNesting);
+      }
       if (handler.eventType && handler.decl.params[0]) {
-        scope.set(handler.decl.params[0].name, importExternalValue(eventPayload, handler.eventType, tracker, "event"));
+        const evBudget: ByteBudget = { bytes: 0, maxBytes: limits.maxActionPayloadBytes, errorCode: "INVALID_INPUT" };
+        scope.set(handler.decl.params[0].name, snapshotPlainValue(eventPayload, handler.eventType, evBudget, "event", importOpts));
       }
     } else if (handler.mode === "event_transition") {
       if (handler.eventType && handler.decl.params[0]) {
-        scope.set(handler.decl.params[0].name, importExternalValue(eventPayload, handler.eventType, tracker, "event"));
+        const evBudget: ByteBudget = { bytes: 0, maxBytes: limits.maxActionPayloadBytes, errorCode: "INVALID_INPUT" };
+        scope.set(handler.decl.params[0].name, snapshotPlainValue(eventPayload, handler.eventType, evBudget, "event", importOpts));
       }
     } else {
-      const sVal = importExternalValue(state, handler.stateType!, tracker, "state");
-      const stateBytes = tracker.encoder.encode(JSON.stringify(toPlainJson(sVal))).byteLength;
-      if (stateBytes > limits.maxStateBytes) {
-        throw new EvalError("STATE_TOO_LARGE", `Input state size ${stateBytes} exceeds maxStateBytes (${limits.maxStateBytes})`);
-      }
+      const stateBudget: ByteBudget = { bytes: 0, maxBytes: limits.maxStateBytes, errorCode: "STATE_TOO_LARGE" };
+      const sVal = snapshotPlainValue(state, handler.stateType!, stateBudget, "state", importOpts);
+      const evBudget: ByteBudget = { bytes: 0, maxBytes: limits.maxActionPayloadBytes, errorCode: "INVALID_INPUT" };
       scope.set(handler.decl.params[0]!.name, sVal);
-      scope.set(handler.decl.params[1]!.name, importExternalValue(eventPayload, handler.eventType!, tracker, "event"));
-      inputStatePlain = toPlainJson(sVal);
+      scope.set(handler.decl.params[1]!.name, snapshotPlainValue(eventPayload, handler.eventType!, evBudget, "event", importOpts));
+      const outStateBudget: ByteBudget = { bytes: 0, maxBytes: limits.maxStateBytes, errorCode: "STATE_TOO_LARGE" };
+      inputStatePlain = exportBoundedJsonWithBudget(sVal, outStateBudget, limits.maxNesting);
     }
 
     const invokeUserFn = (sig: CheckedFnSig, args: readonly SimonValue[], span?: Span): SimonValue => {
@@ -296,40 +249,21 @@ export function plan(
 
     const evalBuiltin = (name: string, args: readonly Expr[], env: Map<string, SimonValue>, span: Span): SimonValue => {
       switch (name) {
-        case "map": {
-          const list = evalExpr(args[0]!, env) as readonly SimonValue[];
-          const fnSig = checked.functions.get((args[1] as { name: string }).name)!;
-          const out: SimonValue[] = [];
-          for (const item of list) {
-            tracker.burnFuel(1, span);
-            out.push(invokeUserFn(fnSig, [item], span));
-          }
-          tracker.alloc(1, span);
-          return Object.freeze(out);
-        }
-        case "map_ctx": {
-          const list = evalExpr(args[0]!, env) as readonly SimonValue[];
-          const ctx = evalExpr(args[1]!, env);
-          const fnSig = checked.functions.get((args[2] as { name: string }).name)!;
-          const out: SimonValue[] = [];
-          for (const item of list) {
-            tracker.burnFuel(1, span);
-            out.push(invokeUserFn(fnSig, [item, ctx], span));
-          }
-          tracker.alloc(1, span);
-          return Object.freeze(out);
-        }
+        case "map":
         case "filter": {
           const list = evalExpr(args[0]!, env) as readonly SimonValue[];
           const fnSig = checked.functions.get((args[1] as { name: string }).name)!;
           const out: SimonValue[] = [];
           for (const item of list) {
             tracker.burnFuel(1, span);
-            if (invokeUserFn(fnSig, [item], span) === true) out.push(item);
+            const r = invokeUserFn(fnSig, [item], span);
+            if (name === "map") out.push(r);
+            else if (r === true) out.push(item);
           }
           tracker.alloc(1, span);
           return Object.freeze(out);
         }
+        case "map_ctx":
         case "filter_ctx": {
           const list = evalExpr(args[0]!, env) as readonly SimonValue[];
           const ctx = evalExpr(args[1]!, env);
@@ -337,7 +271,9 @@ export function plan(
           const out: SimonValue[] = [];
           for (const item of list) {
             tracker.burnFuel(1, span);
-            if (invokeUserFn(fnSig, [item, ctx], span) === true) out.push(item);
+            const r = invokeUserFn(fnSig, [item, ctx], span);
+            if (name === "map_ctx") out.push(r);
+            else if (r === true) out.push(item);
           }
           tracker.alloc(1, span);
           return Object.freeze(out);
@@ -423,12 +359,9 @@ export function plan(
           }
           return list[idx]!;
         }
-        case "abs":
-          return normNum(Math.abs(evalExpr(args[0]!, env) as number));
-        case "min":
-          return normNum(Math.min(evalExpr(args[0]!, env) as number, evalExpr(args[1]!, env) as number));
-        case "max":
-          return normNum(Math.max(evalExpr(args[0]!, env) as number, evalExpr(args[1]!, env) as number));
+        case "abs": return normNum(Math.abs(evalExpr(args[0]!, env) as number));
+        case "min": return normNum(Math.min(evalExpr(args[0]!, env) as number, evalExpr(args[1]!, env) as number));
+        case "max": return normNum(Math.max(evalExpr(args[0]!, env) as number, evalExpr(args[1]!, env) as number));
         case "clamp": {
           const x = evalExpr(args[0]!, env) as number;
           const lo = evalExpr(args[1]!, env) as number;
@@ -436,27 +369,19 @@ export function plan(
           if (lo > hi) throw new EvalError("INVALID_RANGE", `clamp min ${lo} > max ${hi}`, span);
           return normNum(Math.min(Math.max(x, lo), hi));
         }
-        case "floor":
-          return normNum(Math.floor(evalExpr(args[0]!, env) as number));
-        case "ceil":
-          return normNum(Math.ceil(evalExpr(args[0]!, env) as number));
-        case "round":
-          return normNum(Math.round(evalExpr(args[0]!, env) as number));
+        case "floor": return normNum(Math.floor(evalExpr(args[0]!, env) as number));
+        case "ceil": return normNum(Math.ceil(evalExpr(args[0]!, env) as number));
+        case "round": return normNum(Math.round(evalExpr(args[0]!, env) as number));
         case "sqrt": {
           const x = evalExpr(args[0]!, env) as number;
           if (x < 0) throw new EvalError("NON_FINITE_NUMBER", `sqrt(${x}) is not a real finite number`, span);
           return normNum(Math.sqrt(x));
         }
-        case "sin":
-          return normNum(Math.sin(evalExpr(args[0]!, env) as number));
-        case "cos":
-          return normNum(Math.cos(evalExpr(args[0]!, env) as number));
-        case "num_to_text":
-          return String(normNum(evalExpr(args[0]!, env) as number));
-        case "bool_to_text":
-          return evalExpr(args[0]!, env) ? "true" : "false";
-        case "str_len":
-          return (evalExpr(args[0]!, env) as string).length;
+        case "sin": return normNum(Math.sin(evalExpr(args[0]!, env) as number));
+        case "cos": return normNum(Math.cos(evalExpr(args[0]!, env) as number));
+        case "num_to_text": return String(normNum(evalExpr(args[0]!, env) as number));
+        case "bool_to_text": return evalExpr(args[0]!, env) ? "true" : "false";
+        case "str_len": return (evalExpr(args[0]!, env) as string).length;
         default:
           throw new EvalError("UNKNOWN_BUILTIN", `Unknown builtin '${name}'`, span);
       }
@@ -465,16 +390,11 @@ export function plan(
     const evalExpr = (expr: Expr, env: Map<string, SimonValue>): SimonValue => {
       tracker.burnFuel(1, expr.span);
       switch (expr.kind) {
-        case "NumLit":
-          return expr.value;
-        case "BoolLit":
-          return expr.value;
-        case "TextLit":
-          return expr.value;
-        case "UnitLit":
-          return UNIT_VALUE;
-        case "Ident":
-          return env.get(expr.name)!;
+        case "NumLit": return expr.value;
+        case "BoolLit": return expr.value;
+        case "TextLit": return expr.value;
+        case "UnitLit": return UNIT_VALUE;
+        case "Ident": return env.get(expr.name)!;
         case "HoleExpr":
           throw new EvalError("UNRESOLVED_HOLE", `Cannot evaluate hole ?${expr.name}`, expr.span);
         case "ListLit": {
@@ -493,10 +413,8 @@ export function plan(
           tracker.alloc(1, expr.span);
           return Object.freeze(rec);
         }
-        case "FieldAccess": {
-          const target = evalExpr(expr.target, env) as Record<string, SimonValue>;
-          return target[expr.field]!;
-        }
+        case "FieldAccess":
+          return (evalExpr(expr.target, env) as Record<string, SimonValue>)[expr.field]!;
         case "UnaryExpr": {
           const v = evalExpr(expr.operand, env);
           return expr.op === "-" ? normNum(-(v as number)) : !(v as boolean);
@@ -510,19 +428,19 @@ export function plan(
             case "+": return normNum((l as number) + (r as number));
             case "-": return normNum((l as number) - (r as number));
             case "*": return normNum((l as number) * (r as number));
-            case "/": {
+            case "/":
               if ((r as number) === 0) throw new EvalError("DIVISION_BY_ZERO", "Division by zero", expr.span);
               return normNum((l as number) / (r as number));
-            }
-            case "%": {
+            case "%":
               if ((r as number) === 0) throw new EvalError("DIVISION_BY_ZERO", "Modulo by zero", expr.span);
               return normNum((l as number) % (r as number));
-            }
             case "++": {
               const s = (l as string) + (r as string);
               if (s.length > limits.maxStringLength) {
                 throw new EvalError("STRING_TOO_LONG", `String exceeds maxStringLength (${limits.maxStringLength})`, expr.span);
               }
+              tracker.burnFuel(Math.max(1, Math.ceil(s.length / 64)), expr.span);
+              tracker.alloc(1, expr.span);
               return s;
             }
             case "==": return valuesEqual(l, r, tracker);
@@ -545,7 +463,7 @@ export function plan(
           const contract = checked.manifest.capabilities.get(expr.capability)!;
           const args = expr.args.map((a, idx) => {
             const val = evalExpr(a, env);
-            validateCapabilityArg(contract, idx, val, a.span);
+            validateCapabilityArgValue(contract, idx, val, a.span, 0, limits.maxNesting);
             return val;
           });
           tracker.alloc(1, expr.span);
@@ -569,11 +487,8 @@ export function plan(
       actionList = rawResult as readonly SimonValue[];
     } else {
       const rec = rawResult as Record<string, SimonValue>;
-      nextStatePlain = toPlainJson(rec.state!);
-      const stateBytes = tracker.encoder.encode(JSON.stringify(nextStatePlain)).byteLength;
-      if (stateBytes > limits.maxStateBytes) {
-        throw new EvalError("STATE_TOO_LARGE", `Output state size ${stateBytes} exceeds maxStateBytes (${limits.maxStateBytes})`);
-      }
+      const stateBudget: ByteBudget = { bytes: 0, maxBytes: limits.maxStateBytes, errorCode: "STATE_TOO_LARGE" };
+      nextStatePlain = exportBoundedJsonWithBudget(rec.state!, stateBudget, limits.maxNesting, () => tracker.burnFuel(1));
       actionList = rec.actions as readonly SimonValue[];
     }
 
@@ -581,24 +496,24 @@ export function plan(
       throw new EvalError("ACTION_LIMIT_EXCEEDED", `Planned action count ${actionList.length} exceeds maxActions (${limits.maxActions})`);
     }
 
+    const payloadBudget: ByteBudget = { bytes: 2, maxBytes: limits.maxActionPayloadBytes, errorCode: "ACTION_PAYLOAD_TOO_LARGE" };
     const actions: PlannedAction[] = actionList.map((a, index) => {
       if (!isActionValue(a)) {
         throw new EvalError("INVALID_ACTION_VALUE", `Expected action value at index ${index}`);
       }
+      addBytes(payloadBudget, utf8ByteLength(a.capability) + utf8ByteLength(a.version) + utf8ByteLength(a.effect) + 40, "actions");
+      const exportedArgs = a.args.map((arg) =>
+        exportBoundedJsonWithBudget(arg, payloadBudget, limits.maxNesting, () => tracker.burnFuel(1))
+      );
       return {
         index,
         capability: a.capability,
         version: a.version,
         effect: a.effect,
-        args: a.args.map((arg) => toPlainJson(arg)),
+        args: exportedArgs,
       };
     });
     tracker.actionCount = actions.length;
-
-    const payloadBytes = tracker.encoder.encode(JSON.stringify(actions)).byteLength;
-    if (payloadBytes > limits.maxActionPayloadBytes) {
-      throw new EvalError("ACTION_PAYLOAD_TOO_LARGE", `Action payload ${payloadBytes} bytes exceeds maxActionPayloadBytes (${limits.maxActionPayloadBytes})`);
-    }
 
     return {
       ok: true,
@@ -609,10 +524,14 @@ export function plan(
       metrics: tracker.metrics(),
     };
   } catch (e) {
-    if (e instanceof EvalError) {
+    if (e instanceof EvalError || e instanceof DataBoundaryError) {
       return {
         ok: false,
-        error: { code: e.code, message: e.message, span: e.span },
+        error: {
+          code: e.code,
+          message: e.message,
+          span: e instanceof EvalError ? e.span : undefined,
+        },
         metrics: tracker.metrics(),
       };
     }

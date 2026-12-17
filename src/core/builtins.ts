@@ -3,12 +3,16 @@
  * Used by the type checker, evaluator, and describe() pocket reference generator.
  */
 
+import { SimonType, TYPE_BOOL, TYPE_NUM, TYPE_TEXT } from "./types.js";
+
 export interface BuiltinSpec {
   readonly name: string;
   readonly category: "combinator" | "list" | "math" | "text";
   readonly arity: number;
   readonly signature: string;
   readonly summary: string;
+  readonly paramTypes?: readonly SimonType[];
+  readonly returnType?: SimonType;
 }
 
 export const BUILTINS: readonly BuiltinSpec[] = [
@@ -26,20 +30,20 @@ export const BUILTINS: readonly BuiltinSpec[] = [
   { name: "len", category: "list", arity: 1, signature: "len(list<T>) -> num", summary: "Number of elements in list" },
   { name: "at", category: "list", arity: 2, signature: "at(list<T>, index: num) -> T", summary: "Element at integer index (0 <= index < len)" },
   // Math
-  { name: "abs", category: "math", arity: 1, signature: "abs(num) -> num", summary: "Absolute value" },
-  { name: "min", category: "math", arity: 2, signature: "min(num, num) -> num", summary: "Smaller of two numbers" },
-  { name: "max", category: "math", arity: 2, signature: "max(num, num) -> num", summary: "Larger of two numbers" },
-  { name: "clamp", category: "math", arity: 3, signature: "clamp(x: num, lo: num, hi: num) -> num", summary: "Clamp x to [lo, hi]" },
-  { name: "floor", category: "math", arity: 1, signature: "floor(num) -> num", summary: "Round down to integer" },
-  { name: "ceil", category: "math", arity: 1, signature: "ceil(num) -> num", summary: "Round up to integer" },
-  { name: "round", category: "math", arity: 1, signature: "round(num) -> num", summary: "Round to nearest integer (half towards +inf)" },
-  { name: "sqrt", category: "math", arity: 1, signature: "sqrt(num) -> num", summary: "Square root (requires x >= 0)" },
-  { name: "sin", category: "math", arity: 1, signature: "sin(num) -> num", summary: "Sine (radians)" },
-  { name: "cos", category: "math", arity: 1, signature: "cos(num) -> num", summary: "Cosine (radians)" },
+  { name: "abs", category: "math", arity: 1, signature: "abs(num) -> num", summary: "Absolute value", paramTypes: [TYPE_NUM], returnType: TYPE_NUM },
+  { name: "min", category: "math", arity: 2, signature: "min(num, num) -> num", summary: "Smaller of two numbers", paramTypes: [TYPE_NUM, TYPE_NUM], returnType: TYPE_NUM },
+  { name: "max", category: "math", arity: 2, signature: "max(num, num) -> num", summary: "Larger of two numbers", paramTypes: [TYPE_NUM, TYPE_NUM], returnType: TYPE_NUM },
+  { name: "clamp", category: "math", arity: 3, signature: "clamp(x: num, lo: num, hi: num) -> num", summary: "Clamp x to [lo, hi]", paramTypes: [TYPE_NUM, TYPE_NUM, TYPE_NUM], returnType: TYPE_NUM },
+  { name: "floor", category: "math", arity: 1, signature: "floor(num) -> num", summary: "Round down to integer", paramTypes: [TYPE_NUM], returnType: TYPE_NUM },
+  { name: "ceil", category: "math", arity: 1, signature: "ceil(num) -> num", summary: "Round up to integer", paramTypes: [TYPE_NUM], returnType: TYPE_NUM },
+  { name: "round", category: "math", arity: 1, signature: "round(num) -> num", summary: "Round to nearest integer (half towards +inf)", paramTypes: [TYPE_NUM], returnType: TYPE_NUM },
+  { name: "sqrt", category: "math", arity: 1, signature: "sqrt(num) -> num", summary: "Square root (requires x >= 0)", paramTypes: [TYPE_NUM], returnType: TYPE_NUM },
+  { name: "sin", category: "math", arity: 1, signature: "sin(num) -> num", summary: "Sine (radians)", paramTypes: [TYPE_NUM], returnType: TYPE_NUM },
+  { name: "cos", category: "math", arity: 1, signature: "cos(num) -> num", summary: "Cosine (radians)", paramTypes: [TYPE_NUM], returnType: TYPE_NUM },
   // Text
-  { name: "num_to_text", category: "text", arity: 1, signature: "num_to_text(num) -> text", summary: "Format number as decimal text" },
-  { name: "bool_to_text", category: "text", arity: 1, signature: "bool_to_text(bool) -> text", summary: "Format boolean as \"true\" or \"false\"" },
-  { name: "str_len", category: "text", arity: 1, signature: "str_len(text) -> num", summary: "Length of text in UTF-16 code units" },
+  { name: "num_to_text", category: "text", arity: 1, signature: "num_to_text(num) -> text", summary: "Format number as decimal text", paramTypes: [TYPE_NUM], returnType: TYPE_TEXT },
+  { name: "bool_to_text", category: "text", arity: 1, signature: "bool_to_text(bool) -> text", summary: "Format boolean as \"true\" or \"false\"", paramTypes: [TYPE_BOOL], returnType: TYPE_TEXT },
+  { name: "str_len", category: "text", arity: 1, signature: "str_len(text) -> num", summary: "Length of text in UTF-16 code units", paramTypes: [TYPE_TEXT], returnType: TYPE_NUM },
 ];
 
 export const BUILTIN_MAP: ReadonlyMap<string, BuiltinSpec> = new Map(

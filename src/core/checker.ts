@@ -1,4 +1,5 @@
 import { BUILTIN_MAP } from "./builtins.js";
+import { validateScalarConstraint } from "./data.js";
 import { sha256Hex } from "./hash.js";
 import { parse } from "./parser.js";
 import {
@@ -14,7 +15,6 @@ import {
   FORBIDDEN_KEYS,
   HoleInfo,
   isAssignable,
-  Limits,
   NodeMeta,
   Program,
   RequiredCapability,
@@ -35,6 +35,12 @@ import {
   unifyTypes,
 } from "./types.js";
 
+const VALID_CHECKED_PROGRAMS = new WeakSet<CheckedProgram>();
+
+export function isCheckedProgramAuthentic(cp: CheckedProgram): boolean {
+  return VALID_CHECKED_PROGRAMS.has(cp);
+}
+
 function levenshtein(a: string, b: string): number {
   const dp = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
   for (let i = 0; i <= a.length; i++) dp[i]![0] = i;
@@ -52,9 +58,7 @@ function closestNames(target: string, candidates: Iterable<string>): string[] {
   const scored: { name: string; d: number }[] = [];
   for (const name of candidates) {
     const d = levenshtein(target, name);
-    if (d <= Math.max(2, Math.floor(target.length / 2))) {
-      scored.push({ name, d });
-    }
+    if (d <= Math.max(2, Math.floor(target.length / 2))) scored.push({ name, d });
   }
   scored.sort((a, b) => a.d - b.d || a.name.localeCompare(b.name));
   return scored.slice(0, 3).map((s) => s.name);
@@ -68,26 +72,39 @@ const PRIMITIVE_TYPES: Readonly<Record<string, SimonType>> = {
   action: TYPE_ACTION,
 };
 
+function makeInvalidResult(
+  revision: string,
+  source: string,
+  syntax: "canonical" | "compact",
+  diagnostics: readonly Diagnostic[],
+  context: Context,
+  limits: typeof DEFAULT_LIMITS
+): CheckedProgram {
+  const cp: CheckedProgram = Object.freeze({
+    status: "invalid",
+    revision,
+    source,
+    syntax,
+    ast: null,
+    diagnostics: Object.freeze(diagnostics.slice(0, limits.maxDiagnostics)),
+    holes: Object.freeze([]),
+    functions: new Map(),
+    handlers: new Map(),
+    requiredCapabilities: Object.freeze([]),
+    nodeMap: new Map(),
+    manifest: context.manifest,
+    limits,
+  });
+  VALID_CHECKED_PROGRAMS.add(cp);
+  return cp;
+}
+
 export function check(source: string, context: Context): CheckedProgram {
   const limits = { ...DEFAULT_LIMITS, ...context.limits };
   const parsed = parse(source, limits);
   const revision = `sha256:${sha256Hex(source)}`;
   if (!parsed.ast || parsed.diagnostics.length > 0) {
-    return {
-      status: "invalid",
-      revision,
-      source,
-      syntax: "canonical",
-      ast: null,
-      diagnostics: parsed.diagnostics.slice(0, limits.maxDiagnostics),
-      holes: [],
-      functions: new Map(),
-      handlers: new Map(),
-      requiredCapabilities: [],
-      nodeMap: new Map(),
-      manifest: context.manifest,
-      limits,
-    };
+    return makeInvalidResult(revision, source, "canonical", parsed.diagnostics, context, limits);
   }
   return checkAst(parsed.ast, source, "canonical", context, revision);
 }
@@ -101,22 +118,50 @@ export function checkAst(
 ): CheckedProgram {
   const limits = { ...DEFAULT_LIMITS, ...context.limits };
   const revision = precomputedRevision ?? `sha256:${sha256Hex(source)}`;
+
+  if (ast.nodeCount > limits.maxAstNodes) {
+    return makeInvalidResult(
+      revision,
+      source,
+      syntax,
+      [
+        {
+          code: "AST_TOO_LARGE",
+          severity: "error",
+          message: `AST node count ${ast.nodeCount} exceeds maxAstNodes (${limits.maxAstNodes})`,
+          span: { start: 0, end: Math.min(source.length, 1), line: 1, col: 1 },
+        },
+      ],
+      context,
+      limits
+    );
+  }
+
   const diagnostics: Diagnostic[] = [];
   const holes: HoleInfo[] = [];
   const nodeMap = new Map<number, NodeMeta>();
   const capSpans = new Map<string, { effect: string; spans: Span[] }>();
+  const callEdges = new Map<string, Set<string>>();
+  let currentFnName: string | null = null;
 
-  const pushDiag = (d: Diagnostic) => {
-    if (diagnostics.length < limits.maxDiagnostics) diagnostics.push(d);
+  const err = (
+    code: string,
+    message: string,
+    span: Span,
+    extra?: { expected?: string; found?: string; scope?: readonly ScopeBinding[]; suggestions?: readonly string[] }
+  ) => {
+    if (diagnostics.length < limits.maxDiagnostics) {
+      diagnostics.push({ code, severity: "error", message, span, ...extra });
+    }
   };
 
-  // 1. Resolve type aliases (with cycle detection)
+  // 1. Resolve type aliases (with cycle and depth guards)
   const aliasDecls = new Map<string, TypeExpr>();
   for (const ta of ast.typeAliases) {
     if (ta.name in PRIMITIVE_TYPES || ta.name === "list" || FORBIDDEN_KEYS.has(ta.name)) {
-      pushDiag({ code: "RESERVED_TYPE_NAME", severity: "error", message: `Cannot redefine type '${ta.name}'`, span: ta.span });
+      err("RESERVED_TYPE_NAME", `Cannot redefine type '${ta.name}'`, ta.span);
     } else if (aliasDecls.has(ta.name)) {
-      pushDiag({ code: "DUPLICATE_TYPE", severity: "error", message: `Duplicate type alias '${ta.name}'`, span: ta.span });
+      err("DUPLICATE_TYPE", `Duplicate type alias '${ta.name}'`, ta.span);
     } else {
       aliasDecls.set(ta.name, ta.typeExpr);
     }
@@ -125,39 +170,37 @@ export function checkAst(
   const resolvedAliases = new Map<string, SimonType>();
   const resolving = new Set<string>();
 
-  const resolveType = (te: TypeExpr): SimonType => {
+  const resolveType = (te: TypeExpr, depth = 0): SimonType => {
+    if (depth > limits.maxNesting) {
+      err("NESTING_TOO_DEEP", `Type nesting exceeds maxNesting (${limits.maxNesting})`, te.span);
+      return TYPE_HOLE;
+    }
     switch (te.kind) {
       case "NamedType": {
         if (te.name in PRIMITIVE_TYPES) return PRIMITIVE_TYPES[te.name]!;
         if (resolvedAliases.has(te.name)) return resolvedAliases.get(te.name)!;
         const decl = aliasDecls.get(te.name);
         if (!decl) {
-          pushDiag({
-            code: "UNKNOWN_TYPE",
-            severity: "error",
-            message: `Unknown type '${te.name}'`,
-            span: te.span,
+          err("UNKNOWN_TYPE", `Unknown type '${te.name}'`, te.span, {
             suggestions: closestNames(te.name, [...Object.keys(PRIMITIVE_TYPES), ...aliasDecls.keys()]),
           });
           return TYPE_HOLE;
         }
         if (resolving.has(te.name)) {
-          pushDiag({ code: "RECURSIVE_TYPE_ALIAS", severity: "error", message: `Recursive type alias '${te.name}' is not allowed`, span: te.span });
+          err("RECURSIVE_TYPE_ALIAS", `Recursive type alias '${te.name}' is not allowed`, te.span);
           return TYPE_HOLE;
         }
         resolving.add(te.name);
-        const t = resolveType(decl);
+        const t = resolveType(decl, depth + 1);
         resolving.delete(te.name);
         resolvedAliases.set(te.name, t);
         return t;
       }
       case "ListType":
-        return typeList(resolveType(te.item));
+        return typeList(resolveType(te.item, depth + 1));
       case "RecordType": {
         const fields: Record<string, SimonType> = Object.create(null);
-        for (const f of te.fields) {
-          fields[f.name] = resolveType(f.typeExpr);
-        }
+        for (const f of te.fields) fields[f.name] = resolveType(f.typeExpr, depth + 1);
         return typeRecord(fields);
       }
     }
@@ -173,42 +216,43 @@ export function checkAst(
   const functions = new Map<string, CheckedFnSig>();
   for (const fn of ast.functions) {
     if (BUILTIN_MAP.has(fn.name) || FORBIDDEN_KEYS.has(fn.name)) {
-      pushDiag({ code: "RESERVED_NAME", severity: "error", message: `Function name '${fn.name}' is reserved`, span: fn.span });
+      err("RESERVED_NAME", `Function name '${fn.name}' is reserved`, fn.span);
       continue;
     }
     if (functions.has(fn.name)) {
-      pushDiag({ code: "DUPLICATE_FN", severity: "error", message: `Duplicate function '${fn.name}'`, span: fn.span });
+      err("DUPLICATE_FN", `Duplicate function '${fn.name}'`, fn.span);
       continue;
     }
     const seenParams = new Set<string>();
     const params: { name: string; type: SimonType }[] = [];
     for (const p of fn.params) {
       if (seenParams.has(p.name) || FORBIDDEN_KEYS.has(p.name)) {
-        pushDiag({ code: "INVALID_PARAM", severity: "error", message: `Invalid or duplicate parameter '${p.name}'`, span: p.span });
+        err("INVALID_PARAM", `Invalid or duplicate parameter '${p.name}'`, p.span);
       } else {
         seenParams.add(p.name);
         params.push({ name: p.name, type: resolveType(p.typeExpr) });
       }
     }
     functions.set(fn.name, { name: fn.name, params, returnType: resolveType(fn.returnType), decl: fn });
+    callEdges.set(fn.name, new Set());
   }
 
   const handlers = new Map<string, CheckedHandlerSig>();
   for (const h of ast.handlers) {
     if (handlers.has(h.event)) {
-      pushDiag({ code: "DUPLICATE_HANDLER", severity: "error", message: `Duplicate handler for event '${h.event}'`, span: h.span });
+      err("DUPLICATE_HANDLER", `Duplicate handler for event '${h.event}'`, h.span);
       continue;
     }
     const seenParams = new Set<string>();
     const paramTypes: SimonType[] = [];
     for (const p of h.params) {
       if (seenParams.has(p.name) || FORBIDDEN_KEYS.has(p.name)) {
-        pushDiag({ code: "INVALID_PARAM", severity: "error", message: `Invalid or duplicate parameter '${p.name}'`, span: p.span });
+        err("INVALID_PARAM", `Invalid or duplicate parameter '${p.name}'`, p.span);
       } else {
         seenParams.add(p.name);
         const pt = resolveType(p.typeExpr);
         if (containsTypeKind(pt, "action")) {
-          pushDiag({ code: "ACTION_NOT_ALLOWED_IN_DATA", severity: "error", message: `Handler input '${p.name}' cannot contain action values`, span: p.span });
+          err("ACTION_NOT_ALLOWED_IN_DATA", `Handler input '${p.name}' cannot contain action values`, p.span);
         }
         paramTypes.push(pt);
       }
@@ -216,132 +260,41 @@ export function checkAst(
     const ret = resolveType(h.returnType);
     let mode: CheckedHandlerSig["mode"] = "stateless";
     let stateType: SimonType | null = null;
-    let eventType: SimonType | null = null;
+    const eventType: SimonType | null = h.params.length <= 1 ? (paramTypes[0] ?? null) : (paramTypes[1] ?? null);
+    const isTransitionRec =
+      ret.kind === "record" &&
+      "state" in ret.fields &&
+      "actions" in ret.fields &&
+      Object.keys(ret.fields).length === 2 &&
+      ret.fields.actions!.kind === "list" &&
+      ret.fields.actions!.item.kind === "action";
 
     if (h.params.length <= 1) {
-      eventType = paramTypes[0] ?? null;
       if (ret.kind === "list" && ret.item.kind === "action") {
         mode = "stateless";
-      } else if (
-        ret.kind === "record" &&
-        "state" in ret.fields &&
-        "actions" in ret.fields &&
-        Object.keys(ret.fields).length === 2 &&
-        ret.fields.actions!.kind === "list" &&
-        ret.fields.actions!.item.kind === "action"
-      ) {
+      } else if (isTransitionRec) {
         mode = "event_transition";
         stateType = ret.fields.state!;
         if (containsTypeKind(stateType, "action")) {
-          pushDiag({ code: "ACTION_NOT_ALLOWED_IN_STATE", severity: "error", message: "Handler state cannot contain action values", span: h.returnType.span });
+          err("ACTION_NOT_ALLOWED_IN_STATE", "Handler state cannot contain action values", h.returnType.span);
         }
       } else {
-        pushDiag({
-          code: "INVALID_HANDLER_RETURN",
-          severity: "error",
-          message: "0/1-arg handler must return list<action> or { state: S, actions: list<action> }",
-          span: h.returnType.span,
-        });
+        err("INVALID_HANDLER_RETURN", "0/1-arg handler must return list<action> or { state: S, actions: list<action> }", h.returnType.span);
       }
     } else if (h.params.length === 2) {
       mode = "stateful";
       stateType = paramTypes[0]!;
-      eventType = paramTypes[1]!;
-      if (
-        ret.kind !== "record" ||
-        !("state" in ret.fields) ||
-        !("actions" in ret.fields) ||
-        Object.keys(ret.fields).length !== 2 ||
-        !isAssignable(ret.fields.state!, stateType) ||
-        ret.fields.actions!.kind !== "list" ||
-        ret.fields.actions!.item.kind !== "action"
-      ) {
-        pushDiag({
-          code: "INVALID_HANDLER_RETURN",
-          severity: "error",
-          message: `2-arg handler must return { state: ${typeToString(stateType)}, actions: list<action> }`,
-          span: h.returnType.span,
-        });
+      if (!isTransitionRec || !isAssignable(ret.fields.state!, stateType)) {
+        err("INVALID_HANDLER_RETURN", `2-arg handler must return { state: ${typeToString(stateType)}, actions: list<action> }`, h.returnType.span);
       }
     } else {
-      pushDiag({ code: "INVALID_HANDLER_ARITY", severity: "error", message: "Handlers take 0, 1 (event), or 2 (state, event) parameters", span: h.span });
+      err("INVALID_HANDLER_ARITY", "Handlers take 0, 1 (event), or 2 (state, event) parameters", h.span);
     }
 
     handlers.set(h.event, { event: h.event, mode, stateType, eventType, returnType: ret, decl: h });
   }
 
-  // 3. Static call-graph cycle detection (direct calls + combinator function args)
-  const callEdges = new Map<string, Set<string>>();
-  const collectEdges = (expr: Expr, out: Set<string>) => {
-    switch (expr.kind) {
-      case "CallExpr":
-        if (functions.has(expr.callee)) out.add(expr.callee);
-        for (const a of expr.args) {
-          if (a.kind === "Ident" && functions.has(a.name)) out.add(a.name);
-          collectEdges(a, out);
-        }
-        break;
-      case "CapCallExpr":
-        for (const a of expr.args) collectEdges(a, out);
-        break;
-      case "ListLit":
-        for (const it of expr.items) collectEdges(it, out);
-        break;
-      case "RecordLit":
-        for (const f of expr.fields) collectEdges(f.value, out);
-        break;
-      case "FieldAccess":
-        collectEdges(expr.target, out);
-        break;
-      case "UnaryExpr":
-        collectEdges(expr.operand, out);
-        break;
-      case "BinaryExpr":
-        collectEdges(expr.left, out);
-        collectEdges(expr.right, out);
-        break;
-      case "IfExpr":
-        collectEdges(expr.cond, out);
-        for (const l of expr.thenBranch.lets) collectEdges(l.value, out);
-        collectEdges(expr.thenBranch.result, out);
-        for (const l of expr.elseBranch.lets) collectEdges(l.value, out);
-        collectEdges(expr.elseBranch.result, out);
-        break;
-    }
-  };
-
-  for (const [name, sig] of functions) {
-    const edges = new Set<string>();
-    for (const l of sig.decl.body.lets) collectEdges(l.value, edges);
-    collectEdges(sig.decl.body.result, edges);
-    callEdges.set(name, edges);
-  }
-
-  const color = new Map<string, 0 | 1 | 2>();
-  const dfsCycle = (fnName: string, stack: string[]) => {
-    color.set(fnName, 1);
-    for (const next of callEdges.get(fnName) ?? []) {
-      const c = color.get(next) ?? 0;
-      if (c === 1) {
-        const cycleStart = stack.indexOf(next);
-        const cycle = [...stack.slice(cycleStart), next].join(" -> ");
-        pushDiag({
-          code: "RECURSION_FORBIDDEN",
-          severity: "error",
-          message: `Recursive call cycle detected: ${cycle}`,
-          span: functions.get(fnName)!.decl.span,
-        });
-      } else if (c === 0) {
-        dfsCycle(next, [...stack, next]);
-      }
-    }
-    color.set(fnName, 2);
-  };
-  for (const fnName of functions.keys()) {
-    if ((color.get(fnName) ?? 0) === 0) dfsCycle(fnName, [fnName]);
-  }
-
-  // 4. Bidirectional expression & block type checking
+  // 3. Bidirectional expression & block type checking (also collects call edges)
   const snapshotScope = (scope: ReadonlyMap<string, SimonType>): ScopeBinding[] =>
     Array.from(scope.entries()).map(([name, type]) => ({ name, type: typeToString(type) }));
 
@@ -349,28 +302,9 @@ export function checkAst(
     nodeMap.set(id, { nodeId: id, kind, span, type, scope: snapshotScope(scope) });
   };
 
-  const checkBlock = (block: BlockExpr, parentScope: ReadonlyMap<string, SimonType>, expected?: SimonType): SimonType => {
-    const scope = new Map(parentScope);
-    for (const l of block.lets) {
-      if (BUILTIN_MAP.has(l.name) || functions.has(l.name) || FORBIDDEN_KEYS.has(l.name)) {
-        pushDiag({ code: "RESERVED_NAME", severity: "error", message: `Cannot bind reserved or function name '${l.name}'`, span: l.span });
-      }
-      const valType = checkExpr(l.value, scope);
-      scope.set(l.name, valType);
-      recordNode(l.id, "LetStmt", l.span, valType, scope);
-    }
-    const resType = checkExpr(block.result, scope, expected);
-    recordNode(block.id, "BlockExpr", block.span, resType, scope);
-    return resType;
-  };
-
-  const expectType = (actual: SimonType, expected: SimonType, span: Span, scope: ReadonlyMap<string, SimonType>, contextMsg?: string) => {
+  const expectType = (actual: SimonType, expected: SimonType, span: Span, scope: ReadonlyMap<string, SimonType>, msg?: string) => {
     if (!isAssignable(actual, expected)) {
-      pushDiag({
-        code: "TYPE_MISMATCH",
-        severity: "error",
-        message: contextMsg ?? `Expected '${typeToString(expected)}', found '${typeToString(actual)}'`,
-        span,
+      err("TYPE_MISMATCH", msg ?? `Expected '${typeToString(expected)}', found '${typeToString(actual)}'`, span, {
         expected: typeToString(expected),
         found: typeToString(actual),
         scope: snapshotScope(scope),
@@ -378,209 +312,176 @@ export function checkAst(
     }
   };
 
+  const expectList = (expr: Expr, scope: ReadonlyMap<string, SimonType>, depth: number): SimonType | null => {
+    const t = checkExpr(expr, scope, undefined, depth + 1);
+    if (t.kind === "list") return t;
+    if (t.kind !== "hole") {
+      err("TYPE_MISMATCH", `Expected list, found '${typeToString(t)}'`, expr.span, {
+        expected: "list<T>",
+        found: typeToString(t),
+      });
+    }
+    return null;
+  };
+
+  const checkBlock = (block: BlockExpr, parentScope: ReadonlyMap<string, SimonType>, expected?: SimonType, depth = 0): SimonType => {
+    if (depth > limits.maxNesting) {
+      err("NESTING_TOO_DEEP", `Block nesting exceeds maxNesting (${limits.maxNesting})`, block.span);
+      return TYPE_HOLE;
+    }
+    const scope = new Map(parentScope);
+    for (const l of block.lets) {
+      if (BUILTIN_MAP.has(l.name) || functions.has(l.name) || FORBIDDEN_KEYS.has(l.name)) {
+        err("RESERVED_NAME", `Cannot bind reserved or function name '${l.name}'`, l.span);
+      }
+      const valType = checkExpr(l.value, scope, undefined, depth + 1);
+      scope.set(l.name, valType);
+      recordNode(l.id, "LetStmt", l.span, valType, scope);
+    }
+    const resType = checkExpr(block.result, scope, expected, depth + 1);
+    recordNode(block.id, "BlockExpr", block.span, resType, scope);
+    return resType;
+  };
+
   const checkNamedFnArg = (arg: Expr, scope: ReadonlyMap<string, SimonType>, expectedArity: number): CheckedFnSig | null => {
     if (arg.kind !== "Ident") {
-      pushDiag({ code: "EXPECTED_FN_NAME", severity: "error", message: "Combinator argument must be a named pure function", span: arg.span });
+      err("EXPECTED_FN_NAME", "Combinator argument must be a named pure function", arg.span);
       return null;
     }
     const sig = functions.get(arg.name);
     if (!sig) {
-      pushDiag({
-        code: "UNKNOWN_FUNCTION",
-        severity: "error",
-        message: `Unknown function '${arg.name}'`,
-        span: arg.span,
-        suggestions: closestNames(arg.name, functions.keys()),
-      });
+      err("UNKNOWN_FUNCTION", `Unknown function '${arg.name}'`, arg.span, { suggestions: closestNames(arg.name, functions.keys()) });
       return null;
     }
+    if (currentFnName) callEdges.get(currentFnName)?.add(arg.name);
     if (sig.params.length !== expectedArity) {
-      pushDiag({
-        code: "FN_ARITY_MISMATCH",
-        severity: "error",
-        message: `Function '${arg.name}' expects ${sig.params.length} parameters, combinator requires ${expectedArity}`,
-        span: arg.span,
-      });
+      err("FN_ARITY_MISMATCH", `Function '${arg.name}' expects ${sig.params.length} parameters, combinator requires ${expectedArity}`, arg.span);
       return null;
     }
     recordNode(arg.id, "FnRef", arg.span, sig.returnType, scope);
     return sig;
   };
 
-  const checkBuiltinCall = (callee: string, args: readonly Expr[], span: Span, scope: ReadonlyMap<string, SimonType>): SimonType => {
+  const checkBuiltinCall = (callee: string, args: readonly Expr[], span: Span, scope: ReadonlyMap<string, SimonType>, depth: number): SimonType => {
     const spec = BUILTIN_MAP.get(callee)!;
     if (args.length !== spec.arity) {
-      pushDiag({ code: "ARITY_MISMATCH", severity: "error", message: `'${callee}' expects ${spec.arity} arguments, got ${args.length}`, span });
-      for (const a of args) checkExpr(a, scope);
+      err("ARITY_MISMATCH", `'${callee}' expects ${spec.arity} arguments, got ${args.length}`, span);
+      for (const a of args) checkExpr(a, scope, undefined, depth + 1);
       return TYPE_HOLE;
     }
+    if (spec.paramTypes && spec.returnType) {
+      for (let i = 0; i < args.length; i++) {
+        const pt = spec.paramTypes[i]!;
+        expectType(checkExpr(args[i]!, scope, pt, depth + 1), pt, args[i]!.span, scope);
+      }
+      return spec.returnType;
+    }
     switch (callee) {
-      case "map": {
-        const listT = checkExpr(args[0]!, scope);
-        const fnSig = checkNamedFnArg(args[1]!, scope, 1);
-        if (listT.kind === "list" && fnSig) {
-          expectType(listT.item, fnSig.params[0]!.type, args[0]!.span, scope);
-          return typeList(fnSig.returnType);
-        }
-        if (listT.kind !== "list" && listT.kind !== "hole") {
-          pushDiag({ code: "TYPE_MISMATCH", severity: "error", message: `Expected list, found '${typeToString(listT)}'`, span: args[0]!.span, expected: "list<T>", found: typeToString(listT) });
-        }
-        return fnSig ? typeList(fnSig.returnType) : TYPE_HOLE;
-      }
-      case "map_ctx": {
-        const listT = checkExpr(args[0]!, scope);
-        const ctxT = checkExpr(args[1]!, scope);
-        const fnSig = checkNamedFnArg(args[2]!, scope, 2);
-        if (fnSig) {
-          if (listT.kind === "list") expectType(listT.item, fnSig.params[0]!.type, args[0]!.span, scope);
-          else if (listT.kind !== "hole") pushDiag({ code: "TYPE_MISMATCH", severity: "error", message: `Expected list, found '${typeToString(listT)}'`, span: args[0]!.span });
-          expectType(ctxT, fnSig.params[1]!.type, args[1]!.span, scope);
-          return typeList(fnSig.returnType);
-        }
-        return TYPE_HOLE;
-      }
+      case "map":
       case "filter": {
-        const listT = checkExpr(args[0]!, scope);
+        const listT = expectList(args[0]!, scope, depth);
         const fnSig = checkNamedFnArg(args[1]!, scope, 1);
         if (fnSig) {
-          if (listT.kind === "list") expectType(listT.item, fnSig.params[0]!.type, args[0]!.span, scope);
-          else if (listT.kind !== "hole") pushDiag({ code: "TYPE_MISMATCH", severity: "error", message: `Expected list, found '${typeToString(listT)}'`, span: args[0]!.span });
-          expectType(fnSig.returnType, TYPE_BOOL, args[1]!.span, scope);
+          if (listT?.kind === "list") expectType(listT.item, fnSig.params[0]!.type, args[0]!.span, scope);
+          if (callee === "filter") {
+            expectType(fnSig.returnType, TYPE_BOOL, args[1]!.span, scope);
+            return listT ?? TYPE_HOLE;
+          }
+          return typeList(fnSig.returnType);
         }
-        return listT.kind === "list" ? listT : TYPE_HOLE;
+        return callee === "filter" ? (listT ?? TYPE_HOLE) : TYPE_HOLE;
       }
+      case "map_ctx":
       case "filter_ctx": {
-        const listT = checkExpr(args[0]!, scope);
-        const ctxT = checkExpr(args[1]!, scope);
+        const listT = expectList(args[0]!, scope, depth);
+        const ctxT = checkExpr(args[1]!, scope, undefined, depth + 1);
         const fnSig = checkNamedFnArg(args[2]!, scope, 2);
         if (fnSig) {
-          if (listT.kind === "list") expectType(listT.item, fnSig.params[0]!.type, args[0]!.span, scope);
-          else if (listT.kind !== "hole") pushDiag({ code: "TYPE_MISMATCH", severity: "error", message: `Expected list, found '${typeToString(listT)}'`, span: args[0]!.span });
+          if (listT?.kind === "list") expectType(listT.item, fnSig.params[0]!.type, args[0]!.span, scope);
           expectType(ctxT, fnSig.params[1]!.type, args[1]!.span, scope);
-          expectType(fnSig.returnType, TYPE_BOOL, args[2]!.span, scope);
+          if (callee === "filter_ctx") {
+            expectType(fnSig.returnType, TYPE_BOOL, args[2]!.span, scope);
+            return listT ?? TYPE_HOLE;
+          }
+          return typeList(fnSig.returnType);
         }
-        return listT.kind === "list" ? listT : TYPE_HOLE;
+        return callee === "filter_ctx" ? (listT ?? TYPE_HOLE) : TYPE_HOLE;
       }
       case "fold": {
-        const listT = checkExpr(args[0]!, scope);
-        const initT = checkExpr(args[1]!, scope);
+        const listT = expectList(args[0]!, scope, depth);
+        const initT = checkExpr(args[1]!, scope, undefined, depth + 1);
         const fnSig = checkNamedFnArg(args[2]!, scope, 2);
         if (fnSig) {
           expectType(initT, fnSig.params[0]!.type, args[1]!.span, scope);
-          if (listT.kind === "list") expectType(listT.item, fnSig.params[1]!.type, args[0]!.span, scope);
-          else if (listT.kind !== "hole") pushDiag({ code: "TYPE_MISMATCH", severity: "error", message: `Expected list, found '${typeToString(listT)}'`, span: args[0]!.span });
+          if (listT?.kind === "list") expectType(listT.item, fnSig.params[1]!.type, args[0]!.span, scope);
           expectType(fnSig.returnType, fnSig.params[0]!.type, args[2]!.span, scope);
           return fnSig.returnType;
         }
         return initT;
       }
-      case "repeat": {
-        expectType(checkExpr(args[0]!, scope, TYPE_NUM), TYPE_NUM, args[0]!.span, scope);
-        return typeList(checkExpr(args[1]!, scope));
-      }
+      case "repeat":
+        expectType(checkExpr(args[0]!, scope, TYPE_NUM, depth + 1), TYPE_NUM, args[0]!.span, scope);
+        return typeList(checkExpr(args[1]!, scope, undefined, depth + 1));
       case "concat": {
-        const a = checkExpr(args[0]!, scope);
-        const b = checkExpr(args[1]!, scope);
-        if (a.kind !== "list" && a.kind !== "hole") {
-          pushDiag({ code: "TYPE_MISMATCH", severity: "error", message: `Expected list, found '${typeToString(a)}'`, span: args[0]!.span });
-          return TYPE_HOLE;
-        }
-        if (b.kind !== "list" && b.kind !== "hole") {
-          pushDiag({ code: "TYPE_MISMATCH", severity: "error", message: `Expected list, found '${typeToString(b)}'`, span: args[1]!.span });
-          return TYPE_HOLE;
-        }
+        const a = expectList(args[0]!, scope, depth);
+        const b = expectList(args[1]!, scope, depth);
+        if (!a || !b) return TYPE_HOLE;
         const u = unifyTypes(a, b);
         if (!u) {
-          pushDiag({ code: "TYPE_MISMATCH", severity: "error", message: `Cannot concat '${typeToString(a)}' and '${typeToString(b)}'`, span, expected: typeToString(a), found: typeToString(b) });
+          err("TYPE_MISMATCH", `Cannot concat '${typeToString(a)}' and '${typeToString(b)}'`, span, {
+            expected: typeToString(a),
+            found: typeToString(b),
+          });
           return a;
         }
         return u;
       }
       case "flatten": {
-        const a = checkExpr(args[0]!, scope);
+        const a = checkExpr(args[0]!, scope, undefined, depth + 1);
         if (a.kind === "list" && a.item.kind === "list") return a.item;
         if (a.kind === "list" && a.item.kind === "never") return typeList(TYPE_NEVER);
-        if (a.kind !== "hole") {
-          pushDiag({ code: "TYPE_MISMATCH", severity: "error", message: `Expected list<list<T>>, found '${typeToString(a)}'`, span: args[0]!.span });
-        }
+        if (a.kind !== "hole") err("TYPE_MISMATCH", `Expected list<list<T>>, found '${typeToString(a)}'`, args[0]!.span);
         return TYPE_HOLE;
       }
-      case "range": {
-        expectType(checkExpr(args[0]!, scope, TYPE_NUM), TYPE_NUM, args[0]!.span, scope);
-        expectType(checkExpr(args[1]!, scope, TYPE_NUM), TYPE_NUM, args[1]!.span, scope);
+      case "range":
+        expectType(checkExpr(args[0]!, scope, TYPE_NUM, depth + 1), TYPE_NUM, args[0]!.span, scope);
+        expectType(checkExpr(args[1]!, scope, TYPE_NUM, depth + 1), TYPE_NUM, args[1]!.span, scope);
         return typeList(TYPE_NUM);
-      }
-      case "len": {
-        const a = checkExpr(args[0]!, scope);
-        if (a.kind !== "list" && a.kind !== "hole") {
-          pushDiag({ code: "TYPE_MISMATCH", severity: "error", message: `Expected list, found '${typeToString(a)}'`, span: args[0]!.span });
-        }
+      case "len":
+        expectList(args[0]!, scope, depth);
         return TYPE_NUM;
-      }
       case "at": {
-        const a = checkExpr(args[0]!, scope);
-        expectType(checkExpr(args[1]!, scope, TYPE_NUM), TYPE_NUM, args[1]!.span, scope);
-        if (a.kind === "list") return a.item;
-        if (a.kind !== "hole") {
-          pushDiag({ code: "TYPE_MISMATCH", severity: "error", message: `Expected list, found '${typeToString(a)}'`, span: args[0]!.span });
-        }
+        const a = expectList(args[0]!, scope, depth);
+        expectType(checkExpr(args[1]!, scope, TYPE_NUM, depth + 1), TYPE_NUM, args[1]!.span, scope);
+        return a?.kind === "list" ? a.item : TYPE_HOLE;
+      }
+      default:
         return TYPE_HOLE;
-      }
-      case "num_to_text":
-        expectType(checkExpr(args[0]!, scope, TYPE_NUM), TYPE_NUM, args[0]!.span, scope);
-        return TYPE_TEXT;
-      case "bool_to_text":
-        expectType(checkExpr(args[0]!, scope, TYPE_BOOL), TYPE_BOOL, args[0]!.span, scope);
-        return TYPE_TEXT;
-      case "str_len":
-        expectType(checkExpr(args[0]!, scope, TYPE_TEXT), TYPE_TEXT, args[0]!.span, scope);
-        return TYPE_NUM;
-      default: {
-        // Math builtins (1, 2, or 3 num args -> num)
-        for (const a of args) expectType(checkExpr(a, scope, TYPE_NUM), TYPE_NUM, a.span, scope);
-        return TYPE_NUM;
-      }
     }
   };
 
-  const checkExpr = (expr: Expr, scope: ReadonlyMap<string, SimonType>, expected?: SimonType): SimonType => {
+  const checkExpr = (expr: Expr, scope: ReadonlyMap<string, SimonType>, expected?: SimonType, depth = 0): SimonType => {
+    if (depth > limits.maxNesting) {
+      err("NESTING_TOO_DEEP", `Expression nesting exceeds maxNesting (${limits.maxNesting})`, expr.span);
+      return TYPE_HOLE;
+    }
     let resultType: SimonType = TYPE_HOLE;
     switch (expr.kind) {
-      case "NumLit":
-        resultType = TYPE_NUM;
-        break;
-      case "BoolLit":
-        resultType = TYPE_BOOL;
-        break;
-      case "TextLit":
-        resultType = TYPE_TEXT;
-        break;
-      case "UnitLit":
-        resultType = TYPE_UNIT;
-        break;
-      case "HoleExpr": {
-        holes.push({
-          nodeId: expr.id,
-          name: expr.name,
-          span: expr.span,
-          expectedType: expected ? typeToString(expected) : "unknown",
-          scope: snapshotScope(scope),
-        });
+      case "NumLit": resultType = TYPE_NUM; break;
+      case "BoolLit": resultType = TYPE_BOOL; break;
+      case "TextLit": resultType = TYPE_TEXT; break;
+      case "UnitLit": resultType = TYPE_UNIT; break;
+      case "HoleExpr":
+        holes.push({ nodeId: expr.id, name: expr.name, span: expr.span, expectedType: expected ? typeToString(expected) : "unknown", scope: snapshotScope(scope) });
         resultType = TYPE_HOLE;
         break;
-      }
       case "Ident": {
         const t = scope.get(expr.name);
         if (!t) {
-          pushDiag({
-            code: "UNDEFINED_IDENTIFIER",
-            severity: "error",
-            message: `Undefined identifier '${expr.name}'`,
-            span: expr.span,
+          err("UNDEFINED_IDENTIFIER", `Undefined identifier '${expr.name}'`, expr.span, {
             scope: snapshotScope(scope),
             suggestions: closestNames(expr.name, scope.keys()),
           });
-          resultType = TYPE_HOLE;
         } else {
           resultType = t;
         }
@@ -591,22 +492,16 @@ export function checkAst(
         if (expr.items.length === 0) {
           resultType = typeList(itemExpected ?? TYPE_NEVER);
         } else {
-          let elemType = checkExpr(expr.items[0]!, scope, itemExpected);
+          let elemType = checkExpr(expr.items[0]!, scope, itemExpected, depth + 1);
           for (let i = 1; i < expr.items.length; i++) {
-            const it = checkExpr(expr.items[i]!, scope, itemExpected ?? elemType);
+            const it = checkExpr(expr.items[i]!, scope, itemExpected ?? elemType, depth + 1);
             const u = unifyTypes(elemType, it);
             if (!u) {
-              pushDiag({
-                code: "LIST_ELEMENT_MISMATCH",
-                severity: "error",
-                message: `List element ${i} has type '${typeToString(it)}', expected '${typeToString(elemType)}'`,
-                span: expr.items[i]!.span,
+              err("LIST_ELEMENT_MISMATCH", `List element ${i} has type '${typeToString(it)}', expected '${typeToString(elemType)}'`, expr.items[i]!.span, {
                 expected: typeToString(elemType),
                 found: typeToString(it),
               });
-            } else {
-              elemType = u;
-            }
+            } else elemType = u;
           }
           resultType = typeList(elemType);
         }
@@ -615,131 +510,82 @@ export function checkAst(
       case "RecordLit": {
         const fields: Record<string, SimonType> = Object.create(null);
         const recExpected = expected?.kind === "record" ? expected.fields : undefined;
-        for (const f of expr.fields) {
-          fields[f.name] = checkExpr(f.value, scope, recExpected?.[f.name]);
-        }
+        for (const f of expr.fields) fields[f.name] = checkExpr(f.value, scope, recExpected?.[f.name], depth + 1);
         resultType = typeRecord(fields);
         break;
       }
       case "FieldAccess": {
-        const targetT = checkExpr(expr.target, scope);
-        if (targetT.kind === "hole") {
-          resultType = TYPE_HOLE;
-        } else if (targetT.kind !== "record") {
-          pushDiag({
-            code: "NOT_A_RECORD",
-            severity: "error",
-            message: `Cannot access field '${expr.field}' on type '${typeToString(targetT)}'`,
-            span: expr.span,
-            found: typeToString(targetT),
-          });
-          resultType = TYPE_HOLE;
+        const targetT = checkExpr(expr.target, scope, undefined, depth + 1);
+        if (targetT.kind === "hole") resultType = TYPE_HOLE;
+        else if (targetT.kind !== "record") {
+          err("NOT_A_RECORD", `Cannot access field '${expr.field}' on type '${typeToString(targetT)}'`, expr.span, { found: typeToString(targetT) });
         } else if (!(expr.field in targetT.fields)) {
-          pushDiag({
-            code: "UNKNOWN_FIELD",
-            severity: "error",
-            message: `Record has no field '${expr.field}'`,
-            span: expr.span,
-            suggestions: closestNames(expr.field, Object.keys(targetT.fields)),
-          });
-          resultType = TYPE_HOLE;
+          err("UNKNOWN_FIELD", `Record has no field '${expr.field}'`, expr.span, { suggestions: closestNames(expr.field, Object.keys(targetT.fields)) });
         } else {
           resultType = targetT.fields[expr.field]!;
         }
         break;
       }
       case "UnaryExpr": {
-        const opT = checkExpr(expr.operand, scope, expr.op === "-" ? TYPE_NUM : TYPE_BOOL);
-        if (expr.op === "-") {
-          expectType(opT, TYPE_NUM, expr.operand.span, scope);
-          resultType = TYPE_NUM;
-        } else {
-          expectType(opT, TYPE_BOOL, expr.operand.span, scope);
-          resultType = TYPE_BOOL;
-        }
+        const reqT = expr.op === "-" ? TYPE_NUM : TYPE_BOOL;
+        expectType(checkExpr(expr.operand, scope, reqT, depth + 1), reqT, expr.operand.span, scope);
+        resultType = reqT;
         break;
       }
       case "BinaryExpr": {
-        if (expr.op === "++" ) {
-          expectType(checkExpr(expr.left, scope, TYPE_TEXT), TYPE_TEXT, expr.left.span, scope);
-          expectType(checkExpr(expr.right, scope, TYPE_TEXT), TYPE_TEXT, expr.right.span, scope);
+        if (expr.op === "++") {
+          expectType(checkExpr(expr.left, scope, TYPE_TEXT, depth + 1), TYPE_TEXT, expr.left.span, scope);
+          expectType(checkExpr(expr.right, scope, TYPE_TEXT, depth + 1), TYPE_TEXT, expr.right.span, scope);
           resultType = TYPE_TEXT;
         } else if (expr.op === "&&" || expr.op === "||") {
-          expectType(checkExpr(expr.left, scope, TYPE_BOOL), TYPE_BOOL, expr.left.span, scope);
-          expectType(checkExpr(expr.right, scope, TYPE_BOOL), TYPE_BOOL, expr.right.span, scope);
+          expectType(checkExpr(expr.left, scope, TYPE_BOOL, depth + 1), TYPE_BOOL, expr.left.span, scope);
+          expectType(checkExpr(expr.right, scope, TYPE_BOOL, depth + 1), TYPE_BOOL, expr.right.span, scope);
           resultType = TYPE_BOOL;
         } else if (expr.op === "==" || expr.op === "!=") {
-          const lt = checkExpr(expr.left, scope);
-          const rt = checkExpr(expr.right, scope, lt);
+          const lt = checkExpr(expr.left, scope, undefined, depth + 1);
+          const rt = checkExpr(expr.right, scope, lt, depth + 1);
           if (!unifyTypes(lt, rt)) {
-            pushDiag({
-              code: "TYPE_MISMATCH",
-              severity: "error",
-              message: `Cannot compare '${typeToString(lt)}' and '${typeToString(rt)}'`,
-              span: expr.span,
-              expected: typeToString(lt),
-              found: typeToString(rt),
-            });
+            err("TYPE_MISMATCH", `Cannot compare '${typeToString(lt)}' and '${typeToString(rt)}'`, expr.span, { expected: typeToString(lt), found: typeToString(rt) });
           }
           resultType = TYPE_BOOL;
-        } else if (expr.op === "<" || expr.op === "<=" || expr.op === ">" || expr.op === ">=") {
-          expectType(checkExpr(expr.left, scope, TYPE_NUM), TYPE_NUM, expr.left.span, scope);
-          expectType(checkExpr(expr.right, scope, TYPE_NUM), TYPE_NUM, expr.right.span, scope);
-          resultType = TYPE_BOOL;
         } else {
-          expectType(checkExpr(expr.left, scope, TYPE_NUM), TYPE_NUM, expr.left.span, scope);
-          expectType(checkExpr(expr.right, scope, TYPE_NUM), TYPE_NUM, expr.right.span, scope);
-          resultType = TYPE_NUM;
+          expectType(checkExpr(expr.left, scope, TYPE_NUM, depth + 1), TYPE_NUM, expr.left.span, scope);
+          expectType(checkExpr(expr.right, scope, TYPE_NUM, depth + 1), TYPE_NUM, expr.right.span, scope);
+          resultType = expr.op === "<" || expr.op === "<=" || expr.op === ">" || expr.op === ">=" ? TYPE_BOOL : TYPE_NUM;
         }
         break;
       }
       case "IfExpr": {
-        expectType(checkExpr(expr.cond, scope, TYPE_BOOL), TYPE_BOOL, expr.cond.span, scope);
-        const thenT = checkBlock(expr.thenBranch, scope, expected);
-        const elseT = checkBlock(expr.elseBranch, scope, expected);
+        expectType(checkExpr(expr.cond, scope, TYPE_BOOL, depth + 1), TYPE_BOOL, expr.cond.span, scope);
+        const thenT = checkBlock(expr.thenBranch, scope, expected, depth + 1);
+        const elseT = checkBlock(expr.elseBranch, scope, expected, depth + 1);
         const unified = unifyTypes(thenT, elseT);
         if (!unified) {
-          pushDiag({
-            code: "BRANCH_TYPE_MISMATCH",
-            severity: "error",
-            message: `'if' branches have incompatible types '${typeToString(thenT)}' and '${typeToString(elseT)}'`,
-            span: expr.span,
+          err("BRANCH_TYPE_MISMATCH", `'if' branches have incompatible types '${typeToString(thenT)}' and '${typeToString(elseT)}'`, expr.span, {
             expected: typeToString(thenT),
             found: typeToString(elseT),
           });
-          resultType = TYPE_HOLE;
-        } else {
-          resultType = unified;
-        }
+        } else resultType = unified;
         break;
       }
       case "CallExpr": {
         if (BUILTIN_MAP.has(expr.callee)) {
-          resultType = checkBuiltinCall(expr.callee, expr.args, expr.span, scope);
+          resultType = checkBuiltinCall(expr.callee, expr.args, expr.span, scope, depth);
         } else {
           const fnSig = functions.get(expr.callee);
           if (!fnSig) {
-            pushDiag({
-              code: "UNKNOWN_FUNCTION",
-              severity: "error",
-              message: `Unknown function '${expr.callee}'`,
-              span: expr.span,
+            err("UNKNOWN_FUNCTION", `Unknown function '${expr.callee}'`, expr.span, {
               suggestions: closestNames(expr.callee, [...BUILTIN_MAP.keys(), ...functions.keys()]),
             });
-            for (const a of expr.args) checkExpr(a, scope);
-            resultType = TYPE_HOLE;
+            for (const a of expr.args) checkExpr(a, scope, undefined, depth + 1);
           } else {
+            if (currentFnName) callEdges.get(currentFnName)?.add(expr.callee);
             if (expr.args.length !== fnSig.params.length) {
-              pushDiag({
-                code: "ARITY_MISMATCH",
-                severity: "error",
-                message: `Function '${expr.callee}' expects ${fnSig.params.length} arguments, got ${expr.args.length}`,
-                span: expr.span,
-              });
+              err("ARITY_MISMATCH", `Function '${expr.callee}' expects ${fnSig.params.length} arguments, got ${expr.args.length}`, expr.span);
             }
             for (let i = 0; i < expr.args.length; i++) {
               const paramT = fnSig.params[i]?.type;
-              const argT = checkExpr(expr.args[i]!, scope, paramT);
+              const argT = checkExpr(expr.args[i]!, scope, paramT, depth + 1);
               if (paramT) expectType(argT, paramT, expr.args[i]!.span, scope);
             }
             resultType = fnSig.returnType;
@@ -750,14 +596,10 @@ export function checkAst(
       case "CapCallExpr": {
         const contract = context.manifest.capabilities.get(expr.capability);
         if (!contract) {
-          pushDiag({
-            code: "CAPABILITY_UNKNOWN",
-            severity: "error",
-            message: `Unknown capability '${expr.capability}'`,
-            span: expr.span,
+          err("CAPABILITY_UNKNOWN", `Unknown capability '${expr.capability}'`, expr.span, {
             suggestions: closestNames(expr.capability, context.manifest.capabilities.keys()),
           });
-          for (const a of expr.args) checkExpr(a, scope);
+          for (const a of expr.args) checkExpr(a, scope, undefined, depth + 1);
           resultType = TYPE_ACTION;
           break;
         }
@@ -766,24 +608,18 @@ export function checkAst(
         capSpans.set(contract.name, entry);
 
         if (expr.args.length !== contract.parameters.length) {
-          pushDiag({
-            code: "CAPABILITY_ARITY",
-            severity: "error",
-            message: `Capability '${contract.name}' expects ${contract.parameters.length} arguments, got ${expr.args.length}`,
-            span: expr.span,
-          });
+          err("CAPABILITY_ARITY", `Capability '${contract.name}' expects ${contract.parameters.length} arguments, got ${expr.args.length}`, expr.span);
         }
         for (let i = 0; i < expr.args.length; i++) {
           const argExpr = expr.args[i]!;
           const p = contract.parameters[i];
-          const argT = checkExpr(argExpr, scope, p?.type);
+          const argT = checkExpr(argExpr, scope, p?.type, depth + 1);
           if (!p) continue;
           if (containsTypeKind(argT, "action")) {
-            pushDiag({ code: "NESTED_ACTION_FORBIDDEN", severity: "error", message: "Capability arguments cannot contain action values", span: argExpr.span });
+            err("NESTED_ACTION_FORBIDDEN", "Capability arguments cannot contain action values", argExpr.span);
           } else {
             expectType(argT, p.type, argExpr.span, scope);
           }
-          // Static literal bounds checks
           const staticNum =
             argExpr.kind === "NumLit"
               ? argExpr.value
@@ -791,23 +627,11 @@ export function checkAst(
                 ? -argExpr.operand.value
                 : null;
           if (staticNum !== null) {
-            const val = staticNum;
-            if (p.integer && !Number.isInteger(val)) {
-              pushDiag({ code: "CAPABILITY_ARG_NOT_INTEGER", severity: "error", message: `Parameter '${p.name}' of '${contract.name}' requires an integer`, span: argExpr.span });
-            }
-            if ((p.min !== undefined && val < p.min) || (p.max !== undefined && val > p.max)) {
-              pushDiag({ code: "CAPABILITY_ARG_OUT_OF_RANGE", severity: "error", message: `Parameter '${p.name}' of '${contract.name}' value ${val} is outside [${p.min ?? "-inf"}, ${p.max ?? "+inf"}]`, span: argExpr.span });
-            }
-            if (p.enum && !p.enum.includes(val)) {
-              pushDiag({ code: "CAPABILITY_ARG_ENUM", severity: "error", message: `Parameter '${p.name}' of '${contract.name}' must be one of: ${p.enum.join(", ")}`, span: argExpr.span });
-            }
+            const vErr = validateScalarConstraint(p, staticNum, contract.name);
+            if (vErr) err(vErr.code, vErr.message, argExpr.span);
           } else if (argExpr.kind === "TextLit") {
-            if (p.maxLength !== undefined && argExpr.value.length > p.maxLength) {
-              pushDiag({ code: "CAPABILITY_ARG_TOO_LONG", severity: "error", message: `Parameter '${p.name}' exceeds maxLength ${p.maxLength}`, span: argExpr.span });
-            }
-            if (p.enum && !p.enum.includes(argExpr.value)) {
-              pushDiag({ code: "CAPABILITY_ARG_ENUM", severity: "error", message: `Parameter '${p.name}' of '${contract.name}' must be one of: ${p.enum.join(", ")}`, span: argExpr.span });
-            }
+            const vErr = validateScalarConstraint(p, argExpr.value, contract.name);
+            if (vErr) err(vErr.code, vErr.message, argExpr.span);
           }
         }
         resultType = TYPE_ACTION;
@@ -819,17 +643,35 @@ export function checkAst(
   };
 
   for (const sig of functions.values()) {
+    currentFnName = sig.name;
     const scope = new Map<string, SimonType>();
     for (const p of sig.params) scope.set(p.name, p.type);
     const actualRet = checkBlock(sig.decl.body, scope, sig.returnType);
     expectType(actualRet, sig.returnType, sig.decl.body.result.span, scope, `Function '${sig.name}' returns '${typeToString(actualRet)}', expected '${typeToString(sig.returnType)}'`);
   }
+  currentFnName = null;
+
+  // 4. Static call-graph cycle detection
+  const color = new Map<string, 0 | 1 | 2>();
+  const dfsCycle = (fnName: string, stack: string[]) => {
+    color.set(fnName, 1);
+    for (const next of callEdges.get(fnName) ?? []) {
+      const c = color.get(next) ?? 0;
+      if (c === 1) {
+        const cycle = [...stack.slice(stack.indexOf(next)), next].join(" -> ");
+        err("RECURSION_FORBIDDEN", `Recursive call cycle detected: ${cycle}`, functions.get(fnName)!.decl.span);
+      } else if (c === 0) dfsCycle(next, [...stack, next]);
+    }
+    color.set(fnName, 2);
+  };
+  for (const fnName of functions.keys()) {
+    if ((color.get(fnName) ?? 0) === 0) dfsCycle(fnName, [fnName]);
+  }
 
   for (const h of handlers.values()) {
     const scope = new Map<string, SimonType>();
-    if (h.decl.params.length === 1 && h.eventType) {
-      scope.set(h.decl.params[0]!.name, h.eventType);
-    } else if (h.decl.params.length === 2 && h.stateType && h.eventType) {
+    if (h.decl.params.length === 1 && h.eventType) scope.set(h.decl.params[0]!.name, h.eventType);
+    else if (h.decl.params.length === 2 && h.stateType && h.eventType) {
       scope.set(h.decl.params[0]!.name, h.stateType);
       scope.set(h.decl.params[1]!.name, h.eventType);
     }
@@ -840,23 +682,25 @@ export function checkAst(
   const requiredCapabilities: RequiredCapability[] = Array.from(capSpans.entries()).map(([name, v]) => ({
     name,
     effect: v.effect,
-    spans: v.spans,
+    spans: Object.freeze(v.spans),
   }));
 
   const status = diagnostics.length > 0 ? "invalid" : holes.length > 0 ? "incomplete" : "valid";
-  return {
+  const cp: CheckedProgram = Object.freeze({
     status,
     revision,
     source,
     syntax,
     ast,
-    diagnostics,
-    holes,
+    diagnostics: Object.freeze(diagnostics),
+    holes: Object.freeze(holes),
     functions,
     handlers,
-    requiredCapabilities,
+    requiredCapabilities: Object.freeze(requiredCapabilities),
     nodeMap,
     manifest: context.manifest,
     limits,
-  };
+  });
+  VALID_CHECKED_PROGRAMS.add(cp);
+  return cp;
 }

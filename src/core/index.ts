@@ -1,6 +1,7 @@
 export { BUILTINS, BUILTIN_MAP } from "./builtins.js";
 export type { BuiltinSpec } from "./builtins.js";
-export { check, checkAst } from "./checker.js";
+export { check, checkAst, isCheckedProgramAuthentic } from "./checker.js";
+export { DataBoundaryError } from "./data.js";
 export { describe, exportGbnf } from "./describe.js";
 export { plan } from "./eval.js";
 export { format } from "./format.js";

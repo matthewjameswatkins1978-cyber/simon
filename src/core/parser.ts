@@ -230,6 +230,9 @@ class Parser {
           this.expect("COLON", "':'");
           const ftype = this.parseTypeExpr();
           fields.push({ name: fname.value, typeExpr: ftype, span: this.spanFrom(fname.span, ftype.span) });
+          if (fields.length > this.limits.maxRecordFields) {
+            this.error("RECORD_TOO_LARGE", `Record type exceeds maxRecordFields (${this.limits.maxRecordFields})`, fname.span);
+          }
           this.skipNewlines();
           if (this.peek().kind === "COMMA") {
             this.advance();
@@ -465,6 +468,10 @@ class Parser {
         this.skipNewlines();
         while (this.peek().kind !== "RBRACKET") {
           items.push(this.parseExpr(0));
+          if (items.length > this.limits.maxListLength) {
+            this.error("LIST_TOO_LONG", `List literal exceeds maxListLength (${this.limits.maxListLength})`, lb.span);
+            throw new ParseAbort();
+          }
           this.skipNewlines();
           if (this.peek().kind === "COMMA") {
             this.advance();
@@ -495,6 +502,9 @@ class Parser {
           this.expect("COLON", "':'");
           const value = this.parseExpr(0);
           fields.push({ name: fname.value, value, span: this.spanFrom(fname.span, value.span) });
+          if (fields.length > this.limits.maxRecordFields) {
+            this.error("RECORD_TOO_LARGE", `Record literal exceeds maxRecordFields (${this.limits.maxRecordFields})`, fname.span);
+          }
           this.skipNewlines();
           if (this.peek().kind === "COMMA") {
             this.advance();

@@ -29,8 +29,12 @@ function fmtExpr(e: Expr, indent: number): string {
       return `[${e.items.map((it) => fmtExpr(it, indent)).join(", ")}]`;
     case "RecordLit":
       return `{ ${e.fields.map((f) => `${f.name}: ${fmtExpr(f.value, indent)}`).join(", ")} }`;
-    case "FieldAccess":
-      return `${fmtExpr(e.target, indent)}.${e.field}`;
+    case "FieldAccess": {
+      const needsParens =
+        e.target.kind === "IfExpr" || e.target.kind === "BinaryExpr" || e.target.kind === "UnaryExpr";
+      const targetStr = fmtExpr(e.target, indent);
+      return `${needsParens ? `(${targetStr})` : targetStr}.${e.field}`;
+    }
     case "UnaryExpr":
       return `${e.op}${fmtExpr(e.operand, indent)}`;
     case "BinaryExpr":
