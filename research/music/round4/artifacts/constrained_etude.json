@@ -1,0 +1,664 @@
+{
+  "format": "simon-music-round4-piece-v1",
+  "id": "constrained_etude",
+  "title": "Glass 78 — Constrained Etude",
+  "description": "Two-phrase accented C-major melody and I-vi-IV-V harmony with explicit voice registers/leaps and strict order.",
+  "tuning": {
+    "kind": "edo",
+    "steps": 12,
+    "name": "12-EDO"
+  },
+  "duration": [
+    2,
+    1
+  ],
+  "instrumentIds": [
+    "lead_pulse",
+    "tri_bass",
+    "saw_pad",
+    "sine_sweet",
+    "noise_perc"
+  ],
+  "eventCount": 22,
+  "eventDigest": "9319b5d317ff7897",
+  "events": [
+    {
+      "track": "alto",
+      "onset": [
+        0,
+        1
+      ],
+      "duration": [
+        1,
+        2
+      ],
+      "gate": [
+        1,
+        2
+      ],
+      "step": 64,
+      "velocity": 1,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "bass",
+      "onset": [
+        0,
+        1
+      ],
+      "duration": [
+        1,
+        2
+      ],
+      "gate": [
+        1,
+        2
+      ],
+      "step": 60,
+      "velocity": 1,
+      "instrument": "tri_bass",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        0,
+        1
+      ],
+      "duration": [
+        1,
+        4
+      ],
+      "gate": [
+        1,
+        8
+      ],
+      "step": 72,
+      "velocity": 1.24,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "soprano",
+      "onset": [
+        0,
+        1
+      ],
+      "duration": [
+        1,
+        2
+      ],
+      "gate": [
+        1,
+        2
+      ],
+      "step": 67,
+      "velocity": 1,
+      "instrument": "sine_sweet",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        1,
+        4
+      ],
+      "duration": [
+        1,
+        4
+      ],
+      "gate": [
+        1,
+        8
+      ],
+      "step": 76,
+      "velocity": 1.20422,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "alto",
+      "onset": [
+        1,
+        2
+      ],
+      "duration": [
+        1,
+        2
+      ],
+      "gate": [
+        1,
+        2
+      ],
+      "step": 60,
+      "velocity": 1,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "bass",
+      "onset": [
+        1,
+        2
+      ],
+      "duration": [
+        1,
+        2
+      ],
+      "gate": [
+        1,
+        2
+      ],
+      "step": 57,
+      "velocity": 1,
+      "instrument": "tri_bass",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        1,
+        2
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 79,
+      "velocity": 1.527731,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "soprano",
+      "onset": [
+        1,
+        2
+      ],
+      "duration": [
+        1,
+        2
+      ],
+      "gate": [
+        1,
+        2
+      ],
+      "step": 64,
+      "velocity": 1,
+      "instrument": "sine_sweet",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        5,
+        8
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 76,
+      "velocity": 1.172769,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        3,
+        4
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 72,
+      "velocity": 1.216731,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "alto",
+      "onset": [
+        1,
+        1
+      ],
+      "duration": [
+        1,
+        2
+      ],
+      "gate": [
+        1,
+        2
+      ],
+      "step": 60,
+      "velocity": 1,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "bass",
+      "onset": [
+        1,
+        1
+      ],
+      "duration": [
+        1,
+        2
+      ],
+      "gate": [
+        1,
+        2
+      ],
+      "step": 57,
+      "velocity": 1,
+      "instrument": "tri_bass",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        1,
+        1
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        8
+      ],
+      "step": 69,
+      "velocity": 1.096,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "soprano",
+      "onset": [
+        1,
+        1
+      ],
+      "duration": [
+        1,
+        2
+      ],
+      "gate": [
+        1,
+        2
+      ],
+      "step": 65,
+      "velocity": 1,
+      "instrument": "sine_sweet",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        9,
+        8
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        8
+      ],
+      "step": 72,
+      "velocity": 1.121758,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        5,
+        4
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        8
+      ],
+      "step": 76,
+      "velocity": 1.20422,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        11,
+        8
+      ],
+      "duration": [
+        1,
+        4
+      ],
+      "gate": [
+        1,
+        4
+      ],
+      "step": 72,
+      "velocity": 1.402198,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "alto",
+      "onset": [
+        3,
+        2
+      ],
+      "duration": [
+        1,
+        2
+      ],
+      "gate": [
+        1,
+        2
+      ],
+      "step": 62,
+      "velocity": 1,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "bass",
+      "onset": [
+        3,
+        2
+      ],
+      "duration": [
+        1,
+        2
+      ],
+      "gate": [
+        1,
+        2
+      ],
+      "step": 59,
+      "velocity": 1,
+      "instrument": "tri_bass",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "soprano",
+      "onset": [
+        3,
+        2
+      ],
+      "duration": [
+        1,
+        2
+      ],
+      "gate": [
+        1,
+        2
+      ],
+      "step": 67,
+      "velocity": 1,
+      "instrument": "sine_sweet",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        13,
+        8
+      ],
+      "duration": [
+        1,
+        4
+      ],
+      "gate": [
+        1,
+        4
+      ],
+      "step": 69,
+      "velocity": 1.099269,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    }
+  ],
+  "analysis": {
+    "harmony": {
+      "voices": [
+        {
+          "id": "bass",
+          "step": 60,
+          "min": 55,
+          "max": 60,
+          "maxLeap": 3
+        },
+        {
+          "id": "alto",
+          "step": 64,
+          "min": 56,
+          "max": 66,
+          "maxLeap": 4
+        },
+        {
+          "id": "soprano",
+          "step": 67,
+          "min": 64,
+          "max": 68,
+          "maxLeap": 3
+        }
+      ],
+      "constrainedCost": 17,
+      "constrainedStates": 20,
+      "bound": {
+        "worstTransitionsTotal": 144,
+        "worstCostTotal": 40
+      },
+      "baselineCost": 9,
+      "baselineViolations": [
+        {
+          "index": 1,
+          "voice": "soprano",
+          "kind": "register",
+          "step": 69,
+          "min": 64,
+          "max": 68
+        },
+        {
+          "index": 2,
+          "voice": "soprano",
+          "kind": "register",
+          "step": 69,
+          "min": 64,
+          "max": 68
+        }
+      ],
+      "movements": [
+        {
+          "index": 0,
+          "cost": 0,
+          "states": 3,
+          "to": [
+            60,
+            64,
+            67
+          ]
+        },
+        {
+          "index": 1,
+          "cost": 10,
+          "states": 6,
+          "to": [
+            57,
+            60,
+            64
+          ]
+        },
+        {
+          "index": 2,
+          "cost": 1,
+          "states": 5,
+          "to": [
+            57,
+            60,
+            65
+          ]
+        },
+        {
+          "index": 3,
+          "cost": 6,
+          "states": 6,
+          "to": [
+            59,
+            62,
+            67
+          ]
+        }
+      ]
+    },
+    "melodyPhrases": [
+      {
+        "index": 0,
+        "start": [
+          0,
+          1
+        ],
+        "end": [
+          7,
+          8
+        ],
+        "indices": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "index": 1,
+        "start": [
+          1,
+          1
+        ],
+        "end": [
+          15,
+          8
+        ],
+        "indices": [
+          6,
+          7,
+          8,
+          9,
+          10
+        ]
+      }
+    ]
+  }
+}

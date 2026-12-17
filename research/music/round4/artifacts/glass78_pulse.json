@@ -1,0 +1,1160 @@
+{
+  "format": "simon-music-round4-piece-v1",
+  "id": "glass78_pulse",
+  "title": "Glass '78 Pulse",
+  "description": "Four-track tracker pattern: pulse lead, triangle bass, saw arpeggio driven by constrained voicings, noise percussion.",
+  "tuning": {
+    "kind": "edo",
+    "steps": 12,
+    "name": "12-EDO"
+  },
+  "duration": [
+    2,
+    1
+  ],
+  "instrumentIds": [
+    "lead_pulse",
+    "tri_bass",
+    "saw_pad",
+    "sine_sweet",
+    "noise_perc"
+  ],
+  "eventCount": 46,
+  "eventDigest": "907ef03d55c16eb8",
+  "events": [
+    {
+      "track": "arp",
+      "onset": [
+        0,
+        1
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 60,
+      "velocity": 0.75,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "bass",
+      "onset": [
+        0,
+        1
+      ],
+      "duration": [
+        1,
+        2
+      ],
+      "gate": [
+        1,
+        2
+      ],
+      "step": 48,
+      "velocity": 0.9,
+      "instrument": "tri_bass",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        0,
+        1
+      ],
+      "duration": [
+        1,
+        4
+      ],
+      "gate": [
+        1,
+        8
+      ],
+      "step": 72,
+      "velocity": 1.24,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "perc",
+      "onset": [
+        0,
+        1
+      ],
+      "duration": [
+        1,
+        16
+      ],
+      "gate": [
+        1,
+        32
+      ],
+      "step": 60,
+      "velocity": 1,
+      "instrument": "noise_perc",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "arp",
+      "onset": [
+        1,
+        8
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 64,
+      "velocity": 0.75,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "perc",
+      "onset": [
+        1,
+        8
+      ],
+      "duration": [
+        1,
+        16
+      ],
+      "gate": [
+        1,
+        32
+      ],
+      "step": 64,
+      "velocity": 0.35,
+      "instrument": "noise_perc",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "arp",
+      "onset": [
+        1,
+        4
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 67,
+      "velocity": 0.75,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        1,
+        4
+      ],
+      "duration": [
+        1,
+        4
+      ],
+      "gate": [
+        1,
+        8
+      ],
+      "step": 76,
+      "velocity": 1.20422,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "perc",
+      "onset": [
+        1,
+        4
+      ],
+      "duration": [
+        1,
+        16
+      ],
+      "gate": [
+        1,
+        32
+      ],
+      "step": 62,
+      "velocity": 0.8,
+      "instrument": "noise_perc",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "arp",
+      "onset": [
+        3,
+        8
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 64,
+      "velocity": 0.75,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "perc",
+      "onset": [
+        3,
+        8
+      ],
+      "duration": [
+        1,
+        16
+      ],
+      "gate": [
+        1,
+        32
+      ],
+      "step": 64,
+      "velocity": 0.35,
+      "instrument": "noise_perc",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "arp",
+      "onset": [
+        1,
+        2
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 57,
+      "velocity": 0.75,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "bass",
+      "onset": [
+        1,
+        2
+      ],
+      "duration": [
+        1,
+        2
+      ],
+      "gate": [
+        1,
+        2
+      ],
+      "step": 57,
+      "velocity": 0.9,
+      "instrument": "tri_bass",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        1,
+        2
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 79,
+      "velocity": 1.527731,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "perc",
+      "onset": [
+        1,
+        2
+      ],
+      "duration": [
+        1,
+        16
+      ],
+      "gate": [
+        1,
+        32
+      ],
+      "step": 60,
+      "velocity": 1,
+      "instrument": "noise_perc",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "arp",
+      "onset": [
+        5,
+        8
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 60,
+      "velocity": 0.75,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        5,
+        8
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 76,
+      "velocity": 1.172769,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "perc",
+      "onset": [
+        5,
+        8
+      ],
+      "duration": [
+        1,
+        16
+      ],
+      "gate": [
+        1,
+        32
+      ],
+      "step": 64,
+      "velocity": 0.35,
+      "instrument": "noise_perc",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "arp",
+      "onset": [
+        3,
+        4
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 64,
+      "velocity": 0.75,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        3,
+        4
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 72,
+      "velocity": 1.216731,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "perc",
+      "onset": [
+        3,
+        4
+      ],
+      "duration": [
+        1,
+        16
+      ],
+      "gate": [
+        1,
+        32
+      ],
+      "step": 62,
+      "velocity": 0.8,
+      "instrument": "noise_perc",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "arp",
+      "onset": [
+        7,
+        8
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 60,
+      "velocity": 0.75,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "perc",
+      "onset": [
+        7,
+        8
+      ],
+      "duration": [
+        1,
+        16
+      ],
+      "gate": [
+        1,
+        32
+      ],
+      "step": 64,
+      "velocity": 0.35,
+      "instrument": "noise_perc",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "arp",
+      "onset": [
+        1,
+        1
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 57,
+      "velocity": 0.75,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "bass",
+      "onset": [
+        1,
+        1
+      ],
+      "duration": [
+        1,
+        2
+      ],
+      "gate": [
+        1,
+        2
+      ],
+      "step": 53,
+      "velocity": 0.9,
+      "instrument": "tri_bass",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        1,
+        1
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 69,
+      "velocity": 1.096,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "perc",
+      "onset": [
+        1,
+        1
+      ],
+      "duration": [
+        1,
+        16
+      ],
+      "gate": [
+        1,
+        32
+      ],
+      "step": 60,
+      "velocity": 1,
+      "instrument": "noise_perc",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "arp",
+      "onset": [
+        9,
+        8
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 60,
+      "velocity": 0.75,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        9,
+        8
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 72,
+      "velocity": 1.121758,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "perc",
+      "onset": [
+        9,
+        8
+      ],
+      "duration": [
+        1,
+        16
+      ],
+      "gate": [
+        1,
+        32
+      ],
+      "step": 64,
+      "velocity": 0.35,
+      "instrument": "noise_perc",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "arp",
+      "onset": [
+        5,
+        4
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 65,
+      "velocity": 0.75,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        5,
+        4
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 76,
+      "velocity": 1.20422,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "perc",
+      "onset": [
+        5,
+        4
+      ],
+      "duration": [
+        1,
+        16
+      ],
+      "gate": [
+        1,
+        32
+      ],
+      "step": 62,
+      "velocity": 0.8,
+      "instrument": "noise_perc",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "arp",
+      "onset": [
+        11,
+        8
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 60,
+      "velocity": 0.75,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        11,
+        8
+      ],
+      "duration": [
+        1,
+        4
+      ],
+      "gate": [
+        1,
+        8
+      ],
+      "step": 72,
+      "velocity": 1.402198,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "perc",
+      "onset": [
+        11,
+        8
+      ],
+      "duration": [
+        1,
+        16
+      ],
+      "gate": [
+        1,
+        32
+      ],
+      "step": 64,
+      "velocity": 0.35,
+      "instrument": "noise_perc",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "arp",
+      "onset": [
+        3,
+        2
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 59,
+      "velocity": 0.75,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "bass",
+      "onset": [
+        3,
+        2
+      ],
+      "duration": [
+        1,
+        2
+      ],
+      "gate": [
+        1,
+        2
+      ],
+      "step": 55,
+      "velocity": 0.9,
+      "instrument": "tri_bass",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "perc",
+      "onset": [
+        3,
+        2
+      ],
+      "duration": [
+        1,
+        16
+      ],
+      "gate": [
+        1,
+        32
+      ],
+      "step": 60,
+      "velocity": 1,
+      "instrument": "noise_perc",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "arp",
+      "onset": [
+        13,
+        8
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 62,
+      "velocity": 0.75,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "lead",
+      "onset": [
+        13,
+        8
+      ],
+      "duration": [
+        1,
+        4
+      ],
+      "gate": [
+        1,
+        8
+      ],
+      "step": 69,
+      "velocity": 1.099269,
+      "instrument": "lead_pulse",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "perc",
+      "onset": [
+        13,
+        8
+      ],
+      "duration": [
+        1,
+        16
+      ],
+      "gate": [
+        1,
+        32
+      ],
+      "step": 64,
+      "velocity": 0.35,
+      "instrument": "noise_perc",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "arp",
+      "onset": [
+        7,
+        4
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 67,
+      "velocity": 0.75,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "perc",
+      "onset": [
+        7,
+        4
+      ],
+      "duration": [
+        1,
+        16
+      ],
+      "gate": [
+        1,
+        32
+      ],
+      "step": 62,
+      "velocity": 0.8,
+      "instrument": "noise_perc",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "arp",
+      "onset": [
+        15,
+        8
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "gate": [
+        1,
+        16
+      ],
+      "step": 62,
+      "velocity": 0.75,
+      "instrument": "saw_pad",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    },
+    {
+      "track": "perc",
+      "onset": [
+        15,
+        8
+      ],
+      "duration": [
+        1,
+        16
+      ],
+      "gate": [
+        1,
+        32
+      ],
+      "step": 64,
+      "velocity": 0.35,
+      "instrument": "noise_perc",
+      "tuning": {
+        "kind": "edo",
+        "name": "12-EDO",
+        "steps": 12
+      }
+    }
+  ],
+  "analysis": {
+    "rows": 32,
+    "rowDuration": [
+      1,
+      16
+    ],
+    "eventCount": 46,
+    "baselineViolations": [
+      {
+        "index": 1,
+        "voice": "soprano",
+        "kind": "register",
+        "step": 69,
+        "min": 64,
+        "max": 68
+      },
+      {
+        "index": 2,
+        "voice": "soprano",
+        "kind": "register",
+        "step": 69,
+        "min": 64,
+        "max": 68
+      }
+    ],
+    "constrainedCost": 17
+  },
+  "tracker": {
+    "rows": 32,
+    "rowDuration": [
+      1,
+      16
+    ],
+    "tracks": [
+      {
+        "id": "lead",
+        "instrument": "lead_pulse",
+        "tuning": {
+          "kind": "edo",
+          "name": "12-EDO",
+          "steps": 12
+        },
+        "cellCount": 10
+      },
+      {
+        "id": "bass",
+        "instrument": "tri_bass",
+        "tuning": {
+          "kind": "edo",
+          "name": "12-EDO",
+          "steps": 12
+        },
+        "cellCount": 4
+      },
+      {
+        "id": "arp",
+        "instrument": "saw_pad",
+        "tuning": {
+          "kind": "edo",
+          "name": "12-EDO",
+          "steps": 12
+        },
+        "cellCount": 16
+      },
+      {
+        "id": "perc",
+        "instrument": "noise_perc",
+        "tuning": {
+          "kind": "edo",
+          "name": "12-EDO",
+          "steps": 12
+        },
+        "cellCount": 16
+      }
+    ]
+  }
+}
