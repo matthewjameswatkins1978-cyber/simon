@@ -1,0 +1,4475 @@
+{
+  "lane": "SIMON-LOGIC-005",
+  "baselineSutSha": "3fd3898324d23f05c79106953fde2199e2672be6",
+  "sessionImplementation": "EXPLICITLY LABELLED INDEPENDENT REFERENCE MODEL (no SIMON-REPL SUT API at pinned 3fd3898; not claimed as SUT passes)",
+  "sutReplAvailable": false,
+  "sutSessionPassClaim": null,
+  "node": "v24.19.0",
+  "runtimeMs": 66.9,
+  "summary": {
+    "fixturesTotal": 36,
+    "fixturesPassed": 36,
+    "fixturesFailed": 0,
+    "fixturesByFeature": {
+      "revisions": 2,
+      "stale_requests": 3,
+      "failed_edits": 3,
+      "deletion": 3,
+      "undo_redo_branching": 3,
+      "bounded_history": 3,
+      "duplicate_request_ids": 3,
+      "cancellation": 4,
+      "commit_vs_host_failure": 3,
+      "authority_non_escalation": 3,
+      "no_replay_effects": 1,
+      "export_equivalence": 3,
+      "presentation_spoofing": 2
+    },
+    "baselineChecksTotal": 6,
+    "baselineChecksPassed": 6,
+    "baselineChecksFailed": 0,
+    "adapterEnabled": false,
+    "adapterFixturesFailed": 0,
+    "harnessErrors": 0,
+    "strictMode": false,
+    "modelAccuracy": "NOT_MEASURED (no model calls)"
+  },
+  "baselineProbes": {
+    "plan": {
+      "checkStatus": "valid",
+      "planOk": true,
+      "actionCount": 2,
+      "revision": "sha256:c4a948545ef54b09b45c4e88424771c066984a3e9c7aa3573f88774bf2164ade"
+    },
+    "runOk": {
+      "status": "ok",
+      "executedCount": 2,
+      "rolledBack": false
+    },
+    "runDenied": {
+      "status": "denied",
+      "executedCount": 0,
+      "violations": [
+        "action[1]: capability 'ui.badge' is not granted"
+      ],
+      "rolledBack": false
+    },
+    "runPartial": {
+      "status": "partial_failure",
+      "executedCount": 1,
+      "failedIndex": 1,
+      "unexecutedCount": 0,
+      "rolledBack": false,
+      "error": "simulated host failure"
+    },
+    "library": {
+      "moduleCount": 10,
+      "restrictedSearch": [
+        {
+          "symbolId": "cap.reference#turtle.turn",
+          "availability": "restricted"
+        }
+      ],
+      "permittedSearch": [
+        {
+          "symbolId": "cap.reference#ui.text",
+          "availability": "permitted"
+        }
+      ],
+      "grantsUnchanged": true,
+      "validationOk": true,
+      "validationModules": 10,
+      "validationSymbols": 113,
+      "validationIssues": 0
+    },
+    "replApi": {
+      "createSession": "undefined",
+      "createRepl": "undefined",
+      "transactionalSession": "undefined",
+      "hasReplSymbols": []
+    }
+  },
+  "baselineChecks": [
+    {
+      "id": "baseline-plan",
+      "ok": true,
+      "detail": {
+        "checkStatus": "valid",
+        "planOk": true,
+        "actionCount": 2,
+        "revision": "sha256:c4a948545ef54b09b45c4e88424771c066984a3e9c7aa3573f88774bf2164ade"
+      }
+    },
+    {
+      "id": "baseline-host-run-success",
+      "ok": true,
+      "detail": {
+        "status": "ok",
+        "executedCount": 2,
+        "rolledBack": false
+      }
+    },
+    {
+      "id": "baseline-host-run-denied-no-effects",
+      "ok": true,
+      "detail": {
+        "status": "denied",
+        "executedCount": 0,
+        "violations": [
+          "action[1]: capability 'ui.badge' is not granted"
+        ],
+        "rolledBack": false
+      }
+    },
+    {
+      "id": "baseline-host-partial-failure-no-rollback",
+      "ok": true,
+      "detail": {
+        "status": "partial_failure",
+        "executedCount": 1,
+        "failedIndex": 1,
+        "unexecutedCount": 0,
+        "rolledBack": false,
+        "error": "simulated host failure"
+      }
+    },
+    {
+      "id": "baseline-library-discovery-no-escalation",
+      "ok": true,
+      "detail": {
+        "moduleCount": 10,
+        "restrictedSearch": [
+          {
+            "symbolId": "cap.reference#turtle.turn",
+            "availability": "restricted"
+          }
+        ],
+        "permittedSearch": [
+          {
+            "symbolId": "cap.reference#ui.text",
+            "availability": "permitted"
+          }
+        ],
+        "grantsUnchanged": true,
+        "validationOk": true,
+        "validationModules": 10,
+        "validationSymbols": 113,
+        "validationIssues": 0
+      }
+    },
+    {
+      "id": "baseline-no-repl-api",
+      "ok": true,
+      "detail": {
+        "createSession": "undefined",
+        "createRepl": "undefined",
+        "transactionalSession": "undefined",
+        "hasReplSymbols": []
+      }
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "r5-edit-valid-and-revision-change",
+      "feature": "revisions",
+      "description": "Valid edit commits atomically, advances revision/content hash, clears redo and records history.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "e1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "e2",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:2:6b1940997859",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:6b19409978590a271081536e638c6b41346a7020d4fc3652bffbc367a1cc24b6",
+        "revision": "rev:2:6b1940997859",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 2,
+          "redoDepth": 0,
+          "totalEntries": 2,
+          "totalBytes": 51,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-stale-edit-rejected-and-idempotent",
+      "feature": "stale_requests",
+      "description": "Request against an older revision fails with STALE_REVISION, mutates nothing, and duplicate returns cached failure.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "e1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "e2",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:2:ce401d40b968",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "stale1",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "STALE_REVISION",
+            "duplicate": false,
+            "revision": "rev:2:ce401d40b968",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "stale1",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "STALE_REVISION",
+            "duplicate": true,
+            "revision": "rev:2:ce401d40b968",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:ce401d40b968d60eb5ce6fc4e85cfac0d30119e51c31a2a13461e9cbcd26bdce",
+        "revision": "rev:2:ce401d40b968",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 2,
+          "redoDepth": 0,
+          "totalEntries": 2,
+          "totalBytes": 51,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-missing-revision-rejected",
+      "feature": "revisions",
+      "description": "Mutating request without expectedRevision is rejected MISSING_REVISION.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "m1",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "MISSING_REVISION",
+            "duplicate": false,
+            "revision": "rev:0:e3b0c44298fc",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "revision": "rev:0:e3b0c44298fc",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 0,
+          "redoDepth": 0,
+          "totalEntries": 0,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-failed-edit-rolls-back-no-history",
+      "feature": "failed_edits",
+      "description": "Failed type check does not mutate source, revision, history, pending or effects; corrected edit then succeeds with same expected revision.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "bad1",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "CHECK_FAILED",
+            "duplicate": false,
+            "revision": "rev:0:e3b0c44298fc",
+            "commitStatus": "rejected",
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "bad1",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "CHECK_FAILED",
+            "duplicate": true,
+            "revision": "rev:0:e3b0c44298fc",
+            "commitStatus": "rejected",
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "good1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:c9f20ae73833c7886912bcb8ad9467cd5bb01d698b78523be67f4fbdb60ea3f6",
+        "revision": "rev:1:c9f20ae73833",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 1,
+          "redoDepth": 0,
+          "totalEntries": 1,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-incomplete-source-rejected",
+      "feature": "failed_edits",
+      "description": "Typed-hole incomplete source is rejected transactionally with CHECK_INCOMPLETE; no mutation.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "inc1",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "CHECK_INCOMPLETE",
+            "duplicate": false,
+            "revision": "rev:0:e3b0c44298fc",
+            "commitStatus": "rejected",
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "revision": "rev:0:e3b0c44298fc",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 0,
+          "redoDepth": 0,
+          "totalEntries": 0,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-source-too-large-and-invalid-range",
+      "feature": "failed_edits",
+      "description": "Size and range bounds reject transactionally; no revision/history/effects change.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "big1",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "SOURCE_TOO_LARGE",
+            "duplicate": false,
+            "revision": "rev:0:e3b0c44298fc",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "rng1",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "INVALID_RANGE",
+            "duplicate": false,
+            "revision": "rev:0:e3b0c44298fc",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "rng2",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "INVALID_RANGE",
+            "duplicate": false,
+            "revision": "rev:0:e3b0c44298fc",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "revision": "rev:0:e3b0c44298fc",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 0,
+          "redoDepth": 0,
+          "totalEntries": 0,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-delete-range-undo-redo",
+      "feature": "deletion",
+      "description": "Range deletion commits a new valid document; undo restores deleted text; redo re-deletes without effects.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "d0",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:5595a99e028e",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "d1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:2:2da26b7283f4",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 39,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "u1",
+          "resultSummary": {
+            "ok": true,
+            "status": "undone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:3:5595a99e028e",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 1,
+              "totalEntries": 2,
+              "totalBytes": 20,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "r1",
+          "resultSummary": {
+            "ok": true,
+            "status": "redone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:4:2da26b7283f4",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 39,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s5",
+          "ok": true,
+          "requestId": "d2",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:5:e3b0c44298fc",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 3,
+              "redoDepth": 0,
+              "totalEntries": 3,
+              "totalBytes": 59,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "revision": "rev:5:e3b0c44298fc",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 3,
+          "redoDepth": 0,
+          "totalEntries": 3,
+          "totalBytes": 59,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-delete-invalid-result-rejected",
+      "feature": "deletion",
+      "description": "Deletion that would produce invalid source is rejected with no mutation/history.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "d0",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "d1",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "CHECK_FAILED",
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "rejected",
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:c9f20ae73833c7886912bcb8ad9467cd5bb01d698b78523be67f4fbdb60ea3f6",
+        "revision": "rev:1:c9f20ae73833",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 1,
+          "redoDepth": 0,
+          "totalEntries": 1,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-delete-stale-and-duplicate",
+      "feature": "deletion",
+      "description": "Stale delete rejected; duplicate delete returns cached outcome and does not delete second range.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "d0",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:5595a99e028e",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "d1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:2:5595a99e028e",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 39,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "d2",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "STALE_REVISION",
+            "duplicate": false,
+            "revision": "rev:2:5595a99e028e",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 39,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "d1",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "REQUEST_ID_CONFLICT",
+            "duplicate": false,
+            "revision": "rev:2:5595a99e028e",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 39,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:5595a99e028e0e21aca849f018380dc57f1511b1ba43ebadcd8df4e025e8634f",
+        "revision": "rev:2:5595a99e028e",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 2,
+          "redoDepth": 0,
+          "totalEntries": 2,
+          "totalBytes": 39,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-undo-redo-linear-and-empty-errors",
+      "feature": "undo_redo_branching",
+      "description": "Undo/redo walk linear history, change revision each time, and empty stack errors do not mutate.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "e1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "e2",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:2:cd3269cd5d16",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "u1",
+          "resultSummary": {
+            "ok": true,
+            "status": "undone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:3:c9f20ae73833",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 1,
+              "totalEntries": 2,
+              "totalBytes": 56,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "u2",
+          "resultSummary": {
+            "ok": true,
+            "status": "undone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:4:e3b0c44298fc",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 2,
+              "totalEntries": 2,
+              "totalBytes": 107,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s5",
+          "ok": true,
+          "requestId": "u3",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "NOTHING_TO_UNDO",
+            "duplicate": false,
+            "revision": "rev:4:e3b0c44298fc",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 2,
+              "totalEntries": 2,
+              "totalBytes": 107,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s6",
+          "ok": true,
+          "requestId": "r1",
+          "resultSummary": {
+            "ok": true,
+            "status": "redone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:5:c9f20ae73833",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 1,
+              "totalEntries": 2,
+              "totalBytes": 56,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s7",
+          "ok": true,
+          "requestId": "r2",
+          "resultSummary": {
+            "ok": true,
+            "status": "redone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:6:cd3269cd5d16",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s8",
+          "ok": true,
+          "requestId": "r3",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "NOTHING_TO_REDO",
+            "duplicate": false,
+            "revision": "rev:6:cd3269cd5d16",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:cd3269cd5d16fc65e9cc6f74e6bdb70f0abf77656b9ea51e58298d4ed935afa9",
+        "revision": "rev:6:cd3269cd5d16",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 2,
+          "redoDepth": 0,
+          "totalEntries": 2,
+          "totalBytes": 51,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-undo-branch-discards-redo",
+      "feature": "undo_redo_branching",
+      "description": "New commit after undo creates a branch and discards redo branch; old redo cannot be replayed.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "e1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "e2",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:2:8b8109947d72",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "u1",
+          "resultSummary": {
+            "ok": true,
+            "status": "undone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:3:c9f20ae73833",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 1,
+              "totalEntries": 2,
+              "totalBytes": 59,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "e3",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:4:27c4ee430c88",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s5",
+          "ok": true,
+          "requestId": "r1",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "NOTHING_TO_REDO",
+            "duplicate": false,
+            "revision": "rev:4:27c4ee430c88",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:27c4ee430c8841f57e9343bb139994fc6e4cc59e439b4d01408d12b0082eb413",
+        "revision": "rev:4:27c4ee430c88",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 2,
+          "redoDepth": 0,
+          "totalEntries": 2,
+          "totalBytes": 51,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-undo-redo-aba-stale-rejected",
+      "feature": "stale_requests",
+      "description": "Revision token does not return to old value after undo/redo (ABA guarded); stale old revision rejected even when source matches.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "e1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "u1",
+          "resultSummary": {
+            "ok": true,
+            "status": "undone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:2:e3b0c44298fc",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 1,
+              "totalEntries": 1,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "r1",
+          "resultSummary": {
+            "ok": true,
+            "status": "redone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:3:c9f20ae73833",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "staleA",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "STALE_REVISION",
+            "duplicate": false,
+            "revision": "rev:3:c9f20ae73833",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s5",
+          "ok": true,
+          "requestId": "live",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:4:5911640e6a16",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s6",
+          "ok": true,
+          "requestId": "staleB",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "STALE_REVISION",
+            "duplicate": false,
+            "revision": "rev:4:5911640e6a16",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:5911640e6a16b1ba8d1e10a468d67ec5a1fa2a10cb92d4edcf11d2017a03ac24",
+        "revision": "rev:4:5911640e6a16",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 2,
+          "redoDepth": 0,
+          "totalEntries": 2,
+          "totalBytes": 51,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-duplicate-undo-redo-no-double-step",
+      "feature": "undo_redo_branching",
+      "description": "Duplicate undo/redo request IDs return cached result and do not move history twice.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "e1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "e2",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:2:cd3269cd5d16",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "undo-once",
+          "resultSummary": {
+            "ok": true,
+            "status": "undone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:3:c9f20ae73833",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 1,
+              "totalEntries": 2,
+              "totalBytes": 56,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "undo-once",
+          "resultSummary": {
+            "ok": true,
+            "status": "undone",
+            "code": null,
+            "duplicate": true,
+            "revision": "rev:3:c9f20ae73833",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 1,
+              "totalEntries": 2,
+              "totalBytes": 56,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s5",
+          "ok": true,
+          "requestId": "redo-once",
+          "resultSummary": {
+            "ok": true,
+            "status": "redone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:4:cd3269cd5d16",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s6",
+          "ok": true,
+          "requestId": "redo-once",
+          "resultSummary": {
+            "ok": true,
+            "status": "redone",
+            "code": null,
+            "duplicate": true,
+            "revision": "rev:4:cd3269cd5d16",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:cd3269cd5d16fc65e9cc6f74e6bdb70f0abf77656b9ea51e58298d4ed935afa9",
+        "revision": "rev:4:cd3269cd5d16",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 2,
+          "redoDepth": 0,
+          "totalEntries": 2,
+          "totalBytes": 51,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-history-max-entries",
+      "feature": "bounded_history",
+      "description": "maxHistoryEntries evicts oldest undo entries deterministically; current document remains reachable; undo stops after retained entries.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "e1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 2,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "e2",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:2:fc006450ee00",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 2,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "e3",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:3:cd3269cd5d16",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 107,
+              "maxHistoryEntries": 2,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "u1",
+          "resultSummary": {
+            "ok": true,
+            "status": "undone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:4:fc006450ee00",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 1,
+              "totalEntries": 2,
+              "totalBytes": 107,
+              "maxHistoryEntries": 2,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s5",
+          "ok": true,
+          "requestId": "u2",
+          "resultSummary": {
+            "ok": true,
+            "status": "undone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:5:c9f20ae73833",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 2,
+              "totalEntries": 2,
+              "totalBytes": 112,
+              "maxHistoryEntries": 2,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s6",
+          "ok": true,
+          "requestId": "u3",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "NOTHING_TO_UNDO",
+            "duplicate": false,
+            "revision": "rev:5:c9f20ae73833",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 2,
+              "totalEntries": 2,
+              "totalBytes": 112,
+              "maxHistoryEntries": 2,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:c9f20ae73833c7886912bcb8ad9467cd5bb01d698b78523be67f4fbdb60ea3f6",
+        "revision": "rev:5:c9f20ae73833",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 0,
+          "redoDepth": 2,
+          "totalEntries": 2,
+          "totalBytes": 112,
+          "maxHistoryEntries": 2,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-history-max-bytes",
+      "feature": "bounded_history",
+      "description": "maxHistoryBytes evicts oldest history snapshots until total history bytes fit budget; current source is never lost.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "e1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 70,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "e2",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:2:fc006450ee00",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 70,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "e3",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:3:cd3269cd5d16",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 56,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 70,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "u1",
+          "resultSummary": {
+            "ok": true,
+            "status": "undone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:4:fc006450ee00",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 1,
+              "totalEntries": 1,
+              "totalBytes": 56,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 70,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s5",
+          "ok": true,
+          "requestId": "u2",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "NOTHING_TO_UNDO",
+            "duplicate": false,
+            "revision": "rev:4:fc006450ee00",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 1,
+              "totalEntries": 1,
+              "totalBytes": 56,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 70,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:fc006450ee0021b7c74d7cb84daed68b2feb0917fc8a8e4be41fdd4c87d0c8d8",
+        "revision": "rev:4:fc006450ee00",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 0,
+          "redoDepth": 1,
+          "totalEntries": 1,
+          "totalBytes": 56,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 70,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-history-zero-budget",
+      "feature": "bounded_history",
+      "description": "maxHistoryEntries=0 keeps no undo history while commits still work; no unbounded memory.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "e1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 0,
+              "maxHistoryBytes": 0,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "u1",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "NOTHING_TO_UNDO",
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 0,
+              "maxHistoryBytes": 0,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:c9f20ae73833c7886912bcb8ad9467cd5bb01d698b78523be67f4fbdb60ea3f6",
+        "revision": "rev:1:c9f20ae73833",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 0,
+          "redoDepth": 0,
+          "totalEntries": 0,
+          "totalBytes": 0,
+          "maxHistoryEntries": 0,
+          "maxHistoryBytes": 0,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-duplicate-edit-idempotent",
+      "feature": "duplicate_request_ids",
+      "description": "Duplicate request ID with same payload returns cached outcome, no second mutate/history/effect.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "dup-edit",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "dup-edit",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": true,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:c9f20ae73833c7886912bcb8ad9467cd5bb01d698b78523be67f4fbdb60ea3f6",
+        "revision": "rev:1:c9f20ae73833",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 1,
+          "redoDepth": 0,
+          "totalEntries": 1,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-request-id-conflict",
+      "feature": "duplicate_request_ids",
+      "description": "Same request ID with different payload is rejected REQUEST_ID_CONFLICT without changing original cache/state.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "same-id",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "same-id",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "REQUEST_ID_CONFLICT",
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "same-id",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": true,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:c9f20ae73833c7886912bcb8ad9467cd5bb01d698b78523be67f4fbdb60ea3f6",
+        "revision": "rev:1:c9f20ae73833",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 1,
+          "redoDepth": 0,
+          "totalEntries": 1,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-invalid-request-id",
+      "feature": "duplicate_request_ids",
+      "description": "Empty or control-character request IDs rejected INVALID_REQUEST_ID with no mutation; valid IDs case-sensitive.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "INVALID_REQUEST_ID",
+            "duplicate": false,
+            "revision": "rev:0:e3b0c44298fc",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "bad\nid",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "INVALID_REQUEST_ID",
+            "duplicate": false,
+            "revision": "rev:0:e3b0c44298fc",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "CaseID",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "caseid",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:2:9b7e1d2c6433",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:9b7e1d2c6433cf211366ef1af65b51253916270daaaac6973749aea813290aa6",
+        "revision": "rev:2:9b7e1d2c6433",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 2,
+          "redoDepth": 0,
+          "totalEntries": 2,
+          "totalBytes": 51,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-cancel-precommit-no-effects",
+      "feature": "cancellation",
+      "description": "Prepared run is cancelled before resolve; resolve returns CANCELLED and executes no host effects or mutation.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "e1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:0adc3e8a3a1a",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "p-run",
+          "resultSummary": {
+            "ok": true,
+            "status": "pending",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:0adc3e8a3a1a",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "c-run",
+          "resultSummary": {
+            "ok": true,
+            "status": "cancelled",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:0adc3e8a3a1a",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "resolve-run",
+          "resultSummary": {
+            "ok": false,
+            "status": "cancelled",
+            "code": "CANCELLED",
+            "duplicate": false,
+            "revision": "rev:1:0adc3e8a3a1a",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s5",
+          "ok": true,
+          "requestId": "p-run",
+          "resultSummary": {
+            "ok": false,
+            "status": "cancelled",
+            "code": "CANCELLED",
+            "duplicate": true,
+            "revision": null,
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:0adc3e8a3a1aabe6830004ea66768001c2152d99eb6d3465c909bd89214bbdd1",
+        "revision": "rev:1:0adc3e8a3a1a",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 1,
+          "redoDepth": 0,
+          "totalEntries": 1,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-prepared-edit-commit-and-stale",
+      "feature": "cancellation",
+      "description": "Prepared edit commits on resolve; another prepared edit captured at old revision becomes stale after intervening commit; no partial mutation.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "p1",
+          "resultSummary": {
+            "ok": true,
+            "status": "pending",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:0:e3b0c44298fc",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "p2",
+          "resultSummary": {
+            "ok": true,
+            "status": "pending",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:0:e3b0c44298fc",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "res1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "res2",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "STALE_REVISION",
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s5",
+          "ok": true,
+          "requestId": "res3",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "ALREADY_RESOLVED",
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:c9f20ae73833c7886912bcb8ad9467cd5bb01d698b78523be67f4fbdb60ea3f6",
+        "revision": "rev:1:c9f20ae73833",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 1,
+          "redoDepth": 0,
+          "totalEntries": 1,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-cancel-after-commit-not-rollback",
+      "feature": "cancellation",
+      "description": "Cancel after resolve commit returns NOT_PENDING and cannot roll back committed source/revision/effects.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "p1",
+          "resultSummary": {
+            "ok": true,
+            "status": "pending",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:0:e3b0c44298fc",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "res1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:0adc3e8a3a1a",
+            "commitStatus": "committed",
+            "hostStatus": "ok",
+            "executedCount": 2,
+            "effectsAdded": 2,
+            "ledgerLength": 2,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "c1",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "NOT_PENDING",
+            "duplicate": false,
+            "revision": "rev:1:0adc3e8a3a1a",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 2,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "res1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": true,
+            "revision": "rev:1:0adc3e8a3a1a",
+            "commitStatus": "committed",
+            "hostStatus": "ok",
+            "executedCount": 2,
+            "effectsAdded": 0,
+            "ledgerLength": 2,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:0adc3e8a3a1aabe6830004ea66768001c2152d99eb6d3465c909bd89214bbdd1",
+        "revision": "rev:1:0adc3e8a3a1a",
+        "ledgerLength": 2,
+        "history": {
+          "undoDepth": 1,
+          "redoDepth": 0,
+          "totalEntries": 1,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-cancel-unknown-pending",
+      "feature": "cancellation",
+      "description": "Cancelling an unknown/non-pending request is rejected NOT_PENDING without state change.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "c1",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "NOT_PENDING",
+            "duplicate": false,
+            "revision": "rev:0:e3b0c44298fc",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "revision": "rev:0:e3b0c44298fc",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 0,
+          "redoDepth": 0,
+          "totalEntries": 0,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-commit-success-host-partial-failure-no-replay",
+      "feature": "commit_vs_host_failure",
+      "description": "Commit succeeds atomically; hosted action 1 fails -> partial_failure, rolledBack false; duplicate/undo/redo/export do not replay effects.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "commit-run-1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:0adc3e8a3a1a",
+            "commitStatus": "committed",
+            "hostStatus": "partial_failure",
+            "executedCount": 1,
+            "effectsAdded": 2,
+            "ledgerLength": 2,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "commit-run-1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": true,
+            "revision": "rev:1:0adc3e8a3a1a",
+            "commitStatus": "committed",
+            "hostStatus": "partial_failure",
+            "executedCount": 1,
+            "effectsAdded": 0,
+            "ledgerLength": 2,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "undo-after-fail",
+          "resultSummary": {
+            "ok": true,
+            "status": "undone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:2:e3b0c44298fc",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 2,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 1,
+              "totalEntries": 1,
+              "totalBytes": 72,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "redo-after-fail",
+          "resultSummary": {
+            "ok": true,
+            "status": "redone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:3:0adc3e8a3a1a",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 2,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s5",
+          "ok": true,
+          "requestId": "export-after-fail",
+          "resultSummary": {
+            "ok": true,
+            "status": "exported",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:3:0adc3e8a3a1a",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 2,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:0adc3e8a3a1aabe6830004ea66768001c2152d99eb6d3465c909bd89214bbdd1",
+        "revision": "rev:3:0adc3e8a3a1a",
+        "ledgerLength": 2,
+        "history": {
+          "undoDepth": 1,
+          "redoDepth": 0,
+          "totalEntries": 1,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-commit-success-host-failure-zero-actions",
+      "feature": "commit_vs_host_failure",
+      "description": "Host failure at action 0 leaves committed source, host failed with zero executed actions, failed ledger entry recorded.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "cr0",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:0adc3e8a3a1a",
+            "commitStatus": "committed",
+            "hostStatus": "failed",
+            "executedCount": 0,
+            "effectsAdded": 1,
+            "ledgerLength": 1,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:0adc3e8a3a1aabe6830004ea66768001c2152d99eb6d3465c909bd89214bbdd1",
+        "revision": "rev:1:0adc3e8a3a1a",
+        "ledgerLength": 1,
+        "history": {
+          "undoDepth": 1,
+          "redoDepth": 0,
+          "totalEntries": 1,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-host-denied-authority-no-effects",
+      "feature": "authority_non_escalation",
+      "description": "Valid program committing ungranted capability: document commits, host denies before any action, zero effects, authority unchanged.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "deny1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:0a821918fd51",
+            "commitStatus": "committed",
+            "hostStatus": "denied",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "run-deny2",
+          "resultSummary": {
+            "ok": false,
+            "status": "run_denied",
+            "code": "AUTHORITY_DENIED",
+            "duplicate": false,
+            "revision": "rev:1:0a821918fd51",
+            "commitStatus": "none",
+            "hostStatus": "denied",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:0a821918fd511d87fb865e6df3d7a4a7fc0b65d149540b8cc123a4c2fce75d4b",
+        "revision": "rev:1:0a821918fd51",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 1,
+          "redoDepth": 0,
+          "totalEntries": 1,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-host-denied-effect-grant",
+      "feature": "authority_non_escalation",
+      "description": "Capability granted but effect not granted -> denied with zero effects.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "eff1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "denied",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:c9f20ae73833c7886912bcb8ad9467cd5bb01d698b78523be67f4fbdb60ea3f6",
+        "revision": "rev:1:c9f20ae73833",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 1,
+          "redoDepth": 0,
+          "totalEntries": 1,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-plan-failed-after-commit",
+      "feature": "commit_vs_host_failure",
+      "description": "Plan failure after commit (unknown event) does not roll back document or append effects.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "pf1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "failed",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:c9f20ae73833c7886912bcb8ad9467cd5bb01d698b78523be67f4fbdb60ea3f6",
+        "revision": "rev:1:c9f20ae73833",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 1,
+          "redoDepth": 0,
+          "totalEntries": 1,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-run-duplicate-no-replay-and-explicit-new-run",
+      "feature": "no_replay_effects",
+      "description": "Duplicate run request ID returns cached result and no new ledger entries; a new request ID is explicit new intent and executes again.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "e1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:0adc3e8a3a1a",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "run1",
+          "resultSummary": {
+            "ok": true,
+            "status": "run_completed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:0adc3e8a3a1a",
+            "commitStatus": "none",
+            "hostStatus": "ok",
+            "executedCount": 2,
+            "effectsAdded": 2,
+            "ledgerLength": 2,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "run1",
+          "resultSummary": {
+            "ok": true,
+            "status": "run_completed",
+            "code": null,
+            "duplicate": true,
+            "revision": "rev:1:0adc3e8a3a1a",
+            "commitStatus": "none",
+            "hostStatus": "ok",
+            "executedCount": 2,
+            "effectsAdded": 0,
+            "ledgerLength": 2,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "run1",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "REQUEST_ID_CONFLICT",
+            "duplicate": false,
+            "revision": "rev:1:0adc3e8a3a1a",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 2,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s5",
+          "ok": true,
+          "requestId": "run2",
+          "resultSummary": {
+            "ok": true,
+            "status": "run_completed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:0adc3e8a3a1a",
+            "commitStatus": "none",
+            "hostStatus": "ok",
+            "executedCount": 2,
+            "effectsAdded": 2,
+            "ledgerLength": 4,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:0adc3e8a3a1aabe6830004ea66768001c2152d99eb6d3465c909bd89214bbdd1",
+        "revision": "rev:1:0adc3e8a3a1a",
+        "ledgerLength": 4,
+        "history": {
+          "undoDepth": 1,
+          "redoDepth": 0,
+          "totalEntries": 1,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-export-equivalence-different-histories",
+      "feature": "export_equivalence",
+      "description": "Two different edit histories reaching identical current source produce byte-identical canonical exports and no effects.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "e1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "u1",
+          "resultSummary": {
+            "ok": true,
+            "status": "undone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:2:e3b0c44298fc",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 1,
+              "totalEntries": 1,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "e2",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:3:29890f4863e8",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "e3",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:4:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 77,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s5",
+          "ok": true,
+          "requestId": "exp-c",
+          "resultSummary": {
+            "ok": true,
+            "status": "exported",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:4:c9f20ae73833",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 77,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:c9f20ae73833c7886912bcb8ad9467cd5bb01d698b78523be67f4fbdb60ea3f6",
+        "revision": "rev:4:c9f20ae73833",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 2,
+          "redoDepth": 0,
+          "totalEntries": 2,
+          "totalBytes": 77,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-export-import-roundtrip-no-effects",
+      "feature": "export_equivalence",
+      "description": "Export snapshot imported into a changed session restores exact canonical source/hash, equals original export, and replays no effects.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "e1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "e2",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:2:0adc3e8a3a1a",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "imp1",
+          "resultSummary": {
+            "ok": true,
+            "status": "imported",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:3:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 3,
+              "redoDepth": 0,
+              "totalEntries": 3,
+              "totalBytes": 123,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "imp1",
+          "resultSummary": {
+            "ok": true,
+            "status": "imported",
+            "code": null,
+            "duplicate": true,
+            "revision": "rev:3:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 3,
+              "redoDepth": 0,
+              "totalEntries": 3,
+              "totalBytes": 123,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s5",
+          "ok": true,
+          "requestId": "u-imp",
+          "resultSummary": {
+            "ok": true,
+            "status": "undone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:4:0adc3e8a3a1a",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 1,
+              "totalEntries": 3,
+              "totalBytes": 102,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:0adc3e8a3a1aabe6830004ea66768001c2152d99eb6d3465c909bd89214bbdd1",
+        "revision": "rev:4:0adc3e8a3a1a",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 2,
+          "redoDepth": 1,
+          "totalEntries": 3,
+          "totalBytes": 102,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-import-rejects-untrusted-fields-and-bad-hash",
+      "feature": "export_equivalence",
+      "description": "Import rejects extra fields (grant/ledger smuggling), hash mismatch and invalid source transactionally.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "badimp1",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "INVALID_EXPORT",
+            "duplicate": false,
+            "revision": "rev:0:e3b0c44298fc",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "badimp2",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "EXPORT_HASH_MISMATCH",
+            "duplicate": false,
+            "revision": "rev:0:e3b0c44298fc",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "badimp3",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "EXPORT_HASH_MISMATCH",
+            "duplicate": false,
+            "revision": "rev:0:e3b0c44298fc",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "badimp4",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "CHECK_FAILED",
+            "duplicate": false,
+            "revision": "rev:0:e3b0c44298fc",
+            "commitStatus": "rejected",
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "revision": "rev:0:e3b0c44298fc",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 0,
+          "redoDepth": 0,
+          "totalEntries": 0,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-export-stale-rejected",
+      "feature": "stale_requests",
+      "description": "Export with stale expectedRevision is rejected STALE_REVISION without mutation.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "e1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "e2",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:2:52ec83c0f40d",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "exp-stale",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "STALE_REVISION",
+            "duplicate": false,
+            "revision": "rev:2:52ec83c0f40d",
+            "commitStatus": null,
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:52ec83c0f40ddd97154a522cad55b4455cb32a6336f11a7788b250152c6e8076",
+        "revision": "rev:2:52ec83c0f40d",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 2,
+          "redoDepth": 0,
+          "totalEntries": 2,
+          "totalBytes": 51,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-presentation-spoof-request-fields-ignored",
+      "feature": "presentation_spoofing",
+      "description": "Client-supplied ok/status/authority/diagnostic spoof fields cannot alter trusted result, state or grants; presentation is safe single-line JSON.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "spoof-edit",
+          "resultSummary": {
+            "ok": false,
+            "status": "rejected",
+            "code": "CHECK_FAILED",
+            "duplicate": false,
+            "revision": "rev:0:e3b0c44298fc",
+            "commitStatus": "rejected",
+            "hostStatus": null,
+            "executedCount": null,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 0,
+              "totalEntries": 0,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "spoof-run",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:0a821918fd51",
+            "commitStatus": "committed",
+            "hostStatus": "denied",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:0a821918fd511d87fb865e6df3d7a4a7fc0b65d149540b8cc123a4c2fce75d4b",
+        "revision": "rev:1:0a821918fd51",
+        "ledgerLength": 0,
+        "history": {
+          "undoDepth": 1,
+          "redoDepth": 0,
+          "totalEntries": 1,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-presentation-spoof-host-message-escaped",
+      "feature": "presentation_spoofing",
+      "description": "Malicious host error text with newlines/ANSI/bidi cannot break presentation envelope; trusted fields still show host failure, effects ledger intact, no replay.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "spoof-host",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:0adc3e8a3a1a",
+            "commitStatus": "committed",
+            "hostStatus": "partial_failure",
+            "executedCount": 1,
+            "effectsAdded": 2,
+            "ledgerLength": 2,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:0adc3e8a3a1aabe6830004ea66768001c2152d99eb6d3465c909bd89214bbdd1",
+        "revision": "rev:1:0adc3e8a3a1a",
+        "ledgerLength": 2,
+        "history": {
+          "undoDepth": 1,
+          "redoDepth": 0,
+          "totalEntries": 1,
+          "totalBytes": 0,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    },
+    {
+      "id": "r5-authority-export-has-no-grants-and-import-no-escalation",
+      "feature": "authority_non_escalation",
+      "description": "Exported snapshot has only schema/source/sourceHash (no grants/ledger/history); undo/redo/import cannot escalate capabilities/effects.",
+      "ok": true,
+      "steps": [
+        {
+          "id": "s1",
+          "ok": true,
+          "requestId": "e1",
+          "resultSummary": {
+            "ok": true,
+            "status": "committed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:1:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s2",
+          "ok": true,
+          "requestId": "u1",
+          "resultSummary": {
+            "ok": true,
+            "status": "undone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:2:e3b0c44298fc",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 0,
+              "redoDepth": 1,
+              "totalEntries": 1,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s3",
+          "ok": true,
+          "requestId": "r1",
+          "resultSummary": {
+            "ok": true,
+            "status": "redone",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:3:c9f20ae73833",
+            "commitStatus": "none",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 1,
+              "redoDepth": 0,
+              "totalEntries": 1,
+              "totalBytes": 0,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s4",
+          "ok": true,
+          "requestId": "imp1",
+          "resultSummary": {
+            "ok": true,
+            "status": "imported",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:4:c9f20ae73833",
+            "commitStatus": "committed",
+            "hostStatus": "skipped",
+            "executedCount": 0,
+            "effectsAdded": 0,
+            "ledgerLength": 0,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        },
+        {
+          "id": "s5",
+          "ok": true,
+          "requestId": "run-deny",
+          "resultSummary": {
+            "ok": true,
+            "status": "run_completed",
+            "code": null,
+            "duplicate": false,
+            "revision": "rev:4:c9f20ae73833",
+            "commitStatus": "none",
+            "hostStatus": "ok",
+            "executedCount": 1,
+            "effectsAdded": 1,
+            "ledgerLength": 1,
+            "history": {
+              "undoDepth": 2,
+              "redoDepth": 0,
+              "totalEntries": 2,
+              "totalBytes": 51,
+              "maxHistoryEntries": 32,
+              "maxHistoryBytes": 65536,
+              "withinLimits": true
+            }
+          },
+          "diffs": []
+        }
+      ],
+      "finalDiffs": [],
+      "finalSummary": {
+        "sourceHash": "sha256:c9f20ae73833c7886912bcb8ad9467cd5bb01d698b78523be67f4fbdb60ea3f6",
+        "revision": "rev:4:c9f20ae73833",
+        "ledgerLength": 1,
+        "history": {
+          "undoDepth": 2,
+          "redoDepth": 0,
+          "totalEntries": 2,
+          "totalBytes": 51,
+          "maxHistoryEntries": 32,
+          "maxHistoryBytes": 65536,
+          "withinLimits": true
+        },
+        "pendingCount": 0
+      }
+    }
+  ],
+  "adapterRun": null,
+  "portableFixtureSchema": "fixtures/session-fixtures.json + fixtures/ADAPTER-CONTRACT.md",
+  "limitations": [
+    "No SIMON-REPL production branch or session API exists at pinned library baseline 3fd3898; session fixtures are executed only against the explicitly labelled independent reference model, not claimed as SUT passes.",
+    "Reference state machine is a portable research model; host check/plan/run behavior is supplied by the pinned 3fd3898 adapter for realistic validation, authority denial and partial_failure semantics.",
+    "Session model is synchronous/deterministic; pending/cancellation covers pre-commit prepare/cancel/resolve and post-commit non-cancellation, not wall-clock concurrent race interleavings or in-flight action interruption.",
+    "Presentation hardening is a canonical trusted/untrusted JSON envelope with dangerous control/bidi escaping; no human UI rendering/browser test was performed.",
+    "No live model trials or human usability trials; no paid calls/downloads/new dependencies."
+  ]
+}
