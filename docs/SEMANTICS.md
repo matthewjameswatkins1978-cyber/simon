@@ -26,13 +26,15 @@
 - Function names cannot shadow built-ins, and `let` bindings cannot shadow built-ins or declared functions.
 - **Recursion**: A 3-color DFS over the static call graph (including named functions passed to `map`, `map_ctx`, `filter`, `filter_ctx`, `fold`) rejects all direct and mutual call cycles (`RECURSION_FORBIDDEN`).
 
-## 4. Built-ins
+## 4. Built-ins & Pure Libraries
 
-All built-ins are defined authoritatively in `src/core/builtins.ts`:
-- **Combinators**: `map`, `map_ctx`, `filter`, `filter_ctx`, `fold`, `repeat`, `concat`, `flatten`, `range`
-- **List**: `len`, `at`
+Core built-ins are defined authoritatively in `src/core/builtins.ts`:
+- **Combinators**: `map`, `map_ctx`, `filter`, `filter_ctx`, `fold`, `repeat`, `concat`, `flatten`, `range`, `reverse`, `slice`, `contains`, `zip_with`, `scan`, `rotate`, `interleave`, `cycle`, `euclid`
+- **List**: `len`, `at`, `at_or`
 - **Math**: `abs`, `min`, `max`, `clamp`, `floor`, `ceil`, `round`, `sqrt`, `sin`, `cos`
 - **Text**: `num_to_text`, `bool_to_text`, `str_len`
+
+Optional host-selected `PureLibrary` packs (`src/stdlib/`: `std.text`, `std.math`, `std.time`, `std.rand`, `std.gfx`, `std.music`) are registered via `Context.libraries`, cannot collide with host capabilities or contain `action` types, and are fuel/allocation metered.
 
 ## 5. Handlers & Failure Semantics
 
