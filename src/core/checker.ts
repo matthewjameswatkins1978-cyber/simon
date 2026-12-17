@@ -410,7 +410,8 @@ export function checkAst(
     span: Span,
     scope: ReadonlyMap<string, SimonType>,
     depth: number,
-    pipedFirst?: { readonly type: SimonType; readonly span: Span }
+    pipedFirst?: { readonly type: SimonType; readonly span: Span },
+    expected?: SimonType
   ): SimonType => {
     const spec = BUILTIN_MAP.get(callee)!;
     const offset = pipedFirst ? 1 : 0;
@@ -536,7 +537,8 @@ export function checkAst(
         return typeList(TYPE_NUM);
       }
       case "hold": {
-        const valT = checkArg(0, undefined);
+        const valExpected = expected?.kind === "record" && "value" in expected.fields ? expected.fields.value : undefined;
+        const valT = checkArg(0, valExpected);
         if (containsTypeKind(valT, "action")) {
           err("NESTED_ACTION_FORBIDDEN", "Timed segment value cannot contain action values", argSpan(0));
         }
@@ -673,7 +675,8 @@ export function checkAst(
         break;
       }
       case "TimedExpr": {
-        const valT = checkExpr(expr.value, scope, undefined, depth + 1);
+        const valExpected = expected?.kind === "record" && "value" in expected.fields ? expected.fields.value : undefined;
+        const valT = checkExpr(expr.value, scope, valExpected, depth + 1);
         if (containsTypeKind(valT, "action")) {
           err("NESTED_ACTION_FORBIDDEN", "Timed segment value cannot contain action values", expr.value.span);
         }
@@ -792,6 +795,10 @@ export function checkAst(
               const fnArg = expr.target.args[1];
               const fnSig = fnArg?.kind === "Ident" ? functions.get(fnArg.name) : undefined;
               if (fnSig && fnSig.params.length === 2) lhsExpected = typeList(fnSig.params[1]!.type);
+            } else if (expr.target.callee === "hold") {
+              if (expected?.kind === "record" && "value" in expected.fields) {
+                lhsExpected = expected.fields.value;
+              }
             } else if (
               (expr.target.callee === "reverse" ||
                 expr.target.callee === "slice" ||
@@ -821,7 +828,8 @@ export function checkAst(
               expr.target.span,
               scope,
               depth,
-              { type: leftT, span: expr.left.span }
+              { type: leftT, span: expr.left.span },
+              expected
             );
             recordNode(expr.target.id, "CallExpr", expr.target.span, resultType, scope);
           } else {
@@ -892,28 +900,19 @@ export function checkAst(
         break;
       }
       case "BinaryExpr": {
-        if (
-          (expr.op === "==" ||
-            expr.op === "!=" ||
-            expr.op === "<" ||
-            expr.op === "<=" ||
-            expr.op === ">" ||
-            expr.op === ">=" ||
-            expr.op === "&&" ||
-            expr.op === "||") &&
-          (expr.left.kind === "TimedExpr" || expr.right.kind === "TimedExpr")
-        ) {
-          err(
-            "TIMED_BOOLEAN_REQUIRES_PARENS",
-            "Boolean or comparison expression with '@' requires parentheses around the boolean operand",
-            expr.span
-          );
-        }
+        const hasTimedOperand = expr.left.kind === "TimedExpr" || expr.right.kind === "TimedExpr";
         if (expr.op === "++") {
           expectType(checkExpr(expr.left, scope, TYPE_TEXT, depth + 1), TYPE_TEXT, expr.left.span, scope);
           expectType(checkExpr(expr.right, scope, TYPE_TEXT, depth + 1), TYPE_TEXT, expr.right.span, scope);
           resultType = TYPE_TEXT;
         } else if (expr.op === "&&" || expr.op === "||") {
+          if (hasTimedOperand) {
+            err(
+              "TIMED_BOOLEAN_REQUIRES_PARENS",
+              "Boolean or comparison expression with '@' requires parentheses around the boolean operand",
+              expr.span
+            );
+          }
           expectType(checkExpr(expr.left, scope, TYPE_BOOL, depth + 1), TYPE_BOOL, expr.left.span, scope);
           expectType(checkExpr(expr.right, scope, TYPE_BOOL, depth + 1), TYPE_BOOL, expr.right.span, scope);
           resultType = TYPE_BOOL;
@@ -921,10 +920,28 @@ export function checkAst(
           const lt = checkExpr(expr.left, scope, undefined, depth + 1);
           const rt = checkExpr(expr.right, scope, lt, depth + 1);
           if (!unifyTypes(lt, rt)) {
-            err("TYPE_MISMATCH", `Cannot compare '${typeToString(lt)}' and '${typeToString(rt)}'`, expr.span, { expected: typeToString(lt), found: typeToString(rt) });
+            if ((expr.left.kind === "TimedExpr") !== (expr.right.kind === "TimedExpr")) {
+              err(
+                "TIMED_BOOLEAN_REQUIRES_PARENS",
+                "Boolean or comparison expression with '@' requires parentheses around the boolean operand",
+                expr.span
+              );
+            } else {
+              err("TYPE_MISMATCH", `Cannot compare '${typeToString(lt)}' and '${typeToString(rt)}'`, expr.span, { expected: typeToString(lt), found: typeToString(rt) });
+            }
           }
           resultType = TYPE_BOOL;
         } else {
+          if (
+            hasTimedOperand &&
+            (expr.op === "<" || expr.op === "<=" || expr.op === ">" || expr.op === ">=")
+          ) {
+            err(
+              "TIMED_BOOLEAN_REQUIRES_PARENS",
+              "Boolean or comparison expression with '@' requires parentheses around the boolean operand",
+              expr.span
+            );
+          }
           expectType(checkExpr(expr.left, scope, TYPE_NUM, depth + 1), TYPE_NUM, expr.left.span, scope);
           expectType(checkExpr(expr.right, scope, TYPE_NUM, depth + 1), TYPE_NUM, expr.right.span, scope);
           resultType = expr.op === "<" || expr.op === "<=" || expr.op === ">" || expr.op === ">=" ? TYPE_BOOL : TYPE_NUM;
@@ -946,7 +963,7 @@ export function checkAst(
       }
       case "CallExpr": {
         if (BUILTIN_MAP.has(expr.callee)) {
-          resultType = checkBuiltinCall(expr.callee, expr.args, expr.span, scope, depth);
+          resultType = checkBuiltinCall(expr.callee, expr.args, expr.span, scope, depth, undefined, expected);
         } else {
           const fnSig = functions.get(expr.callee);
           if (!fnSig) {

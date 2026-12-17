@@ -238,5 +238,49 @@ export const STD_MUSIC: PureLibrary = {
         return deg === 0 ? 0 : deg;
       },
     },
+    {
+      name: "music.cents_of_edo",
+      library: "std.music",
+      version: "1",
+      params: [{ name: "step", type: TYPE_NUM }, { name: "octave_steps", type: TYPE_NUM }],
+      returnType: TYPE_NUM,
+      summary: "Pitch in cents relative to step 0 in arbitrary N-EDO (octave_steps > 0)",
+      impl: ([stepRaw, octRaw]) => {
+        const step = requireSafeInt(stepRaw as number, "step");
+        const s = requireSafeInt(octRaw as number, "octave_steps");
+        if (s <= 0) throw new DataBoundaryError("INVALID_ARGUMENT", "octave_steps must be positive");
+        const c = (step * 1200) / s;
+        if (!Number.isFinite(c)) {
+          throw new DataBoundaryError("NON_FINITE_NUMBER", `music.cents_of_edo(${step}, ${s}) produced non-finite result`);
+        }
+        return c === 0 ? 0 : c;
+      },
+    },
+    {
+      name: "music.step_to_hz_edo",
+      library: "std.music",
+      version: "1",
+      params: [
+        { name: "step", type: TYPE_NUM },
+        { name: "octave_steps", type: TYPE_NUM },
+        { name: "ref_hz", type: TYPE_NUM },
+      ],
+      returnType: TYPE_NUM,
+      summary: "Convert integer step to Hz in arbitrary N-EDO relative to ref_hz at step 0",
+      impl: ([stepRaw, octRaw, refRaw]) => {
+        const step = requireSafeInt(stepRaw as number, "step");
+        const s = requireSafeInt(octRaw as number, "octave_steps");
+        const refHz = refRaw as number;
+        if (s <= 0) throw new DataBoundaryError("INVALID_ARGUMENT", "octave_steps must be positive");
+        if (!Number.isFinite(refHz) || refHz <= 0) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `ref_hz must be finite and positive, got ${refHz}`);
+        }
+        const hz = refHz * Math.pow(2, step / s);
+        if (!Number.isFinite(hz) || hz <= 0) {
+          throw new DataBoundaryError("NON_FINITE_NUMBER", `music.step_to_hz_edo(${step}, ${s}, ${refHz}) out of finite positive range`);
+        }
+        return hz;
+      },
+    },
   ],
 };

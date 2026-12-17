@@ -50,7 +50,7 @@ export const STD_TIME: PureLibrary = {
       params: [{ name: "a", type: TYPE_RAT }, { name: "b", type: TYPE_RAT }],
       returnType: TYPE_NUM,
       summary: "Compare rationals: -1, 0, or 1",
-      impl: ([aRaw, bRaw]) => cmpRat(assertCanonicalRat(aRaw), assertCanonicalRat(bRaw)),
+      impl: ([aRaw, bRaw], ctx) => cmpRat(assertCanonicalRat(aRaw, () => ctx.burnFuel(1)), assertCanonicalRat(bRaw, () => ctx.burnFuel(1))),
     },
     {
       name: "time.eq",
@@ -59,7 +59,7 @@ export const STD_TIME: PureLibrary = {
       params: [{ name: "a", type: TYPE_RAT }, { name: "b", type: TYPE_RAT }],
       returnType: TYPE_BOOL,
       summary: "Exact rational equality",
-      impl: ([aRaw, bRaw]) => eqRat(assertCanonicalRat(aRaw), assertCanonicalRat(bRaw)),
+      impl: ([aRaw, bRaw], ctx) => eqRat(assertCanonicalRat(aRaw, () => ctx.burnFuel(1)), assertCanonicalRat(bRaw, () => ctx.burnFuel(1))),
     },
     {
       name: "time.to_ticks",
@@ -68,7 +68,7 @@ export const STD_TIME: PureLibrary = {
       params: [{ name: "t", type: TYPE_RAT }, { name: "ppq", type: TYPE_NUM }],
       returnType: TYPE_NUM,
       summary: "Convert rational beat time to exact integer ticks at PPQ; rejects inexact conversion",
-      impl: ([tRaw, ppqRaw]) => ratToTicks(assertCanonicalRat(tRaw), ppqRaw as number),
+      impl: ([tRaw, ppqRaw], ctx) => ratToTicks(assertCanonicalRat(tRaw, () => ctx.burnFuel(1)), ppqRaw as number),
     },
     {
       name: "time.in_window",
@@ -77,10 +77,10 @@ export const STD_TIME: PureLibrary = {
       params: [{ name: "t", type: TYPE_RAT }, { name: "start", type: TYPE_RAT }, { name: "end", type: TYPE_RAT }],
       returnType: TYPE_BOOL,
       summary: "Half-open window check start <= t < end",
-      impl: ([tRaw, sRaw, eRaw]) => {
-        const t = assertCanonicalRat(tRaw);
-        const s = assertCanonicalRat(sRaw);
-        const e = assertCanonicalRat(eRaw);
+      impl: ([tRaw, sRaw, eRaw], ctx) => {
+        const t = assertCanonicalRat(tRaw, () => ctx.burnFuel(1));
+        const s = assertCanonicalRat(sRaw, () => ctx.burnFuel(1));
+        const e = assertCanonicalRat(eRaw, () => ctx.burnFuel(1));
         return cmpRat(t, s) >= 0 && cmpRat(t, e) < 0;
       },
     },

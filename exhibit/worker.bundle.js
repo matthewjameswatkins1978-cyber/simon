@@ -1870,7 +1870,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
     recordNode(arg.id, "FnRef", arg.span, sig.returnType, scope);
     return sig;
   };
-  const checkBuiltinCall = (callee, args, span, scope, depth, pipedFirst) => {
+  const checkBuiltinCall = (callee, args, span, scope, depth, pipedFirst, expected) => {
     const spec = BUILTIN_MAP.get(callee);
     const offset = pipedFirst ? 1 : 0;
     const totalArgs = offset + args.length;
@@ -1993,7 +1993,8 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         return typeList(TYPE_NUM);
       }
       case "hold": {
-        const valT = checkArg(0, void 0);
+        const valExpected = expected?.kind === "record" && "value" in expected.fields ? expected.fields.value : void 0;
+        const valT = checkArg(0, valExpected);
         if (containsTypeKind(valT, "action")) {
           err("NESTED_ACTION_FORBIDDEN", "Timed segment value cannot contain action values", argSpan(0));
         }
@@ -2131,7 +2132,8 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         break;
       }
       case "TimedExpr": {
-        const valT = checkExpr(expr.value, scope, void 0, depth + 1);
+        const valExpected = expected?.kind === "record" && "value" in expected.fields ? expected.fields.value : void 0;
+        const valT = checkExpr(expr.value, scope, valExpected, depth + 1);
         if (containsTypeKind(valT, "action")) {
           err("NESTED_ACTION_FORBIDDEN", "Timed segment value cannot contain action values", expr.value.span);
         }
@@ -2252,6 +2254,10 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
               const fnArg = expr.target.args[1];
               const fnSig = fnArg?.kind === "Ident" ? functions.get(fnArg.name) : void 0;
               if (fnSig && fnSig.params.length === 2) lhsExpected = typeList(fnSig.params[1].type);
+            } else if (expr.target.callee === "hold") {
+              if (expected?.kind === "record" && "value" in expected.fields) {
+                lhsExpected = expected.fields.value;
+              }
             } else if ((expr.target.callee === "reverse" || expr.target.callee === "slice" || expr.target.callee === "rotate" || expr.target.callee === "cycle" || expr.target.callee === "concat" || expr.target.callee === "interleave") && expected?.kind === "list") {
               lhsExpected = expected;
             }
@@ -2272,7 +2278,8 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
               expr.target.span,
               scope,
               depth,
-              { type: leftT, span: expr.left.span }
+              { type: leftT, span: expr.left.span },
+              expected
             );
             recordNode(expr.target.id, "CallExpr", expr.target.span, resultType, scope);
           } else {
@@ -2343,18 +2350,19 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         break;
       }
       case "BinaryExpr": {
-        if ((expr.op === "==" || expr.op === "!=" || expr.op === "<" || expr.op === "<=" || expr.op === ">" || expr.op === ">=" || expr.op === "&&" || expr.op === "||") && (expr.left.kind === "TimedExpr" || expr.right.kind === "TimedExpr")) {
-          err(
-            "TIMED_BOOLEAN_REQUIRES_PARENS",
-            "Boolean or comparison expression with '@' requires parentheses around the boolean operand",
-            expr.span
-          );
-        }
+        const hasTimedOperand = expr.left.kind === "TimedExpr" || expr.right.kind === "TimedExpr";
         if (expr.op === "++") {
           expectType(checkExpr(expr.left, scope, TYPE_TEXT, depth + 1), TYPE_TEXT, expr.left.span, scope);
           expectType(checkExpr(expr.right, scope, TYPE_TEXT, depth + 1), TYPE_TEXT, expr.right.span, scope);
           resultType = TYPE_TEXT;
         } else if (expr.op === "&&" || expr.op === "||") {
+          if (hasTimedOperand) {
+            err(
+              "TIMED_BOOLEAN_REQUIRES_PARENS",
+              "Boolean or comparison expression with '@' requires parentheses around the boolean operand",
+              expr.span
+            );
+          }
           expectType(checkExpr(expr.left, scope, TYPE_BOOL, depth + 1), TYPE_BOOL, expr.left.span, scope);
           expectType(checkExpr(expr.right, scope, TYPE_BOOL, depth + 1), TYPE_BOOL, expr.right.span, scope);
           resultType = TYPE_BOOL;
@@ -2362,10 +2370,25 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
           const lt = checkExpr(expr.left, scope, void 0, depth + 1);
           const rt = checkExpr(expr.right, scope, lt, depth + 1);
           if (!unifyTypes(lt, rt)) {
-            err("TYPE_MISMATCH", `Cannot compare '${typeToString(lt)}' and '${typeToString(rt)}'`, expr.span, { expected: typeToString(lt), found: typeToString(rt) });
+            if (expr.left.kind === "TimedExpr" !== (expr.right.kind === "TimedExpr")) {
+              err(
+                "TIMED_BOOLEAN_REQUIRES_PARENS",
+                "Boolean or comparison expression with '@' requires parentheses around the boolean operand",
+                expr.span
+              );
+            } else {
+              err("TYPE_MISMATCH", `Cannot compare '${typeToString(lt)}' and '${typeToString(rt)}'`, expr.span, { expected: typeToString(lt), found: typeToString(rt) });
+            }
           }
           resultType = TYPE_BOOL;
         } else {
+          if (hasTimedOperand && (expr.op === "<" || expr.op === "<=" || expr.op === ">" || expr.op === ">=")) {
+            err(
+              "TIMED_BOOLEAN_REQUIRES_PARENS",
+              "Boolean or comparison expression with '@' requires parentheses around the boolean operand",
+              expr.span
+            );
+          }
           expectType(checkExpr(expr.left, scope, TYPE_NUM, depth + 1), TYPE_NUM, expr.left.span, scope);
           expectType(checkExpr(expr.right, scope, TYPE_NUM, depth + 1), TYPE_NUM, expr.right.span, scope);
           resultType = expr.op === "<" || expr.op === "<=" || expr.op === ">" || expr.op === ">=" ? TYPE_BOOL : TYPE_NUM;
@@ -2387,7 +2410,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
       }
       case "CallExpr": {
         if (BUILTIN_MAP.has(expr.callee)) {
-          resultType = checkBuiltinCall(expr.callee, expr.args, expr.span, scope, depth);
+          resultType = checkBuiltinCall(expr.callee, expr.args, expr.span, scope, depth, void 0, expected);
         } else {
           const fnSig = functions.get(expr.callee);
           if (!fnSig) {
@@ -3319,7 +3342,8 @@ function plan(checked, eventName, eventPayload = null, state = null, overrideLim
             capability: contract.name,
             version: contract.version,
             effect: contract.effect,
-            args: Object.freeze(args)
+            args: Object.freeze(args),
+            sourceSpan: expr.span
           });
           return action;
         }
@@ -3357,12 +3381,16 @@ function plan(checked, eventName, eventPayload = null, state = null, overrideLim
       };
     });
     tracker.actionCount = actions.length;
+    const actionSpans = Object.freeze(
+      actionList.map((a) => isActionValue(a) ? a.sourceSpan ?? null : null)
+    );
     return {
       ok: true,
       revision: checked.revision,
       event: eventName,
       state: nextStatePlain,
       actions,
+      actionSpans,
       metrics: tracker.metrics()
     };
   } catch (e) {
@@ -3863,11 +3891,74 @@ var STD_GFX = {
         const hex = (v) => Math.round((v + m) * 255).toString(16).padStart(2, "0");
         return `#${hex(r1)}${hex(g1)}${hex(b1)}`;
       }
+    },
+    {
+      name: "gfx.sd_circle",
+      library: "std.gfx",
+      version: "1",
+      params: [{ name: "px", type: TYPE_NUM }, { name: "py", type: TYPE_NUM }, { name: "r", type: TYPE_NUM }],
+      returnType: TYPE_NUM,
+      summary: "2D signed distance to circle of radius r >= 0 centered at origin",
+      impl: ([pxRaw, pyRaw, rRaw]) => {
+        const px = assertFinite(pxRaw, "gfx.sd_circle.px");
+        const py = assertFinite(pyRaw, "gfx.sd_circle.py");
+        const r = assertFinite(rRaw, "gfx.sd_circle.r");
+        if (r < 0) throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.sd_circle requires r >= 0, got ${r}`);
+        return assertFinite(Math.hypot(px, py) - r, "gfx.sd_circle");
+      }
+    },
+    {
+      name: "gfx.sd_box",
+      library: "std.gfx",
+      version: "1",
+      params: [
+        { name: "px", type: TYPE_NUM },
+        { name: "py", type: TYPE_NUM },
+        { name: "hx", type: TYPE_NUM },
+        { name: "hy", type: TYPE_NUM }
+      ],
+      returnType: TYPE_NUM,
+      summary: "2D signed distance to axis-aligned box with half-extents (hx, hy) >= 0",
+      impl: ([pxRaw, pyRaw, hxRaw, hyRaw]) => {
+        const px = assertFinite(pxRaw, "gfx.sd_box.px");
+        const py = assertFinite(pyRaw, "gfx.sd_box.py");
+        const hx = assertFinite(hxRaw, "gfx.sd_box.hx");
+        const hy = assertFinite(hyRaw, "gfx.sd_box.hy");
+        if (hx < 0 || hy < 0) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.sd_box requires hx >= 0 and hy >= 0, got (${hx}, ${hy})`);
+        }
+        const dx = Math.abs(px) - hx;
+        const dy = Math.abs(py) - hy;
+        return assertFinite(Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0), "gfx.sd_box");
+      }
+    },
+    {
+      name: "gfx.smin",
+      library: "std.gfx",
+      version: "1",
+      params: [{ name: "a", type: TYPE_NUM }, { name: "b", type: TYPE_NUM }, { name: "k", type: TYPE_NUM }],
+      returnType: TYPE_NUM,
+      summary: "Polynomial smooth minimum of two signed distances with smoothing k > 0",
+      impl: ([aRaw, bRaw, kRaw]) => {
+        const a = assertFinite(aRaw, "gfx.smin.a");
+        const b = assertFinite(bRaw, "gfx.smin.b");
+        const k = assertFinite(kRaw, "gfx.smin.k");
+        if (k <= 0) throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.smin requires k > 0, got ${k}`);
+        const h = Math.min(Math.max(0.5 + 0.5 * (b - a) / k, 0), 1);
+        return assertFinite(b * (1 - h) + a * h - k * h * (1 - h), "gfx.smin");
+      }
     }
   ]
 };
 
 // src/stdlib/math.ts
+var TYPE_PHASE_STATE = typeRecord({ x: TYPE_NUM, v: TYPE_NUM });
+function assertFiniteNum(v, label) {
+  if (!Number.isFinite(v)) {
+    throw new DataBoundaryError("NON_FINITE_NUMBER", `${label} produced non-finite result`);
+  }
+  return v === 0 ? 0 : v;
+}
 var STD_MATH = {
   id: "std.math",
   version: "1",
@@ -3935,6 +4026,54 @@ var STD_MATH = {
       impl: ([y, x]) => {
         const res = Math.atan2(y, x);
         return res === 0 ? 0 : res;
+      }
+    },
+    {
+      name: "math.step_symplectic_euler",
+      library: "std.math",
+      version: "1",
+      params: [
+        { name: "x", type: TYPE_NUM },
+        { name: "v", type: TYPE_NUM },
+        { name: "a", type: TYPE_NUM },
+        { name: "dt", type: TYPE_NUM }
+      ],
+      returnType: TYPE_PHASE_STATE,
+      summary: "One symplectic Euler step: nv = v + a*dt, nx = x + nv*dt",
+      impl: ([xRaw, vRaw, aRaw, dtRaw], ctx) => {
+        const x = assertFiniteNum(xRaw, "math.step_symplectic_euler.x");
+        const v = assertFiniteNum(vRaw, "math.step_symplectic_euler.v");
+        const a = assertFiniteNum(aRaw, "math.step_symplectic_euler.a");
+        const dt = assertFiniteNum(dtRaw, "math.step_symplectic_euler.dt");
+        ctx.alloc(1);
+        const nv = assertFiniteNum(v + a * dt, "math.step_symplectic_euler.nv");
+        const nx = assertFiniteNum(x + nv * dt, "math.step_symplectic_euler.nx");
+        return Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), { x: nx, v: nv }));
+      }
+    },
+    {
+      name: "math.step_verlet_harmonic",
+      library: "std.math",
+      version: "1",
+      params: [
+        { name: "x", type: TYPE_NUM },
+        { name: "v", type: TYPE_NUM },
+        { name: "k", type: TYPE_NUM },
+        { name: "dt", type: TYPE_NUM }
+      ],
+      returnType: TYPE_PHASE_STATE,
+      summary: "One velocity-Verlet step for harmonic oscillator x'' = -k*x",
+      impl: ([xRaw, vRaw, kRaw, dtRaw], ctx) => {
+        const x = assertFiniteNum(xRaw, "math.step_verlet_harmonic.x");
+        const v = assertFiniteNum(vRaw, "math.step_verlet_harmonic.v");
+        const k = assertFiniteNum(kRaw, "math.step_verlet_harmonic.k");
+        const dt = assertFiniteNum(dtRaw, "math.step_verlet_harmonic.dt");
+        ctx.alloc(1);
+        const a0 = assertFiniteNum(-k * x, "math.step_verlet_harmonic.a0");
+        const nx = assertFiniteNum(x + v * dt + 0.5 * a0 * dt * dt, "math.step_verlet_harmonic.nx");
+        const a1 = assertFiniteNum(-k * nx, "math.step_verlet_harmonic.a1");
+        const nv = assertFiniteNum(v + 0.5 * (a0 + a1) * dt, "math.step_verlet_harmonic.nv");
+        return Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), { x: nx, v: nv }));
       }
     }
   ]
@@ -4183,6 +4322,50 @@ var STD_MUSIC = {
         }
         const deg = oct * intervals.length + idx;
         return deg === 0 ? 0 : deg;
+      }
+    },
+    {
+      name: "music.cents_of_edo",
+      library: "std.music",
+      version: "1",
+      params: [{ name: "step", type: TYPE_NUM }, { name: "octave_steps", type: TYPE_NUM }],
+      returnType: TYPE_NUM,
+      summary: "Pitch in cents relative to step 0 in arbitrary N-EDO (octave_steps > 0)",
+      impl: ([stepRaw, octRaw]) => {
+        const step = requireSafeInt(stepRaw, "step");
+        const s = requireSafeInt(octRaw, "octave_steps");
+        if (s <= 0) throw new DataBoundaryError("INVALID_ARGUMENT", "octave_steps must be positive");
+        const c = step * 1200 / s;
+        if (!Number.isFinite(c)) {
+          throw new DataBoundaryError("NON_FINITE_NUMBER", `music.cents_of_edo(${step}, ${s}) produced non-finite result`);
+        }
+        return c === 0 ? 0 : c;
+      }
+    },
+    {
+      name: "music.step_to_hz_edo",
+      library: "std.music",
+      version: "1",
+      params: [
+        { name: "step", type: TYPE_NUM },
+        { name: "octave_steps", type: TYPE_NUM },
+        { name: "ref_hz", type: TYPE_NUM }
+      ],
+      returnType: TYPE_NUM,
+      summary: "Convert integer step to Hz in arbitrary N-EDO relative to ref_hz at step 0",
+      impl: ([stepRaw, octRaw, refRaw]) => {
+        const step = requireSafeInt(stepRaw, "step");
+        const s = requireSafeInt(octRaw, "octave_steps");
+        const refHz = refRaw;
+        if (s <= 0) throw new DataBoundaryError("INVALID_ARGUMENT", "octave_steps must be positive");
+        if (!Number.isFinite(refHz) || refHz <= 0) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `ref_hz must be finite and positive, got ${refHz}`);
+        }
+        const hz = refHz * Math.pow(2, step / s);
+        if (!Number.isFinite(hz) || hz <= 0) {
+          throw new DataBoundaryError("NON_FINITE_NUMBER", `music.step_to_hz_edo(${step}, ${s}, ${refHz}) out of finite positive range`);
+        }
+        return hz;
       }
     }
   ]
@@ -4487,6 +4670,107 @@ var STD_PATTERN = {
         });
         return Object.freeze(merged);
       }
+    },
+    {
+      name: "pattern.with_pitches",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "pat", type: typeList(TYPE_SEGMENT) },
+        { name: "pitches", type: typeList(TYPE_NUM) }
+      ],
+      returnType: typeList(TYPE_SEGMENT),
+      summary: "Replace note steps in order with pitches, leaving rests and durations unchanged",
+      impl: ([patRaw, pitchesRaw], ctx) => {
+        const pat = patRaw;
+        const pitches = pitchesRaw;
+        let pIdx = 0;
+        const out = [];
+        for (let i = 0; i < pat.length; i++) {
+          ctx.burnFuel(1);
+          ctx.alloc(2);
+          const seg = pat[i];
+          const dur = assertPositiveRat(seg.duration, () => ctx.burnFuel(1));
+          const v = seg.value;
+          if (v.kind === "note") {
+            if (pIdx >= pitches.length) {
+              throw new DataBoundaryError("INVALID_ARGUMENT", `pattern.with_pitches: expected more pitches than ${pitches.length}`);
+            }
+            const nextStep = requireSafeInt2(pitches[pIdx++], "pitch");
+            out.push(freezeRec({ value: mkEventVal("note", nextStep, v.value), duration: freezeRec({ n: dur.n, d: dur.d }) }));
+          } else {
+            out.push(freezeRec({ value: mkEventVal("rest", 0, 0), duration: freezeRec({ n: dur.n, d: dur.d }) }));
+          }
+        }
+        if (pIdx !== pitches.length) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `pattern.with_pitches: expected ${pIdx} pitches for note segments, got ${pitches.length}`);
+        }
+        return Object.freeze(out);
+      }
+    },
+    {
+      name: "pattern.scale_time",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "pat", type: typeList(TYPE_SEGMENT) },
+        { name: "factor", type: TYPE_RAT3 }
+      ],
+      returnType: typeList(TYPE_SEGMENT),
+      summary: "Scale every segment duration by strictly positive rational factor (augmentation/diminution)",
+      impl: ([patRaw, factorRaw], ctx) => {
+        const pat = patRaw;
+        const factor = assertPositiveRat(factorRaw, () => ctx.burnFuel(1));
+        const out = [];
+        for (let i = 0; i < pat.length; i++) {
+          ctx.burnFuel(1);
+          ctx.alloc(2);
+          const seg = pat[i];
+          const dur = assertPositiveRat(seg.duration, () => ctx.burnFuel(1));
+          const scaled = mulRat(dur, factor, () => ctx.burnFuel(1));
+          const val = mkEventVal(seg.value.kind, seg.value.step, seg.value.value);
+          out.push(freezeRec({ value: val, duration: freezeRec({ n: scaled.n, d: scaled.d }) }));
+        }
+        return Object.freeze(out);
+      }
+    },
+    {
+      name: "pattern.canon",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "events", type: typeList(TYPE_TIMED_EVENT) },
+        { name: "shift", type: TYPE_NUM },
+        { name: "delay", type: TYPE_RAT3 }
+      ],
+      returnType: typeList(TYPE_TIMED_EVENT),
+      summary: "Merge events with a transposed (+shift) and delayed (+delay) canonical voice sorted by onset",
+      impl: ([eventsRaw, shiftRaw, delayRaw], ctx) => {
+        const events = eventsRaw;
+        const shift = requireSafeInt2(shiftRaw, "shift");
+        const delay = assertCanonicalRat(delayRaw, () => ctx.burnFuel(1));
+        if (events.length * 2 > ctx.limits.maxListLength) {
+          throw new DataBoundaryError("LIST_TOO_LONG", `pattern.canon output (${events.length * 2}) exceeds maxListLength`);
+        }
+        const merged = [];
+        for (let i = 0; i < events.length; i++) {
+          ctx.burnFuel(2);
+          ctx.alloc(4);
+          const ev = events[i];
+          const onset = assertCanonicalRat(ev.onset, () => ctx.burnFuel(1));
+          const dur = assertPositiveRat(ev.duration, () => ctx.burnFuel(1));
+          const val = mkEventVal(ev.value.kind, ev.value.step, ev.value.value);
+          merged.push(mkTimedEvent(onset, dur, val));
+          const shiftedOnset = addRat(onset, delay, () => ctx.burnFuel(1));
+          const shiftedVal = val.kind === "note" ? mkEventVal("note", requireSafeInt2(val.step + shift, "step"), val.value) : mkEventVal("rest", 0, 0);
+          merged.push(mkTimedEvent(shiftedOnset, dur, shiftedVal));
+        }
+        merged.sort((x, y) => {
+          ctx.burnFuel(1);
+          return cmpRat(x.onset, y.onset);
+        });
+        return Object.freeze(merged);
+      }
     }
   ]
 };
@@ -4747,7 +5031,7 @@ var STD_TIME = {
       params: [{ name: "a", type: TYPE_RAT4 }, { name: "b", type: TYPE_RAT4 }],
       returnType: TYPE_NUM,
       summary: "Compare rationals: -1, 0, or 1",
-      impl: ([aRaw, bRaw]) => cmpRat(assertCanonicalRat(aRaw), assertCanonicalRat(bRaw))
+      impl: ([aRaw, bRaw], ctx) => cmpRat(assertCanonicalRat(aRaw, () => ctx.burnFuel(1)), assertCanonicalRat(bRaw, () => ctx.burnFuel(1)))
     },
     {
       name: "time.eq",
@@ -4756,7 +5040,7 @@ var STD_TIME = {
       params: [{ name: "a", type: TYPE_RAT4 }, { name: "b", type: TYPE_RAT4 }],
       returnType: TYPE_BOOL,
       summary: "Exact rational equality",
-      impl: ([aRaw, bRaw]) => eqRat(assertCanonicalRat(aRaw), assertCanonicalRat(bRaw))
+      impl: ([aRaw, bRaw], ctx) => eqRat(assertCanonicalRat(aRaw, () => ctx.burnFuel(1)), assertCanonicalRat(bRaw, () => ctx.burnFuel(1)))
     },
     {
       name: "time.to_ticks",
@@ -4765,7 +5049,7 @@ var STD_TIME = {
       params: [{ name: "t", type: TYPE_RAT4 }, { name: "ppq", type: TYPE_NUM }],
       returnType: TYPE_NUM,
       summary: "Convert rational beat time to exact integer ticks at PPQ; rejects inexact conversion",
-      impl: ([tRaw, ppqRaw]) => ratToTicks(assertCanonicalRat(tRaw), ppqRaw)
+      impl: ([tRaw, ppqRaw], ctx) => ratToTicks(assertCanonicalRat(tRaw, () => ctx.burnFuel(1)), ppqRaw)
     },
     {
       name: "time.in_window",
@@ -4774,10 +5058,10 @@ var STD_TIME = {
       params: [{ name: "t", type: TYPE_RAT4 }, { name: "start", type: TYPE_RAT4 }, { name: "end", type: TYPE_RAT4 }],
       returnType: TYPE_BOOL,
       summary: "Half-open window check start <= t < end",
-      impl: ([tRaw, sRaw, eRaw]) => {
-        const t = assertCanonicalRat(tRaw);
-        const s = assertCanonicalRat(sRaw);
-        const e = assertCanonicalRat(eRaw);
+      impl: ([tRaw, sRaw, eRaw], ctx) => {
+        const t = assertCanonicalRat(tRaw, () => ctx.burnFuel(1));
+        const s = assertCanonicalRat(sRaw, () => ctx.burnFuel(1));
+        const e = assertCanonicalRat(eRaw, () => ctx.burnFuel(1));
         return cmpRat(t, s) >= 0 && cmpRat(t, e) < 0;
       }
     }
@@ -4863,7 +5147,14 @@ function handleWorkerRequest(req) {
 }
 if (typeof self !== "undefined" && typeof self.postMessage === "function") {
   self.onmessage = (ev) => {
-    const res = handleWorkerRequest(ev.data);
+    const data = ev.data;
+    if (data && typeof data === "object" && "type" in data && data.type === "run") {
+      const req = { ...data.payload, id: data.id };
+      const res2 = handleWorkerRequest(req);
+      self.postMessage({ type: "result", id: data.id, value: res2 });
+      return;
+    }
+    const res = handleWorkerRequest(data);
     self.postMessage(res);
   };
 }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { check, plan } from "../src/core/index.js";
 import { addRat, cmpRat, makeRat, mulRat, subRat } from "../src/core/rational.js";
 import { createExhibitHost, run } from "../src/host/index.js";
-import { ALL_STD_LIBRARIES, STD_GFX, STD_MUSIC, STD_PATTERN } from "../src/stdlib/index.js";
+import { ALL_STD_LIBRARIES, STD_GFX, STD_MUSIC, STD_PATTERN, STD_TIME } from "../src/stdlib/index.js";
 import { REFERENCE_MANIFEST } from "../src/host/index.js";
 
 const ctx = { manifest: REFERENCE_MANIFEST, libraries: ALL_STD_LIBRARIES };
@@ -205,4 +205,100 @@ test("SIMON-GRAPHICS-002: fail-closed SVG cap & hostile color rejection", () => 
   assert.throws(() => host2.executors["gfx.segment"]!([0, 0, 10, 10, 'a" onclick="alert(1)', 1]), /invalid hex color/);
   assert.equal(host2.segments.length, 0);
   void run;
+});
+
+test("std.pattern & std.music extensions: with_pitches, scale_time, canon, arbitrary N-EDO", () => {
+  const ctx = {
+    manifest: REFERENCE_MANIFEST,
+    libraries: [STD_MUSIC, STD_PATTERN, STD_TIME],
+  };
+
+  const src = `
+    on go() -> {
+      state: {
+        pitched_steps: list<num>,
+        scaled_total: { n: num, d: num },
+        canon_count: num,
+        canon_first_onset: { n: num, d: num },
+        canon_last_onset: { n: num, d: num },
+        cents24: num,
+        hz24: num
+      },
+      actions: list<action>
+    } {
+      let pat = [pattern.note(0, 1, 1/4r), pattern.rest(1/4r), pattern.note(4, 1, 1/2r)]
+      let pitched = pattern.with_pitches(pat, [12, 19])
+      let scaled = pattern.scale_time(pat, 3/2r)
+      let evs = pattern.onsets(pitched, 0/1r)
+      let can = pattern.canon(evs, 7, 1/2r)
+      {
+        state: {
+          pitched_steps: [at(pitched, 0).value.step, at(pitched, 1).value.step, at(pitched, 2).value.step],
+          scaled_total: pattern.total_duration(scaled),
+          canon_count: len(can),
+          canon_first_onset: at(can, 0).onset,
+          canon_last_onset: at(can, len(can) - 1).onset,
+          cents24: music.cents_of_edo(6, 24),
+          hz24: music.step_to_hz_edo(24, 24, 220)
+        },
+        actions: []
+      }
+    }
+  `;
+  const c = check(src, ctx);
+  assert.equal(c.status, "valid", JSON.stringify(c.diagnostics));
+  const p = plan(c, "go", null, null);
+  assert.equal(p.ok, true, p.ok ? "" : p.error.message);
+  if (p.ok) {
+    const st = p.state as {
+      pitched_steps: number[];
+      scaled_total: { n: number; d: number };
+      canon_count: number;
+      canon_first_onset: { n: number; d: number };
+      canon_last_onset: { n: number; d: number };
+      cents24: number;
+      hz24: number;
+    };
+    assert.deepEqual(st.pitched_steps, [12, 0, 19]);
+    assert.deepEqual(st.scaled_total, { n: 3, d: 2 });
+    assert.equal(st.canon_count, 6);
+    assert.deepEqual(st.canon_first_onset, { n: 0, d: 1 });
+    assert.deepEqual(st.canon_last_onset, { n: 1, d: 1 });
+    assert.equal(st.cents24, 300);
+    assert.ok(Math.abs(st.hz24 - 440) < 1e-12);
+  }
+
+  // Negative checks: with_pitches count mismatch & scale_time non-positive
+  const badPitch = check(
+    `on go() -> { state: num, actions: list<action> } = { state: len(pattern.with_pitches([pattern.note(0, 1, 1/4r)], [1, 2])), actions: [] }`,
+    ctx
+  );
+  assert.equal((plan(badPitch, "go", null, null) as { error: { code: string } }).error.code, "INVALID_ARGUMENT");
+
+  const badScale = check(
+    `on go() -> { state: num, actions: list<action> } = { state: len(pattern.scale_time([pattern.note(0, 1, 1/4r)], 0/1r)), actions: [] }`,
+    ctx
+  );
+  assert.equal((plan(badScale, "go", null, null) as { error: { code: string } }).error.code, "NON_POSITIVE_DURATION");
+
+  // Adversarial overflow / bounds / negative pickup canon
+  const overScale = check(
+    `on go() -> { state: num, actions: list<action> } = { state: len(pattern.scale_time([pattern.note(0, 1, rat(9007199254740990, 1))], rat(2, 1))), actions: [] }`,
+    ctx
+  );
+  assert.equal((plan(overScale, "go", null, null) as { error: { code: string } }).error.code, "SAFE_INTEGER_OVERFLOW");
+
+  const badEdo = check(
+    `on go() -> { state: num, actions: list<action> } = { state: music.step_to_hz_edo(0, 0, 440), actions: [] }`,
+    ctx
+  );
+  assert.equal((plan(badEdo, "go", null, null) as { error: { code: string } }).error.code, "INVALID_ARGUMENT");
+
+  const negCanon = check(
+    `on go() -> { state: { n: num, d: num }, actions: list<action> } = { state: at(pattern.canon(pattern.onsets([pattern.note(0, 1, 1/4r)], 0/1r), 5, rat(-1, 8)), 0).onset, actions: [] }`,
+    ctx
+  );
+  const pNeg = plan(negCanon, "go", null, null);
+  assert.equal(pNeg.ok, true);
+  if (pNeg.ok) assert.deepEqual(pNeg.state, { n: -1, d: 8 });
 });

@@ -313,5 +313,109 @@ export const STD_PATTERN: PureLibrary = {
         return Object.freeze(merged as unknown as SimonValue[]);
       },
     },
+    {
+      name: "pattern.with_pitches",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "pat", type: typeList(TYPE_SEGMENT) },
+        { name: "pitches", type: typeList(TYPE_NUM) },
+      ],
+      returnType: typeList(TYPE_SEGMENT),
+      summary: "Replace note steps in order with pitches, leaving rests and durations unchanged",
+      impl: ([patRaw, pitchesRaw], ctx) => {
+        const pat = patRaw as readonly Segment[];
+        const pitches = pitchesRaw as readonly number[];
+        let pIdx = 0;
+        const out: Segment[] = [];
+        for (let i = 0; i < pat.length; i++) {
+          ctx.burnFuel(1);
+          ctx.alloc(2);
+          const seg = pat[i]!;
+          const dur = assertPositiveRat(seg.duration, () => ctx.burnFuel(1));
+          const v = seg.value;
+          if (v.kind === "note") {
+            if (pIdx >= pitches.length) {
+              throw new DataBoundaryError("INVALID_ARGUMENT", `pattern.with_pitches: expected more pitches than ${pitches.length}`);
+            }
+            const nextStep = requireSafeInt(pitches[pIdx++]!, "pitch");
+            out.push(freezeRec({ value: mkEventVal("note", nextStep, v.value), duration: freezeRec({ n: dur.n, d: dur.d }) }));
+          } else {
+            out.push(freezeRec({ value: mkEventVal("rest", 0, 0), duration: freezeRec({ n: dur.n, d: dur.d }) }));
+          }
+        }
+        if (pIdx !== pitches.length) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `pattern.with_pitches: expected ${pIdx} pitches for note segments, got ${pitches.length}`);
+        }
+        return Object.freeze(out as unknown as SimonValue[]);
+      },
+    },
+    {
+      name: "pattern.scale_time",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "pat", type: typeList(TYPE_SEGMENT) },
+        { name: "factor", type: TYPE_RAT },
+      ],
+      returnType: typeList(TYPE_SEGMENT),
+      summary: "Scale every segment duration by strictly positive rational factor (augmentation/diminution)",
+      impl: ([patRaw, factorRaw], ctx) => {
+        const pat = patRaw as readonly Segment[];
+        const factor = assertPositiveRat(factorRaw, () => ctx.burnFuel(1));
+        const out: Segment[] = [];
+        for (let i = 0; i < pat.length; i++) {
+          ctx.burnFuel(1);
+          ctx.alloc(2);
+          const seg = pat[i]!;
+          const dur = assertPositiveRat(seg.duration, () => ctx.burnFuel(1));
+          const scaled = mulRat(dur, factor, () => ctx.burnFuel(1));
+          const val = mkEventVal(seg.value.kind, seg.value.step, seg.value.value);
+          out.push(freezeRec({ value: val, duration: freezeRec({ n: scaled.n, d: scaled.d }) }));
+        }
+        return Object.freeze(out as unknown as SimonValue[]);
+      },
+    },
+    {
+      name: "pattern.canon",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "events", type: typeList(TYPE_TIMED_EVENT) },
+        { name: "shift", type: TYPE_NUM },
+        { name: "delay", type: TYPE_RAT },
+      ],
+      returnType: typeList(TYPE_TIMED_EVENT),
+      summary: "Merge events with a transposed (+shift) and delayed (+delay) canonical voice sorted by onset",
+      impl: ([eventsRaw, shiftRaw, delayRaw], ctx) => {
+        const events = eventsRaw as readonly TimedEvent[];
+        const shift = requireSafeInt(shiftRaw as number, "shift");
+        const delay = assertCanonicalRat(delayRaw, () => ctx.burnFuel(1));
+        if (events.length * 2 > ctx.limits.maxListLength) {
+          throw new DataBoundaryError("LIST_TOO_LONG", `pattern.canon output (${events.length * 2}) exceeds maxListLength`);
+        }
+        const merged: TimedEvent[] = [];
+        for (let i = 0; i < events.length; i++) {
+          ctx.burnFuel(2);
+          ctx.alloc(4);
+          const ev = events[i]!;
+          const onset = assertCanonicalRat(ev.onset, () => ctx.burnFuel(1));
+          const dur = assertPositiveRat(ev.duration, () => ctx.burnFuel(1));
+          const val = mkEventVal(ev.value.kind, ev.value.step, ev.value.value);
+          merged.push(mkTimedEvent(onset, dur, val));
+          const shiftedOnset = addRat(onset, delay, () => ctx.burnFuel(1));
+          const shiftedVal =
+            val.kind === "note"
+              ? mkEventVal("note", requireSafeInt(val.step + shift, "step"), val.value)
+              : mkEventVal("rest", 0, 0);
+          merged.push(mkTimedEvent(shiftedOnset, dur, shiftedVal));
+        }
+        merged.sort((x, y) => {
+          ctx.burnFuel(1);
+          return cmpRat(x.onset, y.onset);
+        });
+        return Object.freeze(merged as unknown as SimonValue[]);
+      },
+    },
   ],
 };

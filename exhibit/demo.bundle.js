@@ -1674,7 +1674,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
   const capSpans = /* @__PURE__ */ new Map();
   const callEdges = /* @__PURE__ */ new Map();
   let currentFnName = null;
-  const err = (code, message, span, extra) => {
+  const err7 = (code, message, span, extra) => {
     if (diagnostics.length < limits.maxDiagnostics) {
       diagnostics.push({ code, severity: "error", message, span, ...extra });
     }
@@ -1686,11 +1686,11 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
     libraryIds.push(`${lib.id}@${lib.version}`);
     for (const fn of lib.functions) {
       if (pureFunctions.has(fn.name)) {
-        err("DUPLICATE_PURE_FN", `Duplicate pure library function '${fn.name}'`, zeroSpan);
+        err7("DUPLICATE_PURE_FN", `Duplicate pure library function '${fn.name}'`, zeroSpan);
       } else if (context.manifest.capabilities.has(fn.name)) {
-        err("CAPABILITY_LIBRARY_COLLISION", `Pure library function '${fn.name}' collides with host capability`, zeroSpan);
+        err7("CAPABILITY_LIBRARY_COLLISION", `Pure library function '${fn.name}' collides with host capability`, zeroSpan);
       } else if (containsTypeKind(fn.returnType, "action") || fn.params.some((p) => containsTypeKind(p.type, "action"))) {
-        err("ACTION_NOT_ALLOWED_IN_PURE_LIB", `Pure library function '${fn.name}' cannot accept or return action values`, zeroSpan);
+        err7("ACTION_NOT_ALLOWED_IN_PURE_LIB", `Pure library function '${fn.name}' cannot accept or return action values`, zeroSpan);
       } else {
         pureFunctions.set(fn.name, fn);
       }
@@ -1699,9 +1699,9 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
   const aliasDecls = /* @__PURE__ */ new Map();
   for (const ta of ast.typeAliases) {
     if (ta.name in PRIMITIVE_TYPES || ta.name === "list" || FORBIDDEN_KEYS.has(ta.name)) {
-      err("RESERVED_TYPE_NAME", `Cannot redefine type '${ta.name}'`, ta.span);
+      err7("RESERVED_TYPE_NAME", `Cannot redefine type '${ta.name}'`, ta.span);
     } else if (aliasDecls.has(ta.name)) {
-      err("DUPLICATE_TYPE", `Duplicate type alias '${ta.name}'`, ta.span);
+      err7("DUPLICATE_TYPE", `Duplicate type alias '${ta.name}'`, ta.span);
     } else {
       aliasDecls.set(ta.name, ta.typeExpr);
     }
@@ -1710,7 +1710,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
   const resolving = /* @__PURE__ */ new Set();
   const resolveType = (te, depth = 0) => {
     if (depth > limits.maxNesting) {
-      err("NESTING_TOO_DEEP", `Type nesting exceeds maxNesting (${limits.maxNesting})`, te.span);
+      err7("NESTING_TOO_DEEP", `Type nesting exceeds maxNesting (${limits.maxNesting})`, te.span);
       return TYPE_HOLE;
     }
     switch (te.kind) {
@@ -1719,13 +1719,13 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         if (resolvedAliases.has(te.name)) return resolvedAliases.get(te.name);
         const decl = aliasDecls.get(te.name);
         if (!decl) {
-          err("UNKNOWN_TYPE", `Unknown type '${te.name}'`, te.span, {
+          err7("UNKNOWN_TYPE", `Unknown type '${te.name}'`, te.span, {
             suggestions: closestNames(te.name, [...Object.keys(PRIMITIVE_TYPES), ...aliasDecls.keys()])
           });
           return TYPE_HOLE;
         }
         if (resolving.has(te.name)) {
-          err("RECURSIVE_TYPE_ALIAS", `Recursive type alias '${te.name}' is not allowed`, te.span);
+          err7("RECURSIVE_TYPE_ALIAS", `Recursive type alias '${te.name}' is not allowed`, te.span);
           return TYPE_HOLE;
         }
         resolving.add(te.name);
@@ -1751,18 +1751,18 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
   const functions = /* @__PURE__ */ new Map();
   for (const fn of ast.functions) {
     if (BUILTIN_MAP.has(fn.name) || FORBIDDEN_KEYS.has(fn.name)) {
-      err("RESERVED_NAME", `Function name '${fn.name}' is reserved`, fn.span);
+      err7("RESERVED_NAME", `Function name '${fn.name}' is reserved`, fn.span);
       continue;
     }
     if (functions.has(fn.name)) {
-      err("DUPLICATE_FN", `Duplicate function '${fn.name}'`, fn.span);
+      err7("DUPLICATE_FN", `Duplicate function '${fn.name}'`, fn.span);
       continue;
     }
     const seenParams = /* @__PURE__ */ new Set();
     const params = [];
     for (const p of fn.params) {
       if (seenParams.has(p.name) || FORBIDDEN_KEYS.has(p.name)) {
-        err("INVALID_PARAM", `Invalid or duplicate parameter '${p.name}'`, p.span);
+        err7("INVALID_PARAM", `Invalid or duplicate parameter '${p.name}'`, p.span);
       } else {
         seenParams.add(p.name);
         params.push({ name: p.name, type: resolveType(p.typeExpr) });
@@ -1774,19 +1774,19 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
   const handlers = /* @__PURE__ */ new Map();
   for (const h of ast.handlers) {
     if (handlers.has(h.event)) {
-      err("DUPLICATE_HANDLER", `Duplicate handler for event '${h.event}'`, h.span);
+      err7("DUPLICATE_HANDLER", `Duplicate handler for event '${h.event}'`, h.span);
       continue;
     }
     const seenParams = /* @__PURE__ */ new Set();
     const paramTypes = [];
     for (const p of h.params) {
       if (seenParams.has(p.name) || FORBIDDEN_KEYS.has(p.name)) {
-        err("INVALID_PARAM", `Invalid or duplicate parameter '${p.name}'`, p.span);
+        err7("INVALID_PARAM", `Invalid or duplicate parameter '${p.name}'`, p.span);
       } else {
         seenParams.add(p.name);
         const pt = resolveType(p.typeExpr);
         if (containsTypeKind(pt, "action")) {
-          err("ACTION_NOT_ALLOWED_IN_DATA", `Handler input '${p.name}' cannot contain action values`, p.span);
+          err7("ACTION_NOT_ALLOWED_IN_DATA", `Handler input '${p.name}' cannot contain action values`, p.span);
         }
         paramTypes.push(pt);
       }
@@ -1803,19 +1803,19 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         mode = "event_transition";
         stateType = ret.fields.state;
         if (containsTypeKind(stateType, "action")) {
-          err("ACTION_NOT_ALLOWED_IN_STATE", "Handler state cannot contain action values", h.returnType.span);
+          err7("ACTION_NOT_ALLOWED_IN_STATE", "Handler state cannot contain action values", h.returnType.span);
         }
       } else {
-        err("INVALID_HANDLER_RETURN", "0/1-arg handler must return list<action> or { state: S, actions: list<action> }", h.returnType.span);
+        err7("INVALID_HANDLER_RETURN", "0/1-arg handler must return list<action> or { state: S, actions: list<action> }", h.returnType.span);
       }
     } else if (h.params.length === 2) {
       mode = "stateful";
       stateType = paramTypes[0];
       if (!isTransitionRec || !isAssignable(ret.fields.state, stateType)) {
-        err("INVALID_HANDLER_RETURN", `2-arg handler must return { state: ${typeToString(stateType)}, actions: list<action> }`, h.returnType.span);
+        err7("INVALID_HANDLER_RETURN", `2-arg handler must return { state: ${typeToString(stateType)}, actions: list<action> }`, h.returnType.span);
       }
     } else {
-      err("INVALID_HANDLER_ARITY", "Handlers take 0, 1 (event), or 2 (state, event) parameters", h.span);
+      err7("INVALID_HANDLER_ARITY", "Handlers take 0, 1 (event), or 2 (state, event) parameters", h.span);
     }
     handlers.set(h.event, { event: h.event, mode, stateType, eventType, returnType: ret, decl: h });
   }
@@ -1825,7 +1825,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
   };
   const expectType = (actual, expected, span, scope, msg) => {
     if (!isAssignable(actual, expected)) {
-      err("TYPE_MISMATCH", msg ?? `Expected '${typeToString(expected)}', found '${typeToString(actual)}'`, span, {
+      err7("TYPE_MISMATCH", msg ?? `Expected '${typeToString(expected)}', found '${typeToString(actual)}'`, span, {
         expected: typeToString(expected),
         found: typeToString(actual),
         scope: snapshotScope(scope)
@@ -1836,7 +1836,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
     const t = checkExpr(expr, scope, void 0, depth + 1);
     if (t.kind === "list") return t;
     if (t.kind !== "hole") {
-      err("TYPE_MISMATCH", `Expected list, found '${typeToString(t)}'`, expr.span, {
+      err7("TYPE_MISMATCH", `Expected list, found '${typeToString(t)}'`, expr.span, {
         expected: "list<T>",
         found: typeToString(t)
       });
@@ -1845,13 +1845,13 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
   };
   const checkBlock = (block, parentScope, expected, depth = 0) => {
     if (depth > limits.maxNesting) {
-      err("NESTING_TOO_DEEP", `Block nesting exceeds maxNesting (${limits.maxNesting})`, block.span);
+      err7("NESTING_TOO_DEEP", `Block nesting exceeds maxNesting (${limits.maxNesting})`, block.span);
       return TYPE_HOLE;
     }
     const scope = new Map(parentScope);
     for (const l of block.lets) {
       if (BUILTIN_MAP.has(l.name) || functions.has(l.name) || FORBIDDEN_KEYS.has(l.name)) {
-        err("RESERVED_NAME", `Cannot bind reserved or function name '${l.name}'`, l.span);
+        err7("RESERVED_NAME", `Cannot bind reserved or function name '${l.name}'`, l.span);
       }
       const valType = checkExpr(l.value, scope, void 0, depth + 1);
       scope.set(l.name, valType);
@@ -1863,23 +1863,23 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
   };
   const checkNamedFnArg = (arg, scope, expectedArity) => {
     if (arg.kind !== "Ident") {
-      err("EXPECTED_FN_NAME", "Combinator argument must be a named pure function", arg.span);
+      err7("EXPECTED_FN_NAME", "Combinator argument must be a named pure function", arg.span);
       return null;
     }
     const sig = functions.get(arg.name);
     if (!sig) {
-      err("UNKNOWN_FUNCTION", `Unknown function '${arg.name}'`, arg.span, { suggestions: closestNames(arg.name, functions.keys()) });
+      err7("UNKNOWN_FUNCTION", `Unknown function '${arg.name}'`, arg.span, { suggestions: closestNames(arg.name, functions.keys()) });
       return null;
     }
     if (currentFnName) callEdges.get(currentFnName)?.add(arg.name);
     if (sig.params.length !== expectedArity) {
-      err("FN_ARITY_MISMATCH", `Function '${arg.name}' expects ${sig.params.length} parameters, combinator requires ${expectedArity}`, arg.span);
+      err7("FN_ARITY_MISMATCH", `Function '${arg.name}' expects ${sig.params.length} parameters, combinator requires ${expectedArity}`, arg.span);
       return null;
     }
     recordNode(arg.id, "FnRef", arg.span, sig.returnType, scope);
     return sig;
   };
-  const checkBuiltinCall = (callee, args, span, scope, depth, pipedFirst) => {
+  const checkBuiltinCall = (callee, args, span, scope, depth, pipedFirst, expected) => {
     const spec = BUILTIN_MAP.get(callee);
     const offset = pipedFirst ? 1 : 0;
     const totalArgs = offset + args.length;
@@ -1890,7 +1890,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
       const t = checkArg(i, void 0);
       if (t.kind === "list") return t;
       if (t.kind !== "hole") {
-        err("TYPE_MISMATCH", `Expected list, found '${typeToString(t)}'`, argSpan(i), {
+        err7("TYPE_MISMATCH", `Expected list, found '${typeToString(t)}'`, argSpan(i), {
           expected: "list<T>",
           found: typeToString(t)
         });
@@ -1898,7 +1898,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
       return null;
     };
     if (totalArgs !== spec.arity) {
-      err("ARITY_MISMATCH", `'${callee}' expects ${spec.arity} arguments, got ${totalArgs}`, span);
+      err7("ARITY_MISMATCH", `'${callee}' expects ${spec.arity} arguments, got ${totalArgs}`, span);
       for (const a of args) checkExpr(a, scope, void 0, depth + 1);
       return TYPE_HOLE;
     }
@@ -1911,12 +1911,12 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         const n = extractStaticInt(argExprAt(0));
         const d = extractStaticInt(argExprAt(1));
         if (n !== null && !Number.isSafeInteger(n)) {
-          err("SAFE_INTEGER_OVERFLOW", `Rational numerator '${n}' exceeds safe integer bounds`, argSpan(0));
+          err7("SAFE_INTEGER_OVERFLOW", `Rational numerator '${n}' exceeds safe integer bounds`, argSpan(0));
         }
         if (d !== null && !Number.isSafeInteger(d)) {
-          err("SAFE_INTEGER_OVERFLOW", `Rational denominator '${d}' exceeds safe integer bounds`, argSpan(1));
+          err7("SAFE_INTEGER_OVERFLOW", `Rational denominator '${d}' exceeds safe integer bounds`, argSpan(1));
         } else if (d === 0) {
-          err("INVALID_RATIONAL", "Rational denominator cannot be zero", argSpan(1));
+          err7("INVALID_RATIONAL", "Rational denominator cannot be zero", argSpan(1));
         }
       }
       return spec.returnType;
@@ -1973,7 +1973,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         if (!a || !b) return TYPE_HOLE;
         const u = unifyTypes(a, b);
         if (!u) {
-          err("TYPE_MISMATCH", `Cannot concat '${typeToString(a)}' and '${typeToString(b)}'`, span, {
+          err7("TYPE_MISMATCH", `Cannot concat '${typeToString(a)}' and '${typeToString(b)}'`, span, {
             expected: typeToString(a),
             found: typeToString(b)
           });
@@ -1985,7 +1985,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         const a = checkArg(0, void 0);
         if (a.kind === "list" && a.item.kind === "list") return a.item;
         if (a.kind === "list" && a.item.kind === "never") return typeList(TYPE_NEVER);
-        if (a.kind !== "hole") err("TYPE_MISMATCH", `Expected list<list<T>>, found '${typeToString(a)}'`, argSpan(0));
+        if (a.kind !== "hole") err7("TYPE_MISMATCH", `Expected list<list<T>>, found '${typeToString(a)}'`, argSpan(0));
         return TYPE_HOLE;
       }
       case "range": {
@@ -1994,22 +1994,23 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         const s0 = extractStaticInt(argExprAt(0));
         const s1 = extractStaticInt(argExprAt(1));
         if (s0 !== null && !Number.isSafeInteger(s0)) {
-          err("UNSAFE_RANGE_BOUND", `Range start '${s0}' exceeds safe integer bounds`, argSpan(0));
+          err7("UNSAFE_RANGE_BOUND", `Range start '${s0}' exceeds safe integer bounds`, argSpan(0));
         }
         if (s1 !== null && !Number.isSafeInteger(s1)) {
-          err("UNSAFE_RANGE_BOUND", `Range end '${s1}' exceeds safe integer bounds`, argSpan(1));
+          err7("UNSAFE_RANGE_BOUND", `Range end '${s1}' exceeds safe integer bounds`, argSpan(1));
         }
         return typeList(TYPE_NUM);
       }
       case "hold": {
-        const valT = checkArg(0, void 0);
+        const valExpected = expected?.kind === "record" && "value" in expected.fields ? expected.fields.value : void 0;
+        const valT = checkArg(0, valExpected);
         if (containsTypeKind(valT, "action")) {
-          err("NESTED_ACTION_FORBIDDEN", "Timed segment value cannot contain action values", argSpan(0));
+          err7("NESTED_ACTION_FORBIDDEN", "Timed segment value cannot contain action values", argSpan(0));
         }
         const durExpr = argExprAt(1);
         const durT = checkArg(1, TYPE_RAT);
         if (durT.kind === "num") {
-          err("NUM_DURATION", "Timed duration must be an exact rational (e.g. 1/4r or rat(1,4)), not num", argSpan(1), {
+          err7("NUM_DURATION", "Timed duration must be an exact rational (e.g. 1/4r or rat(1,4)), not num", argSpan(1), {
             expected: typeToString(TYPE_RAT),
             found: "num",
             suggestions: ["use an exact rational duration, e.g. 1/4r or rat(1,4)"]
@@ -2021,7 +2022,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         if (sr && Number.isSafeInteger(sr.n) && Number.isSafeInteger(sr.d) && sr.d !== 0) {
           const signedN = sr.d < 0 ? -sr.n : sr.n;
           if (signedN <= 0) {
-            err("NON_POSITIVE_DURATION", `Timed duration must be strictly positive, got ${sr.n}/${sr.d}`, argSpan(1));
+            err7("NON_POSITIVE_DURATION", `Timed duration must be strictly positive, got ${sr.n}/${sr.d}`, argSpan(1));
           }
         }
         return typeRecord({ value: valT, duration: TYPE_RAT });
@@ -2059,7 +2060,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         const a = expectListArg(0);
         const vT = checkArg(1, a?.kind === "list" ? a.item : void 0);
         if (a?.kind === "list" && !unifyTypes(a.item, vT)) {
-          err("TYPE_MISMATCH", `Cannot search list<${typeToString(a.item)}> for '${typeToString(vT)}'`, argSpan(1), {
+          err7("TYPE_MISMATCH", `Cannot search list<${typeToString(a.item)}> for '${typeToString(vT)}'`, argSpan(1), {
             expected: typeToString(a.item),
             found: typeToString(vT)
           });
@@ -2072,7 +2073,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         if (!a || !b) return TYPE_HOLE;
         const u = unifyTypes(a, b);
         if (!u) {
-          err("TYPE_MISMATCH", `Cannot interleave '${typeToString(a)}' and '${typeToString(b)}'`, span, {
+          err7("TYPE_MISMATCH", `Cannot interleave '${typeToString(a)}' and '${typeToString(b)}'`, span, {
             expected: typeToString(a),
             found: typeToString(b)
           });
@@ -2109,7 +2110,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
   };
   const checkExpr = (expr, scope, expected, depth = 0) => {
     if (depth > limits.maxNesting) {
-      err("NESTING_TOO_DEEP", `Expression nesting exceeds maxNesting (${limits.maxNesting})`, expr.span);
+      err7("NESTING_TOO_DEEP", `Expression nesting exceeds maxNesting (${limits.maxNesting})`, expr.span);
       return TYPE_HOLE;
     }
     let resultType = TYPE_HOLE;
@@ -2119,9 +2120,9 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         break;
       case "RatLit":
         if (!Number.isSafeInteger(expr.num) || !Number.isSafeInteger(expr.den)) {
-          err("SAFE_INTEGER_OVERFLOW", `Rational literal '${expr.raw}' exceeds safe integer bounds`, expr.span);
+          err7("SAFE_INTEGER_OVERFLOW", `Rational literal '${expr.raw}' exceeds safe integer bounds`, expr.span);
         } else if (expr.den === 0) {
-          err("INVALID_RATIONAL", `Rational literal '${expr.raw}' cannot have zero denominator`, expr.span);
+          err7("INVALID_RATIONAL", `Rational literal '${expr.raw}' cannot have zero denominator`, expr.span);
         }
         resultType = TYPE_RAT;
         break;
@@ -2131,22 +2132,23 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         const s0 = extractStaticInt(expr.start);
         const s1 = extractStaticInt(expr.end);
         if (s0 !== null && !Number.isSafeInteger(s0)) {
-          err("UNSAFE_RANGE_BOUND", `Range start '${s0}' exceeds safe integer bounds`, expr.start.span);
+          err7("UNSAFE_RANGE_BOUND", `Range start '${s0}' exceeds safe integer bounds`, expr.start.span);
         }
         if (s1 !== null && !Number.isSafeInteger(s1)) {
-          err("UNSAFE_RANGE_BOUND", `Range end '${s1}' exceeds safe integer bounds`, expr.end.span);
+          err7("UNSAFE_RANGE_BOUND", `Range end '${s1}' exceeds safe integer bounds`, expr.end.span);
         }
         resultType = typeList(TYPE_NUM);
         break;
       }
       case "TimedExpr": {
-        const valT = checkExpr(expr.value, scope, void 0, depth + 1);
+        const valExpected = expected?.kind === "record" && "value" in expected.fields ? expected.fields.value : void 0;
+        const valT = checkExpr(expr.value, scope, valExpected, depth + 1);
         if (containsTypeKind(valT, "action")) {
-          err("NESTED_ACTION_FORBIDDEN", "Timed segment value cannot contain action values", expr.value.span);
+          err7("NESTED_ACTION_FORBIDDEN", "Timed segment value cannot contain action values", expr.value.span);
         }
         const durT = checkExpr(expr.duration, scope, TYPE_RAT, depth + 1);
         if (durT.kind === "num") {
-          err("NUM_DURATION", "Timed duration must be an exact rational (e.g. 1/4r or rat(1,4)), not num", expr.duration.span, {
+          err7("NUM_DURATION", "Timed duration must be an exact rational (e.g. 1/4r or rat(1,4)), not num", expr.duration.span, {
             expected: typeToString(TYPE_RAT),
             found: "num",
             suggestions: ["use an exact rational duration, e.g. 1/4r or rat(1,4)"]
@@ -2158,7 +2160,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         if (sr && Number.isSafeInteger(sr.n) && Number.isSafeInteger(sr.d) && sr.d !== 0) {
           const signedN = sr.d < 0 ? -sr.n : sr.n;
           if (signedN <= 0) {
-            err("NON_POSITIVE_DURATION", `Timed duration must be strictly positive, got ${sr.n}/${sr.d}`, expr.duration.span);
+            err7("NON_POSITIVE_DURATION", `Timed duration must be strictly positive, got ${sr.n}/${sr.d}`, expr.duration.span);
           }
         }
         resultType = typeRecord({ value: valT, duration: TYPE_RAT });
@@ -2180,7 +2182,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
       case "Ident": {
         const t = scope.get(expr.name);
         if (!t) {
-          err("UNDEFINED_IDENTIFIER", `Undefined identifier '${expr.name}'`, expr.span, {
+          err7("UNDEFINED_IDENTIFIER", `Undefined identifier '${expr.name}'`, expr.span, {
             scope: snapshotScope(scope),
             suggestions: closestNames(expr.name, scope.keys())
           });
@@ -2199,7 +2201,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
             const it = checkExpr(expr.items[i], scope, itemExpected ?? elemType, depth + 1);
             const u = unifyTypes(elemType, it);
             if (!u) {
-              err("LIST_ELEMENT_MISMATCH", `List element ${i} has type '${typeToString(it)}', expected '${typeToString(elemType)}'`, expr.items[i].span, {
+              err7("LIST_ELEMENT_MISMATCH", `List element ${i} has type '${typeToString(it)}', expected '${typeToString(elemType)}'`, expr.items[i].span, {
                 expected: typeToString(elemType),
                 found: typeToString(it)
               });
@@ -2222,12 +2224,12 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
           for (const f of expr.fields) checkExpr(f.value, scope, void 0, depth + 1);
           resultType = TYPE_HOLE;
         } else if (baseT.kind !== "record") {
-          err("NOT_A_RECORD", `Cannot update non-record type '${typeToString(baseT)}'`, expr.base.span, { found: typeToString(baseT) });
+          err7("NOT_A_RECORD", `Cannot update non-record type '${typeToString(baseT)}'`, expr.base.span, { found: typeToString(baseT) });
           for (const f of expr.fields) checkExpr(f.value, scope, void 0, depth + 1);
         } else {
           for (const f of expr.fields) {
             if (!(f.name in baseT.fields)) {
-              err("UNKNOWN_FIELD", `Record has no field '${f.name}'`, f.span, {
+              err7("UNKNOWN_FIELD", `Record has no field '${f.name}'`, f.span, {
                 suggestions: closestNames(f.name, Object.keys(baseT.fields))
               });
               checkExpr(f.value, scope, void 0, depth + 1);
@@ -2261,6 +2263,10 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
               const fnArg = expr.target.args[1];
               const fnSig = fnArg?.kind === "Ident" ? functions.get(fnArg.name) : void 0;
               if (fnSig && fnSig.params.length === 2) lhsExpected = typeList(fnSig.params[1].type);
+            } else if (expr.target.callee === "hold") {
+              if (expected?.kind === "record" && "value" in expected.fields) {
+                lhsExpected = expected.fields.value;
+              }
             } else if ((expr.target.callee === "reverse" || expr.target.callee === "slice" || expr.target.callee === "rotate" || expr.target.callee === "cycle" || expr.target.callee === "concat" || expr.target.callee === "interleave") && expected?.kind === "list") {
               lhsExpected = expected;
             }
@@ -2281,20 +2287,21 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
               expr.target.span,
               scope,
               depth,
-              { type: leftT, span: expr.left.span }
+              { type: leftT, span: expr.left.span },
+              expected
             );
             recordNode(expr.target.id, "CallExpr", expr.target.span, resultType, scope);
           } else {
             const fnSig = functions.get(expr.target.callee);
             if (!fnSig) {
-              err("UNKNOWN_FUNCTION", `Unknown function '${expr.target.callee}'`, expr.target.span, {
+              err7("UNKNOWN_FUNCTION", `Unknown function '${expr.target.callee}'`, expr.target.span, {
                 suggestions: closestNames(expr.target.callee, [...BUILTIN_MAP.keys(), ...functions.keys()])
               });
               for (const a of expr.target.args) checkExpr(a, scope, void 0, depth + 1);
             } else {
               if (currentFnName) callEdges.get(currentFnName)?.add(expr.target.callee);
               if (1 + expr.target.args.length !== fnSig.params.length) {
-                err("ARITY_MISMATCH", `Function '${expr.target.callee}' expects ${fnSig.params.length} arguments, got ${1 + expr.target.args.length}`, expr.target.span);
+                err7("ARITY_MISMATCH", `Function '${expr.target.callee}' expects ${fnSig.params.length} arguments, got ${1 + expr.target.args.length}`, expr.target.span);
               }
               if (fnSig.params[0]) expectType(leftT, fnSig.params[0].type, expr.left.span, scope);
               for (let i = 0; i < expr.target.args.length; i++) {
@@ -2310,7 +2317,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
           const pureFn = pureFunctions.get(expr.target.capability);
           if (pureFn) {
             if (1 + expr.target.args.length !== pureFn.params.length) {
-              err("ARITY_MISMATCH", `Pure function '${pureFn.name}' expects ${pureFn.params.length} arguments, got ${1 + expr.target.args.length}`, expr.target.span);
+              err7("ARITY_MISMATCH", `Pure function '${pureFn.name}' expects ${pureFn.params.length} arguments, got ${1 + expr.target.args.length}`, expr.target.span);
             }
             if (pureFn.params[0]) expectType(leftT, pureFn.params[0].type, expr.left.span, scope);
             for (let i = 0; i < expr.target.args.length; i++) {
@@ -2321,14 +2328,14 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
             resultType = pureFn.returnType;
             recordNode(expr.target.id, "PureLibCall", expr.target.span, resultType, scope);
           } else if (context.manifest.capabilities.has(expr.target.capability)) {
-            err("PIPE_CAPABILITY_FORBIDDEN", `Cannot pipe into capability constructor '${expr.target.capability}'; call capabilities directly`, expr.target.span);
+            err7("PIPE_CAPABILITY_FORBIDDEN", `Cannot pipe into capability constructor '${expr.target.capability}'; call capabilities directly`, expr.target.span);
             for (const a of expr.target.args) checkExpr(a, scope, void 0, depth + 1);
           } else {
-            err("PIPE_TARGET_INVALID", `Unknown pipe target '${expr.target.capability}'`, expr.target.span);
+            err7("PIPE_TARGET_INVALID", `Unknown pipe target '${expr.target.capability}'`, expr.target.span);
             for (const a of expr.target.args) checkExpr(a, scope, void 0, depth + 1);
           }
         } else {
-          err("PIPE_TARGET_INVALID", "Right-hand side of '|>' must be a named function or pure library call", expr.target.span);
+          err7("PIPE_TARGET_INVALID", "Right-hand side of '|>' must be a named function or pure library call", expr.target.span);
           checkExpr(expr.target, scope, void 0, depth + 1);
         }
         break;
@@ -2337,9 +2344,9 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         const targetT = checkExpr(expr.target, scope, void 0, depth + 1);
         if (targetT.kind === "hole") resultType = TYPE_HOLE;
         else if (targetT.kind !== "record") {
-          err("NOT_A_RECORD", `Cannot access field '${expr.field}' on type '${typeToString(targetT)}'`, expr.span, { found: typeToString(targetT) });
+          err7("NOT_A_RECORD", `Cannot access field '${expr.field}' on type '${typeToString(targetT)}'`, expr.span, { found: typeToString(targetT) });
         } else if (!(expr.field in targetT.fields)) {
-          err("UNKNOWN_FIELD", `Record has no field '${expr.field}'`, expr.span, { suggestions: closestNames(expr.field, Object.keys(targetT.fields)) });
+          err7("UNKNOWN_FIELD", `Record has no field '${expr.field}'`, expr.span, { suggestions: closestNames(expr.field, Object.keys(targetT.fields)) });
         } else {
           resultType = targetT.fields[expr.field];
         }
@@ -2352,18 +2359,19 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         break;
       }
       case "BinaryExpr": {
-        if ((expr.op === "==" || expr.op === "!=" || expr.op === "<" || expr.op === "<=" || expr.op === ">" || expr.op === ">=" || expr.op === "&&" || expr.op === "||") && (expr.left.kind === "TimedExpr" || expr.right.kind === "TimedExpr")) {
-          err(
-            "TIMED_BOOLEAN_REQUIRES_PARENS",
-            "Boolean or comparison expression with '@' requires parentheses around the boolean operand",
-            expr.span
-          );
-        }
+        const hasTimedOperand = expr.left.kind === "TimedExpr" || expr.right.kind === "TimedExpr";
         if (expr.op === "++") {
           expectType(checkExpr(expr.left, scope, TYPE_TEXT, depth + 1), TYPE_TEXT, expr.left.span, scope);
           expectType(checkExpr(expr.right, scope, TYPE_TEXT, depth + 1), TYPE_TEXT, expr.right.span, scope);
           resultType = TYPE_TEXT;
         } else if (expr.op === "&&" || expr.op === "||") {
+          if (hasTimedOperand) {
+            err7(
+              "TIMED_BOOLEAN_REQUIRES_PARENS",
+              "Boolean or comparison expression with '@' requires parentheses around the boolean operand",
+              expr.span
+            );
+          }
           expectType(checkExpr(expr.left, scope, TYPE_BOOL, depth + 1), TYPE_BOOL, expr.left.span, scope);
           expectType(checkExpr(expr.right, scope, TYPE_BOOL, depth + 1), TYPE_BOOL, expr.right.span, scope);
           resultType = TYPE_BOOL;
@@ -2371,10 +2379,25 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
           const lt = checkExpr(expr.left, scope, void 0, depth + 1);
           const rt = checkExpr(expr.right, scope, lt, depth + 1);
           if (!unifyTypes(lt, rt)) {
-            err("TYPE_MISMATCH", `Cannot compare '${typeToString(lt)}' and '${typeToString(rt)}'`, expr.span, { expected: typeToString(lt), found: typeToString(rt) });
+            if (expr.left.kind === "TimedExpr" !== (expr.right.kind === "TimedExpr")) {
+              err7(
+                "TIMED_BOOLEAN_REQUIRES_PARENS",
+                "Boolean or comparison expression with '@' requires parentheses around the boolean operand",
+                expr.span
+              );
+            } else {
+              err7("TYPE_MISMATCH", `Cannot compare '${typeToString(lt)}' and '${typeToString(rt)}'`, expr.span, { expected: typeToString(lt), found: typeToString(rt) });
+            }
           }
           resultType = TYPE_BOOL;
         } else {
+          if (hasTimedOperand && (expr.op === "<" || expr.op === "<=" || expr.op === ">" || expr.op === ">=")) {
+            err7(
+              "TIMED_BOOLEAN_REQUIRES_PARENS",
+              "Boolean or comparison expression with '@' requires parentheses around the boolean operand",
+              expr.span
+            );
+          }
           expectType(checkExpr(expr.left, scope, TYPE_NUM, depth + 1), TYPE_NUM, expr.left.span, scope);
           expectType(checkExpr(expr.right, scope, TYPE_NUM, depth + 1), TYPE_NUM, expr.right.span, scope);
           resultType = expr.op === "<" || expr.op === "<=" || expr.op === ">" || expr.op === ">=" ? TYPE_BOOL : TYPE_NUM;
@@ -2387,7 +2410,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         const elseT = checkBlock(expr.elseBranch, scope, expected, depth + 1);
         const unified = unifyTypes(thenT, elseT);
         if (!unified) {
-          err("BRANCH_TYPE_MISMATCH", `'if' branches have incompatible types '${typeToString(thenT)}' and '${typeToString(elseT)}'`, expr.span, {
+          err7("BRANCH_TYPE_MISMATCH", `'if' branches have incompatible types '${typeToString(thenT)}' and '${typeToString(elseT)}'`, expr.span, {
             expected: typeToString(thenT),
             found: typeToString(elseT)
           });
@@ -2396,18 +2419,18 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
       }
       case "CallExpr": {
         if (BUILTIN_MAP.has(expr.callee)) {
-          resultType = checkBuiltinCall(expr.callee, expr.args, expr.span, scope, depth);
+          resultType = checkBuiltinCall(expr.callee, expr.args, expr.span, scope, depth, void 0, expected);
         } else {
           const fnSig = functions.get(expr.callee);
           if (!fnSig) {
-            err("UNKNOWN_FUNCTION", `Unknown function '${expr.callee}'`, expr.span, {
+            err7("UNKNOWN_FUNCTION", `Unknown function '${expr.callee}'`, expr.span, {
               suggestions: closestNames(expr.callee, [...BUILTIN_MAP.keys(), ...functions.keys()])
             });
             for (const a of expr.args) checkExpr(a, scope, void 0, depth + 1);
           } else {
             if (currentFnName) callEdges.get(currentFnName)?.add(expr.callee);
             if (expr.args.length !== fnSig.params.length) {
-              err("ARITY_MISMATCH", `Function '${expr.callee}' expects ${fnSig.params.length} arguments, got ${expr.args.length}`, expr.span);
+              err7("ARITY_MISMATCH", `Function '${expr.callee}' expects ${fnSig.params.length} arguments, got ${expr.args.length}`, expr.span);
             }
             for (let i = 0; i < expr.args.length; i++) {
               const paramT = fnSig.params[i]?.type;
@@ -2423,7 +2446,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         const pureFn = pureFunctions.get(expr.capability);
         if (pureFn) {
           if (expr.args.length !== pureFn.params.length) {
-            err("ARITY_MISMATCH", `Pure function '${pureFn.name}' expects ${pureFn.params.length} arguments, got ${expr.args.length}`, expr.span);
+            err7("ARITY_MISMATCH", `Pure function '${pureFn.name}' expects ${pureFn.params.length} arguments, got ${expr.args.length}`, expr.span);
           }
           for (let i = 0; i < expr.args.length; i++) {
             const p = pureFn.params[i];
@@ -2436,7 +2459,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         }
         const contract = context.manifest.capabilities.get(expr.capability);
         if (!contract) {
-          err("CAPABILITY_UNKNOWN", `Unknown capability '${expr.capability}'`, expr.span, {
+          err7("CAPABILITY_UNKNOWN", `Unknown capability '${expr.capability}'`, expr.span, {
             suggestions: closestNames(expr.capability, context.manifest.capabilities.keys())
           });
           for (const a of expr.args) checkExpr(a, scope, void 0, depth + 1);
@@ -2447,7 +2470,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         entry.spans.push(expr.span);
         capSpans.set(contract.name, entry);
         if (expr.args.length !== contract.parameters.length) {
-          err("CAPABILITY_ARITY", `Capability '${contract.name}' expects ${contract.parameters.length} arguments, got ${expr.args.length}`, expr.span);
+          err7("CAPABILITY_ARITY", `Capability '${contract.name}' expects ${contract.parameters.length} arguments, got ${expr.args.length}`, expr.span);
         }
         for (let i = 0; i < expr.args.length; i++) {
           const argExpr = expr.args[i];
@@ -2455,17 +2478,17 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
           const argT = checkExpr(argExpr, scope, p?.type, depth + 1);
           if (!p) continue;
           if (containsTypeKind(argT, "action")) {
-            err("NESTED_ACTION_FORBIDDEN", "Capability arguments cannot contain action values", argExpr.span);
+            err7("NESTED_ACTION_FORBIDDEN", "Capability arguments cannot contain action values", argExpr.span);
           } else {
             expectType(argT, p.type, argExpr.span, scope);
           }
           const staticNum = argExpr.kind === "NumLit" ? argExpr.value : argExpr.kind === "UnaryExpr" && argExpr.op === "-" && argExpr.operand.kind === "NumLit" ? -argExpr.operand.value : null;
           if (staticNum !== null) {
             const vErr = validateScalarConstraint(p, staticNum, contract.name);
-            if (vErr) err(vErr.code, vErr.message, argExpr.span);
+            if (vErr) err7(vErr.code, vErr.message, argExpr.span);
           } else if (argExpr.kind === "TextLit") {
             const vErr = validateScalarConstraint(p, argExpr.value, contract.name);
-            if (vErr) err(vErr.code, vErr.message, argExpr.span);
+            if (vErr) err7(vErr.code, vErr.message, argExpr.span);
           }
         }
         resultType = TYPE_ACTION;
@@ -2490,7 +2513,7 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
       const c = color.get(next) ?? 0;
       if (c === 1) {
         const cycle = [...stack.slice(stack.indexOf(next)), next].join(" -> ");
-        err("RECURSION_FORBIDDEN", `Recursive call cycle detected: ${cycle}`, functions.get(fnName).decl.span);
+        err7("RECURSION_FORBIDDEN", `Recursive call cycle detected: ${cycle}`, functions.get(fnName).decl.span);
       } else if (c === 0) dfsCycle(next, [...stack, next]);
     }
     color.set(fnName, 2);
@@ -2756,8 +2779,8 @@ function validateCapabilityArgValue(contract, idx, val, span, depth = 0, maxDept
   };
   checkNested(val, depth);
   if (typeof val === "number" || typeof val === "string") {
-    const err = validateScalarConstraint(p, val, contract.name);
-    if (err) throw new EvalError(err.code, err.message, span);
+    const err7 = validateScalarConstraint(p, val, contract.name);
+    if (err7) throw new EvalError(err7.code, err7.message, span);
   }
 }
 function plan(checked, eventName, eventPayload = null, state = null, overrideLimits) {
@@ -3328,7 +3351,8 @@ function plan(checked, eventName, eventPayload = null, state = null, overrideLim
             capability: contract.name,
             version: contract.version,
             effect: contract.effect,
-            args: Object.freeze(args)
+            args: Object.freeze(args),
+            sourceSpan: expr.span
           });
           return action;
         }
@@ -3366,12 +3390,16 @@ function plan(checked, eventName, eventPayload = null, state = null, overrideLim
       };
     });
     tracker.actionCount = actions.length;
+    const actionSpans = Object.freeze(
+      actionList.map((a) => isActionValue(a) ? a.sourceSpan ?? null : null)
+    );
     return {
       ok: true,
       revision: checked.revision,
       event: eventName,
       state: nextStatePlain,
       actions,
+      actionSpans,
       metrics: tracker.metrics()
     };
   } catch (e) {
@@ -3919,8 +3947,8 @@ function run(proposedPlan, manifest, grants, executors, options) {
     const { contract, args } = validated[i];
     try {
       results.push(executors[contract.name](args));
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+    } catch (err7) {
+      const msg = err7 instanceof Error ? err7.message : String(err7);
       return {
         status: i === 0 ? "failed" : "partial_failure",
         executedCount: i,
@@ -4182,11 +4210,74 @@ var STD_GFX = {
         const hex = (v) => Math.round((v + m) * 255).toString(16).padStart(2, "0");
         return `#${hex(r1)}${hex(g1)}${hex(b1)}`;
       }
+    },
+    {
+      name: "gfx.sd_circle",
+      library: "std.gfx",
+      version: "1",
+      params: [{ name: "px", type: TYPE_NUM }, { name: "py", type: TYPE_NUM }, { name: "r", type: TYPE_NUM }],
+      returnType: TYPE_NUM,
+      summary: "2D signed distance to circle of radius r >= 0 centered at origin",
+      impl: ([pxRaw, pyRaw, rRaw]) => {
+        const px = assertFinite(pxRaw, "gfx.sd_circle.px");
+        const py = assertFinite(pyRaw, "gfx.sd_circle.py");
+        const r = assertFinite(rRaw, "gfx.sd_circle.r");
+        if (r < 0) throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.sd_circle requires r >= 0, got ${r}`);
+        return assertFinite(Math.hypot(px, py) - r, "gfx.sd_circle");
+      }
+    },
+    {
+      name: "gfx.sd_box",
+      library: "std.gfx",
+      version: "1",
+      params: [
+        { name: "px", type: TYPE_NUM },
+        { name: "py", type: TYPE_NUM },
+        { name: "hx", type: TYPE_NUM },
+        { name: "hy", type: TYPE_NUM }
+      ],
+      returnType: TYPE_NUM,
+      summary: "2D signed distance to axis-aligned box with half-extents (hx, hy) >= 0",
+      impl: ([pxRaw, pyRaw, hxRaw, hyRaw]) => {
+        const px = assertFinite(pxRaw, "gfx.sd_box.px");
+        const py = assertFinite(pyRaw, "gfx.sd_box.py");
+        const hx = assertFinite(hxRaw, "gfx.sd_box.hx");
+        const hy = assertFinite(hyRaw, "gfx.sd_box.hy");
+        if (hx < 0 || hy < 0) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.sd_box requires hx >= 0 and hy >= 0, got (${hx}, ${hy})`);
+        }
+        const dx = Math.abs(px) - hx;
+        const dy = Math.abs(py) - hy;
+        return assertFinite(Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0), "gfx.sd_box");
+      }
+    },
+    {
+      name: "gfx.smin",
+      library: "std.gfx",
+      version: "1",
+      params: [{ name: "a", type: TYPE_NUM }, { name: "b", type: TYPE_NUM }, { name: "k", type: TYPE_NUM }],
+      returnType: TYPE_NUM,
+      summary: "Polynomial smooth minimum of two signed distances with smoothing k > 0",
+      impl: ([aRaw, bRaw, kRaw]) => {
+        const a = assertFinite(aRaw, "gfx.smin.a");
+        const b = assertFinite(bRaw, "gfx.smin.b");
+        const k = assertFinite(kRaw, "gfx.smin.k");
+        if (k <= 0) throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.smin requires k > 0, got ${k}`);
+        const h = Math.min(Math.max(0.5 + 0.5 * (b - a) / k, 0), 1);
+        return assertFinite(b * (1 - h) + a * h - k * h * (1 - h), "gfx.smin");
+      }
     }
   ]
 };
 
 // src/stdlib/math.ts
+var TYPE_PHASE_STATE = typeRecord({ x: TYPE_NUM, v: TYPE_NUM });
+function assertFiniteNum(v, label) {
+  if (!Number.isFinite(v)) {
+    throw new DataBoundaryError("NON_FINITE_NUMBER", `${label} produced non-finite result`);
+  }
+  return v === 0 ? 0 : v;
+}
 var STD_MATH = {
   id: "std.math",
   version: "1",
@@ -4254,6 +4345,54 @@ var STD_MATH = {
       impl: ([y, x]) => {
         const res = Math.atan2(y, x);
         return res === 0 ? 0 : res;
+      }
+    },
+    {
+      name: "math.step_symplectic_euler",
+      library: "std.math",
+      version: "1",
+      params: [
+        { name: "x", type: TYPE_NUM },
+        { name: "v", type: TYPE_NUM },
+        { name: "a", type: TYPE_NUM },
+        { name: "dt", type: TYPE_NUM }
+      ],
+      returnType: TYPE_PHASE_STATE,
+      summary: "One symplectic Euler step: nv = v + a*dt, nx = x + nv*dt",
+      impl: ([xRaw, vRaw, aRaw, dtRaw], ctx) => {
+        const x = assertFiniteNum(xRaw, "math.step_symplectic_euler.x");
+        const v = assertFiniteNum(vRaw, "math.step_symplectic_euler.v");
+        const a = assertFiniteNum(aRaw, "math.step_symplectic_euler.a");
+        const dt = assertFiniteNum(dtRaw, "math.step_symplectic_euler.dt");
+        ctx.alloc(1);
+        const nv = assertFiniteNum(v + a * dt, "math.step_symplectic_euler.nv");
+        const nx = assertFiniteNum(x + nv * dt, "math.step_symplectic_euler.nx");
+        return Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), { x: nx, v: nv }));
+      }
+    },
+    {
+      name: "math.step_verlet_harmonic",
+      library: "std.math",
+      version: "1",
+      params: [
+        { name: "x", type: TYPE_NUM },
+        { name: "v", type: TYPE_NUM },
+        { name: "k", type: TYPE_NUM },
+        { name: "dt", type: TYPE_NUM }
+      ],
+      returnType: TYPE_PHASE_STATE,
+      summary: "One velocity-Verlet step for harmonic oscillator x'' = -k*x",
+      impl: ([xRaw, vRaw, kRaw, dtRaw], ctx) => {
+        const x = assertFiniteNum(xRaw, "math.step_verlet_harmonic.x");
+        const v = assertFiniteNum(vRaw, "math.step_verlet_harmonic.v");
+        const k = assertFiniteNum(kRaw, "math.step_verlet_harmonic.k");
+        const dt = assertFiniteNum(dtRaw, "math.step_verlet_harmonic.dt");
+        ctx.alloc(1);
+        const a0 = assertFiniteNum(-k * x, "math.step_verlet_harmonic.a0");
+        const nx = assertFiniteNum(x + v * dt + 0.5 * a0 * dt * dt, "math.step_verlet_harmonic.nx");
+        const a1 = assertFiniteNum(-k * nx, "math.step_verlet_harmonic.a1");
+        const nv = assertFiniteNum(v + 0.5 * (a0 + a1) * dt, "math.step_verlet_harmonic.nv");
+        return Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), { x: nx, v: nv }));
       }
     }
   ]
@@ -4502,6 +4641,50 @@ var STD_MUSIC = {
         }
         const deg = oct * intervals.length + idx;
         return deg === 0 ? 0 : deg;
+      }
+    },
+    {
+      name: "music.cents_of_edo",
+      library: "std.music",
+      version: "1",
+      params: [{ name: "step", type: TYPE_NUM }, { name: "octave_steps", type: TYPE_NUM }],
+      returnType: TYPE_NUM,
+      summary: "Pitch in cents relative to step 0 in arbitrary N-EDO (octave_steps > 0)",
+      impl: ([stepRaw, octRaw]) => {
+        const step = requireSafeInt(stepRaw, "step");
+        const s = requireSafeInt(octRaw, "octave_steps");
+        if (s <= 0) throw new DataBoundaryError("INVALID_ARGUMENT", "octave_steps must be positive");
+        const c = step * 1200 / s;
+        if (!Number.isFinite(c)) {
+          throw new DataBoundaryError("NON_FINITE_NUMBER", `music.cents_of_edo(${step}, ${s}) produced non-finite result`);
+        }
+        return c === 0 ? 0 : c;
+      }
+    },
+    {
+      name: "music.step_to_hz_edo",
+      library: "std.music",
+      version: "1",
+      params: [
+        { name: "step", type: TYPE_NUM },
+        { name: "octave_steps", type: TYPE_NUM },
+        { name: "ref_hz", type: TYPE_NUM }
+      ],
+      returnType: TYPE_NUM,
+      summary: "Convert integer step to Hz in arbitrary N-EDO relative to ref_hz at step 0",
+      impl: ([stepRaw, octRaw, refRaw]) => {
+        const step = requireSafeInt(stepRaw, "step");
+        const s = requireSafeInt(octRaw, "octave_steps");
+        const refHz = refRaw;
+        if (s <= 0) throw new DataBoundaryError("INVALID_ARGUMENT", "octave_steps must be positive");
+        if (!Number.isFinite(refHz) || refHz <= 0) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `ref_hz must be finite and positive, got ${refHz}`);
+        }
+        const hz = refHz * Math.pow(2, step / s);
+        if (!Number.isFinite(hz) || hz <= 0) {
+          throw new DataBoundaryError("NON_FINITE_NUMBER", `music.step_to_hz_edo(${step}, ${s}, ${refHz}) out of finite positive range`);
+        }
+        return hz;
       }
     }
   ]
@@ -4806,6 +4989,107 @@ var STD_PATTERN = {
         });
         return Object.freeze(merged);
       }
+    },
+    {
+      name: "pattern.with_pitches",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "pat", type: typeList(TYPE_SEGMENT) },
+        { name: "pitches", type: typeList(TYPE_NUM) }
+      ],
+      returnType: typeList(TYPE_SEGMENT),
+      summary: "Replace note steps in order with pitches, leaving rests and durations unchanged",
+      impl: ([patRaw, pitchesRaw], ctx) => {
+        const pat = patRaw;
+        const pitches = pitchesRaw;
+        let pIdx = 0;
+        const out = [];
+        for (let i = 0; i < pat.length; i++) {
+          ctx.burnFuel(1);
+          ctx.alloc(2);
+          const seg = pat[i];
+          const dur = assertPositiveRat(seg.duration, () => ctx.burnFuel(1));
+          const v = seg.value;
+          if (v.kind === "note") {
+            if (pIdx >= pitches.length) {
+              throw new DataBoundaryError("INVALID_ARGUMENT", `pattern.with_pitches: expected more pitches than ${pitches.length}`);
+            }
+            const nextStep = requireSafeInt2(pitches[pIdx++], "pitch");
+            out.push(freezeRec({ value: mkEventVal("note", nextStep, v.value), duration: freezeRec({ n: dur.n, d: dur.d }) }));
+          } else {
+            out.push(freezeRec({ value: mkEventVal("rest", 0, 0), duration: freezeRec({ n: dur.n, d: dur.d }) }));
+          }
+        }
+        if (pIdx !== pitches.length) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `pattern.with_pitches: expected ${pIdx} pitches for note segments, got ${pitches.length}`);
+        }
+        return Object.freeze(out);
+      }
+    },
+    {
+      name: "pattern.scale_time",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "pat", type: typeList(TYPE_SEGMENT) },
+        { name: "factor", type: TYPE_RAT3 }
+      ],
+      returnType: typeList(TYPE_SEGMENT),
+      summary: "Scale every segment duration by strictly positive rational factor (augmentation/diminution)",
+      impl: ([patRaw, factorRaw], ctx) => {
+        const pat = patRaw;
+        const factor = assertPositiveRat(factorRaw, () => ctx.burnFuel(1));
+        const out = [];
+        for (let i = 0; i < pat.length; i++) {
+          ctx.burnFuel(1);
+          ctx.alloc(2);
+          const seg = pat[i];
+          const dur = assertPositiveRat(seg.duration, () => ctx.burnFuel(1));
+          const scaled = mulRat(dur, factor, () => ctx.burnFuel(1));
+          const val = mkEventVal(seg.value.kind, seg.value.step, seg.value.value);
+          out.push(freezeRec({ value: val, duration: freezeRec({ n: scaled.n, d: scaled.d }) }));
+        }
+        return Object.freeze(out);
+      }
+    },
+    {
+      name: "pattern.canon",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "events", type: typeList(TYPE_TIMED_EVENT) },
+        { name: "shift", type: TYPE_NUM },
+        { name: "delay", type: TYPE_RAT3 }
+      ],
+      returnType: typeList(TYPE_TIMED_EVENT),
+      summary: "Merge events with a transposed (+shift) and delayed (+delay) canonical voice sorted by onset",
+      impl: ([eventsRaw, shiftRaw, delayRaw], ctx) => {
+        const events = eventsRaw;
+        const shift = requireSafeInt2(shiftRaw, "shift");
+        const delay = assertCanonicalRat(delayRaw, () => ctx.burnFuel(1));
+        if (events.length * 2 > ctx.limits.maxListLength) {
+          throw new DataBoundaryError("LIST_TOO_LONG", `pattern.canon output (${events.length * 2}) exceeds maxListLength`);
+        }
+        const merged = [];
+        for (let i = 0; i < events.length; i++) {
+          ctx.burnFuel(2);
+          ctx.alloc(4);
+          const ev = events[i];
+          const onset = assertCanonicalRat(ev.onset, () => ctx.burnFuel(1));
+          const dur = assertPositiveRat(ev.duration, () => ctx.burnFuel(1));
+          const val = mkEventVal(ev.value.kind, ev.value.step, ev.value.value);
+          merged.push(mkTimedEvent(onset, dur, val));
+          const shiftedOnset = addRat(onset, delay, () => ctx.burnFuel(1));
+          const shiftedVal = val.kind === "note" ? mkEventVal("note", requireSafeInt2(val.step + shift, "step"), val.value) : mkEventVal("rest", 0, 0);
+          merged.push(mkTimedEvent(shiftedOnset, dur, shiftedVal));
+        }
+        merged.sort((x, y) => {
+          ctx.burnFuel(1);
+          return cmpRat(x.onset, y.onset);
+        });
+        return Object.freeze(merged);
+      }
     }
   ]
 };
@@ -5066,7 +5350,7 @@ var STD_TIME = {
       params: [{ name: "a", type: TYPE_RAT4 }, { name: "b", type: TYPE_RAT4 }],
       returnType: TYPE_NUM,
       summary: "Compare rationals: -1, 0, or 1",
-      impl: ([aRaw, bRaw]) => cmpRat(assertCanonicalRat(aRaw), assertCanonicalRat(bRaw))
+      impl: ([aRaw, bRaw], ctx) => cmpRat(assertCanonicalRat(aRaw, () => ctx.burnFuel(1)), assertCanonicalRat(bRaw, () => ctx.burnFuel(1)))
     },
     {
       name: "time.eq",
@@ -5075,7 +5359,7 @@ var STD_TIME = {
       params: [{ name: "a", type: TYPE_RAT4 }, { name: "b", type: TYPE_RAT4 }],
       returnType: TYPE_BOOL,
       summary: "Exact rational equality",
-      impl: ([aRaw, bRaw]) => eqRat(assertCanonicalRat(aRaw), assertCanonicalRat(bRaw))
+      impl: ([aRaw, bRaw], ctx) => eqRat(assertCanonicalRat(aRaw, () => ctx.burnFuel(1)), assertCanonicalRat(bRaw, () => ctx.burnFuel(1)))
     },
     {
       name: "time.to_ticks",
@@ -5084,7 +5368,7 @@ var STD_TIME = {
       params: [{ name: "t", type: TYPE_RAT4 }, { name: "ppq", type: TYPE_NUM }],
       returnType: TYPE_NUM,
       summary: "Convert rational beat time to exact integer ticks at PPQ; rejects inexact conversion",
-      impl: ([tRaw, ppqRaw]) => ratToTicks(assertCanonicalRat(tRaw), ppqRaw)
+      impl: ([tRaw, ppqRaw], ctx) => ratToTicks(assertCanonicalRat(tRaw, () => ctx.burnFuel(1)), ppqRaw)
     },
     {
       name: "time.in_window",
@@ -5093,10 +5377,10 @@ var STD_TIME = {
       params: [{ name: "t", type: TYPE_RAT4 }, { name: "start", type: TYPE_RAT4 }, { name: "end", type: TYPE_RAT4 }],
       returnType: TYPE_BOOL,
       summary: "Half-open window check start <= t < end",
-      impl: ([tRaw, sRaw, eRaw]) => {
-        const t = assertCanonicalRat(tRaw);
-        const s = assertCanonicalRat(sRaw);
-        const e = assertCanonicalRat(eRaw);
+      impl: ([tRaw, sRaw, eRaw], ctx) => {
+        const t = assertCanonicalRat(tRaw, () => ctx.burnFuel(1));
+        const s = assertCanonicalRat(sRaw, () => ctx.burnFuel(1));
+        const e = assertCanonicalRat(eRaw, () => ctx.burnFuel(1));
         return cmpRat(t, s) >= 0 && cmpRat(t, e) < 0;
       }
     }
@@ -5113,6 +5397,917 @@ var ALL_STD_LIBRARIES = [
   STD_MUSIC,
   STD_PATTERN
 ];
+
+// exhibit/lib/audio-gate.ts
+function err(code, message) {
+  return { ok: false, error: { code, message: message ?? code } };
+}
+function createAudioGate(options) {
+  if (!options || typeof options.createEngine !== "function") return err("AUDIO_NO_FACTORY");
+  const maxNotes = options.maxNotes === void 0 ? 256 : options.maxNotes;
+  const maxNotesPerTick = options.maxNotesPerTick === void 0 ? 16 : options.maxNotesPerTick;
+  if (!Number.isSafeInteger(maxNotes) || maxNotes < 1) return err("AUDIO_MAX_NOTES");
+  if (!Number.isSafeInteger(maxNotesPerTick) || maxNotesPerTick < 1) return err("AUDIO_MAX_PER_TICK");
+  let state = "muted";
+  let engine = null;
+  let factoryCalls = 0;
+  let notesScheduled = 0;
+  let clockHandle = null;
+  function scheduleOnset(onset, note) {
+    if (state !== "enabled" || !engine) return err("AUDIO_NOT_ENABLED");
+    if (notesScheduled >= maxNotes) return err("AUDIO_NOTE_BUDGET");
+    if (!note || typeof note !== "object") return err("AUDIO_NOTE_SHAPE");
+    if (typeof note.hz !== "number" || !Number.isFinite(note.hz) || note.hz <= 0 || note.hz > 2e4) {
+      return err("AUDIO_HZ_INVALID");
+    }
+    engine.scheduleNote({ hz: note.hz, at: onset, duration: note.duration, gain: note.gain });
+    notesScheduled += 1;
+    return { ok: true, notesScheduled };
+  }
+  const gate = {
+    state: () => state,
+    factoryCalls: () => factoryCalls,
+    notesScheduled: () => notesScheduled,
+    enable(gestureEvent) {
+      if (state === "disposed") return err("AUDIO_DISPOSED");
+      if (state === "enabled") return { ok: true, state, alreadyEnabled: true };
+      if (!gestureEvent || gestureEvent.isTrusted !== true) return err("AUDIO_GESTURE_NOT_TRUSTED");
+      factoryCalls += 1;
+      try {
+        engine = options.createEngine();
+      } catch {
+        engine = null;
+        return err("AUDIO_ENGINE_FACTORY_FAILED");
+      }
+      if (!engine || typeof engine.scheduleNote !== "function" || typeof engine.dispose !== "function") {
+        engine = null;
+        return err("AUDIO_ENGINE_SHAPE");
+      }
+      state = "enabled";
+      return { ok: true, state };
+    },
+    disable() {
+      if (state === "disposed") return err("AUDIO_DISPOSED");
+      if (state === "muted") return { ok: true, state };
+      try {
+        engine?.stopAll?.();
+      } catch {
+      }
+      try {
+        engine?.dispose();
+      } catch {
+      }
+      engine = null;
+      state = "muted";
+      return { ok: true, state };
+    },
+    attachClock(clock, noteMapper) {
+      if (!clock || typeof clock.attach !== "function") return err("AUDIO_CLOCK_SHAPE");
+      if (typeof noteMapper !== "function") return err("AUDIO_MAPPER_SHAPE");
+      if (clockHandle) return err("AUDIO_ALREADY_ATTACHED");
+      const res = clock.attach({
+        id: "audio-gate",
+        onFrame(frame) {
+          if (state !== "enabled" || !engine) return;
+          let notes;
+          try {
+            notes = noteMapper(frame) ?? [];
+          } catch {
+            return;
+          }
+          if (!Array.isArray(notes)) return;
+          for (const n of notes.slice(0, maxNotesPerTick)) {
+            const sRes = scheduleOnset(frame.t, n);
+            if (!sRes.ok && sRes.error.code === "AUDIO_NOTE_BUDGET") break;
+          }
+        },
+        onState(s) {
+          if (!engine) return;
+          if (s === "cancelled" || s === "finished") {
+            try {
+              engine.stopAll?.();
+            } catch {
+            }
+          }
+        }
+      });
+      if (!res.ok) return res;
+      clockHandle = res.handle;
+      return { ok: true };
+    },
+    detachClock() {
+      if (clockHandle) {
+        clockHandle.detach();
+        clockHandle = null;
+      }
+      return { ok: true };
+    },
+    dispose() {
+      if (state === "disposed") return { ok: true, alreadyDisposed: true };
+      if (engine) {
+        try {
+          engine.stopAll?.();
+        } catch {
+        }
+        try {
+          engine.dispose();
+        } catch {
+        }
+        engine = null;
+      }
+      if (clockHandle) {
+        clockHandle.detach();
+        clockHandle = null;
+      }
+      state = "disposed";
+      return { ok: true };
+    }
+  };
+  return { ok: true, gate: Object.freeze(gate) };
+}
+
+// exhibit/lib/bounded-runner.ts
+var MAX_PAYLOAD_BYTES = 65536;
+var MAX_DEPTH = 8;
+function err2(code, message) {
+  return { ok: false, error: { code, message: message ?? code } };
+}
+function isBoundedPlainData(v, depth = 0, seen = /* @__PURE__ */ new Set()) {
+  if (depth > MAX_DEPTH) return false;
+  if (v === null) return true;
+  const t = typeof v;
+  if (t === "boolean") return true;
+  if (t === "number") return Number.isFinite(v);
+  if (t === "string") return v.length <= 16384;
+  if (t !== "object") return false;
+  const obj = v;
+  if (seen.has(obj)) return false;
+  seen.add(obj);
+  let ok = false;
+  if (Array.isArray(obj)) {
+    ok = obj.every((item) => isBoundedPlainData(item, depth + 1, seen));
+  } else {
+    const proto = Object.getPrototypeOf(obj);
+    if (proto !== Object.prototype && proto !== null) {
+      seen.delete(obj);
+      return false;
+    }
+    const rec = obj;
+    ok = Object.keys(rec).every((k) => k.length <= 64 && isBoundedPlainData(rec[k], depth + 1, seen));
+  }
+  seen.delete(obj);
+  return ok;
+}
+function createBoundedRunner(options) {
+  if (!options || typeof options.createWorker !== "function") return err2("RUNNER_NO_FACTORY");
+  const timeoutMs = options.timeoutMs === void 0 ? 2e3 : options.timeoutMs;
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) return err2("RUNNER_TIMEOUT_INVALID");
+  const setTimer = options.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
+  const clearTimer = options.clearTimer ?? ((h) => clearTimeout(h));
+  let worker = null;
+  let pending = null;
+  let nextId = 1;
+  let protocolViolations = 0;
+  let terminatedWorkers = 0;
+  let disposed = false;
+  function settle(result) {
+    if (!pending) return;
+    const p = pending;
+    pending = null;
+    clearTimer(p.timer);
+    p.resolve(result);
+  }
+  function terminate(reasonCode, message) {
+    if (!pending) return;
+    const p = pending;
+    pending = null;
+    clearTimer(p.timer);
+    if (worker) {
+      try {
+        worker.terminate();
+      } catch {
+      }
+      terminatedWorkers += 1;
+      worker = null;
+    }
+    p.resolve(err2(reasonCode, message));
+  }
+  function ensureWorker() {
+    if (worker) return worker;
+    const w = options.createWorker();
+    if (!w || typeof w.postMessage !== "function" || typeof w.terminate !== "function") {
+      throw new Error("RUNNER_WORKER_SHAPE");
+    }
+    w.onmessage = (ev) => {
+      const msg = ev && typeof ev === "object" && "data" in ev ? ev.data : ev;
+      if (!pending) return;
+      if (!msg || typeof msg !== "object" || msg.id !== pending.id) {
+        protocolViolations += 1;
+        return;
+      }
+      if (msg.type === "result") {
+        settle({ ok: true, value: msg.value });
+      } else if (msg.type === "error") {
+        settle(err2(`WORKER_ERROR:${String(msg.code ?? "UNKNOWN")}`, String(msg.message ?? "")));
+      } else {
+        protocolViolations += 1;
+      }
+    };
+    w.onerror = (e) => {
+      if (!pending) return;
+      const msg = e && typeof e === "object" && "message" in e ? String(e.message) : "worker error";
+      settle(err2("WORKER_CRASH", msg));
+    };
+    worker = w;
+    return w;
+  }
+  const runner = {
+    run(payload) {
+      if (disposed) return Promise.resolve(err2("RUNNER_DISPOSED"));
+      if (pending) return Promise.resolve(err2("RUNNER_BUSY"));
+      if (!isBoundedPlainData(payload)) return Promise.resolve(err2("RUNNER_PAYLOAD_UNCLONABLE"));
+      let size = 0;
+      try {
+        size = JSON.stringify(payload).length;
+      } catch {
+        return Promise.resolve(err2("RUNNER_PAYLOAD_UNCLONABLE"));
+      }
+      if (size > MAX_PAYLOAD_BYTES) return Promise.resolve(err2("RUNNER_PAYLOAD_TOO_LARGE"));
+      const id = nextId;
+      nextId += 1;
+      return new Promise((resolve) => {
+        const timer = setTimer(() => {
+          terminate("WORKER_TIMEOUT", `budget ${timeoutMs}ms exceeded`);
+        }, timeoutMs);
+        pending = { id, resolve, timer };
+        try {
+          ensureWorker().postMessage({ type: "run", id, payload });
+        } catch (e) {
+          terminate("WORKER_LAUNCH_FAILED", e instanceof Error ? e.message : String(e));
+        }
+      });
+    },
+    cancel() {
+      if (!pending) return err2("RUNNER_NOTHING_TO_CANCEL");
+      terminate("WORKER_CANCELLED", "cancelled by host");
+      return { ok: true };
+    },
+    state: () => disposed ? "disposed" : pending ? "running" : "idle",
+    protocolViolations: () => protocolViolations,
+    terminatedWorkers: () => terminatedWorkers,
+    dispose() {
+      if (disposed) return { ok: true };
+      disposed = true;
+      terminate("RUNNER_DISPOSED", "runner disposed");
+      if (worker) {
+        try {
+          worker.terminate();
+        } catch {
+        }
+        terminatedWorkers += 1;
+        worker = null;
+      }
+      return { ok: true };
+    }
+  };
+  return { ok: true, runner: Object.freeze(runner) };
+}
+
+// exhibit/lib/edit-session.ts
+function err3(code, message) {
+  return { ok: false, error: { code, message: message ?? code } };
+}
+function createEditSession(options) {
+  if (!options || typeof options.check !== "function") return err3("SESSION_NO_CHECKER");
+  const debounceMs = options.debounceMs === void 0 ? 250 : options.debounceMs;
+  if (!Number.isFinite(debounceMs) || debounceMs < 0 || debounceMs > 1e4) return err3("SESSION_DEBOUNCE_RANGE");
+  const maxSourceChars = options.maxSourceChars === void 0 ? 65536 : options.maxSourceChars;
+  if (!Number.isSafeInteger(maxSourceChars) || maxSourceChars < 1) return err3("SESSION_MAX_SOURCE");
+  const setTimer = options.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
+  const clearTimer = options.clearTimer ?? ((h) => clearTimeout(h));
+  let source = "";
+  let seq = 0;
+  let deliveredSeq = 0;
+  let staleDropped = 0;
+  let checksRun = 0;
+  let timer = null;
+  let cancelled = false;
+  const listeners = /* @__PURE__ */ new Set();
+  function emit(record) {
+    for (const fn of listeners) {
+      try {
+        fn(record);
+      } catch {
+      }
+    }
+  }
+  async function runCheck(id, text) {
+    checksRun += 1;
+    let record;
+    try {
+      const out = await options.check(text);
+      if (Array.isArray(out)) {
+        record = { id, source: text, diagnostics: out, stale: false };
+      } else {
+        const obj = out;
+        record = {
+          id,
+          source: text,
+          diagnostics: Array.isArray(obj?.diagnostics) ? obj.diagnostics : [],
+          result: obj?.result,
+          stale: false
+        };
+      }
+    } catch (e) {
+      record = {
+        id,
+        source: text,
+        diagnostics: [{ severity: "internal", code: "CHECKER_ERROR", message: `CHECKER_ERROR: ${e instanceof Error ? e.message : String(e)}` }],
+        stale: false
+      };
+    }
+    if (cancelled || id <= deliveredSeq) {
+      staleDropped += 1;
+      return;
+    }
+    deliveredSeq = id;
+    emit(record);
+  }
+  const session = {
+    onDiagnostics(fn) {
+      if (typeof fn === "function") listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+    source: () => source,
+    stats: () => ({ checksRun, staleDropped, deliveredSeq, pending: timer !== null }),
+    setSource(text) {
+      if (typeof text !== "string") return err3("SESSION_SOURCE_TYPE");
+      if (text.length > maxSourceChars) {
+        if (timer !== null) {
+          clearTimer(timer);
+          timer = null;
+        }
+        seq += 1;
+        emit({
+          id: seq,
+          source: text,
+          diagnostics: [{ severity: "refusal", code: "SOURCE_TOO_LARGE", message: `source exceeds ${maxSourceChars} chars` }],
+          stale: false
+        });
+        return { ok: true, refused: true };
+      }
+      source = text;
+      cancelled = false;
+      seq += 1;
+      const id = seq;
+      if (timer !== null) clearTimer(timer);
+      timer = setTimer(() => {
+        timer = null;
+        void runCheck(id, text);
+      }, debounceMs);
+      return { ok: true, id };
+    },
+    checkNow(text) {
+      const t = text === void 0 ? source : text;
+      if (typeof t !== "string") return err3("SESSION_SOURCE_TYPE");
+      if (t.length > maxSourceChars) return err3("SOURCE_TOO_LARGE");
+      source = t;
+      cancelled = false;
+      seq += 1;
+      const id = seq;
+      if (timer !== null) {
+        clearTimer(timer);
+        timer = null;
+      }
+      void runCheck(id, t);
+      return { ok: true, id };
+    },
+    cancel() {
+      cancelled = true;
+      if (timer !== null) {
+        clearTimer(timer);
+        timer = null;
+      }
+      return { ok: true };
+    },
+    dispose() {
+      session.cancel();
+      listeners.clear();
+      return { ok: true };
+    }
+  };
+  return { ok: true, session: Object.freeze(session) };
+}
+
+// exhibit/lib/safe-dom.ts
+var SVG_NS = "http://www.w3.org/2000/svg";
+var HEX_COLOR_RE2 = /^#[0-9a-fA-F]{6}$/;
+var SAFE_DOM_CAPS = {
+  maxElements: 500,
+  maxPathPoints: 256,
+  maxTextChars: 64,
+  maxCoordAbs: 1e5
+};
+function err4(code, message) {
+  return { ok: false, error: { code, message: message ?? code } };
+}
+function checkSafeColor(value) {
+  if (typeof value !== "string") return err4("SVG_INVALID_COLOR", "Color must be string");
+  if (value === "none" || HEX_COLOR_RE2.test(value)) {
+    return { ok: true, value };
+  }
+  return err4("SVG_INVALID_COLOR", `Color '${value}' must be #rrggbb or 'none'`);
+}
+function checkSafeText(value) {
+  if (typeof value !== "string") return err4("SVG_INVALID_TEXT", "Text must be string");
+  if (value.length > SAFE_DOM_CAPS.maxTextChars) {
+    return err4("SVG_TEXT_LIMIT", `Text exceeds ${SAFE_DOM_CAPS.maxTextChars} chars`);
+  }
+  return { ok: true, value };
+}
+var ALLOWED_TAGS = /* @__PURE__ */ new Set(["line", "circle", "rect", "polyline", "polygon", "path", "text", "g"]);
+var ALLOWED_ATTRS = {
+  line: /* @__PURE__ */ new Set(["x1", "y1", "x2", "y2", "stroke", "stroke-width", "stroke-linecap", "className", "actionIndex"]),
+  circle: /* @__PURE__ */ new Set(["cx", "cy", "r", "stroke", "fill", "stroke-width", "fill-opacity", "className", "actionIndex"]),
+  rect: /* @__PURE__ */ new Set(["x", "y", "width", "height", "stroke", "fill", "stroke-width", "fill-opacity", "className", "actionIndex"]),
+  polyline: /* @__PURE__ */ new Set(["points", "stroke", "fill", "stroke-width", "stroke-linecap", "className", "actionIndex"]),
+  polygon: /* @__PURE__ */ new Set(["points", "stroke", "fill", "stroke-width", "transform", "className", "actionIndex"]),
+  path: /* @__PURE__ */ new Set(["segments", "stroke", "fill", "stroke-width", "stroke-linecap", "className", "actionIndex"]),
+  text: /* @__PURE__ */ new Set(["x", "y", "fill", "font-size", "content", "className", "actionIndex"]),
+  g: /* @__PURE__ */ new Set(["id", "transform", "className", "actionIndex"])
+};
+var COLOR_ATTRS = /* @__PURE__ */ new Set(["stroke", "fill"]);
+var NUM_ATTRS = /* @__PURE__ */ new Set(["x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "width", "height", "stroke-width", "fill-opacity", "font-size"]);
+var SAFE_TRANSFORM_RE = /^(?:(?:translate|scale|rotate)\(\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\)\s*)+$/;
+var SAFE_ID_RE = /^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/;
+var SAFE_CLASS_RE = /^[a-zA-Z0-9 _-]{1,64}$/;
+function checkFiniteNum(v, name) {
+  if (typeof v !== "number" || !Number.isFinite(v) || Math.abs(v) > SAFE_DOM_CAPS.maxCoordAbs) return null;
+  if ((name === "r" || name === "width" || name === "height" || name === "stroke-width" || name === "font-size") && v < 0) return null;
+  return v;
+}
+function buildPointsAttr(kind, value) {
+  if (!Array.isArray(value) || value.length < 2 || value.length > SAFE_DOM_CAPS.maxPathPoints) return null;
+  const pts = [];
+  for (const p of value) {
+    if (!p || typeof p !== "object") return null;
+    const x = checkFiniteNum(p.x, "x");
+    const y = checkFiniteNum(p.y, "y");
+    if (x === null || y === null) return null;
+    pts.push(`${x.toFixed(2)},${y.toFixed(2)}`);
+  }
+  return kind === "points" ? pts.join(" ") : `M${pts.join("L")}`;
+}
+function validateSvgScene(scene) {
+  if (!scene || typeof scene !== "object") return err4("SVG_SCENE_INVALID");
+  if (checkFiniteNum(scene.width, "width") === null || checkFiniteNum(scene.height, "height") === null) {
+    return err4("SVG_DIMENSIONS_INVALID");
+  }
+  const bg = checkSafeColor(scene.background);
+  if (!bg.ok) return bg;
+  if (!Array.isArray(scene.elements)) return err4("SVG_ELEMENTS_INVALID");
+  if (scene.elements.length > SAFE_DOM_CAPS.maxElements) {
+    return err4("SVG_ELEMENT_LIMIT", `Element count ${scene.elements.length} exceeds ${SAFE_DOM_CAPS.maxElements}`);
+  }
+  for (const el of scene.elements) {
+    if (!el || typeof el !== "object" || !ALLOWED_TAGS.has(el.type)) {
+      return err4("SVG_UNKNOWN_ELEMENT", `Unsupported element '${String(el?.type)}'`);
+    }
+    const allowed = ALLOWED_ATTRS[el.type];
+    for (const key of Object.keys(el)) {
+      if (key === "type") continue;
+      if (!allowed.has(key)) return err4("SVG_ATTR_FORBIDDEN", `Forbidden attribute '${key}' on <${el.type}>`);
+      const val = el[key];
+      if (val === void 0) continue;
+      if (COLOR_ATTRS.has(key)) {
+        const c = checkSafeColor(val);
+        if (!c.ok) return c;
+      } else if (NUM_ATTRS.has(key)) {
+        if (checkFiniteNum(val, key) === null) return err4("SVG_ATTR_INVALID", `Invalid numeric attribute '${key}'`);
+      } else if (key === "points" || key === "segments") {
+        if (buildPointsAttr(key, val) === null) return err4("SVG_POINTS_INVALID", `Invalid ${key} list`);
+      } else if (key === "content") {
+        const t = checkSafeText(val);
+        if (!t.ok) return t;
+      } else if (key === "stroke-linecap") {
+        if (val !== "round" && val !== "butt" && val !== "square") return err4("SVG_ATTR_INVALID", "Invalid stroke-linecap");
+      } else if (key === "transform") {
+        if (typeof val !== "string" || !SAFE_TRANSFORM_RE.test(val)) return err4("SVG_ATTR_INVALID", "Invalid transform");
+      } else if (key === "id") {
+        if (typeof val !== "string" || !SAFE_ID_RE.test(val)) return err4("SVG_ATTR_INVALID", "Invalid id");
+      } else if (key === "className") {
+        if (typeof val !== "string" || !SAFE_CLASS_RE.test(val)) return err4("SVG_ATTR_INVALID", "Invalid className");
+      } else if (key === "actionIndex") {
+        if (typeof val !== "number" || !Number.isSafeInteger(val) || val < 0) return err4("SVG_ATTR_INVALID", "Invalid actionIndex");
+      }
+    }
+  }
+  return { ok: true, count: scene.elements.length };
+}
+function renderSceneDom(container, scene, doc, opts) {
+  if (!container || typeof container.replaceChildren !== "function") return err4("DOM_CONTAINER");
+  if (!doc || typeof doc.createElementNS !== "function" || typeof doc.createTextNode !== "function") return err4("DOM_DOCUMENT");
+  const valid = validateSvgScene(scene);
+  if (!valid.ok) return valid;
+  const responsive = opts?.responsive ?? true;
+  const vx = scene.viewBoxX ?? 0;
+  const vy = scene.viewBoxY ?? 0;
+  try {
+    const root = doc.createElementNS(SVG_NS, "svg");
+    root.setAttribute("viewBox", `${vx} ${vy} ${scene.width} ${scene.height}`);
+    root.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    if (responsive) {
+      root.setAttribute("width", "100%");
+      root.setAttribute("role", "img");
+    } else {
+      root.setAttribute("width", String(scene.width));
+      root.setAttribute("height", String(scene.height));
+    }
+    if (opts?.label) root.setAttribute("aria-label", opts.label);
+    const bg = doc.createElementNS(SVG_NS, "rect");
+    bg.setAttribute("x", String(vx));
+    bg.setAttribute("y", String(vy));
+    bg.setAttribute("width", String(scene.width));
+    bg.setAttribute("height", String(scene.height));
+    bg.setAttribute("fill", scene.background);
+    root.appendChild(bg);
+    for (const el of scene.elements) {
+      const node = doc.createElementNS(SVG_NS, el.type);
+      for (const [key, val] of Object.entries(el)) {
+        if (key === "type" || val === void 0) continue;
+        if (key === "points" || key === "segments") {
+          node.setAttribute(key === "points" ? "points" : "d", buildPointsAttr(key, val));
+        } else if (key === "content") {
+          node.appendChild(doc.createTextNode(String(val)));
+        } else if (key === "className") {
+          node.setAttribute("class", String(val));
+        } else if (key === "actionIndex") {
+          node.setAttribute("data-action-index", String(val));
+        } else if (NUM_ATTRS.has(key)) {
+          node.setAttribute(key, val.toFixed(2));
+        } else {
+          node.setAttribute(key, String(val));
+        }
+      }
+      root.appendChild(node);
+    }
+    container.replaceChildren(root);
+    return { ok: true, root, count: valid.count };
+  } catch (e) {
+    return err4("DOM_CONSTRUCTION", e instanceof Error ? e.message : String(e));
+  }
+}
+
+// exhibit/lib/embed.ts
+function err5(code, message) {
+  return { ok: false, error: { code, message: message ?? code } };
+}
+function createEmbed(options) {
+  if (!options.container || typeof options.container.replaceChildren !== "function") return err5("EMBED_CONTAINER");
+  if (!options.doc || typeof options.doc.createElementNS !== "function") return err5("EMBED_DOCUMENT");
+  if (!options.clock || typeof options.clock.attach !== "function") return err5("EMBED_CLOCK");
+  if (typeof options.sceneAt !== "function") return err5("EMBED_SCENE_PROVIDER");
+  if (typeof options.hostTime !== "function") return err5("EMBED_HOST_TIME");
+  if (typeof options.label !== "string" || options.label.length === 0 || options.label.length > 200) return err5("EMBED_LABEL");
+  const doc = options.doc;
+  const container = options.container;
+  const id = options.id !== void 0 ? String(options.id) : "embed";
+  const disposers = [];
+  let disposed = false;
+  let mounted = false;
+  let lastFrame = null;
+  let lastRefusal = null;
+  const reducedMotion = typeof options.matchMedia === "function" ? Boolean(options.matchMedia("(prefers-reduced-motion: reduce)").matches) : false;
+  function listen(el, type, fn) {
+    const wrapped = (ev) => {
+      if (disposed) return;
+      fn(ev);
+    };
+    el.addEventListener(type, wrapped);
+    disposers.push(() => el.removeEventListener(type, wrapped));
+  }
+  function fmtRat(r) {
+    return r.d === 1 ? String(r.n) : `${r.n}/${r.d}`;
+  }
+  const embed = {
+    id,
+    reducedMotion,
+    state: () => disposed ? "disposed" : options.clock.state(),
+    lastRefusal: () => lastRefusal,
+    mount() {
+      if (disposed) return err5("EMBED_DISPOSED");
+      if (mounted) return err5("EMBED_ALREADY_MOUNTED");
+      container.setAttribute("role", "group");
+      container.setAttribute("aria-label", options.label);
+      container.setAttribute("tabindex", "0");
+      const sceneHost = doc.createElement("div");
+      sceneHost.setAttribute("class", "scene-host");
+      const caption = doc.createElement("figure");
+      caption.setAttribute("class", "embed-caption");
+      const desc = doc.createElement("figcaption");
+      desc.appendChild(doc.createTextNode((options.description ?? options.label) + (reducedMotion ? " \u2014 reduced motion: manual stepping" : "")));
+      const status = doc.createElement("p");
+      status.setAttribute("aria-live", "polite");
+      status.setAttribute("class", "embed-status");
+      status.appendChild(doc.createTextNode("state: ready"));
+      caption.appendChild(desc);
+      caption.appendChild(status);
+      const toolbar = doc.createElement("div");
+      toolbar.setAttribute("role", "toolbar");
+      toolbar.setAttribute("aria-label", "Transport controls");
+      const mkButton = (name, labelText) => {
+        const b = doc.createElement("button");
+        b.setAttribute("type", "button");
+        b.setAttribute("name", name);
+        b.setAttribute("aria-label", labelText);
+        b.appendChild(doc.createTextNode(labelText));
+        toolbar.appendChild(b);
+        return b;
+      };
+      const btnPlay = mkButton("play-pause", "Play");
+      const btnStop = mkButton("stop", "Stop");
+      const btnReset = mkButton("reset", "Reset");
+      const btnBack = mkButton("step-back", "Step back");
+      const btnFwd = mkButton("step-forward", "Step forward");
+      container.replaceChildren(sceneHost, caption, toolbar);
+      const render = (tRat) => {
+        const scene = options.sceneAt(tRat);
+        const res = renderSceneDom(sceneHost, scene, doc);
+        if (!res.ok) {
+          lastRefusal = res.error;
+          return res;
+        }
+        lastRefusal = null;
+        return res;
+      };
+      const setStatus = () => {
+        const st = disposed ? "disposed" : options.clock.state();
+        const frame = lastFrame;
+        const text = frame ? `state: ${st} \xB7 frame ${frame.frameIndex + 1}/${options.clock.frameCount} \xB7 t = ${fmtRat(frame.t)}${frame.finished ? " (finished)" : ""}` : `state: ${st}`;
+        status.replaceChildren(
+          doc.createTextNode(text + (lastRefusal ? ` \xB7 REFUSED: ${lastRefusal.code}` : ""))
+        );
+        btnPlay.setAttribute("aria-pressed", st === "running" ? "true" : "false");
+        btnPlay.replaceChildren(doc.createTextNode(st === "running" ? "Pause" : "Play"));
+        const terminal = st === "finished" || st === "cancelled" || st === "disposed";
+        btnStop.disabled = terminal;
+        btnPlay.disabled = st === "disposed";
+      };
+      const toggle = () => {
+        const st = options.clock.state();
+        if (st === "running") options.clock.pause();
+        else if (st === "ready" || st === "paused") options.clock.play(options.hostTime());
+        setStatus();
+      };
+      const stop = () => {
+        options.clock.stop();
+        setStatus();
+      };
+      const reset = () => {
+        options.clock.reset();
+        lastFrame = null;
+        render(null);
+        setStatus();
+      };
+      const step = (delta) => {
+        const st = options.clock.state();
+        if (st === "running") options.clock.pause();
+        const base = lastFrame ? lastFrame.frameIndex : 0;
+        const target = Math.min(Math.max(base + delta, 0), options.clock.frameCount - 1);
+        const res = options.clock.seek(target);
+        if (res.ok) {
+          lastFrame = res.frame;
+          render(res.frame.t);
+        }
+        setStatus();
+      };
+      listen(btnPlay, "click", toggle);
+      listen(btnStop, "click", stop);
+      listen(btnReset, "click", reset);
+      listen(btnBack, "click", () => step(-1));
+      listen(btnFwd, "click", () => step(1));
+      listen(container, "keydown", (ev) => {
+        const kev = ev;
+        const k = kev.key;
+        if (k === " " || k === "Spacebar" || k === "k" || k === "K") {
+          kev.preventDefault?.();
+          toggle();
+        } else if (k === "s" || k === "S") stop();
+        else if (k === "r" || k === "R") reset();
+        else if (k === "ArrowLeft") step(-1);
+        else if (k === "ArrowRight") step(1);
+      });
+      const sub = options.clock.attach({
+        id: `embed:${id}`,
+        onFrame(frame) {
+          lastFrame = frame;
+          render(frame.t);
+          setStatus();
+        },
+        onState() {
+          setStatus();
+        }
+      });
+      if (!sub.ok) {
+        disposers.splice(0).forEach((d) => d());
+        container.replaceChildren();
+        return sub;
+      }
+      disposers.push(() => sub.handle.detach());
+      if (typeof options.observeResize === "function") {
+        const disposeResize = options.observeResize(container, () => {
+          if (disposed) return;
+          render(lastFrame ? lastFrame.t : null);
+        });
+        if (typeof disposeResize === "function") disposers.push(disposeResize);
+      }
+      render(null);
+      setStatus();
+      mounted = true;
+      return { ok: true, id };
+    },
+    dispose() {
+      if (disposed) return { ok: true, id, alreadyDisposed: true };
+      disposed = true;
+      for (const d of disposers.splice(0)) {
+        try {
+          d();
+        } catch {
+        }
+      }
+      container.replaceChildren();
+      return { ok: true, id };
+    }
+  };
+  return { ok: true, embed: Object.freeze(embed) };
+}
+
+// exhibit/lib/shared-clock.ts
+var DEFAULT_MAX_DURATION_SEC = 120;
+var DEFAULT_MAX_FRAMES = 4096;
+function err6(code, message) {
+  return { ok: false, error: { code, message: message ?? code } };
+}
+function createSharedClock(opts) {
+  if (!opts || typeof opts !== "object") return err6("CLOCK_OPTS");
+  let total;
+  try {
+    total = assertPositiveRat(opts.total);
+  } catch {
+    return err6("CLOCK_TOTAL_INVALID");
+  }
+  const fps = opts.fps === void 0 ? 12 : opts.fps;
+  if (!Number.isSafeInteger(fps) || fps <= 0 || fps > 120) return err6("CLOCK_FPS_INVALID");
+  const maxSubscribers = opts.maxSubscribers === void 0 ? 32 : opts.maxSubscribers;
+  if (!Number.isSafeInteger(maxSubscribers) || maxSubscribers < 1) return err6("CLOCK_MAX_SUBSCRIBERS");
+  const maxFrames = opts.maxFrames === void 0 ? DEFAULT_MAX_FRAMES : opts.maxFrames;
+  if (!Number.isSafeInteger(maxFrames) || maxFrames < 1) return err6("CLOCK_MAX_FRAMES");
+  const maxDuration = opts.maxDuration === void 0 ? DEFAULT_MAX_DURATION_SEC : opts.maxDuration;
+  const spanSeconds = total.n / total.d;
+  if (!(spanSeconds > 0) || spanSeconds > maxDuration) return err6("CLOCK_TOTAL_RANGE");
+  const frameCount = Math.min(Math.ceil(spanSeconds * fps) + 1, maxFrames);
+  const framePlan = [];
+  for (let k = 0; k < frameCount; k++) {
+    const t = makeRat(k, fps);
+    const clamped = cmpRat(t, total) <= 0 ? t : total;
+    framePlan.push({ frameIndex: k, t: clamped, finished: false });
+  }
+  let state = "ready";
+  let startMs = null;
+  let pauseMs = null;
+  let lastFrame = null;
+  let nextSubId = 1;
+  const subscribers = /* @__PURE__ */ new Map();
+  function notifyState() {
+    for (const sub of subscribers.values()) {
+      if (sub.onState) {
+        try {
+          sub.onState(state);
+        } catch (e) {
+          sub.errors.push({ phase: "onState", message: e instanceof Error ? e.message : String(e) });
+        }
+      }
+    }
+  }
+  function notifyFrame(frame) {
+    lastFrame = frame;
+    for (const sub of subscribers.values()) {
+      if (sub.onFrame) {
+        try {
+          sub.onFrame(frame);
+        } catch (e) {
+          sub.errors.push({ phase: "onFrame", message: e instanceof Error ? e.message : String(e) });
+        }
+      }
+    }
+  }
+  const clock = {
+    state: () => state,
+    fps,
+    total,
+    frameCount,
+    lastFrame: () => lastFrame,
+    attach(view) {
+      if (!view || typeof view !== "object") return err6("CLOCK_VIEW_SHAPE");
+      if (typeof view.onFrame !== "function" && typeof view.onState !== "function") {
+        return err6("CLOCK_VIEW_NO_CALLBACKS");
+      }
+      const id = view.id !== void 0 ? String(view.id) : `sub-${nextSubId}`;
+      if (subscribers.has(id)) return err6("CLOCK_SUBSCRIBER_ID_TAKEN");
+      if (subscribers.size >= maxSubscribers) return err6("CLOCK_TOO_MANY_SUBSCRIBERS");
+      nextSubId += 1;
+      const errors = [];
+      subscribers.set(id, {
+        id,
+        onFrame: view.onFrame ?? null,
+        onState: view.onState ?? null,
+        errors
+      });
+      return {
+        ok: true,
+        handle: {
+          id,
+          detach() {
+            subscribers.delete(id);
+            return { ok: true };
+          },
+          errors
+        }
+      };
+    },
+    subscriberCount: () => subscribers.size,
+    play(hostMs) {
+      if (state !== "ready" && state !== "paused") return err6("CLOCK_STATE_PLAY");
+      if (!Number.isFinite(hostMs)) return err6("CLOCK_HOST_TIME_INVALID");
+      if (state === "paused" && startMs !== null && pauseMs !== null) {
+        startMs += hostMs - pauseMs;
+        pauseMs = null;
+      } else {
+        startMs = hostMs;
+      }
+      state = "running";
+      notifyState();
+      return { ok: true, state };
+    },
+    pause() {
+      if (state !== "running") return err6("CLOCK_STATE_PAUSE");
+      state = "paused";
+      pauseMs = startMs !== null && lastFrame ? startMs + lastFrame.t.n / lastFrame.t.d * 1e3 : startMs;
+      notifyState();
+      return { ok: true, state };
+    },
+    stop() {
+      if (state === "finished" || state === "cancelled") return { ok: true, state };
+      state = "cancelled";
+      notifyState();
+      return { ok: true, state };
+    },
+    reset() {
+      state = "ready";
+      startMs = null;
+      pauseMs = null;
+      lastFrame = null;
+      notifyState();
+      return { ok: true, state };
+    },
+    seek(frameIndex) {
+      if (state === "running") return err6("CLOCK_STATE_SEEK");
+      if (!Number.isSafeInteger(frameIndex) || frameIndex < 0 || frameIndex >= frameCount) {
+        return err6("CLOCK_SEEK_RANGE");
+      }
+      const base = framePlan[frameIndex];
+      const frame = {
+        frameIndex,
+        t: base.t,
+        finished: state === "finished" && frameIndex === frameCount - 1
+      };
+      notifyFrame(frame);
+      return { ok: true, frame };
+    },
+    tick(hostMs) {
+      if (state === "cancelled") return err6("CLOCK_CANCELLED");
+      if (state === "finished") return { ok: true, finished: true, frame: lastFrame };
+      if (state !== "running" || startMs === null) return err6("CLOCK_STATE_TICK");
+      if (!Number.isFinite(hostMs)) return err6("CLOCK_HOST_TIME_INVALID");
+      const ms = Math.round(hostMs - startMs);
+      const tRat = makeRat(Math.max(0, ms), 1e3);
+      if (cmpRat(tRat, total) >= 0) {
+        state = "finished";
+        const frame2 = { frameIndex: frameCount - 1, t: total, finished: true };
+        notifyFrame(frame2);
+        notifyState();
+        return { ok: true, finished: true, frame: frame2 };
+      }
+      const idx = Math.min(Math.floor(tRat.n / tRat.d * fps), frameCount - 1);
+      const frame = { frameIndex: idx, t: framePlan[idx].t, finished: false };
+      notifyFrame(frame);
+      return { ok: true, finished: false, frame };
+    }
+  };
+  return { ok: true, clock: Object.freeze(clock) };
+}
 
 // exhibit/worker.ts
 function handleWorkerRequest(req) {
@@ -5182,21 +6377,48 @@ function handleWorkerRequest(req) {
 }
 if (typeof self !== "undefined" && typeof self.postMessage === "function") {
   self.onmessage = (ev) => {
-    const res = handleWorkerRequest(ev.data);
+    const data = ev.data;
+    if (data && typeof data === "object" && "type" in data && data.type === "run") {
+      const req = { ...data.payload, id: data.id };
+      const res2 = handleWorkerRequest(req);
+      self.postMessage({ type: "result", id: data.id, value: res2 });
+      return;
+    }
+    const res = handleWorkerRequest(data);
     self.postMessage(res);
   };
 }
 
 // exhibit/demo.ts
-var SVG_NS = "http://www.w3.org/2000/svg";
-var HEX_COLOR_RE2 = /^#[0-9a-fA-F]{6}$/;
 var BEAT_SECONDS = 0.5;
 var WORKER_TIMEOUT_MS = 500;
+var HEX_COLOR_RE3 = /^#[0-9a-fA-F]{6}$/;
 var PLAYGROUND_EXAMPLES = {
   simon_p_motif: { title: "Simon-P Euclidean Motif", source: exhibit_simon_p_motif_default },
   polyrhythm_3_4: { title: "3:4 Exact Rational Polyrhythm", source: exhibit_polyrhythm_3_4_default },
   cross_media_aplus: { title: "A+ Cross-Media Exhibit", source: exhibit_cross_media_default }
 };
+function buildActionSpanBindings(actions, actionSpans) {
+  if (!actionSpans) return [];
+  const out = [];
+  for (let i = 0; i < actions.length; i++) {
+    const a = actions[i];
+    const sp = actionSpans[i];
+    if (!sp) continue;
+    let startBeat = 0;
+    let endBeat = 0;
+    if (a.capability === "music.tone" && typeof a.args[1] === "number" && typeof a.args[2] === "number") {
+      startBeat = a.args[1] / Math.max(1, a.args[2]);
+      const dur = typeof a.args[3] === "number" && typeof a.args[4] === "number" ? a.args[3] / Math.max(1, a.args[4]) : 0.25;
+      endBeat = startBeat + dur;
+    } else if (a.capability === "anim.keyframe" && typeof a.args[0] === "number" && typeof a.args[1] === "number") {
+      startBeat = a.args[0] / Math.max(1, a.args[1]);
+      endBeat = startBeat + 0.25;
+    }
+    out.push({ actionIndex: i, capability: a.capability, span: sp, startBeat, endBeat });
+  }
+  return out;
+}
 function evaluateKeyframeAtBeat(keyframes, beatPos) {
   if (keyframes.length === 0) return null;
   const sorted = [...keyframes].sort((a, b) => a.tN / a.tD - b.tN / b.tD);
@@ -5229,66 +6451,117 @@ function evaluateKeyframeAtBeat(keyframes, beatPos) {
   }
   return { x: last.x, y: last.y, scale: last.scale, rotationDeg: last.rotationDeg, color: last.color };
 }
-function renderSafeSvgDom(svgContainer, host) {
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("viewBox", "-120 -120 240 240");
-  svg.setAttribute("width", "360");
-  svg.setAttribute("height", "360");
-  const bg = document.createElementNS(SVG_NS, "rect");
-  bg.setAttribute("x", "-120");
-  bg.setAttribute("y", "-120");
-  bg.setAttribute("width", "240");
-  bg.setAttribute("height", "240");
-  bg.setAttribute("fill", "#111318");
-  svg.appendChild(bg);
+function buildMotifScene(host, actions, beatPos, activeIndices) {
+  const elements = [];
+  let segActionIdx = 0;
+  const segActionIndices = [];
+  const kfActionIndices = [];
+  for (let i = 0; i < actions.length; i++) {
+    if (actions[i].capability === "gfx.segment") segActionIndices.push(i);
+    if (actions[i].capability === "anim.keyframe") kfActionIndices.push(i);
+  }
   for (const s of host.segments) {
-    if (!HEX_COLOR_RE2.test(s.color)) continue;
-    const line = document.createElementNS(SVG_NS, "line");
-    line.setAttribute("x1", s.x1.toFixed(2));
-    line.setAttribute("y1", s.y1.toFixed(2));
-    line.setAttribute("x2", s.x2.toFixed(2));
-    line.setAttribute("y2", s.y2.toFixed(2));
-    line.setAttribute("stroke", s.color);
-    line.setAttribute("stroke-width", s.width.toFixed(2));
-    line.setAttribute("stroke-linecap", "round");
-    svg.appendChild(line);
+    const aIdx = segActionIndices[segActionIdx] ?? 0;
+    segActionIdx++;
+    if (!HEX_COLOR_RE3.test(s.color)) continue;
+    elements.push({
+      type: "line",
+      x1: s.x1,
+      y1: s.y1,
+      x2: s.x2,
+      y2: s.y2,
+      stroke: s.color,
+      "stroke-width": s.width,
+      "stroke-linecap": "round",
+      className: activeIndices.has(aIdx) ? "out-active" : void 0,
+      actionIndex: aIdx
+    });
   }
-  for (const kf of host.keyframes) {
-    if (!HEX_COLOR_RE2.test(kf.color)) continue;
-    const dot = document.createElementNS(SVG_NS, "circle");
-    dot.setAttribute("cx", kf.x.toFixed(2));
-    dot.setAttribute("cy", kf.y.toFixed(2));
-    dot.setAttribute("r", (2.5 * kf.scale).toFixed(2));
-    dot.setAttribute("fill", kf.color);
-    dot.setAttribute("fill-opacity", "0.45");
-    svg.appendChild(dot);
+  for (let i = 0; i < host.keyframes.length; i++) {
+    const kf = host.keyframes[i];
+    const aIdx = kfActionIndices[i] ?? 0;
+    if (!HEX_COLOR_RE3.test(kf.color)) continue;
+    elements.push({
+      type: "circle",
+      cx: kf.x,
+      cy: kf.y,
+      r: 2.5 * kf.scale,
+      fill: kf.color,
+      "fill-opacity": 0.45,
+      className: activeIndices.has(aIdx) ? "out-active" : void 0,
+      actionIndex: aIdx
+    });
   }
-  let cursorGroup = null;
-  const initial = evaluateKeyframeAtBeat(host.keyframes, 0);
-  if (initial && HEX_COLOR_RE2.test(initial.color)) {
-    cursorGroup = document.createElementNS(SVG_NS, "g");
-    cursorGroup.setAttribute("id", "anim-cursor");
-    const marker = document.createElementNS(SVG_NS, "polygon");
-    marker.setAttribute("points", "0,-8 6,6 -6,6");
-    marker.setAttribute("fill", initial.color);
-    marker.setAttribute("stroke", "#ffffff");
-    marker.setAttribute("stroke-width", "1.2");
-    cursorGroup.appendChild(marker);
-    applyCursorTransform(cursorGroup, initial);
-    svg.appendChild(cursorGroup);
+  const cur = evaluateKeyframeAtBeat(host.keyframes, beatPos);
+  if (cur && HEX_COLOR_RE3.test(cur.color)) {
+    elements.push({
+      type: "polygon",
+      points: [
+        { x: 0, y: -8 },
+        { x: 6, y: 6 },
+        { x: -6, y: 6 }
+      ],
+      fill: cur.color,
+      stroke: "#ffffff",
+      "stroke-width": 1.2,
+      transform: `translate(${cur.x.toFixed(2)}, ${cur.y.toFixed(2)}) rotate(${cur.rotationDeg.toFixed(1)}) scale(${cur.scale.toFixed(2)})`
+    });
   }
-  svgContainer.replaceChildren(svg);
-  return cursorGroup;
+  return {
+    viewBoxX: -120,
+    viewBoxY: -120,
+    width: 240,
+    height: 240,
+    background: "#111318",
+    elements
+  };
 }
-function applyCursorTransform(cursorGroup, cur) {
-  cursorGroup.setAttribute(
-    "transform",
-    `translate(${cur.x.toFixed(2)}, ${cur.y.toFixed(2)}) rotate(${cur.rotationDeg.toFixed(1)}) scale(${cur.scale.toFixed(2)})`
-  );
-  const poly = cursorGroup.firstElementChild;
-  if (poly && HEX_COLOR_RE2.test(cur.color)) {
-    poly.setAttribute("fill", cur.color);
+function buildRibbonScene(host, actions, beatPos, maxBeat, activeIndices) {
+  const w = 360;
+  const h = 56;
+  const span = Math.max(0.25, maxBeat);
+  const elements = [];
+  const toneActionIndices = [];
+  for (let i = 0; i < actions.length; i++) {
+    if (actions[i].capability === "music.tone") toneActionIndices.push(i);
   }
+  for (let i = 0; i < host.tones.length; i++) {
+    const t = host.tones[i];
+    const aIdx = toneActionIndices[i] ?? 0;
+    const s = t.startN / t.startD;
+    const d = t.durN / t.durD;
+    const x = 8 + s / span * (w - 16);
+    const rw = Math.max(3, d / span * (w - 16) - 2);
+    const isActive = beatPos >= s && beatPos < s + d;
+    elements.push({
+      type: "rect",
+      x,
+      y: 14,
+      width: rw,
+      height: 26,
+      fill: isActive || activeIndices.has(aIdx) ? "#f4b942" : "#3b82f6",
+      "fill-opacity": isActive ? 0.95 : 0.7,
+      stroke: "#eef1f7",
+      "stroke-width": activeIndices.has(aIdx) ? 1.5 : 0.6,
+      actionIndex: aIdx
+    });
+  }
+  const playX = 8 + Math.min(1, Math.max(0, beatPos / span)) * (w - 16);
+  elements.push({
+    type: "line",
+    x1: playX,
+    y1: 6,
+    x2: playX,
+    y2: h - 6,
+    stroke: "#f87171",
+    "stroke-width": 2
+  });
+  return {
+    width: w,
+    height: h,
+    background: "#0d1016",
+    elements
+  };
 }
 function runExhibitRender(svgContainer, statusEl, config, source = exhibit_cross_media_default) {
   const host = createExhibitHost();
@@ -5303,13 +6576,16 @@ function runExhibitRender(svgContainer, statusEl, config, source = exhibit_cross
     return null;
   }
   const outcome = run(planned, host.manifest, host.grants, host.executors);
-  const cursor = renderSafeSvgDom(svgContainer, host);
+  const scene = buildMotifScene(host, planned.actions, 0, /* @__PURE__ */ new Set());
+  renderSceneDom(svgContainer, scene, document, { responsive: false, label: "Simon motif" });
   statusEl.textContent = `status=${outcome.status} | segments=${host.segments.length} | tones=${host.tones.length} | keyframes=${host.keyframes.length} | fuel=${planned.metrics.fuelUsed}`;
+  const cursor = svgContainer.querySelector("polygon");
   return { host, cursor };
 }
-function renderHighlightedCode(preEl, source) {
+function renderHighlightedCode(preEl, source, activeSpans = []) {
   const tokenRe = /(\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|\b(?:type|fn|on|let|if|else|true|false)\b|\?[a-zA-Z_][a-zA-Z0-9_]*|\b\d+\/\d+r\b|\b\d+(?:\.\d+)?\b|\|>|\.\.|@)/g;
   const frag = document.createDocumentFragment();
+  const isOffsetActive = (start, end) => activeSpans.some((sp) => start < sp.end && end > sp.start);
   let lastIdx = 0;
   for (const m of source.matchAll(tokenRe)) {
     const idx = m.index ?? 0;
@@ -5326,6 +6602,9 @@ function renderHighlightedCode(preEl, source) {
     else if (tok.endsWith("r") && tok.includes("/")) span.className = "tok-rat";
     else if (/^\d/.test(tok)) span.className = "tok-num";
     else span.className = "tok-op";
+    if (isOffsetActive(idx, idx + tok.length)) {
+      span.className += " tok-active-span";
+    }
     span.textContent = tok;
     frag.appendChild(span);
     lastIdx = idx + tok.length;
@@ -5336,66 +6615,9 @@ function renderHighlightedCode(preEl, source) {
   if (source.endsWith("\n")) frag.appendChild(document.createTextNode(" "));
   preEl.replaceChildren(frag);
 }
-var PlaygroundWorkerClient = class {
-  worker = null;
-  reqId = 0;
-  pending = /* @__PURE__ */ new Map();
-  ensureWorker() {
-    if (typeof Worker === "undefined") return null;
-    if (!this.worker) {
-      this.worker = new Worker("./worker.bundle.js", { type: "module" });
-      this.worker.onmessage = (ev) => {
-        const res = ev.data;
-        const entry = this.pending.get(res.id);
-        if (entry) {
-          clearTimeout(entry.timer);
-          this.pending.delete(res.id);
-          entry.resolve(res);
-        }
-      };
-      this.worker.onerror = () => {
-        this.resetWorker("WORKER_ERROR", "Worker execution failed");
-      };
-    }
-    return this.worker;
-  }
-  resetWorker(code, message) {
-    if (this.worker) {
-      this.worker.terminate();
-      this.worker = null;
-    }
-    for (const [id, entry] of this.pending) {
-      clearTimeout(entry.timer);
-      entry.resolve({ id, ok: false, status: "error", diagnostics: [{ code, message }], holes: [] });
-    }
-    this.pending.clear();
-  }
-  async send(reqBody) {
-    const id = ++this.reqId;
-    const req = { ...reqBody, id };
-    const w = this.ensureWorker();
-    if (!w) {
-      return handleWorkerRequest(req);
-    }
-    return new Promise((resolve) => {
-      const timer = window.setTimeout(() => {
-        this.pending.delete(id);
-        this.resetWorker("WORKER_TIMEOUT", `Worker exceeded ${WORKER_TIMEOUT_MS}ms budget and was terminated`);
-        resolve({
-          id,
-          ok: false,
-          status: "error",
-          diagnostics: [{ code: "WORKER_TIMEOUT", message: `Worker exceeded ${WORKER_TIMEOUT_MS}ms budget and was terminated` }],
-          holes: []
-        });
-      }, WORKER_TIMEOUT_MS);
-      this.pending.set(id, { resolve, timer });
-      w.postMessage(req);
-    });
-  }
-};
 if (typeof document !== "undefined") {
   const svgEl = document.getElementById("svg-stage");
+  const ribbonEl = document.getElementById("timeline-ribbon");
   const statusEl = document.getElementById("status");
   const diagEl = document.getElementById("diagnostics");
   const editorEl = document.getElementById("source-editor");
@@ -5411,17 +6633,81 @@ if (typeof document !== "undefined") {
   const checkBtn = document.getElementById("check-btn");
   const runBtn = document.getElementById("run-btn");
   const formatBtn = document.getElementById("format-btn");
+  const cancelBtn = document.getElementById("cancel-btn");
   const playBtn = document.getElementById("play-btn");
   const pauseBtn = document.getElementById("pause-btn");
   const stopBtn = document.getElementById("stop-btn");
   const resetBtn = document.getElementById("reset-btn");
-  const client = new PlaygroundWorkerClient();
+  const runnerRes = createBoundedRunner({
+    timeoutMs: WORKER_TIMEOUT_MS,
+    createWorker: () => {
+      if (typeof Worker === "undefined") {
+        return {
+          onmessage: null,
+          onerror: null,
+          postMessage(msg) {
+            const m = msg;
+            const res = handleWorkerRequest({ ...m.payload, id: m.id });
+            queueMicrotask(() => this.onmessage?.({ data: { type: "result", id: m.id, value: res } }));
+          },
+          terminate() {
+          }
+        };
+      }
+      return new Worker("./worker.bundle.js", { type: "module" });
+    }
+  });
+  const workerRunner = runnerRes.ok ? runnerRes.runner : null;
+  const audioGateRes = createAudioGate({
+    maxNotes: 256,
+    maxNotesPerTick: 16,
+    createEngine: () => {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ac = AudioCtx ? new AudioCtx() : null;
+      const oscs = [];
+      return {
+        scheduleNote(n) {
+          if (!ac) return;
+          const now = ac.currentTime;
+          const durSec = Math.max(0.05, n.duration.n / n.duration.d * BEAT_SECONDS * 0.9);
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(n.hz, now);
+          gain.gain.setValueAtTime(1e-3, now);
+          gain.gain.exponentialRampToValueAtTime(Math.max(2e-3, n.gain * 0.18), now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(1e-3, now + durSec);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + durSec + 0.02);
+          oscs.push(osc);
+        },
+        stopAll() {
+          for (const o of oscs.splice(0)) {
+            try {
+              o.stop();
+            } catch {
+            }
+            try {
+              o.disconnect();
+            } catch {
+            }
+          }
+        },
+        dispose() {
+          this.stopAll?.();
+          if (ac && ac.state !== "closed") void ac.close().catch(() => {
+          });
+        }
+      };
+    }
+  });
+  const audioGate = audioGateRes.ok ? audioGateRes.gate : null;
   let latest = null;
-  let activeSession = null;
-  let activeSessionCount = 0;
-  let pausedBeat = 0;
-  let isPaused = false;
-  let debounceTimer = 0;
+  let hoveredActionIndices = /* @__PURE__ */ new Set();
+  let embedA = null;
+  let embedB = null;
   const currentConfig = () => ({
     hits: Number(hitsEl.value),
     steps: 8,
@@ -5433,22 +6719,41 @@ if (typeof document !== "undefined") {
   });
   const updatePlaybackAttrs = (state, frames, beat) => {
     svgEl.setAttribute("data-playback-state", state);
-    svgEl.setAttribute("data-active-sessions", String(activeSessionCount));
+    svgEl.setAttribute("data-active-sessions", state === "playing" ? "1" : "0");
     svgEl.setAttribute("data-anim-frames", String(frames));
     svgEl.setAttribute("data-anim-beat", beat.toFixed(3));
+    if (latest) svgEl.setAttribute("data-revision", latest.revision);
+    if (audioGate) svgEl.setAttribute("data-audio-state", audioGate.state());
+    if (editSession) svgEl.setAttribute("data-stale-dropped", String(editSession.stats().staleDropped));
+    if (workerRunner) svgEl.setAttribute("data-worker-terminations", String(workerRunner.terminatedWorkers()));
   };
-  const stopPlayback = (nextState = "stopped") => {
-    if (activeSession) {
-      activeSession.cancel();
-      activeSession = null;
+  const activeSpansAtBeat = (beatPos) => {
+    const indices = new Set(hoveredActionIndices);
+    const spans = [];
+    if (!latest || editorEl.value !== latest.source) return { indices, spans };
+    const cursorPos = editorEl.selectionStart ?? -1;
+    for (const b of latest.spanBindings) {
+      const atPlayhead = beatPos >= b.startBeat && beatPos < b.endBeat;
+      const atCursor = cursorPos >= b.span.start && cursorPos <= b.span.end;
+      if (atPlayhead || atCursor || hoveredActionIndices.has(b.actionIndex)) {
+        indices.add(b.actionIndex);
+        spans.push(b.span);
+      }
     }
-    pausedBeat = 0;
-    isPaused = false;
-    if (latest?.cursor) {
-      const init = evaluateKeyframeAtBeat(latest.host.keyframes, 0);
-      if (init) applyCursorTransform(latest.cursor, init);
-    }
-    updatePlaybackAttrs(nextState, Number(svgEl.getAttribute("data-anim-frames") ?? "0"), 0);
+    return { indices, spans };
+  };
+  const renderViewsAtBeat = (beatPos) => {
+    if (!latest) return;
+    const { indices, spans } = activeSpansAtBeat(beatPos);
+    renderSceneDom(svgEl, buildMotifScene(latest.host, latest.actions, beatPos, indices), document, {
+      responsive: false,
+      label: "Simon motif"
+    });
+    renderSceneDom(ribbonEl, buildRibbonScene(latest.host, latest.actions, beatPos, latest.maxBeat, indices), document, {
+      responsive: false,
+      label: "Timeline ribbon"
+    });
+    renderHighlightedCode(highlightEl, editorEl.value, spans);
   };
   const renderDiagnostics = (res) => {
     if (res.diagnostics.length === 0 && res.holes.length === 0) {
@@ -5465,10 +6770,46 @@ if (typeof document !== "undefined") {
     diagEl.textContent = lines.join("\n");
     diagEl.className = res.diagnostics.length > 0 ? "diag-err" : "diag-warn";
   };
+  const editSessionRes = createEditSession({
+    debounceMs: 180,
+    check: async (src) => {
+      if (!workerRunner) return { diagnostics: [] };
+      const r = await workerRunner.run({ kind: "check", source: src });
+      if (!r.ok) {
+        return { diagnostics: [{ code: r.error.code, message: r.error.message }] };
+      }
+      return { diagnostics: r.value.diagnostics, result: r.value };
+    }
+  });
+  const editSession = editSessionRes.ok ? editSessionRes.session : null;
+  editSession?.onDiagnostics((rec) => {
+    if (rec.result) {
+      renderDiagnostics(rec.result);
+    } else if (rec.diagnostics.length > 0) {
+      diagEl.textContent = rec.diagnostics.map((d) => `[${d.code ?? "ERROR"}] ${d.message}`).join("\n");
+      diagEl.className = "diag-err";
+    }
+  });
+  const stopPlayback = (nextState = "stopped") => {
+    if (latest) {
+      cancelAnimationFrame(latest.rafId);
+      latest.clock.stop();
+      renderViewsAtBeat(0);
+    }
+    updatePlaybackAttrs(nextState, Number(svgEl.getAttribute("data-anim-frames") ?? "0"), 0);
+  };
   const runProgram = async () => {
     stopPlayback("idle");
+    if (!workerRunner) return;
     const source = editorEl.value;
-    const res = await client.send({ kind: "plan", source, event: "compose", payload: currentConfig() });
+    const r = await workerRunner.run({ kind: "plan", source, event: "compose", payload: currentConfig() });
+    if (!r.ok) {
+      diagEl.textContent = `[${r.error.code}] ${r.error.message}`;
+      diagEl.className = "diag-err";
+      statusEl.textContent = `status=error | ${r.error.code}`;
+      return;
+    }
+    const res = r.value;
     renderDiagnostics(res);
     if (!res.ok || !res.planResult || !res.planResult.ok) {
       statusEl.textContent = `status=${res.status} | worker blocked execution`;
@@ -5476,14 +6817,127 @@ if (typeof document !== "undefined") {
     }
     const host = createExhibitHost();
     const outcome = run(res.planResult, host.manifest, host.grants, host.executors);
-    const cursor = renderSafeSvgDom(svgEl, host);
-    latest = { host, cursor };
+    const maxBeat = Math.max(0.5, host.keyframes.reduce((acc, k) => Math.max(acc, k.tN / k.tD), 0) + 0.5);
+    const totalSecRat = makeRat(Math.max(1, Math.round(maxBeat * BEAT_SECONDS * 12)), 12);
+    const clockRes = createSharedClock({ total: totalSecRat, fps: 24 });
+    if (!clockRes.ok) return;
+    const clock = clockRes.clock;
+    const spanBindings = buildActionSpanBindings(res.planResult.actions, res.planResult.actionSpans);
+    const scheduledToneIdx = /* @__PURE__ */ new Set();
+    audioGate?.detachClock();
+    audioGate?.attachClock(clock, (frame) => {
+      const beat = frame.t.n / frame.t.d / BEAT_SECONDS;
+      const out = [];
+      for (let i = 0; i < host.tones.length; i++) {
+        if (scheduledToneIdx.has(i)) continue;
+        const t = host.tones[i];
+        if (beat >= t.startN / t.startD) {
+          scheduledToneIdx.add(i);
+          out.push({ hz: t.hz, duration: makeRat(t.durN, t.durD), gain: t.velocity });
+        }
+      }
+      return out;
+    });
+    clock.attach({
+      id: "exhibit-views",
+      onFrame(frame) {
+        const beat = frame.t.n / frame.t.d / BEAT_SECONDS;
+        renderViewsAtBeat(beat);
+        const curFrames = Number(svgEl.getAttribute("data-anim-frames") ?? "0") + 1;
+        updatePlaybackAttrs(frame.finished ? "completed" : "playing", curFrames, beat);
+      },
+      onState(st) {
+        if (st === "cancelled") {
+          scheduledToneIdx.clear();
+        }
+      }
+    });
+    latest = { source, revision: res.planResult.revision, host, actions: res.planResult.actions, spanBindings, maxBeat, clock, rafId: 0 };
+    renderViewsAtBeat(0);
     statusEl.textContent = `status=${outcome.status} | segments=${host.segments.length} | tones=${host.tones.length} | keyframes=${host.keyframes.length} | fuel=${res.planResult.metrics.fuelUsed}`;
     updatePlaybackAttrs("idle", 0, 0);
-  };
-  const checkOnly = async () => {
-    const res = await client.send({ kind: "check", source: editorEl.value });
-    renderDiagnostics(res);
+    const embedMotifEl = document.getElementById("embed-motif");
+    const embedRibbonEl = document.getElementById("embed-ribbon");
+    if (embedMotifEl && embedRibbonEl) {
+      if (embedA) {
+        cancelAnimationFrame(embedA.rafId);
+        embedA.clock.stop();
+        embedA.embed.dispose();
+        embedA = null;
+      }
+      if (embedB) {
+        cancelAnimationFrame(embedB.rafId);
+        embedB.clock.stop();
+        embedB.embed.dispose();
+        embedB = null;
+      }
+      const clkARes = createSharedClock({ total: totalSecRat, fps: 12 });
+      const clkBRes = createSharedClock({ total: totalSecRat, fps: 12 });
+      if (clkARes.ok) {
+        const resA = createEmbed({
+          id: "motif",
+          container: embedMotifEl,
+          doc: document,
+          clock: clkARes.clock,
+          hostTime: () => performance.now(),
+          label: "Embed A: Motif Stage",
+          matchMedia: (q) => window.matchMedia(q),
+          sceneAt: (t) => buildMotifScene(host, res.planResult.ok ? res.planResult.actions : [], t ? t.n / t.d / BEAT_SECONDS : 0, /* @__PURE__ */ new Set())
+        });
+        if (resA.ok) {
+          resA.embed.mount();
+          const instA = { embed: resA.embed, clock: clkARes.clock, rafId: 0 };
+          clkARes.clock.attach({
+            id: "raf-driver-a",
+            onState(st) {
+              if (st === "running") {
+                const tickA = () => {
+                  if (clkARes.clock.state() !== "running") return;
+                  const tr = clkARes.clock.tick(performance.now());
+                  if (tr.ok && !tr.finished) instA.rafId = requestAnimationFrame(tickA);
+                };
+                instA.rafId = requestAnimationFrame(tickA);
+              } else {
+                cancelAnimationFrame(instA.rafId);
+              }
+            }
+          });
+          embedA = instA;
+        }
+      }
+      if (clkBRes.ok) {
+        const resB = createEmbed({
+          id: "ribbon",
+          container: embedRibbonEl,
+          doc: document,
+          clock: clkBRes.clock,
+          hostTime: () => performance.now(),
+          label: "Embed B: Timeline Ribbon",
+          matchMedia: (q) => window.matchMedia(q),
+          sceneAt: (t) => buildRibbonScene(host, res.planResult.ok ? res.planResult.actions : [], t ? t.n / t.d / BEAT_SECONDS : 0, maxBeat, /* @__PURE__ */ new Set())
+        });
+        if (resB.ok) {
+          resB.embed.mount();
+          const instB = { embed: resB.embed, clock: clkBRes.clock, rafId: 0 };
+          clkBRes.clock.attach({
+            id: "raf-driver-b",
+            onState(st) {
+              if (st === "running") {
+                const tickB = () => {
+                  if (clkBRes.clock.state() !== "running") return;
+                  const tr = clkBRes.clock.tick(performance.now());
+                  if (tr.ok && !tr.finished) instB.rafId = requestAnimationFrame(tickB);
+                };
+                instB.rafId = requestAnimationFrame(tickB);
+              } else {
+                cancelAnimationFrame(instB.rafId);
+              }
+            }
+          });
+          embedB = instB;
+        }
+      }
+    }
   };
   const loadExample = (key) => {
     const ex = PLAYGROUND_EXAMPLES[key] ?? PLAYGROUND_EXAMPLES.simon_p_motif;
@@ -5493,26 +6947,72 @@ if (typeof document !== "undefined") {
   };
   editorEl.addEventListener("input", () => {
     renderHighlightedCode(highlightEl, editorEl.value);
-    clearTimeout(debounceTimer);
-    debounceTimer = window.setTimeout(() => {
-      void checkOnly();
-    }, 180);
+    editSession?.setSource(editorEl.value);
   });
+  editorEl.addEventListener("click", () => renderViewsAtBeat(Number(svgEl.getAttribute("data-anim-beat") ?? "0")));
+  editorEl.addEventListener("keyup", () => renderViewsAtBeat(Number(svgEl.getAttribute("data-anim-beat") ?? "0")));
   editorEl.addEventListener("scroll", () => {
     highlightEl.scrollTop = editorEl.scrollTop;
     highlightEl.scrollLeft = editorEl.scrollLeft;
   });
+  const attachHoverHighlight = (el) => {
+    el.addEventListener("mousemove", (ev) => {
+      const target = ev.target;
+      const attr = target?.getAttribute("data-action-index");
+      const next = /* @__PURE__ */ new Set();
+      if (attr !== null && attr !== void 0) next.add(Number(attr));
+      hoveredActionIndices = next;
+      renderViewsAtBeat(Number(svgEl.getAttribute("data-anim-beat") ?? "0"));
+    });
+    el.addEventListener("mouseleave", () => {
+      hoveredActionIndices = /* @__PURE__ */ new Set();
+      renderViewsAtBeat(Number(svgEl.getAttribute("data-anim-beat") ?? "0"));
+    });
+  };
+  attachHoverHighlight(svgEl);
+  attachHoverHighlight(ribbonEl);
   exampleEl.addEventListener("change", () => loadExample(exampleEl.value));
   for (const el of [hitsEl, rotEl, revEl, invEl, tuningEl, seedEl]) {
     el.addEventListener("change", () => void runProgram());
   }
-  checkBtn.addEventListener("click", () => void checkOnly());
+  audioOptInEl.addEventListener("change", (ev) => {
+    if (!audioGate) return;
+    if (audioOptInEl.checked) {
+      const res = audioGate.enable(ev);
+      if (!res.ok) audioOptInEl.checked = false;
+    } else {
+      audioGate.disable();
+    }
+    svgEl.setAttribute("data-audio-state", audioGate.state());
+  });
+  document.getElementById("dispose-embed-a")?.addEventListener("click", () => {
+    if (!embedA) return;
+    cancelAnimationFrame(embedA.rafId);
+    embedA.clock.stop();
+    embedA.embed.dispose();
+    embedA = null;
+  });
+  document.getElementById("dispose-embed-b")?.addEventListener("click", () => {
+    if (!embedB) return;
+    cancelAnimationFrame(embedB.rafId);
+    embedB.clock.stop();
+    embedB.embed.dispose();
+    embedB = null;
+  });
+  checkBtn.addEventListener("click", () => editSession?.checkNow(editorEl.value));
   runBtn.addEventListener("click", () => void runProgram());
+  cancelBtn.addEventListener("click", () => {
+    editSession?.cancel();
+    workerRunner?.cancel();
+    statusEl.textContent = "status=cancelled";
+  });
   formatBtn.addEventListener("click", async () => {
-    const res = await client.send({ kind: "format", source: editorEl.value });
-    renderDiagnostics(res);
-    if (res.ok && res.formatted) {
-      editorEl.value = res.formatted;
+    if (!workerRunner) return;
+    const r = await workerRunner.run({ kind: "format", source: editorEl.value });
+    if (!r.ok) return;
+    renderDiagnostics(r.value);
+    if (r.value.ok && r.value.formatted) {
+      editorEl.value = r.value.formatted;
       renderHighlightedCode(highlightEl, editorEl.value);
     }
   });
@@ -5522,101 +7022,33 @@ if (typeof document !== "undefined") {
     loadExample(exampleEl.value);
   });
   pauseBtn.addEventListener("click", () => {
-    if (!activeSession) return;
+    if (!latest || latest.clock.state() !== "running") return;
+    cancelAnimationFrame(latest.rafId);
+    latest.clock.pause();
     const curBeat = Number(svgEl.getAttribute("data-anim-beat") ?? "0");
-    activeSession.cancel();
-    activeSession = null;
-    pausedBeat = curBeat;
-    isPaused = true;
-    updatePlaybackAttrs("paused", Number(svgEl.getAttribute("data-anim-frames") ?? "0"), pausedBeat);
+    updatePlaybackAttrs("paused", Number(svgEl.getAttribute("data-anim-frames") ?? "0"), curBeat);
   });
   playBtn.addEventListener("click", () => {
     if (!latest) return;
-    const startBeat = isPaused ? pausedBeat : 0;
-    if (activeSession) {
-      activeSession.cancel();
-      activeSession = null;
+    if (latest.clock.state() === "finished" || latest.clock.state() === "cancelled") {
+      latest.clock.reset();
     }
-    isPaused = false;
-    const { host, cursor } = latest;
-    const maxBeat = host.keyframes.reduce((acc, k) => Math.max(acc, k.tN / k.tD), 0) + 0.5;
-    const totalDurSec = Math.max(0.25, maxBeat * BEAT_SECONDS);
-    const startOffsetSec = startBeat * BEAT_SECONDS;
-    let cancelled = false;
-    let rafId = 0;
-    let frameCount = Number(svgEl.getAttribute("data-anim-frames") ?? "0");
-    const oscillators = [];
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    const ac = audioOptInEl.checked && AudioCtx && host.tones.length > 0 ? new AudioCtx() : null;
-    const audioStart = ac ? ac.currentTime + 0.04 : 0;
-    const perfStart = performance.now() + 40;
-    if (ac) {
-      for (const t of host.tones) {
-        const startSec = t.startN / t.startD * BEAT_SECONDS - startOffsetSec;
-        if (startSec < 0) continue;
-        const durSec = t.durN / t.durD * BEAT_SECONDS * 0.9;
-        const osc = ac.createOscillator();
-        const gain = ac.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(t.hz, audioStart + startSec);
-        gain.gain.setValueAtTime(1e-3, audioStart + startSec);
-        gain.gain.exponentialRampToValueAtTime(Math.max(2e-3, t.velocity * 0.18), audioStart + startSec + 0.02);
-        gain.gain.exponentialRampToValueAtTime(1e-3, audioStart + startSec + durSec);
-        osc.connect(gain);
-        gain.connect(ac.destination);
-        osc.start(audioStart + startSec);
-        osc.stop(audioStart + startSec + durSec + 0.02);
-        oscillators.push(osc);
+    const playRes = latest.clock.play(performance.now());
+    if (!playRes.ok) return;
+    const loop = () => {
+      if (!latest || latest.clock.state() !== "running") return;
+      const tRes = latest.clock.tick(performance.now());
+      if (tRes.ok && !tRes.finished) {
+        latest.rafId = requestAnimationFrame(loop);
       }
-    }
-    activeSessionCount = 1;
-    updatePlaybackAttrs("playing", frameCount, startBeat);
-    const cleanup = () => {
-      if (cancelled) return;
-      cancelled = true;
-      cancelAnimationFrame(rafId);
-      for (const osc of oscillators) {
-        try {
-          osc.stop();
-        } catch {
-        }
-        try {
-          osc.disconnect();
-        } catch {
-        }
-      }
-      if (ac && ac.state !== "closed") {
-        void ac.close().catch(() => {
-        });
-      }
-      activeSessionCount = 0;
     };
-    activeSession = { cancel: cleanup };
-    const tick = () => {
-      if (cancelled) return;
-      const elapsedSec = startOffsetSec + (ac ? Math.max(0, ac.currentTime - audioStart) : Math.max(0, (performance.now() - perfStart) / 1e3));
-      const beatPos = elapsedSec / BEAT_SECONDS;
-      frameCount++;
-      if (cursor) {
-        const cur = evaluateKeyframeAtBeat(host.keyframes, beatPos);
-        if (cur) applyCursorTransform(cursor, cur);
-      }
-      if (elapsedSec >= totalDurSec) {
-        cleanup();
-        activeSession = null;
-        pausedBeat = 0;
-        updatePlaybackAttrs("completed", frameCount, maxBeat);
-        return;
-      }
-      updatePlaybackAttrs("playing", frameCount, beatPos);
-      rafId = requestAnimationFrame(tick);
-    };
-    rafId = requestAnimationFrame(tick);
+    latest.rafId = requestAnimationFrame(loop);
   });
   loadExample(exampleEl.value || "simon_p_motif");
 }
 export {
   PLAYGROUND_EXAMPLES,
+  buildActionSpanBindings,
   evaluateKeyframeAtBeat,
   runExhibitRender
 };

@@ -2,15 +2,22 @@ import EXHIBIT_SIMON_P from "../examples/exhibit_simon_p_motif.simon";
 import EXHIBIT_POLYRHYTHM from "../examples/exhibit_polyrhythm_3_4.simon";
 import EXHIBIT_CROSS_MEDIA from "../examples/exhibit_cross_media.simon";
 import { check, plan } from "../src/core/index.js";
+import { makeRat, RatValue } from "../src/core/rational.js";
+import { Span } from "../src/core/types.js";
 import { createExhibitHost } from "../src/host/exhibit-capabilities.js";
 import { run } from "../src/host/runner.js";
 import { ALL_STD_LIBRARIES } from "../src/stdlib/index.js";
+import { createAudioGate } from "./lib/audio-gate.js";
+import { createBoundedRunner, WorkerLike } from "./lib/bounded-runner.js";
+import { createEditSession } from "./lib/edit-session.js";
+import { createEmbed, EmbedContainerLike, EmbedDocumentLike, EmbedInstance } from "./lib/embed.js";
+import { renderSceneDom, SvgSceneDescriptor, SvgSceneElement } from "./lib/safe-dom.js";
+import { createSharedClock, SharedClock } from "./lib/shared-clock.js";
 import { handleWorkerRequest, WorkerRequest, WorkerResponse } from "./worker.js";
 
-const SVG_NS = "http://www.w3.org/2000/svg";
-const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const BEAT_SECONDS = 0.5;
 const WORKER_TIMEOUT_MS = 500;
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 export const PLAYGROUND_EXAMPLES: Readonly<Record<string, { readonly title: string; readonly source: string }>> = {
   simon_p_motif: { title: "Simon-P Euclidean Motif", source: EXHIBIT_SIMON_P },
@@ -34,6 +41,39 @@ export interface EvaluatedCursor {
   readonly scale: number;
   readonly rotationDeg: number;
   readonly color: string;
+}
+
+export interface ActionSpanBinding {
+  readonly actionIndex: number;
+  readonly capability: string;
+  readonly span: Span;
+  readonly startBeat: number;
+  readonly endBeat: number;
+}
+
+export function buildActionSpanBindings(
+  actions: readonly { readonly capability: string; readonly args: readonly unknown[] }[],
+  actionSpans: readonly (Span | null)[] | undefined
+): ActionSpanBinding[] {
+  if (!actionSpans) return [];
+  const out: ActionSpanBinding[] = [];
+  for (let i = 0; i < actions.length; i++) {
+    const a = actions[i]!;
+    const sp = actionSpans[i];
+    if (!sp) continue;
+    let startBeat = 0;
+    let endBeat = 0;
+    if (a.capability === "music.tone" && typeof a.args[1] === "number" && typeof a.args[2] === "number") {
+      startBeat = a.args[1] / Math.max(1, a.args[2]);
+      const dur = typeof a.args[3] === "number" && typeof a.args[4] === "number" ? a.args[3] / Math.max(1, a.args[4]) : 0.25;
+      endBeat = startBeat + dur;
+    } else if (a.capability === "anim.keyframe" && typeof a.args[0] === "number" && typeof a.args[1] === "number") {
+      startBeat = a.args[0] / Math.max(1, a.args[1]);
+      endBeat = startBeat + 0.25;
+    }
+    out.push({ actionIndex: i, capability: a.capability, span: sp, startBeat, endBeat });
+  }
+  return out;
 }
 
 export function evaluateKeyframeAtBeat(keyframes: readonly KeyframeState[], beatPos: number): EvaluatedCursor | null {
@@ -69,72 +109,136 @@ export function evaluateKeyframeAtBeat(keyframes: readonly KeyframeState[], beat
   return { x: last.x, y: last.y, scale: last.scale, rotationDeg: last.rotationDeg, color: last.color };
 }
 
-function renderSafeSvgDom(svgContainer: HTMLElement, host: ReturnType<typeof createExhibitHost>): SVGGElement | null {
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("viewBox", "-120 -120 240 240");
-  svg.setAttribute("width", "360");
-  svg.setAttribute("height", "360");
-
-  const bg = document.createElementNS(SVG_NS, "rect");
-  bg.setAttribute("x", "-120");
-  bg.setAttribute("y", "-120");
-  bg.setAttribute("width", "240");
-  bg.setAttribute("height", "240");
-  bg.setAttribute("fill", "#111318");
-  svg.appendChild(bg);
+function buildMotifScene(
+  host: ReturnType<typeof createExhibitHost>,
+  actions: readonly { readonly capability: string }[],
+  beatPos: number,
+  activeIndices: ReadonlySet<number>
+): SvgSceneDescriptor {
+  const elements: SvgSceneElement[] = [];
+  let segActionIdx = 0;
+  const segActionIndices: number[] = [];
+  const kfActionIndices: number[] = [];
+  for (let i = 0; i < actions.length; i++) {
+    if (actions[i]!.capability === "gfx.segment") segActionIndices.push(i);
+    if (actions[i]!.capability === "anim.keyframe") kfActionIndices.push(i);
+  }
 
   for (const s of host.segments) {
+    const aIdx = segActionIndices[segActionIdx] ?? 0;
+    segActionIdx++;
     if (!HEX_COLOR_RE.test(s.color)) continue;
-    const line = document.createElementNS(SVG_NS, "line");
-    line.setAttribute("x1", s.x1.toFixed(2));
-    line.setAttribute("y1", s.y1.toFixed(2));
-    line.setAttribute("x2", s.x2.toFixed(2));
-    line.setAttribute("y2", s.y2.toFixed(2));
-    line.setAttribute("stroke", s.color);
-    line.setAttribute("stroke-width", s.width.toFixed(2));
-    line.setAttribute("stroke-linecap", "round");
-    svg.appendChild(line);
+    elements.push({
+      type: "line",
+      x1: s.x1,
+      y1: s.y1,
+      x2: s.x2,
+      y2: s.y2,
+      stroke: s.color,
+      "stroke-width": s.width,
+      "stroke-linecap": "round",
+      className: activeIndices.has(aIdx) ? "out-active" : undefined,
+      actionIndex: aIdx,
+    });
   }
 
-  for (const kf of host.keyframes) {
+  for (let i = 0; i < host.keyframes.length; i++) {
+    const kf = host.keyframes[i]!;
+    const aIdx = kfActionIndices[i] ?? 0;
     if (!HEX_COLOR_RE.test(kf.color)) continue;
-    const dot = document.createElementNS(SVG_NS, "circle");
-    dot.setAttribute("cx", kf.x.toFixed(2));
-    dot.setAttribute("cy", kf.y.toFixed(2));
-    dot.setAttribute("r", (2.5 * kf.scale).toFixed(2));
-    dot.setAttribute("fill", kf.color);
-    dot.setAttribute("fill-opacity", "0.45");
-    svg.appendChild(dot);
+    elements.push({
+      type: "circle",
+      cx: kf.x,
+      cy: kf.y,
+      r: 2.5 * kf.scale,
+      fill: kf.color,
+      "fill-opacity": 0.45,
+      className: activeIndices.has(aIdx) ? "out-active" : undefined,
+      actionIndex: aIdx,
+    });
   }
 
-  let cursorGroup: SVGGElement | null = null;
-  const initial = evaluateKeyframeAtBeat(host.keyframes, 0);
-  if (initial && HEX_COLOR_RE.test(initial.color)) {
-    cursorGroup = document.createElementNS(SVG_NS, "g");
-    cursorGroup.setAttribute("id", "anim-cursor");
-    const marker = document.createElementNS(SVG_NS, "polygon");
-    marker.setAttribute("points", "0,-8 6,6 -6,6");
-    marker.setAttribute("fill", initial.color);
-    marker.setAttribute("stroke", "#ffffff");
-    marker.setAttribute("stroke-width", "1.2");
-    cursorGroup.appendChild(marker);
-    applyCursorTransform(cursorGroup, initial);
-    svg.appendChild(cursorGroup);
+  const cur = evaluateKeyframeAtBeat(host.keyframes, beatPos);
+  if (cur && HEX_COLOR_RE.test(cur.color)) {
+    elements.push({
+      type: "polygon",
+      points: [
+        { x: 0, y: -8 },
+        { x: 6, y: 6 },
+        { x: -6, y: 6 },
+      ],
+      fill: cur.color,
+      stroke: "#ffffff",
+      "stroke-width": 1.2,
+      transform: `translate(${cur.x.toFixed(2)}, ${cur.y.toFixed(2)}) rotate(${cur.rotationDeg.toFixed(1)}) scale(${cur.scale.toFixed(2)})`,
+    });
   }
 
-  svgContainer.replaceChildren(svg);
-  return cursorGroup;
+  return {
+    viewBoxX: -120,
+    viewBoxY: -120,
+    width: 240,
+    height: 240,
+    background: "#111318",
+    elements,
+  };
 }
 
-function applyCursorTransform(cursorGroup: SVGGElement, cur: EvaluatedCursor): void {
-  cursorGroup.setAttribute(
-    "transform",
-    `translate(${cur.x.toFixed(2)}, ${cur.y.toFixed(2)}) rotate(${cur.rotationDeg.toFixed(1)}) scale(${cur.scale.toFixed(2)})`
-  );
-  const poly = cursorGroup.firstElementChild;
-  if (poly && HEX_COLOR_RE.test(cur.color)) {
-    poly.setAttribute("fill", cur.color);
+function buildRibbonScene(
+  host: ReturnType<typeof createExhibitHost>,
+  actions: readonly { readonly capability: string }[],
+  beatPos: number,
+  maxBeat: number,
+  activeIndices: ReadonlySet<number>
+): SvgSceneDescriptor {
+  const w = 360;
+  const h = 56;
+  const span = Math.max(0.25, maxBeat);
+  const elements: SvgSceneElement[] = [];
+  const toneActionIndices: number[] = [];
+  for (let i = 0; i < actions.length; i++) {
+    if (actions[i]!.capability === "music.tone") toneActionIndices.push(i);
   }
+
+  for (let i = 0; i < host.tones.length; i++) {
+    const t = host.tones[i]!;
+    const aIdx = toneActionIndices[i] ?? 0;
+    const s = t.startN / t.startD;
+    const d = t.durN / t.durD;
+    const x = 8 + (s / span) * (w - 16);
+    const rw = Math.max(3, (d / span) * (w - 16) - 2);
+    const isActive = beatPos >= s && beatPos < s + d;
+    elements.push({
+      type: "rect",
+      x,
+      y: 14,
+      width: rw,
+      height: 26,
+      fill: isActive || activeIndices.has(aIdx) ? "#f4b942" : "#3b82f6",
+      "fill-opacity": isActive ? 0.95 : 0.7,
+      stroke: "#eef1f7",
+      "stroke-width": activeIndices.has(aIdx) ? 1.5 : 0.6,
+      actionIndex: aIdx,
+    });
+  }
+
+  const playX = 8 + Math.min(1, Math.max(0, beatPos / span)) * (w - 16);
+  elements.push({
+    type: "line",
+    x1: playX,
+    y1: 6,
+    x2: playX,
+    y2: h - 6,
+    stroke: "#f87171",
+    "stroke-width": 2,
+  });
+
+  return {
+    width: w,
+    height: h,
+    background: "#0d1016",
+    elements,
+  };
 }
 
 export function runExhibitRender(
@@ -155,14 +259,23 @@ export function runExhibitRender(
     return null;
   }
   const outcome = run(planned, host.manifest, host.grants, host.executors);
-  const cursor = renderSafeSvgDom(svgContainer, host);
+  const scene = buildMotifScene(host, planned.actions, 0, new Set());
+  renderSceneDom(svgContainer, scene, document, { responsive: false, label: "Simon motif" });
   statusEl.textContent = `status=${outcome.status} | segments=${host.segments.length} | tones=${host.tones.length} | keyframes=${host.keyframes.length} | fuel=${planned.metrics.fuelUsed}`;
+  const cursor = svgContainer.querySelector("polygon") as SVGGElement | null;
   return { host, cursor };
 }
 
-function renderHighlightedCode(preEl: HTMLElement, source: string): void {
+function renderHighlightedCode(
+  preEl: HTMLElement,
+  source: string,
+  activeSpans: readonly Span[] = []
+): void {
   const tokenRe = /(\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|\b(?:type|fn|on|let|if|else|true|false)\b|\?[a-zA-Z_][a-zA-Z0-9_]*|\b\d+\/\d+r\b|\b\d+(?:\.\d+)?\b|\|>|\.\.|@)/g;
   const frag = document.createDocumentFragment();
+  const isOffsetActive = (start: number, end: number) =>
+    activeSpans.some((sp) => start < sp.end && end > sp.start);
+
   let lastIdx = 0;
   for (const m of source.matchAll(tokenRe)) {
     const idx = m.index ?? 0;
@@ -179,6 +292,9 @@ function renderHighlightedCode(preEl: HTMLElement, source: string): void {
     else if (tok.endsWith("r") && tok.includes("/")) span.className = "tok-rat";
     else if (/^\d/.test(tok)) span.className = "tok-num";
     else span.className = "tok-op";
+    if (isOffsetActive(idx, idx + tok.length)) {
+      span.className += " tok-active-span";
+    }
     span.textContent = tok;
     frag.appendChild(span);
     lastIdx = idx + tok.length;
@@ -190,70 +306,9 @@ function renderHighlightedCode(preEl: HTMLElement, source: string): void {
   preEl.replaceChildren(frag);
 }
 
-class PlaygroundWorkerClient {
-  private worker: Worker | null = null;
-  private reqId = 0;
-  private pending = new Map<number, { resolve: (r: WorkerResponse) => void; timer: number }>();
-
-  private ensureWorker(): Worker | null {
-    if (typeof Worker === "undefined") return null;
-    if (!this.worker) {
-      this.worker = new Worker("./worker.bundle.js", { type: "module" });
-      this.worker.onmessage = (ev: MessageEvent<WorkerResponse>) => {
-        const res = ev.data;
-        const entry = this.pending.get(res.id);
-        if (entry) {
-          clearTimeout(entry.timer);
-          this.pending.delete(res.id);
-          entry.resolve(res);
-        }
-      };
-      this.worker.onerror = () => {
-        this.resetWorker("WORKER_ERROR", "Worker execution failed");
-      };
-    }
-    return this.worker;
-  }
-
-  private resetWorker(code: string, message: string): void {
-    if (this.worker) {
-      this.worker.terminate();
-      this.worker = null;
-    }
-    for (const [id, entry] of this.pending) {
-      clearTimeout(entry.timer);
-      entry.resolve({ id, ok: false, status: "error", diagnostics: [{ code, message }], holes: [] });
-    }
-    this.pending.clear();
-  }
-
-  async send(reqBody: Omit<WorkerRequest, "id">): Promise<WorkerResponse> {
-    const id = ++this.reqId;
-    const req = { ...reqBody, id } as WorkerRequest;
-    const w = this.ensureWorker();
-    if (!w) {
-      return handleWorkerRequest(req);
-    }
-    return new Promise<WorkerResponse>((resolve) => {
-      const timer = window.setTimeout(() => {
-        this.pending.delete(id);
-        this.resetWorker("WORKER_TIMEOUT", `Worker exceeded ${WORKER_TIMEOUT_MS}ms budget and was terminated`);
-        resolve({
-          id,
-          ok: false,
-          status: "error",
-          diagnostics: [{ code: "WORKER_TIMEOUT", message: `Worker exceeded ${WORKER_TIMEOUT_MS}ms budget and was terminated` }],
-          holes: [],
-        });
-      }, WORKER_TIMEOUT_MS);
-      this.pending.set(id, { resolve, timer });
-      w.postMessage(req);
-    });
-  }
-}
-
 if (typeof document !== "undefined") {
   const svgEl = document.getElementById("svg-stage")!;
+  const ribbonEl = document.getElementById("timeline-ribbon")!;
   const statusEl = document.getElementById("status")!;
   const diagEl = document.getElementById("diagnostics")!;
   const editorEl = document.getElementById("source-editor") as HTMLTextAreaElement;
@@ -269,18 +324,85 @@ if (typeof document !== "undefined") {
   const checkBtn = document.getElementById("check-btn") as HTMLButtonElement;
   const runBtn = document.getElementById("run-btn") as HTMLButtonElement;
   const formatBtn = document.getElementById("format-btn") as HTMLButtonElement;
+  const cancelBtn = document.getElementById("cancel-btn") as HTMLButtonElement;
   const playBtn = document.getElementById("play-btn") as HTMLButtonElement;
   const pauseBtn = document.getElementById("pause-btn") as HTMLButtonElement;
   const stopBtn = document.getElementById("stop-btn") as HTMLButtonElement;
   const resetBtn = document.getElementById("reset-btn") as HTMLButtonElement;
 
-  const client = new PlaygroundWorkerClient();
-  let latest: { host: ReturnType<typeof createExhibitHost>; cursor: SVGGElement | null } | null = null;
-  let activeSession: { cancel: () => void } | null = null;
-  let activeSessionCount = 0;
-  let pausedBeat = 0;
-  let isPaused = false;
-  let debounceTimer = 0;
+  const runnerRes = createBoundedRunner<Omit<WorkerRequest, "id">, WorkerResponse>({
+    timeoutMs: WORKER_TIMEOUT_MS,
+    createWorker: () => {
+      if (typeof Worker === "undefined") {
+        return {
+          onmessage: null,
+          onerror: null,
+          postMessage(msg: unknown) {
+            const m = msg as { readonly id: number; readonly payload: Omit<WorkerRequest, "id"> };
+            const res = handleWorkerRequest({ ...m.payload, id: m.id } as WorkerRequest);
+            queueMicrotask(() => this.onmessage?.({ data: { type: "result", id: m.id, value: res } }));
+          },
+          terminate() {},
+        } satisfies WorkerLike;
+      }
+      return new Worker("./worker.bundle.js", { type: "module" }) as unknown as WorkerLike;
+    },
+  });
+  const workerRunner = runnerRes.ok ? runnerRes.runner : null;
+
+  const audioGateRes = createAudioGate({
+    maxNotes: 256,
+    maxNotesPerTick: 16,
+    createEngine: () => {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      const ac = AudioCtx ? new AudioCtx() : null;
+      const oscs: OscillatorNode[] = [];
+      return {
+        scheduleNote(n) {
+          if (!ac) return;
+          const now = ac.currentTime;
+          const durSec = Math.max(0.05, (n.duration.n / n.duration.d) * BEAT_SECONDS * 0.9);
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(n.hz, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(Math.max(0.002, n.gain * 0.18), now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + durSec);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + durSec + 0.02);
+          oscs.push(osc);
+        },
+        stopAll() {
+          for (const o of oscs.splice(0)) {
+            try { o.stop(); } catch { /* ignore */ }
+            try { o.disconnect(); } catch { /* ignore */ }
+          }
+        },
+        dispose() {
+          this.stopAll?.();
+          if (ac && ac.state !== "closed") void ac.close().catch(() => {});
+        },
+      };
+    },
+  });
+  const audioGate = audioGateRes.ok ? audioGateRes.gate : null;
+
+  let latest: {
+    source: string;
+    revision: string;
+    host: ReturnType<typeof createExhibitHost>;
+    actions: readonly { readonly capability: string; readonly args: readonly unknown[] }[];
+    spanBindings: ActionSpanBinding[];
+    maxBeat: number;
+    clock: SharedClock;
+    rafId: number;
+  } | null = null;
+  let hoveredActionIndices = new Set<number>();
+  let embedA: { embed: EmbedInstance; clock: SharedClock; rafId: number } | null = null;
+  let embedB: { embed: EmbedInstance; clock: SharedClock; rafId: number } | null = null;
 
   const currentConfig = () => ({
     hits: Number(hitsEl.value),
@@ -294,23 +416,43 @@ if (typeof document !== "undefined") {
 
   const updatePlaybackAttrs = (state: "idle" | "playing" | "paused" | "stopped" | "completed", frames: number, beat: number) => {
     svgEl.setAttribute("data-playback-state", state);
-    svgEl.setAttribute("data-active-sessions", String(activeSessionCount));
+    svgEl.setAttribute("data-active-sessions", state === "playing" ? "1" : "0");
     svgEl.setAttribute("data-anim-frames", String(frames));
     svgEl.setAttribute("data-anim-beat", beat.toFixed(3));
+    if (latest) svgEl.setAttribute("data-revision", latest.revision);
+    if (audioGate) svgEl.setAttribute("data-audio-state", audioGate.state());
+    if (editSession) svgEl.setAttribute("data-stale-dropped", String(editSession.stats().staleDropped));
+    if (workerRunner) svgEl.setAttribute("data-worker-terminations", String(workerRunner.terminatedWorkers()));
   };
 
-  const stopPlayback = (nextState: "idle" | "stopped" | "completed" = "stopped") => {
-    if (activeSession) {
-      activeSession.cancel();
-      activeSession = null;
+  const activeSpansAtBeat = (beatPos: number): { indices: Set<number>; spans: Span[] } => {
+    const indices = new Set<number>(hoveredActionIndices);
+    const spans: Span[] = [];
+    if (!latest || editorEl.value !== latest.source) return { indices, spans };
+    const cursorPos = editorEl.selectionStart ?? -1;
+    for (const b of latest.spanBindings) {
+      const atPlayhead = beatPos >= b.startBeat && beatPos < b.endBeat;
+      const atCursor = cursorPos >= b.span.start && cursorPos <= b.span.end;
+      if (atPlayhead || atCursor || hoveredActionIndices.has(b.actionIndex)) {
+        indices.add(b.actionIndex);
+        spans.push(b.span);
+      }
     }
-    pausedBeat = 0;
-    isPaused = false;
-    if (latest?.cursor) {
-      const init = evaluateKeyframeAtBeat(latest.host.keyframes, 0);
-      if (init) applyCursorTransform(latest.cursor, init);
-    }
-    updatePlaybackAttrs(nextState, Number(svgEl.getAttribute("data-anim-frames") ?? "0"), 0);
+    return { indices, spans };
+  };
+
+  const renderViewsAtBeat = (beatPos: number) => {
+    if (!latest) return;
+    const { indices, spans } = activeSpansAtBeat(beatPos);
+    renderSceneDom(svgEl, buildMotifScene(latest.host, latest.actions, beatPos, indices), document, {
+      responsive: false,
+      label: "Simon motif",
+    });
+    renderSceneDom(ribbonEl, buildRibbonScene(latest.host, latest.actions, beatPos, latest.maxBeat, indices), document, {
+      responsive: false,
+      label: "Timeline ribbon",
+    });
+    renderHighlightedCode(highlightEl, editorEl.value, spans);
   };
 
   const renderDiagnostics = (res: WorkerResponse) => {
@@ -329,10 +471,48 @@ if (typeof document !== "undefined") {
     diagEl.className = res.diagnostics.length > 0 ? "diag-err" : "diag-warn";
   };
 
+  const editSessionRes = createEditSession<WorkerResponse>({
+    debounceMs: 180,
+    check: async (src) => {
+      if (!workerRunner) return { diagnostics: [] };
+      const r = await workerRunner.run({ kind: "check", source: src });
+      if (!r.ok) {
+        return { diagnostics: [{ code: r.error.code, message: r.error.message }] };
+      }
+      return { diagnostics: r.value.diagnostics, result: r.value };
+    },
+  });
+  const editSession = editSessionRes.ok ? editSessionRes.session : null;
+  editSession?.onDiagnostics((rec) => {
+    if (rec.result) {
+      renderDiagnostics(rec.result);
+    } else if (rec.diagnostics.length > 0) {
+      diagEl.textContent = rec.diagnostics.map((d) => `[${d.code ?? "ERROR"}] ${d.message}`).join("\n");
+      diagEl.className = "diag-err";
+    }
+  });
+
+  const stopPlayback = (nextState: "idle" | "stopped" | "completed" = "stopped") => {
+    if (latest) {
+      cancelAnimationFrame(latest.rafId);
+      latest.clock.stop();
+      renderViewsAtBeat(0);
+    }
+    updatePlaybackAttrs(nextState, Number(svgEl.getAttribute("data-anim-frames") ?? "0"), 0);
+  };
+
   const runProgram = async () => {
     stopPlayback("idle");
+    if (!workerRunner) return;
     const source = editorEl.value;
-    const res = await client.send({ kind: "plan", source, event: "compose", payload: currentConfig() });
+    const r = await workerRunner.run({ kind: "plan", source, event: "compose", payload: currentConfig() });
+    if (!r.ok) {
+      diagEl.textContent = `[${r.error.code}] ${r.error.message}`;
+      diagEl.className = "diag-err";
+      statusEl.textContent = `status=error | ${r.error.code}`;
+      return;
+    }
+    const res = r.value;
     renderDiagnostics(res);
     if (!res.ok || !res.planResult || !res.planResult.ok) {
       statusEl.textContent = `status=${res.status} | worker blocked execution`;
@@ -340,15 +520,132 @@ if (typeof document !== "undefined") {
     }
     const host = createExhibitHost();
     const outcome = run(res.planResult, host.manifest, host.grants, host.executors);
-    const cursor = renderSafeSvgDom(svgEl, host);
-    latest = { host, cursor };
+    const maxBeat = Math.max(0.5, host.keyframes.reduce((acc, k) => Math.max(acc, k.tN / k.tD), 0) + 0.5);
+    const totalSecRat = makeRat(Math.max(1, Math.round(maxBeat * BEAT_SECONDS * 12)), 12);
+    const clockRes = createSharedClock({ total: totalSecRat, fps: 24 });
+    if (!clockRes.ok) return;
+    const clock = clockRes.clock;
+    const spanBindings = buildActionSpanBindings(res.planResult.actions, res.planResult.actionSpans);
+
+    const scheduledToneIdx = new Set<number>();
+    audioGate?.detachClock();
+    audioGate?.attachClock(clock, (frame) => {
+      const beat = (frame.t.n / frame.t.d) / BEAT_SECONDS;
+      const out: { hz: number; duration: RatValue; gain: number }[] = [];
+      for (let i = 0; i < host.tones.length; i++) {
+        if (scheduledToneIdx.has(i)) continue;
+        const t = host.tones[i]!;
+        if (beat >= t.startN / t.startD) {
+          scheduledToneIdx.add(i);
+          out.push({ hz: t.hz, duration: makeRat(t.durN, t.durD), gain: t.velocity });
+        }
+      }
+      return out;
+    });
+
+    clock.attach({
+      id: "exhibit-views",
+      onFrame(frame) {
+        const beat = (frame.t.n / frame.t.d) / BEAT_SECONDS;
+        renderViewsAtBeat(beat);
+        const curFrames = Number(svgEl.getAttribute("data-anim-frames") ?? "0") + 1;
+        updatePlaybackAttrs(frame.finished ? "completed" : "playing", curFrames, beat);
+      },
+      onState(st) {
+        if (st === "cancelled") {
+          scheduledToneIdx.clear();
+        }
+      },
+    });
+
+    latest = { source, revision: res.planResult.revision, host, actions: res.planResult.actions, spanBindings, maxBeat, clock, rafId: 0 };
+    renderViewsAtBeat(0);
     statusEl.textContent = `status=${outcome.status} | segments=${host.segments.length} | tones=${host.tones.length} | keyframes=${host.keyframes.length} | fuel=${res.planResult.metrics.fuelUsed}`;
     updatePlaybackAttrs("idle", 0, 0);
-  };
 
-  const checkOnly = async () => {
-    const res = await client.send({ kind: "check", source: editorEl.value });
-    renderDiagnostics(res);
+    // Mount or refresh two independent accessible embeds
+    const embedMotifEl = document.getElementById("embed-motif");
+    const embedRibbonEl = document.getElementById("embed-ribbon");
+    if (embedMotifEl && embedRibbonEl) {
+      if (embedA) {
+        cancelAnimationFrame(embedA.rafId);
+        embedA.clock.stop();
+        embedA.embed.dispose();
+        embedA = null;
+      }
+      if (embedB) {
+        cancelAnimationFrame(embedB.rafId);
+        embedB.clock.stop();
+        embedB.embed.dispose();
+        embedB = null;
+      }
+      const clkARes = createSharedClock({ total: totalSecRat, fps: 12 });
+      const clkBRes = createSharedClock({ total: totalSecRat, fps: 12 });
+      if (clkARes.ok) {
+        const resA = createEmbed({
+          id: "motif",
+          container: embedMotifEl as unknown as EmbedContainerLike,
+          doc: document as unknown as EmbedDocumentLike,
+          clock: clkARes.clock,
+          hostTime: () => performance.now(),
+          label: "Embed A: Motif Stage",
+          matchMedia: (q) => window.matchMedia(q),
+          sceneAt: (t) => buildMotifScene(host, res.planResult!.ok ? res.planResult!.actions : [], t ? (t.n / t.d) / BEAT_SECONDS : 0, new Set()),
+        });
+        if (resA.ok) {
+          resA.embed.mount();
+          const instA = { embed: resA.embed, clock: clkARes.clock, rafId: 0 };
+          clkARes.clock.attach({
+            id: "raf-driver-a",
+            onState(st) {
+              if (st === "running") {
+                const tickA = () => {
+                  if (clkARes.clock.state() !== "running") return;
+                  const tr = clkARes.clock.tick(performance.now());
+                  if (tr.ok && !tr.finished) instA.rafId = requestAnimationFrame(tickA);
+                };
+                instA.rafId = requestAnimationFrame(tickA);
+              } else {
+                cancelAnimationFrame(instA.rafId);
+              }
+            },
+          });
+          embedA = instA;
+        }
+      }
+      if (clkBRes.ok) {
+        const resB = createEmbed({
+          id: "ribbon",
+          container: embedRibbonEl as unknown as EmbedContainerLike,
+          doc: document as unknown as EmbedDocumentLike,
+          clock: clkBRes.clock,
+          hostTime: () => performance.now(),
+          label: "Embed B: Timeline Ribbon",
+          matchMedia: (q) => window.matchMedia(q),
+          sceneAt: (t) => buildRibbonScene(host, res.planResult!.ok ? res.planResult!.actions : [], t ? (t.n / t.d) / BEAT_SECONDS : 0, maxBeat, new Set()),
+        });
+        if (resB.ok) {
+          resB.embed.mount();
+          const instB = { embed: resB.embed, clock: clkBRes.clock, rafId: 0 };
+          clkBRes.clock.attach({
+            id: "raf-driver-b",
+            onState(st) {
+              if (st === "running") {
+                const tickB = () => {
+                  if (clkBRes.clock.state() !== "running") return;
+                  const tr = clkBRes.clock.tick(performance.now());
+                  if (tr.ok && !tr.finished) instB.rafId = requestAnimationFrame(tickB);
+                };
+                instB.rafId = requestAnimationFrame(tickB);
+              } else {
+                cancelAnimationFrame(instB.rafId);
+              }
+            },
+          });
+          embedB = instB;
+        }
+      }
+    }
   };
 
   const loadExample = (key: string) => {
@@ -360,29 +657,80 @@ if (typeof document !== "undefined") {
 
   editorEl.addEventListener("input", () => {
     renderHighlightedCode(highlightEl, editorEl.value);
-    clearTimeout(debounceTimer);
-    debounceTimer = window.setTimeout(() => {
-      void checkOnly();
-    }, 180);
+    editSession?.setSource(editorEl.value);
   });
+
+  editorEl.addEventListener("click", () => renderViewsAtBeat(Number(svgEl.getAttribute("data-anim-beat") ?? "0")));
+  editorEl.addEventListener("keyup", () => renderViewsAtBeat(Number(svgEl.getAttribute("data-anim-beat") ?? "0")));
 
   editorEl.addEventListener("scroll", () => {
     highlightEl.scrollTop = editorEl.scrollTop;
     highlightEl.scrollLeft = editorEl.scrollLeft;
   });
 
+  const attachHoverHighlight = (el: HTMLElement) => {
+    el.addEventListener("mousemove", (ev) => {
+      const target = ev.target as HTMLElement | null;
+      const attr = target?.getAttribute("data-action-index");
+      const next = new Set<number>();
+      if (attr !== null && attr !== undefined) next.add(Number(attr));
+      hoveredActionIndices = next;
+      renderViewsAtBeat(Number(svgEl.getAttribute("data-anim-beat") ?? "0"));
+    });
+    el.addEventListener("mouseleave", () => {
+      hoveredActionIndices = new Set();
+      renderViewsAtBeat(Number(svgEl.getAttribute("data-anim-beat") ?? "0"));
+    });
+  };
+  attachHoverHighlight(svgEl);
+  attachHoverHighlight(ribbonEl);
+
   exampleEl.addEventListener("change", () => loadExample(exampleEl.value));
   for (const el of [hitsEl, rotEl, revEl, invEl, tuningEl, seedEl]) {
     el.addEventListener("change", () => void runProgram());
   }
 
-  checkBtn.addEventListener("click", () => void checkOnly());
+  audioOptInEl.addEventListener("change", (ev) => {
+    if (!audioGate) return;
+    if (audioOptInEl.checked) {
+      const res = audioGate.enable(ev);
+      if (!res.ok) audioOptInEl.checked = false;
+    } else {
+      audioGate.disable();
+    }
+    svgEl.setAttribute("data-audio-state", audioGate.state());
+  });
+
+  document.getElementById("dispose-embed-a")?.addEventListener("click", () => {
+    if (!embedA) return;
+    cancelAnimationFrame(embedA.rafId);
+    embedA.clock.stop();
+    embedA.embed.dispose();
+    embedA = null;
+  });
+  document.getElementById("dispose-embed-b")?.addEventListener("click", () => {
+    if (!embedB) return;
+    cancelAnimationFrame(embedB.rafId);
+    embedB.clock.stop();
+    embedB.embed.dispose();
+    embedB = null;
+  });
+
+  checkBtn.addEventListener("click", () => editSession?.checkNow(editorEl.value));
   runBtn.addEventListener("click", () => void runProgram());
+  cancelBtn.addEventListener("click", () => {
+    editSession?.cancel();
+    workerRunner?.cancel();
+    statusEl.textContent = "status=cancelled";
+  });
+
   formatBtn.addEventListener("click", async () => {
-    const res = await client.send({ kind: "format", source: editorEl.value });
-    renderDiagnostics(res);
-    if (res.ok && res.formatted) {
-      editorEl.value = res.formatted;
+    if (!workerRunner) return;
+    const r = await workerRunner.run({ kind: "format", source: editorEl.value });
+    if (!r.ok) return;
+    renderDiagnostics(r.value);
+    if (r.value.ok && r.value.formatted) {
+      editorEl.value = r.value.formatted;
       renderHighlightedCode(highlightEl, editorEl.value);
     }
   });
@@ -394,99 +742,28 @@ if (typeof document !== "undefined") {
   });
 
   pauseBtn.addEventListener("click", () => {
-    if (!activeSession) return;
+    if (!latest || latest.clock.state() !== "running") return;
+    cancelAnimationFrame(latest.rafId);
+    latest.clock.pause();
     const curBeat = Number(svgEl.getAttribute("data-anim-beat") ?? "0");
-    activeSession.cancel();
-    activeSession = null;
-    pausedBeat = curBeat;
-    isPaused = true;
-    updatePlaybackAttrs("paused", Number(svgEl.getAttribute("data-anim-frames") ?? "0"), pausedBeat);
+    updatePlaybackAttrs("paused", Number(svgEl.getAttribute("data-anim-frames") ?? "0"), curBeat);
   });
 
   playBtn.addEventListener("click", () => {
     if (!latest) return;
-    const startBeat = isPaused ? pausedBeat : 0;
-    if (activeSession) {
-      activeSession.cancel();
-      activeSession = null;
+    if (latest.clock.state() === "finished" || latest.clock.state() === "cancelled") {
+      latest.clock.reset();
     }
-    isPaused = false;
-
-    const { host, cursor } = latest;
-    const maxBeat = host.keyframes.reduce((acc, k) => Math.max(acc, k.tN / k.tD), 0) + 0.5;
-    const totalDurSec = Math.max(0.25, maxBeat * BEAT_SECONDS);
-    const startOffsetSec = startBeat * BEAT_SECONDS;
-
-    let cancelled = false;
-    let rafId = 0;
-    let frameCount = Number(svgEl.getAttribute("data-anim-frames") ?? "0");
-    const oscillators: OscillatorNode[] = [];
-
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    const ac = audioOptInEl.checked && AudioCtx && host.tones.length > 0 ? new AudioCtx() : null;
-    const audioStart = ac ? ac.currentTime + 0.04 : 0;
-    const perfStart = performance.now() + 40;
-
-    if (ac) {
-      for (const t of host.tones) {
-        const startSec = (t.startN / t.startD) * BEAT_SECONDS - startOffsetSec;
-        if (startSec < 0) continue;
-        const durSec = (t.durN / t.durD) * BEAT_SECONDS * 0.9;
-        const osc = ac.createOscillator();
-        const gain = ac.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(t.hz, audioStart + startSec);
-        gain.gain.setValueAtTime(0.001, audioStart + startSec);
-        gain.gain.exponentialRampToValueAtTime(Math.max(0.002, t.velocity * 0.18), audioStart + startSec + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioStart + startSec + durSec);
-        osc.connect(gain);
-        gain.connect(ac.destination);
-        osc.start(audioStart + startSec);
-        osc.stop(audioStart + startSec + durSec + 0.02);
-        oscillators.push(osc);
+    const playRes = latest.clock.play(performance.now());
+    if (!playRes.ok) return;
+    const loop = () => {
+      if (!latest || latest.clock.state() !== "running") return;
+      const tRes = latest.clock.tick(performance.now());
+      if (tRes.ok && !tRes.finished) {
+        latest.rafId = requestAnimationFrame(loop);
       }
-    }
-
-    activeSessionCount = 1;
-    updatePlaybackAttrs("playing", frameCount, startBeat);
-
-    const cleanup = () => {
-      if (cancelled) return;
-      cancelled = true;
-      cancelAnimationFrame(rafId);
-      for (const osc of oscillators) {
-        try { osc.stop(); } catch { /* already stopped */ }
-        try { osc.disconnect(); } catch { /* already disconnected */ }
-      }
-      if (ac && ac.state !== "closed") {
-        void ac.close().catch(() => {});
-      }
-      activeSessionCount = 0;
     };
-
-    activeSession = { cancel: cleanup };
-
-    const tick = () => {
-      if (cancelled) return;
-      const elapsedSec = startOffsetSec + (ac ? Math.max(0, ac.currentTime - audioStart) : Math.max(0, (performance.now() - perfStart) / 1000));
-      const beatPos = elapsedSec / BEAT_SECONDS;
-      frameCount++;
-      if (cursor) {
-        const cur = evaluateKeyframeAtBeat(host.keyframes, beatPos);
-        if (cur) applyCursorTransform(cursor, cur);
-      }
-      if (elapsedSec >= totalDurSec) {
-        cleanup();
-        activeSession = null;
-        pausedBeat = 0;
-        updatePlaybackAttrs("completed", frameCount, maxBeat);
-        return;
-      }
-      updatePlaybackAttrs("playing", frameCount, beatPos);
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
+    latest.rafId = requestAnimationFrame(loop);
   });
 
   loadExample(exampleEl.value || "simon_p_motif");

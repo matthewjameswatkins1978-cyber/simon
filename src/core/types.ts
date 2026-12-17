@@ -107,6 +107,7 @@ export interface ActionValue {
   readonly version: string;
   readonly effect: string;
   readonly args: readonly SimonValue[];
+  readonly sourceSpan?: Span;
 }
 
 export type SimonValue =
@@ -454,6 +455,7 @@ export type PlanResult =
       readonly event: string;
       readonly state: unknown;
       readonly actions: readonly PlannedAction[];
+      readonly actionSpans?: readonly (Span | null)[];
       readonly metrics: ResourceMetrics;
     }
   | {

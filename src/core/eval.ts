@@ -734,6 +734,7 @@ export function plan(
             version: contract.version,
             effect: contract.effect,
             args: Object.freeze(args),
+            sourceSpan: expr.span,
           });
           return action;
         }
@@ -775,6 +776,9 @@ export function plan(
       };
     });
     tracker.actionCount = actions.length;
+    const actionSpans = Object.freeze(
+      actionList.map((a) => (isActionValue(a) ? (a.sourceSpan ?? null) : null))
+    );
 
     return {
       ok: true,
@@ -782,6 +786,7 @@ export function plan(
       event: eventName,
       state: nextStatePlain,
       actions,
+      actionSpans,
       metrics: tracker.metrics(),
     };
   } catch (e) {

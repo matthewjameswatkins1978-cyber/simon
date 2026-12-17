@@ -248,6 +248,62 @@ export const STD_GFX: PureLibrary = {
         return `#${hex(r1)}${hex(g1)}${hex(b1)}`;
       },
     },
+    {
+      name: "gfx.sd_circle",
+      library: "std.gfx",
+      version: "1",
+      params: [{ name: "px", type: TYPE_NUM }, { name: "py", type: TYPE_NUM }, { name: "r", type: TYPE_NUM }],
+      returnType: TYPE_NUM,
+      summary: "2D signed distance to circle of radius r >= 0 centered at origin",
+      impl: ([pxRaw, pyRaw, rRaw]) => {
+        const px = assertFinite(pxRaw as number, "gfx.sd_circle.px");
+        const py = assertFinite(pyRaw as number, "gfx.sd_circle.py");
+        const r = assertFinite(rRaw as number, "gfx.sd_circle.r");
+        if (r < 0) throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.sd_circle requires r >= 0, got ${r}`);
+        return assertFinite(Math.hypot(px, py) - r, "gfx.sd_circle");
+      },
+    },
+    {
+      name: "gfx.sd_box",
+      library: "std.gfx",
+      version: "1",
+      params: [
+        { name: "px", type: TYPE_NUM },
+        { name: "py", type: TYPE_NUM },
+        { name: "hx", type: TYPE_NUM },
+        { name: "hy", type: TYPE_NUM },
+      ],
+      returnType: TYPE_NUM,
+      summary: "2D signed distance to axis-aligned box with half-extents (hx, hy) >= 0",
+      impl: ([pxRaw, pyRaw, hxRaw, hyRaw]) => {
+        const px = assertFinite(pxRaw as number, "gfx.sd_box.px");
+        const py = assertFinite(pyRaw as number, "gfx.sd_box.py");
+        const hx = assertFinite(hxRaw as number, "gfx.sd_box.hx");
+        const hy = assertFinite(hyRaw as number, "gfx.sd_box.hy");
+        if (hx < 0 || hy < 0) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.sd_box requires hx >= 0 and hy >= 0, got (${hx}, ${hy})`);
+        }
+        const dx = Math.abs(px) - hx;
+        const dy = Math.abs(py) - hy;
+        return assertFinite(Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0), "gfx.sd_box");
+      },
+    },
+    {
+      name: "gfx.smin",
+      library: "std.gfx",
+      version: "1",
+      params: [{ name: "a", type: TYPE_NUM }, { name: "b", type: TYPE_NUM }, { name: "k", type: TYPE_NUM }],
+      returnType: TYPE_NUM,
+      summary: "Polynomial smooth minimum of two signed distances with smoothing k > 0",
+      impl: ([aRaw, bRaw, kRaw]) => {
+        const a = assertFinite(aRaw as number, "gfx.smin.a");
+        const b = assertFinite(bRaw as number, "gfx.smin.b");
+        const k = assertFinite(kRaw as number, "gfx.smin.k");
+        if (k <= 0) throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.smin requires k > 0, got ${k}`);
+        const h = Math.min(Math.max(0.5 + (0.5 * (b - a)) / k, 0), 1);
+        return assertFinite(b * (1 - h) + a * h - k * h * (1 - h), "gfx.smin");
+      },
+    },
   ],
 };
 void TYPE_BOOL;

@@ -90,8 +90,15 @@ export function handleWorkerRequest(req: WorkerRequest): WorkerResponse {
 }
 
 if (typeof self !== "undefined" && typeof (self as { postMessage?: unknown }).postMessage === "function") {
-  self.onmessage = (ev: MessageEvent<WorkerRequest>) => {
-    const res = handleWorkerRequest(ev.data);
+  self.onmessage = (ev: MessageEvent<WorkerRequest | { readonly type: "run"; readonly id: number; readonly payload: Omit<WorkerRequest, "id"> }>) => {
+    const data = ev.data;
+    if (data && typeof data === "object" && "type" in data && data.type === "run") {
+      const req = { ...data.payload, id: data.id } as WorkerRequest;
+      const res = handleWorkerRequest(req);
+      (self as unknown as { postMessage: (v: unknown) => void }).postMessage({ type: "result", id: data.id, value: res });
+      return;
+    }
+    const res = handleWorkerRequest(data as WorkerRequest);
     (self as unknown as { postMessage: (v: WorkerResponse) => void }).postMessage(res);
   };
 }

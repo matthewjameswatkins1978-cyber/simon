@@ -260,3 +260,46 @@ test("Simon-P: BigInt independent rational oracle over 500 seeded pairs & overfl
   assert.throws(() => ratToTicks(makeRat(1, 3), 10), { code: "INEXACT_TICK_CONVERSION" });
   assert.throws(() => addRat(makeRat(Number.MAX_SAFE_INTEGER, 1), makeRat(1, 1)), { code: "SAFE_INTEGER_OVERFLOW" });
 });
+
+test("Simon-P Round 3 regression: typed holes in @/hold and timed-record equality", () => {
+  const ctx = { manifest: REFERENCE_MANIFEST };
+
+  // Typed holes propagate value expected type through @, hold(), and |> hold()
+  for (const src of [
+    "fn f() -> { value: num, duration: { n: num, d: num } } = ?v @ 1/4r",
+    "fn f() -> { value: num, duration: { n: num, d: num } } = hold(?v, 1/4r)",
+    "fn f() -> { value: num, duration: { n: num, d: num } } = ?v |> hold(1/4r)",
+  ]) {
+    const c = check(src, ctx);
+    assert.equal(c.status, "incomplete", src);
+    assert.equal(c.holes[0]?.name, "v");
+    assert.equal(c.holes[0]?.expectedType, "num", `Expected 'num' for ${src}`);
+  }
+
+  // Legal timed-record equality with and without parentheses
+  for (const expr of [
+    "1 @ 1/4r == 1 @ 1/4r",
+    "(1 @ 1/4r) == (1 @ 1/4r)",
+    "(2 > 1) @ 1/4r == (2 > 1) @ 1/4r",
+  ]) {
+    const src = `on go() -> { state: bool, actions: list<action> } = { state: ${expr}, actions: [] }`;
+    const c = check(src, ctx);
+    assert.equal(c.status, "valid", `${expr}: ${JSON.stringify(c.diagnostics)}`);
+    const fmt = format(c.ast!);
+    assert.equal(format(check(fmt, ctx).ast!), fmt, "formatter idempotence");
+    const p = plan(c, "go", null, null);
+    assert.equal(p.ok, true);
+    if (p.ok) assert.equal(p.state, true);
+  }
+
+  // Unparenthesised mistyped boolean/comparison with @ still emits TIMED_BOOLEAN_REQUIRES_PARENS
+  for (const bad of [
+    "fn f(a: num, b: num) -> bool = a > b @ 1/4r",
+    "fn f(a: bool, b: bool) -> bool = a && b @ 1/4r",
+    "fn f(a: num, b: num) -> bool = a == b @ 1/4r",
+  ]) {
+    const c = check(bad, ctx);
+    assert.equal(c.status, "invalid", bad);
+    assert.equal(c.diagnostics[0]?.code, "TIMED_BOOLEAN_REQUIRES_PARENS", bad);
+  }
+});

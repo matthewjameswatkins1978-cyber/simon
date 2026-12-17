@@ -43,10 +43,12 @@
     .tok-hole { color: #bf616a; font-weight: 700; text-decoration: underline; }
     .tok-cmt { color: #616e88; font-style: italic; }
     .tok-op { color: #88c0d0; }
+    .tok-active-span { background: rgba(244, 185, 66, 0.28); outline: 1px solid #f4b942; border-radius: 2px; }
+    .out-active { stroke-width: 5 !important; filter: drop-shadow(0 0 4px #f4b942); }
     .controls { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem; font-size: 0.8rem; }
     label { display: flex; gap: 0.35rem; align-items: center; }
-    #svg-stage { display: flex; justify-content: center; margin: 0.5rem 0; }
-    #svg-stage svg { border: 1px solid var(--border); border-radius: 4px; background: #111318; }
+    #svg-stage, #timeline-ribbon { display: flex; justify-content: center; margin: 0.5rem 0; }
+    #svg-stage svg, #timeline-ribbon svg { border: 1px solid var(--border); border-radius: 4px; background: #111318; max-width: 360px; }
     #status { font-size: 0.78rem; color: var(--muted); margin-top: 0.5rem; }
     #diagnostics { font-size: 0.78rem; margin-top: 0.5rem; padding: 0.5rem; border-radius: 4px; background: #0d1016; border: 1px solid var(--border); white-space: pre-wrap; max-height: 120px; overflow: auto; }
     .diag-ok { color: var(--ok); }
@@ -71,6 +73,7 @@
         </label>
         <button id="check-btn" type="button">Check</button>
         <button id="format-btn" type="button">Format</button>
+        <button id="cancel-btn" type="button">Cancel</button>
         <button id="run-btn" class="primary" type="button">Run</button>
       </div>
       <div class="editor-wrap">
@@ -101,12 +104,24 @@
         <button id="pause-btn" type="button">Pause</button>
         <button id="stop-btn" type="button">Stop</button>
         <button id="reset-btn" type="button">Reset</button>
-        <label><input id="audio-opt-in" type="checkbox" checked /> Audio</label>
+        <label><input id="audio-opt-in" type="checkbox" /> Audio</label>
       </div>
-      <div id="svg-stage"></div>
-      <div id="status"></div>
+      <div id="svg-stage" role="group" aria-label="Pattern motif stage"></div>
+      <div id="timeline-ribbon" role="group" aria-label="Exact rational timeline ribbon"></div>
+      <div id="status" aria-live="polite"></div>
     </section>
   </div>
+  <section id="embeds-section" class="panel" style="margin-top:1.25rem">
+    <div class="toolbar">
+      <strong>Independent Accessible Embeds</strong>
+      <button id="dispose-embed-a" type="button">Dispose Embed A</button>
+      <button id="dispose-embed-b" type="button">Dispose Embed B</button>
+    </div>
+    <div class="layout">
+      <div id="embed-motif" class="panel"></div>
+      <div id="embed-ribbon" class="panel"></div>
+    </div>
+  </section>
   <script type="module" src="./demo.bundle.js"></script>
 </body>
 </html>
