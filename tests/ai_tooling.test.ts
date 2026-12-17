@@ -64,7 +64,7 @@ test("exportGbnf() dynamically includes active capabilities and grammar validity
 
 test("all example programs in examples/ check cleanly as expected", () => {
   const files = fs.readdirSync("examples").filter((f) => f.endsWith(".simon")).sort();
-  assert.equal(files.length, 7);
+  assert.equal(files.length, 9);
   const exhibitHost = createExhibitHost();
   for (const f of files) {
     const src = fs.readFileSync(path.join("examples", f), "utf8");

@@ -123,16 +123,25 @@ export function createExhibitHost() {
   };
 
   const toSvg = () => {
+    const MAX_SVG_SEGMENTS = 500;
+    const MAX_SVG_BYTES = 65_536;
+    if (segments.length > MAX_SVG_SEGMENTS) {
+      throw new Error(`SVG_ELEMENT_LIMIT: ${segments.length} segments exceeds max ${MAX_SVG_SEGMENTS}`);
+    }
     const lines = segments.map((s) => {
       const safeColor = escapeXmlAttr(assertHexColor(s.color, "gfx.segment.color"));
       return `  <line x1="${s.x1.toFixed(2)}" y1="${s.y1.toFixed(2)}" x2="${s.x2.toFixed(2)}" y2="${s.y2.toFixed(2)}" stroke="${safeColor}" stroke-width="${s.width.toFixed(2)}" stroke-linecap="round"/>`;
     });
-    return [
+    const svg = [
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-120 -120 240 240" width="360" height="360">`,
       `  <rect x="-120" y="-120" width="240" height="240" fill="#111318"/>`,
       ...lines,
       `</svg>`,
     ].join("\n");
+    if (new TextEncoder().encode(svg).byteLength > MAX_SVG_BYTES) {
+      throw new Error(`SVG_BYTE_LIMIT: serialized SVG exceeds ${MAX_SVG_BYTES} bytes`);
+    }
+    return svg;
   };
 
   return { segments, tones, keyframes, executors, grants, manifest: EXHIBIT_MANIFEST, toSvg };

@@ -13,6 +13,16 @@ function assertFinite(v: number, label: string): number {
   return v === 0 ? 0 : v;
 }
 
+const MAX_ANGLE_MAG = 67108864; // 2^26 policy from SIMON-MATH-002
+
+function assertAngle(theta: number, label: string): number {
+  const f = assertFinite(theta, label);
+  if (Math.abs(f) > MAX_ANGLE_MAG) {
+    throw new DataBoundaryError("ANGLE_OUT_OF_DOMAIN", `${label}: |angle| (${Math.abs(f)}) exceeds 2^26 domain limit`);
+  }
+  return f;
+}
+
 function mkPt(x: number, y: number) {
   return Object.freeze(Object.assign(Object.create(null), {
     x: assertFinite(x, "gfx.pt.x"),
@@ -70,7 +80,8 @@ export const STD_GFX: PureLibrary = {
       returnType: TYPE_MAT2D,
       summary: "2x3 rotation matrix (degrees)",
       impl: ([deg]) => {
-        const rad = assertFinite(((deg as number) * Math.PI) / 180, "gfx.mat_rotate.rad");
+        const degChecked = assertAngle(deg as number, "gfx.mat_rotate.deg");
+        const rad = assertFinite((degChecked * Math.PI) / 180, "gfx.mat_rotate.rad");
         const c = assertFinite(Math.cos(rad), "gfx.mat_rotate.cos");
         const s = assertFinite(Math.sin(rad), "gfx.mat_rotate.sin");
         return mkMat(c, s, -s, c, 0, 0);

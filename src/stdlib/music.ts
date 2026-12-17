@@ -1,7 +1,14 @@
 import { DataBoundaryError } from "../core/data.js";
-import { PureLibrary, TYPE_NUM, TYPE_TEXT, typeList } from "../core/types.js";
+import { makeRat } from "../core/rational.js";
+import { PureLibrary, SimonValue, TYPE_NUM, TYPE_TEXT, typeList, typeRecord } from "../core/types.js";
 
 const JUST_5_LIMIT_RATIOS = [1, 16 / 15, 9 / 8, 6 / 5, 5 / 4, 4 / 3, 45 / 32, 3 / 2, 8 / 5, 5 / 3, 9 / 5, 15 / 8];
+const JUST_5_LIMIT_NUMS: readonly [number, number][] = [
+  [1, 1], [16, 15], [9, 8], [6, 5], [5, 4], [4, 3],
+  [45, 32], [3, 2], [8, 5], [5, 3], [9, 5], [15, 8],
+];
+const TYPE_RAT = typeRecord({ n: TYPE_NUM, d: TYPE_NUM });
+const TYPE_WRAP = typeRecord({ pc: TYPE_NUM, octave: TYPE_NUM });
 
 function requireSafeInt(v: number, label: string): number {
   if (!Number.isSafeInteger(v)) {
@@ -140,6 +147,95 @@ export const STD_MUSIC: PureLibrary = {
           throw new DataBoundaryError("NON_FINITE_NUMBER", `music.step_to_hz(${step}, '${tuning}') out of finite positive range`);
         }
         return hz;
+      },
+    },
+    {
+      name: "music.wrap_step",
+      library: "std.music",
+      version: "1",
+      params: [{ name: "step", type: TYPE_NUM }, { name: "octave_steps", type: TYPE_NUM }],
+      returnType: TYPE_WRAP,
+      summary: "Euclidean pitch-class and octave decomposition { pc, octave } for explicit octave_steps",
+      impl: ([stepRaw, octRaw]) => {
+        const step = requireSafeInt(stepRaw as number, "step");
+        const s = requireSafeInt(octRaw as number, "octave_steps");
+        if (s <= 0) throw new DataBoundaryError("INVALID_ARGUMENT", "octave_steps must be positive");
+        const octave = Math.floor(step / s);
+        const pc = ((step % s) + s) % s;
+        return Object.freeze(Object.assign(Object.create(null), { pc: pc === 0 ? 0 : pc, octave: octave === 0 ? 0 : octave }));
+      },
+    },
+    {
+      name: "music.cents_of",
+      library: "std.music",
+      version: "1",
+      params: [{ name: "step", type: TYPE_NUM }, { name: "tuning", type: TYPE_TEXT }],
+      returnType: TYPE_NUM,
+      summary: "Pitch in cents relative to step 0 under explicit tuning",
+      impl: ([stepRaw, tuningRaw]) => {
+        const step = requireSafeInt(stepRaw as number, "step");
+        const tuning = tuningRaw as string;
+        if (tuning === "12-edo") return (step * 1200) / 12;
+        if (tuning === "19-edo") return (step * 1200) / 19;
+        if (tuning === "31-edo") return (step * 1200) / 31;
+        if (tuning === "just-5limit") {
+          const oct = Math.floor(step / 12);
+          const idx = ((step % 12) + 12) % 12;
+          return 1200 * (oct + Math.log2(JUST_5_LIMIT_RATIOS[idx]!));
+        }
+        throw new DataBoundaryError("UNSUPPORTED_TUNING", `Unsupported tuning '${tuning}'`);
+      },
+    },
+    {
+      name: "music.just_ratio",
+      library: "std.music",
+      version: "1",
+      params: [{ name: "step", type: TYPE_NUM }],
+      returnType: TYPE_RAT,
+      summary: "Exact rational frequency ratio relative to step 0 in 5-limit just intonation",
+      impl: ([stepRaw]) => {
+        const step = requireSafeInt(stepRaw as number, "step");
+        const oct = Math.floor(step / 12);
+        const idx = ((step % 12) + 12) % 12;
+        const [rn, rd] = JUST_5_LIMIT_NUMS[idx]!;
+        if (oct >= 0) {
+          if (oct > 40) throw new DataBoundaryError("SAFE_INTEGER_OVERFLOW", "Octave shift overflows safe integer");
+          return makeRat(rn * (2 ** oct), rd) as unknown as SimonValue;
+        }
+        if (-oct > 40) throw new DataBoundaryError("SAFE_INTEGER_OVERFLOW", "Octave shift overflows safe integer");
+        return makeRat(rn, rd * (2 ** (-oct))) as unknown as SimonValue;
+      },
+    },
+    {
+      name: "music.degree_of_step",
+      library: "std.music",
+      version: "1",
+      params: [
+        { name: "root_step", type: TYPE_NUM },
+        { name: "intervals", type: typeList(TYPE_NUM) },
+        { name: "octave_steps", type: TYPE_NUM },
+        { name: "step", type: TYPE_NUM },
+      ],
+      returnType: TYPE_NUM,
+      summary: "Inverse of music.scale_degree_edo: find degree for step or throw NOT_IN_SCALE",
+      impl: ([rootRaw, intervalsRaw, octRaw, stepRaw], ctx) => {
+        const root = requireSafeInt(rootRaw as number, "root_step");
+        const intervals = intervalsRaw as readonly number[];
+        const s = requireSafeInt(octRaw as number, "octave_steps");
+        const step = requireSafeInt(stepRaw as number, "step");
+        if (s <= 0 || intervals.length === 0) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", "music.degree_of_step requires positive octave_steps and non-empty intervals");
+        }
+        ctx.burnFuel(Math.max(1, intervals.length));
+        const rel = step - root;
+        const oct = Math.floor(rel / s);
+        const pc = ((rel % s) + s) % s;
+        const idx = intervals.indexOf(pc);
+        if (idx === -1) {
+          throw new DataBoundaryError("NOT_IN_SCALE", `Step ${step} (pc=${pc}) is not in scale`);
+        }
+        const deg = oct * intervals.length + idx;
+        return deg === 0 ? 0 : deg;
       },
     },
   ],

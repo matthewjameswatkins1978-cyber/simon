@@ -1,0 +1,76 @@
+// SIMON-P Cross-Media Motif:
+// One finite pattern in std.pattern drives 2D turtle geometry, tuned notes/rests,
+// and synchronized finite animation keyframes on an exact rational beat clock.
+
+type Config = {
+  hits: num,
+  steps: num,
+  rotate_k: num,
+  reverse_pat: bool,
+  invert_pitch: bool,
+  tuning: text,
+  seed: num
+}
+
+type Rat = { n: num, d: num }
+type EventVal = { kind: text, step: num, value: num }
+type Segment = { value: EventVal, duration: Rat }
+type TimedEvent = { onset: Rat, duration: Rat, value: EventVal }
+
+type MediaCtx = {
+  tuning: text,
+  hue_base: num,
+  total_steps: num
+}
+
+fn step_to_pitch(i: num) -> num = (i % 5) * 2
+
+fn seg_to_cmds(ev: TimedEvent, idx: num) -> list<{ kind: text, val: num }> =
+  if ev.value.kind == "note" {
+    [{ kind: "fwd", val: 24 + (ev.value.step % 4) * 7 }, { kind: "turn", val: 135 }]
+  } else {
+    [{ kind: "turn", val: 36 }]
+  }
+
+fn seg_to_action(seg: { x1: num, y1: num, x2: num, y2: num }, color: text) -> action =
+  gfx.segment(seg.x1, seg.y1, seg.x2, seg.y2, color, 2.2)
+
+fn event_to_media(ev: TimedEvent, ctx: MediaCtx) -> list<action> {
+  let is_note = ev.value.kind == "note"
+  let angle = (ev.onset.n / ev.onset.d) * 90
+  let rad = angle * math.pi() / 180
+  let radius = if is_note { 58 } else { 22 }
+  let kx = cos(rad) * radius
+  let ky = sin(rad) * radius
+  let scale = if is_note { 1.35 } else { 0.55 }
+  let color = if is_note {
+    gfx.hsl_hex(math.mod(ctx.hue_base + ev.value.step * 24, 360), 0.85, 0.64)
+  } else {
+    gfx.hsl_hex(math.mod(ctx.hue_base + 180, 360), 0.25, 0.36)
+  }
+  let kf = anim.keyframe(ev.onset.n, ev.onset.d, kx, ky, scale, angle, color)
+  if is_note {
+    let hz = music.step_to_hz(ev.value.step, ctx.tuning)
+    [music.tone(hz, ev.onset.n, ev.onset.d, ev.duration.n, ev.duration.d, 0.82, ev.value.step, ctx.tuning), kf]
+  } else {
+    [kf]
+  }
+}
+
+on compose(e: Config) -> list<action> {
+  let pitches = 0..e.hits |> map(step_to_pitch)
+  let base_pat = pattern.euclid(e.hits, e.steps, 4/1r, pitches)
+  let rot_pat = base_pat |> pattern.rotate(e.rotate_k)
+  let rev_pat = if e.reverse_pat { rot_pat |> pattern.reverse() } else { rot_pat }
+  let pat = if e.invert_pitch { rev_pat |> pattern.invert(4) } else { rev_pat }
+  let trace = pattern.onsets(pat, 0/1r)
+  let cmds = if e.hits > 0 { trace |> map_ctx(0, seg_to_cmds) |> flatten() } else { [] }
+  let segs = gfx.turtle_path(cmds, gfx.mat_id())
+  let r0 = rand.next(e.seed)
+  let hue_base = floor(r0.value * 360)
+  let motif_color = gfx.hsl_hex(hue_base, 0.8, 0.64)
+  let gfx_actions = segs |> map_ctx(motif_color, seg_to_action)
+  let mctx = { tuning: e.tuning, hue_base, total_steps: e.steps }
+  let media_actions = trace |> map_ctx(mctx, event_to_media) |> flatten()
+  concat(gfx_actions, media_actions)
+}
