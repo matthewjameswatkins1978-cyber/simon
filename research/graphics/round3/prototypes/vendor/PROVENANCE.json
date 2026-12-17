@@ -1,0 +1,8 @@
+{
+  "artifact": "research/graphics/round3/prototypes/vendor/simon-bundle.js",
+  "sourceCommit": "a470c61c83a75af0ee17cce4e0e03974058cca86",
+  "sourceTree": "src/ extracted read-only via `git archive <commit> src`",
+  "esbuildVersion": "0.28.2",
+  "sha256": "72a8b35ee3a1fe361048978ca613410b9fdd0ab58e5d9d2d32606330b9c616c3",
+  "bytes": 173795
+}

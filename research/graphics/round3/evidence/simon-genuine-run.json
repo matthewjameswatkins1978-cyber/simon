@@ -1,0 +1,27 @@
+{
+  "sourceCommit": "a470c61c83a75af0ee17cce4e0e03974058cca86",
+  "sourceBlob": "f9ec88085e600f18ae519bab94614bcfc0df328b",
+  "bundle": {
+    "artifact": "research/graphics/round3/prototypes/vendor/simon-bundle.js",
+    "sourceCommit": "a470c61c83a75af0ee17cce4e0e03974058cca86",
+    "sourceTree": "src/ extracted read-only via `git archive <commit> src`",
+    "esbuildVersion": "0.28.2",
+    "sha256": "72a8b35ee3a1fe361048978ca613410b9fdd0ab58e5d9d2d32606330b9c616c3",
+    "bytes": 173795
+  },
+  "base": {
+    "status": "ok",
+    "segments": 5,
+    "keyframes": 8,
+    "svgSha256": "134fb59d18265cc403c56e7102e8a149ff89a1541a763541c5e2d8b131e21fdf",
+    "svgBytes": 736
+  },
+  "rotated": {
+    "status": "ok",
+    "segments": 5,
+    "keyframes": 8,
+    "svgSha256": "0714f5363dc55ff5c22a15d3233fa2f4b4a5c2e640c832774a51e69f0e783de6",
+    "svgBytes": 741
+  },
+  "note": "GENUINE Simon check/plan/run. Simon-P additions unimplemented in this foundation (labelled mockup elsewhere)."
+}

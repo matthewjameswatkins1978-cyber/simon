@@ -1,0 +1,28 @@
+{
+  "probes": [
+    {
+      "probe": "attr-smuggle",
+      "outcome": "refused:ATTR_NOT_ALLOWED",
+      "containerTouched": false,
+      "serialised": null
+    },
+    {
+      "probe": "script-label",
+      "outcome": "accepted",
+      "containerTouched": true,
+      "serialised": "<svg viewBox=\"0 0 10 10\" preserveAspectRatio=\"xMidYMid meet\" width=\"100%\" role=\"img\"><rect x=\"0\" y=\"0\" width=\"10\" height=\"10\" fill=\"#101418\"></rect><text x=\"1.00\" y=\"2.00\" fill=\"#ffffff\" font-size=\"8.00\">&lt;script&gt;alert(1)&lt;/script&gt;</text></svg>"
+    },
+    {
+      "probe": "raw-d-smuggle",
+      "outcome": "refused:ATTR_NOT_ALLOWED",
+      "containerTouched": false,
+      "serialised": null
+    },
+    {
+      "probe": "valid",
+      "outcome": "accepted",
+      "containerTouched": true,
+      "serialised": "<svg viewBox=\"0 0 10 10\" preserveAspectRatio=\"xMidYMid meet\" width=\"100%\" role=\"img\"><rect x=\"0\" y=\"0\" width=\"10\" height=\"10\" fill=\"#101418\"></rect><circle cx=\"5.00\" cy=\"5.00\" r=\"3.00\" fill=\"#669bbc\"></circle></svg>"
+    }
+  ]
+}

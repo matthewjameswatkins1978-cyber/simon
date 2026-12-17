@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Round 3 · Independent embeds + audio opt-in (SIMON-GRAPHICS-003)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; background: #0b0e13; color: #d7dde5; }
+  header { padding: 14px 18px; border-bottom: 1px solid #232a35; }
+  h1 { font-size: 17px; margin: 0 0 6px; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 9px; font-size: 11px; margin-right: 6px; }
+  .genuine { background: #164b2e; color: #9fe3bd; }
+  .mockup { background: #5b3418; color: #f3c28d; }
+  .a11y { background: #263a5b; color: #b8d2f2; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px 18px; }
+  .panel { background: #0e1219; border: 1px solid #232a35; border-radius: 8px; padding: 12px; }
+  button { background: #1b2430; color: #d7dde5; border: 1px solid #2c3644; border-radius: 6px;
+           padding: 5px 12px; margin: 0 6px 6px 0; cursor: pointer; }
+  button[aria-pressed="true"] { background: #274a6b; }
+  .status { font: 12px/1.5 ui-monospace, monospace; color: #8fa3b8; }
+  .notes { padding: 0 18px 20px; font-size: 12.5px; color: #8fa3b8; max-width: 1100px; }
+  .notes code { background: #161c25; padding: 1px 5px; border-radius: 4px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Multiple independent embeds over ONE finite shared clock — with accessible lifecycle and audio opt-in</h1>
+  <span class="badge genuine">SHARED CLOCK: exact-rational, finite, host-injected</span>
+  <span class="badge mockup">MOCKUP DATA: round2 pattern fixture (Simon-P sugar unimplemented)</span>
+  <span class="badge a11y">A11Y: role=group, aria-live status, keyboard transport, prefers-reduced-motion</span>
+</header>
+<main>
+  <section class="panel" id="panel-motif"></section>
+  <section class="panel" id="panel-ribbon"></section>
+</main>
+<div class="panel" style="margin: 0 18px 12px">
+  <button id="btn-audio" aria-pressed="false">Enable audio (explicit opt-in)</button>
+  <button id="btn-mute">Mute + dispose engine</button>
+  <button id="btn-dispose-motif">Dispose motif embed</button>
+  <button id="btn-dispose-ribbon">Dispose ribbon embed</button>
+  <p class="status" id="audio-status">audio: muted — no AudioContext exists until you opt in (trusted click required)</p>
+  <p class="status" id="shared-status">shared clock: ready</p>
+</div>
+<div class="notes">
+  <p><b>One pattern, one clock, many views:</b> both embeds read the same round2 timed-pattern fixture
+  (<code>timeline-fixture.js</code>, reused read-only) through their own scene functions — the motif fan
+  and the timeline ribbon differ only in view, never in time data. The <b>finite shared clock</b> fans the
+  exact-rational frame out to both embeds; disposing one embed leaves the other fully alive (independent
+  listeners, subscription, resize handling). Each embed is a <code>role="group"</code> with labelled
+  transport buttons, an <code>aria-live="polite"</code> status line, keyboard control and
+  <code>prefers-reduced-motion</code> support (manual stepping, no autoplay).</p>
+  <p><b>Audio is opt-in and bounded:</b> no AudioContext exists before the trusted click; the engine is
+  created exactly once per enabled cycle, notes are capped per tick and per session, and clock
+  cancellation stops all sound. <span class="badge mockup">AUDIO TIMING IS DOGFOOD</span> — per-tick
+  scheduling is deliberately approximate; the exact scheduling intent is the shared-clock trace in
+  <code>round3/evidence/shared-clock-trace.json</code>.</p>
+  <p><b>URL params:</b> <code>#autoplay</code>, <code>#freeze=&lt;seconds&gt;</code>.</p>
+</div>
+<script type="module">
+  import '../../../round2/prototypes/lib/timed.js';
+  import '../../../round2/fixtures/timeline-fixture.js';
+  import { createSharedClock } from '../lib/shared-clock.js';
+  import { createEmbed } from '../lib/embed.js';
+  import { createAudioGate } from '../lib/audio-gate.js';
+  import { motifScene, ribbonScene } from '../lib/scenes.js';
+
+  const R = globalThis.SimonTimed;
+  const FIXTURE = globalThis.SIMON_R2_FIXTURE;
+  const $ = (id) => document.getElementById(id);
+  const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const frozen = hash.has('freeze') ? Number(hash.get('freeze')) : null;
+
+  const patRes = R.makePattern(FIXTURE.segments);
+  const pattern = patRes.pattern;
+
+  // ONE finite shared clock for every view and the audio scheduler
+  const clockRes = createSharedClock({ total: FIXTURE.expected.total, fps: FIXTURE.fps });
+  const clock = clockRes.clock;
+
+  const embedMotif = createEmbed({
+    id: 'motif',
+    container: $('panel-motif'),
+    doc: document,
+    clock,
+    sceneAt: (t) => motifScene(pattern, FIXTURE.seed, t),
+    hostTime: () => performance.now(),
+    label: 'Motif view',
+    description: 'Round 2 motif scene — pattern data only; view has no transform API.',
+    matchMedia: window.matchMedia.bind(window),
+  });
+  const embedRibbon = createEmbed({
+    id: 'ribbon',
+    container: $('panel-ribbon'),
+    doc: document,
+    clock,
+    sceneAt: (t) => ribbonScene(pattern, t),
+    hostTime: () => performance.now(),
+    label: 'Timeline ribbon view',
+    description: 'The same exact onsets as a timeline ribbon, with the shared playhead.',
+    matchMedia: window.matchMedia.bind(window),
+  });
+  embedMotif.embed.mount();
+  embedRibbon.embed.mount();
+
+  // ---- audio: opt-in gate over a demo-grade Web Audio engine ----
+  let audioEngineFactoryCalls = 0;
+  const gate = createAudioGate({
+    maxNotes: 128,
+    maxNotesPerTick: 8,
+    createEngine() {
+      audioEngineFactoryCalls += 1;
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      return {
+        scheduleNote({ hz, gain }) {
+          const t = ctx.currentTime + 0.06; // per-tick approximate (labelled dogfood)
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.value = hz;
+          g.gain.value = Math.min(gain || 0.15, 0.4);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.16);
+        },
+        stopAll() { ctx.suspend(); setTimeout(() => ctx.resume(), 60); },
+        dispose() { ctx.close(); },
+      };
+    },
+  });
+
+  let lastT = 0;
+  gate.attachClock(clock, (frame) => {
+    const notes = [];
+    for (let i = 0; i < pattern.segments.length; i++) {
+      const onset = R.ratToNumber(pattern.onsets[i]);
+      const tNum = R.ratToNumber(frame.t);
+      if (onset > lastT && onset <= tNum) {
+        notes.push({ hz: 110 + pattern.segments[i].value.length * 6, gain: 0.15 });
+      }
+    }
+    lastT = R.ratToNumber(frame.t);
+    return notes;
+  });
+  clock.attach({
+    id: 'shared-status',
+    onFrame(f) {
+      $('shared-status').textContent = 'shared clock: ' + clock.state() + ' · frame ' + (f.frameIndex + 1) + '/' + clock.frameCount + ' · t = ' + R.ratToString(f.t);
+    },
+    onState(s) {
+      $('shared-status').textContent = 'shared clock: ' + s;
+      if (s === 'ready') lastT = 0;
+    },
+  });
+
+  $('btn-audio').addEventListener('click', (ev) => {
+    const res = gate.enable(ev); // real trusted click only
+    $('btn-audio').setAttribute('aria-pressed', res.ok ? 'true' : 'false');
+    $('audio-status').textContent = res.ok
+      ? 'audio: enabled (engine factory calls: ' + audioEngineFactoryCalls + ') — per-tick approximate timing, exact intent is in the clock trace'
+      : 'audio: refused — ' + res.error.code;
+  });
+  $('btn-mute').addEventListener('click', () => {
+    gate.disable();
+    $('btn-audio').setAttribute('aria-pressed', 'false');
+    $('audio-status').textContent = 'audio: muted — engine disposed (factory calls: ' + audioEngineFactoryCalls + ')';
+  });
+  $('btn-dispose-motif').addEventListener('click', () => {
+    embedMotif.embed.dispose();
+    $('audio-status').textContent = $('audio-status').textContent + ' · motif embed disposed (ribbon unaffected)';
+  });
+  $('btn-dispose-ribbon').addEventListener('click', () => {
+    embedRibbon.embed.dispose();
+    $('audio-status').textContent = $('audio-status').textContent + ' · ribbon embed disposed (motif unaffected)';
+  });
+
+  if (frozen === null) {
+    (function loop() {
+      if (clock.state() === 'running') clock.tick(performance.now());
+      requestAnimationFrame(loop);
+    })();
+  }
+  if (frozen !== null) {
+    clock.seek(Math.min(Math.round(frozen * clock.fps), clock.frameCount - 1));
+  } else if (hash.has('autoplay')) {
+    clock.play(performance.now());
+  }
+</script>
+</body>
+</html>
