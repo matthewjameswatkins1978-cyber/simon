@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SIMON-GRAPHICS-001 · Experiment 03 — Wallpaper symmetry</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 24px; background: #fafaf7; color: #222; }
+  h1 { font-size: 18px; } h1 small { color: #777; font-weight: normal; }
+  .row { display: flex; gap: 24px; flex-wrap: wrap; }
+  .panel { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; }
+  button { font: inherit; padding: 4px 12px; margin-right: 6px; border-radius: 6px; border: 1px solid #bbb; background: #fff; cursor: pointer; }
+  button.on { background: #2c5f8a; color: #fff; border-color: #2c5f8a; }
+  label { display: inline-block; margin-right: 16px; }
+  pre { background: #f4f4ef; border-radius: 6px; padding: 10px; font-size: 11px; max-height: 300px; overflow: auto; max-width: 32em; }
+  svg { background: #fff; border: 1px solid #eee; border-radius: 6px; }
+  .note { color: #555; max-width: 56em; }
+</style>
+</head>
+<body>
+<h1>Experiment 03 — Wallpaper symmetry <small>· SIMON-GRAPHICS-001 · mechanism: finite isometry groups as 2×3 matrix lists</small></h1>
+<p class="note">The 17 wallpaper groups are the complete theorem of planar repetition. A group is just a
+<b>list of 2×3 matrices plus a lattice basis</b>; a motif is stamped through every isometry and lattice copy.
+Union of a group orbit is invariant under the group — symmetry is <em>guaranteed by construction</em>, not tuned.
+Same matrices are the affine transforms of Experiment 01: one mechanism, two disciplines (art and geometry).</p>
+<div class="row">
+  <div class="panel">
+    <div id="groups">
+      <button data-g="p1">p1</button><button data-g="p2">p2</button><button data-g="pm">pm</button>
+      <button data-g="p4m">p4m</button><button data-g="p6m">p6m</button>
+      <label>motif seed <input type="range" id="seed" min="0" max="99" value="3"></label>
+    </div>
+    <svg id="view" width="560" height="480" viewBox="-2.6 -2.25 5.2 4.5"></svg>
+    <div id="stats"></div>
+  </div>
+  <div class="panel">
+    <div><b>Machine-oriented view</b> — group operations as records (truncated):</div>
+    <pre id="ops"></pre>
+    <div class="note"><b>Shared with Mathematics:</b> group axioms, orbit, fundamental domain.
+    <b>Shared with Music:</b> canons and rhythmic tiling are the same idea in the time dimension
+    (translation orbits of a motif).</div>
+  </div>
+</div>
+<script src="../lib/geom.js"></script>
+<script>
+(function () {
+  'use strict';
+  const G = globalThis.SimonGeom;
+  const $ = (id) => document.getElementById(id);
+  const S3 = Math.sqrt(3) / 2;
+
+  function rot(deg) { return G.rotate(deg * Math.PI / 180); }
+  const REFLECT_X = { a: 1, b: 0, c: 0, d: -1, e: 0, f: 0 };
+  function withRotations(base, n, step) {
+    const ops = [];
+    for (let k = 0; k < n; k++) ops.push(G.mul(rot(k * step), base));
+    return ops;
+  }
+
+  const GROUPS = {
+    p1:  { lattice: [[1, 0], [0, 1]], ops: [G.ident()] },
+    p2:  { lattice: [[1, 0], [0, 1]], ops: withRotations(G.ident(), 2, 180) },
+    pm:  { lattice: [[1, 0], [0, 1]], ops: [G.ident(), REFLECT_X] },
+    p4m: { lattice: [[1, 0], [0, 1]],
+           ops: withRotations(G.ident(), 4, 90).concat(withRotations(REFLECT_X, 4, 90)) },
+    p6m: { lattice: [[1, 0], [0.5, S3]],
+           ops: withRotations(G.ident(), 6, 60).concat(withRotations(REFLECT_X, 6, 60)) },
+  };
+
+  /* Motif: two cubic Beziers in cell coordinates, shape varies with seed. */
+  function motif(seed) {
+    const j = (n) => (G.hash2(seed, n, 23) - 0.5) * 0.22;
+    return [
+      [{ x: 0.12 + j(1), y: 0.18 + j(2) }, { x: 0.42, y: 0.02 + j(3) },
+       { x: 0.74 + j(4), y: 0.34 }, { x: 0.9, y: 0.16 + j(5) }],
+      [{ x: 0.2 + j(6), y: 0.82 + j(7) }, { x: 0.38, y: 0.6 + j(8) },
+       { x: 0.62 + j(9), y: 0.95 }, { x: 0.84, y: 0.7 + j(10) }],
+    ];
+  }
+
+  let current = 'p4m';
+
+  function render() {
+    const g = GROUPS[current];
+    const seed = +$('seed').value;
+    const strokes = motif(seed);
+    const R = 4; // lattice radius
+    let paths = '', count = 0;
+    for (let i = -R; i <= R; i++) {
+      for (let j = -R; j <= R; j++) {
+        const tx = i * g.lattice[0][0] + j * g.lattice[1][0];
+        const ty = i * g.lattice[0][1] + j * g.lattice[1][1];
+        for (let oi = 0; oi < g.ops.length; oi++) {
+          const m = G.mul(G.translate(tx, ty), g.ops[oi]);
+          const t = 'matrix(' + [m.a, m.b, m.c, m.d, m.e, m.f].map(v => v.toFixed(4)).join(' ') + ')';
+          const col = G.mixOklch('#2c5f8a', '#c2543a', ((i + j + oi) % 7) / 6);
+          for (const s of strokes) {
+            const d = 'M' + s[0].x.toFixed(3) + ' ' + s[0].y.toFixed(3) +
+              'C' + s[1].x.toFixed(3) + ' ' + s[1].y.toFixed(3) + ' ' +
+              s[2].x.toFixed(3) + ' ' + s[2].y.toFixed(3) + ' ' +
+              s[3].x.toFixed(3) + ' ' + s[3].y.toFixed(3);
+            paths += '<path d="' + d + '" transform="' + t + '" fill="none" stroke="' + col +
+              '" stroke-width="0.045" stroke-linecap="round" opacity="0.85"/>';
+            count++;
+          }
+        }
+      }
+    }
+    $('view').innerHTML = paths;
+    $('stats').textContent = current + ': ' + g.ops.length + ' isometries × ' +
+      (2 * R + 1) * (2 * R + 1) + ' lattice copies = ' + count + ' stamped strokes';
+    const shown = g.ops.slice(0, 4).map((m, idx) =>
+      'op[' + idx + '] = { a: ' + m.a.toFixed(3) + ', b: ' + m.b.toFixed(3) + ', c: ' + m.c.toFixed(3) +
+      ', d: ' + m.d.toFixed(3) + ', e: ' + m.e.toFixed(3) + ', f: ' + m.f.toFixed(3) + ' }').join('\n');
+    $('ops').textContent =
+      'group = "' + current + '"  (wallpaper group, ' + g.ops.length + ' ops)\n' +
+      'lattice = [ b1: { x: ' + g.lattice[0][0] + ', y: ' + g.lattice[0][1] +
+      ' }, b2: { x: ' + g.lattice[1][0] + ', y: ' + g.lattice[1][1] + ' } ]\n\n' +
+      shown + (g.ops.length > 4 ? '\n… ' + (g.ops.length - 4) + ' more' : '') +
+      '\n\nstamps = concat(map(range(-' + R + ', ' + R + '), fn i =>\n' +
+      '  map(range(-' + R + ', ' + R + '), fn j =>\n' +
+      '    map(ops, fn m => motif ++ [ translate(i*b1 + j*b2) ] ++ [ m ]))))';
+  }
+
+  for (const b of document.querySelectorAll('#groups button')) {
+    b.addEventListener('click', () => {
+      current = b.dataset.g;
+      for (const x of document.querySelectorAll('#groups button')) x.classList.toggle('on', x === b);
+      render();
+    });
+  }
+  $('seed').addEventListener('input', render);
+  document.querySelector('#groups button[data-g="p4m"]').classList.add('on');
+  render();
+})();
+</script>
+</body>
+</html>

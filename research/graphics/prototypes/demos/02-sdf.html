@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SIMON-GRAPHICS-001 · Experiment 02 — SDF composition</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 24px; background: #fafaf7; color: #222; }
+  h1 { font-size: 18px; } h1 small { color: #777; font-weight: normal; }
+  .row { display: flex; gap: 24px; flex-wrap: wrap; }
+  .panel { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; }
+  label { display: inline-block; margin-right: 16px; }
+  pre { background: #f4f4ef; border-radius: 6px; padding: 10px; font-size: 11px; overflow: auto; }
+  canvas { border: 1px solid #eee; border-radius: 6px; }
+  .note { color: #555; max-width: 56em; }
+</style>
+</head>
+<body>
+<h1>Experiment 02 — SDF composition <small>· SIMON-GRAPHICS-001 · mechanism: signed distance fields + smooth CSG + domain repetition</small></h1>
+<p class="note">A shape is a <b>pure function point → distance</b>. Union is <code>min</code>, intersection is
+<code>max</code>, blending is <code>smin</code>, repetition is arithmetic on the sample point. Entire scene below is
+~20 lines of mechanism composed from 3 primitives — expressive power far beyond the implementation cost, and every
+operation is deterministic and bounded (one evaluation per pixel).</p>
+<div class="row">
+  <div class="panel">
+    <div>
+      <label>blend k <input type="range" id="k" min="0" max="120" value="45"></label>
+      <label>repeat spacing <input type="range" id="spacing" min="150" max="500" value="300"></label>
+      <label>contour bands <input type="range" id="bands" min="2" max="30" value="10"></label>
+    </div>
+    <canvas id="view" width="560" height="420"></canvas>
+    <div id="stats"></div>
+  </div>
+  <div class="panel">
+    <div><b>Scene function</b> (the whole generative recipe):</div>
+    <pre id="source"></pre>
+    <div class="note"><b>Why it matters for Simon:</b> SDFs are scalar functions of <code>{x, y}</code> —
+    exactly Simon's pure <code>fn</code> model. No scene graph, no retained state; distance values can also drive
+    colour ramps, contours, flow fields and 3D later (raymarching) without a new representation.</div>
+  </div>
+</div>
+<script src="../lib/geom.js"></script>
+<script>
+(function () {
+  'use strict';
+  const G = globalThis.SimonGeom;
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('view'), ctx = canvas.getContext('2d');
+
+  function render() {
+    const k = +$('k').value / 100, spacing = +$('spacing').value / 100, bands = +$('bands').value;
+    const W = canvas.width, H = canvas.height;
+    const img = ctx.createImageData(W, H);
+    const px = img.data;
+    const t0 = performance.now();
+    for (let yi = 0; yi < H; yi++) {
+      for (let xi = 0; xi < W; xi++) {
+        const x = (xi - W / 2) / 100, y = (yi - H / 2) / 100;
+        const p = { x: G.repeat1(x, spacing), y: y };
+        // three primitives: circle, box, capsule
+        const d1 = G.sdCircle(G.sub(p, { x: -0.6, y: -0.2 }), 1.05);
+        const d2 = G.sdBox(G.sub(p, { x: 0.7, y: 0.25 }), { x: 0.85, y: 0.62 });
+        const d3 = G.sdSegment(p, { x: -1.2, y: 1.1 }, { x: 1.3, y: -1.0 });
+        const d = G.smin(G.smin(d1, d2, k), d3, k);
+        // colour: smooth interior + contour bands + outline near d=0
+        const inside = d < 0;
+        const band = 0.5 + 0.5 * Math.cos(d * bands * Math.PI);
+        const outline = Math.exp(-Math.abs(d) * 34);
+        const base = inside ? [38, 62, 96] : [245, 243, 236];
+        const ink = [214, 92, 62];
+        const t = inside ? 0.35 + 0.35 * band : 0.12 * band;
+        const o = (yi * W + xi) * 4;
+        px[o] = base[0] + (ink[0] - base[0]) * t + (ink[0] - base[0]) * outline * 0.9;
+        px[o + 1] = base[1] + (ink[1] - base[1]) * t + (ink[1] - base[1]) * outline * 0.9;
+        px[o + 2] = base[2] + (ink[2] - base[2]) * t + (ink[2] - base[2]) * outline * 0.9;
+        px[o + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    $('stats').textContent = 'evaluated ' + (W * H).toLocaleString() + ' points in ' +
+      Math.round(performance.now() - t0) + ' ms (JS single thread)';
+    $('source').textContent =
+      'fn scene(p: point) -> num {\n' +
+      '  let q = { x: repeat(p.x, ' + spacing.toFixed(2) + '), y: p.y }\n' +
+      '  let d1 = sd_circle(shift(q, -0.6, -0.2), 1.05)\n' +
+      '  let d2 = sd_box(shift(q, 0.7, 0.25), { x: 0.85, y: 0.62 })\n' +
+      '  let d3 = sd_segment(q, { x: -1.2, y: 1.1 }, { x: 1.3, y: -1.0 })\n' +
+      '  smin(smin(d1, d2, ' + k.toFixed(2) + '), d3, ' + k.toFixed(2) + ')\n' +
+      '}\n' +
+      'action = draw.field(scene, palette: field_palette, bands: ' + bands + ')';
+  }
+  for (const id of ['k', 'spacing', 'bands']) $(id).addEventListener('input', render);
+  render();
+})();
+</script>
+</body>
+</html>

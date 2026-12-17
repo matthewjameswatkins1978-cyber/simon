@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SIMON-GRAPHICS-001 · Experiment 04 — Colour mathematics</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 24px; background: #fafaf7; color: #222; }
+  h1 { font-size: 18px; } h1 small { color: #777; font-weight: normal; }
+  .panel { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
+  .ramp { display: flex; height: 34px; border-radius: 6px; overflow: hidden; margin: 4px 0 10px; }
+  .ramp div { flex: 1; }
+  .row-label { font-size: 12px; color: #555; }
+  b.metric { color: #2c5f8a; }
+  .note { color: #555; max-width: 60em; }
+</style>
+</head>
+<body>
+<h1>Experiment 04 — Colour mathematics <small>· SIMON-GRAPHICS-001 · mechanism: OKLab/OKLCH perceptual colour as plain numbers</small></h1>
+<p class="note">Colour is 3 numbers — but <em>which</em> 3 numbers matters. Interpolating in sRGB gives muddy,
+brightness-skewed gradients. Interpolating in OKLCH (Ottosson 2020: a perceptually uniform Lab space built from
+two cube roots and a 3×3 matrix) keeps lightness even and hue honest. All conversions are tiny, pure, bounded
+arithmetic — exactly Simon's numeric model.</p>
+<div id="pairs"></div>
+<div class="panel note"><b>Evidence:</b> metric shown per ramp is the midpoint lightness error
+<code>L(mid) − mean(L(ends))</code> measured in OKLab. Zero means the gradient holds its lightness. The naive
+sRGB row routinely dips (dark muddy middle); linear-light fixes brightness but skews hue/chroma; OKLCH holds both. OKLCH's residual error is sRGB gamut clamping plus 8-bit quantisation, not interpolation error.
+<b>Shared with Music:</b> a palette is to colour what a scale is to pitch — a bounded set of well-spaced values.</div>
+<script src="../lib/geom.js"></script>
+<script>
+(function () {
+  'use strict';
+  const G = globalThis.SimonGeom;
+  const $ = (id) => document.getElementById(id);
+
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const mixSrgb = (h1, h2, t) => {
+    const A = G.hexToSrgb(h1), B = G.hexToSrgb(h2);
+    return G.srgbToHex({ r: lerp(A.r, B.r, t), g: lerp(A.g, B.g, t), b: lerp(A.b, B.b, t) });
+  };
+  const mixLinear = (h1, h2, t) => {
+    const A = G.hexToSrgb(h1), B = G.hexToSrgb(h2);
+    return G.srgbToHex({
+      r: G.linearToSrgb(lerp(G.srgbToLinear(A.r), G.srgbToLinear(B.r), t)),
+      g: G.linearToSrgb(lerp(G.srgbToLinear(A.g), G.srgbToLinear(B.g), t)),
+      b: G.linearToSrgb(lerp(G.srgbToLinear(A.b), G.srgbToLinear(B.b), t)),
+    });
+  };
+  const L = (hex) => G.oklabToOklch(G.srgbToOklab(G.hexToSrgb(hex))).L;
+
+  const N = 24;
+  function ramp(mixer, h1, h2) {
+    let html = '<div class="ramp">';
+    for (let i = 0; i < N; i++) html += '<div style="background:' + mixer(h1, h2, i / (N - 1)) + '"></div>';
+    return html + '</div>';
+  }
+  function err(mixer, h1, h2) {
+    return L(mixer(h1, h2, 0.5)) - (L(h1) + L(h2)) / 2;
+  }
+
+  const PAIRS = [
+    ['#ff0000', '#0000ff'],
+    ['#ffd400', '#0044cc'],
+    ['#e84393', '#00b894'],
+  ];
+  let html = '';
+  for (const [h1, h2] of PAIRS) {
+    html += '<div class="panel"><div><b>' + h1 + ' → ' + h2 + '</b></div>';
+    html += '<div class="row-label">naive sRGB lerp — midpoint lightness error <b class="metric">' +
+      err(mixSrgb, h1, h2).toFixed(3) + '</b></div>' + ramp(mixSrgb, h1, h2);
+    html += '<div class="row-label">linear-light lerp — midpoint lightness error <b class="metric">' +
+      err(mixLinear, h1, h2).toFixed(3) + '</b></div>' + ramp(mixLinear, h1, h2);
+    html += '<div class="row-label">OKLCH lerp (shortest hue arc) — midpoint lightness error <b class="metric">' +
+      err(G.mixOklch, h1, h2).toFixed(3) + '</b></div>' + ramp(G.mixOklch, h1, h2);
+    html += '</div>';
+  }
+  $('pairs').innerHTML = html;
+})();
+</script>
+</body>
+</html>
