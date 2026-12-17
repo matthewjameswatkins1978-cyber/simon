@@ -1,0 +1,479 @@
+/**
+ * Candidate D: Machine-oriented structured JSON Intermediate Representation (Simon IR).
+ * Isolated in src/experiments/. Lowers to the shared Simon Program AST and checks via checkAst().
+ */
+
+import { checkAst } from "../core/checker.js";
+import { DataBoundaryError, isPlainObject, readOwnDataProperty, utf8ByteLength } from "../core/data.js";
+import { format } from "../core/format.js";
+import { sha256Hex } from "../core/hash.js";
+import {
+  BinaryOp,
+  BlockExpr,
+  CheckedProgram,
+  Context,
+  DEFAULT_LIMITS,
+  Diagnostic,
+  Expr,
+  FnDecl,
+  FORBIDDEN_KEYS,
+  HandlerDecl,
+  LetStmt,
+  Limits,
+  Param,
+  Program,
+  Span,
+  TypeAliasDecl,
+  TypeExpr,
+} from "../core/types.js";
+
+export type IrType = string | ["list", IrType] | Readonly<Record<string, unknown>>;
+export type IrExpr =
+  | number
+  | boolean
+  | string
+  | null
+  | readonly unknown[];
+
+export interface SimonIR {
+  readonly v: 1;
+  readonly types?: Readonly<Record<string, IrType>>;
+  readonly fns?: readonly {
+    readonly name: string;
+    readonly params: readonly (readonly [string, IrType])[];
+    readonly ret: IrType;
+    readonly body: readonly IrExpr[];
+  }[];
+  readonly ons?: readonly {
+    readonly event: string;
+    readonly params: readonly (readonly [string, IrType])[];
+    readonly ret: IrType;
+    readonly body: readonly IrExpr[];
+  }[];
+}
+
+const ZERO_SPAN: Span = { start: 0, end: 0, line: 1, col: 1 };
+const BIN_OPS = new Set<string>(["+", "-", "*", "/", "%", "++", "==", "!=", "<", "<=", ">", ">=", "&&", "||"]);
+
+function typeToIr(t: TypeExpr): IrType {
+  if (t.kind === "NamedType") return t.name;
+  if (t.kind === "ListType") return ["list", typeToIr(t.item)];
+  const rec: Record<string, IrType> = {};
+  for (const f of t.fields) rec[f.name] = typeToIr(f.typeExpr);
+  return rec;
+}
+
+function exprToIr(e: Expr): IrExpr {
+  switch (e.kind) {
+    case "NumLit": return e.value;
+    case "BoolLit": return e.value;
+    case "TextLit": return ["txt", e.value];
+    case "UnitLit": return null;
+    case "Ident": return e.name;
+    case "HoleExpr": return ["hole", e.name];
+    case "ListLit": return ["list", ...e.items.map(exprToIr)];
+    case "RecordLit": {
+      const obj: Record<string, IrExpr> = {};
+      for (const f of e.fields) obj[f.name] = exprToIr(f.value);
+      return ["rec", obj];
+    }
+    case "FieldAccess": return ["get", exprToIr(e.target), e.field];
+    case "UnaryExpr": return [e.op, exprToIr(e.operand)];
+    case "BinaryExpr": return [e.op, exprToIr(e.left), exprToIr(e.right)];
+    case "IfExpr": return ["if", exprToIr(e.cond), blockToIr(e.thenBranch), blockToIr(e.elseBranch)];
+    case "CallExpr": return ["call", e.callee, ...e.args.map(exprToIr)];
+    case "CapCallExpr": return ["cap", e.capability, ...e.args.map(exprToIr)];
+  }
+}
+
+function blockToIr(b: BlockExpr): readonly IrExpr[] {
+  const out: IrExpr[] = b.lets.map((l) => ["let", l.name, exprToIr(l.value)]);
+  out.push(exprToIr(b.result));
+  return out;
+}
+
+export function astToIr(program: Program): SimonIR {
+  const types: Record<string, IrType> = {};
+  for (const ta of program.typeAliases) types[ta.name] = typeToIr(ta.typeExpr);
+  const fns = program.functions.map((fn) => ({
+    name: fn.name,
+    params: fn.params.map((p) => [p.name, typeToIr(p.typeExpr)] as const),
+    ret: typeToIr(fn.returnType),
+    body: blockToIr(fn.body),
+  }));
+  const ons = program.handlers.map((h) => ({
+    event: h.event,
+    params: h.params.map((p) => [p.name, typeToIr(p.typeExpr)] as const),
+    ret: typeToIr(h.returnType),
+    body: blockToIr(h.body),
+  }));
+  return {
+    v: 1,
+    ...(Object.keys(types).length > 0 ? { types } : {}),
+    ...(fns.length > 0 ? { fns } : {}),
+    ...(ons.length > 0 ? { ons } : {}),
+  };
+}
+
+class IrAbort extends Error {}
+
+export function irToAst(
+  ir: unknown,
+  limits: Limits = DEFAULT_LIMITS
+): { ast: Program | null; diagnostics: Diagnostic[] } {
+  const diagnostics: Diagnostic[] = [];
+  const seen = new Set<object>();
+  let nextId = 1;
+
+  function fail(code: string, message: string): never {
+    if (diagnostics.length < limits.maxDiagnostics) {
+      diagnostics.push({ code, severity: "error", message, span: ZERO_SPAN });
+    }
+    throw new IrAbort();
+  }
+
+  function alloc(): number {
+    if (nextId > limits.maxAstNodes) {
+      fail("AST_TOO_LARGE", `IR AST node count exceeds maxAstNodes (${limits.maxAstNodes})`);
+    }
+    return nextId++;
+  }
+
+  function checkDepth(depth: number): void {
+    if (depth > limits.maxNesting) fail("NESTING_TOO_DEEP", `IR nesting exceeds maxNesting (${limits.maxNesting})`);
+  }
+
+  function enterObj(obj: object): void {
+    if (seen.has(obj)) fail("CYCLIC_INPUT", "Cyclic IR structure forbidden");
+    seen.add(obj);
+  }
+
+  function readProp(obj: object, key: string, label: string): unknown {
+    try {
+      return readOwnDataProperty(obj, key, label);
+    } catch (e) {
+      return fail(e instanceof DataBoundaryError ? e.code : "INVALID_INPUT", e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  const lowerType = (raw: unknown, depth: number): TypeExpr => {
+    checkDepth(depth);
+    if (typeof raw === "string") {
+      return { id: alloc(), kind: "NamedType", name: raw, span: ZERO_SPAN };
+    }
+    if (Array.isArray(raw)) {
+      if (raw.length === 2 && readProp(raw, "0", "type") === "list") {
+        return { id: alloc(), kind: "ListType", item: lowerType(readProp(raw, "1", "type"), depth + 1), span: ZERO_SPAN };
+      }
+      fail("UNKNOWN_TYPE", "Invalid IR list type");
+    }
+    if (isPlainObject(raw)) {
+      enterObj(raw);
+      try {
+        const keys = Object.keys(raw);
+        if (keys.length > limits.maxRecordFields) fail("RECORD_TOO_LARGE", "Record type exceeds maxRecordFields");
+        const fields = keys.map((k) => {
+          if (FORBIDDEN_KEYS.has(k)) fail("FORBIDDEN_KEY", `Reserved field name '${k}'`);
+          return { name: k, typeExpr: lowerType(readProp(raw, k, "recordType"), depth + 1), span: ZERO_SPAN };
+        });
+        return { id: alloc(), kind: "RecordType", fields, span: ZERO_SPAN };
+      } finally {
+        seen.delete(raw);
+      }
+    }
+    return fail("UNKNOWN_TYPE", "Invalid IR type expression");
+  };
+
+  const lowerParams = (raw: unknown, depth: number): Param[] => {
+    if (!Array.isArray(raw)) fail("EXPECTED_PARAMS", "Expected IR params array");
+    const arr = raw as unknown[];
+    enterObj(arr);
+    try {
+      return arr.map((_, idx) => {
+        const item = readProp(arr, String(idx), "params");
+        if (!Array.isArray(item) || item.length !== 2) fail("EXPECTED_PARAM", "Expected [name, type] tuple");
+        const name = readProp(item, "0", "param");
+        const t = readProp(item, "1", "param");
+        if (typeof name !== "string") fail("INVALID_PARAM", "Param name must be string");
+        return { id: alloc(), name, typeExpr: lowerType(t, depth + 1), span: ZERO_SPAN };
+      });
+    } finally {
+      seen.delete(arr);
+    }
+  };
+
+  const lowerBlock = (raw: unknown, depth: number): BlockExpr => {
+    checkDepth(depth);
+    if (!Array.isArray(raw) || raw.length === 0) fail("EMPTY_BLOCK", "IR block must be non-empty array");
+    const arr = raw as unknown[];
+    enterObj(arr);
+    try {
+      const lets: LetStmt[] = [];
+      for (let i = 0; i < arr.length - 1; i++) {
+        const stmt = readProp(arr, String(i), "block");
+        if (!Array.isArray(stmt) || stmt.length !== 3 || readProp(stmt, "0", "let") !== "let") {
+          fail("EXPECTED_LET", "Block statements before result must be ['let', name, expr]");
+        }
+        const name = readProp(stmt, "1", "let");
+        if (typeof name !== "string") fail("INVALID_LET", "Let variable name must be string");
+        lets.push({ id: alloc(), name, value: lowerExpr(readProp(stmt, "2", "let"), depth + 1), span: ZERO_SPAN });
+      }
+      const result = lowerExpr(readProp(arr, String(arr.length - 1), "block"), depth + 1);
+      return { id: alloc(), lets, result, span: ZERO_SPAN };
+    } finally {
+      seen.delete(arr);
+    }
+  };
+
+  const lowerExpr = (raw: unknown, depth: number): Expr => {
+    checkDepth(depth);
+    if (typeof raw === "number") {
+      if (!Number.isFinite(raw)) fail("NON_FINITE_NUMBER", "Non-finite number in IR");
+      return { id: alloc(), kind: "NumLit", value: raw === 0 ? 0 : raw, span: ZERO_SPAN };
+    }
+    if (typeof raw === "boolean") {
+      return { id: alloc(), kind: "BoolLit", value: raw, span: ZERO_SPAN };
+    }
+    if (raw === null) {
+      return { id: alloc(), kind: "UnitLit", span: ZERO_SPAN };
+    }
+    if (typeof raw === "string") {
+      if (raw.includes(".")) {
+        const parts = raw.split(".");
+        let acc: Expr = { id: alloc(), kind: "Ident", name: parts[0]!, span: ZERO_SPAN };
+        for (let i = 1; i < parts.length; i++) {
+          acc = { id: alloc(), kind: "FieldAccess", target: acc, field: parts[i]!, span: ZERO_SPAN };
+        }
+        return acc;
+      }
+      return { id: alloc(), kind: "Ident", name: raw, span: ZERO_SPAN };
+    }
+    if (!Array.isArray(raw) || raw.length === 0) fail("EXPECTED_EXPR", "Invalid IR expression");
+    const arr = raw as unknown[];
+    enterObj(arr);
+    try {
+      const op = readProp(arr, "0", "expr");
+      if (typeof op !== "string") fail("EXPECTED_EXPR", "IR expression tuple must start with string opcode");
+
+      if (op === "txt" && arr.length === 2) {
+        const s = readProp(arr, "1", "txt");
+        if (typeof s !== "string") fail("INVALID_TEXT", "['txt', s] expects string");
+        if (s.length > limits.maxStringLength) fail("STRING_TOO_LONG", "Text literal exceeds maxStringLength");
+        return { id: alloc(), kind: "TextLit", value: s, span: ZERO_SPAN };
+      }
+      if (op === "hole" && arr.length === 2) {
+        const h = readProp(arr, "1", "hole");
+        if (typeof h !== "string") fail("INVALID_HOLE", "['hole', name] expects string");
+        return { id: alloc(), kind: "HoleExpr", name: h, span: ZERO_SPAN };
+      }
+      if (op === "list") {
+        if (arr.length - 1 > limits.maxListLength) fail("LIST_TOO_LONG", "List literal exceeds maxListLength");
+        const items: Expr[] = [];
+        for (let i = 1; i < arr.length; i++) items.push(lowerExpr(readProp(arr, String(i), "list"), depth + 1));
+        return { id: alloc(), kind: "ListLit", items, span: ZERO_SPAN };
+      }
+      if (op === "rec" && arr.length === 2) {
+        const obj = readProp(arr, "1", "rec");
+        if (!isPlainObject(obj)) fail("INVALID_RECORD", "['rec', obj] expects plain object");
+        enterObj(obj);
+        try {
+          const keys = Object.keys(obj);
+          if (keys.length > limits.maxRecordFields) fail("RECORD_TOO_LARGE", "Record literal exceeds maxRecordFields");
+          const fields = keys.map((k) => {
+            if (FORBIDDEN_KEYS.has(k)) fail("FORBIDDEN_KEY", `Reserved key '${k}'`);
+            return { name: k, value: lowerExpr(readProp(obj, k, "rec"), depth + 1), span: ZERO_SPAN };
+          });
+          return { id: alloc(), kind: "RecordLit", fields, span: ZERO_SPAN };
+        } finally {
+          seen.delete(obj);
+        }
+      }
+      if (op === "get" && arr.length === 3) {
+        const f = readProp(arr, "2", "get");
+        if (typeof f !== "string") fail("INVALID_FIELD", "Field name must be string");
+        return { id: alloc(), kind: "FieldAccess", target: lowerExpr(readProp(arr, "1", "get"), depth + 1), field: f, span: ZERO_SPAN };
+      }
+      if ((op === "-" || op === "!") && arr.length === 2) {
+        return { id: alloc(), kind: "UnaryExpr", op, operand: lowerExpr(readProp(arr, "1", op), depth + 1), span: ZERO_SPAN };
+      }
+      if (BIN_OPS.has(op) && arr.length === 3) {
+        return {
+          id: alloc(),
+          kind: "BinaryExpr",
+          op: op as BinaryOp,
+          left: lowerExpr(readProp(arr, "1", op), depth + 1),
+          right: lowerExpr(readProp(arr, "2", op), depth + 1),
+          span: ZERO_SPAN,
+        };
+      }
+      if (op === "if" && arr.length === 4) {
+        const tb = readProp(arr, "2", "if");
+        const eb = readProp(arr, "3", "if");
+        return {
+          id: alloc(),
+          kind: "IfExpr",
+          cond: lowerExpr(readProp(arr, "1", "if"), depth + 1),
+          thenBranch: lowerBlock(tb, depth + 1),
+          elseBranch: lowerBlock(eb, depth + 1),
+          span: ZERO_SPAN,
+        };
+      }
+      if (op === "call" && arr.length >= 2) {
+        const callee = readProp(arr, "1", "call");
+        if (typeof callee !== "string") fail("INVALID_CALL", "Callee must be string");
+        const args: Expr[] = [];
+        for (let i = 2; i < arr.length; i++) args.push(lowerExpr(readProp(arr, String(i), "call"), depth + 1));
+        return { id: alloc(), kind: "CallExpr", callee, args, span: ZERO_SPAN };
+      }
+      if (op === "cap" && arr.length >= 2) {
+        const cap = readProp(arr, "1", "cap");
+        if (typeof cap !== "string") fail("INVALID_CAP", "Capability must be string");
+        const args: Expr[] = [];
+        for (let i = 2; i < arr.length; i++) args.push(lowerExpr(readProp(arr, String(i), "cap"), depth + 1));
+        return { id: alloc(), kind: "CapCallExpr", capability: cap, args, span: ZERO_SPAN };
+      }
+      return fail("EXPECTED_EXPR", `Unknown IR opcode '${op}'`);
+    } finally {
+      seen.delete(arr);
+    }
+  };
+
+  try {
+    if (!isPlainObject(ir)) fail("INVALID_IR", "IR root must be plain object");
+    enterObj(ir);
+    const v = readProp(ir, "v", "ir");
+    if (v !== 1) fail("UNSUPPORTED_IR_VERSION", `Unsupported IR version ${String(v)}`);
+
+    const typeAliases: TypeAliasDecl[] = [];
+    if (Object.prototype.hasOwnProperty.call(ir, "types")) {
+      const typesObj = readProp(ir, "types", "ir.types");
+      if (!isPlainObject(typesObj)) fail("INVALID_IR", "ir.types must be plain object");
+      enterObj(typesObj);
+      for (const name of Object.keys(typesObj)) {
+        if (FORBIDDEN_KEYS.has(name)) fail("FORBIDDEN_KEY", `Reserved type name '${name}'`);
+        typeAliases.push({ id: alloc(), name, typeExpr: lowerType(readProp(typesObj, name, "ir.types"), 1), span: ZERO_SPAN });
+      }
+      seen.delete(typesObj);
+    }
+
+    const functions: FnDecl[] = [];
+    if (Object.prototype.hasOwnProperty.call(ir, "fns")) {
+      const fnsArr = readProp(ir, "fns", "ir.fns");
+      if (!Array.isArray(fnsArr)) fail("INVALID_IR", "ir.fns must be array");
+      enterObj(fnsArr);
+      for (let i = 0; i < fnsArr.length; i++) {
+        const fnObj = readProp(fnsArr, String(i), "ir.fns");
+        if (!isPlainObject(fnObj)) fail("INVALID_IR", "Function entry must be plain object");
+        enterObj(fnObj);
+        const name = readProp(fnObj, "name", "fn");
+        if (typeof name !== "string") fail("INVALID_FN", "fn.name must be string");
+        functions.push({
+          id: alloc(),
+          name,
+          params: lowerParams(readProp(fnObj, "params", "fn"), 1),
+          returnType: lowerType(readProp(fnObj, "ret", "fn"), 1),
+          body: lowerBlock(readProp(fnObj, "body", "fn"), 1),
+          span: ZERO_SPAN,
+        });
+        seen.delete(fnObj);
+      }
+      seen.delete(fnsArr);
+    }
+
+    const handlers: HandlerDecl[] = [];
+    if (Object.prototype.hasOwnProperty.call(ir, "ons")) {
+      const onsArr = readProp(ir, "ons", "ir.ons");
+      if (!Array.isArray(onsArr)) fail("INVALID_IR", "ir.ons must be array");
+      enterObj(onsArr);
+      for (let i = 0; i < onsArr.length; i++) {
+        const onObj = readProp(onsArr, String(i), "ir.ons");
+        if (!isPlainObject(onObj)) fail("INVALID_IR", "Handler entry must be plain object");
+        enterObj(onObj);
+        const event = readProp(onObj, "event", "on");
+        if (typeof event !== "string") fail("INVALID_HANDLER", "on.event must be string");
+        handlers.push({
+          id: alloc(),
+          event,
+          params: lowerParams(readProp(onObj, "params", "on"), 1),
+          returnType: lowerType(readProp(onObj, "ret", "on"), 1),
+          body: lowerBlock(readProp(onObj, "body", "on"), 1),
+          span: ZERO_SPAN,
+        });
+        seen.delete(onObj);
+      }
+      seen.delete(onsArr);
+    }
+
+    return { ast: { typeAliases, functions, handlers, nodeCount: nextId - 1 }, diagnostics };
+  } catch (e) {
+    if (e instanceof IrAbort) return { ast: null, diagnostics };
+    throw e;
+  }
+}
+
+export function checkIr(ir: unknown, context: Context): CheckedProgram {
+  const limits = { ...DEFAULT_LIMITS, ...context.limits };
+  let serialized = "";
+  try {
+    serialized = JSON.stringify(ir) ?? "";
+  } catch {
+    return Object.freeze({
+      status: "invalid",
+      revision: "sha256:invalid",
+      source: "",
+      syntax: "compact",
+      ast: null,
+      diagnostics: Object.freeze([{ code: "INVALID_IR", severity: "error" as const, message: "IR is not JSON-serializable", span: ZERO_SPAN }]),
+      holes: Object.freeze([]),
+      functions: new Map(),
+      handlers: new Map(),
+      requiredCapabilities: Object.freeze([]),
+      nodeMap: new Map(),
+      manifest: context.manifest,
+      limits,
+    });
+  }
+  const revision = `sha256:${sha256Hex(serialized)}`;
+  if (utf8ByteLength(serialized) > limits.maxSourceBytes) {
+    return Object.freeze({
+      status: "invalid",
+      revision,
+      source: serialized.slice(0, 256),
+      syntax: "compact",
+      ast: null,
+      diagnostics: Object.freeze([{ code: "SOURCE_TOO_LARGE", severity: "error" as const, message: `IR exceeds maxSourceBytes (${limits.maxSourceBytes})`, span: ZERO_SPAN }]),
+      holes: Object.freeze([]),
+      functions: new Map(),
+      handlers: new Map(),
+      requiredCapabilities: Object.freeze([]),
+      nodeMap: new Map(),
+      manifest: context.manifest,
+      limits,
+    });
+  }
+  const lowered = irToAst(ir, limits);
+  if (!lowered.ast || lowered.diagnostics.length > 0) {
+    return Object.freeze({
+      status: "invalid",
+      revision,
+      source: serialized,
+      syntax: "compact",
+      ast: null,
+      diagnostics: Object.freeze(lowered.diagnostics.slice(0, limits.maxDiagnostics)),
+      holes: Object.freeze([]),
+      functions: new Map(),
+      handlers: new Map(),
+      requiredCapabilities: Object.freeze([]),
+      nodeMap: new Map(),
+      manifest: context.manifest,
+      limits,
+    });
+  }
+  return checkAst(lowered.ast, serialized, "compact", context, revision);
+}
+
+export function irToCanonicalSource(ir: unknown, limits: Limits = DEFAULT_LIMITS): string | null {
+  const lowered = irToAst(ir, limits);
+  if (!lowered.ast || lowered.diagnostics.length > 0) return null;
+  return format(lowered.ast);
+}
