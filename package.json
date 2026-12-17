@@ -68,6 +68,14 @@
     "./std/pattern": {
       "types": "./dist/src/stdlib/pattern.d.ts",
       "import": "./dist/src/stdlib/pattern.js"
+    },
+    "./library": {
+      "types": "./dist/src/library/index.d.ts",
+      "import": "./dist/src/library/index.js"
+    },
+    "./library/docs": {
+      "types": "./dist/src/library/docs.d.ts",
+      "import": "./dist/src/library/docs.js"
     }
   },
   "scripts": {

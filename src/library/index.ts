@@ -1,0 +1,42 @@
+export {
+  computeModuleDigest,
+  makeSymbolId,
+} from "./contract.js";
+export type {
+  AuthorityDeclaration,
+  AvailabilityState,
+  CatalogueEntry,
+  CatalogueModule,
+  CompositionProfile,
+  CostContract,
+  ExecutableExample,
+  ExtendedDoc,
+  ExtendedDocsRegistry,
+  LibraryEcosystem,
+  ModuleKind,
+  ParamContract,
+  RepairKind,
+  SemanticContract,
+  SymbolKind,
+} from "./contract.js";
+export {
+  CURATED_CONTRACT_OVERLAYS,
+  buildEcosystemFromSources,
+  createDefaultEcosystem,
+  projectBuiltinsModule,
+  projectCapabilityManifestModule,
+  projectPureLibraryModule,
+} from "./registry.js";
+export type { ContractOverlay, ModuleMeta } from "./registry.js";
+export { createLibraryIndex } from "./discovery.js";
+export type {
+  ContractDiagnosticGuidance,
+  LibraryIndex,
+  ModuleSummary,
+  RuntimeAuthorityView,
+  SymbolDescription,
+  SymbolSearchHit,
+  SymbolSearchQuery,
+} from "./discovery.js";
+export { validateLibraryEcosystem } from "./validate.js";
+export type { ValidationIssue, ValidationReport } from "./validate.js";
