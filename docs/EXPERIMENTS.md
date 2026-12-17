@@ -1,17 +1,21 @@
-# SIMON-001 Experimental Measurements
+# Experimental Measurements (SIMON-001 & SIMON-002)
 
-All measurements below were produced by running `npm test` and `npm run bench` on the committed implementation.
+All measurements below were produced by running `npm test` and `npm run bench`.
 
-## 1. Source & Bundle Footprint
+## 1. Source & Bundle Footprint (Before vs After SIMON-002)
 
-- **Core (`src/core/`)**: 2,974 meaningful LOC (3,201 total lines across 11 files).
-  - `checker.ts`: 827 | `eval.ts`: 593 | `parser.ts`: 500 | `types.ts`: 366 | `lexer.ts`: 287 | `describe.ts`: 88 | `inspect.ts`: 81 | `format.ts`: 69 | `index.ts`: 66 | `hash.ts`: 61 | `builtins.ts`: 36.
-- **Host (`src/host/`)**: 572 meaningful LOC.
-- **Experiments (`src/experiments/`)**: 488 meaningful LOC.
-- **Browser bundle (`esbuild` minified ESM, `platform: "browser"`)**:
-  - `src/core/index.ts` alone: **55,464 B** minified | **16,900 B** gzip (level 9) | **14,753 B** brotli.
-  - `src/core` + `src/host` (`src/index.ts`): **65,225 B** minified | **19,639 B** gzip (level 9) | **17,186 B** brotli.
-- **Runtime dependencies**: **0** (`package.json` has no `dependencies` field).
+| Metric | SIMON-001 (`0addfdb`) | SIMON-002 | Delta |
+|---|---:|---:|---:|
+| `src/core/checker.ts` meaningful LOC | 827 | 669 | -158 (-19.1%) |
+| `src/core/eval.ts` meaningful LOC | 593 | 513 | -80 (-13.5%) |
+| `src/core/data.ts` meaningful LOC | — | 314 | +314 (shared boundary) |
+| Total `src/core/` meaningful LOC | 2,974 | 3,091 | +117 |
+| `src/host/` meaningful LOC | 572 | 618 | +46 |
+| `src/experiments/` meaningful LOC | 488 | 1,060 | +572 (S-expr + Lisp spike) |
+| Runtime-only bundle (`check+plan`) gzip | — | **15,431 B** | (< 20 KB) |
+| Core bundle (`src/core/index.ts`) gzip / brotli | 16,900 B / 14,753 B | **18,274 B / 15,935 B** | +1,374 B gzip (< 20 KB) |
+| Core+Host bundle (`src/index.ts`) gzip / brotli | 19,639 B / 17,186 B | **21,028 B / 18,368 B** | +1,389 B gzip |
+| Runtime dependencies | 0 | 0 | 0 |
 
 ## 2. AI Pocket Reference (`describe()`) BPE Token Size
 
@@ -20,30 +24,22 @@ All measurements below were produced by running `npm test` and `npm run bench` o
 | Full reference manifest (11 capabilities) | 2,904 | 946 | 940 |
 | Turtle-only manifest (5 capabilities) | 2,387 | 773 | 767 |
 
-Both are well under the 1,500-token target.
+## 3. Fair Workload Token Comparison (`o200k_base`, W1–W5)
 
-## 3. Workloads W1–W5: Token & Execution Comparison
+| Workload | Simon A (type / body) | Simon B | Cand. C (S-expr) | Lisp-Spike | Untyped JS | Validated JS |
+|---|---:|---:|---:|---:|---:|---:|
+| W1 (Turtle star) | 112 (0 / 97) | 91 | 100 | 89 | 118 | 163 |
+| W2 (Music pattern) | 198 (33 / 150) | 180 | 178 | 144 | 111 | 204 |
+| W3 (Stateful counter) | 242 (28 / 198) | 213 | 216 | 189 | 197 | 262 |
+| W4 (Oscillator) | 326 (38 / 277) | 321 | 324 | 265 | 198 | 299 |
+| W5 (Data summary) | 371 (45 / 314) | 350 | 355 | 318 | 208 | 282 |
+| **Total (W1–W5)** | **1,249** | **1,155** | **1,173** | **1,005** | **832** | **1,210** |
 
-| Workload | Simon A (`o200k` / chars) | Simon B (`o200k` / chars) | Idiomatic JS (`o200k` / chars) | Median `plan()` (ms) | Fuel | Allocs | Actions |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| W1 (Turtle star, 36 steps) | 112 / 354 | 91 / 287 | 118 / 374 | 0.1130 | 702 | 116 | 74 |
-| W2 (Music pattern, 8 notes) | 198 / 640 | 180 / 564 | 111 / 376 | 0.1194 | 262 | 23 | 9 |
-| W3 (Stateful counter) | 242 / 781 | 213 / 683 | 197 / 659 | 0.0321 | 67 | 9 | 4 |
-| W4 (Oscillator, 50 steps) | 326 / 996 | 321 / 952 | 198 / 579 | 0.1859 | 2,546 | 60 | 2 |
-| W5 (Data summary, 8 items) | 371 / 1,260 | 350 / 1,161 | 208 / 705 | 0.1420 | 378 | 40 | 2 |
+**Key findings**:
+- **Type contracts vs body**: Explicit `type` declarations account for 144 tokens (11.5%) of Simon A's total.
+- **Lisp composition spike** (`|>`, `{ state, actions }`, `{ ..s, count: c }`): **1,005 tokens** (-19.5% vs Simon A, -16.9% vs Validated-boundary JS at 1,210 tokens, and +20.8% vs Untyped JS at 832 tokens).
+- **Cross-media pattern prototype**: 1 shared numeric pattern (`[0, 2, 1, 3]`) produced 16 Turtle actions, 8 Music actions, and 8 Animation keyframes.
 
-Diagnostic payload for a single type error: **63** `o200k_base` tokens (**61** `cl100k_base`).
+## 4. Pending Model-Dependent Measurements (SIMON-003)
 
-## 4. Iteration Style Comparison on W2
-
-| Style | `o200k_base` tokens | Fuel used | Allocations |
-|---|---:|---:|---:|
-| Simon `map_ctx` | 198 | 262 | 23 |
-| Simon `fold` + `concat` | 185 | 351 | 45 |
-| Idiomatic JS `for` loop | 111 | N/A | N/A |
-
-`fold` + `concat` saves 13 tokens compared to `map_ctx` with a separate `type Transform` alias, but consumes 34% more fuel and ~2x allocations because `concat` copies the accumulator list on every iteration.
-
-## 5. Pending Model-Dependent Measurements
-
-Live LLM generation and repair benchmarks (frontier model + local model / Bertha) are **PENDING_MODEL_ACCESS** because no live model endpoint is configured in this environment. The deterministic fixture suite, independent oracles, JS baselines, and `ModelAdapter` benchmark harness (`benchmarks/harness.ts`) are ready to run once a model endpoint is attached.
+Live LLM generation, comprehension, modification, and repair trials (frontier model + local Bertha model) remain **PENDING_MODEL_ACCESS** because no live model endpoint is configured in this environment. The contamination-free 10-task suite (`benchmarks/eval_tasks.ts`) and bounded repair harness (`benchmarks/harness.ts`) are ready for SIMON-003.

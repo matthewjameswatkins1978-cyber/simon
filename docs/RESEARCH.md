@@ -18,3 +18,6 @@
 | **Joy & Forth** | Economical composition | Minimalist kernel philosophy | Concatenative stack syntax | Stack shuffling increases AI reasoning burden |
 | **TidalCycles & Strudel** | Composable musical patterns | W2 pitch/time/velocity transformation workload | Continuous rational time streams | Discrete note action lists fit W2 cleanly |
 | **Wasmtime & Erlang** | Resource metering & bounded execution | Fuel-metered AST/combinator evaluation + allocation/depth/size caps | Preemptive actor scheduler | Deterministic fuel + host Web Worker termination |
+| **Clojure** | Pipeline threading (`->`), immutable record updates (`assoc`), data-directed design | Tested `|>`, record shorthand, `{ ..r, k: v }` in `src/experiments/lisp_spike.ts` | Persistent HAMT, dynamic typing, macros | Strong token reduction (-19.5% vs Simon A) |
+| **Racket** | Language-oriented design & clean S-expression AST correspondence | Tested S-expr Candidate C (`src/experiments/syntax_c_sexp.ts`) on shared `Program` AST | Hygienic macro tower | ~6% fewer tokens than Candidate A |
+| **Processing** | Accessible creative multimedia vocabulary (graphics, sound, motion) | Informed [MULTIMEDIA_ARCHITECTURE.md](MULTIMEDIA_ARCHITECTURE.md) & cross-media pattern prototype | Imperative global canvas state | Preserves Elm-style purity + Processing expressiveness |

@@ -41,11 +41,12 @@ Handlers support three shapes:
 2. **Event transition**: `on ev(e: E) -> { state: S, actions: list<action> }`.
 3. **Stateful transition**: `on ev(s: S, e: E) -> { state: S, actions: list<action> }`.
 
-### Failure Outcomes
+### Failure Outcomes & Host Boundary Contract
 
-- **Planning failure** (`plan()` returns `{ ok: false, error, metrics }`): Incomplete (`?hole`) or invalid programs are refused before evaluation. Fuel exhaustion, division by zero, out-of-bounds index, or state/action size violations abort planning cleanly with zero host side effects.
-- **Invalid or denied plan** (`run()` returns `status: "invalid_plan" | "denied"`): The host validates the entire plan before executing action `0`. On any violation, `executedCount` is `0` and `rolledBack` is `false`.
-- **Stale event** (`run()` returns `status: "stale_event"`): If `expectedGeneration !== getCurrentGeneration()`, execution is aborted before action `0`.
+- **Planning failure** (`plan()` returns `{ ok: false, error, metrics }`): Unverified (`UNVERIFIED_PROGRAM`), incomplete (`?hole`), or invalid programs are refused before evaluation. Fuel exhaustion (including proportional `++` string fuel), division by zero, out-of-bounds index, DAG-amplified state/action payload exhaustion, or accessor/cyclic inputs abort planning cleanly with zero host side effects.
+- **Plain-data host contract**: `run()` admits only plain objects (`Object.prototype` or `null` prototype), finite numbers, booleans, strings, `null`, and dense arrays of own data properties. Accessors (getters/setters), cyclic references, non-plain prototypes, and forbidden keys (`__proto__`, `constructor`, `prototype`, `__simon`) are rejected before action `0`. Validated arguments are deep-cloned and `Object.freeze`d before any executor runs. For cross-realm or untrusted JS inputs where an in-realm `Proxy` could exist, `runJson(planJson, ...)` enforces a pre-parse UTF-8 byte cap before `JSON.parse`.
+- **Invalid or denied plan** (`run()` returns `status: "invalid_plan" | "denied"`): The host validates the entire plan incrementally against `maxPayloadBytes` before executing action `0`. On any violation, `executedCount` is `0` and `rolledBack` is `false`.
+- **Stale event** (`run()` returns `status: "stale_event"`): By default (`generationCheck: "before_each_action"`), `expectedGeneration` is checked before validation and before each action `i`. If generation changes mid-batch at action `i`, execution stops immediately with `executedCount: i`, `failedIndex: i`, `unexecutedCount: total - i`, and `rolledBack: false`. Callers may opt into `generationCheck: "before_start"` for atomic-admission batch semantics.
 - **First-action failure** (`run()` returns `status: "failed"`): Action `0` threw; `executedCount: 0`, `failedIndex: 0`, `rolledBack: false`.
 - **Partial execution failure** (`run()` returns `status: "partial_failure"`): Actions `0..k-1` executed, action `k` threw. Execution stops immediately; `executedCount: k`, `failedIndex: k`, `unexecutedCount: total - k - 1`, `rolledBack: false`. The host never claims transactional rollback of external effects.
 

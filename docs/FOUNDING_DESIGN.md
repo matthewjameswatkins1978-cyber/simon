@@ -1,8 +1,12 @@
-# Simon Founding Design (SIMON-001)
+# Simon Founding Design (Updated SIMON-002)
 
-## 1. Purpose
+## 1. Purpose & Identity
 
-Simon is an experimental, embeddable, AI-first programming language kernel designed so AI models can reliably generate, inspect, repair, and execute bounded computations inside host applications (initially targeting Toolglass-style creative computing, procedural graphics, music, and interactive widgets, without coupling Simon's core to Toolglass).
+Simon is **an ultra-modern Lisp in philosophy, designed for artificial intelligence, with multimedia batteries included** — combining Lisp's intellectual economy, Processing's creative vocabulary, Lua's embeddability, and modern AI-oriented semantic tooling.
+
+It targets interactive graphics, music, sound, animation, and educational simulations (initially *Simon Says: Adventures in AI-first computing* in Toolglass, without coupling Simon's core to Toolglass).
+
+See [MULTIMEDIA_ARCHITECTURE.md](MULTIMEDIA_ARCHITECTURE.md) for the three-layer architecture (Simon Core, Simon Standard Library, Simon Multimedia).
 
 ## 2. Core Architectural Laws
 

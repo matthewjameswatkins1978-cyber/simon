@@ -1,23 +1,17 @@
 # Simon
 
-An experimental, tiny, embeddable, AI-first programming language kernel.
+An ultra-modern Lisp in philosophy, designed for artificial intelligence, with multimedia batteries included.
 
-**Status:** Experimental kernel (`SIMON-001`). Not production-ready.
+**Status:** Experimental kernel (`SIMON-002`). MIT-licensed (`LICENSE`). Not yet production-ready.
 
 ## What Simon Currently Implements
 
-- **Zero-dependency core kernel** (`src/core/`): lexer, bounded recursive-descent/Pratt parser, bidirectional static type checker, static call-graph cycle detector, fuel-metered AST evaluator, typed holes (`?name`), revision-bound node patching, canonical formatter, GBNF exporter, and `describe()` pocket reference generator.
-- **Immutable action values**: capability calls such as `turtle.turn(170)` construct frozen action values without executing side effects during planning.
+- **Zero-dependency core kernel** (`src/core/`): lexer, bounded parser, bidirectional static type checker, static call-graph cycle detector, fuel-metered AST evaluator, unified bounded plain-data boundary (`data.ts`), typed holes (`?name`), revision-bound node patching (`patchNode`), canonical formatter, GBNF exporter, and `describe()` pocket reference generator.
+- **Immutable action values**: capability calls construct frozen action values without executing side effects during planning.
 - **Elm-inspired state transitions**: `on event(state, event) -> { state, actions }` and stateless `on event(event) -> list<action>` handlers.
-- **Host capability boundary** (`src/host/`): manifest registry, independent untrusted-plan validator and sequential executor (`run`), and in-memory reference capabilities for Turtle graphics, music patterns, UI widgets, and data emission.
-- **Surface syntax experiment** (`src/experiments/syntax_b.ts`): indentation-based Candidate B syntax lowering to the same `Program` AST and checked via the shared checker.
-- **Six deterministic workloads & benchmark harness** (`examples/`, `benchmarks/`, `tests/`): W1–W6 verified against independent TypeScript oracles.
-
-## What Simon Does Not Implement
-
-- Production compiler, bytecode VM, WebAssembly or native backends.
-- Package manager, full LSP/IDE, or Toolglass production integration.
-- General mutation, unbounded loops, recursion, closures, classes, or ambient I/O.
+- **Hardened host capability boundary** (`src/host/`): manifest registry, incremental payload byte accounting, deep-frozen argument snapshots, per-action generation checks, explicit `runJson()` boundary, and in-memory reference capabilities for Turtle, Music, UI, and Data.
+- **Language & composition experiments** (`src/experiments/`): Candidate B (indentation-based), Candidate C (S-expression), and a Lisp-inspired composition spike (`|>`, record shorthand, record update, cross-media pattern prototype).
+- **Workloads, audit regressions & SIMON-003 harness** (`examples/`, `benchmarks/`, `tests/`): W1–W6 verified against independent TypeScript oracles, F01–F05 audit regression tests, and contamination-free SIMON-003 evaluation suite.
 
 ## Quickstart
 
@@ -29,23 +23,16 @@ npm test
 npm run bench
 ```
 
-## Public API Overview
+## Documentation
 
-```ts
-import {
-  describe,
-  check,
-  inspect,
-  patchNode,
-  plan,
-  REFERENCE_MANIFEST,
-  createCombinedReferenceHost,
-  run,
-} from "./src/index.js";
-```
+- [Founding Design](docs/FOUNDING_DESIGN.md)
+- [Experimental Semantics](docs/SEMANTICS.md)
+- [Multimedia Architecture](docs/MULTIMEDIA_ARCHITECTURE.md)
+- [Research Provenance](docs/RESEARCH.md)
+- [Architectural Decisions](docs/DECISIONS.md)
+- [Experimental Measurements](docs/EXPERIMENTS.md)
+- [SIMON-001 Receipt](docs/SIMON-001-RECEIPT.md) · [SIMON-002 Receipt](docs/SIMON-002-RECEIPT.md)
 
-See [docs/FOUNDING_DESIGN.md](docs/FOUNDING_DESIGN.md), [docs/SEMANTICS.md](docs/SEMANTICS.md), [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md), and [docs/SIMON-001-RECEIPT.md](docs/SIMON-001-RECEIPT.md).
+## License
 
-## Licensing
-
-No software license has been applied yet. Public visibility does not grant an open-source license; licensing awaits Matthew Watkins's decision.
+MIT License — `Copyright (c) 2026 Matthew Watkins`. See [LICENSE](LICENSE).
