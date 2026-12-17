@@ -216,31 +216,44 @@ class CompactParser {
   }
 
   private parseTypeExpr(): TypeExpr {
-    const t = this.peek();
-    if (t.kind === "LBRACE") {
-      const lb = this.advance();
-      this.delimDepth++;
-      const fields: { name: string; typeExpr: TypeExpr; span: Span }[] = [];
-      while (this.peek().kind !== "RBRACE") {
-        const fname = this.expect("IDENT", "field name");
-        this.expect("COLON", "':'");
-        const ftype = this.parseTypeExpr();
-        fields.push({ name: fname.value, typeExpr: ftype, span: this.spanFrom(fname.span, ftype.span) });
-        if (this.peek().kind === "COMMA") this.advance();
-        else break;
+    this.depth++;
+    if (this.depth > this.limits.maxNesting) {
+      this.error("NESTING_TOO_DEEP", `Type nesting exceeds maxNesting (${this.limits.maxNesting})`, this.peek().span);
+      throw new CompactAbort();
+    }
+    try {
+      const t = this.peek();
+      if (t.kind === "LBRACE") {
+        const lb = this.advance();
+        this.delimDepth++;
+        const fields: { name: string; typeExpr: TypeExpr; span: Span }[] = [];
+        const seen = new Set<string>();
+        while (this.peek().kind !== "RBRACE") {
+          const fname = this.expect("IDENT", "field name");
+          if (FORBIDDEN_KEYS.has(fname.value)) this.error("FORBIDDEN_KEY", `Reserved key '${fname.value}'`, fname.span);
+          if (seen.has(fname.value)) this.error("DUPLICATE_FIELD", `Duplicate field '${fname.value}'`, fname.span);
+          seen.add(fname.value);
+          this.expect("COLON", "':'");
+          const ftype = this.parseTypeExpr();
+          fields.push({ name: fname.value, typeExpr: ftype, span: this.spanFrom(fname.span, ftype.span) });
+          if (this.peek().kind === "COMMA") this.advance();
+          else break;
+        }
+        this.delimDepth--;
+        const rb = this.expect("RBRACE", "'}'");
+        return { id: this.allocId(lb.span), kind: "RecordType", fields, span: this.spanFrom(lb.span, rb.span) };
       }
-      this.delimDepth--;
-      const rb = this.expect("RBRACE", "'}'");
-      return { id: this.allocId(lb.span), kind: "RecordType", fields, span: this.spanFrom(lb.span, rb.span) };
+      const ident = this.expect("IDENT", "type name");
+      if (ident.value === "list") {
+        this.expect("LT", "'<'");
+        const item = this.parseTypeExpr();
+        const gt = this.expect("GT", "'>'");
+        return { id: this.allocId(ident.span), kind: "ListType", item, span: this.spanFrom(ident.span, gt.span) };
+      }
+      return { id: this.allocId(ident.span), kind: "NamedType", name: ident.value, span: ident.span };
+    } finally {
+      this.depth--;
     }
-    const ident = this.expect("IDENT", "type name");
-    if (ident.value === "list") {
-      this.expect("LT", "'<'");
-      const item = this.parseTypeExpr();
-      const gt = this.expect("GT", "'>'");
-      return { id: this.allocId(ident.span), kind: "ListType", item, span: this.spanFrom(ident.span, gt.span) };
-    }
-    return { id: this.allocId(ident.span), kind: "NamedType", name: ident.value, span: ident.span };
   }
 
   private parseIndentedBlock(): BlockExpr {
@@ -280,8 +293,17 @@ class CompactParser {
     const t = this.peek();
     if (t.kind === "MINUS" || t.kind === "BANG") {
       this.advance();
-      const operand = this.parseUnary();
-      return { id: this.allocId(t.span), kind: "UnaryExpr", op: t.kind === "MINUS" ? "-" : "!", operand, span: this.spanFrom(t.span, operand.span) };
+      this.depth++;
+      if (this.depth > this.limits.maxNesting) {
+        this.error("NESTING_TOO_DEEP", `Nesting exceeds maxNesting (${this.limits.maxNesting})`, t.span);
+        throw new CompactAbort();
+      }
+      try {
+        const operand = this.parseUnary();
+        return { id: this.allocId(t.span), kind: "UnaryExpr", op: t.kind === "MINUS" ? "-" : "!", operand, span: this.spanFrom(t.span, operand.span) };
+      } finally {
+        this.depth--;
+      }
     }
     return this.parsePostfix();
   }
