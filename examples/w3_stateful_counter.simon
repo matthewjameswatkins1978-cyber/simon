@@ -1,0 +1,21 @@
+// W3: Stateful counter widget with clamping, reset, and UI actions
+type State = { count: num, min: num, max: num }
+type Event = { op: text, delta: num }
+
+on click(s: State, e: Event) -> { state: State, actions: list<action> } {
+  let raw = if e.op == "add" {
+    s.count + e.delta
+  } else {
+    if e.op == "reset" { 0 } else { s.count }
+  }
+  let next_count = clamp(raw, s.min, s.max)
+  let next_state = { count: next_count, min: s.min, max: s.max }
+  let tone = if next_count == s.max || next_count == s.min { "warn" } else { "ok" }
+  let actions = [
+    ui.text("counter_value", num_to_text(next_count)),
+    ui.badge("bounds", "clamped", tone),
+    ui.enable("dec", next_count > s.min),
+    ui.enable("inc", next_count < s.max)
+  ]
+  { state: next_state, actions: actions }
+}

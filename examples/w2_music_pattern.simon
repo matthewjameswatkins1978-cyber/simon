@@ -1,0 +1,17 @@
+// W2: Musical pattern generation — inversion, transposition, clamping
+type NoteIn = { pitch: num, start: num, dur: num, vel: num }
+type Transform = { axis: num, shift: num }
+
+fn transform_note(n: NoteIn, ctx: Transform) -> action {
+  let inverted = 2 * ctx.axis - n.pitch
+  let shifted = inverted + ctx.shift
+  let clamped = clamp(shifted, 21, 108)
+  music.note(clamped, n.start, n.dur, n.vel)
+}
+
+on render(e: { bpm: num, axis: num, shift: num, notes: list<NoteIn> }) -> list<action> {
+  let ctx = { axis: e.axis, shift: e.shift }
+  let head = [music.tempo(e.bpm)]
+  let body = map_ctx(e.notes, ctx, transform_note)
+  concat(head, body)
+}

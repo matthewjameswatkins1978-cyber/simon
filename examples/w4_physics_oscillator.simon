@@ -1,0 +1,22 @@
+// W4: Bounded damped harmonic oscillator simulation
+type SimState = { pos: num, vel: num, energy: num, step: num }
+type SimParams = { dt: num, k: num, damping: num }
+
+fn sim_step(s: SimState, p: SimParams) -> SimState {
+  let acc = -p.k * s.pos - p.damping * s.vel
+  let next_vel = s.vel + acc * p.dt
+  let next_pos = s.pos + next_vel * p.dt
+  let next_energy = 0.5 * p.k * next_pos * next_pos + 0.5 * next_vel * next_vel
+  { pos: next_pos, vel: next_vel, energy: next_energy, step: s.step + 1 }
+}
+
+on simulate(s: SimState, e: { steps: num, dt: num, k: num, damping: num }) -> { state: SimState, actions: list<action> } {
+  let params = { dt: e.dt, k: e.k, damping: e.damping }
+  let param_list = repeat(e.steps, params)
+  let final_s = fold(param_list, s, sim_step)
+  let actions = [
+    data.emit("sim", { label: "pos_milli", value: round(final_s.pos * 1000) }),
+    data.emit("sim", { label: "energy_milli", value: round(final_s.energy * 1000) })
+  ]
+  { state: final_s, actions: actions }
+}

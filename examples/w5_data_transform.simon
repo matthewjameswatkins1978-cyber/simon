@@ -1,0 +1,33 @@
+// W5: Structured data filtering, transformation, and aggregation
+type Item = { name: text, price: num, qty: num, active: bool }
+type Summary = { count: num, total: num, max_subtotal: num, names: list<text> }
+
+fn is_billable(it: Item) -> bool {
+  it.active && it.qty > 0
+}
+
+fn apply_discount(it: Item, rate: num) -> { name: text, subtotal: num } {
+  let raw = it.price * it.qty * (1 - rate)
+  { name: it.name, subtotal: round(raw * 100) / 100 }
+}
+
+fn fold_summary(acc: Summary, row: { name: text, subtotal: num }) -> Summary {
+  {
+    count: acc.count + 1,
+    total: round((acc.total + row.subtotal) * 100) / 100,
+    max_subtotal: max(acc.max_subtotal, row.subtotal),
+    names: concat(acc.names, [row.name])
+  }
+}
+
+on summarize(e: { items: list<Item>, discount: num }) -> { state: Summary, actions: list<action> } {
+  let active_items = filter(e.items, is_billable)
+  let rows = map_ctx(active_items, e.discount, apply_discount)
+  let init = { count: 0, total: 0, max_subtotal: 0, names: [] }
+  let summary = fold(rows, init, fold_summary)
+  let actions = [
+    data.emit("billing", { label: "count", value: summary.count }),
+    data.emit("billing", { label: "total_cents", value: round(summary.total * 100) })
+  ]
+  { state: summary, actions: actions }
+}

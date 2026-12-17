@@ -1,0 +1,11 @@
+// W1: Procedural graphics — 36-step geometric turtle star
+fn star_step(i: num) -> list<action> {
+  let dist = 40 + (i % 4) * 15
+  [turtle.forward(dist), turtle.turn(170)]
+}
+
+on draw(e: { steps: num }) -> list<action> {
+  let setup = [turtle.pen(true), turtle.color("ink")]
+  let body = flatten(map(range(0, e.steps), star_step))
+  concat(setup, body)
+}
