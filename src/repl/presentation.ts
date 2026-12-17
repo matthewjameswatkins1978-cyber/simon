@@ -48,15 +48,24 @@ function safeJsonByteLength(v: unknown): number {
   }
 }
 
+export function escapeUnsafeText(s: string): string {
+  // Escape ASCII control chars, ANSI ESC, and Unicode bidi/line-separator controls
+  return s.replace(/[\u0000-\u001f\u007f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, (ch) =>
+    `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`
+  );
+}
+
 export function formatValueFallback(v: unknown): string {
   if (v === null || v === undefined) return "()";
-  if (typeof v === "number" || typeof v === "boolean" || typeof v === "string") return JSON.stringify(v);
+  if (typeof v === "boolean") return String(v);
+  if (typeof v === "number") return Number.isFinite(v) ? String(v) : "non-finite";
+  if (typeof v === "string") return escapeUnsafeText(JSON.stringify(v));
   if (typeof v === "object" && (v as { __simon?: unknown }).__simon === "unit") return "()";
   try {
-    const s = JSON.stringify(v);
+    const s = escapeUnsafeText(JSON.stringify(v));
     return s.length > 240 ? `${s.slice(0, 237)}...` : s;
   } catch {
-    return String(v);
+    return escapeUnsafeText(String(v));
   }
 }
 
@@ -104,6 +113,51 @@ export function createDefaultPresentationRegistry(): PresentationRegistry {
   });
 
   // Explicit tagged rich presentation contracts — ordinary untagged records NEVER trigger these
+  const ALLOWED_SCENE_TAGS = new Set(["line", "circle", "rect", "polyline", "polygon", "text", "group"]);
+  const ALLOWED_WAVEFORMS = new Set(["sine", "triangle", "square", "sawtooth", "noise"]);
+  const isSafeColor = (c: unknown): boolean => typeof c === "string" && (c === "none" || HEX_COLOR_RE.test(c));
+  const isFiniteBound = (n: unknown, maxAbs = 100000): boolean => typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= maxAbs;
+
+  const validateSceneEl = (el: unknown, depth: number): string | null => {
+    if (depth > 4) return "Scene group nesting exceeds max depth 4";
+    if (!el || typeof el !== "object" || Array.isArray(el)) return "Scene element must be a record";
+    const r = el as Record<string, unknown>;
+    const elTag = r.shape ?? r.type;
+    if (typeof elTag !== "string" || !ALLOWED_SCENE_TAGS.has(elTag)) {
+      return `Unsupported scene element type '${String(elTag)}'`;
+    }
+    if (r.fill !== undefined && !isSafeColor(r.fill)) return `Invalid fill color '${String(r.fill)}'`;
+    if (r.stroke !== undefined && !isSafeColor(r.stroke)) return `Invalid stroke color '${String(r.stroke)}'`;
+    if (r.opacity !== undefined && (!isFiniteBound(r.opacity, 1) || (r.opacity as number) < 0)) {
+      return "Opacity must be in [0, 1]";
+    }
+    if (r.content !== undefined && (typeof r.content !== "string" || r.content.length > 64)) {
+      return "Text content must be string of length <= 64";
+    }
+    for (const k of ["x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "width", "height", "size", "strokeWidth"]) {
+      if (r[k] !== undefined && !isFiniteBound(r[k])) return `Invalid numeric field '${k}'`;
+    }
+    if (r.r !== undefined && (r.r as number) < 0) return "Circle radius must be >= 0";
+    if (r.width !== undefined && (r.width as number) < 0) return "Rect width must be >= 0";
+    if (r.height !== undefined && (r.height as number) < 0) return "Rect height must be >= 0";
+    if (r.points !== undefined) {
+      if (!Array.isArray(r.points) || r.points.length < 2 || r.points.length > 256) return "Invalid points array";
+      for (const pt of r.points) {
+        if (!pt || typeof pt !== "object" || !isFiniteBound((pt as { x?: unknown }).x) || !isFiniteBound((pt as { y?: unknown }).y)) {
+          return "Invalid point coordinate";
+        }
+      }
+    }
+    if (r.children !== undefined) {
+      if (!Array.isArray(r.children) || r.children.length > 64) return "Invalid group children";
+      for (const ch of r.children) {
+        const err = validateSceneEl(ch, depth + 1);
+        if (err) return err;
+      }
+    }
+    return null;
+  };
+
   map.set("scene", {
     role: "scene",
     acceptedType: "{ kind: 'scene', background: text, elements: list<...> }",
@@ -123,17 +177,21 @@ export function createDefaultPresentationRegistry(): PresentationRegistry {
       if (!Array.isArray(r.elements) || r.elements.length > 500) {
         return { ok: false, reason: "Scene elements must be list of length <= 500" };
       }
+      for (let i = 0; i < r.elements.length; i++) {
+        const err = validateSceneEl(r.elements[i], 0);
+        if (err) return { ok: false, reason: `Element[${i}]: ${err}` };
+      }
       return { ok: true };
     },
     textFallback: (v) => {
       const r = v as { elements?: unknown[]; background?: string };
-      return `[scene bg=${r.background ?? "?"} elements=${r.elements?.length ?? 0}]`;
+      return `[scene bg=${escapeUnsafeText(String(r.background ?? "?"))} elements=${r.elements?.length ?? 0}]`;
     },
   });
 
   map.set("musical_pattern", {
     role: "musical_pattern",
-    acceptedType: "{ kind: 'musical_pattern', segments: list<Segment>, tuning: text }",
+    acceptedType: "{ kind: 'musical_pattern', tuning: text, ... }",
     requiredTagField: "kind",
     requiredTagValue: "musical_pattern",
     maxBytes: 65536,
@@ -145,14 +203,35 @@ export function createDefaultPresentationRegistry(): PresentationRegistry {
       const r = v as Record<string, unknown>;
       if (r.kind !== "musical_pattern") return { ok: false, reason: "Missing explicit tag kind='musical_pattern'" };
       if (typeof r.tuning !== "string" || r.tuning.length === 0) return { ok: false, reason: "Missing explicit tuning" };
-      if (!Array.isArray(r.segments) || r.segments.length > 512) {
+      if (r.tempo !== undefined && (!isFiniteBound(r.tempo, 600) || (r.tempo as number) <= 0)) {
+        return { ok: false, reason: "Tempo BPM must be in (0, 600]" };
+      }
+      if (r.tracks !== undefined) {
+        if (!Array.isArray(r.tracks) || r.tracks.length === 0 || r.tracks.length > 4) {
+          return { ok: false, reason: "tracks must have 1..4 tracks" };
+        }
+        let totalEvents = 0;
+        for (const tr of r.tracks) {
+          if (!tr || typeof tr !== "object") return { ok: false, reason: "Invalid track record" };
+          const t = tr as Record<string, unknown>;
+          if (typeof t.instrument !== "string" || !ALLOWED_WAVEFORMS.has(t.instrument)) {
+            return { ok: false, reason: `Unsupported instrument '${String(t.instrument)}'` };
+          }
+          if (!Array.isArray(t.events)) return { ok: false, reason: "Track events must be a list" };
+          totalEvents += t.events.length;
+          if (totalEvents > 512) return { ok: false, reason: "Total events across tracks exceeds 512" };
+        }
+      } else if (!Array.isArray(r.segments) || r.segments.length > 512) {
         return { ok: false, reason: "segments must be list of length <= 512" };
       }
       return { ok: true };
     },
     textFallback: (v) => {
-      const r = v as { segments?: unknown[]; tuning?: string };
-      return `[musical_pattern tuning=${r.tuning ?? "?"} segments=${r.segments?.length ?? 0}]`;
+      const r = v as { segments?: unknown[]; tracks?: unknown[]; tuning?: string; tempo?: number };
+      if (Array.isArray(r.tracks)) {
+        return `[musical_pattern tempo=${r.tempo ?? 120} tuning=${escapeUnsafeText(String(r.tuning ?? "?"))} tracks=${r.tracks.length}]`;
+      }
+      return `[musical_pattern tuning=${escapeUnsafeText(String(r.tuning ?? "?"))} segments=${r.segments?.length ?? 0}]`;
     },
   });
 

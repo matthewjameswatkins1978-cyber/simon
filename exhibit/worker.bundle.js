@@ -4367,6 +4367,70 @@ var STD_MUSIC = {
         }
         return hz;
       }
+    },
+    {
+      name: "music.scale_chord",
+      library: "std.music",
+      version: "1",
+      params: [
+        { name: "root_step", type: TYPE_NUM },
+        { name: "intervals", type: typeList(TYPE_NUM) },
+        { name: "octave_steps", type: TYPE_NUM },
+        { name: "degree", type: TYPE_NUM }
+      ],
+      returnType: typeList(TYPE_NUM),
+      summary: "Build a diatonic triad (degrees +0, +2, +4) in arbitrary N-EDO",
+      impl: ([rootRaw, intervalsRaw, octRaw, degRaw], ctx) => {
+        const root = requireSafeInt(rootRaw, "root_step");
+        const intervals = intervalsRaw;
+        const octaveSteps = requireSafeInt(octRaw, "octave_steps");
+        const deg = requireSafeInt(degRaw, "degree");
+        if (octaveSteps <= 0 || intervals.length === 0) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", "music.scale_chord requires positive octave_steps and non-empty intervals");
+        }
+        ctx.burnFuel(Math.max(1, intervals.length));
+        ctx.alloc(1);
+        for (let i = 0; i < intervals.length; i++) requireSafeInt(intervals[i], `intervals[${i}]`);
+        const n = intervals.length;
+        const out = [0, 2, 4].map((offset) => {
+          const d = deg + offset;
+          const oct = Math.floor(d / n);
+          const idx = (d % n + n) % n;
+          return requireSafeInt(root + oct * octaveSteps + intervals[idx], "chord step");
+        });
+        return Object.freeze(out);
+      }
+    },
+    {
+      name: "music.voice_lead",
+      library: "std.music",
+      version: "1",
+      params: [
+        { name: "from_steps", type: typeList(TYPE_NUM) },
+        { name: "to_steps", type: typeList(TYPE_NUM) }
+      ],
+      returnType: typeRecord({ cost: TYPE_NUM, steps: typeList(TYPE_NUM) }),
+      summary: "Economical sorted L1 voice-leading assignment from from_steps to to_steps",
+      impl: ([fromRaw, toRaw], ctx) => {
+        const from = fromRaw.map((x) => requireSafeInt(x, "from_step"));
+        const to = toRaw.map((x) => requireSafeInt(x, "to_step"));
+        if (from.length !== to.length) {
+          throw new DataBoundaryError("LENGTH_MISMATCH", `music.voice_lead requires equal voice counts (${from.length} != ${to.length})`);
+        }
+        ctx.burnFuel(Math.max(1, from.length * 2));
+        ctx.alloc(2);
+        const fromIdx = from.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
+        const toSorted = to.slice().sort((a, b) => a - b);
+        const assigned = new Array(from.length);
+        let cost = 0;
+        for (let k = 0; k < fromIdx.length; k++) {
+          const src = fromIdx[k];
+          const dst = toSorted[k];
+          assigned[src.i] = dst;
+          cost += Math.abs(dst - src.v);
+        }
+        return Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), { cost, steps: Object.freeze(assigned) }));
+      }
     }
   ]
 };
@@ -4376,6 +4440,19 @@ var TYPE_RAT3 = typeRecord({ n: TYPE_NUM, d: TYPE_NUM });
 var TYPE_EVENT_VAL = typeRecord({ kind: TYPE_TEXT, step: TYPE_NUM, value: TYPE_NUM });
 var TYPE_SEGMENT = typeRecord({ value: TYPE_EVENT_VAL, duration: TYPE_RAT3 });
 var TYPE_TIMED_EVENT = typeRecord({ onset: TYPE_RAT3, duration: TYPE_RAT3, value: TYPE_EVENT_VAL });
+var TYPE_TRACK = typeRecord({
+  name: TYPE_TEXT,
+  instrument: TYPE_TEXT,
+  tuning: TYPE_TEXT,
+  events: typeList(TYPE_TIMED_EVENT)
+});
+var TYPE_SCORE = typeRecord({
+  kind: TYPE_TEXT,
+  tempo: TYPE_NUM,
+  tuning: TYPE_TEXT,
+  tracks: typeList(TYPE_TRACK)
+});
+var ALLOWED_INSTRUMENTS = /* @__PURE__ */ new Set(["sine", "triangle", "square", "sawtooth", "noise"]);
 function requireSafeInt2(v, label) {
   if (!Number.isSafeInteger(v)) {
     throw new DataBoundaryError("INVALID_ARGUMENT", `${label} must be a safe integer, got ${v}`);
@@ -4771,6 +4848,101 @@ var STD_PATTERN = {
         });
         return Object.freeze(merged);
       }
+    },
+    {
+      name: "pattern.chord",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "steps", type: typeList(TYPE_NUM) },
+        { name: "duration", type: TYPE_RAT3 },
+        { name: "velocity", type: TYPE_NUM }
+      ],
+      returnType: typeList(TYPE_TIMED_EVENT),
+      summary: "Construct simultaneous chord TimedEvents at onset 0/1",
+      impl: ([stepsRaw, durRaw, velRaw], ctx) => {
+        const steps = stepsRaw;
+        const dur = assertPositiveRat(durRaw, () => ctx.burnFuel(1));
+        const vel = velRaw;
+        if (!Number.isFinite(vel) || vel < 0 || vel > 1) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `pattern.chord velocity must be in [0, 1], got ${vel}`);
+        }
+        if (steps.length > ctx.limits.maxListLength) {
+          throw new DataBoundaryError("LIST_TOO_LONG", "pattern.chord exceeds maxListLength");
+        }
+        const onset0 = { n: 0, d: 1 };
+        const out = [];
+        for (let i = 0; i < steps.length; i++) {
+          ctx.burnFuel(1);
+          ctx.alloc(2);
+          out.push(mkTimedEvent(onset0, dur, mkEventVal("note", requireSafeInt2(steps[i], "step"), vel)));
+        }
+        return Object.freeze(out);
+      }
+    },
+    {
+      name: "pattern.track",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "name", type: TYPE_TEXT },
+        { name: "instrument", type: TYPE_TEXT },
+        { name: "tuning", type: TYPE_TEXT },
+        { name: "events", type: typeList(TYPE_TIMED_EVENT) }
+      ],
+      returnType: TYPE_TRACK,
+      summary: "Tag a TimedEvent trace with track name, waveform ('sine'|'triangle'|'square'|'sawtooth'|'noise'), and explicit tuning",
+      impl: ([nameRaw, instRaw, tuningRaw, eventsRaw], ctx) => {
+        const name = nameRaw;
+        const instrument = instRaw;
+        const tuning = tuningRaw;
+        if (!ALLOWED_INSTRUMENTS.has(instrument)) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `Unsupported instrument '${instrument}'; expected sine|triangle|square|sawtooth|noise`);
+        }
+        if (tuning.length === 0) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", "pattern.track requires explicit non-empty tuning");
+        }
+        const events = eventsRaw;
+        ctx.alloc(1);
+        ctx.burnFuel(Math.max(1, events.length));
+        return freezeRec({ name, instrument, tuning, events });
+      }
+    },
+    {
+      name: "pattern.arrange",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "tempo_bpm", type: TYPE_NUM },
+        { name: "tracks", type: typeList(TYPE_TRACK) }
+      ],
+      returnType: TYPE_SCORE,
+      summary: "Combine 1..4 tracks into a tagged musical_pattern score at explicit tempo_bpm",
+      impl: ([tempoRaw, tracksRaw], ctx) => {
+        const tempo = tempoRaw;
+        if (!Number.isFinite(tempo) || tempo <= 0 || tempo > 600) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `pattern.arrange tempo_bpm must be in (0, 600], got ${tempo}`);
+        }
+        const tracks = tracksRaw;
+        if (tracks.length === 0 || tracks.length > 4) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `pattern.arrange requires 1..4 tracks, got ${tracks.length}`);
+        }
+        let total = 0;
+        for (const tr of tracks) {
+          total += tr.events.length;
+          if (total > 512) {
+            throw new DataBoundaryError("LIST_TOO_LONG", "pattern.arrange total events across tracks exceeds 512");
+          }
+        }
+        ctx.alloc(1);
+        ctx.burnFuel(Math.max(1, tracks.length));
+        return freezeRec({
+          kind: "musical_pattern",
+          tempo,
+          tuning: tracks[0].tuning,
+          tracks
+        });
+      }
     }
   ]
 };
@@ -4840,6 +5012,432 @@ var STD_RAND = {
         h = Math.imul(h ^ h >>> 16, 2246822507) >>> 0;
         h = Math.imul(h ^ h >>> 13, 3266489909) >>> 0;
         return ((h ^ h >>> 16) >>> 0) / 4294967296;
+      }
+    }
+  ]
+};
+
+// src/stdlib/scene.ts
+var HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+var MAX_SCENE_ELEMENTS = 500;
+var MAX_POINTS = 256;
+var MAX_TEXT = 64;
+var TYPE_PT2 = typeRecord({ x: TYPE_NUM, y: TYPE_NUM });
+var TYPE_SCENE_EL = typeRecord({
+  shape: TYPE_TEXT,
+  x: TYPE_NUM,
+  y: TYPE_NUM,
+  x1: TYPE_NUM,
+  y1: TYPE_NUM,
+  x2: TYPE_NUM,
+  y2: TYPE_NUM,
+  cx: TYPE_NUM,
+  cy: TYPE_NUM,
+  r: TYPE_NUM,
+  width: TYPE_NUM,
+  height: TYPE_NUM,
+  strokeWidth: TYPE_NUM,
+  size: TYPE_NUM,
+  opacity: TYPE_NUM,
+  fill: TYPE_TEXT,
+  stroke: TYPE_TEXT,
+  content: TYPE_TEXT,
+  transform: TYPE_TEXT,
+  points: typeList(TYPE_PT2)
+});
+var TYPE_SCENE = typeRecord({
+  kind: TYPE_TEXT,
+  background: TYPE_TEXT,
+  elements: typeList(TYPE_SCENE_EL)
+});
+function freezeRec2(obj) {
+  return Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), obj));
+}
+function assertFinite2(v, label) {
+  if (!Number.isFinite(v) || Math.abs(v) > 1e5) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `${label} must be finite within [-100000, 100000], got ${v}`);
+  }
+  return v === 0 ? 0 : v;
+}
+function assertColor(c, label) {
+  if (c === "none" || HEX_COLOR_RE.test(c)) return c;
+  throw new DataBoundaryError("INVALID_HEX_COLOR", `${label} must be #rrggbb or 'none', got '${c}'`);
+}
+function mkBaseEl(fields) {
+  return freezeRec2({
+    shape: "circle",
+    x: 0,
+    y: 0,
+    x1: 0,
+    y1: 0,
+    x2: 0,
+    y2: 0,
+    cx: 0,
+    cy: 0,
+    r: 0,
+    width: 0,
+    height: 0,
+    strokeWidth: 1.5,
+    size: 14,
+    opacity: 1,
+    fill: "none",
+    stroke: "none",
+    content: "",
+    transform: "",
+    points: Object.freeze([]),
+    ...fields
+  });
+}
+function checkPoints(ptsRaw, label) {
+  if (ptsRaw.length < 2 || ptsRaw.length > MAX_POINTS) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `${label} requires 2..${MAX_POINTS} points, got ${ptsRaw.length}`);
+  }
+  return Object.freeze(
+    ptsRaw.map((p) => freezeRec2({ x: assertFinite2(p.x, `${label}.x`), y: assertFinite2(p.y, `${label}.y`) }))
+  );
+}
+var STD_SCENE = {
+  id: "std.scene",
+  version: "1",
+  functions: [
+    {
+      name: "scene.empty",
+      library: "std.scene",
+      version: "1",
+      params: [{ name: "background", type: TYPE_TEXT }],
+      returnType: TYPE_SCENE,
+      summary: "Create an empty tagged scene with #rrggbb background",
+      impl: ([bg], ctx) => {
+        ctx.alloc(1);
+        const background = assertColor(bg, "background");
+        if (background === "none") {
+          throw new DataBoundaryError("INVALID_HEX_COLOR", "Scene background must be #rrggbb");
+        }
+        return freezeRec2({ kind: "scene", background, elements: Object.freeze([]) });
+      }
+    },
+    {
+      name: "scene.circle",
+      library: "std.scene",
+      version: "1",
+      params: [
+        { name: "cx", type: TYPE_NUM },
+        { name: "cy", type: TYPE_NUM },
+        { name: "r", type: TYPE_NUM },
+        { name: "fill", type: TYPE_TEXT },
+        { name: "stroke", type: TYPE_TEXT }
+      ],
+      returnType: TYPE_SCENE_EL,
+      summary: "Construct a circle element",
+      impl: ([cx, cy, r, fill, stroke], ctx) => {
+        ctx.alloc(1);
+        const rv = assertFinite2(r, "r");
+        if (rv < 0) throw new DataBoundaryError("INVALID_ARGUMENT", "Circle radius must be >= 0");
+        return mkBaseEl({
+          shape: "circle",
+          cx: assertFinite2(cx, "cx"),
+          cy: assertFinite2(cy, "cy"),
+          r: rv,
+          fill: assertColor(fill, "fill"),
+          stroke: assertColor(stroke, "stroke")
+        });
+      }
+    },
+    {
+      name: "scene.rect",
+      library: "std.scene",
+      version: "1",
+      params: [
+        { name: "x", type: TYPE_NUM },
+        { name: "y", type: TYPE_NUM },
+        { name: "width", type: TYPE_NUM },
+        { name: "height", type: TYPE_NUM },
+        { name: "fill", type: TYPE_TEXT },
+        { name: "stroke", type: TYPE_TEXT }
+      ],
+      returnType: TYPE_SCENE_EL,
+      summary: "Construct a rectangle element",
+      impl: ([x, y, w, h, fill, stroke], ctx) => {
+        ctx.alloc(1);
+        const wv = assertFinite2(w, "width");
+        const hv = assertFinite2(h, "height");
+        if (wv < 0 || hv < 0) throw new DataBoundaryError("INVALID_ARGUMENT", "Rectangle width and height must be >= 0");
+        return mkBaseEl({
+          shape: "rect",
+          x: assertFinite2(x, "x"),
+          y: assertFinite2(y, "y"),
+          width: wv,
+          height: hv,
+          fill: assertColor(fill, "fill"),
+          stroke: assertColor(stroke, "stroke")
+        });
+      }
+    },
+    {
+      name: "scene.line",
+      library: "std.scene",
+      version: "1",
+      params: [
+        { name: "x1", type: TYPE_NUM },
+        { name: "y1", type: TYPE_NUM },
+        { name: "x2", type: TYPE_NUM },
+        { name: "y2", type: TYPE_NUM },
+        { name: "stroke", type: TYPE_TEXT },
+        { name: "stroke_width", type: TYPE_NUM }
+      ],
+      returnType: TYPE_SCENE_EL,
+      summary: "Construct a line segment element",
+      impl: ([x1, y1, x2, y2, stroke, sw], ctx) => {
+        ctx.alloc(1);
+        const swv = assertFinite2(sw, "stroke_width");
+        if (swv < 0) throw new DataBoundaryError("INVALID_ARGUMENT", "stroke_width must be >= 0");
+        return mkBaseEl({
+          shape: "line",
+          x1: assertFinite2(x1, "x1"),
+          y1: assertFinite2(y1, "y1"),
+          x2: assertFinite2(x2, "x2"),
+          y2: assertFinite2(y2, "y2"),
+          stroke: assertColor(stroke, "stroke"),
+          strokeWidth: swv
+        });
+      }
+    },
+    {
+      name: "scene.polygon",
+      library: "std.scene",
+      version: "1",
+      params: [
+        { name: "points", type: typeList(TYPE_PT2) },
+        { name: "fill", type: TYPE_TEXT },
+        { name: "stroke", type: TYPE_TEXT }
+      ],
+      returnType: TYPE_SCENE_EL,
+      summary: "Construct a closed polygon element from points",
+      impl: ([pts, fill, stroke], ctx) => {
+        ctx.alloc(1);
+        const checkedPts = checkPoints(pts, "polygon.points");
+        ctx.burnFuel(checkedPts.length);
+        return mkBaseEl({
+          shape: "polygon",
+          points: checkedPts,
+          fill: assertColor(fill, "fill"),
+          stroke: assertColor(stroke, "stroke")
+        });
+      }
+    },
+    {
+      name: "scene.polyline",
+      library: "std.scene",
+      version: "1",
+      params: [
+        { name: "points", type: typeList(TYPE_PT2) },
+        { name: "stroke", type: TYPE_TEXT },
+        { name: "stroke_width", type: TYPE_NUM }
+      ],
+      returnType: TYPE_SCENE_EL,
+      summary: "Construct an open polyline element from points",
+      impl: ([pts, stroke, sw], ctx) => {
+        ctx.alloc(1);
+        const checkedPts = checkPoints(pts, "polyline.points");
+        ctx.burnFuel(checkedPts.length);
+        const swv = assertFinite2(sw, "stroke_width");
+        if (swv < 0) throw new DataBoundaryError("INVALID_ARGUMENT", "stroke_width must be >= 0");
+        return mkBaseEl({
+          shape: "polyline",
+          points: checkedPts,
+          stroke: assertColor(stroke, "stroke"),
+          strokeWidth: swv
+        });
+      }
+    },
+    {
+      name: "scene.text",
+      library: "std.scene",
+      version: "1",
+      params: [
+        { name: "x", type: TYPE_NUM },
+        { name: "y", type: TYPE_NUM },
+        { name: "content", type: TYPE_TEXT },
+        { name: "fill", type: TYPE_TEXT },
+        { name: "size", type: TYPE_NUM }
+      ],
+      returnType: TYPE_SCENE_EL,
+      summary: "Construct a bounded text element (max 64 chars)",
+      impl: ([x, y, content, fill, size], ctx) => {
+        ctx.alloc(1);
+        const txt = content;
+        if (txt.length > MAX_TEXT) {
+          throw new DataBoundaryError("STRING_TOO_LONG", `scene.text content exceeds ${MAX_TEXT} chars`);
+        }
+        const sz = assertFinite2(size, "size");
+        if (sz <= 0) throw new DataBoundaryError("INVALID_ARGUMENT", "Text size must be > 0");
+        return mkBaseEl({
+          shape: "text",
+          x: assertFinite2(x, "x"),
+          y: assertFinite2(y, "y"),
+          content: txt,
+          fill: assertColor(fill, "fill"),
+          size: sz
+        });
+      }
+    },
+    {
+      name: "scene.style",
+      library: "std.scene",
+      version: "1",
+      params: [
+        { name: "el", type: TYPE_SCENE_EL },
+        { name: "fill", type: TYPE_TEXT },
+        { name: "stroke", type: TYPE_TEXT },
+        { name: "opacity", type: TYPE_NUM },
+        { name: "stroke_width", type: TYPE_NUM }
+      ],
+      returnType: TYPE_SCENE_EL,
+      summary: "Return element with updated fill, stroke, opacity [0..1], and strokeWidth",
+      impl: ([elRaw, fill, stroke, opacity, sw], ctx) => {
+        ctx.alloc(1);
+        const el = elRaw;
+        const op = assertFinite2(opacity, "opacity");
+        if (op < 0 || op > 1) throw new DataBoundaryError("INVALID_ARGUMENT", "opacity must be in [0, 1]");
+        const swv = assertFinite2(sw, "stroke_width");
+        if (swv < 0) throw new DataBoundaryError("INVALID_ARGUMENT", "stroke_width must be >= 0");
+        return freezeRec2({
+          ...el,
+          fill: assertColor(fill, "fill"),
+          stroke: assertColor(stroke, "stroke"),
+          opacity: op,
+          strokeWidth: swv
+        });
+      }
+    },
+    {
+      name: "scene.translate",
+      library: "std.scene",
+      version: "1",
+      params: [{ name: "el", type: TYPE_SCENE_EL }, { name: "dx", type: TYPE_NUM }, { name: "dy", type: TYPE_NUM }],
+      returnType: TYPE_SCENE_EL,
+      summary: "Append translate(dx, dy) transform to element",
+      impl: ([elRaw, dx, dy], ctx) => {
+        ctx.alloc(1);
+        const el = elRaw;
+        const t = `translate(${assertFinite2(dx, "dx").toFixed(2)}, ${assertFinite2(dy, "dy").toFixed(2)})`;
+        const prev = typeof el.transform === "string" && el.transform ? `${el.transform} ` : "";
+        return freezeRec2({ ...el, transform: `${prev}${t}` });
+      }
+    },
+    {
+      name: "scene.rotate",
+      library: "std.scene",
+      version: "1",
+      params: [{ name: "el", type: TYPE_SCENE_EL }, { name: "deg", type: TYPE_NUM }],
+      returnType: TYPE_SCENE_EL,
+      summary: "Append rotate(deg) transform to element",
+      impl: ([elRaw, deg], ctx) => {
+        ctx.alloc(1);
+        const el = elRaw;
+        const t = `rotate(${assertFinite2(deg, "deg").toFixed(2)})`;
+        const prev = typeof el.transform === "string" && el.transform ? `${el.transform} ` : "";
+        return freezeRec2({ ...el, transform: `${prev}${t}` });
+      }
+    },
+    {
+      name: "scene.scale",
+      library: "std.scene",
+      version: "1",
+      params: [{ name: "el", type: TYPE_SCENE_EL }, { name: "sx", type: TYPE_NUM }, { name: "sy", type: TYPE_NUM }],
+      returnType: TYPE_SCENE_EL,
+      summary: "Append scale(sx, sy) transform to element",
+      impl: ([elRaw, sx, sy], ctx) => {
+        ctx.alloc(1);
+        const el = elRaw;
+        const t = `scale(${assertFinite2(sx, "sx").toFixed(2)}, ${assertFinite2(sy, "sy").toFixed(2)})`;
+        const prev = typeof el.transform === "string" && el.transform ? `${el.transform} ` : "";
+        return freezeRec2({ ...el, transform: `${prev}${t}` });
+      }
+    },
+    {
+      name: "scene.add",
+      library: "std.scene",
+      version: "1",
+      params: [{ name: "sc", type: TYPE_SCENE }, { name: "el", type: TYPE_SCENE_EL }],
+      returnType: TYPE_SCENE,
+      summary: "Append element to scene (bounded to max 500 elements)",
+      impl: ([scRaw, elRaw], ctx) => {
+        const sc = scRaw;
+        if (sc.elements.length >= MAX_SCENE_ELEMENTS) {
+          throw new DataBoundaryError("SCENE_ELEMENT_LIMIT", `Scene exceeds ${MAX_SCENE_ELEMENTS} elements`);
+        }
+        ctx.alloc(1);
+        ctx.burnFuel(1);
+        return freezeRec2({
+          kind: "scene",
+          background: assertColor(sc.background, "background"),
+          elements: Object.freeze([...sc.elements, elRaw])
+        });
+      }
+    },
+    {
+      name: "scene.replace",
+      library: "std.scene",
+      version: "1",
+      params: [{ name: "sc", type: TYPE_SCENE }, { name: "index", type: TYPE_NUM }, { name: "el", type: TYPE_SCENE_EL }],
+      returnType: TYPE_SCENE,
+      summary: "Replace element at integer index in scene",
+      impl: ([scRaw, idxRaw, elRaw], ctx) => {
+        const sc = scRaw;
+        const idx = idxRaw;
+        if (!Number.isSafeInteger(idx) || idx < 0 || idx >= sc.elements.length) {
+          throw new DataBoundaryError("INDEX_OUT_OF_BOUNDS", `scene.replace index ${idx} out of bounds [0, ${sc.elements.length})`);
+        }
+        ctx.alloc(1);
+        ctx.burnFuel(Math.max(1, sc.elements.length));
+        const next = sc.elements.slice();
+        next[idx] = elRaw;
+        return freezeRec2({
+          kind: "scene",
+          background: assertColor(sc.background, "background"),
+          elements: Object.freeze(next)
+        });
+      }
+    },
+    {
+      name: "scene.clear",
+      library: "std.scene",
+      version: "1",
+      params: [{ name: "sc", type: TYPE_SCENE }],
+      returnType: TYPE_SCENE,
+      summary: "Remove all elements from scene while preserving background",
+      impl: ([scRaw], ctx) => {
+        ctx.alloc(1);
+        const sc = scRaw;
+        return freezeRec2({
+          kind: "scene",
+          background: assertColor(sc.background, "background"),
+          elements: Object.freeze([])
+        });
+      }
+    },
+    {
+      name: "scene.compose",
+      library: "std.scene",
+      version: "1",
+      params: [{ name: "base", type: TYPE_SCENE }, { name: "overlay", type: TYPE_SCENE }],
+      returnType: TYPE_SCENE,
+      summary: "Compose two scenes by appending overlay elements onto base",
+      impl: ([aRaw, bRaw], ctx) => {
+        const a = aRaw;
+        const b = bRaw;
+        const total = a.elements.length + b.elements.length;
+        if (total > MAX_SCENE_ELEMENTS) {
+          throw new DataBoundaryError("SCENE_ELEMENT_LIMIT", `Composed scene (${total}) exceeds ${MAX_SCENE_ELEMENTS} elements`);
+        }
+        ctx.alloc(1);
+        ctx.burnFuel(Math.max(1, total));
+        return freezeRec2({
+          kind: "scene",
+          background: assertColor(a.background, "background"),
+          elements: Object.freeze([...a.elements, ...b.elements])
+        });
       }
     }
   ]
@@ -5076,7 +5674,8 @@ var ALL_STD_LIBRARIES = [
   STD_RAND,
   STD_GFX,
   STD_MUSIC,
-  STD_PATTERN
+  STD_PATTERN,
+  STD_SCENE
 ];
 
 // exhibit/worker.ts

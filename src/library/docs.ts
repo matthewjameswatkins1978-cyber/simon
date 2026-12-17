@@ -131,6 +131,34 @@ const DOCS: readonly ExtendedDoc[] = [
       },
     ],
   },
+  {
+    symbolId: "std.scene#scene.circle",
+    explanation: "Constructs an immutable circle element with strict #rrggbb/'none' fill and stroke colors.",
+    examples: [
+      {
+        title: "Draw a circle into a scene",
+        source: 'on go() -> { state: num, actions: list<action> } = { state: len(scene.add(scene.empty("#111318"), scene.circle(0, 0, 40, "#f4b942", "#ffffff")).elements), actions: [] }',
+        libraries: ["std.scene"],
+        capabilities: [],
+        event: "go",
+        expectedStatus: "valid",
+      },
+    ],
+  },
+  {
+    symbolId: "cap.console#console.draw_circle",
+    explanation: "Emits a capability-checked action to draw a circle on the active console canvas.",
+    examples: [
+      {
+        title: "Emit console circle action",
+        source: 'on draw() -> list<action> = [console.draw_circle(0, 0, 40, "#f4b942")]',
+        libraries: [],
+        capabilities: ["console.draw_circle"],
+        event: "draw",
+        expectedStatus: "valid",
+      },
+    ],
+  },
 ];
 
 export const DEFAULT_EXTENDED_DOCS: ExtendedDocsRegistry = new Map(DOCS.map((d) => [d.symbolId, d]));

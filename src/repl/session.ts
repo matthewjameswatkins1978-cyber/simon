@@ -11,6 +11,7 @@ import {
   SimonType,
   typeToString,
 } from "../core/types.js";
+import { CONSOLE_MANIFEST, createConsoleHost } from "../host/console-capabilities.js";
 import { createExhibitHost, EXHIBIT_MANIFEST } from "../host/exhibit-capabilities.js";
 import { REFERENCE_MANIFEST } from "../host/reference-capabilities.js";
 import { CapabilityExecutor, HostGrants, run } from "../host/runner.js";
@@ -34,22 +35,39 @@ import {
 
 interface RevisionSnapshot {
   readonly revision: string;
+  readonly generation: number;
+  readonly contentHash: string;
   readonly definitions: readonly SessionDefinition[];
   readonly lastEvaluatedSummary?: string;
 }
 
+interface RequestCacheEntry {
+  readonly fingerprint: string;
+  readonly response: SessionResponse;
+}
+
+interface EffectLedgerEntry {
+  readonly requestId: string;
+  readonly revision: string;
+  readonly executedCount: number;
+  readonly status: string;
+}
+
 interface SessionState {
   readonly sessionId: string;
-  readonly profile: "reference" | "exhibit" | "pure";
+  readonly profile: "reference" | "exhibit" | "pure" | "console";
   readonly withStdlib: boolean;
   readonly manifest: CapabilityManifest;
   readonly libraries: readonly PureLibrary[];
   readonly grants?: HostGrants;
   readonly executors?: Readonly<Record<string, CapabilityExecutor>>;
+  generation: number;
   history: RevisionSnapshot[];
   historyIndex: number;
   pendingRequestId: string | null;
   cancelledRequests: Set<string>;
+  requestCache: Map<string, RequestCacheEntry>;
+  effectLedger: EffectLedgerEntry[];
   closed: boolean;
 }
 
@@ -78,9 +96,10 @@ function buildModuleSource(defs: readonly SessionDefinition[], evalExpr?: string
   if (evalExpr !== undefined) {
     const bodyLines = [...letDecls, `let __repl_probe = ${evalExpr}`, `{ state: __repl_probe, actions: [] }`];
     parts.push(`on __repl_eval() -> { state: __repl_type, actions: list<action> } {\n  ${bodyLines.join("\n  ")}\n}`);
-  } else if (!defs.some((d) => d.kind === "on")) {
+  } else if (letDecls.length > 0 || !defs.some((d) => d.kind === "on")) {
     const bodyLines = [...letDecls, `{ state: (), actions: [] }`];
-    parts.push(`on __repl_idle() -> { state: unit, actions: list<action> } {\n  ${bodyLines.join("\n  ")}\n}`);
+    const fnName = defs.some((d) => d.kind === "on") ? "__repl_lets" : "__repl_idle";
+    parts.push(`on ${fnName}() -> { state: unit, actions: list<action> } {\n  ${bodyLines.join("\n  ")}\n}`);
   }
   return parts.join("\n\n");
 }
@@ -98,8 +117,26 @@ function buildExportSource(defs: readonly SessionDefinition[]): string {
   return [...topDecls, `on main() -> { state: unit, actions: list<action> } {\n  ${letDecls.join("\n  ")}\n  { state: (), actions: [] }\n}`].join("\n\n");
 }
 
-function computeSnapshotRevision(defs: readonly SessionDefinition[]): string {
+function computeSnapshotHash(defs: readonly SessionDefinition[]): string {
   return `sha256:${sha256Hex(buildExportSource(defs))}`;
+}
+
+function makeRevisionToken(generation: number, contentHash: string): string {
+  const shortHex = contentHash.startsWith("sha256:") ? contentHash.slice(7, 19) : contentHash.slice(0, 12);
+  return `rev:${generation}:${shortHex}`;
+}
+
+function isValidRequestId(id: unknown): id is string {
+  return typeof id === "string" && id.length > 0 && id.length <= 128 && !/[\u0000-\u001f\u007f]/.test(id);
+}
+
+function canonicalRequestFingerprint(req: SessionRequest): string {
+  return JSON.stringify({
+    op: req.operation,
+    sid: req.sessionId ?? "",
+    exp: req.expectedRevision ?? null,
+    args: req.arguments ?? null,
+  });
 }
 
 function inferExprTypeAndCheck(
@@ -206,8 +243,10 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
   }
 
   function pushSnapshot(s: SessionState, defs: readonly SessionDefinition[], summary?: string): RevisionSnapshot {
-    const rev = computeSnapshotRevision(defs);
-    const snap: RevisionSnapshot = { revision: rev, definitions: defs, lastEvaluatedSummary: summary };
+    s.generation += 1;
+    const contentHash = computeSnapshotHash(defs);
+    const revision = makeRevisionToken(s.generation, contentHash);
+    const snap: RevisionSnapshot = { revision, generation: s.generation, contentHash, definitions: defs, lastEvaluatedSummary: summary };
     // Truncate redo branch on divergent commit
     const nextHistory = s.history.slice(0, s.historyIndex + 1);
     nextHistory.push(snap);
@@ -217,6 +256,16 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
     s.history = nextHistory;
     s.historyIndex = s.history.length - 1;
     return snap;
+  }
+
+  function cacheResponse(s: SessionState, req: SessionRequest, res: SessionResponse): SessionResponse {
+    if (req.operation === "interrupt") return res;
+    if (s.requestCache.size >= 128) {
+      const oldest = s.requestCache.keys().next().value;
+      if (oldest !== undefined) s.requestCache.delete(oldest);
+    }
+    s.requestCache.set(req.requestId, { fingerprint: canonicalRequestFingerprint(req), response: res });
+    return res;
   }
 
   function checkCandidate(defs: readonly SessionDefinition[], s: SessionState): CheckedProgram {
@@ -235,15 +284,26 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
     hasSession: (id: string) => sessions.has(id),
 
     handle(req: SessionRequest): SessionResponse {
+      if (!isValidRequestId(req.requestId)) {
+        return errResp(req, req.sessionId ?? "", "rev:0:none", "validation_error", "INVALID_REQUEST_ID", "requestId must be non-empty <= 128 chars without control characters");
+      }
+
       if (req.operation === "open") {
         if (sessions.size >= limits.maxSessions) {
-          return errResp(req, req.sessionId ?? "", "sha256:none", "resource_exhausted", "SESSION_LIMIT", `Active sessions (${sessions.size}) reached maxSessions (${limits.maxSessions})`);
+          return errResp(req, req.sessionId ?? "", "rev:0:none", "resource_exhausted", "SESSION_LIMIT", `Active sessions (${sessions.size}) reached maxSessions (${limits.maxSessions})`);
         }
         const sessionId = req.sessionId && !sessions.has(req.sessionId) ? req.sessionId : `repl-${nextSessionNum++}`;
         const args = req.arguments ?? {};
-        const profile = (args.profile as "reference" | "exhibit" | "pure" | undefined) ?? "reference";
+        const profile = (args.profile as "reference" | "exhibit" | "pure" | "console" | undefined) ?? "reference";
         const withStdlib = args.withStdlib !== false;
-        const manifest = profile === "pure" ? emptyManifest() : profile === "exhibit" ? EXHIBIT_MANIFEST : REFERENCE_MANIFEST;
+        const manifest =
+          profile === "pure"
+            ? emptyManifest()
+            : profile === "exhibit"
+              ? EXHIBIT_MANIFEST
+              : profile === "console"
+                ? CONSOLE_MANIFEST
+                : REFERENCE_MANIFEST;
         const libraries = withStdlib ? ALL_STD_LIBRARIES : [];
 
         let grants = opts.grants;
@@ -252,9 +312,15 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
           const eh = createExhibitHost();
           grants = eh.grants;
           executors = eh.executors;
+        } else if (!grants && !executors && profile === "console") {
+          const ch = createConsoleHost();
+          grants = ch.grants;
+          executors = ch.executors;
         }
 
-        const initSnap: RevisionSnapshot = { revision: computeSnapshotRevision([]), definitions: [] };
+        const initHash = computeSnapshotHash([]);
+        const initRev = makeRevisionToken(1, initHash);
+        const initSnap: RevisionSnapshot = { revision: initRev, generation: 1, contentHash: initHash, definitions: [] };
         const st: SessionState = {
           sessionId,
           profile,
@@ -263,33 +329,51 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
           libraries,
           grants,
           executors,
+          generation: 1,
           history: [initSnap],
           historyIndex: 0,
           pendingRequestId: null,
           cancelledRequests: new Set(),
+          requestCache: new Map(),
+          effectLedger: [],
           closed: false,
         };
         sessions.set(sessionId, st);
-        return {
+        return cacheResponse(st, req, {
           requestId: req.requestId,
           sessionId,
           operation: "open",
           status: "ok",
           revision: initSnap.revision,
+          generation: initSnap.generation,
+          contentHash: initSnap.contentHash,
           committed: true,
+          commitStatus: "committed",
+          hostEffectStatus: "none",
+          effectsAdded: 0,
           canUndo: false,
           canRedo: false,
           definitions: [],
-        };
+        });
       }
 
       const sid = req.sessionId ?? "";
       const s = sessions.get(sid);
       if (!s || s.closed) {
-        return errResp(req, sid, "sha256:none", "not_found", "SESSION_NOT_FOUND", `Session '${sid}' is not open`);
+        return errResp(req, sid, "rev:0:none", "not_found", "SESSION_NOT_FOUND", `Session '${sid}' is not open`);
       }
 
       const current = s.history[s.historyIndex]!;
+
+      // Idempotency & conflict guard
+      const cached = s.requestCache.get(req.requestId);
+      if (cached) {
+        const fp = canonicalRequestFingerprint(req);
+        if (cached.fingerprint !== fp) {
+          return errResp(req, sid, current.revision, "validation_error", "REQUEST_ID_CONFLICT", `RequestId '${req.requestId}' already used with a different payload`, s);
+        }
+        return { ...cached.response, duplicate: true, effectsAdded: 0 };
+      }
 
       if (req.operation === "interrupt") {
         const targetId = (req.arguments?.targetRequestId as string | undefined) ?? s.pendingRequestId;
@@ -364,18 +448,27 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
           return errResp(req, sid, current.revision, "validation_error", "NOTHING_TO_UNDO", "Already at initial revision", s);
         }
         s.historyIndex -= 1;
-        const prev = s.history[s.historyIndex]!;
-        return {
+        s.generation += 1;
+        const prevSnap = s.history[s.historyIndex]!;
+        const newRev = makeRevisionToken(s.generation, prevSnap.contentHash);
+        const updatedSnap: RevisionSnapshot = { ...prevSnap, revision: newRev, generation: s.generation };
+        s.history[s.historyIndex] = updatedSnap;
+        return cacheResponse(s, req, {
           requestId: req.requestId,
           sessionId: sid,
           operation: "undo",
           status: "ok",
-          revision: prev.revision,
+          revision: updatedSnap.revision,
+          generation: updatedSnap.generation,
+          contentHash: updatedSnap.contentHash,
           committed: true,
+          commitStatus: "committed",
+          hostEffectStatus: "none",
+          effectsAdded: 0,
           canUndo: s.historyIndex > 0,
           canRedo: s.historyIndex < s.history.length - 1,
-          definitions: prev.definitions,
-        };
+          definitions: updatedSnap.definitions,
+        });
       }
 
       if (req.operation === "redo") {
@@ -383,18 +476,62 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
           return errResp(req, sid, current.revision, "validation_error", "NOTHING_TO_REDO", "No redo revision available", s);
         }
         s.historyIndex += 1;
-        const next = s.history[s.historyIndex]!;
-        return {
+        s.generation += 1;
+        const nextSnap = s.history[s.historyIndex]!;
+        const newRev = makeRevisionToken(s.generation, nextSnap.contentHash);
+        const updatedSnap: RevisionSnapshot = { ...nextSnap, revision: newRev, generation: s.generation };
+        s.history[s.historyIndex] = updatedSnap;
+        return cacheResponse(s, req, {
           requestId: req.requestId,
           sessionId: sid,
           operation: "redo",
           status: "ok",
-          revision: next.revision,
+          revision: updatedSnap.revision,
+          generation: updatedSnap.generation,
+          contentHash: updatedSnap.contentHash,
           committed: true,
+          commitStatus: "committed",
+          hostEffectStatus: "none",
+          effectsAdded: 0,
           canUndo: s.historyIndex > 0,
           canRedo: s.historyIndex < s.history.length - 1,
-          definitions: next.definitions,
-        };
+          definitions: updatedSnap.definitions,
+        });
+      }
+
+      if (req.operation === "restore") {
+        const rawDefs = req.arguments?.definitions;
+        if (!Array.isArray(rawDefs) || rawDefs.length > limits.maxDefinitions) {
+          return errResp(req, sid, current.revision, "validation_error", "INVALID_RESTORE", "restore requires bounded definitions array", s);
+        }
+        const restoredDefs: SessionDefinition[] = [];
+        for (const item of rawDefs) {
+          if (!item || typeof item !== "object") return errResp(req, sid, current.revision, "validation_error", "INVALID_RESTORE", "Invalid definition entry", s);
+          const parsed = parseDefinitionHeader(String((item as { source?: unknown }).source ?? ""));
+          if (!parsed.ok) return errResp(req, sid, current.revision, "validation_error", "INVALID_RESTORE", parsed.message, s);
+          restoredDefs.push({ name: parsed.name, kind: parsed.kind, source: parsed.source });
+        }
+        const checked = checkCandidate(restoredDefs, s);
+        if (checked.status !== "valid") {
+          return errResp(req, sid, current.revision, "validation_error", "INVALID_RESTORE", "Restored definitions failed check()", s);
+        }
+        const snap = pushSnapshot(s, restoredDefs);
+        return cacheResponse(s, req, {
+          requestId: req.requestId,
+          sessionId: sid,
+          operation: "restore",
+          status: "ok",
+          revision: snap.revision,
+          generation: snap.generation,
+          contentHash: snap.contentHash,
+          committed: true,
+          commitStatus: "committed",
+          hostEffectStatus: "none",
+          effectsAdded: 0,
+          canUndo: s.historyIndex > 0,
+          canRedo: false,
+          definitions: restoredDefs,
+        });
       }
 
       if (req.operation === "export") {
@@ -577,7 +714,10 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
           operation: req.operation,
           status: "ok",
           revision: snap.revision,
+          generation: snap.generation,
+          contentHash: snap.contentHash,
           committed: true,
+          commitStatus: "committed",
           canUndo: s.historyIndex > 0,
           canRedo: false,
           definitions: nextDefs,
@@ -664,14 +804,38 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
               };
             }
             effectOutcome = run(planned, s.manifest, s.grants, s.executors);
+            if (s.effectLedger.length >= 256) s.effectLedger.shift();
+            s.effectLedger.push({
+              requestId: req.requestId,
+              revision: current.revision,
+              executedCount: effectOutcome.executedCount,
+              status: effectOutcome.status,
+            });
           }
-          return {
+          const hostEffectStatus: SessionResponse["hostEffectStatus"] = !execute
+            ? planned.actions.length > 0
+              ? "planned"
+              : "none"
+            : effectOutcome!.status === "ok"
+              ? "ok"
+              : effectOutcome!.status === "denied"
+                ? "denied"
+                : effectOutcome!.status === "partial_failure"
+                  ? "partial_failure"
+                  : "failed";
+
+          return cacheResponse(s, req, {
             requestId: req.requestId,
             sessionId: sid,
             operation: "plan",
             status: effectOutcome && effectOutcome.status !== "ok" ? "host_effect_error" : "ok",
             revision: current.revision,
+            generation: current.generation,
+            contentHash: current.contentHash,
             committed: false,
+            commitStatus: "unchanged",
+            hostEffectStatus,
+            effectsAdded: effectOutcome ? effectOutcome.executedCount : 0,
             canUndo: s.historyIndex > 0,
             canRedo: s.historyIndex < s.history.length - 1,
             value: planned.state,
@@ -679,7 +843,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
             actionSpans: planned.actionSpans,
             effectOutcome,
             metrics: planned.metrics,
-          };
+          });
         }
 
         // operation === "eval"

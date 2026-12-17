@@ -212,7 +212,7 @@ test("REPL presentation contracts: tagged values, ordinary record safety, and ca
   assert.equal(ordinary.mechanisms.includes("svg_dom"), false);
 
   // Explicitly tagged scene validated & capability-gated
-  const validScene = { kind: "scene", background: "#111318", elements: [{ x: 1 }] };
+  const validScene = { kind: "scene", background: "#111318", elements: [{ type: "circle", cx: 10, cy: 10, r: 5 }] };
   const restricted = resolvePresentation(validScene, undefined, reg, noGrants);
   assert.equal(restricted.role, "scene");
   assert.equal(restricted.valid, true);

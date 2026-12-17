@@ -251,15 +251,23 @@ function safeJsonByteLength(v) {
     return Number.POSITIVE_INFINITY;
   }
 }
+function escapeUnsafeText(s) {
+  return s.replace(
+    /[\u0000-\u001f\u007f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g,
+    (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`
+  );
+}
 function formatValueFallback(v) {
   if (v === null || v === void 0) return "()";
-  if (typeof v === "number" || typeof v === "boolean" || typeof v === "string") return JSON.stringify(v);
+  if (typeof v === "boolean") return String(v);
+  if (typeof v === "number") return Number.isFinite(v) ? String(v) : "non-finite";
+  if (typeof v === "string") return escapeUnsafeText(JSON.stringify(v));
   if (typeof v === "object" && v.__simon === "unit") return "()";
   try {
-    const s = JSON.stringify(v);
+    const s = escapeUnsafeText(JSON.stringify(v));
     return s.length > 240 ? `${s.slice(0, 237)}...` : s;
   } catch {
-    return String(v);
+    return escapeUnsafeText(String(v));
   }
 }
 function createDefaultPresentationRegistry() {
@@ -301,6 +309,49 @@ function createDefaultPresentationRegistry() {
     validate: (v) => v !== null && typeof v === "object" && !Array.isArray(v) ? { ok: true } : { ok: false, reason: "Expected record" },
     textFallback: formatValueFallback
   });
+  const ALLOWED_SCENE_TAGS = /* @__PURE__ */ new Set(["line", "circle", "rect", "polyline", "polygon", "text", "group"]);
+  const ALLOWED_WAVEFORMS = /* @__PURE__ */ new Set(["sine", "triangle", "square", "sawtooth", "noise"]);
+  const isSafeColor = (c) => typeof c === "string" && (c === "none" || HEX_COLOR_RE.test(c));
+  const isFiniteBound = (n, maxAbs = 1e5) => typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= maxAbs;
+  const validateSceneEl = (el, depth) => {
+    if (depth > 4) return "Scene group nesting exceeds max depth 4";
+    if (!el || typeof el !== "object" || Array.isArray(el)) return "Scene element must be a record";
+    const r = el;
+    const elTag = r.shape ?? r.type;
+    if (typeof elTag !== "string" || !ALLOWED_SCENE_TAGS.has(elTag)) {
+      return `Unsupported scene element type '${String(elTag)}'`;
+    }
+    if (r.fill !== void 0 && !isSafeColor(r.fill)) return `Invalid fill color '${String(r.fill)}'`;
+    if (r.stroke !== void 0 && !isSafeColor(r.stroke)) return `Invalid stroke color '${String(r.stroke)}'`;
+    if (r.opacity !== void 0 && (!isFiniteBound(r.opacity, 1) || r.opacity < 0)) {
+      return "Opacity must be in [0, 1]";
+    }
+    if (r.content !== void 0 && (typeof r.content !== "string" || r.content.length > 64)) {
+      return "Text content must be string of length <= 64";
+    }
+    for (const k of ["x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "width", "height", "size", "strokeWidth"]) {
+      if (r[k] !== void 0 && !isFiniteBound(r[k])) return `Invalid numeric field '${k}'`;
+    }
+    if (r.r !== void 0 && r.r < 0) return "Circle radius must be >= 0";
+    if (r.width !== void 0 && r.width < 0) return "Rect width must be >= 0";
+    if (r.height !== void 0 && r.height < 0) return "Rect height must be >= 0";
+    if (r.points !== void 0) {
+      if (!Array.isArray(r.points) || r.points.length < 2 || r.points.length > 256) return "Invalid points array";
+      for (const pt of r.points) {
+        if (!pt || typeof pt !== "object" || !isFiniteBound(pt.x) || !isFiniteBound(pt.y)) {
+          return "Invalid point coordinate";
+        }
+      }
+    }
+    if (r.children !== void 0) {
+      if (!Array.isArray(r.children) || r.children.length > 64) return "Invalid group children";
+      for (const ch of r.children) {
+        const err2 = validateSceneEl(ch, depth + 1);
+        if (err2) return err2;
+      }
+    }
+    return null;
+  };
   map.set("scene", {
     role: "scene",
     acceptedType: "{ kind: 'scene', background: text, elements: list<...> }",
@@ -320,16 +371,20 @@ function createDefaultPresentationRegistry() {
       if (!Array.isArray(r.elements) || r.elements.length > 500) {
         return { ok: false, reason: "Scene elements must be list of length <= 500" };
       }
+      for (let i = 0; i < r.elements.length; i++) {
+        const err2 = validateSceneEl(r.elements[i], 0);
+        if (err2) return { ok: false, reason: `Element[${i}]: ${err2}` };
+      }
       return { ok: true };
     },
     textFallback: (v) => {
       const r = v;
-      return `[scene bg=${r.background ?? "?"} elements=${r.elements?.length ?? 0}]`;
+      return `[scene bg=${escapeUnsafeText(String(r.background ?? "?"))} elements=${r.elements?.length ?? 0}]`;
     }
   });
   map.set("musical_pattern", {
     role: "musical_pattern",
-    acceptedType: "{ kind: 'musical_pattern', segments: list<Segment>, tuning: text }",
+    acceptedType: "{ kind: 'musical_pattern', tuning: text, ... }",
     requiredTagField: "kind",
     requiredTagValue: "musical_pattern",
     maxBytes: 65536,
@@ -341,14 +396,35 @@ function createDefaultPresentationRegistry() {
       const r = v;
       if (r.kind !== "musical_pattern") return { ok: false, reason: "Missing explicit tag kind='musical_pattern'" };
       if (typeof r.tuning !== "string" || r.tuning.length === 0) return { ok: false, reason: "Missing explicit tuning" };
-      if (!Array.isArray(r.segments) || r.segments.length > 512) {
+      if (r.tempo !== void 0 && (!isFiniteBound(r.tempo, 600) || r.tempo <= 0)) {
+        return { ok: false, reason: "Tempo BPM must be in (0, 600]" };
+      }
+      if (r.tracks !== void 0) {
+        if (!Array.isArray(r.tracks) || r.tracks.length === 0 || r.tracks.length > 4) {
+          return { ok: false, reason: "tracks must have 1..4 tracks" };
+        }
+        let totalEvents = 0;
+        for (const tr of r.tracks) {
+          if (!tr || typeof tr !== "object") return { ok: false, reason: "Invalid track record" };
+          const t = tr;
+          if (typeof t.instrument !== "string" || !ALLOWED_WAVEFORMS.has(t.instrument)) {
+            return { ok: false, reason: `Unsupported instrument '${String(t.instrument)}'` };
+          }
+          if (!Array.isArray(t.events)) return { ok: false, reason: "Track events must be a list" };
+          totalEvents += t.events.length;
+          if (totalEvents > 512) return { ok: false, reason: "Total events across tracks exceeds 512" };
+        }
+      } else if (!Array.isArray(r.segments) || r.segments.length > 512) {
         return { ok: false, reason: "segments must be list of length <= 512" };
       }
       return { ok: true };
     },
     textFallback: (v) => {
       const r = v;
-      return `[musical_pattern tuning=${r.tuning ?? "?"} segments=${r.segments?.length ?? 0}]`;
+      if (Array.isArray(r.tracks)) {
+        return `[musical_pattern tempo=${r.tempo ?? 120} tuning=${escapeUnsafeText(String(r.tuning ?? "?"))} tracks=${r.tracks.length}]`;
+      }
+      return `[musical_pattern tuning=${escapeUnsafeText(String(r.tuning ?? "?"))} segments=${r.segments?.length ?? 0}]`;
     }
   });
   map.set("mathematical_field", {
@@ -3844,10 +3920,124 @@ function createManifest(contracts) {
   return { capabilities: map };
 }
 
-// src/host/exhibit-capabilities.ts
+// src/host/console-capabilities.ts
 var HEX_COLOR_RE2 = /^#[0-9a-fA-F]{6}$/;
 function assertHexColor(val, label) {
   if (typeof val !== "string" || !HEX_COLOR_RE2.test(val)) {
+    throw new Error(`${label}: invalid hex color '${String(val)}'`);
+  }
+  return val;
+}
+var CONSOLE_CAPABILITIES = [
+  {
+    name: "console.draw_circle",
+    version: "1",
+    effect: "graphics",
+    description: "Draw a circle on the active console canvas",
+    parameters: [
+      { name: "cx", type: TYPE_NUM, min: -1e3, max: 1e3 },
+      { name: "cy", type: TYPE_NUM, min: -1e3, max: 1e3 },
+      { name: "r", type: TYPE_NUM, min: 0, max: 1e3 },
+      { name: "color", type: TYPE_TEXT, maxLength: 7, format: "hex_color" }
+    ],
+    result: "action"
+  },
+  {
+    name: "console.draw_rect",
+    version: "1",
+    effect: "graphics",
+    description: "Draw a rectangle on the active console canvas",
+    parameters: [
+      { name: "x", type: TYPE_NUM, min: -1e3, max: 1e3 },
+      { name: "y", type: TYPE_NUM, min: -1e3, max: 1e3 },
+      { name: "width", type: TYPE_NUM, min: 0, max: 1e3 },
+      { name: "height", type: TYPE_NUM, min: 0, max: 1e3 },
+      { name: "color", type: TYPE_TEXT, maxLength: 7, format: "hex_color" }
+    ],
+    result: "action"
+  },
+  {
+    name: "console.draw_line",
+    version: "1",
+    effect: "graphics",
+    description: "Draw a line segment on the active console canvas",
+    parameters: [
+      { name: "x1", type: TYPE_NUM, min: -1e3, max: 1e3 },
+      { name: "y1", type: TYPE_NUM, min: -1e3, max: 1e3 },
+      { name: "x2", type: TYPE_NUM, min: -1e3, max: 1e3 },
+      { name: "y2", type: TYPE_NUM, min: -1e3, max: 1e3 },
+      { name: "color", type: TYPE_TEXT, maxLength: 7, format: "hex_color" }
+    ],
+    result: "action"
+  },
+  {
+    name: "console.play_tone",
+    version: "1",
+    effect: "audio",
+    description: "Schedule a bounded tone on the console audio engine",
+    parameters: [
+      { name: "hz", type: TYPE_NUM, min: 20, max: 16e3 },
+      { name: "dur_n", type: TYPE_NUM, integer: true, min: 1, max: 1e3 },
+      { name: "dur_d", type: TYPE_NUM, integer: true, min: 1, max: 1e3 },
+      { name: "waveform", type: TYPE_TEXT, enum: ["sine", "triangle", "square", "sawtooth", "noise"] },
+      { name: "gain", type: TYPE_NUM, min: 0, max: 1 }
+    ],
+    result: "action"
+  },
+  {
+    name: "console.clear",
+    version: "1",
+    effect: "graphics",
+    description: "Clear the console canvas",
+    parameters: [],
+    result: "action"
+  }
+];
+var CONSOLE_MANIFEST = createManifest(CONSOLE_CAPABILITIES);
+function createConsoleHost() {
+  const shapes = [];
+  const tones = [];
+  const grants = {
+    allowedCapabilities: new Set(CONSOLE_CAPABILITIES.map((c) => c.name)),
+    allowedEffects: /* @__PURE__ */ new Set(["graphics", "audio"]),
+    maxActions: 256,
+    maxPayloadBytes: 65536
+  };
+  const executors = {
+    "console.draw_circle": ([cx, cy, r, color]) => {
+      shapes.push({ type: "circle", cx, cy, r, fill: assertHexColor(color, "color"), stroke: "none" });
+      return "ok";
+    },
+    "console.draw_rect": ([x, y, width, height, color]) => {
+      shapes.push({ type: "rect", x, y, width, height, fill: assertHexColor(color, "color"), stroke: "none" });
+      return "ok";
+    },
+    "console.draw_line": ([x1, y1, x2, y2, color]) => {
+      shapes.push({ type: "line", x1, y1, x2, y2, stroke: assertHexColor(color, "color"), strokeWidth: 2 });
+      return "ok";
+    },
+    "console.play_tone": ([hz, durN, durD, waveform, gain]) => {
+      tones.push({
+        hz,
+        durN,
+        durD,
+        waveform: String(waveform),
+        gain
+      });
+      return "ok";
+    },
+    "console.clear": () => {
+      shapes.length = 0;
+      return "ok";
+    }
+  };
+  return { manifest: CONSOLE_MANIFEST, grants, executors, shapes, tones };
+}
+
+// src/host/exhibit-capabilities.ts
+var HEX_COLOR_RE3 = /^#[0-9a-fA-F]{6}$/;
+function assertHexColor2(val, label) {
+  if (typeof val !== "string" || !HEX_COLOR_RE3.test(val)) {
     throw new Error(`${label}: invalid hex color '${String(val)}'`);
   }
   return val;
@@ -3912,7 +4102,7 @@ function createExhibitHost() {
   const keyframes = [];
   const executors = {
     "gfx.segment": ([x1, y1, x2, y2, color, width]) => {
-      const safeColor = assertHexColor(color, "gfx.segment.color");
+      const safeColor = assertHexColor2(color, "gfx.segment.color");
       const seg = { x1, y1, x2, y2, color: safeColor, width };
       segments.push(seg);
       return seg;
@@ -3932,7 +4122,7 @@ function createExhibitHost() {
       return tone;
     },
     "anim.keyframe": ([tN, tD, x, y, scale, rotationDeg, color]) => {
-      const safeColor = assertHexColor(color, "anim.keyframe.color");
+      const safeColor = assertHexColor2(color, "anim.keyframe.color");
       const kf = {
         tN,
         tD,
@@ -3959,7 +4149,7 @@ function createExhibitHost() {
       throw new Error(`SVG_ELEMENT_LIMIT: ${segments.length} segments exceeds max ${MAX_SVG_SEGMENTS}`);
     }
     const lines = segments.map((s) => {
-      const safeColor = escapeXmlAttr(assertHexColor(s.color, "gfx.segment.color"));
+      const safeColor = escapeXmlAttr(assertHexColor2(s.color, "gfx.segment.color"));
       return `  <line x1="${s.x1.toFixed(2)}" y1="${s.y1.toFixed(2)}" x2="${s.x2.toFixed(2)}" y2="${s.y2.toFixed(2)}" stroke="${safeColor}" stroke-width="${s.width.toFixed(2)}" stroke-linecap="round"/>`;
     });
     const svg = [
@@ -5063,6 +5253,70 @@ var STD_MUSIC = {
         }
         return hz;
       }
+    },
+    {
+      name: "music.scale_chord",
+      library: "std.music",
+      version: "1",
+      params: [
+        { name: "root_step", type: TYPE_NUM },
+        { name: "intervals", type: typeList(TYPE_NUM) },
+        { name: "octave_steps", type: TYPE_NUM },
+        { name: "degree", type: TYPE_NUM }
+      ],
+      returnType: typeList(TYPE_NUM),
+      summary: "Build a diatonic triad (degrees +0, +2, +4) in arbitrary N-EDO",
+      impl: ([rootRaw, intervalsRaw, octRaw, degRaw], ctx) => {
+        const root = requireSafeInt(rootRaw, "root_step");
+        const intervals = intervalsRaw;
+        const octaveSteps = requireSafeInt(octRaw, "octave_steps");
+        const deg = requireSafeInt(degRaw, "degree");
+        if (octaveSteps <= 0 || intervals.length === 0) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", "music.scale_chord requires positive octave_steps and non-empty intervals");
+        }
+        ctx.burnFuel(Math.max(1, intervals.length));
+        ctx.alloc(1);
+        for (let i = 0; i < intervals.length; i++) requireSafeInt(intervals[i], `intervals[${i}]`);
+        const n = intervals.length;
+        const out = [0, 2, 4].map((offset) => {
+          const d = deg + offset;
+          const oct = Math.floor(d / n);
+          const idx = (d % n + n) % n;
+          return requireSafeInt(root + oct * octaveSteps + intervals[idx], "chord step");
+        });
+        return Object.freeze(out);
+      }
+    },
+    {
+      name: "music.voice_lead",
+      library: "std.music",
+      version: "1",
+      params: [
+        { name: "from_steps", type: typeList(TYPE_NUM) },
+        { name: "to_steps", type: typeList(TYPE_NUM) }
+      ],
+      returnType: typeRecord({ cost: TYPE_NUM, steps: typeList(TYPE_NUM) }),
+      summary: "Economical sorted L1 voice-leading assignment from from_steps to to_steps",
+      impl: ([fromRaw, toRaw], ctx) => {
+        const from = fromRaw.map((x) => requireSafeInt(x, "from_step"));
+        const to = toRaw.map((x) => requireSafeInt(x, "to_step"));
+        if (from.length !== to.length) {
+          throw new DataBoundaryError("LENGTH_MISMATCH", `music.voice_lead requires equal voice counts (${from.length} != ${to.length})`);
+        }
+        ctx.burnFuel(Math.max(1, from.length * 2));
+        ctx.alloc(2);
+        const fromIdx = from.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
+        const toSorted = to.slice().sort((a, b) => a - b);
+        const assigned = new Array(from.length);
+        let cost = 0;
+        for (let k = 0; k < fromIdx.length; k++) {
+          const src = fromIdx[k];
+          const dst = toSorted[k];
+          assigned[src.i] = dst;
+          cost += Math.abs(dst - src.v);
+        }
+        return Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), { cost, steps: Object.freeze(assigned) }));
+      }
     }
   ]
 };
@@ -5072,6 +5326,19 @@ var TYPE_RAT3 = typeRecord({ n: TYPE_NUM, d: TYPE_NUM });
 var TYPE_EVENT_VAL = typeRecord({ kind: TYPE_TEXT, step: TYPE_NUM, value: TYPE_NUM });
 var TYPE_SEGMENT = typeRecord({ value: TYPE_EVENT_VAL, duration: TYPE_RAT3 });
 var TYPE_TIMED_EVENT = typeRecord({ onset: TYPE_RAT3, duration: TYPE_RAT3, value: TYPE_EVENT_VAL });
+var TYPE_TRACK = typeRecord({
+  name: TYPE_TEXT,
+  instrument: TYPE_TEXT,
+  tuning: TYPE_TEXT,
+  events: typeList(TYPE_TIMED_EVENT)
+});
+var TYPE_SCORE = typeRecord({
+  kind: TYPE_TEXT,
+  tempo: TYPE_NUM,
+  tuning: TYPE_TEXT,
+  tracks: typeList(TYPE_TRACK)
+});
+var ALLOWED_INSTRUMENTS = /* @__PURE__ */ new Set(["sine", "triangle", "square", "sawtooth", "noise"]);
 function requireSafeInt2(v, label) {
   if (!Number.isSafeInteger(v)) {
     throw new DataBoundaryError("INVALID_ARGUMENT", `${label} must be a safe integer, got ${v}`);
@@ -5467,6 +5734,101 @@ var STD_PATTERN = {
         });
         return Object.freeze(merged);
       }
+    },
+    {
+      name: "pattern.chord",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "steps", type: typeList(TYPE_NUM) },
+        { name: "duration", type: TYPE_RAT3 },
+        { name: "velocity", type: TYPE_NUM }
+      ],
+      returnType: typeList(TYPE_TIMED_EVENT),
+      summary: "Construct simultaneous chord TimedEvents at onset 0/1",
+      impl: ([stepsRaw, durRaw, velRaw], ctx) => {
+        const steps = stepsRaw;
+        const dur = assertPositiveRat(durRaw, () => ctx.burnFuel(1));
+        const vel = velRaw;
+        if (!Number.isFinite(vel) || vel < 0 || vel > 1) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `pattern.chord velocity must be in [0, 1], got ${vel}`);
+        }
+        if (steps.length > ctx.limits.maxListLength) {
+          throw new DataBoundaryError("LIST_TOO_LONG", "pattern.chord exceeds maxListLength");
+        }
+        const onset0 = { n: 0, d: 1 };
+        const out = [];
+        for (let i = 0; i < steps.length; i++) {
+          ctx.burnFuel(1);
+          ctx.alloc(2);
+          out.push(mkTimedEvent(onset0, dur, mkEventVal("note", requireSafeInt2(steps[i], "step"), vel)));
+        }
+        return Object.freeze(out);
+      }
+    },
+    {
+      name: "pattern.track",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "name", type: TYPE_TEXT },
+        { name: "instrument", type: TYPE_TEXT },
+        { name: "tuning", type: TYPE_TEXT },
+        { name: "events", type: typeList(TYPE_TIMED_EVENT) }
+      ],
+      returnType: TYPE_TRACK,
+      summary: "Tag a TimedEvent trace with track name, waveform ('sine'|'triangle'|'square'|'sawtooth'|'noise'), and explicit tuning",
+      impl: ([nameRaw, instRaw, tuningRaw, eventsRaw], ctx) => {
+        const name = nameRaw;
+        const instrument = instRaw;
+        const tuning = tuningRaw;
+        if (!ALLOWED_INSTRUMENTS.has(instrument)) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `Unsupported instrument '${instrument}'; expected sine|triangle|square|sawtooth|noise`);
+        }
+        if (tuning.length === 0) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", "pattern.track requires explicit non-empty tuning");
+        }
+        const events = eventsRaw;
+        ctx.alloc(1);
+        ctx.burnFuel(Math.max(1, events.length));
+        return freezeRec({ name, instrument, tuning, events });
+      }
+    },
+    {
+      name: "pattern.arrange",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "tempo_bpm", type: TYPE_NUM },
+        { name: "tracks", type: typeList(TYPE_TRACK) }
+      ],
+      returnType: TYPE_SCORE,
+      summary: "Combine 1..4 tracks into a tagged musical_pattern score at explicit tempo_bpm",
+      impl: ([tempoRaw, tracksRaw], ctx) => {
+        const tempo = tempoRaw;
+        if (!Number.isFinite(tempo) || tempo <= 0 || tempo > 600) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `pattern.arrange tempo_bpm must be in (0, 600], got ${tempo}`);
+        }
+        const tracks = tracksRaw;
+        if (tracks.length === 0 || tracks.length > 4) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `pattern.arrange requires 1..4 tracks, got ${tracks.length}`);
+        }
+        let total = 0;
+        for (const tr of tracks) {
+          total += tr.events.length;
+          if (total > 512) {
+            throw new DataBoundaryError("LIST_TOO_LONG", "pattern.arrange total events across tracks exceeds 512");
+          }
+        }
+        ctx.alloc(1);
+        ctx.burnFuel(Math.max(1, tracks.length));
+        return freezeRec({
+          kind: "musical_pattern",
+          tempo,
+          tuning: tracks[0].tuning,
+          tracks
+        });
+      }
     }
   ]
 };
@@ -5536,6 +5898,432 @@ var STD_RAND = {
         h = Math.imul(h ^ h >>> 16, 2246822507) >>> 0;
         h = Math.imul(h ^ h >>> 13, 3266489909) >>> 0;
         return ((h ^ h >>> 16) >>> 0) / 4294967296;
+      }
+    }
+  ]
+};
+
+// src/stdlib/scene.ts
+var HEX_COLOR_RE4 = /^#[0-9a-fA-F]{6}$/;
+var MAX_SCENE_ELEMENTS = 500;
+var MAX_POINTS = 256;
+var MAX_TEXT = 64;
+var TYPE_PT2 = typeRecord({ x: TYPE_NUM, y: TYPE_NUM });
+var TYPE_SCENE_EL = typeRecord({
+  shape: TYPE_TEXT,
+  x: TYPE_NUM,
+  y: TYPE_NUM,
+  x1: TYPE_NUM,
+  y1: TYPE_NUM,
+  x2: TYPE_NUM,
+  y2: TYPE_NUM,
+  cx: TYPE_NUM,
+  cy: TYPE_NUM,
+  r: TYPE_NUM,
+  width: TYPE_NUM,
+  height: TYPE_NUM,
+  strokeWidth: TYPE_NUM,
+  size: TYPE_NUM,
+  opacity: TYPE_NUM,
+  fill: TYPE_TEXT,
+  stroke: TYPE_TEXT,
+  content: TYPE_TEXT,
+  transform: TYPE_TEXT,
+  points: typeList(TYPE_PT2)
+});
+var TYPE_SCENE = typeRecord({
+  kind: TYPE_TEXT,
+  background: TYPE_TEXT,
+  elements: typeList(TYPE_SCENE_EL)
+});
+function freezeRec2(obj) {
+  return Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), obj));
+}
+function assertFinite2(v, label) {
+  if (!Number.isFinite(v) || Math.abs(v) > 1e5) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `${label} must be finite within [-100000, 100000], got ${v}`);
+  }
+  return v === 0 ? 0 : v;
+}
+function assertColor(c, label) {
+  if (c === "none" || HEX_COLOR_RE4.test(c)) return c;
+  throw new DataBoundaryError("INVALID_HEX_COLOR", `${label} must be #rrggbb or 'none', got '${c}'`);
+}
+function mkBaseEl(fields) {
+  return freezeRec2({
+    shape: "circle",
+    x: 0,
+    y: 0,
+    x1: 0,
+    y1: 0,
+    x2: 0,
+    y2: 0,
+    cx: 0,
+    cy: 0,
+    r: 0,
+    width: 0,
+    height: 0,
+    strokeWidth: 1.5,
+    size: 14,
+    opacity: 1,
+    fill: "none",
+    stroke: "none",
+    content: "",
+    transform: "",
+    points: Object.freeze([]),
+    ...fields
+  });
+}
+function checkPoints(ptsRaw, label) {
+  if (ptsRaw.length < 2 || ptsRaw.length > MAX_POINTS) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `${label} requires 2..${MAX_POINTS} points, got ${ptsRaw.length}`);
+  }
+  return Object.freeze(
+    ptsRaw.map((p) => freezeRec2({ x: assertFinite2(p.x, `${label}.x`), y: assertFinite2(p.y, `${label}.y`) }))
+  );
+}
+var STD_SCENE = {
+  id: "std.scene",
+  version: "1",
+  functions: [
+    {
+      name: "scene.empty",
+      library: "std.scene",
+      version: "1",
+      params: [{ name: "background", type: TYPE_TEXT }],
+      returnType: TYPE_SCENE,
+      summary: "Create an empty tagged scene with #rrggbb background",
+      impl: ([bg], ctx) => {
+        ctx.alloc(1);
+        const background = assertColor(bg, "background");
+        if (background === "none") {
+          throw new DataBoundaryError("INVALID_HEX_COLOR", "Scene background must be #rrggbb");
+        }
+        return freezeRec2({ kind: "scene", background, elements: Object.freeze([]) });
+      }
+    },
+    {
+      name: "scene.circle",
+      library: "std.scene",
+      version: "1",
+      params: [
+        { name: "cx", type: TYPE_NUM },
+        { name: "cy", type: TYPE_NUM },
+        { name: "r", type: TYPE_NUM },
+        { name: "fill", type: TYPE_TEXT },
+        { name: "stroke", type: TYPE_TEXT }
+      ],
+      returnType: TYPE_SCENE_EL,
+      summary: "Construct a circle element",
+      impl: ([cx, cy, r, fill, stroke], ctx) => {
+        ctx.alloc(1);
+        const rv = assertFinite2(r, "r");
+        if (rv < 0) throw new DataBoundaryError("INVALID_ARGUMENT", "Circle radius must be >= 0");
+        return mkBaseEl({
+          shape: "circle",
+          cx: assertFinite2(cx, "cx"),
+          cy: assertFinite2(cy, "cy"),
+          r: rv,
+          fill: assertColor(fill, "fill"),
+          stroke: assertColor(stroke, "stroke")
+        });
+      }
+    },
+    {
+      name: "scene.rect",
+      library: "std.scene",
+      version: "1",
+      params: [
+        { name: "x", type: TYPE_NUM },
+        { name: "y", type: TYPE_NUM },
+        { name: "width", type: TYPE_NUM },
+        { name: "height", type: TYPE_NUM },
+        { name: "fill", type: TYPE_TEXT },
+        { name: "stroke", type: TYPE_TEXT }
+      ],
+      returnType: TYPE_SCENE_EL,
+      summary: "Construct a rectangle element",
+      impl: ([x, y, w, h, fill, stroke], ctx) => {
+        ctx.alloc(1);
+        const wv = assertFinite2(w, "width");
+        const hv = assertFinite2(h, "height");
+        if (wv < 0 || hv < 0) throw new DataBoundaryError("INVALID_ARGUMENT", "Rectangle width and height must be >= 0");
+        return mkBaseEl({
+          shape: "rect",
+          x: assertFinite2(x, "x"),
+          y: assertFinite2(y, "y"),
+          width: wv,
+          height: hv,
+          fill: assertColor(fill, "fill"),
+          stroke: assertColor(stroke, "stroke")
+        });
+      }
+    },
+    {
+      name: "scene.line",
+      library: "std.scene",
+      version: "1",
+      params: [
+        { name: "x1", type: TYPE_NUM },
+        { name: "y1", type: TYPE_NUM },
+        { name: "x2", type: TYPE_NUM },
+        { name: "y2", type: TYPE_NUM },
+        { name: "stroke", type: TYPE_TEXT },
+        { name: "stroke_width", type: TYPE_NUM }
+      ],
+      returnType: TYPE_SCENE_EL,
+      summary: "Construct a line segment element",
+      impl: ([x1, y1, x2, y2, stroke, sw], ctx) => {
+        ctx.alloc(1);
+        const swv = assertFinite2(sw, "stroke_width");
+        if (swv < 0) throw new DataBoundaryError("INVALID_ARGUMENT", "stroke_width must be >= 0");
+        return mkBaseEl({
+          shape: "line",
+          x1: assertFinite2(x1, "x1"),
+          y1: assertFinite2(y1, "y1"),
+          x2: assertFinite2(x2, "x2"),
+          y2: assertFinite2(y2, "y2"),
+          stroke: assertColor(stroke, "stroke"),
+          strokeWidth: swv
+        });
+      }
+    },
+    {
+      name: "scene.polygon",
+      library: "std.scene",
+      version: "1",
+      params: [
+        { name: "points", type: typeList(TYPE_PT2) },
+        { name: "fill", type: TYPE_TEXT },
+        { name: "stroke", type: TYPE_TEXT }
+      ],
+      returnType: TYPE_SCENE_EL,
+      summary: "Construct a closed polygon element from points",
+      impl: ([pts, fill, stroke], ctx) => {
+        ctx.alloc(1);
+        const checkedPts = checkPoints(pts, "polygon.points");
+        ctx.burnFuel(checkedPts.length);
+        return mkBaseEl({
+          shape: "polygon",
+          points: checkedPts,
+          fill: assertColor(fill, "fill"),
+          stroke: assertColor(stroke, "stroke")
+        });
+      }
+    },
+    {
+      name: "scene.polyline",
+      library: "std.scene",
+      version: "1",
+      params: [
+        { name: "points", type: typeList(TYPE_PT2) },
+        { name: "stroke", type: TYPE_TEXT },
+        { name: "stroke_width", type: TYPE_NUM }
+      ],
+      returnType: TYPE_SCENE_EL,
+      summary: "Construct an open polyline element from points",
+      impl: ([pts, stroke, sw], ctx) => {
+        ctx.alloc(1);
+        const checkedPts = checkPoints(pts, "polyline.points");
+        ctx.burnFuel(checkedPts.length);
+        const swv = assertFinite2(sw, "stroke_width");
+        if (swv < 0) throw new DataBoundaryError("INVALID_ARGUMENT", "stroke_width must be >= 0");
+        return mkBaseEl({
+          shape: "polyline",
+          points: checkedPts,
+          stroke: assertColor(stroke, "stroke"),
+          strokeWidth: swv
+        });
+      }
+    },
+    {
+      name: "scene.text",
+      library: "std.scene",
+      version: "1",
+      params: [
+        { name: "x", type: TYPE_NUM },
+        { name: "y", type: TYPE_NUM },
+        { name: "content", type: TYPE_TEXT },
+        { name: "fill", type: TYPE_TEXT },
+        { name: "size", type: TYPE_NUM }
+      ],
+      returnType: TYPE_SCENE_EL,
+      summary: "Construct a bounded text element (max 64 chars)",
+      impl: ([x, y, content, fill, size], ctx) => {
+        ctx.alloc(1);
+        const txt = content;
+        if (txt.length > MAX_TEXT) {
+          throw new DataBoundaryError("STRING_TOO_LONG", `scene.text content exceeds ${MAX_TEXT} chars`);
+        }
+        const sz = assertFinite2(size, "size");
+        if (sz <= 0) throw new DataBoundaryError("INVALID_ARGUMENT", "Text size must be > 0");
+        return mkBaseEl({
+          shape: "text",
+          x: assertFinite2(x, "x"),
+          y: assertFinite2(y, "y"),
+          content: txt,
+          fill: assertColor(fill, "fill"),
+          size: sz
+        });
+      }
+    },
+    {
+      name: "scene.style",
+      library: "std.scene",
+      version: "1",
+      params: [
+        { name: "el", type: TYPE_SCENE_EL },
+        { name: "fill", type: TYPE_TEXT },
+        { name: "stroke", type: TYPE_TEXT },
+        { name: "opacity", type: TYPE_NUM },
+        { name: "stroke_width", type: TYPE_NUM }
+      ],
+      returnType: TYPE_SCENE_EL,
+      summary: "Return element with updated fill, stroke, opacity [0..1], and strokeWidth",
+      impl: ([elRaw, fill, stroke, opacity, sw], ctx) => {
+        ctx.alloc(1);
+        const el = elRaw;
+        const op = assertFinite2(opacity, "opacity");
+        if (op < 0 || op > 1) throw new DataBoundaryError("INVALID_ARGUMENT", "opacity must be in [0, 1]");
+        const swv = assertFinite2(sw, "stroke_width");
+        if (swv < 0) throw new DataBoundaryError("INVALID_ARGUMENT", "stroke_width must be >= 0");
+        return freezeRec2({
+          ...el,
+          fill: assertColor(fill, "fill"),
+          stroke: assertColor(stroke, "stroke"),
+          opacity: op,
+          strokeWidth: swv
+        });
+      }
+    },
+    {
+      name: "scene.translate",
+      library: "std.scene",
+      version: "1",
+      params: [{ name: "el", type: TYPE_SCENE_EL }, { name: "dx", type: TYPE_NUM }, { name: "dy", type: TYPE_NUM }],
+      returnType: TYPE_SCENE_EL,
+      summary: "Append translate(dx, dy) transform to element",
+      impl: ([elRaw, dx, dy], ctx) => {
+        ctx.alloc(1);
+        const el = elRaw;
+        const t = `translate(${assertFinite2(dx, "dx").toFixed(2)}, ${assertFinite2(dy, "dy").toFixed(2)})`;
+        const prev = typeof el.transform === "string" && el.transform ? `${el.transform} ` : "";
+        return freezeRec2({ ...el, transform: `${prev}${t}` });
+      }
+    },
+    {
+      name: "scene.rotate",
+      library: "std.scene",
+      version: "1",
+      params: [{ name: "el", type: TYPE_SCENE_EL }, { name: "deg", type: TYPE_NUM }],
+      returnType: TYPE_SCENE_EL,
+      summary: "Append rotate(deg) transform to element",
+      impl: ([elRaw, deg], ctx) => {
+        ctx.alloc(1);
+        const el = elRaw;
+        const t = `rotate(${assertFinite2(deg, "deg").toFixed(2)})`;
+        const prev = typeof el.transform === "string" && el.transform ? `${el.transform} ` : "";
+        return freezeRec2({ ...el, transform: `${prev}${t}` });
+      }
+    },
+    {
+      name: "scene.scale",
+      library: "std.scene",
+      version: "1",
+      params: [{ name: "el", type: TYPE_SCENE_EL }, { name: "sx", type: TYPE_NUM }, { name: "sy", type: TYPE_NUM }],
+      returnType: TYPE_SCENE_EL,
+      summary: "Append scale(sx, sy) transform to element",
+      impl: ([elRaw, sx, sy], ctx) => {
+        ctx.alloc(1);
+        const el = elRaw;
+        const t = `scale(${assertFinite2(sx, "sx").toFixed(2)}, ${assertFinite2(sy, "sy").toFixed(2)})`;
+        const prev = typeof el.transform === "string" && el.transform ? `${el.transform} ` : "";
+        return freezeRec2({ ...el, transform: `${prev}${t}` });
+      }
+    },
+    {
+      name: "scene.add",
+      library: "std.scene",
+      version: "1",
+      params: [{ name: "sc", type: TYPE_SCENE }, { name: "el", type: TYPE_SCENE_EL }],
+      returnType: TYPE_SCENE,
+      summary: "Append element to scene (bounded to max 500 elements)",
+      impl: ([scRaw, elRaw], ctx) => {
+        const sc = scRaw;
+        if (sc.elements.length >= MAX_SCENE_ELEMENTS) {
+          throw new DataBoundaryError("SCENE_ELEMENT_LIMIT", `Scene exceeds ${MAX_SCENE_ELEMENTS} elements`);
+        }
+        ctx.alloc(1);
+        ctx.burnFuel(1);
+        return freezeRec2({
+          kind: "scene",
+          background: assertColor(sc.background, "background"),
+          elements: Object.freeze([...sc.elements, elRaw])
+        });
+      }
+    },
+    {
+      name: "scene.replace",
+      library: "std.scene",
+      version: "1",
+      params: [{ name: "sc", type: TYPE_SCENE }, { name: "index", type: TYPE_NUM }, { name: "el", type: TYPE_SCENE_EL }],
+      returnType: TYPE_SCENE,
+      summary: "Replace element at integer index in scene",
+      impl: ([scRaw, idxRaw, elRaw], ctx) => {
+        const sc = scRaw;
+        const idx = idxRaw;
+        if (!Number.isSafeInteger(idx) || idx < 0 || idx >= sc.elements.length) {
+          throw new DataBoundaryError("INDEX_OUT_OF_BOUNDS", `scene.replace index ${idx} out of bounds [0, ${sc.elements.length})`);
+        }
+        ctx.alloc(1);
+        ctx.burnFuel(Math.max(1, sc.elements.length));
+        const next = sc.elements.slice();
+        next[idx] = elRaw;
+        return freezeRec2({
+          kind: "scene",
+          background: assertColor(sc.background, "background"),
+          elements: Object.freeze(next)
+        });
+      }
+    },
+    {
+      name: "scene.clear",
+      library: "std.scene",
+      version: "1",
+      params: [{ name: "sc", type: TYPE_SCENE }],
+      returnType: TYPE_SCENE,
+      summary: "Remove all elements from scene while preserving background",
+      impl: ([scRaw], ctx) => {
+        ctx.alloc(1);
+        const sc = scRaw;
+        return freezeRec2({
+          kind: "scene",
+          background: assertColor(sc.background, "background"),
+          elements: Object.freeze([])
+        });
+      }
+    },
+    {
+      name: "scene.compose",
+      library: "std.scene",
+      version: "1",
+      params: [{ name: "base", type: TYPE_SCENE }, { name: "overlay", type: TYPE_SCENE }],
+      returnType: TYPE_SCENE,
+      summary: "Compose two scenes by appending overlay elements onto base",
+      impl: ([aRaw, bRaw], ctx) => {
+        const a = aRaw;
+        const b = bRaw;
+        const total = a.elements.length + b.elements.length;
+        if (total > MAX_SCENE_ELEMENTS) {
+          throw new DataBoundaryError("SCENE_ELEMENT_LIMIT", `Composed scene (${total}) exceeds ${MAX_SCENE_ELEMENTS} elements`);
+        }
+        ctx.alloc(1);
+        ctx.burnFuel(Math.max(1, total));
+        return freezeRec2({
+          kind: "scene",
+          background: assertColor(a.background, "background"),
+          elements: Object.freeze([...a.elements, ...b.elements])
+        });
       }
     }
   ]
@@ -5772,7 +6560,8 @@ var ALL_STD_LIBRARIES = [
   STD_RAND,
   STD_GFX,
   STD_MUSIC,
-  STD_PATTERN
+  STD_PATTERN,
+  STD_SCENE
 ];
 
 // src/library/registry.ts
@@ -6104,8 +6893,9 @@ var STDLIB_META = {
   "std.time": { domains: ["time", "exact_time"], summary: "Safe-integer exact rational arithmetic, tick conversion, and half-open windows" },
   "std.rand": { domains: ["rand", "generative"], summary: "Deterministic seeded Mulberry32 PRNG and 32-bit integer hashing" },
   "std.gfx": { domains: ["gfx", "geometry", "sdf"], summary: "2x3 affine transforms, turtle fold, cubic Bezier sampling, HSL hex, and SDF primitives" },
-  "std.music": { domains: ["music", "tuning"], summary: "Integer pitch steps, explicit EDO/just tunings, scale degrees, and Hz conversion" },
-  "std.pattern": { domains: ["pattern", "music", "rhythm"], summary: "Exact-rational timed Segment/TimedEvent algebra, Euclidean rhythms, windows, and canons" }
+  "std.music": { domains: ["music", "tuning"], summary: "Integer pitch steps, explicit EDO/just tunings, scale degrees, chords, and voice leading" },
+  "std.pattern": { domains: ["pattern", "music", "rhythm"], summary: "Exact-rational timed Segment/TimedEvent algebra, Euclidean rhythms, chords, tracks, and canons" },
+  "std.scene": { domains: ["graphics", "scene", "geometry"], summary: "Immutable retained scene constructors, styling, transforms, and composition" }
 };
 function buildEcosystemFromSources(opts) {
   const overlays = opts.overlays ?? CURATED_CONTRACT_OVERLAYS;
@@ -6148,6 +6938,12 @@ function createDefaultEcosystem() {
         version: "1",
         manifest: EXHIBIT_MANIFEST,
         meta: { domains: ["graphics", "music", "animation", "capabilities"], summary: "Cross-media exhibit capabilities (gfx.segment, music.tone, anim.keyframe)" }
+      },
+      {
+        moduleId: "cap.console",
+        version: "1",
+        manifest: CONSOLE_MANIFEST,
+        meta: { domains: ["graphics", "audio", "console", "capabilities"], summary: "Creative console drawing and tone capabilities" }
       }
     ]
   });
@@ -6395,9 +7191,10 @@ function buildModuleSource(defs, evalExpr) {
     parts.push(`on __repl_eval() -> { state: __repl_type, actions: list<action> } {
   ${bodyLines.join("\n  ")}
 }`);
-  } else if (!defs.some((d) => d.kind === "on")) {
+  } else if (letDecls.length > 0 || !defs.some((d) => d.kind === "on")) {
     const bodyLines = [...letDecls, `{ state: (), actions: [] }`];
-    parts.push(`on __repl_idle() -> { state: unit, actions: list<action> } {
+    const fnName = defs.some((d) => d.kind === "on") ? "__repl_lets" : "__repl_idle";
+    parts.push(`on ${fnName}() -> { state: unit, actions: list<action> } {
   ${bodyLines.join("\n  ")}
 }`);
   }
@@ -6422,8 +7219,23 @@ fn __session_bindings() -> unit {
   { state: (), actions: [] }
 }`].join("\n\n");
 }
-function computeSnapshotRevision(defs) {
+function computeSnapshotHash(defs) {
   return `sha256:${sha256Hex(buildExportSource(defs))}`;
+}
+function makeRevisionToken(generation, contentHash) {
+  const shortHex = contentHash.startsWith("sha256:") ? contentHash.slice(7, 19) : contentHash.slice(0, 12);
+  return `rev:${generation}:${shortHex}`;
+}
+function isValidRequestId(id) {
+  return typeof id === "string" && id.length > 0 && id.length <= 128 && !/[\u0000-\u001f\u007f]/.test(id);
+}
+function canonicalRequestFingerprint(req) {
+  return JSON.stringify({
+    op: req.operation,
+    sid: req.sessionId ?? "",
+    exp: req.expectedRevision ?? null,
+    args: req.arguments ?? null
+  });
 }
 function inferExprTypeAndCheck(defs, expr, manifest, libraries) {
   const topDecls = defs.filter((d) => d.kind !== "let").map((d) => d.source);
@@ -6491,8 +7303,10 @@ function createSessionManager(opts = {}) {
     };
   }
   function pushSnapshot(s, defs, summary) {
-    const rev = computeSnapshotRevision(defs);
-    const snap = { revision: rev, definitions: defs, lastEvaluatedSummary: summary };
+    s.generation += 1;
+    const contentHash = computeSnapshotHash(defs);
+    const revision = makeRevisionToken(s.generation, contentHash);
+    const snap = { revision, generation: s.generation, contentHash, definitions: defs, lastEvaluatedSummary: summary };
     const nextHistory = s.history.slice(0, s.historyIndex + 1);
     nextHistory.push(snap);
     while (nextHistory.length > limits.maxHistory) {
@@ -6501,6 +7315,15 @@ function createSessionManager(opts = {}) {
     s.history = nextHistory;
     s.historyIndex = s.history.length - 1;
     return snap;
+  }
+  function cacheResponse(s, req, res) {
+    if (req.operation === "interrupt") return res;
+    if (s.requestCache.size >= 128) {
+      const oldest = s.requestCache.keys().next().value;
+      if (oldest !== void 0) s.requestCache.delete(oldest);
+    }
+    s.requestCache.set(req.requestId, { fingerprint: canonicalRequestFingerprint(req), response: res });
+    return res;
   }
   function checkCandidate(defs, s) {
     const src = buildModuleSource(defs);
@@ -6516,15 +7339,18 @@ function createSessionManager(opts = {}) {
     getSessionCount: () => sessions.size,
     hasSession: (id) => sessions.has(id),
     handle(req) {
+      if (!isValidRequestId(req.requestId)) {
+        return errResp(req, req.sessionId ?? "", "rev:0:none", "validation_error", "INVALID_REQUEST_ID", "requestId must be non-empty <= 128 chars without control characters");
+      }
       if (req.operation === "open") {
         if (sessions.size >= limits.maxSessions) {
-          return errResp(req, req.sessionId ?? "", "sha256:none", "resource_exhausted", "SESSION_LIMIT", `Active sessions (${sessions.size}) reached maxSessions (${limits.maxSessions})`);
+          return errResp(req, req.sessionId ?? "", "rev:0:none", "resource_exhausted", "SESSION_LIMIT", `Active sessions (${sessions.size}) reached maxSessions (${limits.maxSessions})`);
         }
         const sessionId = req.sessionId && !sessions.has(req.sessionId) ? req.sessionId : `repl-${nextSessionNum++}`;
         const args = req.arguments ?? {};
         const profile = args.profile ?? "reference";
         const withStdlib = args.withStdlib !== false;
-        const manifest = profile === "pure" ? emptyManifest() : profile === "exhibit" ? EXHIBIT_MANIFEST : REFERENCE_MANIFEST;
+        const manifest = profile === "pure" ? emptyManifest() : profile === "exhibit" ? EXHIBIT_MANIFEST : profile === "console" ? CONSOLE_MANIFEST : REFERENCE_MANIFEST;
         const libraries = withStdlib ? ALL_STD_LIBRARIES : [];
         let grants = opts.grants;
         let executors = opts.executors;
@@ -6532,8 +7358,14 @@ function createSessionManager(opts = {}) {
           const eh = createExhibitHost();
           grants = eh.grants;
           executors = eh.executors;
+        } else if (!grants && !executors && profile === "console") {
+          const ch = createConsoleHost();
+          grants = ch.grants;
+          executors = ch.executors;
         }
-        const initSnap = { revision: computeSnapshotRevision([]), definitions: [] };
+        const initHash = computeSnapshotHash([]);
+        const initRev = makeRevisionToken(1, initHash);
+        const initSnap = { revision: initRev, generation: 1, contentHash: initHash, definitions: [] };
         const st = {
           sessionId,
           profile,
@@ -6542,31 +7374,47 @@ function createSessionManager(opts = {}) {
           libraries,
           grants,
           executors,
+          generation: 1,
           history: [initSnap],
           historyIndex: 0,
           pendingRequestId: null,
           cancelledRequests: /* @__PURE__ */ new Set(),
+          requestCache: /* @__PURE__ */ new Map(),
+          effectLedger: [],
           closed: false
         };
         sessions.set(sessionId, st);
-        return {
+        return cacheResponse(st, req, {
           requestId: req.requestId,
           sessionId,
           operation: "open",
           status: "ok",
           revision: initSnap.revision,
+          generation: initSnap.generation,
+          contentHash: initSnap.contentHash,
           committed: true,
+          commitStatus: "committed",
+          hostEffectStatus: "none",
+          effectsAdded: 0,
           canUndo: false,
           canRedo: false,
           definitions: []
-        };
+        });
       }
       const sid = req.sessionId ?? "";
       const s = sessions.get(sid);
       if (!s || s.closed) {
-        return errResp(req, sid, "sha256:none", "not_found", "SESSION_NOT_FOUND", `Session '${sid}' is not open`);
+        return errResp(req, sid, "rev:0:none", "not_found", "SESSION_NOT_FOUND", `Session '${sid}' is not open`);
       }
       const current = s.history[s.historyIndex];
+      const cached = s.requestCache.get(req.requestId);
+      if (cached) {
+        const fp = canonicalRequestFingerprint(req);
+        if (cached.fingerprint !== fp) {
+          return errResp(req, sid, current.revision, "validation_error", "REQUEST_ID_CONFLICT", `RequestId '${req.requestId}' already used with a different payload`, s);
+        }
+        return { ...cached.response, duplicate: true, effectsAdded: 0 };
+      }
       if (req.operation === "interrupt") {
         const targetId = req.arguments?.targetRequestId ?? s.pendingRequestId;
         if (targetId) s.cancelledRequests.add(targetId);
@@ -6634,36 +7482,88 @@ function createSessionManager(opts = {}) {
           return errResp(req, sid, current.revision, "validation_error", "NOTHING_TO_UNDO", "Already at initial revision", s);
         }
         s.historyIndex -= 1;
-        const prev = s.history[s.historyIndex];
-        return {
+        s.generation += 1;
+        const prevSnap = s.history[s.historyIndex];
+        const newRev = makeRevisionToken(s.generation, prevSnap.contentHash);
+        const updatedSnap = { ...prevSnap, revision: newRev, generation: s.generation };
+        s.history[s.historyIndex] = updatedSnap;
+        return cacheResponse(s, req, {
           requestId: req.requestId,
           sessionId: sid,
           operation: "undo",
           status: "ok",
-          revision: prev.revision,
+          revision: updatedSnap.revision,
+          generation: updatedSnap.generation,
+          contentHash: updatedSnap.contentHash,
           committed: true,
+          commitStatus: "committed",
+          hostEffectStatus: "none",
+          effectsAdded: 0,
           canUndo: s.historyIndex > 0,
           canRedo: s.historyIndex < s.history.length - 1,
-          definitions: prev.definitions
-        };
+          definitions: updatedSnap.definitions
+        });
       }
       if (req.operation === "redo") {
         if (s.historyIndex >= s.history.length - 1) {
           return errResp(req, sid, current.revision, "validation_error", "NOTHING_TO_REDO", "No redo revision available", s);
         }
         s.historyIndex += 1;
-        const next = s.history[s.historyIndex];
-        return {
+        s.generation += 1;
+        const nextSnap = s.history[s.historyIndex];
+        const newRev = makeRevisionToken(s.generation, nextSnap.contentHash);
+        const updatedSnap = { ...nextSnap, revision: newRev, generation: s.generation };
+        s.history[s.historyIndex] = updatedSnap;
+        return cacheResponse(s, req, {
           requestId: req.requestId,
           sessionId: sid,
           operation: "redo",
           status: "ok",
-          revision: next.revision,
+          revision: updatedSnap.revision,
+          generation: updatedSnap.generation,
+          contentHash: updatedSnap.contentHash,
           committed: true,
+          commitStatus: "committed",
+          hostEffectStatus: "none",
+          effectsAdded: 0,
           canUndo: s.historyIndex > 0,
           canRedo: s.historyIndex < s.history.length - 1,
-          definitions: next.definitions
-        };
+          definitions: updatedSnap.definitions
+        });
+      }
+      if (req.operation === "restore") {
+        const rawDefs = req.arguments?.definitions;
+        if (!Array.isArray(rawDefs) || rawDefs.length > limits.maxDefinitions) {
+          return errResp(req, sid, current.revision, "validation_error", "INVALID_RESTORE", "restore requires bounded definitions array", s);
+        }
+        const restoredDefs = [];
+        for (const item of rawDefs) {
+          if (!item || typeof item !== "object") return errResp(req, sid, current.revision, "validation_error", "INVALID_RESTORE", "Invalid definition entry", s);
+          const parsed = parseDefinitionHeader(String(item.source ?? ""));
+          if (!parsed.ok) return errResp(req, sid, current.revision, "validation_error", "INVALID_RESTORE", parsed.message, s);
+          restoredDefs.push({ name: parsed.name, kind: parsed.kind, source: parsed.source });
+        }
+        const checked = checkCandidate(restoredDefs, s);
+        if (checked.status !== "valid") {
+          return errResp(req, sid, current.revision, "validation_error", "INVALID_RESTORE", "Restored definitions failed check()", s);
+        }
+        const snap = pushSnapshot(s, restoredDefs);
+        return cacheResponse(s, req, {
+          requestId: req.requestId,
+          sessionId: sid,
+          operation: "restore",
+          status: "ok",
+          revision: snap.revision,
+          generation: snap.generation,
+          contentHash: snap.contentHash,
+          committed: true,
+          commitStatus: "committed",
+          hostEffectStatus: "none",
+          effectsAdded: 0,
+          canUndo: s.historyIndex > 0,
+          canRedo: false,
+          definitions: restoredDefs
+        });
       }
       if (req.operation === "export") {
         const exportedSource = buildExportSource(current.definitions);
@@ -6833,7 +7733,10 @@ function createSessionManager(opts = {}) {
           operation: req.operation,
           status: "ok",
           revision: snap.revision,
+          generation: snap.generation,
+          contentHash: snap.contentHash,
           committed: true,
+          commitStatus: "committed",
           canUndo: s.historyIndex > 0,
           canRedo: false,
           definitions: nextDefs
@@ -6917,14 +7820,27 @@ function createSessionManager(opts = {}) {
               };
             }
             effectOutcome = run(planned2, s.manifest, s.grants, s.executors);
+            if (s.effectLedger.length >= 256) s.effectLedger.shift();
+            s.effectLedger.push({
+              requestId: req.requestId,
+              revision: current.revision,
+              executedCount: effectOutcome.executedCount,
+              status: effectOutcome.status
+            });
           }
-          return {
+          const hostEffectStatus = !execute ? planned2.actions.length > 0 ? "planned" : "none" : effectOutcome.status === "ok" ? "ok" : effectOutcome.status === "denied" ? "denied" : effectOutcome.status === "partial_failure" ? "partial_failure" : "failed";
+          return cacheResponse(s, req, {
             requestId: req.requestId,
             sessionId: sid,
             operation: "plan",
             status: effectOutcome && effectOutcome.status !== "ok" ? "host_effect_error" : "ok",
             revision: current.revision,
+            generation: current.generation,
+            contentHash: current.contentHash,
             committed: false,
+            commitStatus: "unchanged",
+            hostEffectStatus,
+            effectsAdded: effectOutcome ? effectOutcome.executedCount : 0,
             canUndo: s.historyIndex > 0,
             canRedo: s.historyIndex < s.history.length - 1,
             value: planned2.state,
@@ -6932,7 +7848,7 @@ function createSessionManager(opts = {}) {
             actionSpans: planned2.actionSpans,
             effectOutcome,
             metrics: planned2.metrics
-          };
+          });
         }
         if (!expr || expr.trim().length === 0) {
           return errResp(req, sid, current.revision, "validation_error", "EMPTY_EXPR", "Expected expression to evaluate", s);

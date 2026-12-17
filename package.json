@@ -69,6 +69,10 @@
       "types": "./dist/src/stdlib/pattern.d.ts",
       "import": "./dist/src/stdlib/pattern.js"
     },
+    "./std/scene": {
+      "types": "./dist/src/stdlib/scene.d.ts",
+      "import": "./dist/src/stdlib/scene.js"
+    },
     "./library": {
       "types": "./dist/src/library/index.d.ts",
       "import": "./dist/src/library/index.js"

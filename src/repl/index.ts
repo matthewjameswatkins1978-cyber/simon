@@ -1,6 +1,7 @@
 export {
   createDefaultPresentationRegistry,
   describePresentationType,
+  escapeUnsafeText,
   formatValueFallback,
   resolvePresentation,
 } from "./presentation.js";
@@ -10,7 +11,7 @@ export type {
   PresentationResult,
   PresentationRole,
 } from "./presentation.js";
-export { DEFAULT_SESSION_LIMITS } from "./protocol.js";
+export { DEFAULT_SESSION_LIMITS, splitTopLevelDefinitions } from "./protocol.js";
 export type {
   DefinitionKind,
   OpenSessionOptions,

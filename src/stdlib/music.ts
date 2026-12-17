@@ -282,5 +282,69 @@ export const STD_MUSIC: PureLibrary = {
         return hz;
       },
     },
+    {
+      name: "music.scale_chord",
+      library: "std.music",
+      version: "1",
+      params: [
+        { name: "root_step", type: TYPE_NUM },
+        { name: "intervals", type: typeList(TYPE_NUM) },
+        { name: "octave_steps", type: TYPE_NUM },
+        { name: "degree", type: TYPE_NUM },
+      ],
+      returnType: typeList(TYPE_NUM),
+      summary: "Build a diatonic triad (degrees +0, +2, +4) in arbitrary N-EDO",
+      impl: ([rootRaw, intervalsRaw, octRaw, degRaw], ctx) => {
+        const root = requireSafeInt(rootRaw as number, "root_step");
+        const intervals = intervalsRaw as readonly number[];
+        const octaveSteps = requireSafeInt(octRaw as number, "octave_steps");
+        const deg = requireSafeInt(degRaw as number, "degree");
+        if (octaveSteps <= 0 || intervals.length === 0) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", "music.scale_chord requires positive octave_steps and non-empty intervals");
+        }
+        ctx.burnFuel(Math.max(1, intervals.length));
+        ctx.alloc(1);
+        for (let i = 0; i < intervals.length; i++) requireSafeInt(intervals[i]!, `intervals[${i}]`);
+        const n = intervals.length;
+        const out = [0, 2, 4].map((offset) => {
+          const d = deg + offset;
+          const oct = Math.floor(d / n);
+          const idx = ((d % n) + n) % n;
+          return requireSafeInt(root + oct * octaveSteps + intervals[idx]!, "chord step");
+        });
+        return Object.freeze(out);
+      },
+    },
+    {
+      name: "music.voice_lead",
+      library: "std.music",
+      version: "1",
+      params: [
+        { name: "from_steps", type: typeList(TYPE_NUM) },
+        { name: "to_steps", type: typeList(TYPE_NUM) },
+      ],
+      returnType: typeRecord({ cost: TYPE_NUM, steps: typeList(TYPE_NUM) }),
+      summary: "Economical sorted L1 voice-leading assignment from from_steps to to_steps",
+      impl: ([fromRaw, toRaw], ctx) => {
+        const from = (fromRaw as readonly number[]).map((x) => requireSafeInt(x, "from_step"));
+        const to = (toRaw as readonly number[]).map((x) => requireSafeInt(x, "to_step"));
+        if (from.length !== to.length) {
+          throw new DataBoundaryError("LENGTH_MISMATCH", `music.voice_lead requires equal voice counts (${from.length} != ${to.length})`);
+        }
+        ctx.burnFuel(Math.max(1, from.length * 2));
+        ctx.alloc(2);
+        const fromIdx = from.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
+        const toSorted = to.slice().sort((a, b) => a - b);
+        const assigned = new Array<number>(from.length);
+        let cost = 0;
+        for (let k = 0; k < fromIdx.length; k++) {
+          const src = fromIdx[k]!;
+          const dst = toSorted[k]!;
+          assigned[src.i] = dst;
+          cost += Math.abs(dst - src.v);
+        }
+        return Object.freeze(Object.assign(Object.create(null), { cost, steps: Object.freeze(assigned) })) as unknown as SimonValue;
+      },
+    },
   ],
 };

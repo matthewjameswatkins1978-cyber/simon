@@ -58,8 +58,8 @@ npm run simon -- plan examples/w1_turtle_star.simon --event draw --payload '{"st
 
 ## 4. Pure Libraries vs Host Capabilities
 
-- **Pure libraries** (`simon-lang/std/*`): `std.text`, `std.math`, `std.time`, `std.rand`, `std.gfx`, `std.music`, `std.pattern`. Selected by the host via `Context.libraries`, fuel/allocation metered, zero side effects.
-- **Capabilities** (`Context.manifest`): `turtle.*`, `music.*`, `ui.*`, `data.*`, `gfx.segment`, `music.tone`, `anim.keyframe`. Calling a capability constructs an immutable `action` value; the host validates and executes the plan in `run()`.
+- **Pure libraries** (`simon-lang/std/*`): `std.text`, `std.math`, `std.time`, `std.rand`, `std.gfx`, `std.music` (including `music.scale_chord`, `music.voice_lead`), `std.pattern` (including `pattern.chord`, `pattern.track`, `pattern.arrange`), `std.scene` (pure bounded SVG scene constructors & transforms). Selected by the host via `Context.libraries`, fuel/allocation metered, zero side effects.
+- **Capabilities** (`Context.manifest`): `turtle.*`, `music.*`, `ui.*`, `data.*`, `gfx.segment`, `music.tone`, `anim.keyframe`, `console.*` (`console.draw_circle`, `console.draw_rect`, `console.draw_line`, `console.play_tone`, `console.clear`). Calling a capability constructs an immutable `action` value; the host validates and executes the plan in `run()`.
 
 ## 5. Testing Pure Calculations Without a Renderer
 

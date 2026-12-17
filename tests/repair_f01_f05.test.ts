@@ -18,7 +18,7 @@ import {
   typeRecord,
 } from "../src/core/index.js";
 import { exportBoundedJsonWithBudget } from "../src/core/data.js";
-import { createExhibitHost, REFERENCE_MANIFEST, run } from "../src/host/index.js";
+import { CONSOLE_MANIFEST, createExhibitHost, REFERENCE_MANIFEST, run } from "../src/host/index.js";
 import { ALL_STD_LIBRARIES, STD_GFX, STD_MATH, STD_MUSIC, STD_RAND, STD_TEXT, STD_TIME } from "../src/stdlib/index.js";
 
 const refCtx = { manifest: REFERENCE_MANIFEST, libraries: ALL_STD_LIBRARIES };
@@ -222,10 +222,15 @@ test("F02: format() preserves precedence in all contexts, control escapes, and G
   // Round-trip all valid example programs
   for (const file of fs.readdirSync("examples").filter((f) => f.endsWith(".simon") && !f.includes("incomplete"))) {
     const src = fs.readFileSync(`examples/${file}`, "utf8");
-    const c1 = check(src, { manifest: file.includes("exhibit") ? createExhibitHost().manifest : REFERENCE_MANIFEST, libraries: ALL_STD_LIBRARIES });
+    const manifest = file.startsWith("demo_")
+      ? CONSOLE_MANIFEST
+      : file.includes("exhibit")
+        ? createExhibitHost().manifest
+        : REFERENCE_MANIFEST;
+    const c1 = check(src, { manifest, libraries: ALL_STD_LIBRARIES });
     assert.equal(c1.status, "valid", `${file}: ${JSON.stringify(c1.diagnostics)}`);
     const fmt = format(c1.ast!);
-    const c2 = check(fmt, { manifest: file.includes("exhibit") ? createExhibitHost().manifest : REFERENCE_MANIFEST, libraries: ALL_STD_LIBRARIES });
+    const c2 = check(fmt, { manifest, libraries: ALL_STD_LIBRARIES });
     assert.equal(c2.status, "valid", `${file} reformat failed: ${JSON.stringify(c2.diagnostics)}`);
   }
 

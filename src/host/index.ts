@@ -13,3 +13,4 @@ export {
   createUiHost,
 } from "./reference-capabilities.js";
 export { EXHIBIT_CAPABILITIES, EXHIBIT_MANIFEST, createExhibitHost } from "./exhibit-capabilities.js";
+export { CONSOLE_CAPABILITIES, CONSOLE_MANIFEST, createConsoleHost } from "./console-capabilities.js";

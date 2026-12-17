@@ -6,6 +6,19 @@ const TYPE_RAT = typeRecord({ n: TYPE_NUM, d: TYPE_NUM });
 const TYPE_EVENT_VAL = typeRecord({ kind: TYPE_TEXT, step: TYPE_NUM, value: TYPE_NUM });
 const TYPE_SEGMENT = typeRecord({ value: TYPE_EVENT_VAL, duration: TYPE_RAT });
 const TYPE_TIMED_EVENT = typeRecord({ onset: TYPE_RAT, duration: TYPE_RAT, value: TYPE_EVENT_VAL });
+const TYPE_TRACK = typeRecord({
+  name: TYPE_TEXT,
+  instrument: TYPE_TEXT,
+  tuning: TYPE_TEXT,
+  events: typeList(TYPE_TIMED_EVENT),
+});
+const TYPE_SCORE = typeRecord({
+  kind: TYPE_TEXT,
+  tempo: TYPE_NUM,
+  tuning: TYPE_TEXT,
+  tracks: typeList(TYPE_TRACK),
+});
+const ALLOWED_INSTRUMENTS = new Set(["sine", "triangle", "square", "sawtooth", "noise"]);
 
 type EventVal = { readonly kind: string; readonly step: number; readonly value: number };
 type Segment = { readonly value: EventVal; readonly duration: RatValue };
@@ -415,6 +428,101 @@ export const STD_PATTERN: PureLibrary = {
           return cmpRat(x.onset, y.onset);
         });
         return Object.freeze(merged as unknown as SimonValue[]);
+      },
+    },
+    {
+      name: "pattern.chord",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "steps", type: typeList(TYPE_NUM) },
+        { name: "duration", type: TYPE_RAT },
+        { name: "velocity", type: TYPE_NUM },
+      ],
+      returnType: typeList(TYPE_TIMED_EVENT),
+      summary: "Construct simultaneous chord TimedEvents at onset 0/1",
+      impl: ([stepsRaw, durRaw, velRaw], ctx) => {
+        const steps = stepsRaw as readonly number[];
+        const dur = assertPositiveRat(durRaw, () => ctx.burnFuel(1));
+        const vel = velRaw as number;
+        if (!Number.isFinite(vel) || vel < 0 || vel > 1) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `pattern.chord velocity must be in [0, 1], got ${vel}`);
+        }
+        if (steps.length > ctx.limits.maxListLength) {
+          throw new DataBoundaryError("LIST_TOO_LONG", "pattern.chord exceeds maxListLength");
+        }
+        const onset0: RatValue = { n: 0, d: 1 };
+        const out: TimedEvent[] = [];
+        for (let i = 0; i < steps.length; i++) {
+          ctx.burnFuel(1);
+          ctx.alloc(2);
+          out.push(mkTimedEvent(onset0, dur, mkEventVal("note", requireSafeInt(steps[i]!, "step"), vel)));
+        }
+        return Object.freeze(out as unknown as SimonValue[]);
+      },
+    },
+    {
+      name: "pattern.track",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "name", type: TYPE_TEXT },
+        { name: "instrument", type: TYPE_TEXT },
+        { name: "tuning", type: TYPE_TEXT },
+        { name: "events", type: typeList(TYPE_TIMED_EVENT) },
+      ],
+      returnType: TYPE_TRACK,
+      summary: "Tag a TimedEvent trace with track name, waveform ('sine'|'triangle'|'square'|'sawtooth'|'noise'), and explicit tuning",
+      impl: ([nameRaw, instRaw, tuningRaw, eventsRaw], ctx) => {
+        const name = nameRaw as string;
+        const instrument = instRaw as string;
+        const tuning = tuningRaw as string;
+        if (!ALLOWED_INSTRUMENTS.has(instrument)) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `Unsupported instrument '${instrument}'; expected sine|triangle|square|sawtooth|noise`);
+        }
+        if (tuning.length === 0) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", "pattern.track requires explicit non-empty tuning");
+        }
+        const events = eventsRaw as readonly TimedEvent[];
+        ctx.alloc(1);
+        ctx.burnFuel(Math.max(1, events.length));
+        return freezeRec({ name, instrument, tuning, events }) as unknown as SimonValue;
+      },
+    },
+    {
+      name: "pattern.arrange",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "tempo_bpm", type: TYPE_NUM },
+        { name: "tracks", type: typeList(TYPE_TRACK) },
+      ],
+      returnType: TYPE_SCORE,
+      summary: "Combine 1..4 tracks into a tagged musical_pattern score at explicit tempo_bpm",
+      impl: ([tempoRaw, tracksRaw], ctx) => {
+        const tempo = tempoRaw as number;
+        if (!Number.isFinite(tempo) || tempo <= 0 || tempo > 600) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `pattern.arrange tempo_bpm must be in (0, 600], got ${tempo}`);
+        }
+        const tracks = tracksRaw as readonly { readonly tuning: string; readonly events: readonly unknown[] }[];
+        if (tracks.length === 0 || tracks.length > 4) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `pattern.arrange requires 1..4 tracks, got ${tracks.length}`);
+        }
+        let total = 0;
+        for (const tr of tracks) {
+          total += tr.events.length;
+          if (total > 512) {
+            throw new DataBoundaryError("LIST_TOO_LONG", "pattern.arrange total events across tracks exceeds 512");
+          }
+        }
+        ctx.alloc(1);
+        ctx.burnFuel(Math.max(1, tracks.length));
+        return freezeRec({
+          kind: "musical_pattern",
+          tempo,
+          tuning: tracks[0]!.tuning,
+          tracks,
+        }) as unknown as SimonValue;
       },
     },
   ],

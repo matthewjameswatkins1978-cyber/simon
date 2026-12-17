@@ -19,7 +19,8 @@ export type SessionOperation =
   | "reset"
   | "close"
   | "plan"
-  | "diff";
+  | "diff"
+  | "restore";
 
 export type SessionStatus =
   | "ok"
@@ -74,7 +75,13 @@ export interface SessionResponse {
   readonly operation: SessionOperation;
   readonly status: SessionStatus;
   readonly revision: string;
+  readonly generation?: number;
+  readonly contentHash?: string;
   readonly committed: boolean;
+  readonly commitStatus?: "committed" | "unchanged" | "failed";
+  readonly hostEffectStatus?: "none" | "planned" | "ok" | "denied" | "failed" | "partial_failure";
+  readonly duplicate?: boolean;
+  readonly effectsAdded?: number;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly value?: unknown;
@@ -94,7 +101,55 @@ export interface SessionResponse {
 }
 
 export interface OpenSessionOptions {
-  readonly profile?: "reference" | "exhibit" | "pure";
+  readonly profile?: "reference" | "exhibit" | "pure" | "console";
   readonly withStdlib?: boolean;
   readonly presentationRole?: PresentationRole;
+}
+
+export function splitTopLevelDefinitions(source: string): SessionDefinition[] {
+  const lines = source.split(/\r?\n/);
+  const blocks: string[] = [];
+  let current: string[] = [];
+  let braceDepth = 0;
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let inString = false;
+
+  const isTopDecl = (line: string): boolean => /^(type|let|fn|on)\s+[a-zA-Z_][a-zA-Z0-9_]*/.test(line.trim());
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (braceDepth === 0 && parenDepth === 0 && bracketDepth === 0 && !inString && isTopDecl(line) && current.length > 0) {
+      const joined = current.join("\n").trim();
+      if (joined.length > 0) blocks.push(joined);
+      current = [];
+    }
+    if (current.length === 0 && (trimmed.length === 0 || trimmed.startsWith("//"))) {
+      continue;
+    }
+    current.push(line);
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i]!;
+      if (ch === "/" && line[i + 1] === "/" && !inString) break;
+      if (ch === '"' && line[i - 1] !== "\\") inString = !inString;
+      if (inString) continue;
+      if (ch === "{") braceDepth++;
+      else if (ch === "}") braceDepth = Math.max(0, braceDepth - 1);
+      else if (ch === "(") parenDepth++;
+      else if (ch === ")") parenDepth = Math.max(0, parenDepth - 1);
+      else if (ch === "[") bracketDepth++;
+      else if (ch === "]") bracketDepth = Math.max(0, bracketDepth - 1);
+    }
+  }
+  const tail = current.join("\n").trim();
+  if (tail.length > 0) blocks.push(tail);
+
+  const defs: SessionDefinition[] = [];
+  for (const b of blocks) {
+    const m = b.match(/^(type|let|fn|on)\s+([a-zA-Z_][a-zA-Z0-9_]*)/);
+    if (m) {
+      defs.push({ kind: m[1] as DefinitionKind, name: m[2]!, source: b });
+    }
+  }
+  return defs;
 }

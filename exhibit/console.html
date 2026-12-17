@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Simon Creative Console</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --fg: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --err: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: system-ui, -apple-system, sans-serif;
+      line-height: 1.45;
+    }
+    .cc-shell {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+    .cc-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 16px;
+    }
+    .cc-title {
+      font-family: var(--mono);
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .cc-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+    }
+    .cc-badge {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+    .cc-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 12px;
+    }
+    @media (max-width: 860px) {
+      .cc-grid { grid-template-columns: 1fr; }
+    }
+    .cc-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .cc-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    select, button, input, textarea {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--fg);
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 6px 10px;
+    }
+    button { cursor: pointer; }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button[aria-pressed="true"] { border-color: var(--ok); color: var(--ok); }
+    textarea#cc-editor {
+      width: 100%;
+      min-height: 290px;
+      resize: vertical;
+      line-height: 1.4;
+    }
+    .cc-cmd-row {
+      display: flex;
+      gap: 6px;
+    }
+    .cc-cmd-row input { flex: 1; }
+    .cc-canvas {
+      background: #ffffff;
+      border-radius: 6px;
+      min-height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .cc-canvas svg { width: 100%; max-height: 240px; height: auto; display: block; }
+    .cc-timeline {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      max-height: 140px;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 6px;
+    }
+    .cc-note-row { padding: 2px 4px; border-radius: 3px; }
+    .cc-note-row.active { background: #1d4ed8; color: #ffffff; }
+    .cc-diag {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      white-space: pre-wrap;
+      padding: 8px;
+      border-radius: 4px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+    }
+    .cc-diag.ok { border-color: var(--ok); color: #bbf7d0; }
+    .cc-diag.err { border-color: var(--err); color: #fecaca; }
+    pre#cc-output {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 8px;
+      max-height: 180px;
+      overflow: auto;
+    }
+    .cc-muted { color: var(--muted); font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <main id="creative-console-root" class="cc-shell">
+    <header class="cc-header">
+      <div>
+        <div class="cc-title">SIMON CREATIVE CONSOLE</div>
+        <div id="cc-status" class="cc-muted">Initialising worker...</div>
+      </div>
+      <div class="cc-badges">
+        <span id="cc-revision" class="cc-badge">rev:0:none</span>
+        <span id="cc-motion-badge" class="cc-badge">Motion: standard</span>
+      </div>
+    </header>
+
+    <section class="cc-grid">
+      <div class="cc-card">
+        <div class="cc-toolbar">
+          <label for="cc-demo-select" class="cc-muted">Demo:</label>
+          <select id="cc-demo-select" aria-label="Select demonstration program"></select>
+          <button id="cc-run-btn" type="button">Run / Live Replace</button>
+          <button id="cc-cancel-btn" type="button">Cancel Worker</button>
+        </div>
+        <textarea id="cc-editor" aria-label="Simon source editor" spellcheck="false"></textarea>
+        <div class="cc-toolbar">
+          <button id="cc-undo-btn" type="button" disabled>Undo</button>
+          <button id="cc-redo-btn" type="button" disabled>Redo</button>
+          <button id="cc-export-btn" type="button">Export</button>
+          <button id="cc-help-btn" type="button">Help (:find draw)</button>
+        </div>
+        <div class="cc-cmd-row">
+          <input id="cc-cmd-input" type="text" aria-label="Command console" placeholder="Enter Simon expression or :find / :help / :export / :undo" />
+          <button id="cc-cmd-btn" type="button">Eval</button>
+        </div>
+        <div id="cc-diagnostics" class="cc-diag" role="status">Ready.</div>
+      </div>
+
+      <div class="cc-card">
+        <div class="cc-toolbar">
+          <button id="cc-play-btn" type="button">Play (Space)</button>
+          <button id="cc-pause-btn" type="button">Pause</button>
+          <button id="cc-stop-btn" type="button">Stop (S)</button>
+          <button id="cc-reset-btn" type="button">Reset (R)</button>
+          <button id="cc-audio-btn" type="button" aria-pressed="false">Audio: OFF (Enable)</button>
+        </div>
+        <div id="cc-canvas" class="cc-canvas" aria-label="Simon graphics output"></div>
+        <div id="cc-beat-readout" class="cc-muted">State: ready | Beat: 0.00</div>
+        <div id="cc-timeline" class="cc-timeline" aria-label="Musical timeline"></div>
+        <pre id="cc-output" aria-label="Structured output"></pre>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./console.bundle.js"></script>
+</body>
+</html>

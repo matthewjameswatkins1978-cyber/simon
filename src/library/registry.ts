@@ -8,6 +8,7 @@ import {
   TYPE_ACTION,
   typeToString,
 } from "../core/types.js";
+import { CONSOLE_MANIFEST } from "../host/console-capabilities.js";
 import { EXHIBIT_MANIFEST } from "../host/exhibit-capabilities.js";
 import { REFERENCE_MANIFEST } from "../host/reference-capabilities.js";
 import { ALL_STD_LIBRARIES } from "../stdlib/index.js";
@@ -404,8 +405,9 @@ const STDLIB_META: Readonly<Record<string, ModuleMeta>> = {
   "std.time": { domains: ["time", "exact_time"], summary: "Safe-integer exact rational arithmetic, tick conversion, and half-open windows" },
   "std.rand": { domains: ["rand", "generative"], summary: "Deterministic seeded Mulberry32 PRNG and 32-bit integer hashing" },
   "std.gfx": { domains: ["gfx", "geometry", "sdf"], summary: "2x3 affine transforms, turtle fold, cubic Bezier sampling, HSL hex, and SDF primitives" },
-  "std.music": { domains: ["music", "tuning"], summary: "Integer pitch steps, explicit EDO/just tunings, scale degrees, and Hz conversion" },
-  "std.pattern": { domains: ["pattern", "music", "rhythm"], summary: "Exact-rational timed Segment/TimedEvent algebra, Euclidean rhythms, windows, and canons" },
+  "std.music": { domains: ["music", "tuning"], summary: "Integer pitch steps, explicit EDO/just tunings, scale degrees, chords, and voice leading" },
+  "std.pattern": { domains: ["pattern", "music", "rhythm"], summary: "Exact-rational timed Segment/TimedEvent algebra, Euclidean rhythms, chords, tracks, and canons" },
+  "std.scene": { domains: ["graphics", "scene", "geometry"], summary: "Immutable retained scene constructors, styling, transforms, and composition" },
 };
 
 export function buildEcosystemFromSources(opts: {
@@ -459,6 +461,12 @@ export function createDefaultEcosystem(): LibraryEcosystem {
         version: "1",
         manifest: EXHIBIT_MANIFEST,
         meta: { domains: ["graphics", "music", "animation", "capabilities"], summary: "Cross-media exhibit capabilities (gfx.segment, music.tone, anim.keyframe)" },
+      },
+      {
+        moduleId: "cap.console",
+        version: "1",
+        manifest: CONSOLE_MANIFEST,
+        meta: { domains: ["graphics", "audio", "console", "capabilities"], summary: "Creative console drawing and tone capabilities" },
       },
     ],
   });

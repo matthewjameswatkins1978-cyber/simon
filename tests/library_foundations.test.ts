@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { check, TYPE_ACTION, TYPE_NUM, typeRecord } from "../src/core/index.js";
+import { CONSOLE_MANIFEST } from "../src/host/console-capabilities.js";
 import { EXHIBIT_MANIFEST } from "../src/host/exhibit-capabilities.js";
 import { REFERENCE_MANIFEST } from "../src/host/reference-capabilities.js";
 import { ALL_STD_LIBRARIES, STD_MATH, STD_PATTERN } from "../src/stdlib/index.js";
@@ -29,6 +30,7 @@ test("library: stable semantic identities, deterministic digests, and live valid
     manifests: [
       { moduleId: "cap.reference", manifest: REFERENCE_MANIFEST },
       { moduleId: "cap.exhibit", manifest: EXHIBIT_MANIFEST },
+      { moduleId: "cap.console", manifest: CONSOLE_MANIFEST },
     ],
     docs: DEFAULT_EXTENDED_DOCS,
     executeExamples: true,

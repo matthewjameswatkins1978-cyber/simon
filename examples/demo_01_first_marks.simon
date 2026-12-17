@@ -1,0 +1,43 @@
+// Demo 01: First Marks — basic drawing & immutable scene composition
+fn build_marks(cx: num, cy: num) -> {
+  kind: text,
+  background: text,
+  elements: list<{
+    shape: text, x: num, y: num, x1: num, y1: num, x2: num, y2: num,
+    cx: num, cy: num, r: num, width: num, height: num,
+    strokeWidth: num, size: num, opacity: num,
+    fill: text, stroke: text, content: text, transform: text,
+    points: list<{ x: num, y: num }>
+  }>
+} {
+  let s0 = scene.empty("#111318")
+  let bg_rect = scene.rect(20, 20, 200, 200, "#191d26", "#2f3748")
+  let sun = scene.circle(cx, cy, 42, "#f4b942", "#ffffff")
+  let ring = scene.circle(cx, cy, 68, "none", "#88c0d0")
+  let horizon = scene.line(20, 175, 220, 175, "#a3be8c", 3)
+  let title = scene.text(32, 42, "FIRST MARKS", "#eef1f7", 12)
+  s0
+    |> scene.add(bg_rect)
+    |> scene.add(ring)
+    |> scene.add(sun)
+    |> scene.add(horizon)
+    |> scene.add(title)
+}
+
+on render(e: { cx: num, cy: num }) -> {
+  state: {
+    kind: text,
+    background: text,
+    elements: list<{
+      shape: text, x: num, y: num, x1: num, y1: num, x2: num, y2: num,
+      cx: num, cy: num, r: num, width: num, height: num,
+      strokeWidth: num, size: num, opacity: num,
+      fill: text, stroke: text, content: text, transform: text,
+      points: list<{ x: num, y: num }>
+    }>
+  },
+  actions: list<action>
+} = {
+  state: build_marks(e.cx, e.cy),
+  actions: []
+}
