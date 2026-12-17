@@ -1,0 +1,738 @@
+{
+  "format": "simon-music-round3-demo-v1",
+  "meter": {
+    "bar": [
+      1,
+      1
+    ],
+    "levels": [
+      {
+        "grid": [
+          1,
+          1
+        ],
+        "weight": 3
+      },
+      {
+        "grid": [
+          1,
+          2
+        ],
+        "weight": 2
+      },
+      {
+        "grid": [
+          1,
+          4
+        ],
+        "weight": 1
+      },
+      {
+        "grid": [
+          1,
+          8
+        ],
+        "weight": 0.5
+      }
+    ]
+  },
+  "scale": {
+    "root": 60,
+    "intervals": [
+      0,
+      2,
+      4,
+      5,
+      7,
+      9,
+      11
+    ],
+    "octaveSteps": 12,
+    "degreeWeights": [
+      1,
+      0.15,
+      0.45,
+      0.15,
+      0.7,
+      0.1,
+      0.1
+    ]
+  },
+  "phrases": [
+    {
+      "index": 0,
+      "start": [
+        0,
+        1
+      ],
+      "end": [
+        7,
+        8
+      ],
+      "indices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "index": 1,
+      "start": [
+        1,
+        1
+      ],
+      "end": [
+        2,
+        1
+      ],
+      "indices": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    }
+  ],
+  "melody": [
+    {
+      "onset": [
+        0,
+        1
+      ],
+      "duration": [
+        1,
+        4
+      ],
+      "kind": "note",
+      "value": 1.1625,
+      "step": 72,
+      "phraseIndex": 0,
+      "metricWeight": 6.5,
+      "metricNorm": 1,
+      "scaleNorm": 1
+    },
+    {
+      "onset": [
+        1,
+        4
+      ],
+      "duration": [
+        1,
+        4
+      ],
+      "kind": "note",
+      "value": 1.179131868131868,
+      "step": 76,
+      "phraseIndex": 0,
+      "metricWeight": 1.5,
+      "metricNorm": 0.23076923076923078,
+      "scaleNorm": 0.45
+    },
+    {
+      "onset": [
+        1,
+        2
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "kind": "note",
+      "value": 1.518241758241758,
+      "step": 79,
+      "phraseIndex": 0,
+      "metricWeight": 3.5,
+      "metricNorm": 0.5384615384615384,
+      "scaleNorm": 0.7
+    },
+    {
+      "onset": [
+        5,
+        8
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "kind": "note",
+      "value": 1.1488351648351647,
+      "step": 76,
+      "phraseIndex": 0,
+      "metricWeight": 0.5,
+      "metricNorm": 0.07692307692307693,
+      "scaleNorm": 0.45
+    },
+    {
+      "onset": [
+        3,
+        4
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "kind": "note",
+      "value": 1.170989010989011,
+      "step": 72,
+      "phraseIndex": 0,
+      "metricWeight": 1.5,
+      "metricNorm": 0.23076923076923078,
+      "scaleNorm": 1
+    },
+    {
+      "onset": [
+        7,
+        8
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "kind": "rest",
+      "value": 0,
+      "step": 0,
+      "phraseIndex": null
+    },
+    {
+      "onset": [
+        1,
+        1
+      ],
+      "duration": [
+        1,
+        4
+      ],
+      "kind": "note",
+      "value": 1.1175,
+      "step": 79,
+      "phraseIndex": 1,
+      "metricWeight": 6.5,
+      "metricNorm": 1,
+      "scaleNorm": 0.7
+    },
+    {
+      "onset": [
+        5,
+        4
+      ],
+      "duration": [
+        1,
+        4
+      ],
+      "kind": "note",
+      "value": 1.1415,
+      "step": 76,
+      "phraseIndex": 1,
+      "metricWeight": 1.5,
+      "metricNorm": 0.23076923076923078,
+      "scaleNorm": 0.45
+    },
+    {
+      "onset": [
+        3,
+        2
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "kind": "note",
+      "value": 1.4621538461538461,
+      "step": 74,
+      "phraseIndex": 1,
+      "metricWeight": 3.5,
+      "metricNorm": 0.5384615384615384,
+      "scaleNorm": 0.15
+    },
+    {
+      "onset": [
+        13,
+        8
+      ],
+      "duration": [
+        1,
+        8
+      ],
+      "kind": "note",
+      "value": 1.2286153846153847,
+      "step": 76,
+      "phraseIndex": 1,
+      "metricWeight": 0.5,
+      "metricNorm": 0.07692307692307693,
+      "scaleNorm": 0.45
+    },
+    {
+      "onset": [
+        7,
+        4
+      ],
+      "duration": [
+        1,
+        4
+      ],
+      "kind": "note",
+      "value": 1.2807692307692307,
+      "step": 72,
+      "phraseIndex": 1,
+      "metricWeight": 1.5,
+      "metricNorm": 0.23076923076923078,
+      "scaleNorm": 1
+    }
+  ],
+  "harmony": {
+    "chordSpec": {
+      "root": 60,
+      "intervals": [
+        0,
+        2,
+        4,
+        5,
+        7,
+        9,
+        11
+      ],
+      "octaveSteps": 12,
+      "shape": [
+        0,
+        2,
+        4
+      ]
+    },
+    "spans": [
+      {
+        "index": 0,
+        "degree": 0,
+        "onset": [
+          0,
+          1
+        ],
+        "duration": [
+          1,
+          2
+        ],
+        "chord": [
+          60,
+          64,
+          67
+        ],
+        "pcs": [
+          0,
+          4,
+          7
+        ]
+      },
+      {
+        "index": 1,
+        "degree": 5,
+        "onset": [
+          1,
+          2
+        ],
+        "duration": [
+          1,
+          2
+        ],
+        "chord": [
+          69,
+          72,
+          76
+        ],
+        "pcs": [
+          9,
+          0,
+          4
+        ]
+      },
+      {
+        "index": 2,
+        "degree": 3,
+        "onset": [
+          1,
+          1
+        ],
+        "duration": [
+          1,
+          2
+        ],
+        "chord": [
+          65,
+          69,
+          72
+        ],
+        "pcs": [
+          5,
+          9,
+          0
+        ]
+      },
+      {
+        "index": 3,
+        "degree": 4,
+        "onset": [
+          3,
+          2
+        ],
+        "duration": [
+          1,
+          2
+        ],
+        "chord": [
+          67,
+          71,
+          74
+        ],
+        "pcs": [
+          7,
+          11,
+          2
+        ]
+      }
+    ],
+    "voices": [
+      {
+        "index": 0,
+        "steps": [
+          60,
+          60,
+          60,
+          59
+        ],
+        "pattern": [
+          {
+            "step": 60,
+            "value": 1,
+            "duration": [
+              1,
+              2
+            ]
+          },
+          {
+            "step": 60,
+            "value": 1,
+            "duration": [
+              1,
+              2
+            ]
+          },
+          {
+            "step": 60,
+            "value": 1,
+            "duration": [
+              1,
+              2
+            ]
+          },
+          {
+            "step": 59,
+            "value": 1,
+            "duration": [
+              1,
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "steps": [
+          64,
+          64,
+          65,
+          62
+        ],
+        "pattern": [
+          {
+            "step": 64,
+            "value": 1,
+            "duration": [
+              1,
+              2
+            ]
+          },
+          {
+            "step": 64,
+            "value": 1,
+            "duration": [
+              1,
+              2
+            ]
+          },
+          {
+            "step": 65,
+            "value": 1,
+            "duration": [
+              1,
+              2
+            ]
+          },
+          {
+            "step": 62,
+            "value": 1,
+            "duration": [
+              1,
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "steps": [
+          67,
+          69,
+          69,
+          67
+        ],
+        "pattern": [
+          {
+            "step": 67,
+            "value": 1,
+            "duration": [
+              1,
+              2
+            ]
+          },
+          {
+            "step": 69,
+            "value": 1,
+            "duration": [
+              1,
+              2
+            ]
+          },
+          {
+            "step": 69,
+            "value": 1,
+            "duration": [
+              1,
+              2
+            ]
+          },
+          {
+            "step": 67,
+            "value": 1,
+            "duration": [
+              1,
+              2
+            ]
+          }
+        ]
+      }
+    ],
+    "movements": [
+      {
+        "index": 0,
+        "cost": 0,
+        "evaluated": 0,
+        "from": null,
+        "to": [
+          60,
+          64,
+          67
+        ]
+      },
+      {
+        "index": 1,
+        "cost": 2,
+        "evaluated": 6,
+        "from": [
+          60,
+          64,
+          67
+        ],
+        "to": [
+          60,
+          64,
+          69
+        ]
+      },
+      {
+        "index": 2,
+        "cost": 1,
+        "evaluated": 6,
+        "from": [
+          60,
+          64,
+          69
+        ],
+        "to": [
+          60,
+          65,
+          69
+        ]
+      },
+      {
+        "index": 3,
+        "cost": 6,
+        "evaluated": 6,
+        "from": [
+          60,
+          65,
+          69
+        ],
+        "to": [
+          59,
+          62,
+          67
+        ]
+      }
+    ],
+    "totalCost": 9,
+    "naiveCost": 43
+  },
+  "harmony19": {
+    "spans": [
+      {
+        "index": 0,
+        "degree": 0,
+        "onset": [
+          0,
+          1
+        ],
+        "duration": [
+          1,
+          2
+        ],
+        "chord": [
+          0,
+          6,
+          11
+        ]
+      },
+      {
+        "index": 1,
+        "degree": 5,
+        "onset": [
+          1,
+          2
+        ],
+        "duration": [
+          1,
+          2
+        ],
+        "chord": [
+          14,
+          19,
+          25
+        ]
+      },
+      {
+        "index": 2,
+        "degree": 3,
+        "onset": [
+          1,
+          1
+        ],
+        "duration": [
+          1,
+          2
+        ],
+        "chord": [
+          8,
+          14,
+          19
+        ]
+      },
+      {
+        "index": 3,
+        "degree": 4,
+        "onset": [
+          3,
+          2
+        ],
+        "duration": [
+          1,
+          2
+        ],
+        "chord": [
+          11,
+          17,
+          22
+        ]
+      }
+    ],
+    "voices": [
+      {
+        "index": 0,
+        "steps": [
+          0,
+          0,
+          0,
+          3
+        ]
+      },
+      {
+        "index": 1,
+        "steps": [
+          6,
+          6,
+          8,
+          11
+        ]
+      },
+      {
+        "index": 2,
+        "steps": [
+          11,
+          14,
+          14,
+          17
+        ]
+      }
+    ],
+    "totalCost": 14
+  },
+  "tuningCents": {
+    "12-EDO": [
+      7200,
+      7600,
+      7900,
+      7600,
+      7200,
+      7900,
+      7600,
+      7400,
+      7600,
+      7200
+    ],
+    "19-EDO": [
+      4547.368421,
+      4800,
+      4989.473684,
+      4800,
+      4547.368421,
+      4989.473684,
+      4800,
+      4673.684211,
+      4800,
+      4547.368421
+    ],
+    "31-EDO": [
+      2787.096774,
+      2941.935484,
+      3058.064516,
+      2941.935484,
+      2787.096774,
+      3058.064516,
+      2941.935484,
+      2864.516129,
+      2941.935484,
+      2787.096774
+    ],
+    "just-5limit": [
+      7200,
+      7586.313714,
+      7901.955001,
+      7586.313714,
+      7200,
+      7901.955001,
+      7586.313714,
+      7403.910002,
+      7586.313714,
+      7200
+    ]
+  }
+}
