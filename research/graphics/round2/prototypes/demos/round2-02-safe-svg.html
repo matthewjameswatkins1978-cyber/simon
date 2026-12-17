@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SIMON-GRAPHICS-002 · Round 2 · 02 — Safe SVG emission sandbox</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 20px; background: #fafaf7; color: #222; }
+  h1 { font-size: 17px; } h1 small { color: #777; font-weight: normal; }
+  .row { display: flex; gap: 18px; flex-wrap: wrap; }
+  .panel { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; }
+  button { font: inherit; padding: 4px 10px; margin: 2px; border-radius: 6px; border: 1px solid #bbb; background: #fff; cursor: pointer; }
+  input[type=text] { font: inherit; width: 22em; padding: 3px 6px; }
+  pre { background: #f4f4ef; border-radius: 6px; padding: 8px; font-size: 10.5px; max-height: 300px; overflow: auto; max-width: 40em; white-space: pre-wrap; }
+  .note { color: #555; max-width: 58em; }
+  .ok { color: #1c6b2e; font-weight: bold; } .bad { color: #a33; font-weight: bold; }
+  #stage svg { border: 1px solid #eee; border-radius: 6px; }
+</style>
+</head>
+<body>
+<h1>02 — Safe SVG emission sandbox <small>· SIMON-GRAPHICS-002 · strict colour schema + allowlisted, escaped, fail-closed serialisation</small></h1>
+<p class="note">The F05 defect: host code interpolated unvalidated colour text into SVG attributes
+(<code>stroke="${color}"</code>), so <code>a" b="c</code> minted an unauthorised attribute. The repair contract,
+exercised here: colours are strict <code>#rrggbb</code> (or the literal <code>none</code>), text is escaped, elements
+and attributes are allowlisted, numbers are finite and bounded, caps are preflighted — and on <b>any</b> violation
+<code>buildSvg</code> emits <b>nothing at all</b> (fail-closed). Try the hostile probes.</p>
+<div class="row">
+  <div class="panel">
+    <div><label>colour <input type="text" id="inColor" value="#e4572e"></label></div>
+    <div><label>label text <input type="text" id="inLabel" value="hello"></label></div>
+    <div>
+      <button id="btnRender">render scene</button>
+      <span style="color:#777">probes:</span>
+      <button data-probe="color">hostile colour a" b="c</button>
+      <button data-probe="script">&lt;script&gt; label</button>
+      <button data-probe="js">javascript: label</button>
+      <button data-probe="none">colour "none"</button>
+      <button data-probe="smuggle">onclick smuggle</button>
+      <button data-probe="nan">NaN coordinate</button>
+      <button data-probe="cap">501 elements</button>
+    </div>
+    <div id="status">status: ready</div>
+    <div id="stage"></div>
+    <div><b>Emitted SVG</b> (exactly what is sent to the DOM):</div>
+    <pre id="out"></pre>
+  </div>
+  <div class="panel">
+    <div><b>Validation contract</b> (fail-closed, in order):</div>
+    <pre id="contract"></pre>
+    <div class="note">This demo inserts the serialised string into <code>innerHTML</code> — the exact sink
+    that was dangerous in the defective version — and it is safe <i>because</i> the serializer is the only
+    producer: raw markup is not accepted from any input.</div>
+  </div>
+</div>
+<script src="../lib/timed.js"></script>
+<script>
+(function () {
+  'use strict';
+  const T = globalThis.SimonTimed;
+  const $ = (id) => document.getElementById(id);
+
+  $('contract').textContent = [
+    '1. scene size: width/height finite, 1..2000',
+    '2. background + stroke/fill: strict #rrggbb or literal "none"',
+    '3. element types: line | circle | polyline | path | text (allowlist)',
+    '4. attributes: per-element allowlist; ANY unknown key (onclick, d, href) is refused',
+    '5. numbers: finite, bounded per attribute (x,y ±4000; stroke-width 0.01..200 …)',
+    '6. text: escaped (&amp; &lt; &gt; &quot; &apos;), max 64 chars',
+    '7. caps: <=500 elements, <=256 points per polyline/path, <=64 KiB output',
+    '8. refusal carries NO output: { ok:false, error } — zero untrusted effects',
+  ].join('\n');
+
+  function scene(color, label, extraElements) {
+    return {
+      width: 360, height: 220, background: '#101418',
+      elements: [
+        { type: 'line', x1: 30, y1: 40, x2: 330, y2: 40, stroke: color, 'stroke-width': 4 },
+        { type: 'circle', cx: 180, cy: 110, r: 46, fill: color, stroke: '#ffffff', 'stroke-width': 2 },
+        { type: 'text', x: 30, y: 195, content: label, fill: '#ffffff', 'font-size': 16 },
+      ].concat(extraElements || []),
+    };
+  }
+
+  function show(result) {
+    if (result.ok) {
+      $('status').innerHTML = '<span class="ok">ACCEPTED</span> — output is fully validated and escaped';
+      $('out').textContent = result.svg;
+      $('stage').innerHTML = result.svg; /* the sink that was dangerous; now safe by construction */
+    } else {
+      $('status').innerHTML = '<span class="bad">REFUSED</span> — code: ' + result.error.code +
+        ' · fail-closed: no output emitted';
+      $('out').textContent = '(no output — refusal carries no renderable bytes)';
+      $('stage').innerHTML = '';
+    }
+  }
+
+  $('btnRender').addEventListener('click', () => {
+    show(T.buildSvg(scene($('inColor').value, $('inLabel').value)));
+  });
+
+  const PROBES = {
+    color: () => show(T.buildSvg(scene('a" b="c', 'hostile colour probe'))),
+    script: () => show(T.buildSvg(scene('#e4572e', '<' + 'script>alert(1)<' + '/script>'))),
+    js: () => show(T.buildSvg(scene('#e4572e', 'javascript:alert(1)'))),
+    none: () => show(T.buildSvg(scene('none', 'valid literal keyword'))),
+    smuggle: () => {
+      const el = { type: 'line', x1: 1, y1: 1, x2: 2, y2: 2, stroke: '#ffffff', 'stroke-width': 2, onclick: 'steal()' };
+      show(T.buildSvg({ width: 100, height: 100, background: '#101418', elements: [el] }));
+    },
+    nan: () => {
+      const el = { type: 'line', x1: NaN, y1: 1, x2: 2, y2: 2, stroke: '#ffffff', 'stroke-width': 2 };
+      show(T.buildSvg({ width: 100, height: 100, background: '#101418', elements: [el] }));
+    },
+    cap: () => {
+      const els = [];
+      for (let i = 0; i < 501; i++) els.push({ type: 'circle', cx: 5, cy: 5, r: 1, fill: '#ffffff' });
+      show(T.buildSvg({ width: 100, height: 100, background: '#101418', elements: els }));
+    },
+  };
+  for (const b of document.querySelectorAll('[data-probe]')) {
+    b.addEventListener('click', PROBES[b.dataset.probe]);
+  }
+
+  /* initial render: #probe=<name> runs a hostile probe for deterministic screenshots */
+  const probe = new URLSearchParams(location.hash.replace(/^#/, '')).get('probe');
+  if (probe && PROBES[probe]) PROBES[probe]();
+  else show(T.buildSvg(scene($('inColor').value, $('inLabel').value)));
+})();
+</script>
+</body>
+</html>

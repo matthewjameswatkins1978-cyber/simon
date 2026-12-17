@@ -1,0 +1,275 @@
+{
+  "fixture": "r2-gfx-timeline-baseline",
+  "generator": "prototypes/emit-artifacts.mjs (deterministic, no clock)",
+  "seed": 7,
+  "fps": 12,
+  "total": {
+    "exact": {
+      "n": 9,
+      "d": 4
+    },
+    "decimal": 2.25
+  },
+  "onsets": [
+    {
+      "segment": 0,
+      "exact": {
+        "n": 0,
+        "d": 1
+      },
+      "decimal": 0
+    },
+    {
+      "segment": 1,
+      "exact": {
+        "n": 1,
+        "d": 3
+      },
+      "decimal": 0.3333333333333333
+    },
+    {
+      "segment": 2,
+      "exact": {
+        "n": 1,
+        "d": 2
+      },
+      "decimal": 0.5
+    },
+    {
+      "segment": 3,
+      "exact": {
+        "n": 3,
+        "d": 4
+      },
+      "decimal": 0.75
+    },
+    {
+      "segment": 4,
+      "exact": {
+        "n": 13,
+        "d": 12
+      },
+      "decimal": 1.0833333333333333
+    },
+    {
+      "segment": 5,
+      "exact": {
+        "n": 5,
+        "d": 4
+      },
+      "decimal": 1.25
+    },
+    {
+      "segment": 6,
+      "exact": {
+        "n": 3,
+        "d": 2
+      },
+      "decimal": 1.5
+    },
+    {
+      "segment": 7,
+      "exact": {
+        "n": 11,
+        "d": 6
+      },
+      "decimal": 1.8333333333333333
+    },
+    {
+      "segment": 8,
+      "exact": {
+        "n": 2,
+        "d": 1
+      },
+      "decimal": 2
+    }
+  ],
+  "rotateLeft2Onsets": [
+    {
+      "segment": 0,
+      "exact": {
+        "n": 0,
+        "d": 1
+      },
+      "decimal": 0
+    },
+    {
+      "segment": 1,
+      "exact": {
+        "n": 1,
+        "d": 4
+      },
+      "decimal": 0.25
+    },
+    {
+      "segment": 2,
+      "exact": {
+        "n": 7,
+        "d": 12
+      },
+      "decimal": 0.5833333333333334
+    },
+    {
+      "segment": 3,
+      "exact": {
+        "n": 3,
+        "d": 4
+      },
+      "decimal": 0.75
+    },
+    {
+      "segment": 4,
+      "exact": {
+        "n": 1,
+        "d": 1
+      },
+      "decimal": 1
+    },
+    {
+      "segment": 5,
+      "exact": {
+        "n": 4,
+        "d": 3
+      },
+      "decimal": 1.3333333333333333
+    },
+    {
+      "segment": 6,
+      "exact": {
+        "n": 3,
+        "d": 2
+      },
+      "decimal": 1.5
+    },
+    {
+      "segment": 7,
+      "exact": {
+        "n": 7,
+        "d": 4
+      },
+      "decimal": 1.75
+    },
+    {
+      "segment": 8,
+      "exact": {
+        "n": 25,
+        "d": 12
+      },
+      "decimal": 2.0833333333333335
+    }
+  ],
+  "reverseOnsets": [
+    {
+      "segment": 0,
+      "exact": {
+        "n": 0,
+        "d": 1
+      },
+      "decimal": 0
+    },
+    {
+      "segment": 1,
+      "exact": {
+        "n": 1,
+        "d": 4
+      },
+      "decimal": 0.25
+    },
+    {
+      "segment": 2,
+      "exact": {
+        "n": 5,
+        "d": 12
+      },
+      "decimal": 0.4166666666666667
+    },
+    {
+      "segment": 3,
+      "exact": {
+        "n": 3,
+        "d": 4
+      },
+      "decimal": 0.75
+    },
+    {
+      "segment": 4,
+      "exact": {
+        "n": 1,
+        "d": 1
+      },
+      "decimal": 1
+    },
+    {
+      "segment": 5,
+      "exact": {
+        "n": 7,
+        "d": 6
+      },
+      "decimal": 1.1666666666666667
+    },
+    {
+      "segment": 6,
+      "exact": {
+        "n": 3,
+        "d": 2
+      },
+      "decimal": 1.5
+    },
+    {
+      "segment": 7,
+      "exact": {
+        "n": 7,
+        "d": 4
+      },
+      "decimal": 1.75
+    },
+    {
+      "segment": 8,
+      "exact": {
+        "n": 23,
+        "d": 12
+      },
+      "decimal": 1.9166666666666667
+    }
+  ],
+  "framePlanSample": [
+    {
+      "frame": 0,
+      "exact": {
+        "n": 0,
+        "d": 1
+      },
+      "decimal": 0
+    },
+    {
+      "frame": 1,
+      "exact": {
+        "n": 1,
+        "d": 12
+      },
+      "decimal": 0.08333333333333333
+    },
+    {
+      "frame": 2,
+      "exact": {
+        "n": 1,
+        "d": 6
+      },
+      "decimal": 0.16666666666666666
+    },
+    {
+      "frame": 27,
+      "exact": {
+        "n": 9,
+        "d": 4
+      },
+      "decimal": 2.25
+    }
+  ],
+  "floatDriftEvidence": {
+    "note": "ten float tenths vs ten rational tenths",
+    "floatSum": 0.9999999999999999,
+    "floatEqualsOne": false,
+    "rationalSum": "1"
+  }
+}

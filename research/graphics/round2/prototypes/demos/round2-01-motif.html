@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SIMON-GRAPHICS-002 · Round 2 · 01 — Timed pattern → motif + live animation</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 20px; background: #fafaf7; color: #222; }
+  h1 { font-size: 17px; } h1 small { color: #777; font-weight: normal; }
+  .row { display: flex; gap: 18px; flex-wrap: wrap; }
+  .panel { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; }
+  button { font: inherit; padding: 4px 10px; margin: 2px; border-radius: 6px; border: 1px solid #bbb; background: #fff; cursor: pointer; }
+  button.on { background: #2c5f8a; color: #fff; border-color: #2c5f8a; }
+  pre { background: #f4f4ef; border-radius: 6px; padding: 8px; font-size: 10.5px; max-height: 240px; overflow: auto; max-width: 34em; }
+  .note { color: #555; max-width: 58em; }
+  #stage svg { border-radius: 6px; display: block; }
+  #status { font-family: ui-monospace, monospace; font-size: 12px; background: #eef2f6; border-radius: 6px; padding: 6px 10px; margin: 8px 0; }
+  .tag { display: inline-block; background: #e8eef4; border-radius: 4px; padding: 0 6px; margin-right: 6px; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>01 — Timed pattern → motif + live animation <small>· SIMON-GRAPHICS-002 · one transformed finite pattern drives the visual</small></h1>
+<p class="note">The picture is a pure function of <b>pattern data</b> only: <code>motifScene(pattern, seed, t)</code>.
+Rotate/reverse change <em>only</em> the segment list (durations travel with values) — there is no separate visual
+transform to fake the result. Onsets are <b>exact rationals</b> (thirds and quarters mix; see trace). Animation is a
+finite pre-synthesised frame plan played on the <b>host clock</b> with a single-session play/cancel/restart contract.</p>
+<div class="row">
+  <div class="panel">
+    <div>
+      <button data-p="baseline">baseline</button><button data-p="rotate">rotate-left-2</button><button data-p="reverse">reverse</button>
+      <span class="tag" id="patTag">pattern: baseline</span>
+    </div>
+    <div>
+      <button id="btnPlay">play</button><button id="btnPause">pause</button>
+      <button id="btnCancel">cancel</button><button id="btnRestart">restart</button>
+    </div>
+    <div id="status">state: ready</div>
+    <div id="stage"></div>
+  </div>
+  <div class="panel">
+    <div><b>Pattern segments</b> (the only input that changes between variants):</div>
+    <pre id="patView"></pre>
+    <div><b>Timestamp trace</b> — exact onsets (the shared cross-media oracle):</div>
+    <pre id="traceView"></pre>
+    <div><b>Derived keyframe track</b> (envelope shape shared with Music):</div>
+    <pre id="trackView"></pre>
+  </div>
+</div>
+<script src="../../fixtures/timeline-fixture.js"></script>
+<script src="../lib/timed.js"></script>
+<script>
+(function () {
+  'use strict';
+  const T = globalThis.SimonTimed;
+  const F = globalThis.SIMON_R2_FIXTURE;
+  const $ = (id) => document.getElementById(id);
+
+  /* hash: #pat=baseline|rotate|reverse  and  #freeze=<seconds> for static frames */
+  const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const patName = { baseline: 'baseline', rotate: 'rotate', reverse: 'reverse' }[hash.get('pat')] || 'baseline';
+  const freezeSec = hash.get('freeze') !== null ? parseFloat(hash.get('freeze')) : null;
+
+  const base = T.makePattern(F.segments);
+  const VARIANTS = {
+    baseline: { label: 'baseline', pattern: base.pattern },
+    rotate: { label: 'rotate-left-2', pattern: T.rotateLeft(base.pattern, 2).pattern },
+    reverse: { label: 'reverse', pattern: T.reverse(base.pattern).pattern },
+  };
+  let current = patName;
+  let session = null, rafId = null;
+
+  function patternView(p) {
+    return JSON.stringify(p.segments.map((s, i) => ({
+      i: i,
+      value: s.value,
+      duration: T.ratToString(s.duration),
+      onset: T.ratToString(p.onsets[i]),
+    })), null, 1);
+  }
+  function traceView(p) {
+    const rows = p.onsets.map((t, i) => `seg ${i}: onset ${T.ratToString(t)}  (${T.ratToNumber(t).toFixed(6)})`);
+    rows.push(`total: ${T.ratToString(p.total)}  (${T.ratToNumber(p.total).toFixed(6)})`);
+    return rows.join('\n');
+  }
+  function trackView(p) {
+    const tr = T.deriveTrack(p, 'pulse', 'value.length', 0);
+    if (!tr.ok) return tr.error.code;
+    return tr.track.keys.map(k => `t=${T.ratToString(k.t).padEnd(6)} v=${k.value}`).join('\n') +
+      '\n(interpolation: linear | ease-in-out at exact t)';
+  }
+
+  function renderFrozen() {
+    const p = VARIANTS[current].pattern;
+    const tRat = T.rat(Math.round((freezeSec || 0) * 1000), 1000);
+    const r = T.buildSvg(T.motifScene(p, F.seed, tRat));
+    $('stage').innerHTML = r.ok ? r.svg : '<b>render refused:</b> ' + r.error.code;
+    $('status').textContent = 'state: frozen · t = ' + T.ratToString(tRat) + 's (deterministic screenshot mode)';
+  }
+
+  function draw(tRat, frameIndex, frameCount, stateText) {
+    const p = VARIANTS[current].pattern;
+    const r = T.buildSvg(T.motifScene(p, F.seed, tRat));
+    $('stage').innerHTML = r.ok ? r.svg : '<b>render refused:</b> ' + r.error.code;
+    $('status').textContent = stateText + ' · session #' + (session ? session.id : '-') +
+      ' · frame ' + frameIndex + '/' + frameCount + ' · t = ' + T.ratToString(tRat) +
+      ' (' + T.ratToNumber(tRat).toFixed(3) + 's)';
+  }
+
+  function stopRaf() { if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; } }
+
+  function loop() {
+    if (!session || session.state !== 'running') { stopRaf(); return; }
+    const t = session.tick(performance.now()); /* host-side clock */
+    if (!t.ok) { stopRaf(); return; }
+    draw(t.t, t.frameIndex, session.framePlan.length, 'state: ' + t.state);
+    if (t.finished) { stopRaf(); return; }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function openSession() {
+    const p = VARIANTS[current].pattern;
+    const r = T.openPlayback({ total: p.total, fps: F.fps }); /* cancels previous session */
+    if (!r.ok) { $('status').textContent = 'open refused: ' + r.error.code; return; }
+    session = r.session;
+    return r;
+  }
+
+  $('btnPlay').addEventListener('click', () => {
+    const r = openSession();
+    if (!r) return;
+    session.start(performance.now());
+    if (r.cancelledPrevious !== null) {
+      $('status').textContent = 'opened session #' + session.id + ' (cancelled previous #' + r.cancelledPrevious + ')';
+    }
+    stopRaf(); rafId = requestAnimationFrame(loop);
+  });
+  $('btnPause').addEventListener('click', () => {
+    if (session && session.pause().ok) { stopRaf(); $('status').textContent = 'state: paused · session #' + session.id; }
+  });
+  $('btnCancel').addEventListener('click', () => {
+    if (session) { session.cancel(); stopRaf(); $('status').textContent = 'state: cancelled · session #' + session.id + ' (no further frames)'; }
+  });
+  $('btnRestart').addEventListener('click', () => {
+    if (!session) return;
+    session.restart(performance.now());
+    stopRaf(); rafId = requestAnimationFrame(loop);
+  });
+
+  for (const b of document.querySelectorAll('[data-p]')) {
+    b.addEventListener('click', () => {
+      current = b.dataset.p;
+      for (const x of document.querySelectorAll('[data-p]')) x.classList.toggle('on', x === b);
+      $('patTag').textContent = 'pattern: ' + VARIANTS[current].label;
+      refreshPanels();
+      if (freezeSec !== null) renderFrozen(); else $('btnPlay').click();
+    });
+  }
+
+  function refreshPanels() {
+    const p = VARIANTS[current].pattern;
+    $('patView').textContent = patternView(p);
+    $('traceView').textContent = traceView(p);
+    $('trackView').textContent = trackView(p);
+  }
+
+  document.querySelector('[data-p="' + patName + '"]').classList.add('on');
+  $('patTag').textContent = 'pattern: ' + VARIANTS[current].label;
+  refreshPanels();
+  if (freezeSec !== null) renderFrozen(); else $('btnPlay').click(); /* autoplay for live evidence */
+})();
+</script>
+</body>
+</html>
