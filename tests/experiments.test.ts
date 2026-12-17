@@ -93,21 +93,25 @@ test("runEvalSuite harness executes bounded repair loop with mock adapter", asyn
   let calls = 0;
   const mockAdapter: ModelAdapter = {
     name: "mock-test-only",
+    provider: "mock",
     async generate(prompt: string) {
       calls++;
-      if (prompt.includes("Reply with JSON array only")) return { text: "[0,2,10]", promptTokens: 10, completionTokens: 5 };
-      if (prompt.includes("next_count")) return { text: '{"next_count":10,"tone":"warn"}', promptTokens: 10, completionTokens: 8 };
-      if (prompt.includes("?angle")) return { text: "170", promptTokens: 10, completionTokens: 2 };
-      if (prompt.includes("W1 Procedural Turtle Star") || prompt.includes("on draw")) {
-        return { text: fs.readFileSync("examples/w1_turtle_star.simon", "utf8"), promptTokens: 50, completionTokens: 50 };
+      const base = { reasoningTokens: null, reasoningTokensAvailable: false, elapsedMs: 1, estimatedCostUsd: null };
+      if (prompt.includes("?tone")) return { ...base, text: 'if next_count == s.max || next_count == s.min { "warn" } else { "ok" }', promptTokens: 10, completionTokens: 12 };
+      if (prompt.includes("Reply with JSON array only")) return { ...base, text: "[0,2,10]", promptTokens: 10, completionTokens: 5 };
+      if (prompt.includes("next_count")) return { ...base, text: '{"next_count":10,"tone":"warn"}', promptTokens: 10, completionTokens: 8 };
+      if (prompt.includes("?angle")) return { ...base, text: "170", promptTokens: 10, completionTokens: 2 };
+      if (prompt.includes("Implement `draw(e)`")) {
+        return { ...base, text: fs.readFileSync("examples/w1_turtle_star.simon", "utf8"), promptTokens: 50, completionTokens: 50 };
       }
-      // Return minimal valid stub for other generation prompts
-      return { text: `on noop() -> list<action> { [] }`, promptTokens: 20, completionTokens: 10 };
+      return { ...base, text: `on noop() -> list<action> { [] }`, promptTokens: 20, completionTokens: 10 };
     },
   };
-  const report = await runEvalSuite(mockAdapter, { maxRepairAttempts: 1 });
+  const report = await runEvalSuite(mockAdapter, { representations: ["simon-a"], trials: 1, maxRepairAttempts: 1 });
   assert.equal(report.status, "COMPLETED");
-  assert.equal(report.tasksAttempted, 10);
-  assert.ok(calls >= 10);
-  assert.ok(report.firstAttemptTaskPass >= 4);
+  assert.equal(report.byRepresentation.length, 1);
+  const m = report.byRepresentation[0]!;
+  assert.equal(m.sampleSize, 11);
+  assert.ok(calls >= 11);
+  assert.ok(m.firstAttemptCorrect >= 5);
 });
