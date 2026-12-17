@@ -12,7 +12,7 @@
     "name": "pinned-index.mjs"
   },
   "node": "v24.19.0",
-  "runtimeMs": 68.4,
+  "runtimeMs": 70.9,
   "round2Provenance": {
     "lib/proposal.mjs": "58662b37dc464450bb69899270486371b467c6612d9c62baa620cafa855a2ab3",
     "lib/oracle.mjs": "97875d42ac6e1643a813e053b52604058f480bcd813712c89661245832c3129d",
@@ -6615,7 +6615,9 @@
           "expectedStatus": "incomplete",
           "hole": {
             "name": "motif",
-            "expectedType": "list<{ n: num, d: num }>"
+            "expectedType": "list<Segment>",
+            "expectedTypeExpansion": "list<{ value: num, duration: { n: num, d: num } }>",
+            "provenance": "SIMON-LOGIC-004 correction: ?motif is the RHS of fn motif() -> list<Segment> = ?motif; Segment = { value: num, duration: Rat }. The previous expectedType list<Rat> conflated the element alias with Rat."
           },
           "referenceCompletion": "type Rat = { n: num, d: num }\ntype Segment = { value: num, duration: Rat }\nfn add_dur(acc: Rat, seg: Segment) -> Rat { time.add(acc, seg.duration) }\nfn motif() -> list<Segment> = [1 @ 1/3r, 2 @ 1/3r, 3 @ 1/3r]\nfn variation() -> list<Segment> = motif() |> reverse() |> rotate(1)\non go() -> { state: { variation: list<Segment>, total: Rat }, actions: list<action> } {\n  { state: { variation: variation(), total: fold(variation(), rat(0, 1), add_dur) }, actions: [] }\n}\n",
           "expectedValue": {

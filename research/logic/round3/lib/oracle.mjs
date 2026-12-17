@@ -101,13 +101,36 @@ function canonicalType(t) {
   if (t.kind === "record") return `{ ${t.fields.map(([n, f]) => `${n}: ${canonicalType(f)}`).join(", ")} }`;
   return null;
 }
-export function canonicalTypeString(src) {
+export function extractTypeAliases(source) {
+  const aliases = {};
+  const re = /^\s*type\s+([A-Za-z_]\w*)\s*=\s*(.+?)\s*$/gm;
+  let m;
+  while ((m = re.exec(String(source ?? ""))) !== null) aliases[m[1]] = m[2].trim();
+  return aliases;
+}
+function expandTypeAliases(ast, aliases, seen = new Set()) {
+  if (!ast) return ast;
+  if (ast.kind === "name") {
+    const alias = aliases[ast.name];
+    if (alias && !seen.has(ast.name)) {
+      const parsed = parseTypeString(alias);
+      if (parsed) return expandTypeAliases(parsed, aliases, new Set([...seen, ast.name]));
+    }
+    return ast;
+  }
+  if (ast.kind === "list") return { kind: "list", item: expandTypeAliases(ast.item, aliases, seen) };
+  if (ast.kind === "record") {
+    return { kind: "record", fields: ast.fields.map(([n, t]) => [n, expandTypeAliases(t, aliases, seen)]) };
+  }
+  return ast;
+}
+export function canonicalTypeString(src, aliases = {}) {
   const parsed = parseTypeString(String(src ?? ""));
-  if (parsed) return canonicalType(parsed);
+  if (parsed) return canonicalType(expandTypeAliases(parsed, aliases));
   return String(src ?? "").replace(/\s+/g, " ").trim();
 }
-export function holeTypeMatches(actual, expected) {
-  return canonicalTypeString(actual) === canonicalTypeString(expected);
+export function holeTypeMatches(actual, expected, aliases = {}) {
+  return canonicalTypeString(actual, aliases) === canonicalTypeString(expected, aliases);
 }
 
 // ---------- Independent exact rational/time reference helpers (BigInt oracle) ----------

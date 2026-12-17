@@ -11,6 +11,7 @@ import {
   deepEqual,
   genericNormAst,
   holeTypeMatches,
+  extractTypeAliases,
   round2Provenance,
   classifyProposal,
 } from "./lib/oracle.mjs";
@@ -387,7 +388,8 @@ function validateHeldoutWithSut(tasks) {
       if (o.expectedStatus === "incomplete") {
         const c = SUT.check(task.source, ctx);
         const hole = c.holes.find((h) => h.name === o.hole.name);
-        const origOk = c.status === "incomplete" && !!hole && holeTypeMatches(hole.expectedType, o.hole.expectedType);
+        const aliases = extractTypeAliases(task.source);
+        const origOk = c.status === "incomplete" && !!hole && holeTypeMatches(hole.expectedType, o.hole.expectedType, aliases);
         const ref = SUT.check(o.referenceCompletion, ctx);
         let refOk = ref.status === "valid" && !diagCodes(ref).length;
         let planOk = true, planState = null;

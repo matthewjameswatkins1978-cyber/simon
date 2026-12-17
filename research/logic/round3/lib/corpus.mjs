@@ -353,7 +353,12 @@ export function buildHeldoutTasks() {
       ),
     oracle: {
       expectedStatus: "incomplete",
-      hole: { name: "motif", expectedType: "list<{ n: num, d: num }>" },
+      hole: {
+        name: "motif",
+        expectedType: "list<Segment>",
+        expectedTypeExpansion: "list<{ value: num, duration: { n: num, d: num } }>",
+        provenance: "SIMON-LOGIC-004 correction: ?motif is the RHS of fn motif() -> list<Segment> = ?motif; Segment = { value: num, duration: Rat }. The previous expectedType list<Rat> conflated the element alias with Rat.",
+      },
       referenceCompletion:
         "type Rat = { n: num, d: num }\n" +
         "type Segment = { value: num, duration: Rat }\n" +
