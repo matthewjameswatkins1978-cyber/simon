@@ -6,182 +6,220 @@ import { encode as encodeCl100k } from "gpt-tokenizer/encoding/cl100k_base";
 import { encode as encodeO200k } from "gpt-tokenizer/encoding/o200k_base";
 import { check, describe, plan } from "../src/core/index.js";
 import { desugarLispSpike, LISP_SPIKE_W1, LISP_SPIKE_W2, LISP_SPIKE_W3, LISP_SPIKE_W4, LISP_SPIKE_W5, runCrossMediaPatternDemo } from "../src/experiments/lisp_spike.js";
+import { runSemanticWorkflowDemo } from "../src/experiments/semantic_ops.js";
+import { astToIr, checkIr } from "../src/experiments/structured_ir.js";
 import { formatCompact } from "../src/experiments/syntax_b.js";
 import { formatSexp } from "../src/experiments/syntax_c_sexp.js";
 import { createManifest, REFERENCE_MANIFEST, TURTLE_CAPABILITIES } from "../src/host/index.js";
-import { SIMON_003_TASKS, VALIDATED_JS_W1, VALIDATED_JS_W2, VALIDATED_JS_W3, VALIDATED_JS_W4, VALIDATED_JS_W5, verifyGenerationTask } from "./eval_tasks.js";
+import { discoverModelAccess, ModelAccessDiscovery, ModelAdapter } from "./adapters.js";
+import {
+  EvalRepresentation,
+  shuffleSeeded,
+  SIMON_003_TASKS,
+  VALIDATED_JS_W1,
+  VALIDATED_JS_W2,
+  VALIDATED_JS_W3,
+  VALIDATED_JS_W4,
+  VALIDATED_JS_W5,
+  verifyTaskForRepresentation,
+  wilsonInterval,
+} from "./eval_tasks.js";
 import { JS_W1, JS_W2, JS_W3, JS_W4, JS_W5 } from "./js_baselines.js";
 import { W1_STEPS, W2_INPUT, W3_EVENTS, W3_INITIAL_STATE, W4_EVENT, W4_INITIAL_STATE, W5_EVENT } from "./oracles.js";
 
-export interface ModelAdapter {
-  readonly name: string;
-  generate(prompt: string): Promise<{ text: string; promptTokens: number; completionTokens: number }>;
-}
+export type { ModelAdapter } from "./adapters.js";
 
 export interface EvalSuiteOptions {
+  readonly representations?: readonly EvalRepresentation[];
+  readonly trials?: number;
+  readonly seed?: number;
   readonly maxRepairAttempts?: number;
+}
+
+export interface RepresentationMetrics {
+  readonly representation: EvalRepresentation;
+  readonly sampleSize: number;
+  readonly firstAttemptCorrect: number;
+  readonly eventualCorrect: number;
+  readonly failedAttempts: number;
+  readonly wilson95Eventual: { readonly low: number; readonly high: number };
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly referenceOverheadTokens: number;
+  readonly repairTokens: number;
+  readonly totalTokens: number;
+  readonly reasoningTokens: number | null;
+  readonly reasoningTokensAvailable: boolean;
+  readonly repairAttempts: number;
+  readonly diagnosticUsefulnessRate: number | null;
+  readonly syntaxErrors: number;
+  readonly semanticErrors: number;
+  readonly executionFailures: number;
+  readonly semanticMisunderstandings: number;
+  readonly modificationAccuracy: number | null;
+  readonly elapsedMs: number;
+  readonly estimatedCostUsd: number | null;
+  readonly tokensPerSolvedTask: number | null;
 }
 
 export interface ModelBenchmarkReport {
   readonly status: "PENDING_MODEL_ACCESS" | "COMPLETED";
   readonly model: string;
-  readonly tasksAttempted: number;
-  readonly firstAttemptSyntacticPass: number;
-  readonly firstAttemptSemanticPass: number;
-  readonly firstAttemptTaskPass: number;
-  readonly finalTaskPass: number;
-  readonly totalRepairAttempts: number;
-  readonly syntaxErrorCount: number;
-  readonly semanticErrorCount: number;
-  readonly runtimeErrorCount: number;
-  readonly referenceTokens: number;
-  readonly generationTokens: number;
-  readonly repairTokens: number;
-  readonly totalTokens: number;
-  readonly tokensPerSolvedTask: number | null;
-}
-
-export function createOpenAICompatibleAdapter(config: {
-  endpoint: string;
-  model: string;
-  apiKey?: string;
-}): ModelAdapter {
-  return {
-    name: config.model,
-    async generate(prompt: string) {
-      const headers: Record<string, string> = { "content-type": "application/json" };
-      if (config.apiKey) headers.authorization = `Bearer ${config.apiKey}`;
-      const res = await fetch(`${config.endpoint.replace(/\/$/, "")}/chat/completions`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          model: config.model,
-          temperature: 0,
-          messages: [{ role: "user", content: prompt }],
-        }),
-      });
-      if (!res.ok) throw new Error(`Model HTTP ${res.status}`);
-      const data = (await res.json()) as {
-        choices: { message: { content: string } }[];
-        usage?: { prompt_tokens?: number; completion_tokens?: number };
-      };
-      const text = data.choices[0]?.message.content ?? "";
-      return {
-        text,
-        promptTokens: data.usage?.prompt_tokens ?? encodeO200k(prompt).length,
-        completionTokens: data.usage?.completion_tokens ?? encodeO200k(text).length,
-      };
-    },
-  };
+  readonly provider: string;
+  readonly accessDiscovery: ModelAccessDiscovery;
+  readonly byRepresentation: readonly RepresentationMetrics[];
 }
 
 export async function runEvalSuite(
   adapter: ModelAdapter | null,
   options: EvalSuiteOptions = {}
 ): Promise<ModelBenchmarkReport> {
-  const ref = describe({ manifest: REFERENCE_MANIFEST });
-  const refTokens = encodeO200k(ref).length;
+  const accessDiscovery = discoverModelAccess();
+  const representations = options.representations ?? ["simon-a", "simon-b", "simon-c", "simon-lisp", "simon-ir", "js-untyped", "js-validated"];
+  const trials = options.trials ?? 1;
+  const seed = options.seed ?? 42;
+  const maxRepairs = options.maxRepairAttempts ?? 3;
 
   if (!adapter) {
     return {
       status: "PENDING_MODEL_ACCESS",
-      model: "none (no live LLM endpoint configured)",
-      tasksAttempted: 0,
-      firstAttemptSyntacticPass: 0,
-      firstAttemptSemanticPass: 0,
-      firstAttemptTaskPass: 0,
-      finalTaskPass: 0,
-      totalRepairAttempts: 0,
-      syntaxErrorCount: 0,
-      semanticErrorCount: 0,
-      runtimeErrorCount: 0,
-      referenceTokens: refTokens,
-      generationTokens: 0,
-      repairTokens: 0,
-      totalTokens: 0,
-      tokensPerSolvedTask: null,
+      model: "none (no authorized model trial executed)",
+      provider: "none",
+      accessDiscovery,
+      byRepresentation: [],
     };
   }
 
-  const maxRepairs = options.maxRepairAttempts ?? 3;
-  let firstAttemptSyntacticPass = 0;
-  let firstAttemptSemanticPass = 0;
-  let firstAttemptTaskPass = 0;
-  let finalTaskPass = 0;
-  let totalRepairAttempts = 0;
-  let syntaxErrorCount = 0;
-  let semanticErrorCount = 0;
-  let runtimeErrorCount = 0;
-  let generationTokens = 0;
-  let repairTokens = 0;
+  const ref = describe({ manifest: REFERENCE_MANIFEST });
+  const refTokens = encodeO200k(ref).length;
+  const byRepresentation: RepresentationMetrics[] = [];
 
-  for (const task of SIMON_003_TASKS) {
-    const prompt = task.kind === "generation" ? `${ref}\n\n${task.prompt}` : task.prompt;
-    let res = await adapter.generate(prompt);
-    generationTokens += res.promptTokens + res.completionTokens;
+  for (const repr of representations) {
+    let firstAttemptCorrect = 0;
+    let eventualCorrect = 0;
+    let failedAttempts = 0;
+    let inputTokens = 0;
+    let outputTokens = 0;
+    let repairTokens = 0;
+    let reasoningTotal = 0;
+    let reasoningCount = 0;
+    let repairAttempts = 0;
+    let repairedFromDiag = 0;
+    let repairEligible = 0;
+    let syntaxErrors = 0;
+    let semanticErrors = 0;
+    let executionFailures = 0;
+    let semanticMisunderstandings = 0;
+    let modSolved = 0;
+    let modTotal = 0;
+    let elapsedMs = 0;
+    let sampleSize = 0;
 
-    if (task.verifyText) {
-      const ok = task.verifyText(res.text);
-      firstAttemptSyntacticPass++;
-      firstAttemptSemanticPass++;
-      if (ok) {
-        firstAttemptTaskPass++;
-        finalTaskPass++;
+    for (let trial = 0; trial < trials; trial++) {
+      const ordered = shuffleSeeded(SIMON_003_TASKS, seed + trial * 101);
+      for (const task of ordered) {
+        sampleSize++;
+        if (task.kind === "modification") modTotal++;
+        const needsRef = task.kind === "generation" && !repr.startsWith("js-");
+        const prompt = needsRef ? `${ref}\n\nTarget representation: ${repr}\n${task.prompt}` : `Target representation: ${repr}\n${task.prompt}`;
+
+        let res = await adapter.generate(prompt);
+        inputTokens += res.promptTokens;
+        outputTokens += res.completionTokens;
+        elapsedMs += res.elapsedMs;
+        if (res.reasoningTokens !== null) {
+          reasoningTotal += res.reasoningTokens;
+          reasoningCount++;
+        }
+
+        if (task.verifyText) {
+          const ok = task.verifyText(res.text);
+          if (ok) {
+            firstAttemptCorrect++;
+            eventualCorrect++;
+          } else {
+            failedAttempts++;
+            semanticMisunderstandings++;
+          }
+          continue;
+        }
+
+        let verdict = verifyTaskForRepresentation(task.id, repr, res.text);
+        if (verdict.ok) {
+          firstAttemptCorrect++;
+          eventualCorrect++;
+          if (task.kind === "modification") modSolved++;
+          continue;
+        }
+
+        if (verdict.kind === "syntax") syntaxErrors++;
+        else if (verdict.kind === "semantic") semanticErrors++;
+        else executionFailures++;
+
+        repairEligible++;
+        let solvedInRepair = false;
+        for (let a = 0; a < maxRepairs; a++) {
+          repairAttempts++;
+          const feedback = verdict.diagnostics ? JSON.stringify(verdict.diagnostics) : verdict.reason ?? "failed";
+          res = await adapter.generate(`${prompt}\n\nPrevious attempt failed:\n${feedback}\n\nReturn corrected ${repr} code only.`);
+          inputTokens += res.promptTokens;
+          outputTokens += res.completionTokens;
+          repairTokens += res.promptTokens + res.completionTokens;
+          elapsedMs += res.elapsedMs;
+          if (res.reasoningTokens !== null) {
+            reasoningTotal += res.reasoningTokens;
+            reasoningCount++;
+          }
+          verdict = verifyTaskForRepresentation(task.id, repr, res.text);
+          if (verdict.ok) {
+            eventualCorrect++;
+            repairedFromDiag++;
+            if (task.kind === "modification") modSolved++;
+            solvedInRepair = true;
+            break;
+          }
+          if (verdict.kind === "syntax") syntaxErrors++;
+          else if (verdict.kind === "semantic") semanticErrors++;
+          else executionFailures++;
+        }
+        if (!solvedInRepair) failedAttempts++;
       }
-      continue;
     }
 
-    let checked = check(res.text, { manifest: REFERENCE_MANIFEST });
-    if (checked.ast) firstAttemptSyntacticPass++;
-    else syntaxErrorCount++;
-
-    if (checked.status === "valid") firstAttemptSemanticPass++;
-    else if (checked.ast) semanticErrorCount++;
-
-    let verdict = verifyGenerationTask(task.id, checked, plan);
-    if (verdict.ok) {
-      firstAttemptTaskPass++;
-      finalTaskPass++;
-      continue;
-    }
-
-    for (let attempt = 0; attempt < maxRepairs; attempt++) {
-      totalRepairAttempts++;
-      const diagSummary = checked.diagnostics.length > 0
-        ? JSON.stringify(checked.diagnostics)
-        : `Runtime/task mismatch: ${verdict.reason ?? "failed"}`;
-      res = await adapter.generate(`${prompt}\n\nPrevious code failed:\n${diagSummary}\n\nFix and return Simon code only.`);
-      repairTokens += res.promptTokens + res.completionTokens;
-      checked = check(res.text, { manifest: REFERENCE_MANIFEST });
-      if (!checked.ast) syntaxErrorCount++;
-      else if (checked.status !== "valid") semanticErrorCount++;
-      verdict = verifyGenerationTask(task.id, checked, plan);
-      if (!verdict.ok && checked.status === "valid") runtimeErrorCount++;
-      if (verdict.ok) {
-        finalTaskPass++;
-        break;
-      }
-    }
+    const totalTokens = inputTokens + outputTokens;
+    byRepresentation.push({
+      representation: repr,
+      sampleSize,
+      firstAttemptCorrect,
+      eventualCorrect,
+      failedAttempts,
+      wilson95Eventual: wilsonInterval(eventualCorrect, sampleSize),
+      inputTokens,
+      outputTokens,
+      referenceOverheadTokens: refTokens,
+      repairTokens,
+      totalTokens,
+      reasoningTokens: reasoningCount > 0 ? reasoningTotal : null,
+      reasoningTokensAvailable: reasoningCount > 0,
+      repairAttempts,
+      diagnosticUsefulnessRate: repairEligible > 0 ? Number((repairedFromDiag / repairEligible).toFixed(4)) : null,
+      syntaxErrors,
+      semanticErrors,
+      executionFailures,
+      semanticMisunderstandings,
+      modificationAccuracy: modTotal > 0 ? Number((modSolved / modTotal).toFixed(4)) : null,
+      elapsedMs: Number(elapsedMs.toFixed(2)),
+      estimatedCostUsd: null,
+      tokensPerSolvedTask: eventualCorrect > 0 ? Math.round(totalTokens / eventualCorrect) : null,
+    });
   }
 
-  const totalTokens = generationTokens + repairTokens;
   return {
     status: "COMPLETED",
     model: adapter.name,
-    tasksAttempted: SIMON_003_TASKS.length,
-    firstAttemptSyntacticPass,
-    firstAttemptSemanticPass,
-    firstAttemptTaskPass,
-    finalTaskPass,
-    totalRepairAttempts,
-    syntaxErrorCount,
-    semanticErrorCount,
-    runtimeErrorCount,
-    referenceTokens: refTokens,
-    generationTokens,
-    repairTokens,
-    totalTokens,
-    tokensPerSolvedTask: finalTaskPass > 0 ? Math.round(totalTokens / finalTaskPass) : null,
+    provider: adapter.provider,
+    accessDiscovery,
+    byRepresentation,
   };
 }
 
@@ -218,28 +256,24 @@ export function measureDirectoryLoc(dir: string) {
 }
 
 export async function measureBundleSize(entryPoint: string) {
-  const res = await esbuild({
-    entryPoints: [entryPoint],
-    bundle: true,
-    minify: true,
-    format: "esm",
-    platform: "browser",
-    write: false,
-  });
-  const code = res.outputFiles[0]!.contents;
-  const gz = zlib.gzipSync(code, { level: 9 });
-  const br = zlib.brotliCompressSync(code);
+  const [rawRes, minRes] = await Promise.all([
+    esbuild({ entryPoints: [entryPoint], bundle: true, minify: false, format: "esm", platform: "browser", write: false }),
+    esbuild({ entryPoints: [entryPoint], bundle: true, minify: true, format: "esm", platform: "browser", write: false }),
+  ]);
+  const rawBytes = rawRes.outputFiles[0]!.contents.byteLength;
+  const code = minRes.outputFiles[0]!.contents;
   return {
+    rawBytes,
     minifiedBytes: code.byteLength,
-    gzipBytes: gz.byteLength,
-    brotliBytes: br.byteLength,
+    gzipBytes: zlib.gzipSync(code, { level: 9 }).byteLength,
+    brotliBytes: zlib.brotliCompressSync(code).byteLength,
   };
 }
 
-export async function measureRuntimeOnlyBundle() {
+export async function measureTreeShakeBundle() {
   const res = await esbuild({
     stdin: {
-      contents: `export { check, checkAst, plan } from "./src/core/index.js";`,
+      contents: `export { check, plan, run } from "./src/index.js";`,
       resolveDir: process.cwd(),
       loader: "ts",
     },
@@ -270,24 +304,20 @@ function median(nums: number[]): number {
   return sorted[Math.floor(sorted.length / 2)]!;
 }
 
-function splitTypeContractTokens(srcA: string): { typeTokens: number; bodyTokens: number } {
-  const lines = srcA.split(/\r?\n/).filter((l) => !l.trim().startsWith("//"));
-  const typeLines = lines.filter((l) => l.trim().startsWith("type "));
-  const bodyLines = lines.filter((l) => !l.trim().startsWith("type "));
-  return {
-    typeTokens: encodeO200k(typeLines.join("\n")).length,
-    bodyTokens: encodeO200k(bodyLines.join("\n")).length,
-  };
-}
-
 export async function collectAllBenchmarks() {
   const coreLoc = measureDirectoryLoc("src/core");
   const hostLoc = measureDirectoryLoc("src/host");
   const expLoc = measureDirectoryLoc("src/experiments");
 
-  const runtimeOnlyBundle = await measureRuntimeOnlyBundle();
-  const coreBundle = await measureBundleSize("src/core/index.ts");
-  const fullBundle = await measureBundleSize("src/index.ts");
+  const bundles = {
+    runtime: await measureBundleSize("src/runtime.ts"),
+    runtimeHost: await measureBundleSize("src/runtime-host.ts"),
+    core: await measureBundleSize("src/core/index.ts"),
+    coreHost: await measureBundleSize("src/core-host.ts"),
+    capabilities: await measureBundleSize("src/host/reference-capabilities.ts"),
+    batteriesIncluded: await measureBundleSize("src/index.ts"),
+    treeShakenCheckPlanRun: await measureTreeShakeBundle(),
+  };
 
   const fullDescribe = describe({ manifest: REFERENCE_MANIFEST });
   const turtleDescribe = describe({ manifest: createManifest(TURTLE_CAPABILITIES) });
@@ -305,9 +335,9 @@ export async function collectAllBenchmarks() {
     const checked = check(srcA, { manifest: REFERENCE_MANIFEST });
     const srcB = checked.ast ? formatCompact(checked.ast) : "";
     const srcC = checked.ast ? formatSexp(checked.ast) : "";
-    // Verify lisp spike desugars & checks cleanly too
-    const desugared = desugarLispSpike(w.lisp, { s: ["count", "min", "max"] });
-    void check(desugared, { manifest: REFERENCE_MANIFEST });
+    const irJson = checked.ast ? JSON.stringify(astToIr(checked.ast)) : "";
+    void checkIr(JSON.parse(irJson), { manifest: REFERENCE_MANIFEST });
+    void check(desugarLispSpike(w.lisp, { s: ["count", "min", "max"] }), { manifest: REFERENCE_MANIFEST });
 
     const samplesMs: number[] = [];
     let lastPlan = plan(checked, w.event, w.payload, w.state);
@@ -320,30 +350,30 @@ export async function collectAllBenchmarks() {
     return {
       id: w.id,
       simonA: tokenCount(srcA),
-      simonASplit: splitTypeContractTokens(srcA),
       simonB: tokenCount(srcB),
       simonC: tokenCount(srcC),
       lispSpike: tokenCount(w.lisp),
+      simonIr: tokenCount(irJson),
       js: tokenCount(w.js),
       validatedJs: tokenCount(w.valJs),
       medianEvalMs: Number(median(samplesMs).toFixed(4)),
       fuelUsed: lastPlan.metrics.fuelUsed,
-      allocationsUsed: lastPlan.metrics.allocationsUsed,
-      actionCount: lastPlan.metrics.actionCount,
     };
   });
 
+  const semanticWorkflow = runSemanticWorkflowDemo();
   const crossMediaDemo = runCrossMediaPatternDemo([0, 2, 1, 3], 8);
   const modelReport = await runEvalSuite(null);
 
   return {
     loc: { core: coreLoc, host: hostLoc, experiments: expLoc },
-    bundles: { runtimeOnly: runtimeOnlyBundle, coreOnly: coreBundle, corePlusHost: fullBundle },
+    bundles,
     describeTokens: {
       fullReference: tokenCount(fullDescribe),
       turtleOnly: tokenCount(turtleDescribe),
     },
     workloads: workloadMetrics,
+    semanticWorkflow,
     crossMediaDemoCounts: {
       turtleActions: crossMediaDemo.turtleActions.length,
       musicActions: crossMediaDemo.musicActions.length,
