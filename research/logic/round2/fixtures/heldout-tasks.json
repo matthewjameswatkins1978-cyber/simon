@@ -1,0 +1,450 @@
+{
+  "lane": "SIMON-LOGIC-002",
+  "split": "heldout",
+  "tasks": [
+    {
+      "id": "heldout-hole-1",
+      "split": "heldout",
+      "kind": "hole-fill",
+      "feature": "typed_hole",
+      "prompt": "Fill ?h so the handler state equals 24.",
+      "source": "on go() -> { state: num, actions: list<action> } {\n  { state: ?h, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "incomplete",
+        "hole": {
+          "name": "h",
+          "expectedType": "num"
+        },
+        "expectedValue": 24,
+        "referenceCompletion": "on go() -> { state: num, actions: list<action> } {\n  { state: 7 * 3 + 3, actions: [] }\n}\n",
+        "oracleExpression": {
+          "t": "bin",
+          "op": "+",
+          "l": {
+            "t": "bin",
+            "op": "*",
+            "l": {
+              "t": "num",
+              "v": 7
+            },
+            "r": {
+              "t": "num",
+              "v": 3
+            }
+          },
+          "r": {
+            "t": "num",
+            "v": 3
+          }
+        }
+      },
+      "tags": [
+        "heldout",
+        "typed-hole",
+        "precedence"
+      ]
+    },
+    {
+      "id": "heldout-hole-2",
+      "split": "heldout",
+      "kind": "hole-fill",
+      "feature": "typed_hole",
+      "prompt": "Fill ?h so the handler state equals 28.",
+      "source": "on go() -> { state: num, actions: list<action> } {\n  { state: ?h, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "incomplete",
+        "hole": {
+          "name": "h",
+          "expectedType": "num"
+        },
+        "expectedValue": 28,
+        "referenceCompletion": "on go() -> { state: num, actions: list<action> } {\n  { state: 4 * 6 + 4, actions: [] }\n}\n",
+        "oracleExpression": {
+          "t": "bin",
+          "op": "+",
+          "l": {
+            "t": "bin",
+            "op": "*",
+            "l": {
+              "t": "num",
+              "v": 4
+            },
+            "r": {
+              "t": "num",
+              "v": 6
+            }
+          },
+          "r": {
+            "t": "num",
+            "v": 4
+          }
+        }
+      },
+      "tags": [
+        "heldout",
+        "typed-hole",
+        "precedence"
+      ]
+    },
+    {
+      "id": "heldout-hole-3",
+      "split": "heldout",
+      "kind": "hole-fill",
+      "feature": "typed_hole",
+      "prompt": "Fill ?h so the handler state equals 15.",
+      "source": "on go() -> { state: num, actions: list<action> } {\n  { state: ?h, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "incomplete",
+        "hole": {
+          "name": "h",
+          "expectedType": "num"
+        },
+        "expectedValue": 15,
+        "referenceCompletion": "on go() -> { state: num, actions: list<action> } {\n  { state: 8 * 1 + 7, actions: [] }\n}\n",
+        "oracleExpression": {
+          "t": "bin",
+          "op": "+",
+          "l": {
+            "t": "bin",
+            "op": "*",
+            "l": {
+              "t": "num",
+              "v": 8
+            },
+            "r": {
+              "t": "num",
+              "v": 1
+            }
+          },
+          "r": {
+            "t": "num",
+            "v": 7
+          }
+        }
+      },
+      "tags": [
+        "heldout",
+        "typed-hole",
+        "precedence"
+      ]
+    },
+    {
+      "id": "heldout-hole-4",
+      "split": "heldout",
+      "kind": "hole-fill",
+      "feature": "typed_hole",
+      "prompt": "Fill ?h so the handler state equals 13.",
+      "source": "on go() -> { state: num, actions: list<action> } {\n  { state: ?h, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "incomplete",
+        "hole": {
+          "name": "h",
+          "expectedType": "num"
+        },
+        "expectedValue": 13,
+        "referenceCompletion": "on go() -> { state: num, actions: list<action> } {\n  { state: 5 * 2 + 3, actions: [] }\n}\n",
+        "oracleExpression": {
+          "t": "bin",
+          "op": "+",
+          "l": {
+            "t": "bin",
+            "op": "*",
+            "l": {
+              "t": "num",
+              "v": 5
+            },
+            "r": {
+              "t": "num",
+              "v": 2
+            }
+          },
+          "r": {
+            "t": "num",
+            "v": 3
+          }
+        }
+      },
+      "tags": [
+        "heldout",
+        "typed-hole",
+        "precedence"
+      ]
+    },
+    {
+      "id": "heldout-hole-5",
+      "split": "heldout",
+      "kind": "hole-fill",
+      "feature": "typed_hole",
+      "prompt": "Fill ?h so the handler state equals 39.",
+      "source": "on go() -> { state: num, actions: list<action> } {\n  { state: ?h, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "incomplete",
+        "hole": {
+          "name": "h",
+          "expectedType": "num"
+        },
+        "expectedValue": 39,
+        "referenceCompletion": "on go() -> { state: num, actions: list<action> } {\n  { state: 5 * 6 + 9, actions: [] }\n}\n",
+        "oracleExpression": {
+          "t": "bin",
+          "op": "+",
+          "l": {
+            "t": "bin",
+            "op": "*",
+            "l": {
+              "t": "num",
+              "v": 5
+            },
+            "r": {
+              "t": "num",
+              "v": 6
+            }
+          },
+          "r": {
+            "t": "num",
+            "v": 9
+          }
+        }
+      },
+      "tags": [
+        "heldout",
+        "typed-hole",
+        "precedence"
+      ]
+    },
+    {
+      "id": "heldout-hole-6",
+      "split": "heldout",
+      "kind": "hole-fill",
+      "feature": "typed_hole",
+      "prompt": "Fill ?h so the handler state equals 62.",
+      "source": "on go() -> { state: num, actions: list<action> } {\n  { state: ?h, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "incomplete",
+        "hole": {
+          "name": "h",
+          "expectedType": "num"
+        },
+        "expectedValue": 62,
+        "referenceCompletion": "on go() -> { state: num, actions: list<action> } {\n  { state: 9 * 6 + 8, actions: [] }\n}\n",
+        "oracleExpression": {
+          "t": "bin",
+          "op": "+",
+          "l": {
+            "t": "bin",
+            "op": "*",
+            "l": {
+              "t": "num",
+              "v": 9
+            },
+            "r": {
+              "t": "num",
+              "v": 6
+            }
+          },
+          "r": {
+            "t": "num",
+            "v": 8
+          }
+        }
+      },
+      "tags": [
+        "heldout",
+        "typed-hole",
+        "precedence"
+      ]
+    },
+    {
+      "id": "heldout-bool-1",
+      "split": "heldout",
+      "kind": "hole-fill",
+      "feature": "precedence",
+      "prompt": "Fill ?b so the handler state is true.",
+      "source": "on go() -> { state: bool, actions: list<action> } {\n  { state: ?b, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "incomplete",
+        "hole": {
+          "name": "b",
+          "expectedType": "bool"
+        },
+        "expectedValue": true,
+        "referenceCompletion": "on go() -> { state: bool, actions: list<action> } {\n  { state: 1 + 7 > 2, actions: [] }\n}\n",
+        "oracleExpression": {
+          "t": "bin",
+          "op": ">",
+          "l": {
+            "t": "bin",
+            "op": "+",
+            "l": {
+              "t": "num",
+              "v": 1
+            },
+            "r": {
+              "t": "num",
+              "v": 7
+            }
+          },
+          "r": {
+            "t": "num",
+            "v": 2
+          }
+        }
+      },
+      "tags": [
+        "heldout",
+        "precedence",
+        "short-circuit"
+      ]
+    },
+    {
+      "id": "heldout-bool-2",
+      "split": "heldout",
+      "kind": "hole-fill",
+      "feature": "precedence",
+      "prompt": "Fill ?b so the handler state is false.",
+      "source": "on go() -> { state: bool, actions: list<action> } {\n  { state: ?b, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "incomplete",
+        "hole": {
+          "name": "b",
+          "expectedType": "bool"
+        },
+        "expectedValue": false,
+        "referenceCompletion": "on go() -> { state: bool, actions: list<action> } {\n  { state: 9 + 7 > 18, actions: [] }\n}\n",
+        "oracleExpression": {
+          "t": "bin",
+          "op": ">",
+          "l": {
+            "t": "bin",
+            "op": "+",
+            "l": {
+              "t": "num",
+              "v": 9
+            },
+            "r": {
+              "t": "num",
+              "v": 7
+            }
+          },
+          "r": {
+            "t": "num",
+            "v": 18
+          }
+        }
+      },
+      "tags": [
+        "heldout",
+        "precedence",
+        "short-circuit"
+      ]
+    },
+    {
+      "id": "heldout-record-1",
+      "split": "heldout",
+      "kind": "hole-fill",
+      "feature": "record_update",
+      "prompt": "Fill ?v so the updated record is { a: 14, b: 1 }.",
+      "source": "on go() -> { state: { a: num, b: num }, actions: list<action> } {\n  let s = { a: 4, b: 1 }\n  { state: { ..s, a: ?v }, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "incomplete",
+        "hole": {
+          "name": "v",
+          "expectedType": "num"
+        },
+        "expectedValue": {
+          "a": 14,
+          "b": 1
+        },
+        "referenceCompletion": "on go() -> { state: { a: num, b: num }, actions: list<action> } {\n  let s = { a: 4, b: 1 }\n  { state: { ..s, a: 14 }, actions: [] }\n}\n",
+        "oracleExpression": {
+          "t": "record",
+          "fields": {
+            "a": {
+              "t": "num",
+              "v": 14
+            },
+            "b": {
+              "t": "num",
+              "v": 1
+            }
+          }
+        }
+      },
+      "tags": [
+        "heldout",
+        "record-update"
+      ]
+    },
+    {
+      "id": "heldout-record-2",
+      "split": "heldout",
+      "kind": "hole-fill",
+      "feature": "record_update",
+      "prompt": "Fill ?v so the updated record is { a: 16, b: 8 }.",
+      "source": "on go() -> { state: { a: num, b: num }, actions: list<action> } {\n  let s = { a: 6, b: 8 }\n  { state: { ..s, a: ?v }, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "incomplete",
+        "hole": {
+          "name": "v",
+          "expectedType": "num"
+        },
+        "expectedValue": {
+          "a": 16,
+          "b": 8
+        },
+        "referenceCompletion": "on go() -> { state: { a: num, b: num }, actions: list<action> } {\n  let s = { a: 6, b: 8 }\n  { state: { ..s, a: 16 }, actions: [] }\n}\n",
+        "oracleExpression": {
+          "t": "record",
+          "fields": {
+            "a": {
+              "t": "num",
+              "v": 16
+            },
+            "b": {
+              "t": "num",
+              "v": 8
+            }
+          }
+        }
+      },
+      "tags": [
+        "heldout",
+        "record-update"
+      ]
+    },
+    {
+      "id": "heldout-proposal-1",
+      "split": "heldout",
+      "kind": "proposal-policy",
+      "feature": "proposal_rational",
+      "prompt": "Classify the malformed rational literal 1/0r.",
+      "source": "fn f() -> { n: num, d: num } { 1/0r }",
+      "oracle": {
+        "expectedStatus": "proposal",
+        "proposalCode": "INVALID_RATIONAL"
+      },
+      "tags": [
+        "heldout",
+        "proposal-only",
+        "rational"
+      ]
+    },
+    {
+      "id": "heldout-proposal-2",
+      "split": "heldout",
+      "kind": "proposal-policy",
+      "feature": "proposal_timed",
+      "prompt": "Classify the timed expression with a non-positive duration.",
+      "source": "fn f(x: num) -> { value: num, duration: { n: num, d: num } } { x @ 0/4r }",
+      "oracle": {
+        "expectedStatus": "proposal",
+        "proposalCode": "NON_POSITIVE_DURATION"
+      },
+      "tags": [
+        "heldout",
+        "proposal-only",
+        "timed"
+      ]
+    }
+  ]
+}

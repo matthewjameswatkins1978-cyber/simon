@@ -1,0 +1,252 @@
+{
+  "lane": "SIMON-LOGIC-002",
+  "split": "repair",
+  "tasks": [
+    {
+      "id": "repair-hole-num-precedence",
+      "kind": "hole-fill",
+      "feature": "typed_hole",
+      "prompt": "Fill ?value so the handler state equals 7.",
+      "source": "on go() -> { state: num, actions: list<action> } {\n  { state: ?value, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "incomplete",
+        "hole": {
+          "name": "value",
+          "expectedType": "num"
+        },
+        "referenceCompletion": "on go() -> { state: num, actions: list<action> } {\n  { state: 1 + 2 * 3, actions: [] }\n}\n",
+        "expectedValue": 7
+      },
+      "tags": [
+        "typed-hole",
+        "precedence"
+      ],
+      "split": "repair"
+    },
+    {
+      "id": "repair-hole-pipe-arg",
+      "kind": "hole-fill",
+      "feature": "typed_hole",
+      "prompt": "Fill ?n so 1 + ?n equals 3, using a numeric expression.",
+      "source": "on go() -> { state: num, actions: list<action> } {\n  { state: 1 + ?n, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "incomplete",
+        "hole": {
+          "name": "n",
+          "expectedType": "num"
+        },
+        "referenceCompletion": "on go() -> { state: num, actions: list<action> } {\n  { state: 1 + 2, actions: [] }\n}\n",
+        "expectedValue": 3
+      },
+      "tags": [
+        "typed-hole"
+      ],
+      "split": "repair"
+    },
+    {
+      "id": "repair-hole-record-update",
+      "kind": "hole-fill",
+      "feature": "record_update",
+      "prompt": "Fill ?v in the immutable record update so the result is { a: 5, b: 2 }.",
+      "source": "on go() -> { state: { a: num, b: num }, actions: list<action> } {\n  let s = { a: 1, b: 2 }\n  { state: { ..s, a: ?v }, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "incomplete",
+        "hole": {
+          "name": "v",
+          "expectedType": "num"
+        },
+        "referenceCompletion": "on go() -> { state: { a: num, b: num }, actions: list<action> } {\n  let s = { a: 1, b: 2 }\n  { state: { ..s, a: 5 }, actions: [] }\n}\n",
+        "expectedValue": {
+          "a": 5,
+          "b": 2
+        }
+      },
+      "tags": [
+        "record-update",
+        "typed-hole"
+      ],
+      "split": "repair"
+    },
+    {
+      "id": "repair-hole-text-concat",
+      "kind": "hole-fill",
+      "feature": "unicode",
+      "prompt": "Fill ?tail so the resulting text is 'é!'.",
+      "source": "on go() -> { state: text, actions: list<action> } {\n  { state: \"\\u00E9\" ++ ?tail, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "incomplete",
+        "hole": {
+          "name": "tail",
+          "expectedType": "text"
+        },
+        "referenceCompletion": "on go() -> { state: text, actions: list<action> } {\n  { state: \"\\u00E9\" ++ \"!\", actions: [] }\n}\n",
+        "expectedValue": "é!"
+      },
+      "tags": [
+        "text",
+        "unicode",
+        "typed-hole"
+      ],
+      "split": "repair"
+    },
+    {
+      "id": "repair-type-mismatch-add",
+      "kind": "type-repair",
+      "feature": "type_repair",
+      "prompt": "The source fails type checking. Repair it so the handler state is 3.",
+      "source": "on go() -> { state: num, actions: list<action> } {\n  { state: 1 + true, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "invalid",
+        "expectedErrorCodes": [
+          "TYPE_MISMATCH"
+        ],
+        "referenceCompletion": "on go() -> { state: num, actions: list<action> } {\n  { state: 1 + 2, actions: [] }\n}\n",
+        "expectedValue": 3
+      },
+      "tags": [
+        "types",
+        "repair"
+      ],
+      "split": "repair"
+    },
+    {
+      "id": "repair-type-mismatch-text",
+      "kind": "type-repair",
+      "feature": "type_repair",
+      "prompt": "The source fails type checking. Repair the text/number concatenation so the state is 'abc1'.",
+      "source": "on go() -> { state: text, actions: list<action> } {\n  { state: \"abc\" + 1, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "invalid",
+        "expectedErrorCodes": [
+          "TYPE_MISMATCH"
+        ],
+        "referenceCompletion": "on go() -> { state: text, actions: list<action> } {\n  { state: \"abc\" ++ num_to_text(1), actions: [] }\n}\n",
+        "expectedValue": "abc1"
+      },
+      "tags": [
+        "types",
+        "text",
+        "repair"
+      ],
+      "split": "repair"
+    },
+    {
+      "id": "repair-record-unknown-field",
+      "kind": "type-repair",
+      "feature": "record_update",
+      "prompt": "The closed record has fields a and b. Repair the update to produce { a: 3, b: 2 }.",
+      "source": "on go() -> { state: { a: num, b: num }, actions: list<action> } {\n  let s = { a: 1, b: 2 }\n  { state: { ..s, c: 1 }, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "invalid",
+        "expectedErrorCodes": [
+          "UNKNOWN_FIELD"
+        ],
+        "referenceCompletion": "on go() -> { state: { a: num, b: num }, actions: list<action> } {\n  let s = { a: 1, b: 2 }\n  { state: { ..s, a: 3 }, actions: [] }\n}\n",
+        "expectedValue": {
+          "a": 3,
+          "b": 2
+        }
+      },
+      "tags": [
+        "record-update",
+        "repair"
+      ],
+      "split": "repair"
+    },
+    {
+      "id": "repair-pipeline-hygiene-direct",
+      "kind": "pipe-rewrite",
+      "feature": "F01_pipeline_hygiene",
+      "prompt": "Rewrite the pipeline as an equivalent direct call so the authored binding is respected; expected state 99.",
+      "source": "on go() -> { state: num, actions: list<action> } {\n  let __pipe_11 = 99\n  { state: 1 |> max(__pipe_11), actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "valid",
+        "expectedValue": 99,
+        "referenceCompletion": "on go() -> { state: num, actions: list<action> } {\n  let __pipe_11 = 99\n  { state: max(1, __pipe_11), actions: [] }\n}\n"
+      },
+      "tags": [
+        "F01",
+        "pipeline",
+        "repair"
+      ],
+      "split": "repair"
+    },
+    {
+      "id": "repair-formatter-parentheses",
+      "kind": "format-repair",
+      "feature": "F02_format_reparse",
+      "prompt": "The source was mis-formatted and no longer checks. Repair it so the state is 3.",
+      "source": "fn id(x: num) -> num { x }\non go() -> { state: num, actions: list<action> } {\n  { state: 1 |> id() + 2, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "invalid",
+        "expectedErrorCodes": [
+          "PIPE_TARGET_INVALID"
+        ],
+        "referenceCompletion": "fn id(x: num) -> num { x }\non go() -> { state: num, actions: list<action> } {\n  { state: (1 |> id()) + 2, actions: [] }\n}\n",
+        "expectedValue": 3
+      },
+      "tags": [
+        "F02",
+        "format",
+        "repair"
+      ],
+      "split": "repair"
+    },
+    {
+      "id": "repair-hole-string-escape",
+      "kind": "hole-fill",
+      "feature": "unicode",
+      "prompt": "Fill ?s so the text value is 'é' using a valid escape.",
+      "source": "on go() -> { state: text, actions: list<action> } {\n  { state: ?s, actions: [] }\n}\n",
+      "oracle": {
+        "expectedStatus": "incomplete",
+        "hole": {
+          "name": "s",
+          "expectedType": "text"
+        },
+        "referenceCompletion": "on go() -> { state: text, actions: list<action> } {\n  { state: \"\\u00E9\", actions: [] }\n}\n",
+        "expectedValue": "é"
+      },
+      "tags": [
+        "unicode",
+        "wrap"
+      ],
+      "split": "repair"
+    },
+    {
+      "id": "repair-proposal-rational-suffix",
+      "kind": "proposal-policy",
+      "feature": "proposal_rational",
+      "prompt": "Rewrite the explicit duration 1/4 as the exact rational duration 1/4r, not numeric division.",
+      "source": "fn f(x: num) -> { value: num, duration: { n: num, d: num } } { x @ 1/4 }",
+      "oracle": {
+        "expectedStatus": "proposal",
+        "proposalCode": "NUM_DURATION",
+        "referenceCompletion": "fn f(x: num) -> { value: num, duration: { n: num, d: num } } { x @ 1/4r }"
+      },
+      "tags": [
+        "proposal-only",
+        "rational",
+        "timed"
+      ],
+      "split": "repair"
+    },
+    {
+      "id": "repair-proposal-chained-range",
+      "kind": "proposal-policy",
+      "feature": "proposal_range",
+      "prompt": "Repair chained range syntax to a non-associative range expression.",
+      "source": "fn f() -> list<num> { 0..8..16 }",
+      "oracle": {
+        "expectedStatus": "proposal",
+        "proposalCode": "CHAINED_RANGE",
+        "referenceCompletion": "fn f() -> list<num> { 0..8 }"
+      },
+      "tags": [
+        "proposal-only",
+        "range"
+      ],
+      "split": "repair"
+    }
+  ]
+}

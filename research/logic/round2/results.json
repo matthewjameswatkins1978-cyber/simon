@@ -1,0 +1,5505 @@
+{
+  "lane": "SIMON-LOGIC-002",
+  "pinnedSha": "cd758327052e43ca1e51fd3f4ccf82c36b9495c0",
+  "pinnedBundle": {
+    "built": false,
+    "name": "pinned-index.mjs"
+  },
+  "node": "v24.19.0",
+  "runtimeMs": 127.3,
+  "summary": {
+    "pinnedFixtureTotal": 470,
+    "pinnedPassed": 440,
+    "pinnedFailed": 30,
+    "patchChecksTotal": 4,
+    "patchChecksPassed": 4,
+    "proposalFixturesTotal": 55,
+    "proposalPolicyPassed": 55,
+    "proposalOraclePassed": 55,
+    "proposalMatchedPairs": {
+      "checked": 10,
+      "passed": 10
+    },
+    "proposalFixturesFullyPassed": 55,
+    "newSyntaxAcceptedAtPinned": [],
+    "repairTasksTotal": 12,
+    "repairTasksPassed": 12,
+    "heldoutTasksTotal": 12,
+    "heldoutTasksPassed": 12,
+    "corpusTasksPassed": 24,
+    "modelAccuracy": "NOT_MEASURED (no live API/model calls permitted)",
+    "harnessErrors": 0,
+    "strictMode": false
+  },
+  "coverage": {
+    "features": {
+      "precedence": 130,
+      "record_update": 18,
+      "F02_format_reparse": 41,
+      "unicode": 11,
+      "node_metadata": 2,
+      "F01_pipeline_hygiene": 125,
+      "pipeline_direct_equivalence": 131,
+      "lexical_scope": 9,
+      "typed_hole": 3,
+      "stale_revision": 2,
+      "repair_identity": 2
+    },
+    "kinds": {
+      "ast": 12,
+      "format": 46,
+      "check": 6,
+      "inspect": 4,
+      "plan": 398,
+      "holes": 4
+    },
+    "groups": {
+      "golden-ast": 12,
+      "review-probes": 3,
+      "unicode-format": 5,
+      "unicode-reject": 6,
+      "metadata": 5,
+      "user-fn-pipe": 1,
+      "operator-precedence": 118,
+      "lit1->id": 2,
+      "lit1->add1": 2,
+      "lit1->sq": 2,
+      "lit1->sum2": 2,
+      "lit1->max2": 2,
+      "lit1->abs": 2,
+      "lit1->max": 2,
+      "lit1->min": 2,
+      "lit1->clamp": 2,
+      "lit2->id": 2,
+      "lit2->add1": 2,
+      "lit2->sq": 2,
+      "lit2->sum2": 2,
+      "lit2->max2": 2,
+      "lit2->abs": 2,
+      "lit2->max": 2,
+      "lit2->min": 2,
+      "lit2->clamp": 2,
+      "add->id": 2,
+      "add->add1": 2,
+      "add->sq": 2,
+      "add->sum2": 2,
+      "add->max2": 2,
+      "add->abs": 2,
+      "add->max": 2,
+      "add->min": 2,
+      "add->clamp": 2,
+      "neg->id": 2,
+      "neg->add1": 2,
+      "neg->sq": 2,
+      "neg->sum2": 2,
+      "neg->max2": 2,
+      "neg->abs": 2,
+      "neg->max": 2,
+      "neg->min": 2,
+      "neg->clamp": 2,
+      "field->id": 2,
+      "field->add1": 2,
+      "field->sq": 2,
+      "field->sum2": 2,
+      "field->max2": 2,
+      "field->abs": 2,
+      "field->max": 2,
+      "field->min": 2,
+      "field->clamp": 2,
+      "nestedPipe->id": 2,
+      "nestedPipe->add1": 2,
+      "nestedPipe->sq": 2,
+      "nestedPipe->sum2": 2,
+      "nestedPipe->max2": 2,
+      "nestedPipe->abs": 2,
+      "nestedPipe->max": 2,
+      "nestedPipe->min": 2,
+      "nestedPipe->clamp": 2,
+      "call->id": 2,
+      "call->add1": 2,
+      "call->sq": 2,
+      "call->sum2": 2,
+      "call->max2": 2,
+      "call->abs": 2,
+      "call->max": 2,
+      "call->min": 2,
+      "call->clamp": 2,
+      "chain": 5,
+      "positive": 10,
+      "negative": 13,
+      "short-circuit": 4,
+      "adversarial-name-max": 40,
+      "adversarial-name-min": 40,
+      "adversarial-name-clamp": 40,
+      "adversarial-name-exact": 1,
+      "expected-type": 3,
+      "context-cross-product": 38
+    }
+  },
+  "pinned": {
+    "fixtureResults": [
+      {
+        "id": "ast-arith-precedence",
+        "feature": "precedence",
+        "kind": "ast",
+        "group": "golden-ast",
+        "ok": true
+      },
+      {
+        "id": "ast-sub-left-assoc",
+        "feature": "precedence",
+        "kind": "ast",
+        "group": "golden-ast",
+        "ok": true
+      },
+      {
+        "id": "ast-div-left-assoc",
+        "feature": "precedence",
+        "kind": "ast",
+        "group": "golden-ast",
+        "ok": true
+      },
+      {
+        "id": "ast-pipe-lowest",
+        "feature": "precedence",
+        "kind": "ast",
+        "group": "golden-ast",
+        "ok": true
+      },
+      {
+        "id": "ast-pipe-left-assoc",
+        "feature": "precedence",
+        "kind": "ast",
+        "group": "golden-ast",
+        "ok": true
+      },
+      {
+        "id": "ast-unary-pipe",
+        "feature": "precedence",
+        "kind": "ast",
+        "group": "golden-ast",
+        "ok": true
+      },
+      {
+        "id": "ast-field-pipe",
+        "feature": "precedence",
+        "kind": "ast",
+        "group": "golden-ast",
+        "ok": true
+      },
+      {
+        "id": "ast-bool-precedence",
+        "feature": "precedence",
+        "kind": "ast",
+        "group": "golden-ast",
+        "ok": true
+      },
+      {
+        "id": "ast-record-shorthand",
+        "feature": "record_update",
+        "kind": "ast",
+        "group": "golden-ast",
+        "ok": true
+      },
+      {
+        "id": "ast-record-shorthand-mixed",
+        "feature": "record_update",
+        "kind": "ast",
+        "group": "golden-ast",
+        "ok": true
+      },
+      {
+        "id": "ast-record-update",
+        "feature": "record_update",
+        "kind": "ast",
+        "group": "golden-ast",
+        "ok": true
+      },
+      {
+        "id": "ast-record-update-shorthand",
+        "feature": "record_update",
+        "kind": "ast",
+        "group": "golden-ast",
+        "ok": true
+      },
+      {
+        "id": "f02-review-binpipe",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "review-probes",
+        "ok": false
+      },
+      {
+        "id": "f02-review-fieldpipe",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "review-probes",
+        "ok": false
+      },
+      {
+        "id": "f02-review-unarypipe",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "review-probes",
+        "ok": false
+      },
+      {
+        "id": "uni-raw-nonascii",
+        "feature": "unicode",
+        "kind": "format",
+        "group": "unicode-format",
+        "ok": true
+      },
+      {
+        "id": "uni-escapes-valid",
+        "feature": "unicode",
+        "kind": "format",
+        "group": "unicode-format",
+        "ok": true
+      },
+      {
+        "id": "uni-control-supported",
+        "feature": "unicode",
+        "kind": "format",
+        "group": "unicode-format",
+        "ok": true
+      },
+      {
+        "id": "uni-nul-escape",
+        "feature": "unicode",
+        "kind": "format",
+        "group": "unicode-format",
+        "ok": true
+      },
+      {
+        "id": "uni-backspace-formfeed",
+        "feature": "unicode",
+        "kind": "format",
+        "group": "unicode-format",
+        "ok": false
+      },
+      {
+        "id": "uni-lone-surrogate-brace",
+        "feature": "unicode",
+        "kind": "check",
+        "group": "unicode-reject",
+        "ok": true
+      },
+      {
+        "id": "uni-lone-surrogate-short",
+        "feature": "unicode",
+        "kind": "check",
+        "group": "unicode-reject",
+        "ok": false
+      },
+      {
+        "id": "uni-malformed-x",
+        "feature": "unicode",
+        "kind": "check",
+        "group": "unicode-reject",
+        "ok": true
+      },
+      {
+        "id": "uni-malformed-short",
+        "feature": "unicode",
+        "kind": "check",
+        "group": "unicode-reject",
+        "ok": true
+      },
+      {
+        "id": "uni-out-of-range",
+        "feature": "unicode",
+        "kind": "check",
+        "group": "unicode-reject",
+        "ok": true
+      },
+      {
+        "id": "uni-raw-newline-in-string",
+        "feature": "unicode",
+        "kind": "check",
+        "group": "unicode-reject",
+        "ok": true
+      },
+      {
+        "id": "metadata-hole-kind",
+        "feature": "node_metadata",
+        "kind": "inspect",
+        "group": "metadata",
+        "ok": true
+      },
+      {
+        "id": "metadata-let-scope",
+        "feature": "node_metadata",
+        "kind": "inspect",
+        "group": "metadata",
+        "ok": true
+      },
+      {
+        "id": "f01-user-fn-pipe-controlled",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "user-fn-pipe",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-000-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-000-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-001-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-001-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-002-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-002-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-003-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-003-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-004-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-004-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-005-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-005-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-006-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-006-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-007-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-007-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-008-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-008-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-009-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-009-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-010-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-010-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-011-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-011-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-012-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-012-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-013-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-013-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-014-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-014-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-015-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-015-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-016-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-016-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-017-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-017-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-018-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-018-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-019-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-019-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-020-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-020-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-021-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-021-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-022-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-022-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-023-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-023-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-024-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-024-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-025-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-025-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-026-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-026-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-027-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-027-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-028-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-028-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-029-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-029-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-030-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-030-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-031-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-031-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-032-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-032-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-033-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-033-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-034-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-034-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-035-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-035-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-036-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-036-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-037-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-037-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-038-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-038-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-039-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-039-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-040-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-040-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-041-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-041-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-042-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-042-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-043-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-043-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-044-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-044-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-045-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-045-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-046-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-046-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-047-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-047-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-048-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-048-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-049-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-049-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-050-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-050-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-051-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-051-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-052-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-052-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-053-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-053-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-054-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-054-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-055-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-055-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-056-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-056-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-057-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-057-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-058-minimal",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-prec-058-fully",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "operator-precedence",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-000-lit1-id-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit1->id",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-000-lit1-id-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit1->id",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-001-lit1-add1-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit1->add1",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-001-lit1-add1-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit1->add1",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-002-lit1-sq-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit1->sq",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-002-lit1-sq-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit1->sq",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-003-lit1-sum2-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit1->sum2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-003-lit1-sum2-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit1->sum2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-004-lit1-max2-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit1->max2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-004-lit1-max2-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit1->max2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-005-lit1-abs-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit1->abs",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-005-lit1-abs-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit1->abs",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-006-lit1-max-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit1->max",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-006-lit1-max-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit1->max",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-007-lit1-min-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit1->min",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-007-lit1-min-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit1->min",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-008-lit1-clamp-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit1->clamp",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-008-lit1-clamp-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit1->clamp",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-009-lit2-id-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit2->id",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-009-lit2-id-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit2->id",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-010-lit2-add1-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit2->add1",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-010-lit2-add1-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit2->add1",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-011-lit2-sq-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit2->sq",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-011-lit2-sq-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit2->sq",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-012-lit2-sum2-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit2->sum2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-012-lit2-sum2-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit2->sum2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-013-lit2-max2-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit2->max2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-013-lit2-max2-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit2->max2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-014-lit2-abs-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit2->abs",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-014-lit2-abs-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit2->abs",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-015-lit2-max-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit2->max",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-015-lit2-max-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit2->max",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-016-lit2-min-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit2->min",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-016-lit2-min-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit2->min",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-017-lit2-clamp-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit2->clamp",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-017-lit2-clamp-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "lit2->clamp",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-018-add-id-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "add->id",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-018-add-id-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "add->id",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-019-add-add1-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "add->add1",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-019-add-add1-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "add->add1",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-020-add-sq-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "add->sq",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-020-add-sq-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "add->sq",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-021-add-sum2-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "add->sum2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-021-add-sum2-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "add->sum2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-022-add-max2-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "add->max2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-022-add-max2-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "add->max2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-023-add-abs-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "add->abs",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-023-add-abs-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "add->abs",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-024-add-max-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "add->max",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-024-add-max-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "add->max",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-025-add-min-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "add->min",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-025-add-min-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "add->min",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-026-add-clamp-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "add->clamp",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-026-add-clamp-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "add->clamp",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-027-neg-id-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "neg->id",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-027-neg-id-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "neg->id",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-028-neg-add1-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "neg->add1",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-028-neg-add1-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "neg->add1",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-029-neg-sq-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "neg->sq",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-029-neg-sq-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "neg->sq",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-030-neg-sum2-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "neg->sum2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-030-neg-sum2-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "neg->sum2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-031-neg-max2-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "neg->max2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-031-neg-max2-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "neg->max2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-032-neg-abs-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "neg->abs",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-032-neg-abs-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "neg->abs",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-033-neg-max-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "neg->max",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-033-neg-max-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "neg->max",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-034-neg-min-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "neg->min",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-034-neg-min-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "neg->min",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-035-neg-clamp-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "neg->clamp",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-035-neg-clamp-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "neg->clamp",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-036-field-id-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "field->id",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-036-field-id-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "field->id",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-037-field-add1-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "field->add1",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-037-field-add1-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "field->add1",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-038-field-sq-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "field->sq",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-038-field-sq-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "field->sq",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-039-field-sum2-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "field->sum2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-039-field-sum2-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "field->sum2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-040-field-max2-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "field->max2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-040-field-max2-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "field->max2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-041-field-abs-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "field->abs",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-041-field-abs-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "field->abs",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-042-field-max-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "field->max",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-042-field-max-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "field->max",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-043-field-min-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "field->min",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-043-field-min-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "field->min",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-044-field-clamp-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "field->clamp",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-044-field-clamp-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "field->clamp",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-045-nestedPipe-id-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "nestedPipe->id",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-045-nestedPipe-id-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "nestedPipe->id",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-046-nestedPipe-add1-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "nestedPipe->add1",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-046-nestedPipe-add1-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "nestedPipe->add1",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-047-nestedPipe-sq-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "nestedPipe->sq",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-047-nestedPipe-sq-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "nestedPipe->sq",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-048-nestedPipe-sum2-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "nestedPipe->sum2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-048-nestedPipe-sum2-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "nestedPipe->sum2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-049-nestedPipe-max2-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "nestedPipe->max2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-049-nestedPipe-max2-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "nestedPipe->max2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-050-nestedPipe-abs-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "nestedPipe->abs",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-050-nestedPipe-abs-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "nestedPipe->abs",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-051-nestedPipe-max-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "nestedPipe->max",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-051-nestedPipe-max-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "nestedPipe->max",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-052-nestedPipe-min-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "nestedPipe->min",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-052-nestedPipe-min-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "nestedPipe->min",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-053-nestedPipe-clamp-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "nestedPipe->clamp",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-053-nestedPipe-clamp-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "nestedPipe->clamp",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-054-call-id-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "call->id",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-054-call-id-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "call->id",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-055-call-add1-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "call->add1",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-055-call-add1-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "call->add1",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-056-call-sq-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "call->sq",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-056-call-sq-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "call->sq",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-057-call-sum2-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "call->sum2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-057-call-sum2-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "call->sum2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-058-call-max2-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "call->max2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-058-call-max2-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "call->max2",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-059-call-abs-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "call->abs",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-059-call-abs-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "call->abs",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-060-call-max-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "call->max",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-060-call-max-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "call->max",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-061-call-min-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "call->min",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-061-call-min-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "call->min",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-062-call-clamp-direct",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "call->clamp",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-062-call-clamp-pipe",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "call->clamp",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-chain-126",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "chain",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-chain-127",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "chain",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-chain-128",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "chain",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-chain-129",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "chain",
+        "ok": true
+      },
+      {
+        "id": "gen-pipe-chain-130",
+        "feature": "pipeline_direct_equivalence",
+        "kind": "plan",
+        "group": "chain",
+        "ok": true
+      },
+      {
+        "id": "rec-update-simple",
+        "feature": "record_update",
+        "kind": "plan",
+        "group": "positive",
+        "ok": true
+      },
+      {
+        "id": "rec-update-arithmetic",
+        "feature": "record_update",
+        "kind": "plan",
+        "group": "positive",
+        "ok": true
+      },
+      {
+        "id": "rec-update-shorthand",
+        "feature": "record_update",
+        "kind": "plan",
+        "group": "positive",
+        "ok": true
+      },
+      {
+        "id": "rec-update-pipe-value",
+        "feature": "record_update",
+        "kind": "plan",
+        "group": "positive",
+        "ok": true
+      },
+      {
+        "id": "rec-update-mixed-types",
+        "feature": "record_update",
+        "kind": "plan",
+        "group": "positive",
+        "ok": true
+      },
+      {
+        "id": "rec-update-shadowed-base",
+        "feature": "record_update",
+        "kind": "plan",
+        "group": "positive",
+        "ok": true
+      },
+      {
+        "id": "rec-unknown-field",
+        "feature": "record_update",
+        "kind": "plan",
+        "group": "negative",
+        "ok": true
+      },
+      {
+        "id": "rec-not-record",
+        "feature": "record_update",
+        "kind": "plan",
+        "group": "negative",
+        "ok": true
+      },
+      {
+        "id": "rec-multiple-bases",
+        "feature": "record_update",
+        "kind": "plan",
+        "group": "negative",
+        "ok": true
+      },
+      {
+        "id": "rec-duplicate-field",
+        "feature": "record_update",
+        "kind": "plan",
+        "group": "negative",
+        "ok": true
+      },
+      {
+        "id": "rec-type-mismatch",
+        "feature": "record_update",
+        "kind": "plan",
+        "group": "negative",
+        "ok": true
+      },
+      {
+        "id": "rec-forbidden-key",
+        "feature": "record_update",
+        "kind": "plan",
+        "group": "negative",
+        "ok": true
+      },
+      {
+        "id": "rec-empty-update",
+        "feature": "record_update",
+        "kind": "plan",
+        "group": "negative",
+        "ok": true
+      },
+      {
+        "id": "rec-base-not-ident",
+        "feature": "record_update",
+        "kind": "plan",
+        "group": "negative",
+        "ok": true
+      },
+      {
+        "id": "scope-let-shadow",
+        "feature": "lexical_scope",
+        "kind": "plan",
+        "group": "positive",
+        "ok": true
+      },
+      {
+        "id": "scope-sequential",
+        "feature": "lexical_scope",
+        "kind": "plan",
+        "group": "positive",
+        "ok": true
+      },
+      {
+        "id": "scope-inner-block-hidden",
+        "feature": "lexical_scope",
+        "kind": "plan",
+        "group": "positive",
+        "ok": true
+      },
+      {
+        "id": "scope-param-shadow",
+        "feature": "lexical_scope",
+        "kind": "plan",
+        "group": "positive",
+        "ok": true
+      },
+      {
+        "id": "scope-undefined",
+        "feature": "lexical_scope",
+        "kind": "plan",
+        "group": "negative",
+        "ok": true
+      },
+      {
+        "id": "scope-forward-ref",
+        "feature": "lexical_scope",
+        "kind": "plan",
+        "group": "negative",
+        "ok": true
+      },
+      {
+        "id": "scope-reserved-builtin",
+        "feature": "lexical_scope",
+        "kind": "plan",
+        "group": "negative",
+        "ok": true
+      },
+      {
+        "id": "scope-reserved-fn",
+        "feature": "lexical_scope",
+        "kind": "plan",
+        "group": "negative",
+        "ok": true
+      },
+      {
+        "id": "scope-unicode-ident",
+        "feature": "lexical_scope",
+        "kind": "plan",
+        "group": "negative",
+        "ok": true
+      },
+      {
+        "id": "short-and-skip-div0",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "short-circuit",
+        "ok": true
+      },
+      {
+        "id": "short-or-skip-div0",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "short-circuit",
+        "ok": true
+      },
+      {
+        "id": "short-and-eval-div0",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "short-circuit",
+        "ok": true
+      },
+      {
+        "id": "short-or-eval-div0",
+        "feature": "precedence",
+        "kind": "plan",
+        "group": "short-circuit",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k1",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k2",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k3",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k4",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k5",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k6",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k7",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k8",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k9",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k10",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k11",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": false
+      },
+      {
+        "id": "f01-adversarial-max-k12",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k13",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k14",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k15",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k16",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k17",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k18",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k19",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k20",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k21",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k22",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k23",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k24",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k25",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k26",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k27",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k28",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k29",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k30",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k31",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k32",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k33",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k34",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k35",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k36",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k37",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k38",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k39",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-max-k40",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k1",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k2",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k3",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k4",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k5",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k6",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k7",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k8",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k9",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k10",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k11",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": false
+      },
+      {
+        "id": "f01-adversarial-min-k12",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k13",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k14",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k15",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k16",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k17",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k18",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k19",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k20",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k21",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k22",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k23",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k24",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k25",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k26",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k27",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k28",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k29",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k30",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k31",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k32",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k33",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k34",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k35",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k36",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k37",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k38",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k39",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-min-k40",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k1",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k2",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k3",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k4",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k5",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k6",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k7",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k8",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k9",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k10",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k11",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k12",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": false
+      },
+      {
+        "id": "f01-adversarial-clamp-k13",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k14",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k15",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k16",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k17",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k18",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k19",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k20",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k21",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k22",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k23",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k24",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k25",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k26",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k27",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k28",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k29",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k30",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k31",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k32",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k33",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k34",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k35",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k36",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k37",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k38",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k39",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-adversarial-clamp-k40",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "ok": true
+      },
+      {
+        "id": "f01-review-probe-exact",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-exact",
+        "ok": false
+      },
+      {
+        "id": "f01-inspect-lhs-kind",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "inspect",
+        "group": "metadata",
+        "ok": false
+      },
+      {
+        "id": "f01-inspect-builtin-arg-scope",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "inspect",
+        "group": "metadata",
+        "ok": false
+      },
+      {
+        "id": "f01-hole-scope-builtin-pipe",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "holes",
+        "group": "metadata",
+        "ok": false
+      },
+      {
+        "id": "f01-hole-lhs-user-pipe-expected",
+        "feature": "typed_hole",
+        "kind": "holes",
+        "group": "expected-type",
+        "ok": false
+      },
+      {
+        "id": "typed-hole-record-update-field",
+        "feature": "typed_hole",
+        "kind": "holes",
+        "group": "expected-type",
+        "ok": true
+      },
+      {
+        "id": "typed-hole-record-shorthand-field",
+        "feature": "typed_hole",
+        "kind": "holes",
+        "group": "expected-type",
+        "ok": true
+      },
+      {
+        "id": "fmt-id1-binL",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": false
+      },
+      {
+        "id": "fmt-id1-binR",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": false
+      },
+      {
+        "id": "fmt-id1-mulL",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": false
+      },
+      {
+        "id": "fmt-id1-unaryMinus",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": false
+      },
+      {
+        "id": "fmt-id1-callArg",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-id1-builtinArg",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-id1-listItem",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-id1-recordField",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-id1-pipeNext",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-id1-recordUpdateField",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-add1sq2-binL",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": false
+      },
+      {
+        "id": "fmt-add1sq2-binR",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": false
+      },
+      {
+        "id": "fmt-add1sq2-mulL",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": false
+      },
+      {
+        "id": "fmt-add1sq2-unaryMinus",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": false
+      },
+      {
+        "id": "fmt-add1sq2-callArg",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-add1sq2-builtinArg",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-add1sq2-listItem",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-add1sq2-recordField",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-add1sq2-pipeNext",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-add1sq2-recordUpdateField",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-sumPipe-binL",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": false
+      },
+      {
+        "id": "fmt-sumPipe-binR",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": false
+      },
+      {
+        "id": "fmt-sumPipe-mulL",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": false
+      },
+      {
+        "id": "fmt-sumPipe-unaryMinus",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": false
+      },
+      {
+        "id": "fmt-sumPipe-callArg",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-sumPipe-builtinArg",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-sumPipe-listItem",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-sumPipe-recordField",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-sumPipe-pipeNext",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-sumPipe-recordUpdateField",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-box7-field",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": false
+      },
+      {
+        "id": "fmt-box7-fieldArith",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": false
+      },
+      {
+        "id": "fmt-notTrue-binOr",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": false
+      },
+      {
+        "id": "fmt-notTrue-binAnd",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": false
+      },
+      {
+        "id": "fmt-notTrue-unaryNot",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": false
+      },
+      {
+        "id": "fmt-notTrue-ifCond",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-notTrue-pipeNot",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      },
+      {
+        "id": "fmt-notTrue-recordBool",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "ok": true
+      }
+    ],
+    "failures": [
+      {
+        "id": "f02-review-binpipe",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "review-probes",
+        "note": "Lucy review F02: (1 |> id()) + 2",
+        "details": {
+          "stage": "format-recheck",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn box(x: num) -> { v: num } {\n  { v: x }\n}\n\non go() -> { state: num, actions: list<action> } {\n  { state: (1 |> id() + 2), actions: [] }\n}\n",
+          "codes": [
+            "PIPE_TARGET_INVALID",
+            "ARITY_MISMATCH"
+          ]
+        }
+      },
+      {
+        "id": "f02-review-fieldpipe",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "review-probes",
+        "note": "Lucy review F02: (1 |> box()).v",
+        "details": {
+          "stage": "format-recheck",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn box(x: num) -> { v: num } {\n  { v: x }\n}\n\non go() -> { state: num, actions: list<action> } {\n  { state: 1 |> box().v, actions: [] }\n}\n",
+          "codes": [
+            "PIPE_TARGET_INVALID",
+            "ARITY_MISMATCH"
+          ]
+        }
+      },
+      {
+        "id": "f02-review-unarypipe",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "review-probes",
+        "note": "Lucy review F02: -(1 |> add1())",
+        "details": {
+          "stage": "format-ast-changed",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn box(x: num) -> { v: num } {\n  { v: x }\n}\n\non go() -> { state: num, actions: list<action> } {\n  { state: -1 |> add1(), actions: [] }\n}\n",
+          "valueBefore": -2,
+          "valueAfter": 0
+        }
+      },
+      {
+        "id": "uni-backspace-formfeed",
+        "feature": "unicode",
+        "kind": "format",
+        "group": "unicode-format",
+        "note": "F02 backspace/formfeed formatter boundary",
+        "details": {
+          "stage": "format-recheck",
+          "formatted": "on go() -> { state: text, actions: list<action> } {\n  { state: \"\\b\\f\", actions: [] }\n}\n",
+          "codes": [
+            "INVALID_ESCAPE"
+          ]
+        }
+      },
+      {
+        "id": "uni-lone-surrogate-short",
+        "feature": "unicode",
+        "kind": "check",
+        "group": "unicode-reject",
+        "note": "escaped lone surrogate rejected consistently (contract)",
+        "details": {
+          "stage": "check-status",
+          "expected": "invalid",
+          "actual": "valid",
+          "codes": []
+        }
+      },
+      {
+        "id": "f01-adversarial-max-k11",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-max",
+        "note": "max(1,99)=99 vs collision max(1,1)=1; authored identifier __pipe_11",
+        "details": {
+          "stage": "value",
+          "expected": 99,
+          "actual": 1
+        }
+      },
+      {
+        "id": "f01-adversarial-min-k11",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-min",
+        "note": "min(99,1)=1 vs collision min(99,99)=99; authored identifier __pipe_11",
+        "details": {
+          "stage": "value",
+          "expected": 1,
+          "actual": 99
+        }
+      },
+      {
+        "id": "f01-adversarial-clamp-k12",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-clamp",
+        "note": "clamp(100,0,99)=99 vs collision clamp(100,0,100)=100; authored identifier __pipe_12",
+        "details": {
+          "stage": "value",
+          "expected": 99,
+          "actual": 100
+        }
+      },
+      {
+        "id": "f01-review-probe-exact",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "plan",
+        "group": "adversarial-name-exact",
+        "note": "Lucy review F01 probe: direct max(1,99)=99, pipe must agree",
+        "details": {
+          "stage": "value",
+          "expected": 99,
+          "actual": 1
+        }
+      },
+      {
+        "id": "f01-inspect-lhs-kind",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "inspect",
+        "group": "metadata",
+        "note": "inspect at piped LHS must report source NumLit, no synthetic scope",
+        "details": {
+          "stage": "kind",
+          "expected": "NumLit",
+          "actual": "Ident",
+          "spanText": "1",
+          "scope": [
+            {
+              "name": "__pipe_9",
+              "type": "num"
+            }
+          ]
+        }
+      },
+      {
+        "id": "f01-inspect-builtin-arg-scope",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "inspect",
+        "group": "metadata",
+        "note": "builtin pipe target arg metadata must not expose synthetic __pipe_ binding",
+        "details": {
+          "stage": "scope-excludes",
+          "prefix": "__pipe_",
+          "scope": [
+            {
+              "name": "__pipe_9",
+              "type": "num"
+            }
+          ]
+        }
+      },
+      {
+        "id": "f01-hole-scope-builtin-pipe",
+        "feature": "F01_pipeline_hygiene",
+        "kind": "holes",
+        "group": "metadata",
+        "note": "holes in piped builtin args must have expected type and no synthetic binding",
+        "details": {
+          "stage": "hole-scope-leak",
+          "hole": "lo",
+          "forbiddenPrefix": "__pipe_",
+          "scope": [
+            {
+              "name": "__pipe_10",
+              "type": "num"
+            }
+          ]
+        }
+      },
+      {
+        "id": "f01-hole-lhs-user-pipe-expected",
+        "feature": "typed_hole",
+        "kind": "holes",
+        "group": "expected-type",
+        "note": "expected type of piped first parameter propagates to LHS hole",
+        "details": {
+          "stage": "hole-expected-type",
+          "hole": "input",
+          "expected": "num",
+          "actual": "unknown",
+          "scope": []
+        }
+      },
+      {
+        "id": "fmt-id1-binL",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "note": "format/reparse pipe inside binL",
+        "details": {
+          "stage": "format-recheck",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn sq(x: num) -> num {\n  (x * x)\n}\n\nfn sum2(a: num, b: num) -> num {\n  (a + b)\n}\n\nfn max2(a: num, b: num) -> num {\n  max(a, b)\n}\n\nfn notb(b: bool) -> bool {\n  !b\n}\n\nfn box(x: num) -> { v: num ",
+          "codes": [
+            "PIPE_TARGET_INVALID",
+            "ARITY_MISMATCH"
+          ]
+        }
+      },
+      {
+        "id": "fmt-id1-binR",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "note": "format/reparse pipe inside binR",
+        "details": {
+          "stage": "format-ast-changed",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn sq(x: num) -> num {\n  (x * x)\n}\n\nfn sum2(a: num, b: num) -> num {\n  (a + b)\n}\n\nfn max2(a: num, b: num) -> num {\n  max(a, b)\n}\n\nfn notb(b: bool) -> bool {\n  !b\n}\n\nfn box(x: num) -> { v: num ",
+          "valueBefore": 3,
+          "valueAfter": 3
+        }
+      },
+      {
+        "id": "fmt-id1-mulL",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "note": "format/reparse pipe inside mulL",
+        "details": {
+          "stage": "format-recheck",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn sq(x: num) -> num {\n  (x * x)\n}\n\nfn sum2(a: num, b: num) -> num {\n  (a + b)\n}\n\nfn max2(a: num, b: num) -> num {\n  max(a, b)\n}\n\nfn notb(b: bool) -> bool {\n  !b\n}\n\nfn box(x: num) -> { v: num ",
+          "codes": [
+            "PIPE_TARGET_INVALID",
+            "ARITY_MISMATCH"
+          ]
+        }
+      },
+      {
+        "id": "fmt-id1-unaryMinus",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "note": "format/reparse pipe inside unaryMinus",
+        "details": {
+          "stage": "format-ast-changed",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn sq(x: num) -> num {\n  (x * x)\n}\n\nfn sum2(a: num, b: num) -> num {\n  (a + b)\n}\n\nfn max2(a: num, b: num) -> num {\n  max(a, b)\n}\n\nfn notb(b: bool) -> bool {\n  !b\n}\n\nfn box(x: num) -> { v: num ",
+          "valueBefore": -1,
+          "valueAfter": -1
+        }
+      },
+      {
+        "id": "fmt-add1sq2-binL",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "note": "format/reparse pipe inside binL",
+        "details": {
+          "stage": "format-recheck",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn sq(x: num) -> num {\n  (x * x)\n}\n\nfn sum2(a: num, b: num) -> num {\n  (a + b)\n}\n\nfn max2(a: num, b: num) -> num {\n  max(a, b)\n}\n\nfn notb(b: bool) -> bool {\n  !b\n}\n\nfn box(x: num) -> { v: num ",
+          "codes": [
+            "PIPE_TARGET_INVALID",
+            "ARITY_MISMATCH"
+          ]
+        }
+      },
+      {
+        "id": "fmt-add1sq2-binR",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "note": "format/reparse pipe inside binR",
+        "details": {
+          "stage": "format-ast-changed",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn sq(x: num) -> num {\n  (x * x)\n}\n\nfn sum2(a: num, b: num) -> num {\n  (a + b)\n}\n\nfn max2(a: num, b: num) -> num {\n  max(a, b)\n}\n\nfn notb(b: bool) -> bool {\n  !b\n}\n\nfn box(x: num) -> { v: num ",
+          "valueBefore": 11,
+          "valueAfter": 25
+        }
+      },
+      {
+        "id": "fmt-add1sq2-mulL",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "note": "format/reparse pipe inside mulL",
+        "details": {
+          "stage": "format-recheck",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn sq(x: num) -> num {\n  (x * x)\n}\n\nfn sum2(a: num, b: num) -> num {\n  (a + b)\n}\n\nfn max2(a: num, b: num) -> num {\n  max(a, b)\n}\n\nfn notb(b: bool) -> bool {\n  !b\n}\n\nfn box(x: num) -> { v: num ",
+          "codes": [
+            "PIPE_TARGET_INVALID",
+            "ARITY_MISMATCH"
+          ]
+        }
+      },
+      {
+        "id": "fmt-add1sq2-unaryMinus",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "note": "format/reparse pipe inside unaryMinus",
+        "details": {
+          "stage": "format-ast-changed",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn sq(x: num) -> num {\n  (x * x)\n}\n\nfn sum2(a: num, b: num) -> num {\n  (a + b)\n}\n\nfn max2(a: num, b: num) -> num {\n  max(a, b)\n}\n\nfn notb(b: bool) -> bool {\n  !b\n}\n\nfn box(x: num) -> { v: num ",
+          "valueBefore": -9,
+          "valueAfter": 1
+        }
+      },
+      {
+        "id": "fmt-sumPipe-binL",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "note": "format/reparse pipe inside binL",
+        "details": {
+          "stage": "format-recheck",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn sq(x: num) -> num {\n  (x * x)\n}\n\nfn sum2(a: num, b: num) -> num {\n  (a + b)\n}\n\nfn max2(a: num, b: num) -> num {\n  max(a, b)\n}\n\nfn notb(b: bool) -> bool {\n  !b\n}\n\nfn box(x: num) -> { v: num ",
+          "codes": [
+            "PIPE_TARGET_INVALID",
+            "ARITY_MISMATCH"
+          ]
+        }
+      },
+      {
+        "id": "fmt-sumPipe-binR",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "note": "format/reparse pipe inside binR",
+        "details": {
+          "stage": "format-ast-changed",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn sq(x: num) -> num {\n  (x * x)\n}\n\nfn sum2(a: num, b: num) -> num {\n  (a + b)\n}\n\nfn max2(a: num, b: num) -> num {\n  max(a, b)\n}\n\nfn notb(b: bool) -> bool {\n  !b\n}\n\nfn box(x: num) -> { v: num ",
+          "valueBefore": 6,
+          "valueAfter": 6
+        }
+      },
+      {
+        "id": "fmt-sumPipe-mulL",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "note": "format/reparse pipe inside mulL",
+        "details": {
+          "stage": "format-recheck",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn sq(x: num) -> num {\n  (x * x)\n}\n\nfn sum2(a: num, b: num) -> num {\n  (a + b)\n}\n\nfn max2(a: num, b: num) -> num {\n  max(a, b)\n}\n\nfn notb(b: bool) -> bool {\n  !b\n}\n\nfn box(x: num) -> { v: num ",
+          "codes": [
+            "PIPE_TARGET_INVALID",
+            "ARITY_MISMATCH"
+          ]
+        }
+      },
+      {
+        "id": "fmt-sumPipe-unaryMinus",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "note": "format/reparse pipe inside unaryMinus",
+        "details": {
+          "stage": "format-ast-changed",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn sq(x: num) -> num {\n  (x * x)\n}\n\nfn sum2(a: num, b: num) -> num {\n  (a + b)\n}\n\nfn max2(a: num, b: num) -> num {\n  max(a, b)\n}\n\nfn notb(b: bool) -> bool {\n  !b\n}\n\nfn box(x: num) -> { v: num ",
+          "valueBefore": -4,
+          "valueAfter": -2
+        }
+      },
+      {
+        "id": "fmt-box7-field",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "note": "format/reparse pipe inside field",
+        "details": {
+          "stage": "format-recheck",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn sq(x: num) -> num {\n  (x * x)\n}\n\nfn sum2(a: num, b: num) -> num {\n  (a + b)\n}\n\nfn max2(a: num, b: num) -> num {\n  max(a, b)\n}\n\nfn notb(b: bool) -> bool {\n  !b\n}\n\nfn box(x: num) -> { v: num ",
+          "codes": [
+            "PIPE_TARGET_INVALID",
+            "ARITY_MISMATCH"
+          ]
+        }
+      },
+      {
+        "id": "fmt-box7-fieldArith",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "note": "format/reparse pipe inside fieldArith",
+        "details": {
+          "stage": "format-recheck",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn sq(x: num) -> num {\n  (x * x)\n}\n\nfn sum2(a: num, b: num) -> num {\n  (a + b)\n}\n\nfn max2(a: num, b: num) -> num {\n  max(a, b)\n}\n\nfn notb(b: bool) -> bool {\n  !b\n}\n\nfn box(x: num) -> { v: num ",
+          "codes": [
+            "PIPE_TARGET_INVALID",
+            "ARITY_MISMATCH"
+          ]
+        }
+      },
+      {
+        "id": "fmt-notTrue-binOr",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "note": "format/reparse pipe inside binOr",
+        "details": {
+          "stage": "format-recheck",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn sq(x: num) -> num {\n  (x * x)\n}\n\nfn sum2(a: num, b: num) -> num {\n  (a + b)\n}\n\nfn max2(a: num, b: num) -> num {\n  max(a, b)\n}\n\nfn notb(b: bool) -> bool {\n  !b\n}\n\nfn box(x: num) -> { v: num ",
+          "codes": [
+            "PIPE_TARGET_INVALID",
+            "ARITY_MISMATCH"
+          ]
+        }
+      },
+      {
+        "id": "fmt-notTrue-binAnd",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "note": "format/reparse pipe inside binAnd",
+        "details": {
+          "stage": "format-recheck",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn sq(x: num) -> num {\n  (x * x)\n}\n\nfn sum2(a: num, b: num) -> num {\n  (a + b)\n}\n\nfn max2(a: num, b: num) -> num {\n  max(a, b)\n}\n\nfn notb(b: bool) -> bool {\n  !b\n}\n\nfn box(x: num) -> { v: num ",
+          "codes": [
+            "PIPE_TARGET_INVALID",
+            "ARITY_MISMATCH"
+          ]
+        }
+      },
+      {
+        "id": "fmt-notTrue-unaryNot",
+        "feature": "F02_format_reparse",
+        "kind": "format",
+        "group": "context-cross-product",
+        "note": "format/reparse pipe inside unaryNot",
+        "details": {
+          "stage": "format-ast-changed",
+          "formatted": "fn id(x: num) -> num {\n  x\n}\n\nfn add1(x: num) -> num {\n  (x + 1)\n}\n\nfn sq(x: num) -> num {\n  (x * x)\n}\n\nfn sum2(a: num, b: num) -> num {\n  (a + b)\n}\n\nfn max2(a: num, b: num) -> num {\n  max(a, b)\n}\n\nfn notb(b: bool) -> bool {\n  !b\n}\n\nfn box(x: num) -> { v: num ",
+          "valueBefore": true,
+          "valueAfter": true
+        }
+      }
+    ],
+    "patchChecks": [
+      {
+        "id": "patch-stale-wrong-revision",
+        "feature": "stale_revision",
+        "group": "patch-protocol",
+        "ok": true,
+        "details": {
+          "wrong": {
+            "ok": false,
+            "code": "STALE_REVISION",
+            "message": "Revision mismatch: expected sha256:3177840eb6ce607f803c72b6f288b13cd6c5e0f30d21ee466bbf32a4e616e689, got sha256:deadbeef"
+          },
+          "ok": "fn f() -> action { turtle.turn(90) }",
+          "patchedStatus": "valid",
+          "revisionChanged": true
+        },
+        "note": "wrong revision refused; correct revision patches and yields new revision"
+      },
+      {
+        "id": "patch-vs-format-revision",
+        "feature": "stale_revision",
+        "group": "patch-protocol",
+        "ok": true,
+        "details": {
+          "revChanged": true,
+          "state1": 2,
+          "state2": 2,
+          "staleCode": "STALE_REVISION"
+        },
+        "note": "source revision identity vs semantic value across formatting"
+      },
+      {
+        "id": "patch-comment-preservation",
+        "feature": "repair_identity",
+        "group": "patch-protocol",
+        "ok": true,
+        "details": {
+          "patched": "// keep this comment\nfn f() -> action { turtle.turn(90) }",
+          "recheck": "valid"
+        },
+        "note": "hole patch preserves surrounding comment and source"
+      },
+      {
+        "id": "patch-level-separation",
+        "feature": "repair_identity",
+        "group": "patch-protocol",
+        "ok": true,
+        "details": {
+          "revDifferent": true,
+          "astEqual": true,
+          "state1": 2,
+          "state2": 2,
+          "formatEqual": true
+        },
+        "note": "source, AST and semantic identity tested separately"
+      }
+    ]
+  },
+  "proposal": {
+    "policy": {
+      "precedence": [
+        {
+          "level": 0,
+          "operators": [
+            "|>"
+          ],
+          "associativity": "left",
+          "note": "pipeline; lowest binary precedence"
+        },
+        {
+          "level": 1,
+          "operators": [
+            "||"
+          ],
+          "associativity": "left",
+          "note": "short-circuit bool"
+        },
+        {
+          "level": 2,
+          "operators": [
+            "&&"
+          ],
+          "associativity": "left",
+          "note": "short-circuit bool"
+        },
+        {
+          "level": 3,
+          "operators": [
+            "==",
+            "!="
+          ],
+          "associativity": "left",
+          "note": "structural equality"
+        },
+        {
+          "level": 4,
+          "operators": [
+            "<",
+            "<=",
+            ">",
+            ">="
+          ],
+          "associativity": "left",
+          "note": "numeric comparison"
+        },
+        {
+          "level": 5,
+          "operators": [
+            "@"
+          ],
+          "associativity": "non-assoc",
+          "note": "timed segment = hold(value, duration); parens required for complex boolean left"
+        },
+        {
+          "level": 6,
+          "operators": [
+            ".."
+          ],
+          "associativity": "non-assoc",
+          "note": "half-open range = range(start, end)"
+        },
+        {
+          "level": 7,
+          "operators": [
+            "+",
+            "-",
+            "++"
+          ],
+          "associativity": "left",
+          "note": "additive/text concat"
+        },
+        {
+          "level": 8,
+          "operators": [
+            "*",
+            "/",
+            "%"
+          ],
+          "associativity": "left",
+          "note": "multiplicative/remainder"
+        },
+        {
+          "level": 9,
+          "operators": [
+            "unary -",
+            "unary !"
+          ],
+          "associativity": "prefix",
+          "note": "ordinary unary operators"
+        },
+        {
+          "level": 10,
+          "operators": [
+            "call",
+            "field access",
+            "parentheses"
+          ],
+          "associativity": "postfix",
+          "note": "tightest"
+        }
+      ],
+      "expressionBody": "fn name(params) -> Type = expr; newline allowed after '=', after any infix operator, before '|>', and inside delimiters; a newline before other top-level infix operators ends the body and is a syntax error",
+      "range": "start..end is exactly range(start, end), half-open [start,end); non-associative (no chaining); safe integer bounds only; empty when end <= start preserving range policy",
+      "rationalLiteral": "contiguous unsigned decimal integer numerator, '/', decimal integer denominator, suffix 'r' (e.g. 1/4r); single token equivalent to rat(n,d); no signs, decimals, exponents or whitespace; 1/4 and 1 / 4 remain num division; 0.25 remains num",
+      "rationalValue": "rat(n,d) -> { n, d } with finite safe integer components, d != 0, positive denominator after sign normalisation, gcd-normalised, zero as 0/1; reject unsafe/overflow",
+      "timedValue": "value @ duration is exactly hold(value, duration) -> { value, duration }, duration canonical strictly positive rational; non-associative; lower precedence than arithmetic/range, higher than comparison/boolean/pipe; parenthesise complex boolean left operand; no scheduling/absolute timestamp",
+      "explicitConstructors": "rat(n,d) and hold(value,duration) are the baseline checked bounded pure-library operations; syntax sugar must bind to these authoritative operations, not user-overridable names"
+    },
+    "precedence": [
+      {
+        "level": 0,
+        "operators": [
+          "|>"
+        ],
+        "associativity": "left",
+        "note": "pipeline; lowest binary precedence"
+      },
+      {
+        "level": 1,
+        "operators": [
+          "||"
+        ],
+        "associativity": "left",
+        "note": "short-circuit bool"
+      },
+      {
+        "level": 2,
+        "operators": [
+          "&&"
+        ],
+        "associativity": "left",
+        "note": "short-circuit bool"
+      },
+      {
+        "level": 3,
+        "operators": [
+          "==",
+          "!="
+        ],
+        "associativity": "left",
+        "note": "structural equality"
+      },
+      {
+        "level": 4,
+        "operators": [
+          "<",
+          "<=",
+          ">",
+          ">="
+        ],
+        "associativity": "left",
+        "note": "numeric comparison"
+      },
+      {
+        "level": 5,
+        "operators": [
+          "@"
+        ],
+        "associativity": "non-assoc",
+        "note": "timed segment = hold(value, duration); parens required for complex boolean left"
+      },
+      {
+        "level": 6,
+        "operators": [
+          ".."
+        ],
+        "associativity": "non-assoc",
+        "note": "half-open range = range(start, end)"
+      },
+      {
+        "level": 7,
+        "operators": [
+          "+",
+          "-",
+          "++"
+        ],
+        "associativity": "left",
+        "note": "additive/text concat"
+      },
+      {
+        "level": 8,
+        "operators": [
+          "*",
+          "/",
+          "%"
+        ],
+        "associativity": "left",
+        "note": "multiplicative/remainder"
+      },
+      {
+        "level": 9,
+        "operators": [
+          "unary -",
+          "unary !"
+        ],
+        "associativity": "prefix",
+        "note": "ordinary unary operators"
+      },
+      {
+        "level": 10,
+        "operators": [
+          "call",
+          "field access",
+          "parentheses"
+        ],
+        "associativity": "postfix",
+        "note": "tightest"
+      }
+    ],
+    "pinnedStatusCounts": {
+      "valid": 7,
+      "invalid": 48
+    },
+    "newSyntaxAcceptedAtPinned": [],
+    "results": [
+      {
+        "id": "prop-expr-brace-control",
+        "feature": "proposal_expression_body",
+        "group": "expression-body",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "matchedWith": "prop-expr-eq",
+        "newSyntax": false,
+        "pinnedStatus": "valid",
+        "pinnedCodes": [],
+        "note": "existing brace body control"
+      },
+      {
+        "id": "prop-expr-eq",
+        "feature": "proposal_expression_body",
+        "group": "expression-body",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "matchedWith": "prop-expr-brace-control",
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "expression body lowers to same typed body"
+      },
+      {
+        "id": "prop-expr-newline-after-eq",
+        "feature": "proposal_expression_body",
+        "group": "expression-body",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "continuation after '='"
+      },
+      {
+        "id": "prop-expr-operator-continuation",
+        "feature": "proposal_expression_body",
+        "group": "expression-body",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "continuation after infix operator"
+      },
+      {
+        "id": "prop-expr-pipe-continuation",
+        "feature": "proposal_expression_body",
+        "group": "expression-body",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "existing newline-before-pipe continuation"
+      },
+      {
+        "id": "prop-expr-empty",
+        "feature": "proposal_expression_body",
+        "group": "expression-body-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "EXPR_BODY_EMPTY",
+        "expected": "EXPR_BODY_EMPTY",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "empty expression body rejected"
+      },
+      {
+        "id": "prop-expr-before-operator",
+        "feature": "proposal_expression_body",
+        "group": "expression-body-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "EXPR_BODY_CONTINUATION_BEFORE_OPERATOR",
+        "expected": "EXPR_BODY_CONTINUATION_BEFORE_OPERATOR",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "newline before non-pipe top-level operator ends body"
+      },
+      {
+        "id": "prop-range-baseline",
+        "feature": "proposal_range",
+        "group": "range",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "matchedWith": "prop-range-sugar",
+        "newSyntax": false,
+        "pinnedStatus": "valid",
+        "pinnedCodes": [],
+        "note": "existing range(0,8) control"
+      },
+      {
+        "id": "prop-range-sugar",
+        "feature": "proposal_range",
+        "group": "range",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "matchedWith": "prop-range-baseline",
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "0..8 means range(0,8)"
+      },
+      {
+        "id": "prop-range-descending-baseline",
+        "feature": "proposal_range",
+        "group": "range",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "matchedWith": "prop-range-descending-sugar",
+        "newSyntax": false,
+        "pinnedStatus": "valid",
+        "pinnedCodes": [],
+        "note": "existing descending range policy control"
+      },
+      {
+        "id": "prop-range-descending-sugar",
+        "feature": "proposal_range",
+        "group": "range",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "matchedWith": "prop-range-descending-baseline",
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "descending range preserves empty policy"
+      },
+      {
+        "id": "prop-range-empty-baseline",
+        "feature": "proposal_range",
+        "group": "range",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "matchedWith": "prop-range-empty-sugar",
+        "newSyntax": false,
+        "pinnedStatus": "valid",
+        "pinnedCodes": [],
+        "note": "empty range control"
+      },
+      {
+        "id": "prop-range-empty-sugar",
+        "feature": "proposal_range",
+        "group": "range",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "matchedWith": "prop-range-empty-baseline",
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "empty half-open range"
+      },
+      {
+        "id": "prop-range-spaces",
+        "feature": "proposal_range",
+        "group": "range",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "matchedWith": "prop-range-sugar",
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "whitespace around range operator permitted"
+      },
+      {
+        "id": "prop-range-chained",
+        "feature": "proposal_range",
+        "group": "range-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "CHAINED_RANGE",
+        "expected": "CHAINED_RANGE",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "range non-associative"
+      },
+      {
+        "id": "prop-range-unsafe",
+        "feature": "proposal_range",
+        "group": "range-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "UNSAFE_RANGE_BOUND",
+        "expected": "UNSAFE_RANGE_BOUND",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "unsafe integer bound"
+      },
+      {
+        "id": "prop-range-three-dots",
+        "feature": "proposal_range",
+        "group": "range-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "MALFORMED_RANGE",
+        "expected": "MALFORMED_RANGE",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "three dots rejected"
+      },
+      {
+        "id": "prop-range-missing-bound",
+        "feature": "proposal_range",
+        "group": "range-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "MALFORMED_RANGE",
+        "expected": "MALFORMED_RANGE",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "missing range bound rejected"
+      },
+      {
+        "id": "prop-rat-explicit",
+        "feature": "proposal_rational",
+        "group": "rational",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": {
+          "n": 1,
+          "d": 4
+        },
+        "pairOk": true,
+        "matchedWith": "prop-rat-literal",
+        "newSyntax": false,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNKNOWN_FUNCTION"
+        ],
+        "note": "explicit rat(1,4) baseline"
+      },
+      {
+        "id": "prop-rat-literal",
+        "feature": "proposal_rational",
+        "group": "rational",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": {
+          "n": 1,
+          "d": 4
+        },
+        "pairOk": true,
+        "matchedWith": "prop-rat-explicit",
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "contiguous rational literal"
+      },
+      {
+        "id": "prop-rat-unnormalized-explicit",
+        "feature": "proposal_rational",
+        "group": "rational",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": {
+          "n": 1,
+          "d": 4
+        },
+        "pairOk": true,
+        "matchedWith": "prop-rat-unnormalized-literal",
+        "newSyntax": false,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNKNOWN_FUNCTION"
+        ],
+        "note": "explicit constructor normalises"
+      },
+      {
+        "id": "prop-rat-unnormalized-literal",
+        "feature": "proposal_rational",
+        "group": "rational",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": {
+          "n": 1,
+          "d": 4
+        },
+        "pairOk": true,
+        "matchedWith": "prop-rat-unnormalized-explicit",
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "literal normalises like rat"
+      },
+      {
+        "id": "prop-rat-zero-literal",
+        "feature": "proposal_rational",
+        "group": "rational",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": {
+          "n": 0,
+          "d": 1
+        },
+        "pairOk": true,
+        "matchedWith": "prop-rat-zero-explicit",
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "zero rational normalises to 0/1"
+      },
+      {
+        "id": "prop-rat-zero-explicit",
+        "feature": "proposal_rational",
+        "group": "rational",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": {
+          "n": 0,
+          "d": 1
+        },
+        "pairOk": true,
+        "matchedWith": "prop-rat-zero-literal",
+        "newSyntax": false,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNKNOWN_FUNCTION"
+        ],
+        "note": "rat(0,4) normalises to 0/1"
+      },
+      {
+        "id": "prop-rat-signed-explicit",
+        "feature": "proposal_rational",
+        "group": "rational",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": {
+          "n": -1,
+          "d": 4
+        },
+        "pairOk": true,
+        "newSyntax": false,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNKNOWN_FUNCTION"
+        ],
+        "note": "negative denominator normalised by explicit rat"
+      },
+      {
+        "id": "prop-rat-division-unsuffixed",
+        "feature": "proposal_rational",
+        "group": "rational-control",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": false,
+        "pinnedStatus": "valid",
+        "pinnedCodes": [],
+        "note": "1/4 remains ordinary numeric division"
+      },
+      {
+        "id": "prop-rat-division-spaced",
+        "feature": "proposal_rational",
+        "group": "rational-control",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": false,
+        "pinnedStatus": "valid",
+        "pinnedCodes": [],
+        "note": "1 / 4 remains ordinary division"
+      },
+      {
+        "id": "prop-rat-decimal-control",
+        "feature": "proposal_rational",
+        "group": "rational-control",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": false,
+        "pinnedStatus": "valid",
+        "pinnedCodes": [],
+        "note": "0.25 remains num"
+      },
+      {
+        "id": "prop-rat-negative-literal",
+        "feature": "proposal_rational",
+        "group": "rational-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "UNARY_RATIONAL_UNSUPPORTED",
+        "expected": "UNARY_RATIONAL_UNSUPPORTED",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "unary minus on rational literal unsupported"
+      },
+      {
+        "id": "prop-rat-zero-denom",
+        "feature": "proposal_rational",
+        "group": "rational-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "INVALID_RATIONAL",
+        "expected": "INVALID_RATIONAL",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "zero denominator rejected"
+      },
+      {
+        "id": "prop-rat-explicit-zero-denom",
+        "feature": "proposal_rational",
+        "group": "rational-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "INVALID_RATIONAL",
+        "expected": "INVALID_RATIONAL",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": false,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNKNOWN_FUNCTION"
+        ],
+        "note": "explicit rat rejects zero denominator"
+      },
+      {
+        "id": "prop-rat-decimal-suffix",
+        "feature": "proposal_rational",
+        "group": "rational-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "MALFORMED_RATIONAL",
+        "expected": "MALFORMED_RATIONAL",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": false,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "suffix on decimal rejected"
+      },
+      {
+        "id": "prop-rat-decimal-denom",
+        "feature": "proposal_rational",
+        "group": "rational-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "MALFORMED_RATIONAL",
+        "expected": "MALFORMED_RATIONAL",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": false,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "decimal denominator rejected"
+      },
+      {
+        "id": "prop-rat-double-suffix",
+        "feature": "proposal_rational",
+        "group": "rational-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "MALFORMED_RATIONAL",
+        "expected": "MALFORMED_RATIONAL",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": false,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "double r suffix rejected"
+      },
+      {
+        "id": "prop-rat-spaced-literal",
+        "feature": "proposal_rational",
+        "group": "rational-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "MALFORMED_RATIONAL",
+        "expected": "MALFORMED_RATIONAL",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": false,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "rational literal must be contiguous (or use 1 / 4 division)"
+      },
+      {
+        "id": "prop-rat-unsafe-literal",
+        "feature": "proposal_rational",
+        "group": "rational-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "SAFE_INTEGER_OVERFLOW",
+        "expected": "SAFE_INTEGER_OVERFLOW",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "unsafe rational components rejected"
+      },
+      {
+        "id": "prop-rat-unsafe-explicit",
+        "feature": "proposal_rational",
+        "group": "rational-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "SAFE_INTEGER_OVERFLOW",
+        "expected": "SAFE_INTEGER_OVERFLOW",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": false,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNKNOWN_FUNCTION"
+        ],
+        "note": "explicit rat rejects unsafe integer"
+      },
+      {
+        "id": "prop-hold-explicit",
+        "feature": "proposal_timed",
+        "group": "timed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "matchedWith": "prop-at-literal",
+        "newSyntax": false,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNKNOWN_FUNCTION"
+        ],
+        "note": "explicit hold baseline"
+      },
+      {
+        "id": "prop-at-literal",
+        "feature": "proposal_timed",
+        "group": "timed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "matchedWith": "prop-hold-explicit",
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_CHAR"
+        ],
+        "note": "x @ 1/4r equals hold(x, rat(1,4))"
+      },
+      {
+        "id": "prop-at-explicit-rat",
+        "feature": "proposal_timed",
+        "group": "timed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "matchedWith": "prop-hold-explicit",
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_CHAR"
+        ],
+        "note": "@ accepts explicit rat duration"
+      },
+      {
+        "id": "prop-at-additive-precedence",
+        "feature": "proposal_timed",
+        "group": "timed-precedence",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_CHAR"
+        ],
+        "note": "arithmetic binds tighter than @: hold(a+b, rat(1,4))"
+      },
+      {
+        "id": "prop-at-negative-precedence",
+        "feature": "proposal_timed",
+        "group": "timed-precedence",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_CHAR"
+        ],
+        "note": "unary minus binds tighter than @"
+      },
+      {
+        "id": "prop-at-pipe-precedence",
+        "feature": "proposal_timed",
+        "group": "timed-precedence",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_CHAR"
+        ],
+        "note": "@ binds tighter than |>"
+      },
+      {
+        "id": "prop-range-pipe-precedence",
+        "feature": "proposal_range",
+        "group": "range-precedence",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "note": "range binds tighter than |>"
+      },
+      {
+        "id": "prop-timed-boolean-parenthesised",
+        "feature": "proposal_timed",
+        "group": "timed-precedence",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_CHAR"
+        ],
+        "note": "parenthesised boolean timed value allowed"
+      },
+      {
+        "id": "prop-timed-boolean-unparenthesised",
+        "feature": "proposal_timed",
+        "group": "timed-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "TIMED_BOOLEAN_REQUIRES_PARENS",
+        "expected": "TIMED_BOOLEAN_REQUIRES_PARENS",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_CHAR"
+        ],
+        "note": "comparison binds looser than @; boolean left requires parentheses"
+      },
+      {
+        "id": "prop-at-num-duration",
+        "feature": "proposal_timed",
+        "group": "timed-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "NUM_DURATION",
+        "expected": "NUM_DURATION",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_CHAR"
+        ],
+        "note": "num duration rejected with exact constructor suggestion"
+      },
+      {
+        "id": "prop-at-unsuffixed-duration",
+        "feature": "proposal_timed",
+        "group": "timed-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "NUM_DURATION",
+        "expected": "NUM_DURATION",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_CHAR"
+        ],
+        "note": "missing r makes numeric division, not rational duration"
+      },
+      {
+        "id": "prop-at-zero-duration",
+        "feature": "proposal_timed",
+        "group": "timed-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "NON_POSITIVE_DURATION",
+        "expected": "NON_POSITIVE_DURATION",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_CHAR"
+        ],
+        "note": "zero duration rejected"
+      },
+      {
+        "id": "prop-at-zero-explicit-duration",
+        "feature": "proposal_timed",
+        "group": "timed-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "NON_POSITIVE_DURATION",
+        "expected": "NON_POSITIVE_DURATION",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_CHAR"
+        ],
+        "note": "zero explicit duration rejected"
+      },
+      {
+        "id": "prop-at-negative-explicit-duration",
+        "feature": "proposal_timed",
+        "group": "timed-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "NON_POSITIVE_DURATION",
+        "expected": "NON_POSITIVE_DURATION",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_CHAR"
+        ],
+        "note": "negative normalised duration rejected"
+      },
+      {
+        "id": "prop-at-zero-denom-duration",
+        "feature": "proposal_timed",
+        "group": "timed-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "INVALID_RATIONAL",
+        "expected": "INVALID_RATIONAL",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_CHAR"
+        ],
+        "note": "zero denominator duration rejected"
+      },
+      {
+        "id": "prop-at-chained",
+        "feature": "proposal_timed",
+        "group": "timed-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "CHAINED_TIMING",
+        "expected": "CHAINED_TIMING",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_CHAR"
+        ],
+        "note": "timed @ non-associative"
+      },
+      {
+        "id": "prop-at-missing-duration",
+        "feature": "proposal_timed",
+        "group": "timed-malformed",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "MALFORMED_TIMED",
+        "expected": "MALFORMED_TIMED",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_CHAR"
+        ],
+        "note": "missing duration after @"
+      },
+      {
+        "id": "prop-combined-motif",
+        "feature": "proposal_timed",
+        "group": "combined",
+        "ok": true,
+        "policyOk": true,
+        "classifier": "valid",
+        "expected": "valid",
+        "oracleOk": true,
+        "oracleDetail": null,
+        "pairOk": true,
+        "newSyntax": true,
+        "pinnedStatus": "invalid",
+        "pinnedCodes": [
+          "UNEXPECTED_CHAR"
+        ],
+        "note": "representative SIMON-P candidate (proposal-only, not parsed as second parser)"
+      }
+    ]
+  },
+  "corpus": {
+    "repair": [
+      {
+        "id": "repair-hole-num-precedence",
+        "split": "repair",
+        "kind": "hole-fill",
+        "feature": "typed_hole",
+        "ok": true,
+        "detail": {
+          "originalHoleType": "num",
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": 7,
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "repair-hole-pipe-arg",
+        "split": "repair",
+        "kind": "hole-fill",
+        "feature": "typed_hole",
+        "ok": true,
+        "detail": {
+          "originalHoleType": "num",
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": 3,
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "repair-hole-record-update",
+        "split": "repair",
+        "kind": "hole-fill",
+        "feature": "record_update",
+        "ok": true,
+        "detail": {
+          "originalHoleType": "num",
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": {
+            "a": 5,
+            "b": 2
+          },
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "repair-hole-text-concat",
+        "split": "repair",
+        "kind": "hole-fill",
+        "feature": "unicode",
+        "ok": true,
+        "detail": {
+          "originalHoleType": "text",
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": "é!",
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "repair-type-mismatch-add",
+        "split": "repair",
+        "kind": "type-repair",
+        "feature": "type_repair",
+        "ok": true,
+        "detail": {
+          "originalCodes": [
+            "TYPE_MISMATCH"
+          ],
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": 3,
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "repair-type-mismatch-text",
+        "split": "repair",
+        "kind": "type-repair",
+        "feature": "type_repair",
+        "ok": true,
+        "detail": {
+          "originalCodes": [
+            "TYPE_MISMATCH"
+          ],
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": "abc1",
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "repair-record-unknown-field",
+        "split": "repair",
+        "kind": "type-repair",
+        "feature": "record_update",
+        "ok": true,
+        "detail": {
+          "originalCodes": [
+            "UNKNOWN_FIELD"
+          ],
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": {
+            "a": 3,
+            "b": 2
+          },
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "repair-pipeline-hygiene-direct",
+        "split": "repair",
+        "kind": "pipe-rewrite",
+        "feature": "F01_pipeline_hygiene",
+        "ok": true,
+        "detail": {
+          "originalStatus": "valid",
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": 99,
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "repair-formatter-parentheses",
+        "split": "repair",
+        "kind": "format-repair",
+        "feature": "F02_format_reparse",
+        "ok": true,
+        "detail": {
+          "originalCodes": [
+            "PIPE_TARGET_INVALID",
+            "ARITY_MISMATCH"
+          ],
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": 3,
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "repair-hole-string-escape",
+        "split": "repair",
+        "kind": "hole-fill",
+        "feature": "unicode",
+        "ok": true,
+        "detail": {
+          "originalHoleType": "text",
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": "é",
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "repair-proposal-rational-suffix",
+        "split": "repair",
+        "kind": "proposal-policy",
+        "feature": "proposal_rational",
+        "ok": true,
+        "detail": {
+          "classified": "NUM_DURATION",
+          "referenceOk": true
+        }
+      },
+      {
+        "id": "repair-proposal-chained-range",
+        "split": "repair",
+        "kind": "proposal-policy",
+        "feature": "proposal_range",
+        "ok": true,
+        "detail": {
+          "classified": "CHAINED_RANGE",
+          "referenceOk": true
+        }
+      }
+    ],
+    "heldout": [
+      {
+        "id": "heldout-hole-1",
+        "split": "heldout",
+        "kind": "hole-fill",
+        "feature": "typed_hole",
+        "ok": true,
+        "detail": {
+          "originalHoleType": "num",
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": 24,
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "heldout-hole-2",
+        "split": "heldout",
+        "kind": "hole-fill",
+        "feature": "typed_hole",
+        "ok": true,
+        "detail": {
+          "originalHoleType": "num",
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": 28,
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "heldout-hole-3",
+        "split": "heldout",
+        "kind": "hole-fill",
+        "feature": "typed_hole",
+        "ok": true,
+        "detail": {
+          "originalHoleType": "num",
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": 15,
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "heldout-hole-4",
+        "split": "heldout",
+        "kind": "hole-fill",
+        "feature": "typed_hole",
+        "ok": true,
+        "detail": {
+          "originalHoleType": "num",
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": 13,
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "heldout-hole-5",
+        "split": "heldout",
+        "kind": "hole-fill",
+        "feature": "typed_hole",
+        "ok": true,
+        "detail": {
+          "originalHoleType": "num",
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": 39,
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "heldout-hole-6",
+        "split": "heldout",
+        "kind": "hole-fill",
+        "feature": "typed_hole",
+        "ok": true,
+        "detail": {
+          "originalHoleType": "num",
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": 62,
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "heldout-bool-1",
+        "split": "heldout",
+        "kind": "hole-fill",
+        "feature": "precedence",
+        "ok": true,
+        "detail": {
+          "originalHoleType": "bool",
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": true,
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "heldout-bool-2",
+        "split": "heldout",
+        "kind": "hole-fill",
+        "feature": "precedence",
+        "ok": true,
+        "detail": {
+          "originalHoleType": "bool",
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": false,
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "heldout-record-1",
+        "split": "heldout",
+        "kind": "hole-fill",
+        "feature": "record_update",
+        "ok": true,
+        "detail": {
+          "originalHoleType": "num",
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": {
+            "a": 14,
+            "b": 1
+          },
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "heldout-record-2",
+        "split": "heldout",
+        "kind": "hole-fill",
+        "feature": "record_update",
+        "ok": true,
+        "detail": {
+          "originalHoleType": "num",
+          "originalOk": true,
+          "referenceCompletionOk": true,
+          "referenceState": {
+            "a": 16,
+            "b": 8
+          },
+          "oracleExprOk": true
+        }
+      },
+      {
+        "id": "heldout-proposal-1",
+        "split": "heldout",
+        "kind": "proposal-policy",
+        "feature": "proposal_rational",
+        "ok": true,
+        "detail": {
+          "classified": "INVALID_RATIONAL",
+          "referenceOk": true
+        }
+      },
+      {
+        "id": "heldout-proposal-2",
+        "split": "heldout",
+        "kind": "proposal-policy",
+        "feature": "proposal_timed",
+        "ok": true,
+        "detail": {
+          "classified": "NON_POSITIVE_DURATION",
+          "referenceOk": true
+        }
+      }
+    ],
+    "note": "Held-out tasks and oracle are prepared for future authorised model trials; no model accuracy is claimed."
+  }
+}
