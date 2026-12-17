@@ -5,12 +5,44 @@
   "license": "MIT",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "main": "dist/src/index.js",
   "types": "dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    },
+    "./runtime": {
+      "types": "./dist/src/runtime.d.ts",
+      "import": "./dist/src/runtime.js"
+    },
+    "./core": {
+      "types": "./dist/src/core/index.d.ts",
+      "import": "./dist/src/core/index.js"
+    },
+    "./host": {
+      "types": "./dist/src/host/minimal.d.ts",
+      "import": "./dist/src/host/minimal.js"
+    },
+    "./core-host": {
+      "types": "./dist/src/core-host.d.ts",
+      "import": "./dist/src/core-host.js"
+    },
+    "./runtime-host": {
+      "types": "./dist/src/runtime-host.d.ts",
+      "import": "./dist/src/runtime-host.js"
+    },
+    "./capabilities": {
+      "types": "./dist/src/host/reference-capabilities.d.ts",
+      "import": "./dist/src/host/reference-capabilities.js"
+    }
+  },
   "scripts": {
     "build": "tsc",
     "test": "npm run build && node --test dist/tests/*.test.js",
-    "bench": "npm run build && node dist/benchmarks/run.js"
+    "bench": "npm run build && node dist/benchmarks/run.js",
+    "eval:models": "npm run build && node dist/benchmarks/eval_cli.js"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -1,6 +1,4 @@
-export { createManifest } from "./registry.js";
-export { run, runJson } from "./runner.js";
-export type { CapabilityExecutor, HostGrants, RunOptions, RunOutcome } from "./runner.js";
+export * from "./minimal.js";
 export {
   ALL_REFERENCE_CAPABILITIES,
   DATA_CAPABILITIES,
