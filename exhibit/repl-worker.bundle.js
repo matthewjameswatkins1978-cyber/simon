@@ -383,7 +383,11 @@ var DEFAULT_SESSION_LIMITS = {
   maxHistory: 64,
   maxRetainedResultBytes: 65536,
   maxDiagnostics: 32,
-  maxExportBytes: 65536
+  maxExportBytes: 65536,
+  maxRequestCache: 128,
+  maxCancelledRequests: 128,
+  maxEffectLedger: 256,
+  maxEvictedRequestIds: 512
 };
 
 // src/core/builtins.ts
@@ -7075,9 +7079,9 @@ fn __session_bindings() -> unit {
 function computeSnapshotHash(defs) {
   return `sha256:${sha256Hex(buildExportSource(defs))}`;
 }
-function makeRevisionToken(generation, contentHash) {
+function makeRevisionToken(incarnationId, generation, contentHash) {
   const shortHex = contentHash.startsWith("sha256:") ? contentHash.slice(7, 19) : contentHash.slice(0, 12);
-  return `rev:${generation}:${shortHex}`;
+  return `rev:${incarnationId}:${generation}:${shortHex}`;
 }
 function isValidRequestId(id) {
   return typeof id === "string" && id.length > 0 && id.length <= 128 && !/[\u0000-\u001f\u007f]/.test(id);
@@ -7134,7 +7138,27 @@ function createSessionManager(opts = {}) {
   const presentationRegistry = opts.presentationRegistry ?? createDefaultPresentationRegistry();
   const defaultEco = createDefaultEcosystem();
   const sessions = /* @__PURE__ */ new Map();
+  const openRequestCache = /* @__PURE__ */ new Map();
+  const evictedOpenRequestIds = /* @__PURE__ */ new Set();
+  const managerNonce = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   let nextSessionNum = 1;
+  let nextIncarnationNum = 1;
+  function recordEvicted(set, id, maxEntries) {
+    if (maxEntries <= 0) return;
+    if (set.size >= maxEntries) {
+      const oldest = set.values().next().value;
+      if (oldest !== void 0) set.delete(oldest);
+    }
+    set.add(id);
+  }
+  function recordCancelled(s, id) {
+    if (limits.maxCancelledRequests <= 0) return;
+    if (s.cancelledRequests.size >= limits.maxCancelledRequests) {
+      const oldest = s.cancelledRequests.values().next().value;
+      if (oldest !== void 0) s.cancelledRequests.delete(oldest);
+    }
+    s.cancelledRequests.add(id);
+  }
   function makeIndex(s) {
     return opts.libraryIndex ?? createLibraryIndex(defaultEco, {
       loadedLibraries: s.libraries,
@@ -7149,6 +7173,7 @@ function createSessionManager(opts = {}) {
       operation: req.operation,
       status,
       revision,
+      ...s ? { incarnationId: s.incarnationId } : {},
       committed: false,
       canUndo: s ? s.historyIndex > 0 : false,
       canRedo: s ? s.historyIndex < s.history.length - 1 : false,
@@ -7158,7 +7183,7 @@ function createSessionManager(opts = {}) {
   function pushSnapshot(s, defs, summary) {
     s.generation += 1;
     const contentHash = computeSnapshotHash(defs);
-    const revision = makeRevisionToken(s.generation, contentHash);
+    const revision = makeRevisionToken(s.incarnationId, s.generation, contentHash);
     const snap = { revision, generation: s.generation, contentHash, definitions: defs, lastEvaluatedSummary: summary };
     const nextHistory = s.history.slice(0, s.historyIndex + 1);
     nextHistory.push(snap);
@@ -7170,13 +7195,17 @@ function createSessionManager(opts = {}) {
     return snap;
   }
   function cacheResponse(s, req, res) {
-    if (req.operation === "interrupt") return res;
-    if (s.requestCache.size >= 128) {
+    const withInc = res.incarnationId ? res : { ...res, incarnationId: s.incarnationId };
+    if (req.operation === "interrupt") return withInc;
+    if (s.requestCache.size >= limits.maxRequestCache) {
       const oldest = s.requestCache.keys().next().value;
-      if (oldest !== void 0) s.requestCache.delete(oldest);
+      if (oldest !== void 0) {
+        s.requestCache.delete(oldest);
+        recordEvicted(s.evictedRequestIds, oldest, limits.maxEvictedRequestIds);
+      }
     }
-    s.requestCache.set(req.requestId, { fingerprint: canonicalRequestFingerprint(req), response: res });
-    return res;
+    s.requestCache.set(req.requestId, { fingerprint: canonicalRequestFingerprint(req), response: withInc });
+    return withInc;
   }
   function checkCandidate(defs, s) {
     const src = buildModuleSource(defs);
@@ -7196,10 +7225,22 @@ function createSessionManager(opts = {}) {
         return errResp(req, req.sessionId ?? "", "rev:0:none", "validation_error", "INVALID_REQUEST_ID", "requestId must be non-empty <= 128 chars without control characters");
       }
       if (req.operation === "open") {
+        const cachedOpen = openRequestCache.get(req.requestId);
+        if (cachedOpen) {
+          const fp = canonicalRequestFingerprint(req);
+          if (cachedOpen.fingerprint !== fp) {
+            return errResp(req, req.sessionId ?? "", "rev:0:none", "validation_error", "REQUEST_ID_CONFLICT", `RequestId '${req.requestId}' already used with a different open payload`);
+          }
+          return { ...cachedOpen.response, duplicate: true, effectsAdded: 0 };
+        }
+        if (evictedOpenRequestIds.has(req.requestId)) {
+          return errResp(req, req.sessionId ?? "", "rev:0:none", "validation_error", "REQUEST_ID_EXPIRED", `RequestId '${req.requestId}' was evicted from bounded openRequestCache; issue a fresh requestId`);
+        }
         if (sessions.size >= limits.maxSessions) {
           return errResp(req, req.sessionId ?? "", "rev:0:none", "resource_exhausted", "SESSION_LIMIT", `Active sessions (${sessions.size}) reached maxSessions (${limits.maxSessions})`);
         }
         const sessionId = req.sessionId && !sessions.has(req.sessionId) ? req.sessionId : `repl-${nextSessionNum++}`;
+        const incarnationId = `${managerNonce}-${nextIncarnationNum++}`;
         const args = req.arguments ?? {};
         const profile = args.profile ?? "reference";
         const withStdlib = args.withStdlib !== false;
@@ -7217,10 +7258,11 @@ function createSessionManager(opts = {}) {
           executors = ch.executors;
         }
         const initHash = computeSnapshotHash([]);
-        const initRev = makeRevisionToken(1, initHash);
+        const initRev = makeRevisionToken(incarnationId, 1, initHash);
         const initSnap = { revision: initRev, generation: 1, contentHash: initHash, definitions: [] };
         const st = {
           sessionId,
+          incarnationId,
           profile,
           withStdlib,
           manifest,
@@ -7233,13 +7275,15 @@ function createSessionManager(opts = {}) {
           pendingRequestId: null,
           cancelledRequests: /* @__PURE__ */ new Set(),
           requestCache: /* @__PURE__ */ new Map(),
+          evictedRequestIds: /* @__PURE__ */ new Set(),
           effectLedger: [],
           closed: false
         };
         sessions.set(sessionId, st);
-        return cacheResponse(st, req, {
+        const openResp = {
           requestId: req.requestId,
           sessionId,
+          incarnationId,
           operation: "open",
           status: "ok",
           revision: initSnap.revision,
@@ -7252,7 +7296,16 @@ function createSessionManager(opts = {}) {
           canUndo: false,
           canRedo: false,
           definitions: []
-        });
+        };
+        if (openRequestCache.size >= limits.maxRequestCache) {
+          const oldest = openRequestCache.keys().next().value;
+          if (oldest !== void 0) {
+            openRequestCache.delete(oldest);
+            recordEvicted(evictedOpenRequestIds, oldest, limits.maxEvictedRequestIds);
+          }
+        }
+        openRequestCache.set(req.requestId, { fingerprint: canonicalRequestFingerprint(req), response: openResp });
+        return cacheResponse(st, req, openResp);
       }
       const sid = req.sessionId ?? "";
       const s = sessions.get(sid);
@@ -7268,13 +7321,25 @@ function createSessionManager(opts = {}) {
         }
         return { ...cached.response, duplicate: true, effectsAdded: 0 };
       }
+      if (req.operation !== "interrupt" && (s.evictedRequestIds.has(req.requestId) || s.effectLedger.some((e) => e.requestId === req.requestId))) {
+        return errResp(
+          req,
+          sid,
+          current.revision,
+          "validation_error",
+          "REQUEST_ID_EXPIRED",
+          `RequestId '${req.requestId}' is outside the bounded deduplication window and cannot be safely retried`,
+          s
+        );
+      }
       if (req.operation === "interrupt") {
         const targetId = req.arguments?.targetRequestId ?? s.pendingRequestId;
-        if (targetId) s.cancelledRequests.add(targetId);
+        if (targetId) recordCancelled(s, targetId);
         s.pendingRequestId = null;
         return {
           requestId: req.requestId,
           sessionId: sid,
+          incarnationId: s.incarnationId,
           operation: "interrupt",
           status: "cancelled",
           revision: current.revision,
@@ -7304,31 +7369,42 @@ function createSessionManager(opts = {}) {
         s.closed = true;
         s.history = [];
         s.cancelledRequests.clear();
+        s.evictedRequestIds.clear();
         sessions.delete(sid);
         return {
           requestId: req.requestId,
           sessionId: sid,
+          incarnationId: s.incarnationId,
           operation: "close",
           status: "ok",
           revision: current.revision,
           committed: true,
+          commitStatus: "committed",
+          hostEffectStatus: "none",
+          effectsAdded: 0,
           canUndo: false,
           canRedo: false
         };
       }
       if (req.operation === "reset") {
         const snap = pushSnapshot(s, []);
-        return {
+        return cacheResponse(s, req, {
           requestId: req.requestId,
           sessionId: sid,
+          incarnationId: s.incarnationId,
           operation: "reset",
           status: "ok",
           revision: snap.revision,
+          generation: snap.generation,
+          contentHash: snap.contentHash,
           committed: true,
+          commitStatus: "committed",
+          hostEffectStatus: "none",
+          effectsAdded: 0,
           canUndo: s.historyIndex > 0,
           canRedo: false,
           definitions: []
-        };
+        });
       }
       if (req.operation === "undo") {
         if (s.historyIndex === 0) {
@@ -7337,7 +7413,7 @@ function createSessionManager(opts = {}) {
         s.historyIndex -= 1;
         s.generation += 1;
         const prevSnap = s.history[s.historyIndex];
-        const newRev = makeRevisionToken(s.generation, prevSnap.contentHash);
+        const newRev = makeRevisionToken(s.incarnationId, s.generation, prevSnap.contentHash);
         const updatedSnap = { ...prevSnap, revision: newRev, generation: s.generation };
         s.history[s.historyIndex] = updatedSnap;
         return cacheResponse(s, req, {
@@ -7364,7 +7440,7 @@ function createSessionManager(opts = {}) {
         s.historyIndex += 1;
         s.generation += 1;
         const nextSnap = s.history[s.historyIndex];
-        const newRev = makeRevisionToken(s.generation, nextSnap.contentHash);
+        const newRev = makeRevisionToken(s.incarnationId, s.generation, nextSnap.contentHash);
         const updatedSnap = { ...nextSnap, revision: newRev, generation: s.generation };
         s.history[s.historyIndex] = updatedSnap;
         return cacheResponse(s, req, {
@@ -7527,17 +7603,22 @@ function createSessionManager(opts = {}) {
             };
           }
           const snap2 = pushSnapshot(s, nextDefs2);
-          return {
+          return cacheResponse(s, req, {
             requestId: req.requestId,
             sessionId: sid,
             operation: "delete",
             status: "ok",
             revision: snap2.revision,
+            generation: snap2.generation,
+            contentHash: snap2.contentHash,
             committed: true,
+            commitStatus: "committed",
+            hostEffectStatus: "none",
+            effectsAdded: 0,
             canUndo: s.historyIndex > 0,
             canRedo: false,
             definitions: nextDefs2
-          };
+          });
         }
         const rawSource = String(req.arguments?.source ?? "");
         if (utf8ByteLength(rawSource) > limits.maxSourceBytes) {
@@ -7580,7 +7661,7 @@ function createSessionManager(opts = {}) {
           };
         }
         const snap = pushSnapshot(s, nextDefs);
-        return {
+        return cacheResponse(s, req, {
           requestId: req.requestId,
           sessionId: sid,
           operation: req.operation,
@@ -7590,10 +7671,12 @@ function createSessionManager(opts = {}) {
           contentHash: snap.contentHash,
           committed: true,
           commitStatus: "committed",
+          hostEffectStatus: "none",
+          effectsAdded: 0,
           canUndo: s.historyIndex > 0,
           canRedo: false,
           definitions: nextDefs
-        };
+        });
       }
       if (req.operation === "check" || req.operation === "eval" || req.operation === "plan") {
         const expr = req.arguments?.expr !== void 0 ? String(req.arguments.expr) : void 0;
@@ -7673,7 +7756,7 @@ function createSessionManager(opts = {}) {
               };
             }
             effectOutcome = run(planned2, s.manifest, s.grants, s.executors);
-            if (s.effectLedger.length >= 256) s.effectLedger.shift();
+            if (s.effectLedger.length >= limits.maxEffectLedger) s.effectLedger.shift();
             s.effectLedger.push({
               requestId: req.requestId,
               revision: current.revision,
@@ -7745,12 +7828,14 @@ function createSessionManager(opts = {}) {
         }
         const explicitRole = req.arguments?.presentationRole;
         const presentation = resolvePresentation(resultValue, inferredType, presentationRegistry, s.grants, explicitRole);
-        return {
+        return cacheResponse(s, req, {
           requestId: req.requestId,
           sessionId: sid,
           operation: "eval",
           status: "ok",
           revision: current.revision,
+          generation: current.generation,
+          contentHash: current.contentHash,
           committed: false,
           canUndo: s.historyIndex > 0,
           canRedo: s.historyIndex < s.history.length - 1,
@@ -7760,7 +7845,7 @@ function createSessionManager(opts = {}) {
           actions: planned.actions,
           actionSpans: planned.actionSpans,
           metrics: planned.metrics
-        };
+        });
       }
       if (req.operation === "diff") {
         const targetIdx = Math.max(0, s.historyIndex - 1);

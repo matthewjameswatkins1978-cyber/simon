@@ -55,6 +55,7 @@ interface EffectLedgerEntry {
 
 interface SessionState {
   readonly sessionId: string;
+  readonly incarnationId: string;
   readonly profile: "reference" | "exhibit" | "pure" | "console";
   readonly withStdlib: boolean;
   readonly manifest: CapabilityManifest;
@@ -67,6 +68,7 @@ interface SessionState {
   pendingRequestId: string | null;
   cancelledRequests: Set<string>;
   requestCache: Map<string, RequestCacheEntry>;
+  evictedRequestIds: Set<string>;
   effectLedger: EffectLedgerEntry[];
   closed: boolean;
 }
@@ -121,9 +123,9 @@ function computeSnapshotHash(defs: readonly SessionDefinition[]): string {
   return `sha256:${sha256Hex(buildExportSource(defs))}`;
 }
 
-function makeRevisionToken(generation: number, contentHash: string): string {
+function makeRevisionToken(incarnationId: string, generation: number, contentHash: string): string {
   const shortHex = contentHash.startsWith("sha256:") ? contentHash.slice(7, 19) : contentHash.slice(0, 12);
-  return `rev:${generation}:${shortHex}`;
+  return `rev:${incarnationId}:${generation}:${shortHex}`;
 }
 
 function isValidRequestId(id: unknown): id is string {
@@ -207,7 +209,29 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
   const presentationRegistry = opts.presentationRegistry ?? createDefaultPresentationRegistry();
   const defaultEco = createDefaultEcosystem();
   const sessions = new Map<string, SessionState>();
+  const openRequestCache = new Map<string, RequestCacheEntry>();
+  const evictedOpenRequestIds = new Set<string>();
+  const managerNonce = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   let nextSessionNum = 1;
+  let nextIncarnationNum = 1;
+
+  function recordEvicted(set: Set<string>, id: string, maxEntries: number): void {
+    if (maxEntries <= 0) return;
+    if (set.size >= maxEntries) {
+      const oldest = set.values().next().value;
+      if (oldest !== undefined) set.delete(oldest);
+    }
+    set.add(id);
+  }
+
+  function recordCancelled(s: SessionState, id: string): void {
+    if (limits.maxCancelledRequests <= 0) return;
+    if (s.cancelledRequests.size >= limits.maxCancelledRequests) {
+      const oldest = s.cancelledRequests.values().next().value;
+      if (oldest !== undefined) s.cancelledRequests.delete(oldest);
+    }
+    s.cancelledRequests.add(id);
+  }
 
   function makeIndex(s: SessionState): LibraryIndex {
     return (
@@ -235,6 +259,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
       operation: req.operation,
       status,
       revision,
+      ...(s ? { incarnationId: s.incarnationId } : {}),
       committed: false,
       canUndo: s ? s.historyIndex > 0 : false,
       canRedo: s ? s.historyIndex < s.history.length - 1 : false,
@@ -245,7 +270,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
   function pushSnapshot(s: SessionState, defs: readonly SessionDefinition[], summary?: string): RevisionSnapshot {
     s.generation += 1;
     const contentHash = computeSnapshotHash(defs);
-    const revision = makeRevisionToken(s.generation, contentHash);
+    const revision = makeRevisionToken(s.incarnationId, s.generation, contentHash);
     const snap: RevisionSnapshot = { revision, generation: s.generation, contentHash, definitions: defs, lastEvaluatedSummary: summary };
     // Truncate redo branch on divergent commit
     const nextHistory = s.history.slice(0, s.historyIndex + 1);
@@ -259,13 +284,17 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
   }
 
   function cacheResponse(s: SessionState, req: SessionRequest, res: SessionResponse): SessionResponse {
-    if (req.operation === "interrupt") return res;
-    if (s.requestCache.size >= 128) {
+    const withInc = res.incarnationId ? res : { ...res, incarnationId: s.incarnationId };
+    if (req.operation === "interrupt") return withInc;
+    if (s.requestCache.size >= limits.maxRequestCache) {
       const oldest = s.requestCache.keys().next().value;
-      if (oldest !== undefined) s.requestCache.delete(oldest);
+      if (oldest !== undefined) {
+        s.requestCache.delete(oldest);
+        recordEvicted(s.evictedRequestIds, oldest, limits.maxEvictedRequestIds);
+      }
     }
-    s.requestCache.set(req.requestId, { fingerprint: canonicalRequestFingerprint(req), response: res });
-    return res;
+    s.requestCache.set(req.requestId, { fingerprint: canonicalRequestFingerprint(req), response: withInc });
+    return withInc;
   }
 
   function checkCandidate(defs: readonly SessionDefinition[], s: SessionState): CheckedProgram {
@@ -289,10 +318,22 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
       }
 
       if (req.operation === "open") {
+        const cachedOpen = openRequestCache.get(req.requestId);
+        if (cachedOpen) {
+          const fp = canonicalRequestFingerprint(req);
+          if (cachedOpen.fingerprint !== fp) {
+            return errResp(req, req.sessionId ?? "", "rev:0:none", "validation_error", "REQUEST_ID_CONFLICT", `RequestId '${req.requestId}' already used with a different open payload`);
+          }
+          return { ...cachedOpen.response, duplicate: true, effectsAdded: 0 };
+        }
+        if (evictedOpenRequestIds.has(req.requestId)) {
+          return errResp(req, req.sessionId ?? "", "rev:0:none", "validation_error", "REQUEST_ID_EXPIRED", `RequestId '${req.requestId}' was evicted from bounded openRequestCache; issue a fresh requestId`);
+        }
         if (sessions.size >= limits.maxSessions) {
           return errResp(req, req.sessionId ?? "", "rev:0:none", "resource_exhausted", "SESSION_LIMIT", `Active sessions (${sessions.size}) reached maxSessions (${limits.maxSessions})`);
         }
         const sessionId = req.sessionId && !sessions.has(req.sessionId) ? req.sessionId : `repl-${nextSessionNum++}`;
+        const incarnationId = `${managerNonce}-${nextIncarnationNum++}`;
         const args = req.arguments ?? {};
         const profile = (args.profile as "reference" | "exhibit" | "pure" | "console" | undefined) ?? "reference";
         const withStdlib = args.withStdlib !== false;
@@ -319,10 +360,11 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
         }
 
         const initHash = computeSnapshotHash([]);
-        const initRev = makeRevisionToken(1, initHash);
+        const initRev = makeRevisionToken(incarnationId, 1, initHash);
         const initSnap: RevisionSnapshot = { revision: initRev, generation: 1, contentHash: initHash, definitions: [] };
         const st: SessionState = {
           sessionId,
+          incarnationId,
           profile,
           withStdlib,
           manifest,
@@ -335,13 +377,15 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
           pendingRequestId: null,
           cancelledRequests: new Set(),
           requestCache: new Map(),
+          evictedRequestIds: new Set(),
           effectLedger: [],
           closed: false,
         };
         sessions.set(sessionId, st);
-        return cacheResponse(st, req, {
+        const openResp: SessionResponse = {
           requestId: req.requestId,
           sessionId,
+          incarnationId,
           operation: "open",
           status: "ok",
           revision: initSnap.revision,
@@ -354,7 +398,16 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
           canUndo: false,
           canRedo: false,
           definitions: [],
-        });
+        };
+        if (openRequestCache.size >= limits.maxRequestCache) {
+          const oldest = openRequestCache.keys().next().value;
+          if (oldest !== undefined) {
+            openRequestCache.delete(oldest);
+            recordEvicted(evictedOpenRequestIds, oldest, limits.maxEvictedRequestIds);
+          }
+        }
+        openRequestCache.set(req.requestId, { fingerprint: canonicalRequestFingerprint(req), response: openResp });
+        return cacheResponse(st, req, openResp);
       }
 
       const sid = req.sessionId ?? "";
@@ -375,13 +428,26 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
         return { ...cached.response, duplicate: true, effectsAdded: 0 };
       }
 
+      if (req.operation !== "interrupt" && (s.evictedRequestIds.has(req.requestId) || s.effectLedger.some((e) => e.requestId === req.requestId))) {
+        return errResp(
+          req,
+          sid,
+          current.revision,
+          "validation_error",
+          "REQUEST_ID_EXPIRED",
+          `RequestId '${req.requestId}' is outside the bounded deduplication window and cannot be safely retried`,
+          s
+        );
+      }
+
       if (req.operation === "interrupt") {
         const targetId = (req.arguments?.targetRequestId as string | undefined) ?? s.pendingRequestId;
-        if (targetId) s.cancelledRequests.add(targetId);
+        if (targetId) recordCancelled(s, targetId);
         s.pendingRequestId = null;
         return {
           requestId: req.requestId,
           sessionId: sid,
+          incarnationId: s.incarnationId,
           operation: "interrupt",
           status: "cancelled",
           revision: current.revision,
@@ -415,14 +481,19 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
         s.closed = true;
         s.history = [];
         s.cancelledRequests.clear();
+        s.evictedRequestIds.clear();
         sessions.delete(sid);
         return {
           requestId: req.requestId,
           sessionId: sid,
+          incarnationId: s.incarnationId,
           operation: "close",
           status: "ok",
           revision: current.revision,
           committed: true,
+          commitStatus: "committed",
+          hostEffectStatus: "none",
+          effectsAdded: 0,
           canUndo: false,
           canRedo: false,
         };
@@ -430,17 +501,23 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
 
       if (req.operation === "reset") {
         const snap = pushSnapshot(s, []);
-        return {
+        return cacheResponse(s, req, {
           requestId: req.requestId,
           sessionId: sid,
+          incarnationId: s.incarnationId,
           operation: "reset",
           status: "ok",
           revision: snap.revision,
+          generation: snap.generation,
+          contentHash: snap.contentHash,
           committed: true,
+          commitStatus: "committed",
+          hostEffectStatus: "none",
+          effectsAdded: 0,
           canUndo: s.historyIndex > 0,
           canRedo: false,
           definitions: [],
-        };
+        });
       }
 
       if (req.operation === "undo") {
@@ -450,7 +527,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
         s.historyIndex -= 1;
         s.generation += 1;
         const prevSnap = s.history[s.historyIndex]!;
-        const newRev = makeRevisionToken(s.generation, prevSnap.contentHash);
+        const newRev = makeRevisionToken(s.incarnationId, s.generation, prevSnap.contentHash);
         const updatedSnap: RevisionSnapshot = { ...prevSnap, revision: newRev, generation: s.generation };
         s.history[s.historyIndex] = updatedSnap;
         return cacheResponse(s, req, {
@@ -478,7 +555,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
         s.historyIndex += 1;
         s.generation += 1;
         const nextSnap = s.history[s.historyIndex]!;
-        const newRev = makeRevisionToken(s.generation, nextSnap.contentHash);
+        const newRev = makeRevisionToken(s.incarnationId, s.generation, nextSnap.contentHash);
         const updatedSnap: RevisionSnapshot = { ...nextSnap, revision: newRev, generation: s.generation };
         s.history[s.historyIndex] = updatedSnap;
         return cacheResponse(s, req, {
@@ -646,17 +723,22 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
             };
           }
           const snap = pushSnapshot(s, nextDefs);
-          return {
+          return cacheResponse(s, req, {
             requestId: req.requestId,
             sessionId: sid,
             operation: "delete",
             status: "ok",
             revision: snap.revision,
+            generation: snap.generation,
+            contentHash: snap.contentHash,
             committed: true,
+            commitStatus: "committed",
+            hostEffectStatus: "none",
+            effectsAdded: 0,
             canUndo: s.historyIndex > 0,
             canRedo: false,
             definitions: nextDefs,
-          };
+          });
         }
 
         const rawSource = String(req.arguments?.source ?? "");
@@ -708,7 +790,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
         }
 
         const snap = pushSnapshot(s, nextDefs);
-        return {
+        return cacheResponse(s, req, {
           requestId: req.requestId,
           sessionId: sid,
           operation: req.operation,
@@ -718,10 +800,12 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
           contentHash: snap.contentHash,
           committed: true,
           commitStatus: "committed",
+          hostEffectStatus: "none",
+          effectsAdded: 0,
           canUndo: s.historyIndex > 0,
           canRedo: false,
           definitions: nextDefs,
-        };
+        });
       }
 
       if (req.operation === "check" || req.operation === "eval" || req.operation === "plan") {
@@ -804,7 +888,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
               };
             }
             effectOutcome = run(planned, s.manifest, s.grants, s.executors);
-            if (s.effectLedger.length >= 256) s.effectLedger.shift();
+            if (s.effectLedger.length >= limits.maxEffectLedger) s.effectLedger.shift();
             s.effectLedger.push({
               requestId: req.requestId,
               revision: current.revision,
@@ -892,12 +976,14 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
         const explicitRole = req.arguments?.presentationRole as PresentationRole | undefined;
         const presentation = resolvePresentation(resultValue, inferredType, presentationRegistry, s.grants, explicitRole);
 
-        return {
+        return cacheResponse(s, req, {
           requestId: req.requestId,
           sessionId: sid,
           operation: "eval",
           status: "ok",
           revision: current.revision,
+          generation: current.generation,
+          contentHash: current.contentHash,
           committed: false,
           canUndo: s.historyIndex > 0,
           canRedo: s.historyIndex < s.history.length - 1,
@@ -907,7 +993,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
           actions: planned.actions,
           actionSpans: planned.actionSpans,
           metrics: planned.metrics,
-        };
+        });
       }
 
       if (req.operation === "diff") {

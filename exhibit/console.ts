@@ -10,6 +10,7 @@ import { SessionDefinition, SessionOperation, SessionRequest, SessionResponse, s
 import { handleConsoleWorkerRequest } from "./console-worker.js";
 import { createAudioGate } from "./lib/audio-gate.js";
 import { BoundedRunner, createBoundedRunner, WorkerLike } from "./lib/bounded-runner.js";
+import { ConsoleKeyboardEventLike, handleConsoleKeydown } from "./lib/console-keys.js";
 import {
   createLookaheadScheduler,
   LookaheadAudioEngine,
@@ -313,7 +314,7 @@ function extractSceneFromValueAndActions(
 }
 
 function createWebAudioEngine(getCtx: () => AudioContext | null): LookaheadAudioEngine {
-  const activeNodes = new Set<AudioNode>();
+  const activeNodes = new Set<{ readonly node: AudioScheduledSourceNode; readonly startSec: number; readonly gainNode: GainNode }>();
   return {
     scheduleNoteAt(note) {
       const ctx = getCtx();
@@ -336,9 +337,10 @@ function createWebAudioEngine(getCtx: () => AudioContext | null): LookaheadAudio
         const src = ctx.createBufferSource();
         src.buffer = buffer;
         src.connect(gainNode);
-        activeNodes.add(src);
+        const entry = { node: src, startSec: start, gainNode };
+        activeNodes.add(entry);
         src.onended = () => {
-          activeNodes.delete(src);
+          activeNodes.delete(entry);
           gainNode.disconnect();
         };
         src.start(start);
@@ -350,21 +352,36 @@ function createWebAudioEngine(getCtx: () => AudioContext | null): LookaheadAudio
       osc.type = note.waveform;
       osc.frequency.setValueAtTime(note.hz, start);
       osc.connect(gainNode);
-      activeNodes.add(osc);
+      const entry = { node: osc, startSec: start, gainNode };
+      activeNodes.add(entry);
       osc.onended = () => {
-        activeNodes.delete(osc);
+        activeNodes.delete(entry);
         gainNode.disconnect();
       };
       osc.start(start);
       osc.stop(start + dur);
     },
+    cancelAfter(atSec: number) {
+      for (const entry of Array.from(activeNodes)) {
+        if (entry.startSec >= atSec) {
+          try {
+            entry.node.stop();
+          } catch {
+            // ignore already stopped
+          }
+          entry.gainNode.disconnect();
+          activeNodes.delete(entry);
+        }
+      }
+    },
     stopAll() {
-      for (const n of activeNodes) {
+      for (const entry of activeNodes) {
         try {
-          (n as OscillatorNode).stop();
+          entry.node.stop();
         } catch {
           // ignore already stopped
         }
+        entry.gainNode.disconnect();
       }
       activeNodes.clear();
     },
@@ -725,6 +742,8 @@ export function mountCreativeConsole(root: HTMLElement): { readonly dispose: () 
     accumulatedScene = [];
     canvasBox.textContent = "";
     editorEl.value = found.source;
+    demoSelect.blur();
+    root.focus?.({ preventScroll: true });
     void applySourceAndRun(found.source, found);
   };
 
@@ -814,23 +833,28 @@ export function mountCreativeConsole(root: HTMLElement): { readonly dispose: () 
   };
 
   const onKeyDown = (ev: KeyboardEvent): void => {
-    const tag = (ev.target as HTMLElement | null)?.tagName;
-    if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT") return;
-    if (ev.code === "Space" || ev.key === " ") {
-      ev.preventDefault();
-      if (scheduler.state() === "playing") scheduler.pause(getAudioNowSec());
-      else scheduler.play(getAudioNowSec());
-      renderTimeline();
-    } else if (ev.code === "KeyS" || ev.key === "s" || ev.key === "S") {
-      scheduler.stop();
-      renderTimeline();
-    } else if (ev.code === "KeyR" || ev.key === "r" || ev.key === "R") {
-      scheduler.reset();
-      renderTimeline();
-    }
+    handleConsoleKeydown(ev as unknown as ConsoleKeyboardEventLike, {
+      isPlaying: () => scheduler.state() === "playing",
+      onPlay: () => {
+        scheduler.play(getAudioNowSec());
+        renderTimeline();
+      },
+      onPause: () => {
+        scheduler.pause(getAudioNowSec());
+        renderTimeline();
+      },
+      onStop: () => {
+        scheduler.stop();
+        renderTimeline();
+      },
+      onReset: () => {
+        scheduler.reset();
+        renderTimeline();
+      },
+    });
   };
-  if (typeof document !== "undefined") {
-    document.addEventListener("keydown", onKeyDown);
+  if (typeof window !== "undefined") {
+    window.addEventListener("keydown", onKeyDown, true);
   }
 
   const loop = (): void => {
@@ -862,7 +886,7 @@ export function mountCreativeConsole(root: HTMLElement): { readonly dispose: () 
     dispose() {
       disposed = true;
       if (rafId && typeof cancelAnimationFrame === "function") cancelAnimationFrame(rafId);
-      if (typeof document !== "undefined") document.removeEventListener("keydown", onKeyDown);
+      if (typeof window !== "undefined") window.removeEventListener("keydown", onKeyDown, true);
       scheduler.stop();
       engine.stopAll();
       audioGate?.dispose();

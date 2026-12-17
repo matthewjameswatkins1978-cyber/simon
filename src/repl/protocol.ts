@@ -40,6 +40,10 @@ export interface SessionLimits {
   readonly maxRetainedResultBytes: number;
   readonly maxDiagnostics: number;
   readonly maxExportBytes: number;
+  readonly maxRequestCache: number;
+  readonly maxCancelledRequests: number;
+  readonly maxEffectLedger: number;
+  readonly maxEvictedRequestIds: number;
 }
 
 export const DEFAULT_SESSION_LIMITS: SessionLimits = {
@@ -50,6 +54,10 @@ export const DEFAULT_SESSION_LIMITS: SessionLimits = {
   maxRetainedResultBytes: 65536,
   maxDiagnostics: 32,
   maxExportBytes: 65536,
+  maxRequestCache: 128,
+  maxCancelledRequests: 128,
+  maxEffectLedger: 256,
+  maxEvictedRequestIds: 512,
 };
 
 export type DefinitionKind = "let" | "fn" | "type" | "on";
@@ -75,6 +83,7 @@ export interface SessionResponse {
   readonly operation: SessionOperation;
   readonly status: SessionStatus;
   readonly revision: string;
+  readonly incarnationId?: string;
   readonly generation?: number;
   readonly contentHash?: string;
   readonly committed: boolean;

@@ -1,6 +1,8 @@
 import { RatValue } from "../../src/core/rational.js";
 
 export type Waveform = "sine" | "triangle" | "square" | "sawtooth" | "noise";
+export type TransitionPolicy = "truncate" | "let_ring";
+export type LimitExhaustedReason = "max_notes_per_tick" | "max_session_notes" | null;
 
 export interface ScheduledNoteEvent {
   readonly hz: number;
@@ -18,10 +20,19 @@ export interface LookaheadAudioEngine {
     readonly gain: number;
     readonly waveform: Waveform;
   }): void;
+  cancelAfter?: (atSec: number) => void;
   stopAll(): void;
 }
 
 export type SchedulerState = "ready" | "playing" | "paused" | "finished" | "cancelled";
+
+export interface TickResult {
+  readonly beat: number;
+  readonly finished: boolean;
+  readonly scheduledThisTick: number;
+  readonly deferredThisTick: number;
+  readonly limitExhausted: LimitExhaustedReason;
+}
 
 export interface LookaheadScheduler {
   readonly state: () => SchedulerState;
@@ -29,6 +40,7 @@ export interface LookaheadScheduler {
   readonly currentBeat: () => number;
   readonly totalBeats: () => number;
   readonly scheduledCount: () => number;
+  readonly pendingBoundaryBeat: () => number | null;
   readonly setNotes: (notes: readonly ScheduledNoteEvent[], totalBeats: number) => void;
   readonly queueReplacement: (notes: readonly ScheduledNoteEvent[], totalBeats: number, boundaryBeats: number) => boolean;
   readonly setTempo: (nextBpm: number, audioNowSec: number) => void;
@@ -37,7 +49,7 @@ export interface LookaheadScheduler {
   readonly resume: (audioNowSec: number) => void;
   readonly stop: () => void;
   readonly reset: () => void;
-  readonly tick: (audioNowSec: number) => { readonly beat: number; readonly finished: boolean; readonly scheduledThisTick: number };
+  readonly tick: (audioNowSec: number) => TickResult;
 }
 
 export function beatToSeconds(beat: number, bpm: number): number {
@@ -55,21 +67,24 @@ export function createLookaheadScheduler(opts: {
   readonly lookaheadSec?: number;
   readonly maxNotesPerTick?: number;
   readonly maxSessionNotes?: number;
+  readonly transitionPolicy?: TransitionPolicy;
   readonly engine: LookaheadAudioEngine;
 }): LookaheadScheduler {
   let currentBpm = Math.max(20, Math.min(600, opts.bpm));
   let total = Math.max(0.25, opts.totalBeats);
   let activeNotes = opts.notes.slice();
   const lookaheadSec = opts.lookaheadSec ?? 0.12;
-  const maxNotesPerTick = opts.maxNotesPerTick ?? 32;
-  const maxSessionNotes = opts.maxSessionNotes ?? 512;
+  const maxNotesPerTick = Math.max(1, opts.maxNotesPerTick ?? 32);
+  const maxSessionNotes = Math.max(1, opts.maxSessionNotes ?? 512);
+  const transitionPolicy: TransitionPolicy = opts.transitionPolicy ?? "truncate";
 
   let st: SchedulerState = "ready";
   let anchorAudioSec = 0;
   let anchorBeat = 0;
   let cursorBeat = 0;
   let scheduledCount = 0;
-  const scheduledIndices = new Set<number>();
+  // Map of noteIndex -> onsetBeat so pause() can unmark only future cancelled notes (>= pauseBeat)
+  const scheduledNotes = new Map<number, number>();
 
   let pendingReplacement: {
     readonly notes: readonly ScheduledNoteEvent[];
@@ -89,11 +104,12 @@ export function createLookaheadScheduler(opts: {
     currentBeat: () => anchorBeat,
     totalBeats: () => total,
     scheduledCount: () => scheduledCount,
+    pendingBoundaryBeat: () => (pendingReplacement ? pendingReplacement.boundaryBeat : null),
 
     setNotes(notes, totalBeats) {
       activeNotes = notes.slice();
       total = Math.max(0.25, totalBeats);
-      scheduledIndices.clear();
+      scheduledNotes.clear();
       pendingReplacement = null;
     },
 
@@ -101,7 +117,10 @@ export function createLookaheadScheduler(opts: {
       if (!Number.isFinite(totalBeats) || totalBeats <= 0 || !Number.isFinite(boundaryBeats) || boundaryBeats <= 0) {
         return false;
       }
-      const nextBoundary = Math.ceil(Math.max(cursorBeat, anchorBeat) / boundaryBeats) * boundaryBeats;
+      let nextBoundary = Math.ceil(Math.max(cursorBeat, anchorBeat) / boundaryBeats) * boundaryBeats;
+      if (nextBoundary <= anchorBeat) {
+        nextBoundary += boundaryBeats;
+      }
       pendingReplacement = {
         notes: notes.slice(),
         totalBeats,
@@ -123,7 +142,7 @@ export function createLookaheadScheduler(opts: {
       if (st === "finished" || st === "cancelled") {
         anchorBeat = 0;
         cursorBeat = 0;
-        scheduledIndices.clear();
+        scheduledNotes.clear();
       }
       anchorAudioSec = audioNowSec;
       st = "playing";
@@ -131,10 +150,17 @@ export function createLookaheadScheduler(opts: {
 
     pause(audioNowSec) {
       if (st !== "playing") return;
-      anchorBeat = beatAt(audioNowSec);
-      cursorBeat = anchorBeat;
+      const pauseBeat = beatAt(audioNowSec);
+      anchorBeat = pauseBeat;
+      cursorBeat = pauseBeat;
       st = "paused";
+      // Cancel all Web Audio / host scheduled voices, then allow future notes (>= pauseBeat) to reschedule on resume
       opts.engine.stopAll();
+      for (const [idx, onset] of scheduledNotes.entries()) {
+        if (onset >= pauseBeat) {
+          scheduledNotes.delete(idx);
+        }
+      }
     },
 
     resume(audioNowSec) {
@@ -154,14 +180,14 @@ export function createLookaheadScheduler(opts: {
       anchorBeat = 0;
       anchorAudioSec = 0;
       cursorBeat = 0;
-      scheduledIndices.clear();
+      scheduledNotes.clear();
       pendingReplacement = null;
       opts.engine.stopAll();
     },
 
     tick(audioNowSec) {
       if (st !== "playing") {
-        return { beat: anchorBeat, finished: st === "finished", scheduledThisTick: 0 };
+        return { beat: anchorBeat, finished: st === "finished", scheduledThisTick: 0, deferredThisTick: 0, limitExhausted: null };
       }
 
       let nowBeat = beatAt(audioNowSec);
@@ -169,9 +195,16 @@ export function createLookaheadScheduler(opts: {
       anchorAudioSec = audioNowSec;
 
       if (pendingReplacement && nowBeat >= pendingReplacement.boundaryBeat) {
+        if (transitionPolicy === "truncate") {
+          if (opts.engine.cancelAfter) {
+            opts.engine.cancelAfter(audioNowSec);
+          } else {
+            opts.engine.stopAll();
+          }
+        }
         activeNotes = pendingReplacement.notes.slice();
         total = Math.max(0.25, pendingReplacement.totalBeats);
-        scheduledIndices.clear();
+        scheduledNotes.clear();
         anchorBeat = 0;
         anchorAudioSec = audioNowSec;
         cursorBeat = 0;
@@ -179,36 +212,64 @@ export function createLookaheadScheduler(opts: {
         pendingReplacement = null;
       }
 
-      const windowEndBeat = Math.min(total, nowBeat + secondsToBeat(lookaheadSec, currentBpm));
-      let scheduledThisTick = 0;
+      const baseEndBeat = Math.min(total, nowBeat + secondsToBeat(lookaheadSec, currentBpm));
+      const windowEndBeat = pendingReplacement ? Math.min(baseEndBeat, pendingReplacement.boundaryBeat) : baseEndBeat;
 
+      const eligible: { readonly idx: number; readonly note: ScheduledNoteEvent; readonly onset: number }[] = [];
       for (let i = 0; i < activeNotes.length; i++) {
-        if (scheduledIndices.has(i)) continue;
-        if (scheduledThisTick >= maxNotesPerTick || scheduledCount >= maxSessionNotes) break;
+        if (scheduledNotes.has(i)) continue;
         const n = activeNotes[i]!;
         const onset = n.onsetBeat.n / n.onsetBeat.d;
         if (onset >= cursorBeat && onset < windowEndBeat) {
-          scheduledIndices.add(i);
-          const delaySec = Math.max(0, beatToSeconds(onset - nowBeat, currentBpm));
-          const durSec = Math.max(0.02, beatToSeconds(n.durBeat.n / n.durBeat.d, currentBpm));
-          opts.engine.scheduleNoteAt({
-            hz: n.hz,
-            atSec: audioNowSec + delaySec,
-            durSec,
-            gain: n.gain,
-            waveform: n.waveform,
-          });
-          scheduledThisTick++;
-          scheduledCount++;
+          eligible.push({ idx: i, note: n, onset });
         }
       }
+      eligible.sort((a, b) => a.onset - b.onset || a.idx - b.idx);
 
-      cursorBeat = windowEndBeat;
+      let scheduledThisTick = 0;
+      let deferredThisTick = 0;
+      let limitExhausted: LimitExhaustedReason = null;
+      let earliestDeferredOnset = windowEndBeat;
+
+      for (let k = 0; k < eligible.length; k++) {
+        if (scheduledCount >= maxSessionNotes) {
+          limitExhausted = "max_session_notes";
+          deferredThisTick = eligible.length - k;
+          earliestDeferredOnset = windowEndBeat;
+          break;
+        }
+        if (scheduledThisTick >= maxNotesPerTick) {
+          limitExhausted = "max_notes_per_tick";
+          deferredThisTick = eligible.length - k;
+          earliestDeferredOnset = eligible[k]!.onset;
+          break;
+        }
+        const { idx, note, onset } = eligible[k]!;
+        scheduledNotes.set(idx, onset);
+        const delaySec = Math.max(0, beatToSeconds(onset - nowBeat, currentBpm));
+        let noteDurBeats = note.durBeat.n / note.durBeat.d;
+        if (transitionPolicy === "truncate" && pendingReplacement && onset + noteDurBeats > pendingReplacement.boundaryBeat) {
+          noteDurBeats = Math.max(0.02, pendingReplacement.boundaryBeat - onset);
+        }
+        const durSec = Math.max(0.02, beatToSeconds(noteDurBeats, currentBpm));
+        opts.engine.scheduleNoteAt({
+          hz: note.hz,
+          atSec: audioNowSec + delaySec,
+          durSec,
+          gain: note.gain,
+          waveform: note.waveform,
+        });
+        scheduledThisTick++;
+        scheduledCount++;
+      }
+
+      cursorBeat = limitExhausted === "max_notes_per_tick" ? Math.min(windowEndBeat, earliestDeferredOnset) : windowEndBeat;
+
       if (nowBeat >= total) {
         st = "finished";
-        return { beat: total, finished: true, scheduledThisTick };
+        return { beat: total, finished: true, scheduledThisTick, deferredThisTick, limitExhausted };
       }
-      return { beat: nowBeat, finished: false, scheduledThisTick };
+      return { beat: nowBeat, finished: false, scheduledThisTick, deferredThisTick, limitExhausted };
     },
   };
 }

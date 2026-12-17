@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { createLookaheadScheduler, LookaheadAudioEngine, ScheduledNoteEvent } from "../exhibit/lib/lookahead-scheduler.js";
+import { handleConsoleKeydown } from "../exhibit/lib/console-keys.js";
 import {
   createDefaultPresentationRegistry,
   createSessionManager,
@@ -361,4 +362,206 @@ test("REPL-002 all 6 creative console demos execute cleanly and demo_05 derives 
     const r = mgr.handle({ requestId: `r-${cfg.file}`, sessionId: o.sessionId, operation: "restore", arguments: { definitions: defs } });
     assert.equal(r.status, "ok", `${cfg.file} session restore failed: ${JSON.stringify(r.diagnostics)}`);
   }
+});
+
+test("REPL-002A Repair 1: pause before future note and resume reschedules future note without duplicating started note", () => {
+  const scheduled: { hz: number; atSec: number; durSec: number }[] = [];
+  let stopAllCount = 0;
+  const engine: LookaheadAudioEngine = {
+    scheduleNoteAt: (n) => scheduled.push({ hz: n.hz, atSec: n.atSec, durSec: n.durSec }),
+    stopAll: () => {
+      stopAllCount++;
+    },
+  };
+  // 120 BPM => 2 beats/sec; lookahead 0.2s => 0.4 beats
+  const notes: ScheduledNoteEvent[] = [
+    { hz: 220, onsetBeat: { n: 0, d: 1 }, durBeat: { n: 1, d: 2 }, gain: 0.2, waveform: "sine" },
+    { hz: 330, onsetBeat: { n: 1, d: 4 }, durBeat: { n: 1, d: 2 }, gain: 0.2, waveform: "sine" }, // future at t=0.05 (beat 0.1)
+    { hz: 440, onsetBeat: { n: 2, d: 1 }, durBeat: { n: 1, d: 2 }, gain: 0.2, waveform: "sine" },
+  ];
+  const sched = createLookaheadScheduler({ bpm: 120, totalBeats: 4, notes, lookaheadSec: 0.2, engine });
+  sched.play(0.0);
+  // First tick at t=0.0 (beat 0..0.4) schedules beat 0 (220Hz) and future beat 0.25 (330Hz at t=0.125s)
+  const t1 = sched.tick(0.0);
+  assert.equal(t1.scheduledThisTick, 2);
+
+  // Pause at t=0.05 (beat 0.1) BEFORE 330Hz (beat 0.25) begins -> stopAll cancels 330Hz
+  sched.pause(0.05);
+  assert.equal(stopAllCount, 1);
+  assert.ok(Math.abs(sched.currentBeat() - 0.1) < 1e-9);
+
+  // Resume at t=5.0 -> 330Hz (beat 0.25) MUST be rescheduled, while 220Hz (beat 0 < 0.1) MUST NOT duplicate
+  sched.resume(5.0);
+  const t2 = sched.tick(5.0);
+  assert.equal(t2.scheduledThisTick, 1);
+  assert.equal(scheduled.filter((s) => s.hz === 220).length, 1, "started note must not duplicate on resume");
+  assert.equal(scheduled.filter((s) => s.hz === 330).length, 2, "cancelled future note must reschedule on resume");
+});
+
+test("REPL-002A Repair 2: live replacement enforces boundary transition policy and blocks obsolete future notes", () => {
+  const scheduled: { hz: number; atSec: number; durSec: number }[] = [];
+  const cancelAfterCalls: number[] = [];
+  const engine: LookaheadAudioEngine = {
+    scheduleNoteAt: (n) => scheduled.push({ hz: n.hz, atSec: n.atSec, durSec: n.durSec }),
+    cancelAfter: (atSec) => cancelAfterCalls.push(atSec),
+    stopAll: () => {},
+  };
+
+  // Old score: sustained 2-beat note at beat 3 (crosses boundary 4!) and an obsolete note at beat 4.1
+  const oldNotes: ScheduledNoteEvent[] = [
+    { hz: 220, onsetBeat: { n: 3, d: 1 }, durBeat: { n: 2, d: 1 }, gain: 0.2, waveform: "triangle" },
+    { hz: 999, onsetBeat: { n: 41, d: 10 }, durBeat: { n: 1, d: 2 }, gain: 0.2, waveform: "triangle" },
+  ];
+  const newNotes: ScheduledNoteEvent[] = [
+    { hz: 550, onsetBeat: { n: 0, d: 1 }, durBeat: { n: 1, d: 2 }, gain: 0.2, waveform: "sine" },
+  ];
+
+  // 120 BPM => 2 beats/sec; lookahead 0.6s => 1.2 beats
+  const sched = createLookaheadScheduler({ bpm: 120, totalBeats: 8, notes: oldNotes, lookaheadSec: 0.6, transitionPolicy: "truncate", engine });
+  sched.play(0.0);
+  assert.equal(sched.queueReplacement(newNotes, 4, 4), true);
+  assert.equal(sched.pendingBoundaryBeat(), 4);
+
+  // Tick at t=1.5s (beat 3.0; raw window would be 3.0..4.2, clamped to boundary 4.0)
+  sched.tick(1.5);
+  assert.equal(scheduled.some((n) => n.hz === 999), false, "obsolete note at beat 4.1 must never schedule");
+  const sustained = scheduled.find((n) => n.hz === 220);
+  assert.ok(sustained);
+  // Clamped from 2 beats (1.0s) to remaining 1 beat (0.5s) before boundary 4
+  assert.ok(Math.abs(sustained.durSec - 0.5) < 1e-6, `expected clamped durSec 0.5, got ${sustained.durSec}`);
+
+  // Cross boundary at t=2.0s (beat 4.0): triggers cancelAfter(2.0) and swaps to newNotes
+  sched.tick(2.0);
+  assert.deepEqual(cancelAfterCalls, [2.0]);
+  assert.equal(sched.pendingBoundaryBeat(), null);
+  assert.ok(scheduled.some((n) => n.hz === 550));
+});
+
+test("REPL-002A Repair 3: dense simultaneous chords under maxNotesPerTick and maxSessionNotes preserve notes or report exhaustion", () => {
+  const scheduled: number[] = [];
+  const engine: LookaheadAudioEngine = {
+    scheduleNoteAt: (n) => scheduled.push(n.hz),
+    stopAll: () => {},
+  };
+  const chord: ScheduledNoteEvent[] = [100, 200, 300, 400, 500].map((hz) => ({
+    hz,
+    onsetBeat: { n: 1, d: 2 },
+    durBeat: { n: 1, d: 2 },
+    gain: 0.2,
+    waveform: "sine",
+  }));
+
+  const sched = createLookaheadScheduler({
+    bpm: 120,
+    totalBeats: 4,
+    notes: chord,
+    lookaheadSec: 0.5,
+    maxNotesPerTick: 2,
+    maxSessionNotes: 4,
+    engine,
+  });
+  sched.play(0.0);
+  const t1 = sched.tick(0.0);
+  assert.equal(t1.scheduledThisTick, 2);
+  assert.equal(t1.deferredThisTick, 3);
+  assert.equal(t1.limitExhausted, "max_notes_per_tick");
+
+  // Next tick schedules 2 more deferred chord notes at the exact same onset without dropping any
+  const t2 = sched.tick(0.05);
+  assert.equal(t2.scheduledThisTick, 2);
+  assert.equal(t2.deferredThisTick, 1);
+  assert.equal(t2.limitExhausted, "max_session_notes");
+  assert.deepEqual(scheduled, [100, 200, 300, 400]);
+});
+
+test("REPL-002A Repairs 4-6: idempotent open/reset, incarnation isolation, and bounded request-cache exhaustion", () => {
+  const mgr = createSessionManager({
+    limits: { maxRequestCache: 3, maxCancelledRequests: 2, maxEvictedRequestIds: 4 },
+  });
+
+  // 1. Repeated identical open must NOT create a second session
+  const o1 = mgr.handle({ requestId: "open-1", operation: "open", arguments: { profile: "pure" } });
+  const o2 = mgr.handle({ requestId: "open-1", operation: "open", arguments: { profile: "pure" } });
+  assert.equal(o1.status, "ok");
+  assert.equal(o2.duplicate, true);
+  assert.equal(o2.sessionId, o1.sessionId);
+  assert.equal(o2.incarnationId, o1.incarnationId);
+  assert.equal(mgr.getSessionCount(), 1);
+
+  // Conflicting open requestId rejected
+  const oConflict = mgr.handle({ requestId: "open-1", operation: "open", arguments: { profile: "console" } });
+  assert.equal(oConflict.status, "validation_error");
+  assert.equal(oConflict.error?.code, "REQUEST_ID_CONFLICT");
+
+  // 2. Repeated identical reset must NOT advance revision twice
+  const d1 = mgr.handle({ requestId: "def-1", sessionId: o1.sessionId, operation: "define", arguments: { source: "let a = 1" } });
+  assert.equal(d1.status, "ok");
+  const r1 = mgr.handle({ requestId: "reset-1", sessionId: o1.sessionId, operation: "reset" });
+  const r2 = mgr.handle({ requestId: "reset-1", sessionId: o1.sessionId, operation: "reset" });
+  assert.equal(r1.status, "ok");
+  assert.equal(r2.duplicate, true);
+  assert.equal(r2.revision, r1.revision);
+
+  // 3. Request-cache exhaustion (maxRequestCache=3): push 3 more requests so "def-1" is evicted
+  mgr.handle({ requestId: "ev-a", sessionId: o1.sessionId, operation: "eval", arguments: { expr: "1 + 1" } });
+  mgr.handle({ requestId: "ev-b", sessionId: o1.sessionId, operation: "eval", arguments: { expr: "2 + 2" } });
+  mgr.handle({ requestId: "ev-c", sessionId: o1.sessionId, operation: "eval", arguments: { expr: "3 + 3" } });
+  const expiredRetry = mgr.handle({ requestId: "def-1", sessionId: o1.sessionId, operation: "define", arguments: { source: "let a = 1" } });
+  assert.equal(expiredRetry.status, "validation_error");
+  assert.equal(expiredRetry.error?.code, "REQUEST_ID_EXPIRED");
+
+  // 4. Close & reopen same sessionId -> distinct incarnationId & old revision rejected as STALE_REVISION
+  const customOpen = mgr.handle({ requestId: "open-fixed", sessionId: "fixed-sid", operation: "open", arguments: { profile: "pure" } });
+  const oldRev = customOpen.revision;
+  mgr.handle({ requestId: "close-fixed", sessionId: "fixed-sid", operation: "close" });
+  const reopened = mgr.handle({ requestId: "reopen-fixed", sessionId: "fixed-sid", operation: "open", arguments: { profile: "pure" } });
+  assert.notEqual(reopened.incarnationId, customOpen.incarnationId);
+  assert.notEqual(reopened.revision, oldRev);
+
+  const staleAcrossIncarnation = mgr.handle({
+    requestId: "stale-inc",
+    sessionId: "fixed-sid",
+    expectedRevision: oldRev,
+    operation: "define",
+    arguments: { source: "let x = 42" },
+  });
+  assert.equal(staleAcrossIncarnation.status, "stale_revision");
+  assert.equal(staleAcrossIncarnation.error?.code, "STALE_REVISION");
+
+  // 5. Repeated independent worker/manager recovery via restore produces distinct incarnations
+  const mgr2 = createSessionManager();
+  const recA = mgr2.handle({ requestId: "rec-o1", operation: "open", arguments: { profile: "pure" } });
+  const recB = mgr2.handle({ requestId: "rec-o2", operation: "open", arguments: { profile: "pure" } });
+  assert.notEqual(recA.incarnationId, recB.incarnationId);
+});
+
+test("REPL-002A Repair 7: handleConsoleKeydown handles Space/S/R and ignores form fields and modifiers", () => {
+  let playing = false;
+  const calls: string[] = [];
+  const controls = {
+    isPlaying: () => playing,
+    onPlay: () => {
+      playing = true;
+      calls.push("play");
+    },
+    onPause: () => {
+      playing = false;
+      calls.push("pause");
+    },
+    onStop: () => {
+      playing = false;
+      calls.push("stop");
+    },
+    onReset: () => {
+      playing = false;
+      calls.push("reset");
+    },
+  };
+  assert.equal(handleConsoleKeydown({ code: "Space", key: " " }, controls), "play");
+  assert.equal(handleConsoleKeydown({ code: "Space", key: " " }, controls), "pause");
+  assert.equal(handleConsoleKeydown({ code: "KeyS", key: "s" }, controls), "stop");
+  assert.equal(handleConsoleKeydown({ code: "KeyR", key: "R" }, controls), "reset");
+  assert.equal(handleConsoleKeydown({ code: "KeyS", key: "s", target: { tagName: "TEXTAREA" } }, controls), null);
+  assert.equal(handleConsoleKeydown({ code: "KeyR", key: "r", ctrlKey: true }, controls), null);
+  assert.deepEqual(calls, ["play", "pause", "stop", "reset"]);
 });

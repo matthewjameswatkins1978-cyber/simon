@@ -283,8 +283,11 @@ test("REPL human & AI equivalence: Terminal REPL, Browser Worker, and Programmat
   const aEval = mgr.handle({ requestId: "a3", sessionId: aOpen.sessionId, operation: "eval", arguments: { expr: script[1]! } });
   const aExp = mgr.handle({ requestId: "a4", sessionId: aOpen.sessionId, operation: "export" });
 
-  assert.equal(wDef.revision, aDef.revision);
-  assert.equal(termEval.revision, aEval.revision);
+  assert.equal(wDef.generation, aDef.generation);
+  assert.equal(wDef.contentHash, aDef.contentHash);
+  assert.notEqual(wDef.incarnationId, aDef.incarnationId);
+  assert.equal(termEval.generation, aEval.generation);
+  assert.equal(termEval.contentHash, aEval.contentHash);
   assert.deepEqual(termEval.value, [0, 10, 20, 30]);
   assert.deepEqual(wEval.value, aEval.value);
   assert.deepEqual(termEval.value, aEval.value);
