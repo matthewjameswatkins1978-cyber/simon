@@ -1,3 +1,9 @@
+// examples/exhibit_simon_p_motif.simon
+var exhibit_simon_p_motif_default = '// SIMON-P Cross-Media Motif:\n// One finite pattern in std.pattern drives 2D turtle geometry, tuned notes/rests,\n// and synchronized finite animation keyframes on an exact rational beat clock.\n\ntype Config = {\n  hits: num,\n  steps: num,\n  rotate_k: num,\n  reverse_pat: bool,\n  invert_pitch: bool,\n  tuning: text,\n  seed: num\n}\n\ntype Rat = { n: num, d: num }\ntype EventVal = { kind: text, step: num, value: num }\ntype Segment = { value: EventVal, duration: Rat }\ntype TimedEvent = { onset: Rat, duration: Rat, value: EventVal }\n\ntype MediaCtx = {\n  tuning: text,\n  hue_base: num,\n  total_steps: num\n}\n\nfn step_to_pitch(i: num) -> num = (i % 5) * 2\n\nfn seg_to_cmds(ev: TimedEvent, idx: num) -> list<{ kind: text, val: num }> =\n  if ev.value.kind == "note" {\n    [{ kind: "fwd", val: 24 + (ev.value.step % 4) * 7 }, { kind: "turn", val: 135 }]\n  } else {\n    [{ kind: "turn", val: 36 }]\n  }\n\nfn seg_to_action(seg: { x1: num, y1: num, x2: num, y2: num }, color: text) -> action =\n  gfx.segment(seg.x1, seg.y1, seg.x2, seg.y2, color, 2.2)\n\nfn event_to_media(ev: TimedEvent, ctx: MediaCtx) -> list<action> {\n  let is_note = ev.value.kind == "note"\n  let angle = (ev.onset.n / ev.onset.d) * 90\n  let rad = angle * math.pi() / 180\n  let radius = if is_note { 58 } else { 22 }\n  let kx = cos(rad) * radius\n  let ky = sin(rad) * radius\n  let scale = if is_note { 1.35 } else { 0.55 }\n  let color = if is_note {\n    gfx.hsl_hex(math.mod(ctx.hue_base + ev.value.step * 24, 360), 0.85, 0.64)\n  } else {\n    gfx.hsl_hex(math.mod(ctx.hue_base + 180, 360), 0.25, 0.36)\n  }\n  let kf = anim.keyframe(ev.onset.n, ev.onset.d, kx, ky, scale, angle, color)\n  if is_note {\n    let hz = music.step_to_hz(ev.value.step, ctx.tuning)\n    [music.tone(hz, ev.onset.n, ev.onset.d, ev.duration.n, ev.duration.d, 0.82, ev.value.step, ctx.tuning), kf]\n  } else {\n    [kf]\n  }\n}\n\non compose(e: Config) -> list<action> {\n  let pitches = 0..e.hits |> map(step_to_pitch)\n  let base_pat = pattern.euclid(e.hits, e.steps, 4/1r, pitches)\n  let rot_pat = base_pat |> pattern.rotate(e.rotate_k)\n  let rev_pat = if e.reverse_pat { rot_pat |> pattern.reverse() } else { rot_pat }\n  let pat = if e.invert_pitch { rev_pat |> pattern.invert(4) } else { rev_pat }\n  let trace = pattern.onsets(pat, 0/1r)\n  let cmds = if e.hits > 0 { trace |> map_ctx(0, seg_to_cmds) |> flatten() } else { [] }\n  let segs = gfx.turtle_path(cmds, gfx.mat_id())\n  let r0 = rand.next(e.seed)\n  let hue_base = floor(r0.value * 360)\n  let motif_color = gfx.hsl_hex(hue_base, 0.8, 0.64)\n  let gfx_actions = segs |> map_ctx(motif_color, seg_to_action)\n  let mctx = { tuning: e.tuning, hue_base, total_steps: e.steps }\n  let media_actions = trace |> map_ctx(mctx, event_to_media) |> flatten()\n  concat(gfx_actions, media_actions)\n}\n';
+
+// examples/exhibit_polyrhythm_3_4.simon
+var exhibit_polyrhythm_3_4_default = '// SIMON-P 3:4 Polyrhythm Cross-Media Exhibit:\n// Stacks a 3-against-4 exact rational polyrhythm over 1/1r, coinciding at 0/1r.\n\ntype Config = {\n  hits: num,\n  steps: num,\n  rotate_k: num,\n  reverse_pat: bool,\n  invert_pitch: bool,\n  tuning: text,\n  seed: num\n}\n\ntype Rat = { n: num, d: num }\ntype EventVal = { kind: text, step: num, value: num }\ntype TimedEvent = { onset: Rat, duration: Rat, value: EventVal }\ntype MediaCtx = { tuning: text, hue_base: num }\n\nfn voice_a_pitch(i: num) -> num = i * 4\nfn voice_b_pitch(i: num) -> num = 7 - i * 2\n\nfn seg_to_action(seg: { x1: num, y1: num, x2: num, y2: num }, color: text) -> action =\n  gfx.segment(seg.x1, seg.y1, seg.x2, seg.y2, color, 2.0)\n\nfn ev_to_cmd(ev: TimedEvent, dummy: num) -> list<{ kind: text, val: num }> =\n  if ev.value.kind == "note" {\n    [{ kind: "fwd", val: 32 }, { kind: "turn", val: 105 }]\n  } else {\n    [{ kind: "turn", val: 15 }]\n  }\n\nfn ev_to_media(ev: TimedEvent, ctx: MediaCtx) -> list<action> {\n  let is_note = ev.value.kind == "note"\n  let t = ev.onset.n / ev.onset.d\n  let angle = t * 360\n  let rad = angle * math.pi() / 180\n  let radius = if is_note { 60 } else { 20 }\n  let color = gfx.hsl_hex(math.mod(ctx.hue_base + ev.value.step * 20, 360), 0.85, 0.62)\n  let kf = anim.keyframe(ev.onset.n, ev.onset.d, cos(rad) * radius, sin(rad) * radius, if is_note { 1.25 } else { 0.5 }, angle, color)\n  if is_note {\n    let hz = music.step_to_hz(ev.value.step, ctx.tuning)\n    [music.tone(hz, ev.onset.n, ev.onset.d, ev.duration.n, ev.duration.d, 0.78, ev.value.step, ctx.tuning), kf]\n  } else {\n    [kf]\n  }\n}\n\non compose(e: Config) -> list<action> {\n  let p3 = pattern.euclid(3, 3, 2/1r, 0..3 |> map(voice_a_pitch)) |> pattern.rotate(e.rotate_k)\n  let p4 = pattern.euclid(4, 4, 2/1r, 0..4 |> map(voice_b_pitch))\n  let p4b = if e.reverse_pat { p4 |> pattern.reverse() } else { p4 }\n  let p4c = if e.invert_pitch { p4b |> pattern.invert(4) } else { p4b }\n  let stacked = pattern.stack(pattern.onsets(p3, 0/1r), pattern.onsets(p4c, 0/1r))\n  let cmds = stacked |> map_ctx(0, ev_to_cmd) |> flatten()\n  let segs = gfx.turtle_path(cmds, gfx.mat_id())\n  let r0 = rand.next(e.seed)\n  let hue_base = floor(r0.value * 360)\n  let gfx_actions = segs |> map_ctx(gfx.hsl_hex(hue_base, 0.82, 0.64), seg_to_action)\n  let media_actions = stacked |> map_ctx({ tuning: e.tuning, hue_base }, ev_to_media) |> flatten()\n  concat(gfx_actions, media_actions)\n}\n';
+
 // examples/exhibit_cross_media.simon
 var exhibit_cross_media_default = '// SIMON-004 Integrated Cross-Media Exhibit:\n// One Euclidean pulse pattern transformed by rotate_k, reverse_pat, and invert_pitch\n// drives (1) a 2D turtle motif, (2) a tuned musical phrase with explicit onset/rest\n// policy on an exact rational beat clock, and (3) synchronized finite animation keyframes.\n\ntype Config = {\n  hits: num,\n  steps: num,\n  rotate_k: num,\n  reverse_pat: bool,\n  invert_pitch: bool,\n  tuning: text,\n  seed: num\n}\n\ntype PulseCtx = {\n  pat: list<bool>,\n  steps: num,\n  invert_pitch: bool,\n  tuning: text,\n  hue_base: num\n}\n\nfn pulse_to_cmd(active: bool, idx: num) -> { kind: text, val: num } {\n  if active { { kind: "fwd", val: 26 + (idx % 3) * 8 } } else { { kind: "turn", val: 45 } }\n}\n\nfn pulse_pair(active: bool, idx: num) -> list<{ kind: text, val: num }> {\n  let step_cmd = pulse_to_cmd(active, idx)\n  let turn_cmd = { kind: "turn", val: if active { 135 } else { 30 } }\n  [step_cmd, turn_cmd]\n}\n\nfn idx_to_cmd(idx: num, pat: list<bool>) -> list<{ kind: text, val: num }> {\n  let active = at_or(pat, idx, false)\n  pulse_pair(active, idx)\n}\n\nfn seg_to_action(seg: { x1: num, y1: num, x2: num, y2: num }, color: text) -> action {\n  gfx.segment(seg.x1, seg.y1, seg.x2, seg.y2, color, 2.2)\n}\n\nfn step_event(idx: num, ctx: PulseCtx) -> list<action> {\n  let active = at_or(ctx.pat, idx, false)\n  let beat_dur = time.rat(1, 2)\n  let t_start = time.mul(time.rat(idx, 1), beat_dur)\n  let deg = idx * 2 - 2\n  let base_step = music.scale_degree(0, [0, 2, 4, 7, 9], deg)\n  let pitch_step = if ctx.invert_pitch { music.invert(base_step, 4) } else { base_step }\n  let hz = music.step_to_hz(pitch_step, ctx.tuning)\n  let angle = idx * (360 / ctx.steps)\n  let rad = angle * math.pi() / 180\n  let radius = if active { 56 } else { 22 }\n  let kx = cos(rad) * radius\n  let ky = sin(rad) * radius\n  let scale = if active { 1.35 + (idx % 3) * 0.2 } else { 0.55 }\n  let rot = if active { angle + 45 } else { angle }\n  let color = if active {\n    gfx.hsl_hex(math.mod(ctx.hue_base + idx * 28, 360), 0.85, 0.64)\n  } else {\n    gfx.hsl_hex(math.mod(ctx.hue_base + 180, 360), 0.25, 0.36)\n  }\n  let kf = anim.keyframe(t_start.n, t_start.d, kx, ky, scale, rot, color)\n  if active {\n    [\n      music.tone(hz, t_start.n, t_start.d, beat_dur.n, beat_dur.d, 0.82, pitch_step, ctx.tuning),\n      kf\n    ]\n  } else {\n    [kf]\n  }\n}\n\non compose(e: Config) -> list<action> {\n  let base_pat = euclid(e.hits, e.steps)\n  let rot_pat = base_pat |> rotate(e.rotate_k)\n  let pat = if e.reverse_pat { rot_pat |> reverse() } else { rot_pat }\n  let indices = range(0, e.steps)\n  let cmds = if e.hits > 0 { indices |> map_ctx(pat, idx_to_cmd) |> flatten() } else { [] }\n  let segs = gfx.turtle_path(cmds, gfx.mat_id())\n  let r0 = rand.next(e.seed)\n  let hue_base = floor(r0.value * 360)\n  let motif_color = gfx.hsl_hex(hue_base, 0.8, 0.64)\n  let gfx_actions = segs |> map_ctx(motif_color, seg_to_action)\n  let pctx = {\n    pat,\n    steps: e.steps,\n    invert_pitch: e.invert_pitch,\n    tuning: e.tuning,\n    hue_base\n  }\n  let media_actions = indices |> map_ctx(pctx, step_event) |> flatten()\n  concat(gfx_actions, media_actions)\n}\n';
 
@@ -119,6 +125,8 @@ var BUILTINS = [
   { name: "interleave", category: "combinator", arity: 2, signature: "interleave(list<T>, list<T>) -> list<T>", summary: "Alternate elements of two lists, appending tail" },
   { name: "cycle", category: "combinator", arity: 2, signature: "cycle(list<T>, n: num) -> list<T>", summary: "Repeat non-empty list to exact length n" },
   { name: "euclid", category: "combinator", arity: 2, signature: "euclid(hits: num, steps: num) -> list<bool>", summary: "Euclidean rhythm pattern of hits in steps", paramTypes: [TYPE_NUM, TYPE_NUM], returnType: typeList(TYPE_BOOL) },
+  { name: "rat", category: "math", arity: 2, signature: "rat(n: num, d: num) -> { n: num, d: num }", summary: "Exact normalized safe-integer rational (d != 0)", paramTypes: [TYPE_NUM, TYPE_NUM], returnType: typeRecord({ n: TYPE_NUM, d: TYPE_NUM }) },
+  { name: "hold", category: "combinator", arity: 2, signature: "hold(value: T, duration: { n: num, d: num }) -> { value: T, duration: { n: num, d: num } }", summary: "Timed segment pairing value with strictly positive rational duration" },
   // List access
   { name: "len", category: "list", arity: 1, signature: "len(list<T>) -> num", summary: "Number of elements in list" },
   { name: "at", category: "list", arity: 2, signature: "at(list<T>, index: num) -> T", summary: "Element at integer index (0 <= index < len)" },
@@ -147,6 +155,19 @@ var BUILTIN_MAP = new Map(
 var ENCODER = new TextEncoder();
 function utf8ByteLength(s) {
   return ENCODER.encode(s).byteLength;
+}
+function hasLoneSurrogate(s) {
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i);
+    if (code >= 55296 && code <= 56319) {
+      const next = i + 1 < s.length ? s.charCodeAt(i + 1) : 0;
+      if (next < 56320 || next > 57343) return true;
+      i++;
+    } else if (code >= 56320 && code <= 57343) {
+      return true;
+    }
+  }
+  return false;
 }
 var DataBoundaryError = class extends Error {
   constructor(code, message) {
@@ -245,6 +266,9 @@ function snapshotPlainValue(raw, expected, budget, path, opts, seen = /* @__PURE
     case "text": {
       if (typeof raw !== "string") {
         throw new DataBoundaryError("INVALID_INPUT", `${path} expected text`);
+      }
+      if (hasLoneSurrogate(raw)) {
+        throw new DataBoundaryError("INVALID_UNICODE", `${path}: unpaired UTF-16 surrogate forbidden`);
       }
       if (opts.maxStringLength !== void 0 && raw.length > opts.maxStringLength) {
         throw new DataBoundaryError("STRING_TOO_LONG", `${path} exceeds maxStringLength (${opts.maxStringLength})`);
@@ -345,6 +369,7 @@ function snapshotUntypedPlainData(raw, maxBytes, maxDepth) {
       return v;
     }
     if (typeof v === "string") {
+      if (hasLoneSurrogate(v)) throw new DataBoundaryError("INVALID_UNICODE", `${path}: unpaired UTF-16 surrogate forbidden`);
       addBytes(budget, jsonStringBytes(v), path);
       return v;
     }
@@ -399,6 +424,9 @@ function exportBoundedJsonWithBudget(v, budget, maxDepth, onStep, depth = 0) {
     return v;
   }
   if (typeof v === "string") {
+    if (hasLoneSurrogate(v)) {
+      throw new DataBoundaryError("INVALID_UNICODE", "Output contains unpaired UTF-16 surrogate");
+    }
     addBytes(budget, jsonStringBytes(v), "output");
     return v;
   }
@@ -606,7 +634,8 @@ var ONE_CHAR_OPS = {
   "]": "RBRACKET",
   ",": "COMMA",
   ":": "COLON",
-  ".": "DOT"
+  ".": "DOT",
+  "@": "AT"
 };
 function isIdentStart(ch) {
   return ch >= "a" && ch <= "z" || ch >= "A" && ch <= "Z" || ch === "_";
@@ -671,6 +700,7 @@ function lex(source, limits = DEFAULT_LIMITS) {
       col++;
       let text = "";
       let closed = false;
+      let hadEscapeError = false;
       while (i < source.length) {
         const c = source[i];
         if (c === '"') {
@@ -695,10 +725,12 @@ function lex(source, limits = DEFAULT_LIMITS) {
               const closeBrace = source.indexOf("}", i + 2);
               const hex = closeBrace !== -1 ? source.slice(i + 2, closeBrace) : "";
               if (closeBrace === -1 || !/^[0-9a-fA-F]{1,6}$/.test(hex)) {
+                hadEscapeError = true;
                 pushError("INVALID_ESCAPE", "Invalid \\u{...} Unicode escape", i - 1, i + 2, line, col - 1);
               } else {
                 const cp = parseInt(hex, 16);
                 if (cp > 1114111 || cp >= 55296 && cp <= 57343) {
+                  hadEscapeError = true;
                   pushError("INVALID_ESCAPE", `Invalid Unicode scalar value U+${hex}`, i - 1, closeBrace + 1, line, col - 1);
                 } else {
                   text += String.fromCodePoint(cp);
@@ -710,6 +742,7 @@ function lex(source, limits = DEFAULT_LIMITS) {
             } else {
               const hex = source.slice(i + 1, i + 5);
               if (!/^[0-9a-fA-F]{4}$/.test(hex)) {
+                hadEscapeError = true;
                 pushError("INVALID_ESCAPE", "Invalid \\uXXXX Unicode escape", i - 1, i + 1, line, col - 1);
               } else {
                 text += String.fromCharCode(parseInt(hex, 16));
@@ -718,6 +751,7 @@ function lex(source, limits = DEFAULT_LIMITS) {
               }
             }
           } else {
+            hadEscapeError = true;
             pushError("INVALID_ESCAPE", `Unsupported escape sequence \\${esc}`, i - 1, i + 1, line, col - 1);
           }
           i++;
@@ -730,6 +764,8 @@ function lex(source, limits = DEFAULT_LIMITS) {
       }
       if (!closed) {
         pushError("UNTERMINATED_STRING", "Unterminated string literal", start, i, sLine, sCol);
+      } else if (!hadEscapeError && hasLoneSurrogate(text)) {
+        pushError("INVALID_ESCAPE", "Unpaired UTF-16 surrogate in string literal", start, i, sLine, sCol);
       } else if (text.length > limits.maxStringLength) {
         pushError("STRING_TOO_LONG", `String length ${text.length} exceeds maxStringLength (${limits.maxStringLength})`, start, i, sLine, sCol);
       } else {
@@ -759,6 +795,50 @@ function lex(source, limits = DEFAULT_LIMITS) {
         raw += source[i];
         i++;
         col++;
+      }
+      if (source[i] === "/" && i + 1 < source.length && isDigit(source[i + 1])) {
+        let j = i + 1;
+        let denPart = "";
+        while (j < source.length && isDigit(source[j])) {
+          denPart += source[j];
+          j++;
+        }
+        if (source[j] === "." && j + 1 < source.length && isDigit(source[j + 1])) {
+          let k = j + 1;
+          while (k < source.length && isDigit(source[k])) k++;
+          if (source[k] === "r") {
+            while (source[k] === "r") k++;
+            col += k - i;
+            i = k;
+            pushError("MALFORMED_RATIONAL", `Decimal denominator in rational literal '${source.slice(start, i)}'`, start, i, sLine, sCol);
+            continue;
+          }
+        }
+        if (source[j] === "r") {
+          if (source[j + 1] === "r") {
+            let k = j;
+            while (source[k] === "r") k++;
+            col += k - i;
+            i = k;
+            pushError("MALFORMED_RATIONAL", `Invalid double 'r' suffix in rational literal '${source.slice(start, i)}'`, start, i, sLine, sCol);
+            continue;
+          }
+          if (j + 1 >= source.length || !isIdentCont(source[j + 1])) {
+            const end = j + 1;
+            col += end - i;
+            i = end;
+            const n2 = Number(raw);
+            const d = Number(denPart);
+            if (!Number.isSafeInteger(n2) || !Number.isSafeInteger(d)) {
+              pushError("SAFE_INTEGER_OVERFLOW", `Rational literal '${raw}/${denPart}r' exceeds safe integer bounds`, start, i, sLine, sCol);
+            } else if (d === 0) {
+              pushError("INVALID_RATIONAL", `Rational literal '${raw}/${denPart}r' cannot have zero denominator`, start, i, sLine, sCol);
+            } else {
+              tokens.push({ kind: "RAT", value: `${raw}/${denPart}r`, span: { start, end: i, line: sLine, col: sCol } });
+            }
+            continue;
+          }
+        }
       }
       if (source[i] === "." && i + 1 < source.length && isDigit(source[i + 1])) {
         raw += ".";
@@ -790,6 +870,14 @@ function lex(source, limits = DEFAULT_LIMITS) {
           }
         }
       }
+      if (source[i] === "r" && (i + 1 >= source.length || !isIdentCont(source[i + 1]) || source[i + 1] === "r")) {
+        while (source[i] === "r") {
+          i++;
+          col++;
+        }
+        pushError("MALFORMED_RATIONAL", `Malformed rational literal '${source.slice(start, i)}'`, start, i, sLine, sCol);
+        continue;
+      }
       const n = Number(raw);
       if (!Number.isFinite(n)) {
         pushError("NON_FINITE_NUMBER", `Numeric literal '${raw}' is not finite`, start, i, sLine, sCol);
@@ -807,6 +895,12 @@ function lex(source, limits = DEFAULT_LIMITS) {
       }
       const kw = Object.prototype.hasOwnProperty.call(KEYWORDS, ident) ? KEYWORDS[ident] : void 0;
       tokens.push({ kind: kw ?? "IDENT", value: ident, span: { start, end: i, line: sLine, col: sCol } });
+      continue;
+    }
+    if (source.slice(i, i + 3) === "...") {
+      i += 3;
+      col += 3;
+      pushError("MALFORMED_RANGE", "Unexpected '...' (use '..' for half-open range)", start, i, sLine, sCol);
       continue;
     }
     const two = source.slice(i, i + 2);
@@ -842,12 +936,12 @@ var INFIX_PRECEDENCE = {
   LTE: { prec: 4, op: "<=" },
   GT: { prec: 4, op: ">" },
   GTE: { prec: 4, op: ">=" },
-  PLUS: { prec: 5, op: "+" },
-  MINUS: { prec: 5, op: "-" },
-  CONCAT: { prec: 5, op: "++" },
-  STAR: { prec: 6, op: "*" },
-  SLASH: { prec: 6, op: "/" },
-  PERCENT: { prec: 6, op: "%" }
+  PLUS: { prec: 7, op: "+" },
+  MINUS: { prec: 7, op: "-" },
+  CONCAT: { prec: 7, op: "++" },
+  STAR: { prec: 8, op: "*" },
+  SLASH: { prec: 8, op: "/" },
+  PERCENT: { prec: 8, op: "%" }
 };
 var Parser = class {
   constructor(tokens, limits) {
@@ -894,9 +988,9 @@ var Parser = class {
     if (t.kind !== "EOF") this.pos++;
     return t;
   }
-  error(code, message, span) {
+  error(code, message, span, suggestions) {
     if (this.diagnostics.length < this.limits.maxDiagnostics) {
-      this.diagnostics.push({ code, severity: "error", message, span });
+      this.diagnostics.push({ code, severity: "error", message, span, ...suggestions ? { suggestions } : {} });
     }
   }
   expect(kind, what) {
@@ -953,13 +1047,14 @@ var Parser = class {
     const params = this.parseParams();
     this.expect("ARROW", "'->'");
     const returnType = this.parseTypeExpr();
-    const body = this.parseBlock();
+    const { body, exprBody } = this.parseBody();
     return {
       id: this.allocId(kw.span),
       name: nameTok.value,
       params,
       returnType,
       body,
+      ...exprBody ? { exprBody: true } : {},
       span: this.spanFrom(kw.span, body.span)
     };
   }
@@ -969,15 +1064,44 @@ var Parser = class {
     const params = this.parseParams();
     this.expect("ARROW", "'->'");
     const returnType = this.parseTypeExpr();
-    const body = this.parseBlock();
+    const { body, exprBody } = this.parseBody();
     return {
       id: this.allocId(kw.span),
       event: eventTok.value,
       params,
       returnType,
       body,
+      ...exprBody ? { exprBody: true } : {},
       span: this.spanFrom(kw.span, body.span)
     };
+  }
+  parseBody() {
+    if (this.peek().kind === "ASSIGN") {
+      const eq = this.advance();
+      this.skipNewlines();
+      const first = this.peek();
+      if (first.kind === "EOF" || first.kind === "KW_FN" || first.kind === "KW_ON" || first.kind === "KW_TYPE" || first.kind === "RBRACE") {
+        this.error("EXPR_BODY_EMPTY", "Expected expression after '=' in expression-bodied declaration", eq.span);
+        throw new ParseAbort();
+      }
+      const result = this.parseExpr(0);
+      if (this.peek().kind === "NEWLINE") {
+        const afterNl = this.peekSkippingNewlines();
+        if (INFIX_PRECEDENCE[afterNl.kind] || afterNl.kind === "DOTDOT" || afterNl.kind === "AT") {
+          this.error(
+            "EXPR_BODY_CONTINUATION_BEFORE_OPERATOR",
+            `Newline before '${afterNl.value}' ends expression body; place the operator at the end of the previous line`,
+            afterNl.span
+          );
+          throw new ParseAbort();
+        }
+      }
+      return {
+        body: { id: this.allocId(eq.span), lets: [], result, span: result.span },
+        exprBody: true
+      };
+    }
+    return { body: this.parseBlock(), exprBody: false };
   }
   parseParams() {
     this.expect("LPAREN", "'('");
@@ -1116,6 +1240,58 @@ var Parser = class {
         };
         continue;
       }
+      if (next.kind === "AT" && minPrec <= 5) {
+        if (left.kind === "TimedExpr") {
+          this.error("CHAINED_TIMING", "Timed '@' operator is non-associative and cannot be chained", next.span);
+          throw new ParseAbort();
+        }
+        const atTok = this.advance();
+        this.skipNewlines();
+        const afterAt = this.peek();
+        if (afterAt.kind === "EOF" || afterAt.kind === "RBRACE" || afterAt.kind === "RPAREN" || afterAt.kind === "RBRACKET" || afterAt.kind === "COMMA") {
+          this.error("MALFORMED_TIMED", "Expected duration expression after '@'", atTok.span);
+          throw new ParseAbort();
+        }
+        const duration = this.parseExpr(6);
+        if (this.peek().kind === "AT") {
+          this.error("CHAINED_TIMING", "Timed '@' operator is non-associative and cannot be chained", this.peek().span);
+          throw new ParseAbort();
+        }
+        left = {
+          id: this.allocId(left.span),
+          kind: "TimedExpr",
+          value: left,
+          duration,
+          span: this.spanFrom(left.span, duration.span)
+        };
+        continue;
+      }
+      if (next.kind === "DOTDOT" && minPrec <= 6) {
+        if (left.kind === "RangeExpr") {
+          this.error("CHAINED_RANGE", "Range '..' operator is non-associative and cannot be chained", next.span);
+          throw new ParseAbort();
+        }
+        const dotTok = this.advance();
+        this.skipNewlines();
+        const afterDot = this.peek();
+        if (afterDot.kind === "EOF" || afterDot.kind === "RBRACE" || afterDot.kind === "RPAREN" || afterDot.kind === "RBRACKET" || afterDot.kind === "COMMA") {
+          this.error("MALFORMED_RANGE", "Expected upper bound expression after '..'", dotTok.span);
+          throw new ParseAbort();
+        }
+        const end = this.parseExpr(7);
+        if (this.peek().kind === "DOTDOT") {
+          this.error("CHAINED_RANGE", "Range '..' operator is non-associative and cannot be chained", this.peek().span);
+          throw new ParseAbort();
+        }
+        left = {
+          id: this.allocId(left.span),
+          kind: "RangeExpr",
+          start: left,
+          end,
+          span: this.spanFrom(left.span, end.span)
+        };
+        continue;
+      }
       const info = INFIX_PRECEDENCE[next.kind];
       if (!info || info.prec < minPrec) break;
       this.advance();
@@ -1139,6 +1315,15 @@ var Parser = class {
       this.enterNesting(t.span);
       try {
         const operand = this.parseUnary();
+        if (t.kind === "MINUS" && operand.kind === "RatLit") {
+          this.error(
+            "UNARY_RATIONAL_UNSUPPORTED",
+            `Unary '-' on rational literal '${operand.raw}' is not supported; use rat(-${operand.num}, ${operand.den})`,
+            this.spanFrom(t.span, operand.span),
+            [`use rat(-${operand.num},${operand.den})`]
+          );
+          throw new ParseAbort();
+        }
         return {
           id: this.allocId(t.span),
           kind: "UnaryExpr",
@@ -1222,6 +1407,13 @@ var Parser = class {
         this.advance();
         const v = Number(t.value);
         return { id: this.allocId(t.span), kind: "NumLit", value: v === 0 ? 0 : v, span: t.span };
+      }
+      if (t.kind === "RAT") {
+        this.advance();
+        const slash = t.value.indexOf("/");
+        const num = Number(t.value.slice(0, slash));
+        const den = Number(t.value.slice(slash + 1, -1));
+        return { id: this.allocId(t.span), kind: "RatLit", num, den, raw: t.value, span: t.span };
       }
       if (t.kind === "BOOL") {
         this.advance();
@@ -1438,6 +1630,23 @@ function check(source, context) {
     return makeInvalidResult(revision, source, "canonical", parsed.diagnostics, context, limits);
   }
   return checkAst(parsed.ast, source, "canonical", context, revision);
+}
+var TYPE_RAT = typeRecord({ n: TYPE_NUM, d: TYPE_NUM });
+function extractStaticInt(e) {
+  if (!e) return null;
+  if (e.kind === "NumLit") return e.value;
+  if (e.kind === "UnaryExpr" && e.op === "-" && e.operand.kind === "NumLit") return -e.operand.value;
+  return null;
+}
+function extractStaticRat(e) {
+  if (!e) return null;
+  if (e.kind === "RatLit") return { n: e.num, d: e.den };
+  if (e.kind === "CallExpr" && e.callee === "rat" && e.args.length === 2) {
+    const n = extractStaticInt(e.args[0]);
+    const d = extractStaticInt(e.args[1]);
+    if (n !== null && d !== null) return { n, d };
+  }
+  return null;
 }
 function checkAst(ast, source, syntax, context, precomputedRevision) {
   const limits = { ...DEFAULT_LIMITS, ...context.limits };
@@ -1698,6 +1907,18 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         const pt = spec.paramTypes[i];
         expectType(checkArg(i, pt), pt, argSpan(i), scope);
       }
+      if (callee === "rat") {
+        const n = extractStaticInt(argExprAt(0));
+        const d = extractStaticInt(argExprAt(1));
+        if (n !== null && !Number.isSafeInteger(n)) {
+          err("SAFE_INTEGER_OVERFLOW", `Rational numerator '${n}' exceeds safe integer bounds`, argSpan(0));
+        }
+        if (d !== null && !Number.isSafeInteger(d)) {
+          err("SAFE_INTEGER_OVERFLOW", `Rational denominator '${d}' exceeds safe integer bounds`, argSpan(1));
+        } else if (d === 0) {
+          err("INVALID_RATIONAL", "Rational denominator cannot be zero", argSpan(1));
+        }
+      }
       return spec.returnType;
     }
     switch (callee) {
@@ -1767,10 +1988,44 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         if (a.kind !== "hole") err("TYPE_MISMATCH", `Expected list<list<T>>, found '${typeToString(a)}'`, argSpan(0));
         return TYPE_HOLE;
       }
-      case "range":
+      case "range": {
         expectType(checkArg(0, TYPE_NUM), TYPE_NUM, argSpan(0), scope);
         expectType(checkArg(1, TYPE_NUM), TYPE_NUM, argSpan(1), scope);
+        const s0 = extractStaticInt(argExprAt(0));
+        const s1 = extractStaticInt(argExprAt(1));
+        if (s0 !== null && !Number.isSafeInteger(s0)) {
+          err("UNSAFE_RANGE_BOUND", `Range start '${s0}' exceeds safe integer bounds`, argSpan(0));
+        }
+        if (s1 !== null && !Number.isSafeInteger(s1)) {
+          err("UNSAFE_RANGE_BOUND", `Range end '${s1}' exceeds safe integer bounds`, argSpan(1));
+        }
         return typeList(TYPE_NUM);
+      }
+      case "hold": {
+        const valT = checkArg(0, void 0);
+        if (containsTypeKind(valT, "action")) {
+          err("NESTED_ACTION_FORBIDDEN", "Timed segment value cannot contain action values", argSpan(0));
+        }
+        const durExpr = argExprAt(1);
+        const durT = checkArg(1, TYPE_RAT);
+        if (durT.kind === "num") {
+          err("NUM_DURATION", "Timed duration must be an exact rational (e.g. 1/4r or rat(1,4)), not num", argSpan(1), {
+            expected: typeToString(TYPE_RAT),
+            found: "num",
+            suggestions: ["use an exact rational duration, e.g. 1/4r or rat(1,4)"]
+          });
+        } else {
+          expectType(durT, TYPE_RAT, argSpan(1), scope);
+        }
+        const sr = extractStaticRat(durExpr);
+        if (sr && Number.isSafeInteger(sr.n) && Number.isSafeInteger(sr.d) && sr.d !== 0) {
+          const signedN = sr.d < 0 ? -sr.n : sr.n;
+          if (signedN <= 0) {
+            err("NON_POSITIVE_DURATION", `Timed duration must be strictly positive, got ${sr.n}/${sr.d}`, argSpan(1));
+          }
+        }
+        return typeRecord({ value: valT, duration: TYPE_RAT });
+      }
       case "len":
         expectListArg(0);
         return TYPE_NUM;
@@ -1862,6 +2117,53 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
       case "NumLit":
         resultType = TYPE_NUM;
         break;
+      case "RatLit":
+        if (!Number.isSafeInteger(expr.num) || !Number.isSafeInteger(expr.den)) {
+          err("SAFE_INTEGER_OVERFLOW", `Rational literal '${expr.raw}' exceeds safe integer bounds`, expr.span);
+        } else if (expr.den === 0) {
+          err("INVALID_RATIONAL", `Rational literal '${expr.raw}' cannot have zero denominator`, expr.span);
+        }
+        resultType = TYPE_RAT;
+        break;
+      case "RangeExpr": {
+        expectType(checkExpr(expr.start, scope, TYPE_NUM, depth + 1), TYPE_NUM, expr.start.span, scope);
+        expectType(checkExpr(expr.end, scope, TYPE_NUM, depth + 1), TYPE_NUM, expr.end.span, scope);
+        const s0 = extractStaticInt(expr.start);
+        const s1 = extractStaticInt(expr.end);
+        if (s0 !== null && !Number.isSafeInteger(s0)) {
+          err("UNSAFE_RANGE_BOUND", `Range start '${s0}' exceeds safe integer bounds`, expr.start.span);
+        }
+        if (s1 !== null && !Number.isSafeInteger(s1)) {
+          err("UNSAFE_RANGE_BOUND", `Range end '${s1}' exceeds safe integer bounds`, expr.end.span);
+        }
+        resultType = typeList(TYPE_NUM);
+        break;
+      }
+      case "TimedExpr": {
+        const valT = checkExpr(expr.value, scope, void 0, depth + 1);
+        if (containsTypeKind(valT, "action")) {
+          err("NESTED_ACTION_FORBIDDEN", "Timed segment value cannot contain action values", expr.value.span);
+        }
+        const durT = checkExpr(expr.duration, scope, TYPE_RAT, depth + 1);
+        if (durT.kind === "num") {
+          err("NUM_DURATION", "Timed duration must be an exact rational (e.g. 1/4r or rat(1,4)), not num", expr.duration.span, {
+            expected: typeToString(TYPE_RAT),
+            found: "num",
+            suggestions: ["use an exact rational duration, e.g. 1/4r or rat(1,4)"]
+          });
+        } else {
+          expectType(durT, TYPE_RAT, expr.duration.span, scope);
+        }
+        const sr = extractStaticRat(expr.duration);
+        if (sr && Number.isSafeInteger(sr.n) && Number.isSafeInteger(sr.d) && sr.d !== 0) {
+          const signedN = sr.d < 0 ? -sr.n : sr.n;
+          if (signedN <= 0) {
+            err("NON_POSITIVE_DURATION", `Timed duration must be strictly positive, got ${sr.n}/${sr.d}`, expr.duration.span);
+          }
+        }
+        resultType = typeRecord({ value: valT, duration: TYPE_RAT });
+        break;
+      }
       case "BoolLit":
         resultType = TYPE_BOOL;
         break;
@@ -2050,6 +2352,13 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
         break;
       }
       case "BinaryExpr": {
+        if ((expr.op === "==" || expr.op === "!=" || expr.op === "<" || expr.op === "<=" || expr.op === ">" || expr.op === ">=" || expr.op === "&&" || expr.op === "||") && (expr.left.kind === "TimedExpr" || expr.right.kind === "TimedExpr")) {
+          err(
+            "TIMED_BOOLEAN_REQUIRES_PARENS",
+            "Boolean or comparison expression with '@' requires parentheses around the boolean operand",
+            expr.span
+          );
+        }
         if (expr.op === "++") {
           expectType(checkExpr(expr.left, scope, TYPE_TEXT, depth + 1), TYPE_TEXT, expr.left.span, scope);
           expectType(checkExpr(expr.right, scope, TYPE_TEXT, depth + 1), TYPE_TEXT, expr.right.span, scope);
@@ -2224,6 +2533,110 @@ function checkAst(ast, source, syntax, context, precomputedRevision) {
   });
   VALID_CHECKED_PROGRAMS.add(cp);
   return cp;
+}
+
+// src/core/rational.ts
+function gcdInt(a, b, onStep) {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y !== 0) {
+    onStep?.();
+    const t = x % y;
+    x = y;
+    y = t;
+  }
+  return x === 0 ? 1 : x;
+}
+function safeMulInt(a, b) {
+  const p = a * b;
+  if (!Number.isSafeInteger(p)) {
+    throw new DataBoundaryError("SAFE_INTEGER_OVERFLOW", `Safe integer overflow in rational multiplication (${a} * ${b})`);
+  }
+  return p === 0 ? 0 : p;
+}
+function safeAddInt(a, b) {
+  const s = a + b;
+  if (!Number.isSafeInteger(s)) {
+    throw new DataBoundaryError("SAFE_INTEGER_OVERFLOW", `Safe integer overflow in rational addition (${a} + ${b})`);
+  }
+  return s === 0 ? 0 : s;
+}
+function makeRat(nRaw, dRaw, onStep, zeroDenomCode = "INVALID_RATIONAL") {
+  if (!Number.isSafeInteger(nRaw) || !Number.isSafeInteger(dRaw)) {
+    throw new DataBoundaryError("SAFE_INTEGER_OVERFLOW", `Rational component out of safe integer range (${nRaw}/${dRaw})`);
+  }
+  if (dRaw === 0) {
+    throw new DataBoundaryError(zeroDenomCode, "Rational denominator cannot be zero");
+  }
+  if (nRaw === 0) {
+    return Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), { n: 0, d: 1 }));
+  }
+  const sign = dRaw < 0 ? -1 : 1;
+  const nSigned = nRaw * sign;
+  const dPos = Math.abs(dRaw);
+  const g = gcdInt(nSigned, dPos, onStep);
+  const n = nSigned / g;
+  const d = dPos / g;
+  if (!Number.isSafeInteger(n) || !Number.isSafeInteger(d)) {
+    throw new DataBoundaryError("SAFE_INTEGER_OVERFLOW", "Normalized rational overflow");
+  }
+  return Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), { n: n === 0 ? 0 : n, d }));
+}
+function assertCanonicalRat(raw, onStep) {
+  if (typeof raw !== "object" || raw === null) {
+    throw new DataBoundaryError("INVALID_RATIONAL", "Expected rational record { n, d }");
+  }
+  const r = raw;
+  if (typeof r.n !== "number" || typeof r.d !== "number" || !Number.isSafeInteger(r.n) || !Number.isSafeInteger(r.d) || r.d <= 0) {
+    throw new DataBoundaryError("INVALID_RATIONAL", `Invalid rational { n: ${String(r.n)}, d: ${String(r.d)} }`);
+  }
+  if (r.n === 0 && r.d !== 1) {
+    throw new DataBoundaryError("INVALID_RATIONAL", `Non-canonical zero rational { n: ${r.n}, d: ${r.d} }`);
+  }
+  if (r.n !== 0 && gcdInt(r.n, r.d, onStep) !== 1) {
+    throw new DataBoundaryError("INVALID_RATIONAL", `Non-canonical rational { n: ${r.n}, d: ${r.d} }`);
+  }
+  return { n: r.n === 0 ? 0 : r.n, d: r.d };
+}
+function assertPositiveRat(raw, onStep) {
+  const r = assertCanonicalRat(raw, onStep);
+  if (r.n <= 0) {
+    throw new DataBoundaryError("NON_POSITIVE_DURATION", `Duration must be strictly positive, got ${r.n}/${r.d}`);
+  }
+  return r;
+}
+function addRat(a, b, onStep) {
+  const g = gcdInt(a.d, b.d, onStep);
+  const bdg = b.d / g;
+  const adg = a.d / g;
+  return makeRat(safeAddInt(safeMulInt(a.n, bdg), safeMulInt(b.n, adg)), safeMulInt(a.d, bdg), onStep);
+}
+function subRat(a, b, onStep) {
+  return addRat(a, { n: -b.n, d: b.d }, onStep);
+}
+function mulRat(a, b, onStep) {
+  const g1 = gcdInt(a.n, b.d, onStep);
+  const g2 = gcdInt(b.n, a.d, onStep);
+  return makeRat(safeMulInt(a.n / g1, b.n / g2), safeMulInt(a.d / g2, b.d / g1), onStep);
+}
+function cmpRat(a, b) {
+  const lhs = safeMulInt(a.n, b.d);
+  const rhs = safeMulInt(b.n, a.d);
+  return lhs < rhs ? -1 : lhs > rhs ? 1 : 0;
+}
+function eqRat(a, b) {
+  return a.n === b.n && a.d === b.d;
+}
+function ratToTicks(t, ppq) {
+  if (!Number.isSafeInteger(ppq) || ppq <= 0) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `ppq must be positive safe integer, got ${ppq}`);
+  }
+  const num = safeMulInt(t.n, ppq);
+  if (num % t.d !== 0) {
+    throw new DataBoundaryError("INEXACT_TICK_CONVERSION", `${t.n}/${t.d} at ppq=${ppq} is not an exact integer tick`);
+  }
+  const ticks = num / t.d;
+  return ticks === 0 ? 0 : ticks;
 }
 
 // src/core/eval.ts
@@ -2551,20 +2964,19 @@ function plan(checked, eventName, eventPayload = null, state = null, overrideLim
         case "range": {
           const start = evalArg(0);
           const end = evalArg(1);
-          if (!Number.isInteger(start) || !Number.isInteger(end)) {
-            throw new EvalError("INVALID_ARGUMENT", `range bounds must be integers`, span);
-          }
-          const len = Math.max(0, end - start);
-          if (len > limits.maxListLength) {
-            throw new EvalError("LIST_TOO_LONG", `range(${start}, ${end}) exceeds maxListLength (${limits.maxListLength})`, span);
-          }
-          const out = [];
-          for (let v = start; v < end; v++) {
-            tracker.burnFuel(1, span);
-            out.push(v === 0 ? 0 : v);
-          }
+          return evalRange(start, end, span);
+        }
+        case "rat": {
+          const n = evalArg(0);
+          const d = evalArg(1);
+          const r = makeRat(n, d, () => tracker.burnFuel(1, span));
           tracker.alloc(1, span);
-          return Object.freeze(out);
+          return r;
+        }
+        case "hold": {
+          const val = evalArg(0);
+          const dur = evalArg(1);
+          return evalHold(val, dur, span);
         }
         case "len":
           return evalArg(0).length;
@@ -2745,11 +3157,53 @@ function plan(checked, eventName, eventPayload = null, state = null, overrideLim
           throw new EvalError("UNKNOWN_BUILTIN", `Unknown builtin '${name}'`, span);
       }
     };
+    const evalRange = (start, end, span) => {
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) {
+        throw new EvalError("UNSAFE_RANGE_BOUND", `Range bounds must be safe integers (${start}..${end})`, span);
+      }
+      const len = Math.max(0, end - start);
+      if (len > limits.maxListLength) {
+        throw new EvalError("LIST_TOO_LONG", `range(${start}, ${end}) exceeds maxListLength (${limits.maxListLength})`, span);
+      }
+      const out = [];
+      for (let v = start; v < end; v++) {
+        tracker.burnFuel(1, span);
+        out.push(v === 0 ? 0 : v);
+      }
+      tracker.alloc(1, span);
+      return Object.freeze(out);
+    };
+    const evalHold = (val, dur, span) => {
+      if (isActionValue(val)) {
+        throw new EvalError("NESTED_ACTION_FORBIDDEN", "Timed segment value cannot contain action values", span);
+      }
+      const canonicalDur = assertPositiveRat(dur, () => tracker.burnFuel(1, span));
+      tracker.alloc(1, span);
+      return Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), {
+        value: val,
+        duration: Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), canonicalDur))
+      }));
+    };
     const evalExpr = (expr, env) => {
       tracker.burnFuel(1, expr.span);
       switch (expr.kind) {
         case "NumLit":
           return expr.value;
+        case "RatLit": {
+          const r = makeRat(expr.num, expr.den, () => tracker.burnFuel(1, expr.span));
+          tracker.alloc(1, expr.span);
+          return r;
+        }
+        case "RangeExpr": {
+          const start = evalExpr(expr.start, env);
+          const end = evalExpr(expr.end, env);
+          return evalRange(start, end, expr.span);
+        }
+        case "TimedExpr": {
+          const val = evalExpr(expr.value, env);
+          const dur = evalExpr(expr.duration, env);
+          return evalHold(val, dur, expr.span);
+        }
         case "BoolLit":
           return expr.value;
         case "TextLit":
@@ -2936,6 +3390,174 @@ function plan(checked, eventName, eventPayload = null, state = null, overrideLim
   }
 }
 
+// src/core/format.ts
+function fmtType(t) {
+  switch (t.kind) {
+    case "NamedType":
+      return t.name;
+    case "ListType":
+      return `list<${fmtType(t.item)}>`;
+    case "RecordType":
+      return `{ ${t.fields.map((f) => `${f.name}: ${fmtType(f.typeExpr)}`).join(", ")} }`;
+  }
+}
+function formatTextLit(s) {
+  let out = '"';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    const code = s.charCodeAt(i);
+    if (ch === '"') out += '\\"';
+    else if (ch === "\\") out += "\\\\";
+    else if (ch === "\n") out += "\\n";
+    else if (ch === "\r") out += "\\r";
+    else if (ch === "	") out += "\\t";
+    else if (code < 32 || code === 127) {
+      out += `\\u${code.toString(16).padStart(4, "0")}`;
+    } else {
+      out += ch;
+    }
+  }
+  return out + '"';
+}
+function wrapIf(e, indent, cond) {
+  const s = fmtExpr(e, indent);
+  return cond ? `(${s})` : s;
+}
+function fmtExpr(e, indent) {
+  switch (e.kind) {
+    case "NumLit":
+      return String(e.value);
+    case "RatLit":
+      return e.raw;
+    case "RangeExpr": {
+      const needs = (x) => x.kind === "IfExpr" || x.kind === "PipeExpr" || x.kind === "RangeExpr" || x.kind === "TimedExpr" || x.kind === "BinaryExpr" && (x.op === "==" || x.op === "!=" || x.op === "<" || x.op === "<=" || x.op === ">" || x.op === ">=" || x.op === "&&" || x.op === "||");
+      return `${wrapIf(e.start, indent, needs(e.start))}..${wrapIf(e.end, indent, needs(e.end))}`;
+    }
+    case "TimedExpr": {
+      const needs = (x) => x.kind === "IfExpr" || x.kind === "PipeExpr" || x.kind === "TimedExpr" || x.kind === "BinaryExpr" && (x.op === "==" || x.op === "!=" || x.op === "<" || x.op === "<=" || x.op === ">" || x.op === ">=" || x.op === "&&" || x.op === "||");
+      return `${wrapIf(e.value, indent, needs(e.value))} @ ${wrapIf(e.duration, indent, needs(e.duration))}`;
+    }
+    case "BoolLit":
+      return e.value ? "true" : "false";
+    case "TextLit":
+      return formatTextLit(e.value);
+    case "UnitLit":
+      return "()";
+    case "Ident":
+      return e.name;
+    case "HoleExpr":
+      return `?${e.name}`;
+    case "ListLit":
+      return `[${e.items.map((it) => fmtExpr(it, indent)).join(", ")}]`;
+    case "RecordLit":
+      if (e.fields.length === 0) return "{}";
+      return `{ ${e.fields.map((f) => f.shorthand || f.value.kind === "Ident" && f.value.name === f.name ? f.name : `${f.name}: ${fmtExpr(f.value, indent)}`).join(", ")} }`;
+    case "RecordUpdateExpr":
+      return `{ ..${e.base.name}, ${e.fields.map((f) => f.shorthand || f.value.kind === "Ident" && f.value.name === f.name ? f.name : `${f.name}: ${fmtExpr(f.value, indent)}`).join(", ")} }`;
+    case "PipeExpr": {
+      const left = wrapIf(e.left, indent, e.left.kind === "IfExpr");
+      const target = wrapIf(e.target, indent, e.target.kind === "PipeExpr" || e.target.kind === "IfExpr");
+      return `${left} |> ${target}`;
+    }
+    case "FieldAccess": {
+      const needsParens = e.target.kind === "IfExpr" || e.target.kind === "BinaryExpr" || e.target.kind === "UnaryExpr" || e.target.kind === "PipeExpr" || e.target.kind === "RangeExpr" || e.target.kind === "TimedExpr";
+      return `${wrapIf(e.target, indent, needsParens)}.${e.field}`;
+    }
+    case "UnaryExpr": {
+      const needsParens = e.operand.kind === "PipeExpr" || e.operand.kind === "IfExpr" || e.operand.kind === "UnaryExpr" || e.operand.kind === "RangeExpr" || e.operand.kind === "TimedExpr";
+      return `${e.op}${wrapIf(e.operand, indent, needsParens)}`;
+    }
+    case "BinaryExpr": {
+      const left = wrapIf(e.left, indent, e.left.kind === "PipeExpr" || e.left.kind === "IfExpr");
+      const right = wrapIf(e.right, indent, e.right.kind === "PipeExpr" || e.right.kind === "IfExpr");
+      return `(${left} ${e.op} ${right})`;
+    }
+    case "IfExpr":
+      return `if ${fmtExpr(e.cond, indent)} ${fmtBlock(e.thenBranch, indent)} else ${fmtBlock(e.elseBranch, indent)}`;
+    case "CallExpr":
+      return `${e.callee}(${e.args.map((a) => fmtExpr(a, indent)).join(", ")})`;
+    case "CapCallExpr":
+      return `${e.capability}(${e.args.map((a) => fmtExpr(a, indent)).join(", ")})`;
+  }
+}
+function fmtBlock(b, indent) {
+  const pad = "  ".repeat(indent + 1);
+  const closePad = "  ".repeat(indent);
+  const lines = ["{"];
+  for (const l of b.lets) {
+    lines.push(`${pad}let ${l.name} = ${fmtExpr(l.value, indent + 1)}`);
+  }
+  lines.push(`${pad}${fmtExpr(b.result, indent + 1)}`);
+  lines.push(`${closePad}}`);
+  return lines.join("\n");
+}
+function format(program) {
+  const parts = [];
+  for (const ta of program.typeAliases) {
+    parts.push(`type ${ta.name} = ${fmtType(ta.typeExpr)}`);
+  }
+  for (const fn of program.functions) {
+    const params = fn.params.map((p) => `${p.name}: ${fmtType(p.typeExpr)}`).join(", ");
+    const bodyStr = fn.exprBody && fn.body.lets.length === 0 ? `= ${fmtExpr(fn.body.result, 0)}` : fmtBlock(fn.body, 0);
+    parts.push(`fn ${fn.name}(${params}) -> ${fmtType(fn.returnType)} ${bodyStr}`);
+  }
+  for (const h of program.handlers) {
+    const params = h.params.map((p) => `${p.name}: ${fmtType(p.typeExpr)}`).join(", ");
+    const bodyStr = h.exprBody && h.body.lets.length === 0 ? `= ${fmtExpr(h.body.result, 0)}` : fmtBlock(h.body, 0);
+    parts.push(`on ${h.event}(${params}) -> ${fmtType(h.returnType)} ${bodyStr}`);
+  }
+  return parts.join("\n\n") + "\n";
+}
+
+// src/core/inspect.ts
+function inspect(checked, query) {
+  switch (query.kind) {
+    case "summary":
+      return {
+        status: checked.status,
+        revision: checked.revision,
+        syntax: checked.syntax,
+        functions: Array.from(checked.functions.values()).map((f) => ({
+          name: f.name,
+          params: f.params.map((p) => ({ name: p.name, type: typeToString(p.type) })),
+          returnType: typeToString(f.returnType)
+        })),
+        handlers: Array.from(checked.handlers.values()).map((h) => ({
+          event: h.event,
+          mode: h.mode,
+          stateType: h.stateType ? typeToString(h.stateType) : null,
+          eventType: h.eventType ? typeToString(h.eventType) : null,
+          returnType: typeToString(h.returnType)
+        })),
+        capabilities: checked.requiredCapabilities.map((c) => c.name),
+        holes: checked.holes.length,
+        diagnosticCount: checked.diagnostics.length
+      };
+    case "holes":
+      return checked.holes;
+    case "capabilities":
+      return checked.requiredCapabilities;
+    case "at": {
+      let best = null;
+      for (const meta of checked.nodeMap.values()) {
+        if (query.offset >= meta.span.start && query.offset <= meta.span.end) {
+          if (!best || meta.span.end - meta.span.start <= best.span.end - best.span.start) {
+            best = meta;
+          }
+        }
+      }
+      if (!best) return null;
+      return {
+        nodeId: best.nodeId,
+        kind: best.kind,
+        span: best.span,
+        type: typeToString(best.type),
+        scope: best.scope
+      };
+    }
+  }
+}
+
 // src/host/registry.ts
 var CANONICAL_CAP_NAME = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
 function createManifest(contracts) {
@@ -3069,16 +3691,25 @@ function createExhibitHost() {
     maxPayloadBytes: 65536
   };
   const toSvg = () => {
+    const MAX_SVG_SEGMENTS = 500;
+    const MAX_SVG_BYTES = 65536;
+    if (segments.length > MAX_SVG_SEGMENTS) {
+      throw new Error(`SVG_ELEMENT_LIMIT: ${segments.length} segments exceeds max ${MAX_SVG_SEGMENTS}`);
+    }
     const lines = segments.map((s) => {
       const safeColor = escapeXmlAttr(assertHexColor(s.color, "gfx.segment.color"));
       return `  <line x1="${s.x1.toFixed(2)}" y1="${s.y1.toFixed(2)}" x2="${s.x2.toFixed(2)}" y2="${s.y2.toFixed(2)}" stroke="${safeColor}" stroke-width="${s.width.toFixed(2)}" stroke-linecap="round"/>`;
     });
-    return [
+    const svg = [
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-120 -120 240 240" width="360" height="360">`,
       `  <rect x="-120" y="-120" width="240" height="240" fill="#111318"/>`,
       ...lines,
       `</svg>`
     ].join("\n");
+    if (new TextEncoder().encode(svg).byteLength > MAX_SVG_BYTES) {
+      throw new Error(`SVG_BYTE_LIMIT: serialized SVG exceeds ${MAX_SVG_BYTES} bytes`);
+    }
+    return svg;
   };
   return { segments, tones, keyframes, executors, grants, manifest: EXHIBIT_MANIFEST, toSvg };
 }
@@ -3325,6 +3956,14 @@ function assertFinite(v, label) {
   }
   return v === 0 ? 0 : v;
 }
+var MAX_ANGLE_MAG = 67108864;
+function assertAngle(theta, label) {
+  const f = assertFinite(theta, label);
+  if (Math.abs(f) > MAX_ANGLE_MAG) {
+    throw new DataBoundaryError("ANGLE_OUT_OF_DOMAIN", `${label}: |angle| (${Math.abs(f)}) exceeds 2^26 domain limit`);
+  }
+  return f;
+}
 function mkPt(x, y) {
   return Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), {
     x: assertFinite(x, "gfx.pt.x"),
@@ -3380,7 +4019,8 @@ var STD_GFX = {
       returnType: TYPE_MAT2D,
       summary: "2x3 rotation matrix (degrees)",
       impl: ([deg]) => {
-        const rad = assertFinite(deg * Math.PI / 180, "gfx.mat_rotate.rad");
+        const degChecked = assertAngle(deg, "gfx.mat_rotate.deg");
+        const rad = assertFinite(degChecked * Math.PI / 180, "gfx.mat_rotate.rad");
         const c = assertFinite(Math.cos(rad), "gfx.mat_rotate.cos");
         const s = assertFinite(Math.sin(rad), "gfx.mat_rotate.sin");
         return mkMat(c, s, -s, c, 0, 0);
@@ -3621,6 +4261,22 @@ var STD_MATH = {
 
 // src/stdlib/music.ts
 var JUST_5_LIMIT_RATIOS = [1, 16 / 15, 9 / 8, 6 / 5, 5 / 4, 4 / 3, 45 / 32, 3 / 2, 8 / 5, 5 / 3, 9 / 5, 15 / 8];
+var JUST_5_LIMIT_NUMS = [
+  [1, 1],
+  [16, 15],
+  [9, 8],
+  [6, 5],
+  [5, 4],
+  [4, 3],
+  [45, 32],
+  [3, 2],
+  [8, 5],
+  [5, 3],
+  [9, 5],
+  [15, 8]
+];
+var TYPE_RAT2 = typeRecord({ n: TYPE_NUM, d: TYPE_NUM });
+var TYPE_WRAP = typeRecord({ pc: TYPE_NUM, octave: TYPE_NUM });
 function requireSafeInt(v, label) {
   if (!Number.isSafeInteger(v)) {
     throw new DataBoundaryError("INVALID_ARGUMENT", `${label} must be a safe integer, got ${v}`);
@@ -3757,6 +4413,398 @@ var STD_MUSIC = {
           throw new DataBoundaryError("NON_FINITE_NUMBER", `music.step_to_hz(${step}, '${tuning}') out of finite positive range`);
         }
         return hz;
+      }
+    },
+    {
+      name: "music.wrap_step",
+      library: "std.music",
+      version: "1",
+      params: [{ name: "step", type: TYPE_NUM }, { name: "octave_steps", type: TYPE_NUM }],
+      returnType: TYPE_WRAP,
+      summary: "Euclidean pitch-class and octave decomposition { pc, octave } for explicit octave_steps",
+      impl: ([stepRaw, octRaw]) => {
+        const step = requireSafeInt(stepRaw, "step");
+        const s = requireSafeInt(octRaw, "octave_steps");
+        if (s <= 0) throw new DataBoundaryError("INVALID_ARGUMENT", "octave_steps must be positive");
+        const octave = Math.floor(step / s);
+        const pc = (step % s + s) % s;
+        return Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), { pc: pc === 0 ? 0 : pc, octave: octave === 0 ? 0 : octave }));
+      }
+    },
+    {
+      name: "music.cents_of",
+      library: "std.music",
+      version: "1",
+      params: [{ name: "step", type: TYPE_NUM }, { name: "tuning", type: TYPE_TEXT }],
+      returnType: TYPE_NUM,
+      summary: "Pitch in cents relative to step 0 under explicit tuning",
+      impl: ([stepRaw, tuningRaw]) => {
+        const step = requireSafeInt(stepRaw, "step");
+        const tuning = tuningRaw;
+        if (tuning === "12-edo") return step * 1200 / 12;
+        if (tuning === "19-edo") return step * 1200 / 19;
+        if (tuning === "31-edo") return step * 1200 / 31;
+        if (tuning === "just-5limit") {
+          const oct = Math.floor(step / 12);
+          const idx = (step % 12 + 12) % 12;
+          return 1200 * (oct + Math.log2(JUST_5_LIMIT_RATIOS[idx]));
+        }
+        throw new DataBoundaryError("UNSUPPORTED_TUNING", `Unsupported tuning '${tuning}'`);
+      }
+    },
+    {
+      name: "music.just_ratio",
+      library: "std.music",
+      version: "1",
+      params: [{ name: "step", type: TYPE_NUM }],
+      returnType: TYPE_RAT2,
+      summary: "Exact rational frequency ratio relative to step 0 in 5-limit just intonation",
+      impl: ([stepRaw]) => {
+        const step = requireSafeInt(stepRaw, "step");
+        const oct = Math.floor(step / 12);
+        const idx = (step % 12 + 12) % 12;
+        const [rn, rd] = JUST_5_LIMIT_NUMS[idx];
+        if (oct >= 0) {
+          if (oct > 40) throw new DataBoundaryError("SAFE_INTEGER_OVERFLOW", "Octave shift overflows safe integer");
+          return makeRat(rn * 2 ** oct, rd);
+        }
+        if (-oct > 40) throw new DataBoundaryError("SAFE_INTEGER_OVERFLOW", "Octave shift overflows safe integer");
+        return makeRat(rn, rd * 2 ** -oct);
+      }
+    },
+    {
+      name: "music.degree_of_step",
+      library: "std.music",
+      version: "1",
+      params: [
+        { name: "root_step", type: TYPE_NUM },
+        { name: "intervals", type: typeList(TYPE_NUM) },
+        { name: "octave_steps", type: TYPE_NUM },
+        { name: "step", type: TYPE_NUM }
+      ],
+      returnType: TYPE_NUM,
+      summary: "Inverse of music.scale_degree_edo: find degree for step or throw NOT_IN_SCALE",
+      impl: ([rootRaw, intervalsRaw, octRaw, stepRaw], ctx) => {
+        const root = requireSafeInt(rootRaw, "root_step");
+        const intervals = intervalsRaw;
+        const s = requireSafeInt(octRaw, "octave_steps");
+        const step = requireSafeInt(stepRaw, "step");
+        if (s <= 0 || intervals.length === 0) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", "music.degree_of_step requires positive octave_steps and non-empty intervals");
+        }
+        ctx.burnFuel(Math.max(1, intervals.length));
+        const rel = step - root;
+        const oct = Math.floor(rel / s);
+        const pc = (rel % s + s) % s;
+        const idx = intervals.indexOf(pc);
+        if (idx === -1) {
+          throw new DataBoundaryError("NOT_IN_SCALE", `Step ${step} (pc=${pc}) is not in scale`);
+        }
+        const deg = oct * intervals.length + idx;
+        return deg === 0 ? 0 : deg;
+      }
+    }
+  ]
+};
+
+// src/stdlib/pattern.ts
+var TYPE_RAT3 = typeRecord({ n: TYPE_NUM, d: TYPE_NUM });
+var TYPE_EVENT_VAL = typeRecord({ kind: TYPE_TEXT, step: TYPE_NUM, value: TYPE_NUM });
+var TYPE_SEGMENT = typeRecord({ value: TYPE_EVENT_VAL, duration: TYPE_RAT3 });
+var TYPE_TIMED_EVENT = typeRecord({ onset: TYPE_RAT3, duration: TYPE_RAT3, value: TYPE_EVENT_VAL });
+function requireSafeInt2(v, label) {
+  if (!Number.isSafeInteger(v)) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `${label} must be a safe integer, got ${v}`);
+  }
+  return v === 0 ? 0 : v;
+}
+function freezeRec(obj) {
+  return Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), obj));
+}
+function mkEventVal(kind, step, value) {
+  if (kind !== "note" && kind !== "rest") {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `EventVal kind must be 'note' or 'rest', got '${kind}'`);
+  }
+  if (!Number.isFinite(value)) {
+    throw new DataBoundaryError("NON_FINITE_NUMBER", "EventVal value must be finite");
+  }
+  return freezeRec({ kind, step: requireSafeInt2(step, "step"), value: value === 0 ? 0 : value });
+}
+function mkSegment(valRaw, durRaw, onStep) {
+  const v = valRaw;
+  const val = mkEventVal(v.kind, v.step, v.value);
+  const dur = assertPositiveRat(durRaw, onStep);
+  return freezeRec({ value: val, duration: freezeRec({ n: dur.n, d: dur.d }) });
+}
+function mkTimedEvent(onset, duration, val) {
+  return freezeRec({
+    onset: freezeRec({ n: onset.n, d: onset.d }),
+    duration: freezeRec({ n: duration.n, d: duration.d }),
+    value: val
+  });
+}
+var STD_PATTERN = {
+  id: "std.pattern",
+  version: "1",
+  functions: [
+    {
+      name: "pattern.note",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "step", type: TYPE_NUM },
+        { name: "value", type: TYPE_NUM },
+        { name: "duration", type: TYPE_RAT3 }
+      ],
+      returnType: TYPE_SEGMENT,
+      summary: "Construct a note segment { value: { kind: 'note', step, value }, duration }",
+      impl: ([stepRaw, valRaw, durRaw], ctx) => {
+        ctx.alloc(2);
+        return mkSegment(mkEventVal("note", stepRaw, valRaw), durRaw, () => ctx.burnFuel(1));
+      }
+    },
+    {
+      name: "pattern.rest",
+      library: "std.pattern",
+      version: "1",
+      params: [{ name: "duration", type: TYPE_RAT3 }],
+      returnType: TYPE_SEGMENT,
+      summary: "Construct an explicit rest segment { value: { kind: 'rest', step: 0, value: 0 }, duration }",
+      impl: ([durRaw], ctx) => {
+        ctx.alloc(2);
+        return mkSegment(mkEventVal("rest", 0, 0), durRaw, () => ctx.burnFuel(1));
+      }
+    },
+    {
+      name: "pattern.total_duration",
+      library: "std.pattern",
+      version: "1",
+      params: [{ name: "pat", type: typeList(TYPE_SEGMENT) }],
+      returnType: TYPE_RAT3,
+      summary: "Exact rational sum of all segment durations in pat",
+      impl: ([patRaw], ctx) => {
+        const pat = patRaw;
+        let total = { n: 0, d: 1 };
+        for (let i = 0; i < pat.length; i++) {
+          ctx.burnFuel(1);
+          const dur = assertPositiveRat(pat[i].duration, () => ctx.burnFuel(1));
+          total = addRat(total, dur, () => ctx.burnFuel(1));
+        }
+        ctx.alloc(1);
+        return freezeRec({ n: total.n, d: total.d });
+      }
+    },
+    {
+      name: "pattern.onsets",
+      library: "std.pattern",
+      version: "1",
+      params: [{ name: "pat", type: typeList(TYPE_SEGMENT) }, { name: "pickup", type: TYPE_RAT3 }],
+      returnType: typeList(TYPE_TIMED_EVENT),
+      summary: "Derive exact rational prefix-sum onset trace starting at pickup (may be negative)",
+      impl: ([patRaw, pickupRaw], ctx) => {
+        const pat = patRaw;
+        let cur = assertCanonicalRat(pickupRaw, () => ctx.burnFuel(1));
+        const out = [];
+        for (let i = 0; i < pat.length; i++) {
+          ctx.burnFuel(1);
+          ctx.alloc(2);
+          const seg = pat[i];
+          const dur = assertPositiveRat(seg.duration, () => ctx.burnFuel(1));
+          const val = mkEventVal(seg.value.kind, seg.value.step, seg.value.value);
+          out.push(mkTimedEvent(cur, dur, val));
+          cur = addRat(cur, dur, () => ctx.burnFuel(1));
+        }
+        return Object.freeze(out);
+      }
+    },
+    {
+      name: "pattern.rotate",
+      library: "std.pattern",
+      version: "1",
+      params: [{ name: "pat", type: typeList(TYPE_SEGMENT) }, { name: "k", type: TYPE_NUM }],
+      returnType: typeList(TYPE_SEGMENT),
+      summary: "Rotate pattern left by k (preserving each segment's value and duration)",
+      impl: ([patRaw, kRaw], ctx) => {
+        const pat = patRaw;
+        const k = requireSafeInt2(kRaw, "k");
+        if (pat.length === 0) return Object.freeze([]);
+        const shift = (k % pat.length + pat.length) % pat.length;
+        const out = [];
+        for (let i = 0; i < pat.length; i++) {
+          ctx.burnFuel(1);
+          ctx.alloc(1);
+          out.push(pat[(i + shift) % pat.length]);
+        }
+        return Object.freeze(out);
+      }
+    },
+    {
+      name: "pattern.reverse",
+      library: "std.pattern",
+      version: "1",
+      params: [{ name: "pat", type: typeList(TYPE_SEGMENT) }],
+      returnType: typeList(TYPE_SEGMENT),
+      summary: "Retrograde pattern (preserving each segment's value and duration)",
+      impl: ([patRaw], ctx) => {
+        const pat = patRaw;
+        const out = [];
+        for (let i = pat.length - 1; i >= 0; i--) {
+          ctx.burnFuel(1);
+          ctx.alloc(1);
+          out.push(pat[i]);
+        }
+        return Object.freeze(out);
+      }
+    },
+    {
+      name: "pattern.transpose",
+      library: "std.pattern",
+      version: "1",
+      params: [{ name: "pat", type: typeList(TYPE_SEGMENT) }, { name: "shift", type: TYPE_NUM }],
+      returnType: typeList(TYPE_SEGMENT),
+      summary: "Transpose note steps by shift, leaving rests unchanged",
+      impl: ([patRaw, shiftRaw], ctx) => {
+        const pat = patRaw;
+        const shift = requireSafeInt2(shiftRaw, "shift");
+        const out = [];
+        for (let i = 0; i < pat.length; i++) {
+          ctx.burnFuel(1);
+          ctx.alloc(2);
+          const seg = pat[i];
+          const dur = assertPositiveRat(seg.duration, () => ctx.burnFuel(1));
+          const v = seg.value;
+          const nextVal = v.kind === "note" ? mkEventVal("note", requireSafeInt2(v.step + shift, "step"), v.value) : mkEventVal("rest", 0, 0);
+          out.push(freezeRec({ value: nextVal, duration: freezeRec({ n: dur.n, d: dur.d }) }));
+        }
+        return Object.freeze(out);
+      }
+    },
+    {
+      name: "pattern.invert",
+      library: "std.pattern",
+      version: "1",
+      params: [{ name: "pat", type: typeList(TYPE_SEGMENT) }, { name: "axis", type: TYPE_NUM }],
+      returnType: typeList(TYPE_SEGMENT),
+      summary: "Invert note steps around axis (2 * axis - step), leaving rests unchanged",
+      impl: ([patRaw, axisRaw], ctx) => {
+        const pat = patRaw;
+        const axis = requireSafeInt2(axisRaw, "axis");
+        const out = [];
+        for (let i = 0; i < pat.length; i++) {
+          ctx.burnFuel(1);
+          ctx.alloc(2);
+          const seg = pat[i];
+          const dur = assertPositiveRat(seg.duration, () => ctx.burnFuel(1));
+          const v = seg.value;
+          const nextVal = v.kind === "note" ? mkEventVal("note", requireSafeInt2(2 * axis - v.step, "step"), v.value) : mkEventVal("rest", 0, 0);
+          out.push(freezeRec({ value: nextVal, duration: freezeRec({ n: dur.n, d: dur.d }) }));
+        }
+        return Object.freeze(out);
+      }
+    },
+    {
+      name: "pattern.euclid",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "hits", type: TYPE_NUM },
+        { name: "steps", type: TYPE_NUM },
+        { name: "total", type: TYPE_RAT3 },
+        { name: "pitches", type: typeList(TYPE_NUM) }
+      ],
+      returnType: typeList(TYPE_SEGMENT),
+      summary: "Euclidean rhythm pattern of segments over total duration (hits == pitches.length; hits == 0 => all rests)",
+      impl: ([hitsRaw, stepsRaw, totalRaw, pitchesRaw], ctx) => {
+        const hits = requireSafeInt2(hitsRaw, "hits");
+        const steps = requireSafeInt2(stepsRaw, "steps");
+        const total = assertPositiveRat(totalRaw, () => ctx.burnFuel(1));
+        const pitches = pitchesRaw;
+        if (steps <= 0 || steps > ctx.limits.maxListLength) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `pattern.euclid steps must be in [1, ${ctx.limits.maxListLength}], got ${steps}`);
+        }
+        if (hits < 0 || hits > steps) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `pattern.euclid requires 0 <= hits <= steps (${hits} vs ${steps})`);
+        }
+        if (pitches.length !== hits) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `pattern.euclid requires pitches.length (${pitches.length}) == hits (${hits})`);
+        }
+        const stepDur = mulRat(total, makeRat(1, steps, () => ctx.burnFuel(1)), () => ctx.burnFuel(1));
+        const out = [];
+        let pitchIdx = 0;
+        for (let i = 0; i < steps; i++) {
+          ctx.burnFuel(1);
+          ctx.alloc(2);
+          const b0 = Math.floor(i * hits / steps);
+          const b1 = Math.floor((i + 1) * hits / steps);
+          const isHit = hits > 0 && b1 > b0;
+          const val = isHit ? mkEventVal("note", requireSafeInt2(pitches[pitchIdx++], "pitch"), 1) : mkEventVal("rest", 0, 0);
+          out.push(freezeRec({ value: val, duration: freezeRec({ n: stepDur.n, d: stepDur.d }) }));
+        }
+        return Object.freeze(out);
+      }
+    },
+    {
+      name: "pattern.query_window",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "events", type: typeList(TYPE_TIMED_EVENT) },
+        { name: "start", type: TYPE_RAT3 },
+        { name: "end", type: TYPE_RAT3 }
+      ],
+      returnType: typeList(TYPE_TIMED_EVENT),
+      summary: "Query events overlapping half-open window [start, end), clipping to window bounds",
+      impl: ([eventsRaw, startRaw, endRaw], ctx) => {
+        const events = eventsRaw;
+        const wStart = assertCanonicalRat(startRaw, () => ctx.burnFuel(1));
+        const wEnd = assertCanonicalRat(endRaw, () => ctx.burnFuel(1));
+        if (cmpRat(wStart, wEnd) >= 0) return Object.freeze([]);
+        const out = [];
+        for (let i = 0; i < events.length; i++) {
+          ctx.burnFuel(1);
+          const ev = events[i];
+          const onset = assertCanonicalRat(ev.onset, () => ctx.burnFuel(1));
+          const dur = assertPositiveRat(ev.duration, () => ctx.burnFuel(1));
+          const evEnd = addRat(onset, dur, () => ctx.burnFuel(1));
+          if (cmpRat(evEnd, wStart) <= 0 || cmpRat(onset, wEnd) >= 0) continue;
+          const clippedStart = cmpRat(onset, wStart) >= 0 ? onset : wStart;
+          const clippedEnd = cmpRat(evEnd, wEnd) <= 0 ? evEnd : wEnd;
+          const clippedDur = subRat(clippedEnd, clippedStart, () => ctx.burnFuel(1));
+          if (clippedDur.n <= 0) continue;
+          ctx.alloc(2);
+          out.push(mkTimedEvent(clippedStart, clippedDur, mkEventVal(ev.value.kind, ev.value.step, ev.value.value)));
+        }
+        return Object.freeze(out);
+      }
+    },
+    {
+      name: "pattern.stack",
+      library: "std.pattern",
+      version: "1",
+      params: [
+        { name: "a", type: typeList(TYPE_TIMED_EVENT) },
+        { name: "b", type: typeList(TYPE_TIMED_EVENT) }
+      ],
+      returnType: typeList(TYPE_TIMED_EVENT),
+      summary: "Merge two timed event traces sorted by exact rational onset",
+      impl: ([aRaw, bRaw], ctx) => {
+        const a = aRaw;
+        const b = bRaw;
+        if (a.length + b.length > ctx.limits.maxListLength) {
+          throw new DataBoundaryError("LIST_TOO_LONG", `pattern.stack output (${a.length + b.length}) exceeds maxListLength`);
+        }
+        const merged = [...a, ...b].map((ev) => {
+          ctx.burnFuel(1);
+          ctx.alloc(1);
+          const onset = assertCanonicalRat(ev.onset, () => ctx.burnFuel(1));
+          const dur = assertPositiveRat(ev.duration, () => ctx.burnFuel(1));
+          return mkTimedEvent(onset, dur, mkEventVal(ev.value.kind, ev.value.step, ev.value.value));
+        });
+        merged.sort((x, y) => {
+          ctx.burnFuel(1);
+          return cmpRat(x.onset, y.onset);
+        });
+        return Object.freeze(merged);
       }
     }
   ]
@@ -3970,61 +5018,7 @@ var STD_TEXT = {
 };
 
 // src/stdlib/time.ts
-var TYPE_RAT = typeRecord({ n: TYPE_NUM, d: TYPE_NUM });
-function gcdInt(a, b) {
-  let x = Math.abs(a);
-  let y = Math.abs(b);
-  while (y !== 0) {
-    const t = x % y;
-    x = y;
-    y = t;
-  }
-  return x === 0 ? 1 : x;
-}
-function makeRat(nRaw, dRaw) {
-  if (!Number.isSafeInteger(nRaw) || !Number.isSafeInteger(dRaw)) {
-    throw new DataBoundaryError("SAFE_INTEGER_OVERFLOW", `Rational component out of safe integer range (${nRaw}/${dRaw})`);
-  }
-  if (dRaw === 0) {
-    throw new DataBoundaryError("DIVISION_BY_ZERO", "Rational denominator cannot be zero");
-  }
-  const sign = dRaw < 0 ? -1 : 1;
-  const nSigned = nRaw * sign;
-  const dPos = Math.abs(dRaw);
-  const g = gcdInt(nSigned, dPos);
-  const n = nSigned / g;
-  const d = dPos / g;
-  if (!Number.isSafeInteger(n) || !Number.isSafeInteger(d)) {
-    throw new DataBoundaryError("SAFE_INTEGER_OVERFLOW", "Normalized rational overflow");
-  }
-  return Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), { n: n === 0 ? 0 : n, d }));
-}
-function readRat(raw) {
-  const r = raw;
-  if (!Number.isSafeInteger(r.n) || !Number.isSafeInteger(r.d) || r.d <= 0) {
-    throw new DataBoundaryError("INVALID_ARGUMENT", `Invalid rational { n: ${r.n}, d: ${r.d} }`);
-  }
-  return r;
-}
-function safeMul(a, b) {
-  const p = a * b;
-  if (!Number.isSafeInteger(p)) {
-    throw new DataBoundaryError("SAFE_INTEGER_OVERFLOW", `Safe integer overflow in rational multiplication (${a} * ${b})`);
-  }
-  return p;
-}
-function safeAdd(a, b) {
-  const s = a + b;
-  if (!Number.isSafeInteger(s)) {
-    throw new DataBoundaryError("SAFE_INTEGER_OVERFLOW", `Safe integer overflow in rational addition (${a} + ${b})`);
-  }
-  return s;
-}
-function cmpRat(a, b) {
-  const lhs = safeMul(a.n, b.d);
-  const rhs = safeMul(b.n, a.d);
-  return lhs < rhs ? -1 : lhs > rhs ? 1 : 0;
-}
+var TYPE_RAT4 = typeRecord({ n: TYPE_NUM, d: TYPE_NUM });
 var STD_TIME = {
   id: "std.time",
   version: "1",
@@ -4034,107 +5028,75 @@ var STD_TIME = {
       library: "std.time",
       version: "1",
       params: [{ name: "n", type: TYPE_NUM }, { name: "d", type: TYPE_NUM }],
-      returnType: TYPE_RAT,
+      returnType: TYPE_RAT4,
       summary: "Construct normalized exact rational { n, d } with d > 0",
-      impl: ([n, d]) => makeRat(n, d)
+      impl: ([n, d], ctx) => makeRat(n, d, () => ctx.burnFuel(1), "DIVISION_BY_ZERO")
     },
     {
       name: "time.add",
       library: "std.time",
       version: "1",
-      params: [{ name: "a", type: TYPE_RAT }, { name: "b", type: TYPE_RAT }],
-      returnType: TYPE_RAT,
+      params: [{ name: "a", type: TYPE_RAT4 }, { name: "b", type: TYPE_RAT4 }],
+      returnType: TYPE_RAT4,
       summary: "Exact rational addition",
-      impl: ([aRaw, bRaw]) => {
-        const a = readRat(aRaw);
-        const b = readRat(bRaw);
-        const g = gcdInt(a.d, b.d);
-        const bdg = b.d / g;
-        const adg = a.d / g;
-        return makeRat(safeAdd(safeMul(a.n, bdg), safeMul(b.n, adg)), safeMul(a.d, bdg));
-      }
+      impl: ([aRaw, bRaw], ctx) => addRat(assertCanonicalRat(aRaw), assertCanonicalRat(bRaw), () => ctx.burnFuel(1))
     },
     {
       name: "time.sub",
       library: "std.time",
       version: "1",
-      params: [{ name: "a", type: TYPE_RAT }, { name: "b", type: TYPE_RAT }],
-      returnType: TYPE_RAT,
+      params: [{ name: "a", type: TYPE_RAT4 }, { name: "b", type: TYPE_RAT4 }],
+      returnType: TYPE_RAT4,
       summary: "Exact rational subtraction",
-      impl: ([aRaw, bRaw]) => {
-        const a = readRat(aRaw);
-        const b = readRat(bRaw);
-        const g = gcdInt(a.d, b.d);
-        const bdg = b.d / g;
-        const adg = a.d / g;
-        return makeRat(safeAdd(safeMul(a.n, bdg), -safeMul(b.n, adg)), safeMul(a.d, bdg));
-      }
+      impl: ([aRaw, bRaw], ctx) => subRat(assertCanonicalRat(aRaw), assertCanonicalRat(bRaw), () => ctx.burnFuel(1))
     },
     {
       name: "time.mul",
       library: "std.time",
       version: "1",
-      params: [{ name: "a", type: TYPE_RAT }, { name: "b", type: TYPE_RAT }],
-      returnType: TYPE_RAT,
+      params: [{ name: "a", type: TYPE_RAT4 }, { name: "b", type: TYPE_RAT4 }],
+      returnType: TYPE_RAT4,
       summary: "Exact rational multiplication",
-      impl: ([aRaw, bRaw]) => {
-        const a = readRat(aRaw);
-        const b = readRat(bRaw);
-        const g1 = gcdInt(a.n, b.d);
-        const g2 = gcdInt(b.n, a.d);
-        return makeRat(safeMul(a.n / g1, b.n / g2), safeMul(a.d / g2, b.d / g1));
-      }
+      impl: ([aRaw, bRaw], ctx) => mulRat(assertCanonicalRat(aRaw), assertCanonicalRat(bRaw), () => ctx.burnFuel(1))
     },
     {
       name: "time.cmp",
       library: "std.time",
       version: "1",
-      params: [{ name: "a", type: TYPE_RAT }, { name: "b", type: TYPE_RAT }],
+      params: [{ name: "a", type: TYPE_RAT4 }, { name: "b", type: TYPE_RAT4 }],
       returnType: TYPE_NUM,
       summary: "Compare rationals: -1, 0, or 1",
-      impl: ([aRaw, bRaw]) => cmpRat(readRat(aRaw), readRat(bRaw))
+      impl: ([aRaw, bRaw]) => cmpRat(assertCanonicalRat(aRaw), assertCanonicalRat(bRaw))
     },
     {
       name: "time.eq",
       library: "std.time",
       version: "1",
-      params: [{ name: "a", type: TYPE_RAT }, { name: "b", type: TYPE_RAT }],
+      params: [{ name: "a", type: TYPE_RAT4 }, { name: "b", type: TYPE_RAT4 }],
       returnType: TYPE_BOOL,
       summary: "Exact rational equality",
-      impl: ([aRaw, bRaw]) => cmpRat(readRat(aRaw), readRat(bRaw)) === 0
+      impl: ([aRaw, bRaw]) => eqRat(assertCanonicalRat(aRaw), assertCanonicalRat(bRaw))
     },
     {
       name: "time.to_ticks",
       library: "std.time",
       version: "1",
-      params: [{ name: "t", type: TYPE_RAT }, { name: "ppq", type: TYPE_NUM }],
+      params: [{ name: "t", type: TYPE_RAT4 }, { name: "ppq", type: TYPE_NUM }],
       returnType: TYPE_NUM,
       summary: "Convert rational beat time to exact integer ticks at PPQ; rejects inexact conversion",
-      impl: ([tRaw, ppqRaw]) => {
-        const t = readRat(tRaw);
-        const ppq = ppqRaw;
-        if (!Number.isSafeInteger(ppq) || ppq <= 0) {
-          throw new DataBoundaryError("INVALID_ARGUMENT", `ppq must be positive safe integer, got ${ppq}`);
-        }
-        const num = safeMul(t.n, ppq);
-        if (num % t.d !== 0) {
-          throw new DataBoundaryError("INEXACT_TICK_CONVERSION", `${t.n}/${t.d} at ppq=${ppq} is not an exact integer tick`);
-        }
-        const ticks = num / t.d;
-        return ticks === 0 ? 0 : ticks;
-      }
+      impl: ([tRaw, ppqRaw]) => ratToTicks(assertCanonicalRat(tRaw), ppqRaw)
     },
     {
       name: "time.in_window",
       library: "std.time",
       version: "1",
-      params: [{ name: "t", type: TYPE_RAT }, { name: "start", type: TYPE_RAT }, { name: "end", type: TYPE_RAT }],
+      params: [{ name: "t", type: TYPE_RAT4 }, { name: "start", type: TYPE_RAT4 }, { name: "end", type: TYPE_RAT4 }],
       returnType: TYPE_BOOL,
       summary: "Half-open window check start <= t < end",
       impl: ([tRaw, sRaw, eRaw]) => {
-        const t = readRat(tRaw);
-        const s = readRat(sRaw);
-        const e = readRat(eRaw);
+        const t = assertCanonicalRat(tRaw);
+        const s = assertCanonicalRat(sRaw);
+        const e = assertCanonicalRat(eRaw);
         return cmpRat(t, s) >= 0 && cmpRat(t, e) < 0;
       }
     }
@@ -4148,13 +5110,93 @@ var ALL_STD_LIBRARIES = [
   STD_TIME,
   STD_RAND,
   STD_GFX,
-  STD_MUSIC
+  STD_MUSIC,
+  STD_PATTERN
 ];
+
+// exhibit/worker.ts
+function handleWorkerRequest(req) {
+  try {
+    const checked = check(req.source, {
+      manifest: EXHIBIT_MANIFEST,
+      libraries: ALL_STD_LIBRARIES
+    });
+    const diagnostics = checked.diagnostics.map((d) => ({
+      code: d.code,
+      message: d.message,
+      line: d.span.line,
+      col: d.span.col,
+      suggestions: d.suggestions
+    }));
+    const holes = checked.holes.map((h) => ({
+      nodeId: h.nodeId,
+      name: h.name,
+      expectedType: h.expectedType
+    }));
+    if (req.kind === "format") {
+      if (!checked.ast) {
+        return { id: req.id, ok: false, status: checked.status, diagnostics, holes };
+      }
+      return {
+        id: req.id,
+        ok: true,
+        status: checked.status,
+        diagnostics,
+        holes,
+        formatted: format(checked.ast),
+        summary: inspect(checked, { kind: "summary" })
+      };
+    }
+    if (req.kind === "check") {
+      return {
+        id: req.id,
+        ok: checked.status === "valid",
+        status: checked.status,
+        diagnostics,
+        holes,
+        summary: inspect(checked, { kind: "summary" })
+      };
+    }
+    if (checked.status !== "valid") {
+      return { id: req.id, ok: false, status: checked.status, diagnostics, holes };
+    }
+    const planResult = plan(checked, req.event, req.payload, null);
+    return {
+      id: req.id,
+      ok: planResult.ok,
+      status: planResult.ok ? "valid" : "error",
+      diagnostics: planResult.ok ? diagnostics : [{ code: planResult.error.code, message: planResult.error.message, line: planResult.error.span?.line, col: planResult.error.span?.col }],
+      holes,
+      summary: inspect(checked, { kind: "summary" }),
+      planResult
+    };
+  } catch (e) {
+    return {
+      id: req.id,
+      ok: false,
+      status: "error",
+      diagnostics: [{ code: "WORKER_ERROR", message: e instanceof Error ? e.message : String(e) }],
+      holes: []
+    };
+  }
+}
+if (typeof self !== "undefined" && typeof self.postMessage === "function") {
+  self.onmessage = (ev) => {
+    const res = handleWorkerRequest(ev.data);
+    self.postMessage(res);
+  };
+}
 
 // exhibit/demo.ts
 var SVG_NS = "http://www.w3.org/2000/svg";
 var HEX_COLOR_RE2 = /^#[0-9a-fA-F]{6}$/;
 var BEAT_SECONDS = 0.5;
+var WORKER_TIMEOUT_MS = 500;
+var PLAYGROUND_EXAMPLES = {
+  simon_p_motif: { title: "Simon-P Euclidean Motif", source: exhibit_simon_p_motif_default },
+  polyrhythm_3_4: { title: "3:4 Exact Rational Polyrhythm", source: exhibit_polyrhythm_3_4_default },
+  cross_media_aplus: { title: "A+ Cross-Media Exhibit", source: exhibit_cross_media_default }
+};
 function evaluateKeyframeAtBeat(keyframes, beatPos) {
   if (keyframes.length === 0) return null;
   const sorted = [...keyframes].sort((a, b) => a.tN / a.tD - b.tN / b.tD);
@@ -4248,9 +5290,9 @@ function applyCursorTransform(cursorGroup, cur) {
     poly.setAttribute("fill", cur.color);
   }
 }
-function runExhibitRender(svgContainer, statusEl, config) {
+function runExhibitRender(svgContainer, statusEl, config, source = exhibit_cross_media_default) {
   const host = createExhibitHost();
-  const checked = check(exhibit_cross_media_default, { manifest: host.manifest, libraries: ALL_STD_LIBRARIES });
+  const checked = check(source, { manifest: host.manifest, libraries: ALL_STD_LIBRARIES });
   if (checked.status !== "valid") {
     statusEl.textContent = `Check failed: ${JSON.stringify(checked.diagnostics)}`;
     return null;
@@ -4265,20 +5307,130 @@ function runExhibitRender(svgContainer, statusEl, config) {
   statusEl.textContent = `status=${outcome.status} | segments=${host.segments.length} | tones=${host.tones.length} | keyframes=${host.keyframes.length} | fuel=${planned.metrics.fuelUsed}`;
   return { host, cursor };
 }
+function renderHighlightedCode(preEl, source) {
+  const tokenRe = /(\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|\b(?:type|fn|on|let|if|else|true|false)\b|\?[a-zA-Z_][a-zA-Z0-9_]*|\b\d+\/\d+r\b|\b\d+(?:\.\d+)?\b|\|>|\.\.|@)/g;
+  const frag = document.createDocumentFragment();
+  let lastIdx = 0;
+  for (const m of source.matchAll(tokenRe)) {
+    const idx = m.index ?? 0;
+    if (idx > lastIdx) {
+      frag.appendChild(document.createTextNode(source.slice(lastIdx, idx)));
+    }
+    const tok = m[0];
+    const span = document.createElement("span");
+    if (tok.startsWith("//")) span.className = "tok-cmt";
+    else if (tok.startsWith('"')) span.className = "tok-str";
+    else if (tok.startsWith("?")) span.className = "tok-hole";
+    else if (/^(type|fn|on|let|if|else)$/.test(tok)) span.className = "tok-kw";
+    else if (/^(true|false)$/.test(tok)) span.className = "tok-bool";
+    else if (tok.endsWith("r") && tok.includes("/")) span.className = "tok-rat";
+    else if (/^\d/.test(tok)) span.className = "tok-num";
+    else span.className = "tok-op";
+    span.textContent = tok;
+    frag.appendChild(span);
+    lastIdx = idx + tok.length;
+  }
+  if (lastIdx < source.length) {
+    frag.appendChild(document.createTextNode(source.slice(lastIdx)));
+  }
+  if (source.endsWith("\n")) frag.appendChild(document.createTextNode(" "));
+  preEl.replaceChildren(frag);
+}
+var PlaygroundWorkerClient = class {
+  worker = null;
+  reqId = 0;
+  pending = /* @__PURE__ */ new Map();
+  ensureWorker() {
+    if (typeof Worker === "undefined") return null;
+    if (!this.worker) {
+      this.worker = new Worker("./worker.bundle.js", { type: "module" });
+      this.worker.onmessage = (ev) => {
+        const res = ev.data;
+        const entry = this.pending.get(res.id);
+        if (entry) {
+          clearTimeout(entry.timer);
+          this.pending.delete(res.id);
+          entry.resolve(res);
+        }
+      };
+      this.worker.onerror = () => {
+        this.resetWorker("WORKER_ERROR", "Worker execution failed");
+      };
+    }
+    return this.worker;
+  }
+  resetWorker(code, message) {
+    if (this.worker) {
+      this.worker.terminate();
+      this.worker = null;
+    }
+    for (const [id, entry] of this.pending) {
+      clearTimeout(entry.timer);
+      entry.resolve({ id, ok: false, status: "error", diagnostics: [{ code, message }], holes: [] });
+    }
+    this.pending.clear();
+  }
+  async send(reqBody) {
+    const id = ++this.reqId;
+    const req = { ...reqBody, id };
+    const w = this.ensureWorker();
+    if (!w) {
+      return handleWorkerRequest(req);
+    }
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(() => {
+        this.pending.delete(id);
+        this.resetWorker("WORKER_TIMEOUT", `Worker exceeded ${WORKER_TIMEOUT_MS}ms budget and was terminated`);
+        resolve({
+          id,
+          ok: false,
+          status: "error",
+          diagnostics: [{ code: "WORKER_TIMEOUT", message: `Worker exceeded ${WORKER_TIMEOUT_MS}ms budget and was terminated` }],
+          holes: []
+        });
+      }, WORKER_TIMEOUT_MS);
+      this.pending.set(id, { resolve, timer });
+      w.postMessage(req);
+    });
+  }
+};
 if (typeof document !== "undefined") {
   const svgEl = document.getElementById("svg-stage");
   const statusEl = document.getElementById("status");
+  const diagEl = document.getElementById("diagnostics");
+  const editorEl = document.getElementById("source-editor");
+  const highlightEl = document.getElementById("source-highlight");
+  const exampleEl = document.getElementById("example-select");
   const hitsEl = document.getElementById("hits");
   const rotEl = document.getElementById("rotate_k");
   const revEl = document.getElementById("reverse_pat");
   const invEl = document.getElementById("invert_pitch");
   const tuningEl = document.getElementById("tuning");
   const seedEl = document.getElementById("seed");
+  const audioOptInEl = document.getElementById("audio-opt-in");
+  const checkBtn = document.getElementById("check-btn");
+  const runBtn = document.getElementById("run-btn");
+  const formatBtn = document.getElementById("format-btn");
   const playBtn = document.getElementById("play-btn");
+  const pauseBtn = document.getElementById("pause-btn");
   const stopBtn = document.getElementById("stop-btn");
+  const resetBtn = document.getElementById("reset-btn");
+  const client = new PlaygroundWorkerClient();
   let latest = null;
   let activeSession = null;
   let activeSessionCount = 0;
+  let pausedBeat = 0;
+  let isPaused = false;
+  let debounceTimer = 0;
+  const currentConfig = () => ({
+    hits: Number(hitsEl.value),
+    steps: 8,
+    rotate_k: Number(rotEl.value),
+    reverse_pat: revEl.checked,
+    invert_pitch: invEl.checked,
+    tuning: tuningEl.value,
+    seed: Number(seedEl.value)
+  });
   const updatePlaybackAttrs = (state, frames, beat) => {
     svgEl.setAttribute("data-playback-state", state);
     svgEl.setAttribute("data-active-sessions", String(activeSessionCount));
@@ -4290,46 +5442,118 @@ if (typeof document !== "undefined") {
       activeSession.cancel();
       activeSession = null;
     }
+    pausedBeat = 0;
+    isPaused = false;
     if (latest?.cursor) {
       const init = evaluateKeyframeAtBeat(latest.host.keyframes, 0);
       if (init) applyCursorTransform(latest.cursor, init);
     }
     updatePlaybackAttrs(nextState, Number(svgEl.getAttribute("data-anim-frames") ?? "0"), 0);
   };
-  const refresh = () => {
+  const renderDiagnostics = (res) => {
+    if (res.diagnostics.length === 0 && res.holes.length === 0) {
+      diagEl.textContent = "OK: 0 diagnostics";
+      diagEl.className = "diag-ok";
+      return;
+    }
+    const lines = res.diagnostics.map(
+      (d) => `[${d.code}]${d.line ? ` L${d.line}:${d.col}` : ""} ${d.message}${d.suggestions?.length ? ` (Fix: ${d.suggestions.join("; ")})` : ""}`
+    );
+    for (const h of res.holes) {
+      lines.push(`[HOLE ?${h.name}] expected ${h.expectedType}`);
+    }
+    diagEl.textContent = lines.join("\n");
+    diagEl.className = res.diagnostics.length > 0 ? "diag-err" : "diag-warn";
+  };
+  const runProgram = async () => {
     stopPlayback("idle");
-    latest = runExhibitRender(svgEl, statusEl, {
-      hits: Number(hitsEl.value),
-      steps: 8,
-      rotate_k: Number(rotEl.value),
-      reverse_pat: revEl.checked,
-      invert_pitch: invEl.checked,
-      tuning: tuningEl.value,
-      seed: Number(seedEl.value)
-    });
+    const source = editorEl.value;
+    const res = await client.send({ kind: "plan", source, event: "compose", payload: currentConfig() });
+    renderDiagnostics(res);
+    if (!res.ok || !res.planResult || !res.planResult.ok) {
+      statusEl.textContent = `status=${res.status} | worker blocked execution`;
+      return;
+    }
+    const host = createExhibitHost();
+    const outcome = run(res.planResult, host.manifest, host.grants, host.executors);
+    const cursor = renderSafeSvgDom(svgEl, host);
+    latest = { host, cursor };
+    statusEl.textContent = `status=${outcome.status} | segments=${host.segments.length} | tones=${host.tones.length} | keyframes=${host.keyframes.length} | fuel=${res.planResult.metrics.fuelUsed}`;
     updatePlaybackAttrs("idle", 0, 0);
   };
+  const checkOnly = async () => {
+    const res = await client.send({ kind: "check", source: editorEl.value });
+    renderDiagnostics(res);
+  };
+  const loadExample = (key) => {
+    const ex = PLAYGROUND_EXAMPLES[key] ?? PLAYGROUND_EXAMPLES.simon_p_motif;
+    editorEl.value = ex.source;
+    renderHighlightedCode(highlightEl, editorEl.value);
+    void runProgram();
+  };
+  editorEl.addEventListener("input", () => {
+    renderHighlightedCode(highlightEl, editorEl.value);
+    clearTimeout(debounceTimer);
+    debounceTimer = window.setTimeout(() => {
+      void checkOnly();
+    }, 180);
+  });
+  editorEl.addEventListener("scroll", () => {
+    highlightEl.scrollTop = editorEl.scrollTop;
+    highlightEl.scrollLeft = editorEl.scrollLeft;
+  });
+  exampleEl.addEventListener("change", () => loadExample(exampleEl.value));
   for (const el of [hitsEl, rotEl, revEl, invEl, tuningEl, seedEl]) {
-    el.addEventListener("change", refresh);
+    el.addEventListener("change", () => void runProgram());
   }
+  checkBtn.addEventListener("click", () => void checkOnly());
+  runBtn.addEventListener("click", () => void runProgram());
+  formatBtn.addEventListener("click", async () => {
+    const res = await client.send({ kind: "format", source: editorEl.value });
+    renderDiagnostics(res);
+    if (res.ok && res.formatted) {
+      editorEl.value = res.formatted;
+      renderHighlightedCode(highlightEl, editorEl.value);
+    }
+  });
   stopBtn.addEventListener("click", () => stopPlayback("stopped"));
+  resetBtn.addEventListener("click", () => {
+    stopPlayback("idle");
+    loadExample(exampleEl.value);
+  });
+  pauseBtn.addEventListener("click", () => {
+    if (!activeSession) return;
+    const curBeat = Number(svgEl.getAttribute("data-anim-beat") ?? "0");
+    activeSession.cancel();
+    activeSession = null;
+    pausedBeat = curBeat;
+    isPaused = true;
+    updatePlaybackAttrs("paused", Number(svgEl.getAttribute("data-anim-frames") ?? "0"), pausedBeat);
+  });
   playBtn.addEventListener("click", () => {
     if (!latest) return;
-    stopPlayback("stopped");
+    const startBeat = isPaused ? pausedBeat : 0;
+    if (activeSession) {
+      activeSession.cancel();
+      activeSession = null;
+    }
+    isPaused = false;
     const { host, cursor } = latest;
     const maxBeat = host.keyframes.reduce((acc, k) => Math.max(acc, k.tN / k.tD), 0) + 0.5;
     const totalDurSec = Math.max(0.25, maxBeat * BEAT_SECONDS);
+    const startOffsetSec = startBeat * BEAT_SECONDS;
     let cancelled = false;
     let rafId = 0;
-    let frameCount = 0;
+    let frameCount = Number(svgEl.getAttribute("data-anim-frames") ?? "0");
     const oscillators = [];
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    const ac = AudioCtx && host.tones.length > 0 ? new AudioCtx() : null;
+    const ac = audioOptInEl.checked && AudioCtx && host.tones.length > 0 ? new AudioCtx() : null;
     const audioStart = ac ? ac.currentTime + 0.04 : 0;
     const perfStart = performance.now() + 40;
     if (ac) {
       for (const t of host.tones) {
-        const startSec = t.startN / t.startD * BEAT_SECONDS;
+        const startSec = t.startN / t.startD * BEAT_SECONDS - startOffsetSec;
+        if (startSec < 0) continue;
         const durSec = t.durN / t.durD * BEAT_SECONDS * 0.9;
         const osc = ac.createOscillator();
         const gain = ac.createGain();
@@ -4346,7 +5570,7 @@ if (typeof document !== "undefined") {
       }
     }
     activeSessionCount = 1;
-    updatePlaybackAttrs("playing", 0, 0);
+    updatePlaybackAttrs("playing", frameCount, startBeat);
     const cleanup = () => {
       if (cancelled) return;
       cancelled = true;
@@ -4370,7 +5594,7 @@ if (typeof document !== "undefined") {
     activeSession = { cancel: cleanup };
     const tick = () => {
       if (cancelled) return;
-      const elapsedSec = ac ? Math.max(0, ac.currentTime - audioStart) : Math.max(0, (performance.now() - perfStart) / 1e3);
+      const elapsedSec = startOffsetSec + (ac ? Math.max(0, ac.currentTime - audioStart) : Math.max(0, (performance.now() - perfStart) / 1e3));
       const beatPos = elapsedSec / BEAT_SECONDS;
       frameCount++;
       if (cursor) {
@@ -4380,6 +5604,7 @@ if (typeof document !== "undefined") {
       if (elapsedSec >= totalDurSec) {
         cleanup();
         activeSession = null;
+        pausedBeat = 0;
         updatePlaybackAttrs("completed", frameCount, maxBeat);
         return;
       }
@@ -4388,9 +5613,10 @@ if (typeof document !== "undefined") {
     };
     rafId = requestAnimationFrame(tick);
   });
-  refresh();
+  loadExample(exampleEl.value || "simon_p_motif");
 }
 export {
+  PLAYGROUND_EXAMPLES,
   evaluateKeyframeAtBeat,
   runExhibitRender
 };

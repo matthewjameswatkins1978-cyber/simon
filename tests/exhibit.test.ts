@@ -4,6 +4,7 @@ import test from "node:test";
 import { check, plan } from "../src/core/index.js";
 import { createExhibitHost, run } from "../src/host/index.js";
 import { ALL_STD_LIBRARIES } from "../src/stdlib/index.js";
+import { handleWorkerRequest } from "../exhibit/worker.js";
 
 function jsEuclid(hits: number, steps: number): boolean[] {
   const out: boolean[] = [];
@@ -99,4 +100,35 @@ test("exhibit_cross_media.simon drives graphics, music, and animation from one t
   assert.equal(zeroHits.host.tones.length, 0);
   assert.equal(zeroHits.host.keyframes.length, 8);
   assert.ok(zeroHits.host.keyframes.every((k) => k.scale === 0.55));
+});
+
+test("playground worker isolates check/format/plan and Simon-P examples drive host safely", () => {
+  const motifSrc = fs.readFileSync("examples/exhibit_simon_p_motif.simon", "utf8");
+  const polySrc = fs.readFileSync("examples/exhibit_polyrhythm_3_4.simon", "utf8");
+
+  const cfg = { hits: 5, steps: 8, rotate_k: 1, reverse_pat: false, invert_pitch: false, tuning: "12-edo", seed: 42 };
+  for (const src of [motifSrc, polySrc]) {
+    const chk = handleWorkerRequest({ id: 1, kind: "check", source: src });
+    assert.equal(chk.ok, true, JSON.stringify(chk.diagnostics));
+
+    const fmt = handleWorkerRequest({ id: 2, kind: "format", source: src });
+    assert.equal(fmt.ok, true);
+    assert.ok(typeof fmt.formatted === "string" && fmt.formatted.length > 0);
+
+    const pl = handleWorkerRequest({ id: 3, kind: "plan", source: src, event: "compose", payload: cfg });
+    assert.equal(pl.ok, true, JSON.stringify(pl.diagnostics));
+    assert.ok(pl.planResult && pl.planResult.ok);
+
+    const host = createExhibitHost();
+    const outcome = run(pl.planResult!, host.manifest, host.grants, host.executors);
+    assert.equal(outcome.status, "ok");
+    assert.ok(host.segments.length > 0);
+    assert.ok(host.tones.length > 0);
+    assert.ok(host.keyframes.length > 0);
+  }
+
+  // Invalid source returns structured diagnostic without throwing
+  const bad = handleWorkerRequest({ id: 4, kind: "plan", source: "fn f() -> num = 1 @ 0/4r", event: "compose", payload: cfg });
+  assert.equal(bad.ok, false);
+  assert.equal(bad.diagnostics[0]?.code, "NON_POSITIVE_DURATION");
 });

@@ -14,6 +14,14 @@ await esbuild.build({
   loader: { ".simon": "text" },
 });
 
+await esbuild.build({
+  entryPoints: ["exhibit/worker.ts"],
+  outfile: "exhibit/worker.bundle.js",
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+});
+
 const source = fs.readFileSync("examples/exhibit_cross_media.simon", "utf8");
 const renderEvidence = (cfg, outFile) => {
   const host = createExhibitHost();
