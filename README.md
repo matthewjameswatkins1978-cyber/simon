@@ -2,16 +2,19 @@
 
 An ultra-modern Lisp in philosophy, designed for artificial intelligence, with multimedia batteries included.
 
-**Status:** Experimental kernel (`SIMON-002`). MIT-licensed (`LICENSE`). Not yet production-ready.
+**Status:** Experimental kernel (`SIMON-003`). MIT-licensed (`LICENSE`). Not yet production-ready.
 
-## What Simon Currently Implements
+## Modular Package Exports
 
-- **Zero-dependency core kernel** (`src/core/`): lexer, bounded parser, bidirectional static type checker, static call-graph cycle detector, fuel-metered AST evaluator, unified bounded plain-data boundary (`data.ts`), typed holes (`?name`), revision-bound node patching (`patchNode`), canonical formatter, GBNF exporter, and `describe()` pocket reference generator.
-- **Immutable action values**: capability calls construct frozen action values without executing side effects during planning.
-- **Elm-inspired state transitions**: `on event(state, event) -> { state, actions }` and stateless `on event(event) -> list<action>` handlers.
-- **Hardened host capability boundary** (`src/host/`): manifest registry, incremental payload byte accounting, deep-frozen argument snapshots, per-action generation checks, explicit `runJson()` boundary, and in-memory reference capabilities for Turtle, Music, UI, and Data.
-- **Language & composition experiments** (`src/experiments/`): Candidate B (indentation-based), Candidate C (S-expression), and a Lisp-inspired composition spike (`|>`, record shorthand, record update, cross-media pattern prototype).
-- **Workloads, audit regressions & SIMON-003 harness** (`examples/`, `benchmarks/`, `tests/`): W1–W6 verified against independent TypeScript oracles, F01–F05 audit regression tests, and contamination-free SIMON-003 evaluation suite.
+| Subpath | Contents | Browser Gzip |
+|---|---|---:|
+| `simon-lang/runtime` | Minimal `check`, `plan`, built-ins, types (no AI tooling) | 15,622 B |
+| `simon-lang/runtime-host` | Minimal runtime + minimal host `run` / `runJson` | 17,142 B |
+| `simon-lang/core` | Core + AI tooling (`describe`, `inspect`, `patchNode`, `format`, `exportGbnf`) | 18,274 B |
+| `simon-lang/host` | Minimal host registry + runner (no reference capabilities) | — |
+| `simon-lang/core-host` | Minimal Core + Host (**< 20 KB** target) | 19,762 B |
+| `simon-lang/capabilities` | Reference capabilities (`turtle`, `music`, `ui`, `data`) | 1,927 B |
+| `simon-lang` (`.`) | Batteries-included Core + Host + Reference Capabilities | 21,028 B |
 
 ## Quickstart
 
@@ -21,6 +24,7 @@ Requires Node.js >= 22 (tested on Node v24.19.0).
 npm install
 npm test
 npm run bench
+npm run eval:models
 ```
 
 ## Documentation
@@ -31,7 +35,8 @@ npm run bench
 - [Research Provenance](docs/RESEARCH.md)
 - [Architectural Decisions](docs/DECISIONS.md)
 - [Experimental Measurements](docs/EXPERIMENTS.md)
-- [SIMON-001 Receipt](docs/SIMON-001-RECEIPT.md) · [SIMON-002 Receipt](docs/SIMON-002-RECEIPT.md)
+- [SIMON-003 Research Handoff](docs/RESEARCH_HANDOFF_SIMON_003.md)
+- [SIMON-001 Receipt](docs/SIMON-001-RECEIPT.md) · [SIMON-002 Receipt](docs/SIMON-002-RECEIPT.md) · [SIMON-003 Receipt](docs/SIMON-003-RECEIPT.md)
 
 ## License
 
