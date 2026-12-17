@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import { check, format, inspect, patchNode, plan } from "./core/index.js";
 import { REFERENCE_MANIFEST } from "./host/reference-capabilities.js";
+import { startTerminalRepl } from "./repl/terminal.js";
 import { ALL_STD_LIBRARIES } from "./stdlib/index.js";
 
 function flag(name: string): string | undefined {
@@ -16,10 +17,14 @@ function flag(name: string): string | undefined {
 const cmd = process.argv[2];
 const filePath = process.argv[3];
 
-if (!cmd || !filePath) {
-  console.error("Usage: simon <check|format|inspect|plan|patch> <file.simon> [--std] [--event ev] [--payload json] [--state json] [--holes|--caps|--at N] [--rev sha] [--node id] [--replace expr]");
-  process.exit(1);
-}
+if (cmd === "repl") {
+  const useStd = process.argv.includes("--std") || !process.argv.includes("--no-std");
+  startTerminalRepl({ withStdlib: useStd });
+} else {
+  if (!cmd || !filePath) {
+    console.error("Usage: simon <repl|check|format|inspect|plan|patch> [file.simon] [--std] [--event ev] [--payload json] [--state json] [--holes|--caps|--at N] [--rev sha] [--node id] [--replace expr]");
+    process.exit(1);
+  }
 
 const source = fs.readFileSync(filePath, "utf8");
 const useStd = process.argv.includes("--std");
@@ -82,5 +87,6 @@ if (cmd === "patch") {
   process.exit(patched.ok ? 0 : 1);
 }
 
-console.error(`Unknown command '${cmd}'`);
-process.exit(1);
+  console.error(`Unknown command '${cmd}'`);
+  process.exit(1);
+}

@@ -76,6 +76,10 @@
     "./library/docs": {
       "types": "./dist/src/library/docs.d.ts",
       "import": "./dist/src/library/docs.js"
+    },
+    "./repl": {
+      "types": "./dist/src/repl/index.d.ts",
+      "import": "./dist/src/repl/index.js"
     }
   },
   "scripts": {

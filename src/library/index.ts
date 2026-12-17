@@ -8,6 +8,7 @@ export type {
   CatalogueEntry,
   CatalogueModule,
   CompositionProfile,
+  ContractProvenance,
   CostContract,
   ExecutableExample,
   ExtendedDoc,
@@ -17,6 +18,7 @@ export type {
   ParamContract,
   RepairKind,
   SemanticContract,
+  SemanticProvenance,
   SymbolKind,
 } from "./contract.js";
 export {
@@ -28,7 +30,12 @@ export {
   projectPureLibraryModule,
 } from "./registry.js";
 export type { ContractOverlay, ModuleMeta } from "./registry.js";
-export { createLibraryIndex } from "./discovery.js";
+export {
+  createLibraryIndex,
+  formatModulesCompact,
+  formatSearchHitsCompact,
+  formatSymbolCompact,
+} from "./discovery.js";
 export type {
   ContractDiagnosticGuidance,
   LibraryIndex,

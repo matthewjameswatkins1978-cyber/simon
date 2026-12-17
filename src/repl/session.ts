@@ -1,0 +1,780 @@
+import { check } from "../core/checker.js";
+import { utf8ByteLength } from "../core/data.js";
+import { plan } from "../core/eval.js";
+import { sha256Hex } from "../core/hash.js";
+import { inspect } from "../core/inspect.js";
+import {
+  CapabilityManifest,
+  CheckedProgram,
+  Diagnostic,
+  PureLibrary,
+  SimonType,
+  typeToString,
+} from "../core/types.js";
+import { createExhibitHost, EXHIBIT_MANIFEST } from "../host/exhibit-capabilities.js";
+import { REFERENCE_MANIFEST } from "../host/reference-capabilities.js";
+import { CapabilityExecutor, HostGrants, run } from "../host/runner.js";
+import { createDefaultEcosystem, createLibraryIndex, formatModulesCompact, formatSearchHitsCompact, formatSymbolCompact, LibraryIndex } from "../library/index.js";
+import { ALL_STD_LIBRARIES } from "../stdlib/index.js";
+import {
+  createDefaultPresentationRegistry,
+  PresentationRegistry,
+  PresentationRole,
+  resolvePresentation,
+} from "./presentation.js";
+import {
+  DEFAULT_SESSION_LIMITS,
+  DefinitionKind,
+  SessionDefinition,
+  SessionLimits,
+  SessionRequest,
+  SessionResponse,
+  SessionStatus,
+} from "./protocol.js";
+
+interface RevisionSnapshot {
+  readonly revision: string;
+  readonly definitions: readonly SessionDefinition[];
+  readonly lastEvaluatedSummary?: string;
+}
+
+interface SessionState {
+  readonly sessionId: string;
+  readonly profile: "reference" | "exhibit" | "pure";
+  readonly withStdlib: boolean;
+  readonly manifest: CapabilityManifest;
+  readonly libraries: readonly PureLibrary[];
+  readonly grants?: HostGrants;
+  readonly executors?: Readonly<Record<string, CapabilityExecutor>>;
+  history: RevisionSnapshot[];
+  historyIndex: number;
+  pendingRequestId: string | null;
+  cancelledRequests: Set<string>;
+  closed: boolean;
+}
+
+function emptyManifest(): CapabilityManifest {
+  return { capabilities: new Map() };
+}
+
+function parseDefinitionHeader(rawSource: string): { readonly ok: true; readonly kind: DefinitionKind; readonly name: string; readonly source: string } | { readonly ok: false; readonly message: string } {
+  const src = rawSource.trim();
+  const letMatch = src.match(/^let\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=/);
+  if (letMatch) return { ok: true, kind: "let", name: letMatch[1]!, source: src };
+  const fnMatch = src.match(/^fn\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/);
+  if (fnMatch) return { ok: true, kind: "fn", name: fnMatch[1]!, source: src };
+  const typeMatch = src.match(/^type\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=/);
+  if (typeMatch) return { ok: true, kind: "type", name: typeMatch[1]!, source: src };
+  const onMatch = src.match(/^on\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/);
+  if (onMatch) return { ok: true, kind: "on", name: onMatch[1]!, source: src };
+  return { ok: false, message: "Definition must begin with 'let <name> =', 'fn <name>(', 'type <Name> =', or 'on <event>('" };
+}
+
+function buildModuleSource(defs: readonly SessionDefinition[], evalExpr?: string): string {
+  const topDecls = defs.filter((d) => d.kind !== "let").map((d) => d.source);
+  const letDecls = defs.filter((d) => d.kind === "let").map((d) => d.source);
+  const parts: string[] = [...topDecls];
+
+  if (evalExpr !== undefined) {
+    const bodyLines = [...letDecls, `let __repl_probe = ${evalExpr}`, `{ state: __repl_probe, actions: [] }`];
+    parts.push(`on __repl_eval() -> { state: __repl_type, actions: list<action> } {\n  ${bodyLines.join("\n  ")}\n}`);
+  } else if (!defs.some((d) => d.kind === "on")) {
+    const bodyLines = [...letDecls, `{ state: (), actions: [] }`];
+    parts.push(`on __repl_idle() -> { state: unit, actions: list<action> } {\n  ${bodyLines.join("\n  ")}\n}`);
+  }
+  return parts.join("\n\n");
+}
+
+function buildExportSource(defs: readonly SessionDefinition[]): string {
+  const topDecls = defs.filter((d) => d.kind !== "let").map((d) => d.source);
+  const letDecls = defs.filter((d) => d.kind === "let").map((d) => d.source);
+  if (letDecls.length === 0) {
+    return topDecls.join("\n\n");
+  }
+  const hasOn = defs.some((d) => d.kind === "on");
+  if (hasOn) {
+    return [...topDecls, `// Session let bindings\nfn __session_bindings() -> unit {\n  ${letDecls.join("\n  ")}\n  ()\n}`].join("\n\n");
+  }
+  return [...topDecls, `on main() -> { state: unit, actions: list<action> } {\n  ${letDecls.join("\n  ")}\n  { state: (), actions: [] }\n}`].join("\n\n");
+}
+
+function computeSnapshotRevision(defs: readonly SessionDefinition[]): string {
+  return `sha256:${sha256Hex(buildExportSource(defs))}`;
+}
+
+function inferExprTypeAndCheck(
+  defs: readonly SessionDefinition[],
+  expr: string,
+  manifest: CapabilityManifest,
+  libraries: readonly PureLibrary[]
+): {
+  readonly checked: CheckedProgram;
+  readonly inferredType?: SimonType;
+} {
+  const topDecls = defs.filter((d) => d.kind !== "let").map((d) => d.source);
+  const letDecls = defs.filter((d) => d.kind === "let").map((d) => d.source);
+
+  // Probe inside a dummy fn/handler using block lets so check() infers __repl_probe's exact type
+  const probeLines = [...letDecls, `let __repl_probe = ${expr}`, `()`];
+  const probeSrc = [...topDecls, `fn __repl_typecheck() -> unit {\n  ${probeLines.join("\n  ")}\n}`].join("\n\n");
+  const probeChecked = check(probeSrc, { manifest, libraries });
+
+  let inferredType: SimonType | undefined;
+  for (const meta of probeChecked.nodeMap.values()) {
+    if (meta.kind === "LetStmt" && probeChecked.source.slice(meta.span.start, meta.span.end).startsWith("let __repl_probe")) {
+      inferredType = meta.type;
+      break;
+    }
+  }
+
+  // Filter out the synthetic __repl_typecheck signature mismatch if expr parsed cleanly
+  if (probeChecked.status !== "valid" || !inferredType) {
+    return { checked: probeChecked, inferredType };
+  }
+
+  const typeStr = typeToString(inferredType);
+  if (typeStr === "action") {
+    const actSrc = [...topDecls, `on __repl_eval() -> list<action> {\n  ${[...letDecls, `[${expr}]`].join("\n  ")}\n}`].join("\n\n");
+    return { checked: check(actSrc, { manifest, libraries }), inferredType };
+  }
+
+  // If expr is list<action>, run as stateless handler; otherwise wrap in { state, actions: [] }
+  if (inferredType.kind === "list" && inferredType.item.kind === "action") {
+    const listActSrc = [...topDecls, `on __repl_eval() -> list<action> {\n  ${[...letDecls, expr].join("\n  ")}\n}`].join("\n\n");
+    return { checked: check(listActSrc, { manifest, libraries }), inferredType };
+  }
+
+  const evalSrc = [
+    ...topDecls,
+    `on __repl_eval() -> { state: ${typeStr}, actions: list<action> } {\n  ${[...letDecls, `let __repl_res = ${expr}`, `{ state: __repl_res, actions: [] }`].join("\n  ")}\n}`,
+  ].join("\n\n");
+  return { checked: check(evalSrc, { manifest, libraries }), inferredType };
+}
+
+export interface SessionManagerOptions {
+  readonly limits?: Partial<SessionLimits>;
+  readonly presentationRegistry?: PresentationRegistry;
+  readonly libraryIndex?: LibraryIndex;
+  readonly grants?: HostGrants;
+  readonly executors?: Readonly<Record<string, CapabilityExecutor>>;
+}
+
+export interface SessionManager {
+  readonly handle: (req: SessionRequest) => SessionResponse;
+  readonly getSessionCount: () => number;
+  readonly hasSession: (sessionId: string) => boolean;
+}
+
+export function createSessionManager(opts: SessionManagerOptions = {}): SessionManager {
+  const limits: SessionLimits = { ...DEFAULT_SESSION_LIMITS, ...opts.limits };
+  const presentationRegistry = opts.presentationRegistry ?? createDefaultPresentationRegistry();
+  const defaultEco = createDefaultEcosystem();
+  const sessions = new Map<string, SessionState>();
+  let nextSessionNum = 1;
+
+  function makeIndex(s: SessionState): LibraryIndex {
+    return (
+      opts.libraryIndex ??
+      createLibraryIndex(defaultEco, {
+        loadedLibraries: s.libraries,
+        manifest: s.manifest,
+        grants: s.grants,
+      })
+    );
+  }
+
+  function errResp(
+    req: SessionRequest,
+    sessionId: string,
+    revision: string,
+    status: SessionStatus,
+    code: string,
+    message: string,
+    s?: SessionState
+  ): SessionResponse {
+    return {
+      requestId: req.requestId,
+      sessionId,
+      operation: req.operation,
+      status,
+      revision,
+      committed: false,
+      canUndo: s ? s.historyIndex > 0 : false,
+      canRedo: s ? s.historyIndex < s.history.length - 1 : false,
+      error: { code, message },
+    };
+  }
+
+  function pushSnapshot(s: SessionState, defs: readonly SessionDefinition[], summary?: string): RevisionSnapshot {
+    const rev = computeSnapshotRevision(defs);
+    const snap: RevisionSnapshot = { revision: rev, definitions: defs, lastEvaluatedSummary: summary };
+    // Truncate redo branch on divergent commit
+    const nextHistory = s.history.slice(0, s.historyIndex + 1);
+    nextHistory.push(snap);
+    while (nextHistory.length > limits.maxHistory) {
+      nextHistory.shift();
+    }
+    s.history = nextHistory;
+    s.historyIndex = s.history.length - 1;
+    return snap;
+  }
+
+  function checkCandidate(defs: readonly SessionDefinition[], s: SessionState): CheckedProgram {
+    const src = buildModuleSource(defs);
+    if (src.trim().length === 0) {
+      return check("on __repl_idle() -> { state: unit, actions: list<action> } { { state: (), actions: [] } }", {
+        manifest: s.manifest,
+        libraries: s.libraries,
+      });
+    }
+    return check(src, { manifest: s.manifest, libraries: s.libraries });
+  }
+
+  return {
+    getSessionCount: () => sessions.size,
+    hasSession: (id: string) => sessions.has(id),
+
+    handle(req: SessionRequest): SessionResponse {
+      if (req.operation === "open") {
+        if (sessions.size >= limits.maxSessions) {
+          return errResp(req, req.sessionId ?? "", "sha256:none", "resource_exhausted", "SESSION_LIMIT", `Active sessions (${sessions.size}) reached maxSessions (${limits.maxSessions})`);
+        }
+        const sessionId = req.sessionId && !sessions.has(req.sessionId) ? req.sessionId : `repl-${nextSessionNum++}`;
+        const args = req.arguments ?? {};
+        const profile = (args.profile as "reference" | "exhibit" | "pure" | undefined) ?? "reference";
+        const withStdlib = args.withStdlib !== false;
+        const manifest = profile === "pure" ? emptyManifest() : profile === "exhibit" ? EXHIBIT_MANIFEST : REFERENCE_MANIFEST;
+        const libraries = withStdlib ? ALL_STD_LIBRARIES : [];
+
+        let grants = opts.grants;
+        let executors = opts.executors;
+        if (!grants && !executors && profile === "exhibit") {
+          const eh = createExhibitHost();
+          grants = eh.grants;
+          executors = eh.executors;
+        }
+
+        const initSnap: RevisionSnapshot = { revision: computeSnapshotRevision([]), definitions: [] };
+        const st: SessionState = {
+          sessionId,
+          profile,
+          withStdlib,
+          manifest,
+          libraries,
+          grants,
+          executors,
+          history: [initSnap],
+          historyIndex: 0,
+          pendingRequestId: null,
+          cancelledRequests: new Set(),
+          closed: false,
+        };
+        sessions.set(sessionId, st);
+        return {
+          requestId: req.requestId,
+          sessionId,
+          operation: "open",
+          status: "ok",
+          revision: initSnap.revision,
+          committed: true,
+          canUndo: false,
+          canRedo: false,
+          definitions: [],
+        };
+      }
+
+      const sid = req.sessionId ?? "";
+      const s = sessions.get(sid);
+      if (!s || s.closed) {
+        return errResp(req, sid, "sha256:none", "not_found", "SESSION_NOT_FOUND", `Session '${sid}' is not open`);
+      }
+
+      const current = s.history[s.historyIndex]!;
+
+      if (req.operation === "interrupt") {
+        const targetId = (req.arguments?.targetRequestId as string | undefined) ?? s.pendingRequestId;
+        if (targetId) s.cancelledRequests.add(targetId);
+        s.pendingRequestId = null;
+        return {
+          requestId: req.requestId,
+          sessionId: sid,
+          operation: "interrupt",
+          status: "cancelled",
+          revision: current.revision,
+          committed: false,
+          canUndo: s.historyIndex > 0,
+          canRedo: s.historyIndex < s.history.length - 1,
+        };
+      }
+
+      if (s.cancelledRequests.has(req.requestId)) {
+        return errResp(req, sid, current.revision, "cancelled", "REQUEST_CANCELLED", "Request was cancelled", s);
+      }
+
+      if (req.expectedRevision !== undefined && req.expectedRevision !== current.revision) {
+        return errResp(
+          req,
+          sid,
+          current.revision,
+          "stale_revision",
+          "STALE_REVISION",
+          `Expected revision ${req.expectedRevision}, current is ${current.revision}`,
+          s
+        );
+      }
+
+      if (s.pendingRequestId !== null && s.pendingRequestId !== req.requestId) {
+        return errResp(req, sid, current.revision, "resource_exhausted", "CONCURRENT_REQUEST", "Another operation is already pending on this session", s);
+      }
+
+      if (req.operation === "close") {
+        s.closed = true;
+        s.history = [];
+        s.cancelledRequests.clear();
+        sessions.delete(sid);
+        return {
+          requestId: req.requestId,
+          sessionId: sid,
+          operation: "close",
+          status: "ok",
+          revision: current.revision,
+          committed: true,
+          canUndo: false,
+          canRedo: false,
+        };
+      }
+
+      if (req.operation === "reset") {
+        const snap = pushSnapshot(s, []);
+        return {
+          requestId: req.requestId,
+          sessionId: sid,
+          operation: "reset",
+          status: "ok",
+          revision: snap.revision,
+          committed: true,
+          canUndo: s.historyIndex > 0,
+          canRedo: false,
+          definitions: [],
+        };
+      }
+
+      if (req.operation === "undo") {
+        if (s.historyIndex === 0) {
+          return errResp(req, sid, current.revision, "validation_error", "NOTHING_TO_UNDO", "Already at initial revision", s);
+        }
+        s.historyIndex -= 1;
+        const prev = s.history[s.historyIndex]!;
+        return {
+          requestId: req.requestId,
+          sessionId: sid,
+          operation: "undo",
+          status: "ok",
+          revision: prev.revision,
+          committed: true,
+          canUndo: s.historyIndex > 0,
+          canRedo: s.historyIndex < s.history.length - 1,
+          definitions: prev.definitions,
+        };
+      }
+
+      if (req.operation === "redo") {
+        if (s.historyIndex >= s.history.length - 1) {
+          return errResp(req, sid, current.revision, "validation_error", "NOTHING_TO_REDO", "No redo revision available", s);
+        }
+        s.historyIndex += 1;
+        const next = s.history[s.historyIndex]!;
+        return {
+          requestId: req.requestId,
+          sessionId: sid,
+          operation: "redo",
+          status: "ok",
+          revision: next.revision,
+          committed: true,
+          canUndo: s.historyIndex > 0,
+          canRedo: s.historyIndex < s.history.length - 1,
+          definitions: next.definitions,
+        };
+      }
+
+      if (req.operation === "export") {
+        const exportedSource = buildExportSource(current.definitions);
+        if (utf8ByteLength(exportedSource) > limits.maxExportBytes) {
+          return errResp(req, sid, current.revision, "resource_exhausted", "EXPORT_TOO_LARGE", "Exported source exceeds maxExportBytes", s);
+        }
+        return {
+          requestId: req.requestId,
+          sessionId: sid,
+          operation: "export",
+          status: "ok",
+          revision: current.revision,
+          committed: false,
+          canUndo: s.historyIndex > 0,
+          canRedo: s.historyIndex < s.history.length - 1,
+          exportedSource,
+          definitions: current.definitions,
+        };
+      }
+
+      if (req.operation === "inspect") {
+        const checked = checkCandidate(current.definitions, s);
+        const queryKind = (req.arguments?.kind as "summary" | "capabilities" | "holes" | undefined) ?? "summary";
+        return {
+          requestId: req.requestId,
+          sessionId: sid,
+          operation: "inspect",
+          status: "ok",
+          revision: current.revision,
+          committed: false,
+          canUndo: s.historyIndex > 0,
+          canRedo: s.historyIndex < s.history.length - 1,
+          definitions: current.definitions,
+          value: inspect(checked, { kind: queryKind }),
+        };
+      }
+
+      if (req.operation === "describe") {
+        const idx = makeIndex(s);
+        const symbol = req.arguments?.symbol as string | undefined;
+        const queryText = req.arguments?.query as string | undefined;
+        const domain = req.arguments?.domain as string | undefined;
+        const includeFull = Boolean(req.arguments?.full);
+        if (symbol) {
+          const desc = idx.describeSymbol(symbol);
+          if (!desc) {
+            return errResp(req, sid, current.revision, "not_found", "SYMBOL_NOT_FOUND", `Symbol '${symbol}' not found`, s);
+          }
+          return {
+            requestId: req.requestId,
+            sessionId: sid,
+            operation: "describe",
+            status: "ok",
+            revision: current.revision,
+            committed: false,
+            canUndo: s.historyIndex > 0,
+            canRedo: s.historyIndex < s.history.length - 1,
+            discovery: { compact: formatSymbolCompact(desc), ...(includeFull ? { full: desc } : {}) },
+          };
+        }
+        if (queryText || domain) {
+          const hits = idx.searchSymbols({ text: queryText, domain, limit: 8 });
+          return {
+            requestId: req.requestId,
+            sessionId: sid,
+            operation: "describe",
+            status: "ok",
+            revision: current.revision,
+            committed: false,
+            canUndo: s.historyIndex > 0,
+            canRedo: s.historyIndex < s.history.length - 1,
+            discovery: { compact: formatSearchHitsCompact(hits), ...(includeFull ? { full: hits } : {}) },
+          };
+        }
+        const mods = idx.listModules();
+        return {
+          requestId: req.requestId,
+          sessionId: sid,
+          operation: "describe",
+          status: "ok",
+          revision: current.revision,
+          committed: false,
+          canUndo: s.historyIndex > 0,
+          canRedo: s.historyIndex < s.history.length - 1,
+          discovery: { compact: formatModulesCompact(mods), ...(includeFull ? { full: mods } : {}) },
+        };
+      }
+
+      if (req.operation === "define" || req.operation === "replace" || req.operation === "delete") {
+        if (req.operation === "delete") {
+          const name = String(req.arguments?.name ?? "");
+          const exists = current.definitions.some((d) => d.name === name);
+          if (!exists) {
+            return errResp(req, sid, current.revision, "not_found", "DEFINITION_NOT_FOUND", `Definition '${name}' not found`, s);
+          }
+          const nextDefs = current.definitions.filter((d) => d.name !== name);
+          const checked = checkCandidate(nextDefs, s);
+          if (checked.status !== "valid") {
+            const idx = makeIndex(s);
+            return {
+              requestId: req.requestId,
+              sessionId: sid,
+              operation: "delete",
+              status: "validation_error",
+              revision: current.revision,
+              committed: false,
+              canUndo: s.historyIndex > 0,
+              canRedo: s.historyIndex < s.history.length - 1,
+              diagnostics: checked.diagnostics,
+              guidance: checked.diagnostics.map((d) => idx.diagnoseWithContract(d, undefined, current.revision)),
+            };
+          }
+          const snap = pushSnapshot(s, nextDefs);
+          return {
+            requestId: req.requestId,
+            sessionId: sid,
+            operation: "delete",
+            status: "ok",
+            revision: snap.revision,
+            committed: true,
+            canUndo: s.historyIndex > 0,
+            canRedo: false,
+            definitions: nextDefs,
+          };
+        }
+
+        const rawSource = String(req.arguments?.source ?? "");
+        if (utf8ByteLength(rawSource) > limits.maxSourceBytes) {
+          return errResp(req, sid, current.revision, "resource_exhausted", "SOURCE_TOO_LARGE", `Definition exceeds maxSourceBytes (${limits.maxSourceBytes})`, s);
+        }
+        const parsedDef = parseDefinitionHeader(rawSource);
+        if (!parsedDef.ok) {
+          return errResp(req, sid, current.revision, "validation_error", "INVALID_DEFINITION", parsedDef.message, s);
+        }
+
+        const existingIdx = current.definitions.findIndex((d) => d.name === parsedDef.name && d.kind === parsedDef.kind);
+        if (req.operation === "define" && existingIdx !== -1) {
+          return errResp(req, sid, current.revision, "validation_error", "DUPLICATE_DEFINITION", `Definition '${parsedDef.name}' already exists; use 'replace'`, s);
+        }
+        if (req.operation === "replace" && existingIdx === -1) {
+          return errResp(req, sid, current.revision, "not_found", "DEFINITION_NOT_FOUND", `Definition '${parsedDef.name}' does not exist to replace`, s);
+        }
+        if (req.operation === "define" && current.definitions.length >= limits.maxDefinitions) {
+          return errResp(req, sid, current.revision, "resource_exhausted", "DEFINITION_LIMIT", `Reached maxDefinitions (${limits.maxDefinitions})`, s);
+        }
+
+        const newDef: SessionDefinition = { name: parsedDef.name, kind: parsedDef.kind, source: parsedDef.source };
+        const nextDefs =
+          req.operation === "replace"
+            ? current.definitions.map((d, i) => (i === existingIdx ? newDef : d))
+            : [...current.definitions, newDef];
+
+        const totalBytes = utf8ByteLength(buildModuleSource(nextDefs));
+        if (totalBytes > limits.maxSourceBytes) {
+          return errResp(req, sid, current.revision, "resource_exhausted", "SOURCE_TOO_LARGE", `Session source (${totalBytes} B) exceeds maxSourceBytes (${limits.maxSourceBytes})`, s);
+        }
+
+        const checked = checkCandidate(nextDefs, s);
+        if (checked.status !== "valid") {
+          const idx = makeIndex(s);
+          return {
+            requestId: req.requestId,
+            sessionId: sid,
+            operation: req.operation,
+            status: "validation_error",
+            revision: current.revision,
+            committed: false,
+            canUndo: s.historyIndex > 0,
+            canRedo: s.historyIndex < s.history.length - 1,
+            diagnostics: checked.diagnostics.slice(0, limits.maxDiagnostics),
+            guidance: checked.diagnostics.slice(0, limits.maxDiagnostics).map((d) => idx.diagnoseWithContract(d, undefined, current.revision)),
+          };
+        }
+
+        const snap = pushSnapshot(s, nextDefs);
+        return {
+          requestId: req.requestId,
+          sessionId: sid,
+          operation: req.operation,
+          status: "ok",
+          revision: snap.revision,
+          committed: true,
+          canUndo: s.historyIndex > 0,
+          canRedo: false,
+          definitions: nextDefs,
+        };
+      }
+
+      if (req.operation === "check" || req.operation === "eval" || req.operation === "plan") {
+        const expr = req.arguments?.expr !== undefined ? String(req.arguments.expr) : undefined;
+        if (expr !== undefined && utf8ByteLength(expr) > limits.maxSourceBytes) {
+          return errResp(req, sid, current.revision, "resource_exhausted", "SOURCE_TOO_LARGE", `Expression exceeds maxSourceBytes (${limits.maxSourceBytes})`, s);
+        }
+
+        if (req.operation === "check") {
+          const checked = expr !== undefined ? inferExprTypeAndCheck(current.definitions, expr, s.manifest, s.libraries).checked : checkCandidate(current.definitions, s);
+          const idx = makeIndex(s);
+          return {
+            requestId: req.requestId,
+            sessionId: sid,
+            operation: "check",
+            status: checked.status === "valid" ? "ok" : "validation_error",
+            revision: current.revision,
+            committed: false,
+            canUndo: s.historyIndex > 0,
+            canRedo: s.historyIndex < s.history.length - 1,
+            diagnostics: checked.diagnostics,
+            guidance: checked.diagnostics.map((d) => idx.diagnoseWithContract(d, undefined, current.revision)),
+          };
+        }
+
+        if (req.operation === "plan") {
+          const eventName = String(req.arguments?.event ?? "");
+          const payload = req.arguments?.payload ?? null;
+          const state = req.arguments?.state ?? null;
+          const execute = Boolean(req.arguments?.execute);
+          const checked = checkCandidate(current.definitions, s);
+          if (checked.status !== "valid") {
+            const idx = makeIndex(s);
+            return {
+              requestId: req.requestId,
+              sessionId: sid,
+              operation: "plan",
+              status: "validation_error",
+              revision: current.revision,
+              committed: false,
+              canUndo: s.historyIndex > 0,
+              canRedo: s.historyIndex < s.history.length - 1,
+              diagnostics: checked.diagnostics,
+              guidance: checked.diagnostics.map((d) => idx.diagnoseWithContract(d, undefined, current.revision)),
+            };
+          }
+          const planned = plan(checked, eventName, payload, state);
+          if (!planned.ok) {
+            const isResource = planned.error.code === "FUEL_EXHAUSTED" || planned.error.code === "ALLOCATION_LIMIT" || planned.error.code === "CALL_DEPTH_EXCEEDED";
+            return {
+              requestId: req.requestId,
+              sessionId: sid,
+              operation: "plan",
+              status: isResource ? "resource_exhausted" : "validation_error",
+              revision: current.revision,
+              committed: false,
+              canUndo: s.historyIndex > 0,
+              canRedo: s.historyIndex < s.history.length - 1,
+              metrics: planned.metrics,
+              error: { code: planned.error.code, message: planned.error.message },
+            };
+          }
+          let effectOutcome = undefined;
+          if (execute) {
+            if (!s.grants || !s.executors) {
+              return {
+                requestId: req.requestId,
+                sessionId: sid,
+                operation: "plan",
+                status: "host_effect_error",
+                revision: current.revision,
+                committed: false,
+                canUndo: s.historyIndex > 0,
+                canRedo: s.historyIndex < s.history.length - 1,
+                value: planned.state,
+                actions: planned.actions,
+                actionSpans: planned.actionSpans,
+                metrics: planned.metrics,
+                error: { code: "NO_HOST_GRANTS", message: "Host execution requested without configured HostGrants/executors" },
+              };
+            }
+            effectOutcome = run(planned, s.manifest, s.grants, s.executors);
+          }
+          return {
+            requestId: req.requestId,
+            sessionId: sid,
+            operation: "plan",
+            status: effectOutcome && effectOutcome.status !== "ok" ? "host_effect_error" : "ok",
+            revision: current.revision,
+            committed: false,
+            canUndo: s.historyIndex > 0,
+            canRedo: s.historyIndex < s.history.length - 1,
+            value: planned.state,
+            actions: planned.actions,
+            actionSpans: planned.actionSpans,
+            effectOutcome,
+            metrics: planned.metrics,
+          };
+        }
+
+        // operation === "eval"
+        if (!expr || expr.trim().length === 0) {
+          return errResp(req, sid, current.revision, "validation_error", "EMPTY_EXPR", "Expected expression to evaluate", s);
+        }
+        const { checked, inferredType } = inferExprTypeAndCheck(current.definitions, expr, s.manifest, s.libraries);
+        if (checked.status !== "valid") {
+          const idx = makeIndex(s);
+          return {
+            requestId: req.requestId,
+            sessionId: sid,
+            operation: "eval",
+            status: "validation_error",
+            revision: current.revision,
+            committed: false,
+            canUndo: s.historyIndex > 0,
+            canRedo: s.historyIndex < s.history.length - 1,
+            diagnostics: checked.diagnostics.slice(0, limits.maxDiagnostics),
+            guidance: checked.diagnostics.slice(0, limits.maxDiagnostics).map((d) => idx.diagnoseWithContract(d, undefined, current.revision)),
+          };
+        }
+        const planned = plan(checked, "__repl_eval", null, null);
+        if (!planned.ok) {
+          const isResource = planned.error.code === "FUEL_EXHAUSTED" || planned.error.code === "ALLOCATION_LIMIT" || planned.error.code === "CALL_DEPTH_EXCEEDED" || planned.error.code === "LIST_TOO_LONG" || planned.error.code === "STATE_TOO_LARGE";
+          return {
+            requestId: req.requestId,
+            sessionId: sid,
+            operation: "eval",
+            status: isResource ? "resource_exhausted" : "validation_error",
+            revision: current.revision,
+            committed: false,
+            canUndo: s.historyIndex > 0,
+            canRedo: s.historyIndex < s.history.length - 1,
+            metrics: planned.metrics,
+            error: { code: planned.error.code, message: planned.error.message },
+          };
+        }
+
+        const resultValue = planned.actions.length > 0 ? planned.actions : planned.state;
+        const resultBytes = utf8ByteLength(JSON.stringify(resultValue) ?? "");
+        if (resultBytes > limits.maxRetainedResultBytes) {
+          return errResp(req, sid, current.revision, "resource_exhausted", "RESULT_TOO_LARGE", `Evaluated result (${resultBytes} B) exceeds maxRetainedResultBytes (${limits.maxRetainedResultBytes})`, s);
+        }
+
+        const explicitRole = req.arguments?.presentationRole as PresentationRole | undefined;
+        const presentation = resolvePresentation(resultValue, inferredType, presentationRegistry, s.grants, explicitRole);
+
+        return {
+          requestId: req.requestId,
+          sessionId: sid,
+          operation: "eval",
+          status: "ok",
+          revision: current.revision,
+          committed: false,
+          canUndo: s.historyIndex > 0,
+          canRedo: s.historyIndex < s.history.length - 1,
+          value: resultValue,
+          typeString: inferredType ? typeToString(inferredType) : undefined,
+          presentation,
+          actions: planned.actions,
+          actionSpans: planned.actionSpans,
+          metrics: planned.metrics,
+        };
+      }
+
+      if (req.operation === "diff") {
+        const targetIdx = Math.max(0, s.historyIndex - 1);
+        const prev = s.history[targetIdx]!;
+        const prevMap = new Map(prev.definitions.map((d) => [`${d.kind}:${d.name}`, d.source]));
+        const curMap = new Map(current.definitions.map((d) => [`${d.kind}:${d.name}`, d.source]));
+        const added: string[] = [];
+        const removed: string[] = [];
+        const changed: string[] = [];
+        for (const [k, src] of curMap) {
+          if (!prevMap.has(k)) added.push(k);
+          else if (prevMap.get(k) !== src) changed.push(k);
+        }
+        for (const k of prevMap.keys()) {
+          if (!curMap.has(k)) removed.push(k);
+        }
+        return {
+          requestId: req.requestId,
+          sessionId: sid,
+          operation: "diff",
+          status: "ok",
+          revision: current.revision,
+          committed: false,
+          canUndo: s.historyIndex > 0,
+          canRedo: s.historyIndex < s.history.length - 1,
+          diff: { added, removed, changed },
+        };
+      }
+
+      return errResp(req, sid, current.revision, "unsupported_operation", "UNSUPPORTED_OPERATION", `Unsupported operation '${String(req.operation)}'`, s);
+    },
+  };
+}

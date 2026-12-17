@@ -63,6 +63,7 @@ export interface SymbolDescription {
 
 export interface ContractDiagnosticGuidance {
   readonly code: string;
+  readonly revision?: string;
   readonly message: string;
   readonly where: { readonly line: number; readonly col: number; readonly start: number; readonly end: number };
   readonly why: string;
@@ -78,7 +79,54 @@ export interface LibraryIndex {
   readonly searchSymbols: (query: SymbolSearchQuery) => readonly SymbolSearchHit[];
   readonly describeSymbol: (symbolIdOrName: string, opts?: { readonly docs?: ExtendedDocsRegistry }) => SymbolDescription | null;
   readonly availabilityOf: (entry: CatalogueEntry) => AvailabilityState;
-  readonly diagnoseWithContract: (diagnostic: Diagnostic, symbolName?: string) => ContractDiagnosticGuidance;
+  readonly diagnoseWithContract: (diagnostic: Diagnostic, symbolName?: string, revision?: string) => ContractDiagnosticGuidance;
+}
+
+export function formatModulesCompact(modules: readonly ModuleSummary[]): string {
+  return modules
+    .map(
+      (m) =>
+        `${m.moduleId}@${m.version} [${m.moduleKind}|${m.availability}|${m.symbolCount}] (${m.domains.join(",")}) - ${m.summary}`
+    )
+    .join("\n");
+}
+
+export function formatSearchHitsCompact(hits: readonly SymbolSearchHit[]): string {
+  if (hits.length === 0) return "(no matching symbols)";
+  return hits
+    .map(
+      (h) =>
+        `${h.entry.symbolId} [${h.availability}${h.typeMatch !== "unconstrained" ? `|${h.typeMatch}` : ""}] : ${h.entry.signature}`
+    )
+    .join("\n");
+}
+
+export function formatSymbolCompact(desc: SymbolDescription): string {
+  const e = desc.entry;
+  const c = desc.contract;
+  const prov = c.provenance
+    ? `${c.provenance.signature}/${c.provenance.constraints}`
+    : "mechanically_derived/author_documented";
+  const lines: string[] = [
+    `${e.symbolId} [${e.moduleKind}|${desc.availability}|${prov}]`,
+    `sig: ${e.signature}`,
+    `guarantees: ${c.guarantees.join("; ")}`,
+    `cost: ${c.cost.kind} fuel=${c.cost.fuelFormula} alloc=${c.cost.allocationsFormula}`,
+  ];
+  const constrainedParams = c.params.filter((p) => p.constraints.length > 0);
+  if (constrainedParams.length > 0) {
+    lines.push(`constraints: ${constrainedParams.map((p) => `${p.name}: ${p.constraints.join(", ")}`).join("; ")}`);
+  }
+  if (c.failureCodes.length > 0) {
+    lines.push(`failures: ${c.failureCodes.join(", ")}`);
+  }
+  if (desc.extendedDoc) {
+    lines.push(`doc: ${desc.extendedDoc.explanation}`);
+    if (desc.extendedDoc.examples[0]) {
+      lines.push(`example(${desc.extendedDoc.examples[0].title}): ${desc.extendedDoc.examples[0].source}`);
+    }
+  }
+  return lines.join("\n");
 }
 
 function resolveEntryAvailability(entry: CatalogueEntry, view?: RuntimeAuthorityView): AvailabilityState {
@@ -244,7 +292,7 @@ export function createLibraryIndex(ecosystem: LibraryEcosystem, view?: RuntimeAu
       return extendedDoc ? { entry, availability, contract, extendedDoc } : { entry, availability, contract };
     },
 
-    diagnoseWithContract(diagnostic, symbolName) {
+    diagnoseWithContract(diagnostic, symbolName, revision) {
       const related: SemanticContract[] = [];
       if (symbolName) {
         for (const entry of byName.get(symbolName) ?? []) {
@@ -284,6 +332,7 @@ export function createLibraryIndex(ecosystem: LibraryEcosystem, view?: RuntimeAu
 
       return {
         code: diagnostic.code,
+        ...(revision ? { revision } : {}),
         message: diagnostic.message,
         where: {
           line: diagnostic.span.line,

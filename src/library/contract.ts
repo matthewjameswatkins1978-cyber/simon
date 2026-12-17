@@ -5,6 +5,13 @@ export type ModuleKind = "core_builtin" | "native_simon" | "host_pure" | "host_c
 export type SymbolKind = "function" | "combinator" | "capability" | "type";
 export type AvailabilityState = "loaded" | "available" | "permitted" | "restricted" | "unavailable";
 export type RepairKind = "syntactic" | "type_valid" | "contract_validated" | "behaviour_preserving";
+export type ContractProvenance = "mechanically_derived" | "author_documented" | "executably_verified";
+
+export interface SemanticProvenance {
+  readonly signature: "mechanically_derived";
+  readonly constraints: ContractProvenance;
+  readonly examples?: "executably_verified" | "author_documented";
+}
 
 export interface CostContract {
   readonly kind: "constant" | "linear" | "n_log_n" | "bounded_host" | "unmeasured";
@@ -71,6 +78,7 @@ export interface SemanticContract {
   readonly failureCodes: readonly string[];
   readonly cost: CostContract;
   readonly composition: CompositionProfile;
+  readonly provenance?: SemanticProvenance;
 }
 
 export interface ExecutableExample {
