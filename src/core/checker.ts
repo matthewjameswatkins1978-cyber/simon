@@ -17,6 +17,7 @@ import {
   isAssignable,
   NodeMeta,
   Program,
+  PureFnContract,
   RequiredCapability,
   ScopeBinding,
   SimonType,
@@ -93,6 +94,8 @@ function makeInvalidResult(
     requiredCapabilities: Object.freeze([]),
     nodeMap: new Map(),
     manifest: context.manifest,
+    pureFunctions: new Map(),
+    libraryIds: Object.freeze([]),
     limits,
   });
   VALID_CHECKED_PROGRAMS.add(cp);
@@ -154,6 +157,25 @@ export function checkAst(
       diagnostics.push({ code, severity: "error", message, span, ...extra });
     }
   };
+
+  // 0. Register optional PureLibrary functions
+  const pureFunctions = new Map<string, PureFnContract>();
+  const libraryIds: string[] = [];
+  const zeroSpan: Span = { start: 0, end: 0, line: 1, col: 1 };
+  for (const lib of context.libraries ?? []) {
+    libraryIds.push(`${lib.id}@${lib.version}`);
+    for (const fn of lib.functions) {
+      if (pureFunctions.has(fn.name)) {
+        err("DUPLICATE_PURE_FN", `Duplicate pure library function '${fn.name}'`, zeroSpan);
+      } else if (context.manifest.capabilities.has(fn.name)) {
+        err("CAPABILITY_LIBRARY_COLLISION", `Pure library function '${fn.name}' collides with host capability`, zeroSpan);
+      } else if (containsTypeKind(fn.returnType, "action") || fn.params.some((p) => containsTypeKind(p.type, "action"))) {
+        err("ACTION_NOT_ALLOWED_IN_PURE_LIB", `Pure library function '${fn.name}' cannot accept or return action values`, zeroSpan);
+      } else {
+        pureFunctions.set(fn.name, fn);
+      }
+    }
+  }
 
   // 1. Resolve type aliases (with cycle and depth guards)
   const aliasDecls = new Map<string, TypeExpr>();
@@ -455,6 +477,75 @@ export function checkAst(
         expectType(checkExpr(args[1]!, scope, TYPE_NUM, depth + 1), TYPE_NUM, args[1]!.span, scope);
         return a?.kind === "list" ? a.item : TYPE_HOLE;
       }
+      case "at_or": {
+        const a = expectList(args[0]!, scope, depth);
+        expectType(checkExpr(args[1]!, scope, TYPE_NUM, depth + 1), TYPE_NUM, args[1]!.span, scope);
+        const itemT = a?.kind === "list" ? a.item : undefined;
+        const fbT = checkExpr(args[2]!, scope, itemT, depth + 1);
+        return itemT ? (unifyTypes(itemT, fbT) ?? itemT) : fbT;
+      }
+      case "reverse":
+        return expectList(args[0]!, scope, depth) ?? TYPE_HOLE;
+      case "slice": {
+        const a = expectList(args[0]!, scope, depth);
+        expectType(checkExpr(args[1]!, scope, TYPE_NUM, depth + 1), TYPE_NUM, args[1]!.span, scope);
+        expectType(checkExpr(args[2]!, scope, TYPE_NUM, depth + 1), TYPE_NUM, args[2]!.span, scope);
+        return a ?? TYPE_HOLE;
+      }
+      case "rotate":
+      case "cycle": {
+        const a = expectList(args[0]!, scope, depth);
+        expectType(checkExpr(args[1]!, scope, TYPE_NUM, depth + 1), TYPE_NUM, args[1]!.span, scope);
+        return a ?? TYPE_HOLE;
+      }
+      case "contains": {
+        const a = expectList(args[0]!, scope, depth);
+        const vT = checkExpr(args[1]!, scope, a?.kind === "list" ? a.item : undefined, depth + 1);
+        if (a?.kind === "list" && !unifyTypes(a.item, vT)) {
+          err("TYPE_MISMATCH", `Cannot search list<${typeToString(a.item)}> for '${typeToString(vT)}'`, args[1]!.span, {
+            expected: typeToString(a.item),
+            found: typeToString(vT),
+          });
+        }
+        return TYPE_BOOL;
+      }
+      case "interleave": {
+        const a = expectList(args[0]!, scope, depth);
+        const b = expectList(args[1]!, scope, depth);
+        if (!a || !b) return TYPE_HOLE;
+        const u = unifyTypes(a, b);
+        if (!u) {
+          err("TYPE_MISMATCH", `Cannot interleave '${typeToString(a)}' and '${typeToString(b)}'`, span, {
+            expected: typeToString(a),
+            found: typeToString(b),
+          });
+          return a;
+        }
+        return u;
+      }
+      case "zip_with": {
+        const a = expectList(args[0]!, scope, depth);
+        const b = expectList(args[1]!, scope, depth);
+        const fnSig = checkNamedFnArg(args[2]!, scope, 2);
+        if (fnSig) {
+          if (a?.kind === "list") expectType(a.item, fnSig.params[0]!.type, args[0]!.span, scope);
+          if (b?.kind === "list") expectType(b.item, fnSig.params[1]!.type, args[1]!.span, scope);
+          return typeList(fnSig.returnType);
+        }
+        return TYPE_HOLE;
+      }
+      case "scan": {
+        const a = expectList(args[0]!, scope, depth);
+        const initT = checkExpr(args[1]!, scope, undefined, depth + 1);
+        const fnSig = checkNamedFnArg(args[2]!, scope, 2);
+        if (fnSig) {
+          expectType(initT, fnSig.params[0]!.type, args[1]!.span, scope);
+          if (a?.kind === "list") expectType(a.item, fnSig.params[1]!.type, args[0]!.span, scope);
+          expectType(fnSig.returnType, fnSig.params[0]!.type, args[2]!.span, scope);
+          return typeList(fnSig.returnType);
+        }
+        return typeList(initT);
+      }
       default:
         return TYPE_HOLE;
     }
@@ -512,6 +603,99 @@ export function checkAst(
         const recExpected = expected?.kind === "record" ? expected.fields : undefined;
         for (const f of expr.fields) fields[f.name] = checkExpr(f.value, scope, recExpected?.[f.name], depth + 1);
         resultType = typeRecord(fields);
+        break;
+      }
+      case "RecordUpdateExpr": {
+        const baseT = checkExpr(expr.base, scope, expected, depth + 1);
+        if (baseT.kind === "hole") {
+          for (const f of expr.fields) checkExpr(f.value, scope, undefined, depth + 1);
+          resultType = TYPE_HOLE;
+        } else if (baseT.kind !== "record") {
+          err("NOT_A_RECORD", `Cannot update non-record type '${typeToString(baseT)}'`, expr.base.span, { found: typeToString(baseT) });
+          for (const f of expr.fields) checkExpr(f.value, scope, undefined, depth + 1);
+        } else {
+          for (const f of expr.fields) {
+            if (!(f.name in baseT.fields)) {
+              err("UNKNOWN_FIELD", `Record has no field '${f.name}'`, f.span, {
+                suggestions: closestNames(f.name, Object.keys(baseT.fields)),
+              });
+              checkExpr(f.value, scope, undefined, depth + 1);
+            } else {
+              const valT = checkExpr(f.value, scope, baseT.fields[f.name], depth + 1);
+              expectType(valT, baseT.fields[f.name]!, f.value.span, scope);
+            }
+          }
+          resultType = baseT;
+        }
+        break;
+      }
+      case "PipeExpr": {
+        const leftT = checkExpr(expr.left, scope, undefined, depth + 1);
+        if (expr.target.kind === "CallExpr") {
+          const synthArgs: Expr[] = [{ id: expr.left.id, kind: "HoleExpr", name: "__pipe_lhs", span: expr.left.span }, ...expr.target.args];
+          // Temporarily check piped call using leftT as the first argument type
+          if (BUILTIN_MAP.has(expr.target.callee)) {
+            const spec = BUILTIN_MAP.get(expr.target.callee)!;
+            if (1 + expr.target.args.length !== spec.arity) {
+              err("ARITY_MISMATCH", `'${expr.target.callee}' expects ${spec.arity} arguments, got ${1 + expr.target.args.length}`, expr.target.span);
+              for (const a of expr.target.args) checkExpr(a, scope, undefined, depth + 1);
+            } else {
+              // Build synthetic typed call by wrapping left as a temporary scope binding
+              const pipeScope = new Map(scope);
+              const pipeVar = `__pipe_${expr.id}`;
+              pipeScope.set(pipeVar, leftT);
+              const identArg: Expr = { id: expr.left.id, kind: "Ident", name: pipeVar, span: expr.left.span };
+              resultType = checkBuiltinCall(expr.target.callee, [identArg, ...expr.target.args], expr.target.span, pipeScope, depth + 1);
+              recordNode(expr.target.id, "CallExpr", expr.target.span, resultType, scope);
+            }
+          } else {
+            const fnSig = functions.get(expr.target.callee);
+            if (!fnSig) {
+              err("UNKNOWN_FUNCTION", `Unknown function '${expr.target.callee}'`, expr.target.span, {
+                suggestions: closestNames(expr.target.callee, [...BUILTIN_MAP.keys(), ...functions.keys()]),
+              });
+              for (const a of expr.target.args) checkExpr(a, scope, undefined, depth + 1);
+            } else {
+              if (currentFnName) callEdges.get(currentFnName)?.add(expr.target.callee);
+              if (1 + expr.target.args.length !== fnSig.params.length) {
+                err("ARITY_MISMATCH", `Function '${expr.target.callee}' expects ${fnSig.params.length} arguments, got ${1 + expr.target.args.length}`, expr.target.span);
+              }
+              if (fnSig.params[0]) expectType(leftT, fnSig.params[0].type, expr.left.span, scope);
+              for (let i = 0; i < expr.target.args.length; i++) {
+                const paramT = fnSig.params[i + 1]?.type;
+                const argT = checkExpr(expr.target.args[i]!, scope, paramT, depth + 1);
+                if (paramT) expectType(argT, paramT, expr.target.args[i]!.span, scope);
+              }
+              resultType = fnSig.returnType;
+              recordNode(expr.target.id, "CallExpr", expr.target.span, resultType, scope);
+            }
+          }
+          void synthArgs;
+        } else if (expr.target.kind === "CapCallExpr") {
+          const pureFn = pureFunctions.get(expr.target.capability);
+          if (pureFn) {
+            if (1 + expr.target.args.length !== pureFn.params.length) {
+              err("ARITY_MISMATCH", `Pure function '${pureFn.name}' expects ${pureFn.params.length} arguments, got ${1 + expr.target.args.length}`, expr.target.span);
+            }
+            if (pureFn.params[0]) expectType(leftT, pureFn.params[0].type, expr.left.span, scope);
+            for (let i = 0; i < expr.target.args.length; i++) {
+              const paramT = pureFn.params[i + 1]?.type;
+              const argT = checkExpr(expr.target.args[i]!, scope, paramT, depth + 1);
+              if (paramT) expectType(argT, paramT, expr.target.args[i]!.span, scope);
+            }
+            resultType = pureFn.returnType;
+            recordNode(expr.target.id, "PureLibCall", expr.target.span, resultType, scope);
+          } else if (context.manifest.capabilities.has(expr.target.capability)) {
+            err("PIPE_CAPABILITY_FORBIDDEN", `Cannot pipe into capability constructor '${expr.target.capability}'; call capabilities directly`, expr.target.span);
+            for (const a of expr.target.args) checkExpr(a, scope, undefined, depth + 1);
+          } else {
+            err("PIPE_TARGET_INVALID", `Unknown pipe target '${expr.target.capability}'`, expr.target.span);
+            for (const a of expr.target.args) checkExpr(a, scope, undefined, depth + 1);
+          }
+        } else {
+          err("PIPE_TARGET_INVALID", "Right-hand side of '|>' must be a named function or pure library call", expr.target.span);
+          checkExpr(expr.target, scope, undefined, depth + 1);
+        }
         break;
       }
       case "FieldAccess": {
@@ -594,6 +778,20 @@ export function checkAst(
         break;
       }
       case "CapCallExpr": {
+        const pureFn = pureFunctions.get(expr.capability);
+        if (pureFn) {
+          if (expr.args.length !== pureFn.params.length) {
+            err("ARITY_MISMATCH", `Pure function '${pureFn.name}' expects ${pureFn.params.length} arguments, got ${expr.args.length}`, expr.span);
+          }
+          for (let i = 0; i < expr.args.length; i++) {
+            const p = pureFn.params[i];
+            const argT = checkExpr(expr.args[i]!, scope, p?.type, depth + 1);
+            if (p) expectType(argT, p.type, expr.args[i]!.span, scope);
+          }
+          resultType = pureFn.returnType;
+          recordNode(expr.id, "PureLibCall", expr.span, resultType, scope);
+          return resultType;
+        }
         const contract = context.manifest.capabilities.get(expr.capability);
         if (!contract) {
           err("CAPABILITY_UNKNOWN", `Unknown capability '${expr.capability}'`, expr.span, {
@@ -699,6 +897,8 @@ export function checkAst(
     requiredCapabilities: Object.freeze(requiredCapabilities),
     nodeMap,
     manifest: context.manifest,
+    pureFunctions,
+    libraryIds: Object.freeze(libraryIds),
     limits,
   });
   VALID_CHECKED_PROGRAMS.add(cp);

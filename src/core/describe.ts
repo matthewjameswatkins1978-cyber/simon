@@ -1,5 +1,5 @@
 import { BUILTINS } from "./builtins.js";
-import { CapabilityManifest, CapabilityParam, Context, DEFAULT_LIMITS, typeToString } from "./types.js";
+import { CapabilityManifest, CapabilityParam, Context, DEFAULT_LIMITS, PureLibrary, typeToString } from "./types.js";
 
 function formatParam(p: CapabilityParam): string {
   const bounds: string[] = [];
@@ -19,6 +19,11 @@ export function describe(context: Context): string {
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((c) => `- ${c.name}(${c.parameters.map(formatParam).join(", ")}) -> action [${c.effect}]`);
 
+  const pureFns = (context.libraries ?? [])
+    .flatMap((lib) => lib.functions)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((fn) => `- ${fn.name}(${fn.params.map((p) => `${p.name}: ${typeToString(p.type)}`).join(", ")}) -> ${typeToString(fn.returnType)}`);
+
   const builtins = BUILTINS.map((b) => `- ${b.signature}`);
 
   return [
@@ -29,14 +34,16 @@ export function describe(context: Context): string {
     "## Rules",
     "- Types: `num` (finite IEEE-754; `-0`->`0`; `/0` and non-finite results fail), `bool`, `text`, `unit` (`()`), `action`, `list<T>`, `{ k: T, ... }`.",
     "- No implicit coercion, no truthiness, no mutation, no loops, no recursion, no closures.",
-    "- Operators: `+ - * / %` (num), `++` (text), `== !=` (same type), `< <= > >=` (num), `&& || !` (bool). Conditionals: `if cond { ... } else { ... }`.",
-    "- Declarations: `type Name = Type`, `fn name(p: T) -> R { let x = ...; expr }`, `on event(...) -> R { ... }`.",
+    "- Operators: `+ - * / %` (num), `++` (text), `== !=` (same type), `< <= > >=` (num), `&& || !` (bool), `|>` (pipe LHS as 1st arg to named/pure fn).",
+    "- Records: `{ a, b: x }` (shorthand `{ a: a, b: x }`), `{ ..s, a: x }` (closed record update). Conditionals: `if cond { ... } else { ... }`.",
+    "- Declarations: `type Name = Type`, `fn name(p: T) -> R { let x = ...\\n  expr }`, `on event(...) -> R { ... }`.",
     "- Handlers: stateless `on ev(e: E) -> list<action>` (or 0 params), or stateful `on ev(s: S, e: E) -> { state: S, actions: list<action> }`.",
     "- Typed holes: `?name` marks an incomplete expression; incomplete programs type-check but cannot execute.",
     `- Limits: fuel=${limits.maxFuel}, callDepth=${limits.maxCallDepth}, listLen=${limits.maxListLength}, actions=${limits.maxActions}.`,
     "",
     "## Built-ins (pass named `fn` to combinators; use `map_ctx`/`filter_ctx` for extra context)",
     ...builtins,
+    ...(pureFns.length > 0 ? ["", "## Active Pure Libraries", ...pureFns] : []),
     "",
     "## Active Capabilities (construct immutable `action` values)",
     ...(caps.length > 0 ? caps : ["- (none)"]),
@@ -45,17 +52,19 @@ export function describe(context: Context): string {
     "```simon",
     "fn step(i: num) -> action { turtle.forward(10 + i) }",
     "on draw(e: { n: num }) -> list<action> {",
-    "  map(range(0, e.n), step)",
+    "  range(0, e.n) |> map(step)",
     "}",
     "```",
   ].join("\n");
 }
 
-export function exportGbnf(manifest: CapabilityManifest): string {
+export function exportGbnf(manifest: CapabilityManifest, libraries: readonly PureLibrary[] = []): string {
   const capNames = Array.from(manifest.capabilities.keys()).sort();
+  const pureNames = libraries.flatMap((l) => l.functions.map((f) => f.name)).sort();
+  const allQualNames = [...capNames, ...pureNames];
   const capRule =
-    capNames.length > 0
-      ? capNames.map((n) => `"${n}"`).join(" | ")
+    allQualNames.length > 0
+      ? allQualNames.map((n) => `"${n}"`).join(" | ")
       : 'ident "." ident';
 
   return [
@@ -64,30 +73,33 @@ export function exportGbnf(manifest: CapabilityManifest): string {
     'type-decl ::= "type" ws1 ident ws "=" ws type-expr ws',
     'fn-decl ::= "fn" ws1 ident ws "(" ws param-list? ws ")" ws "->" ws type-expr ws block',
     'on-decl ::= "on" ws1 ident ws "(" ws param-list? ws ")" ws "->" ws type-expr ws block',
-    'param-list ::= param (ws "," ws param)*',
+    'param-list ::= param (ws "," ws param)* (ws ",")?',
     'param ::= ident ws ":" ws type-expr',
     'type-expr ::= "list" ws "<" ws type-expr ws ">" | "{" ws type-fields? ws "}" | ident',
-    'type-fields ::= param (ws "," ws param)*',
+    'type-fields ::= param (ws "," ws param)* (ws ",")?',
     'block ::= "{" ws let-stmt* expr ws "}"',
-    'let-stmt ::= "let" ws1 ident ws "=" ws expr ws',
-    'expr ::= if-expr | bin-expr',
+    'let-stmt ::= "let" ws1 ident ws "=" ws expr ws1',
+    'expr ::= pipe-expr',
+    'pipe-expr ::= bin-expr (ws "|>" ws pipe-target)*',
+    'pipe-target ::= qual-call | fn-call',
+    'bin-expr ::= if-expr | unary-expr (ws bin-op ws unary-expr)*',
     'if-expr ::= "if" ws1 expr ws block ws "else" ws block',
-    'bin-expr ::= unary-expr (ws bin-op ws unary-expr)*',
     'unary-expr ::= ("-" | "!")? postfix-expr',
-    'postfix-expr ::= primary ("." ident | "(" ws arg-list? ws ")")*',
-    'primary ::= number | string | "true" | "false" | "()" | hole | list-lit | record-lit | ident | "(" ws expr ws ")"',
-    'cap-call ::= cap-name "(" ws arg-list? ws ")"',
+    'postfix-expr ::= primary ("." ident)*',
+    'primary ::= number | string | "true" | "false" | "()" | hole | list-lit | record-lit | qual-call | fn-call | ident | "(" ws expr ws ")"',
+    'fn-call ::= ident "(" ws arg-list? ws ")"',
+    'qual-call ::= cap-name "(" ws arg-list? ws ")"',
     `cap-name ::= ${capRule}`,
-    'arg-list ::= expr (ws "," ws expr)*',
+    'arg-list ::= expr (ws "," ws expr)* (ws ",")?',
     'list-lit ::= "[" ws arg-list? ws "]"',
-    'record-lit ::= "{" ws record-fields? ws "}"',
-    'record-fields ::= record-field (ws "," ws record-field)*',
-    'record-field ::= ident ws ":" ws expr',
+    'record-lit ::= "{" ws (".." ident ws "," ws)? record-fields? ws "}"',
+    'record-fields ::= record-field (ws "," ws record-field)* (ws ",")?',
+    'record-field ::= ident (ws ":" ws expr)?',
     'hole ::= "?" ident',
     'bin-op ::= "+" | "-" | "*" | "/" | "%" | "++" | "==" | "!=" | "<=" | ">=" | "<" | ">" | "&&" | "||"',
     'ident ::= [a-zA-Z_][a-zA-Z0-9_]*',
     'number ::= [0-9]+ ("." [0-9]+)? ([eE] [+-]? [0-9]+)?',
-    'string ::= "\\"" ([^"\\\\\\n] | "\\\\" ["\\\\ntr])* "\\""',
+    'string ::= "\\"" ([^"\\\\\\n] | "\\\\" (["\\\\ntr] | "u" [0-9a-fA-F]{4} | "u{" [0-9a-fA-F]{1,6} "}"))* "\\""',
     'ws ::= [ \\t\\r\\n]*',
     'ws1 ::= [ \\t\\r\\n]+',
   ].join("\n");

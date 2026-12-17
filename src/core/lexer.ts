@@ -13,6 +13,8 @@ export type TokenKind =
   | "NUM"
   | "TEXT"
   | "ARROW"
+  | "PIPE"
+  | "DOTDOT"
   | "CONCAT"
   | "EQ"
   | "NEQ"
@@ -60,6 +62,8 @@ const KEYWORDS: Readonly<Record<string, TokenKind>> = {
 
 const TWO_CHAR_OPS: Readonly<Record<string, TokenKind>> = {
   "->": "ARROW",
+  "|>": "PIPE",
+  "..": "DOTDOT",
   "++": "CONCAT",
   "==": "EQ",
   "!=": "NEQ",
@@ -187,7 +191,34 @@ export function lex(
           else if (esc === "n") text += "\n";
           else if (esc === "t") text += "\t";
           else if (esc === "r") text += "\r";
-          else {
+          else if (esc === "u") {
+            if (source[i + 1] === "{") {
+              const closeBrace = source.indexOf("}", i + 2);
+              const hex = closeBrace !== -1 ? source.slice(i + 2, closeBrace) : "";
+              if (closeBrace === -1 || !/^[0-9a-fA-F]{1,6}$/.test(hex)) {
+                pushError("INVALID_ESCAPE", "Invalid \\u{...} Unicode escape", i - 1, i + 2, line, col - 1);
+              } else {
+                const cp = parseInt(hex, 16);
+                if (cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) {
+                  pushError("INVALID_ESCAPE", `Invalid Unicode scalar value U+${hex}`, i - 1, closeBrace + 1, line, col - 1);
+                } else {
+                  text += String.fromCodePoint(cp);
+                }
+                const advanceCount = closeBrace - i;
+                i += advanceCount;
+                col += advanceCount;
+              }
+            } else {
+              const hex = source.slice(i + 1, i + 5);
+              if (!/^[0-9a-fA-F]{4}$/.test(hex)) {
+                pushError("INVALID_ESCAPE", "Invalid \\uXXXX Unicode escape", i - 1, i + 1, line, col - 1);
+              } else {
+                text += String.fromCharCode(parseInt(hex, 16));
+                i += 4;
+                col += 4;
+              }
+            }
+          } else {
             pushError("INVALID_ESCAPE", `Unsupported escape sequence \\${esc}`, i - 1, i + 1, line, col - 1);
           }
           i++;

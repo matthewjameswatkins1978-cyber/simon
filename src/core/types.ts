@@ -183,8 +183,31 @@ export interface CapabilityManifest {
   readonly capabilities: ReadonlyMap<string, CapabilityContract>;
 }
 
+export interface PureFnContext {
+  readonly burnFuel: (amount?: number) => void;
+  readonly alloc: (count?: number) => void;
+  readonly limits: Limits;
+}
+
+export interface PureFnContract {
+  readonly name: string;
+  readonly library: string;
+  readonly version: string;
+  readonly params: readonly { readonly name: string; readonly type: SimonType }[];
+  readonly returnType: SimonType;
+  readonly summary: string;
+  readonly impl: (args: readonly SimonValue[], ctx: PureFnContext) => SimonValue;
+}
+
+export interface PureLibrary {
+  readonly id: string;
+  readonly version: string;
+  readonly functions: readonly PureFnContract[];
+}
+
 export interface Context {
   readonly manifest: CapabilityManifest;
+  readonly libraries?: readonly PureLibrary[];
   readonly limits?: Partial<Limits>;
 }
 
@@ -249,7 +272,21 @@ export type Expr =
   | {
       readonly id: number;
       readonly kind: "RecordLit";
-      readonly fields: readonly { readonly name: string; readonly value: Expr; readonly span: Span }[];
+      readonly fields: readonly { readonly name: string; readonly value: Expr; readonly shorthand?: boolean; readonly span: Span }[];
+      readonly span: Span;
+    }
+  | {
+      readonly id: number;
+      readonly kind: "RecordUpdateExpr";
+      readonly base: { readonly id: number; readonly kind: "Ident"; readonly name: string; readonly span: Span };
+      readonly fields: readonly { readonly name: string; readonly value: Expr; readonly shorthand?: boolean; readonly span: Span }[];
+      readonly span: Span;
+    }
+  | {
+      readonly id: number;
+      readonly kind: "PipeExpr";
+      readonly left: Expr;
+      readonly target: Expr;
       readonly span: Span;
     }
   | { readonly id: number; readonly kind: "FieldAccess"; readonly target: Expr; readonly field: string; readonly span: Span }
@@ -380,6 +417,8 @@ export interface CheckedProgram {
   readonly requiredCapabilities: readonly RequiredCapability[];
   readonly nodeMap: ReadonlyMap<number, NodeMeta>;
   readonly manifest: CapabilityManifest;
+  readonly pureFunctions: ReadonlyMap<string, PureFnContract>;
+  readonly libraryIds: readonly string[];
   readonly limits: Limits;
 }
 

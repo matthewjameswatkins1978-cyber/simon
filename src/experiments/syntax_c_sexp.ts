@@ -348,6 +348,8 @@ export function checkSexp(source: string, context: Context): CheckedProgram {
       requiredCapabilities: Object.freeze([]),
       nodeMap: new Map(),
       manifest: context.manifest,
+      pureFunctions: new Map(),
+      libraryIds: Object.freeze([]),
       limits,
     });
   }
@@ -370,6 +372,8 @@ function fmtExpr(e: Expr): string {
     case "HoleExpr": return `?${e.name}`;
     case "ListLit": return `(list${e.items.length ? " " + e.items.map(fmtExpr).join(" ") : ""})`;
     case "RecordLit": return `(rec ${e.fields.map((f) => `(${f.name} ${fmtExpr(f.value)})`).join(" ")})`;
+    case "RecordUpdateExpr": return `(upd ${e.base.name} ${e.fields.map((f) => `(${f.name} ${fmtExpr(f.value)})`).join(" ")})`;
+    case "PipeExpr": return `(pipe ${fmtExpr(e.left)} ${fmtExpr(e.target)})`;
     case "FieldAccess": return e.target.kind === "Ident" ? `${e.target.name}.${e.field}` : `(get ${fmtExpr(e.target)} ${e.field})`;
     case "UnaryExpr": return `(${e.op} ${fmtExpr(e.operand)})`;
     case "BinaryExpr": return `(${e.op} ${fmtExpr(e.left)} ${fmtExpr(e.right)})`;

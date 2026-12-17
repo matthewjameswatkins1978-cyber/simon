@@ -77,6 +77,13 @@ function exprToIr(e: Expr): IrExpr {
       for (const f of e.fields) obj[f.name] = exprToIr(f.value);
       return ["rec", obj];
     }
+    case "RecordUpdateExpr": {
+      const obj: Record<string, IrExpr> = {};
+      for (const f of e.fields) obj[f.name] = exprToIr(f.value);
+      return ["upd", e.base.name, obj];
+    }
+    case "PipeExpr":
+      return ["pipe", exprToIr(e.left), exprToIr(e.target)];
     case "FieldAccess": return ["get", exprToIr(e.target), e.field];
     case "UnaryExpr": return [e.op, exprToIr(e.operand)];
     case "BinaryExpr": return [e.op, exprToIr(e.left), exprToIr(e.right)];
@@ -430,6 +437,8 @@ export function checkIr(ir: unknown, context: Context): CheckedProgram {
       requiredCapabilities: Object.freeze([]),
       nodeMap: new Map(),
       manifest: context.manifest,
+      pureFunctions: new Map(),
+      libraryIds: Object.freeze([]),
       limits,
     });
   }
@@ -448,6 +457,8 @@ export function checkIr(ir: unknown, context: Context): CheckedProgram {
       requiredCapabilities: Object.freeze([]),
       nodeMap: new Map(),
       manifest: context.manifest,
+      pureFunctions: new Map(),
+      libraryIds: Object.freeze([]),
       limits,
     });
   }
@@ -466,6 +477,8 @@ export function checkIr(ir: unknown, context: Context): CheckedProgram {
       requiredCapabilities: Object.freeze([]),
       nodeMap: new Map(),
       manifest: context.manifest,
+      pureFunctions: new Map(),
+      libraryIds: Object.freeze([]),
       limits,
     });
   }

@@ -485,6 +485,8 @@ export function checkCompact(source: string, context: Context): CheckedProgram {
       requiredCapabilities: [],
       nodeMap: new Map(),
       manifest: context.manifest,
+      pureFunctions: new Map(),
+      libraryIds: Object.freeze([]),
       limits,
     };
   }
@@ -507,6 +509,8 @@ function fmtExpr(e: Expr, indent: number): string {
     case "HoleExpr": return `?${e.name}`;
     case "ListLit": return `[${e.items.map((it) => fmtExpr(it, indent)).join(", ")}]`;
     case "RecordLit": return `{ ${e.fields.map((f) => `${f.name}: ${fmtExpr(f.value, indent)}`).join(", ")} }`;
+    case "RecordUpdateExpr": return `{ ..${e.base.name}, ${e.fields.map((f) => `${f.name}: ${fmtExpr(f.value, indent)}`).join(", ")} }`;
+    case "PipeExpr": return `${fmtExpr(e.left, indent)} |> ${fmtExpr(e.target, indent)}`;
     case "FieldAccess": return `${fmtExpr(e.target, indent)}.${e.field}`;
     case "UnaryExpr": return `${e.op}${fmtExpr(e.operand, indent)}`;
     case "BinaryExpr": return `(${fmtExpr(e.left, indent)} ${e.op} ${fmtExpr(e.right, indent)})`;

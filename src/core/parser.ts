@@ -301,7 +301,23 @@ class Parser {
 
     while (true) {
       if (this.delimiterDepth > 0) this.skipNewlines();
+      else if (minPrec === 0 && this.peekSkippingNewlines().kind === "PIPE") {
+        this.skipNewlines();
+      }
       const next = this.peek();
+      if (next.kind === "PIPE" && minPrec <= 0) {
+        this.advance();
+        this.skipNewlines();
+        const right = this.parseExpr(1);
+        left = {
+          id: this.allocId(left.span),
+          kind: "PipeExpr",
+          left,
+          target: right,
+          span: this.spanFrom(left.span, right.span),
+        };
+        continue;
+      }
       const info = INFIX_PRECEDENCE[next.kind];
       if (!info || info.prec < minPrec) break;
       this.advance();
@@ -487,10 +503,23 @@ class Parser {
       if (t.kind === "LBRACE") {
         const lb = this.advance();
         this.delimiterDepth++;
-        const fields: { name: string; value: Expr; span: Span }[] = [];
-        const seen = new Set<string>();
         this.skipNewlines();
+        let updateBase: { id: number; kind: "Ident"; name: string; span: Span } | null = null;
+        if (this.peek().kind === "DOTDOT") {
+          this.advance();
+          const baseTok = this.expect("IDENT", "base record identifier");
+          updateBase = { id: this.allocId(baseTok.span), kind: "Ident", name: baseTok.value, span: baseTok.span };
+          this.skipNewlines();
+          this.expect("COMMA", "',' after record update base");
+          this.skipNewlines();
+        }
+        const fields: { name: string; value: Expr; shorthand?: boolean; span: Span }[] = [];
+        const seen = new Set<string>();
         while (this.peek().kind !== "RBRACE") {
+          if (this.peek().kind === "DOTDOT") {
+            this.error("MULTIPLE_RECORD_BASES", "Record update supports only one '..base'", this.peek().span);
+            throw new ParseAbort();
+          }
           const fname = this.expect("IDENT", "record field name");
           if (FORBIDDEN_KEYS.has(fname.value)) {
             this.error("FORBIDDEN_KEY", `Field name '${fname.value}' is reserved`, fname.span);
@@ -499,9 +528,15 @@ class Parser {
             this.error("DUPLICATE_FIELD", `Duplicate field '${fname.value}' in record literal`, fname.span);
           }
           seen.add(fname.value);
-          this.expect("COLON", "':'");
-          const value = this.parseExpr(0);
-          fields.push({ name: fname.value, value, span: this.spanFrom(fname.span, value.span) });
+          this.skipNewlines();
+          if (this.peek().kind === "COLON") {
+            this.advance();
+            const value = this.parseExpr(0);
+            fields.push({ name: fname.value, value, shorthand: false, span: this.spanFrom(fname.span, value.span) });
+          } else {
+            const value: Expr = { id: this.allocId(fname.span), kind: "Ident", name: fname.value, span: fname.span };
+            fields.push({ name: fname.value, value, shorthand: true, span: fname.span });
+          }
           if (fields.length > this.limits.maxRecordFields) {
             this.error("RECORD_TOO_LARGE", `Record literal exceeds maxRecordFields (${this.limits.maxRecordFields})`, fname.span);
           }
@@ -515,6 +550,18 @@ class Parser {
         }
         this.delimiterDepth--;
         const rb = this.expect("RBRACE", "'}'");
+        if (updateBase) {
+          if (fields.length === 0) {
+            this.error("EMPTY_RECORD_UPDATE", "Record update must specify at least one updated field", lb.span);
+          }
+          return {
+            id: this.allocId(lb.span),
+            kind: "RecordUpdateExpr",
+            base: updateBase,
+            fields,
+            span: this.spanFrom(lb.span, rb.span),
+          };
+        }
         return { id: this.allocId(lb.span), kind: "RecordLit", fields, span: this.spanFrom(lb.span, rb.span) };
       }
 
