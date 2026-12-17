@@ -1,3 +1,3 @@
-# Simon research: logic
+# Simon research: logic (SIMON-LOGIC-001)
 
-Independent research lane. Work only within research/logic. Kernel baseline 0addfdb; SIMON-002 is in progress separately. No changes to core, shared configuration or other lanes. Record sources, experiments, evidence, recommendations and limitations. Await individual mission packet before starting. Commit only to research/logic.
+Independent research lane. Evidence and deliverables: JOURNAL.md, SOURCES.md, FINDINGS.md, EXPERIMENTS.md, RECOMMENDATIONS.md, and prototypes/ (six zero-dependency Node ESM prototypes; reproduce with `node research/logic/prototypes/run-all.mjs`, which writes prototypes/prototype-results.json). Kernel baseline inspected: 030504a; no core, shared or other-lane files modified. Public/reproducible work only; do not merge into main.

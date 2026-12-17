@@ -1,0 +1,1156 @@
+{
+  "node": "v24.19.0",
+  "prototypes": {
+    "canonical": {
+      "prototype": "canonical",
+      "equivalences": [
+        {
+          "name": "alpha-let",
+          "expectedEqual": true,
+          "equal": true,
+          "hashA": "3ba8251c1304",
+          "hashB": "3ba8251c1304",
+          "ok": true
+        },
+        {
+          "name": "alpha-fn",
+          "expectedEqual": true,
+          "equal": true,
+          "hashA": "33161b98aa5a",
+          "hashB": "33161b98aa5a",
+          "ok": true
+        },
+        {
+          "name": "shadowing-alpha",
+          "expectedEqual": true,
+          "equal": true,
+          "hashA": "febaaa24165b",
+          "hashB": "febaaa24165b",
+          "ok": true
+        },
+        {
+          "name": "shadowing-reordered",
+          "expectedEqual": false,
+          "equal": false,
+          "hashA": "febaaa24165b",
+          "hashB": "07652752d7d8",
+          "ok": true
+        },
+        {
+          "name": "record-field-order",
+          "expectedEqual": true,
+          "equal": true,
+          "hashA": "1336279c99b4",
+          "hashB": "1336279c99b4",
+          "ok": true
+        },
+        {
+          "name": "nested-record-and-action",
+          "expectedEqual": true,
+          "equal": true,
+          "hashA": "b44edc794650",
+          "hashB": "b44edc794650",
+          "ok": true
+        },
+        {
+          "name": "hole-name-identity",
+          "expectedEqual": false,
+          "equal": false,
+          "hashA": "ce7c591a9aa6",
+          "hashB": "603cc81f4fca",
+          "ok": true
+        },
+        {
+          "name": "typed-hole-same",
+          "expectedEqual": true,
+          "equal": true,
+          "hashA": "ce7c591a9aa6",
+          "hashB": "ce7c591a9aa6",
+          "ok": true
+        }
+      ],
+      "allEquivalenceChecksPassed": true,
+      "sharing": [
+        {
+          "name": "turtle-star-step",
+          "occurrences": 16,
+          "uniqueNodes": 15,
+          "sharingRatio": 0.063,
+          "hash": "e6e243f738f5"
+        },
+        {
+          "name": "music-pattern",
+          "occurrences": 31,
+          "uniqueNodes": 27,
+          "sharingRatio": 0.129,
+          "hash": "95dfb1f72925"
+        },
+        {
+          "name": "repeated-subexpr",
+          "occurrences": 15,
+          "uniqueNodes": 9,
+          "sharingRatio": 0.4,
+          "hash": "63e5b94e93cf"
+        }
+      ],
+      "patch": [
+        {
+          "depth": 2,
+          "nodesTotal": 16,
+          "uniqueBefore": 9,
+          "pathLength": 5,
+          "nodesChanged": 6,
+          "changedFractionOfOccurrences": 0.375,
+          "hashChanged": true
+        },
+        {
+          "depth": 6,
+          "nodesTotal": 36,
+          "uniqueBefore": 13,
+          "pathLength": 9,
+          "nodesChanged": 10,
+          "changedFractionOfOccurrences": 0.278,
+          "hashChanged": true
+        },
+        {
+          "depth": 12,
+          "nodesTotal": 66,
+          "uniqueBefore": 19,
+          "pathLength": 15,
+          "nodesChanged": 16,
+          "changedFractionOfOccurrences": 0.242,
+          "hashChanged": true
+        }
+      ],
+      "patchWide": [
+        {
+          "width": 8,
+          "nodesTotal": 9,
+          "pathLength": 2,
+          "nodesChanged": 3,
+          "changedFractionOfOccurrences": 0.3333,
+          "hashChanged": true
+        },
+        {
+          "width": 64,
+          "nodesTotal": 65,
+          "pathLength": 2,
+          "nodesChanged": 3,
+          "changedFractionOfOccurrences": 0.0462,
+          "hashChanged": true
+        },
+        {
+          "width": 256,
+          "nodesTotal": 257,
+          "pathLength": 2,
+          "nodesChanged": 3,
+          "changedFractionOfOccurrences": 0.0117,
+          "hashChanged": true
+        }
+      ],
+      "surfaces": [
+        {
+          "name": "alpha-let",
+          "sexprBytes": 17,
+          "readableBytes": 18
+        },
+        {
+          "name": "alpha-fn",
+          "sexprBytes": 18,
+          "readableBytes": 17
+        },
+        {
+          "name": "shadowing-alpha",
+          "sexprBytes": 25,
+          "readableBytes": 23
+        },
+        {
+          "name": "record-field-order",
+          "sexprBytes": 23,
+          "readableBytes": 18
+        },
+        {
+          "name": "nested-record-and-action",
+          "sexprBytes": 43,
+          "readableBytes": 39
+        }
+      ]
+    },
+    "typegen": {
+      "prototype": "typegen",
+      "verification": [
+        {
+          "size": 1,
+          "untypedTotal": 8,
+          "expectedUntypedTotal": 8,
+          "enumeratedWellTyped": 8,
+          "typedDpTotal": 8,
+          "byType": {
+            "num": 4,
+            "bool": 2,
+            "list": 2
+          },
+          "typedDpByType": {
+            "num": 4,
+            "bool": 2,
+            "list": 2
+          },
+          "countsMatch": true,
+          "wellTypedMatch": true
+        },
+        {
+          "size": 2,
+          "untypedTotal": 32,
+          "expectedUntypedTotal": 32,
+          "enumeratedWellTyped": 12,
+          "typedDpTotal": 12,
+          "byType": {
+            "num": 12,
+            "bool": 0,
+            "list": 0
+          },
+          "typedDpByType": {
+            "num": 12,
+            "bool": 0,
+            "list": 0
+          },
+          "countsMatch": true,
+          "wellTypedMatch": true
+        },
+        {
+          "size": 3,
+          "untypedTotal": 384,
+          "expectedUntypedTotal": 384,
+          "enumeratedWellTyped": 80,
+          "typedDpTotal": 80,
+          "byType": {
+            "num": 56,
+            "bool": 16,
+            "list": 8
+          },
+          "typedDpByType": {
+            "num": 56,
+            "bool": 16,
+            "list": 8
+          },
+          "countsMatch": true,
+          "wellTypedMatch": true
+        },
+        {
+          "size": 4,
+          "untypedTotal": 4096,
+          "expectedUntypedTotal": 4096,
+          "enumeratedWellTyped": 488,
+          "typedDpTotal": 488,
+          "byType": {
+            "num": 352,
+            "bool": 104,
+            "list": 32
+          },
+          "typedDpByType": {
+            "num": 352,
+            "bool": 104,
+            "list": 32
+          },
+          "countsMatch": true,
+          "wellTypedMatch": true
+        }
+      ],
+      "allVerificationPassed": true,
+      "space": [
+        {
+          "size": 1,
+          "untypedTerms": 8,
+          "wellTypedNum": 4,
+          "wellTypedBool": 2,
+          "wellTypedList": 2,
+          "wellTypedTotal": 8,
+          "wellTypedFraction": 1
+        },
+        {
+          "size": 2,
+          "untypedTerms": 32,
+          "wellTypedNum": 12,
+          "wellTypedBool": 0,
+          "wellTypedList": 0,
+          "wellTypedTotal": 12,
+          "wellTypedFraction": 0.375
+        },
+        {
+          "size": 3,
+          "untypedTerms": 384,
+          "wellTypedNum": 56,
+          "wellTypedBool": 16,
+          "wellTypedList": 8,
+          "wellTypedTotal": 80,
+          "wellTypedFraction": 0.2083
+        },
+        {
+          "size": 4,
+          "untypedTerms": 4096,
+          "wellTypedNum": 352,
+          "wellTypedBool": 104,
+          "wellTypedList": 32,
+          "wellTypedTotal": 488,
+          "wellTypedFraction": 0.1191
+        },
+        {
+          "size": 5,
+          "untypedTerms": 51200,
+          "wellTypedNum": 2144,
+          "wellTypedBool": 592,
+          "wellTypedList": 144,
+          "wellTypedTotal": 2880,
+          "wellTypedFraction": 0.05625
+        },
+        {
+          "size": 6,
+          "untypedTerms": 663552,
+          "wellTypedNum": 14336,
+          "wellTypedBool": 4352,
+          "wellTypedList": 1056,
+          "wellTypedTotal": 19744,
+          "wellTypedFraction": 0.02976
+        },
+        {
+          "size": 7,
+          "untypedTerms": 8978432,
+          "wellTypedNum": 99776,
+          "wellTypedBool": 29984,
+          "wellTypedList": 6368,
+          "wellTypedTotal": 136128,
+          "wellTypedFraction": 0.01516
+        }
+      ],
+      "typedGeneration": {
+        "targetType": "num",
+        "size": 4,
+        "typedGenerated": 352,
+        "typedGeneratedValid": 352,
+        "untypedEnumerated": 4096,
+        "typedMedianMs": 0.0804,
+        "untypedEnumerateOnlyMedianMs": 0.2701,
+        "untypedEnumerateAndCheckMedianMs": 73.3578,
+        "untypedMatchingTargetType": 352
+      },
+      "holes": {
+        "totalHolePositions": 9,
+        "bidirectionalTyped": 9,
+        "synthesisTyped": 0,
+        "samples": [
+          {
+            "path": "2",
+            "bidirectionalHoleType": "num",
+            "synthesisHoleType": "UNKNOWN"
+          },
+          {
+            "path": "3",
+            "bidirectionalHoleType": "list",
+            "synthesisHoleType": "UNKNOWN"
+          },
+          {
+            "path": "2",
+            "bidirectionalHoleType": "num",
+            "synthesisHoleType": "UNKNOWN"
+          },
+          {
+            "path": "3",
+            "bidirectionalHoleType": "num",
+            "synthesisHoleType": "UNKNOWN"
+          },
+          {
+            "path": "2.2",
+            "bidirectionalHoleType": "num",
+            "synthesisHoleType": "UNKNOWN"
+          },
+          {
+            "path": "2.3",
+            "bidirectionalHoleType": "num",
+            "synthesisHoleType": "UNKNOWN"
+          }
+        ]
+      }
+    },
+    "effects": {
+      "prototype": "effects",
+      "perProgram": [
+        {
+          "name": "w1-turtle-star",
+          "astNodes": 13,
+          "astJsonBytes": 179,
+          "pureSteps": 185,
+          "pureActions": 72,
+          "pureValidation": {
+            "ok": true,
+            "validated": 72,
+            "total": 72
+          },
+          "pureExec": {
+            "status": "ok",
+            "executed": 72,
+            "validatedBeforeExec": 72
+          },
+          "cpsSteps": 185,
+          "cpsCollectedActions": 72,
+          "cpsValuesSameActionCount": true,
+          "simulateTraceLength": 72,
+          "pureMedianMs": 0.1174,
+          "cpsMedianMs": 0.1351,
+          "cpsOverhead": 1.15
+        },
+        {
+          "name": "w2-music-pattern",
+          "astNodes": 21,
+          "astJsonBytes": 280,
+          "pureSteps": 58,
+          "pureActions": 16,
+          "pureValidation": {
+            "ok": true,
+            "validated": 16,
+            "total": 16
+          },
+          "pureExec": {
+            "status": "ok",
+            "executed": 16,
+            "validatedBeforeExec": 16
+          },
+          "cpsSteps": 58,
+          "cpsCollectedActions": 8,
+          "cpsValuesSameActionCount": false,
+          "simulateTraceLength": 8,
+          "pureMedianMs": 0.0224,
+          "cpsMedianMs": 0.0274,
+          "cpsOverhead": 1.23
+        },
+        {
+          "name": "w3-invalid-middle",
+          "astNodes": 7,
+          "astJsonBytes": 117,
+          "pureSteps": 7,
+          "pureActions": 3,
+          "pureValidation": {
+            "ok": false,
+            "error": "BOUND:turtle.turn",
+            "validated": 1,
+            "total": 3
+          },
+          "pureExec": {
+            "status": "invalid_plan",
+            "executed": 0,
+            "error": "BOUND:turtle.turn",
+            "validatedBeforeExec": 1
+          },
+          "cpsSteps": 7,
+          "cpsCollectedActions": 3,
+          "cpsValuesSameActionCount": true,
+          "simulateTraceLength": 3,
+          "pureMedianMs": 0.0028,
+          "cpsMedianMs": 0.0031,
+          "cpsOverhead": 1.11
+        }
+      ],
+      "validationTiming": {
+        "program": "w3-invalid-middle",
+        "actionPlanOutcome": {
+          "status": "invalid_plan",
+          "executed": 0,
+          "error": "BOUND:turtle.turn",
+          "validatedBeforeExec": 1
+        },
+        "directEffectHandler": {
+          "executedBeforeReject": 1,
+          "error": "BOUND:turtle.turn"
+        },
+        "policyDeniedActionPlan": {
+          "status": "denied",
+          "executed": 0,
+          "error": "DENIED:turtle.turn",
+          "validatedBeforeExec": 1
+        },
+        "policyDeniedDirectHandler": {
+          "executedBeforeReject": 1,
+          "error": "DENIED:turtle.turn"
+        },
+        "runtimeExecutorFailure": {
+          "status": "failed",
+          "executed": 1,
+          "failedIndex": 1,
+          "error": "EXECUTOR_THREW"
+        }
+      },
+      "multiShot": {
+        "program": "2 independent choose([2])",
+        "outcomes": 4,
+        "branchCount": 6,
+        "distinctResults": [
+          "1,10",
+          "1,20",
+          "2,10",
+          "2,20"
+        ],
+        "note": "Multi-shot resumption is expressible by CPS handlers; the pure action-value core expresses the same finite enumeration with explicit map/flatten lists instead."
+      },
+      "loc": {
+        "pureEvaluator": 32,
+        "cpsEvaluatorAndHandlers": 42,
+        "collectHandler": 12,
+        "chooseHandler": 18,
+        "validatePlan": 11
+      }
+    },
+    "compression": {
+      "prototype": "compression",
+      "metricCaveat": "bytes, lexemes and deflate are deterministic proxies; none is a BPE/LLM token count. Cross-tokenizer comparisons are not valid.",
+      "examples": [
+        {
+          "file": "w1_turtle_star.simon",
+          "bytes": 367,
+          "chars": 365,
+          "lines": 12,
+          "lexemes": 107,
+          "deflateBytes": 243
+        },
+        {
+          "file": "w2_music_pattern.simon",
+          "bytes": 659,
+          "chars": 657,
+          "lines": 18,
+          "lexemes": 177,
+          "deflateBytes": 349
+        },
+        {
+          "file": "w3_stateful_counter.simon",
+          "bytes": 802,
+          "chars": 802,
+          "lines": 22,
+          "lexemes": 212,
+          "deflateBytes": 373
+        },
+        {
+          "file": "w4_physics_oscillator.simon",
+          "bytes": 1018,
+          "chars": 1018,
+          "lines": 23,
+          "lexemes": 271,
+          "deflateBytes": 423
+        },
+        {
+          "file": "w5_data_transform.simon",
+          "bytes": 1293,
+          "chars": 1293,
+          "lines": 34,
+          "lexemes": 345,
+          "deflateBytes": 548
+        },
+        {
+          "file": "w6_hole_incomplete.simon",
+          "bytes": 373,
+          "chars": 373,
+          "lines": 12,
+          "lexemes": 104,
+          "deflateBytes": 243
+        }
+      ],
+      "surfaces": [
+        {
+          "name": "vectorNorm",
+          "list": {
+            "bytes": 44,
+            "chars": 44,
+            "lines": 1,
+            "lexemes": 23,
+            "deflateBytes": 46
+          },
+          "array": {
+            "bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "lexemes": 9,
+            "deflateBytes": 20
+          },
+          "concat": {
+            "bytes": 22,
+            "chars": 22,
+            "lines": 1,
+            "lexemes": 5,
+            "deflateBytes": 24
+          },
+          "arrayVsListBytes": 0.41,
+          "arrayVsListLexemes": 0.39,
+          "arrayVsListDeflate": 0.43
+        },
+        {
+          "name": "scaleMatrix",
+          "list": {
+            "bytes": 43,
+            "chars": 43,
+            "lines": 1,
+            "lexemes": 25,
+            "deflateBytes": 36
+          },
+          "array": {
+            "bytes": 5,
+            "chars": 5,
+            "lines": 1,
+            "lexemes": 3,
+            "deflateBytes": 7
+          },
+          "concat": {
+            "bytes": 19,
+            "chars": 19,
+            "lines": 1,
+            "lexemes": 8,
+            "deflateBytes": 16
+          },
+          "arrayVsListBytes": 0.12,
+          "arrayVsListLexemes": 0.12,
+          "arrayVsListDeflate": 0.19
+        },
+        {
+          "name": "matrixAdd",
+          "list": {
+            "bytes": 63,
+            "chars": 63,
+            "lines": 1,
+            "lexemes": 33,
+            "deflateBytes": 49
+          },
+          "array": {
+            "bytes": 5,
+            "chars": 5,
+            "lines": 1,
+            "lexemes": 3,
+            "deflateBytes": 7
+          },
+          "concat": null,
+          "arrayVsListBytes": 0.08,
+          "arrayVsListLexemes": 0.09,
+          "arrayVsListDeflate": 0.14
+        },
+        {
+          "name": "turtleCoords36",
+          "list": {
+            "bytes": 45,
+            "chars": 45,
+            "lines": 1,
+            "lexemes": 25,
+            "deflateBytes": 47
+          },
+          "array": {
+            "bytes": 27,
+            "chars": 27,
+            "lines": 1,
+            "lexemes": 14,
+            "deflateBytes": 24
+          },
+          "concat": {
+            "bytes": 47,
+            "chars": 47,
+            "lines": 1,
+            "lexemes": 9,
+            "deflateBytes": 49
+          },
+          "arrayVsListBytes": 0.6,
+          "arrayVsListLexemes": 0.56,
+          "arrayVsListDeflate": 0.51
+        },
+        {
+          "name": "musicPattern8",
+          "list": {
+            "bytes": 37,
+            "chars": 37,
+            "lines": 1,
+            "lexemes": 17,
+            "deflateBytes": 39
+          },
+          "array": {
+            "bytes": 19,
+            "chars": 19,
+            "lines": 1,
+            "lexemes": 7,
+            "deflateBytes": 21
+          },
+          "concat": {
+            "bytes": 27,
+            "chars": 27,
+            "lines": 1,
+            "lexemes": 8,
+            "deflateBytes": 29
+          },
+          "arrayVsListBytes": 0.51,
+          "arrayVsListLexemes": 0.41,
+          "arrayVsListDeflate": 0.54
+        },
+        {
+          "name": "normalizeMatrix",
+          "list": {
+            "bytes": 60,
+            "chars": 60,
+            "lines": 1,
+            "lexemes": 35,
+            "deflateBytes": 51
+          },
+          "array": {
+            "bytes": 22,
+            "chars": 22,
+            "lines": 1,
+            "lexemes": 13,
+            "deflateBytes": 24
+          },
+          "concat": {
+            "bytes": 26,
+            "chars": 26,
+            "lines": 1,
+            "lexemes": 8,
+            "deflateBytes": 28
+          },
+          "arrayVsListBytes": 0.37,
+          "arrayVsListLexemes": 0.37,
+          "arrayVsListDeflate": 0.47
+        }
+      ],
+      "dagCompression": [
+        {
+          "copies": 2,
+          "totalOccurrences": 21,
+          "uniqueNodes": 7,
+          "sharingFraction": 0.667,
+          "treeJsonBytes": 554,
+          "dagJsonBytes": 196,
+          "dagVsTree": 0.354,
+          "canonicalHashPrefix": "3877378962ff"
+        },
+        {
+          "copies": 10,
+          "totalOccurrences": 101,
+          "uniqueNodes": 7,
+          "sharingFraction": 0.931,
+          "treeJsonBytes": 2682,
+          "dagJsonBytes": 212,
+          "dagVsTree": 0.079,
+          "canonicalHashPrefix": "6d7f749cd182"
+        },
+        {
+          "copies": 50,
+          "totalOccurrences": 501,
+          "uniqueNodes": 7,
+          "sharingFraction": 0.986,
+          "treeJsonBytes": 13322,
+          "dagJsonBytes": 292,
+          "dagVsTree": 0.022,
+          "canonicalHashPrefix": "f1280a979062"
+        },
+        {
+          "copies": 200,
+          "totalOccurrences": 2001,
+          "uniqueNodes": 7,
+          "sharingFraction": 0.997,
+          "treeJsonBytes": 53222,
+          "dagJsonBytes": 592,
+          "dagVsTree": 0.011,
+          "canonicalHashPrefix": "4745113220ec"
+        }
+      ],
+      "abstraction": {
+        "inline": {
+          "bytes": 92,
+          "chars": 92,
+          "lines": 1,
+          "lexemes": 51,
+          "deflateBytes": 52
+        },
+        "helper": {
+          "bytes": 75,
+          "chars": 75,
+          "lines": 2,
+          "lexemes": 37,
+          "deflateBytes": 70
+        },
+        "note": "Illustrative surface strings only; the helper trades a reusable definition for call/indirection cost."
+      }
+    },
+    "arraylang": {
+      "prototype": "arraylang",
+      "comparisons": [
+        {
+          "name": "vectorNorm",
+          "equalResult": true,
+          "list": {
+            "astNodes": 15,
+            "astBytes": 173,
+            "sourceBytes": 44,
+            "sourceLexemes": 23,
+            "evalSteps": 25,
+            "scalarOps": 9,
+            "medianMs": 0.0138
+          },
+          "array": {
+            "astNodes": 8,
+            "astBytes": 95,
+            "sourceBytes": 18,
+            "sourceLexemes": 9,
+            "evalSteps": 5,
+            "scalarOps": 5,
+            "shapeChecks": 1,
+            "medianMs": 0.0025
+          }
+        },
+        {
+          "name": "scaleMatrix",
+          "equalResult": true,
+          "list": {
+            "astNodes": 14,
+            "astBytes": 144,
+            "sourceBytes": 43,
+            "sourceLexemes": 25,
+            "evalSteps": 27,
+            "scalarOps": 6,
+            "medianMs": 0.0123
+          },
+          "array": {
+            "astNodes": 4,
+            "astBytes": 44,
+            "sourceBytes": 5,
+            "sourceLexemes": 3,
+            "evalSteps": 3,
+            "scalarOps": 6,
+            "shapeChecks": 3,
+            "medianMs": 0.0025
+          }
+        },
+        {
+          "name": "matrixAdd",
+          "equalResult": true,
+          "list": {
+            "astNodes": 16,
+            "astBytes": 186,
+            "sourceBytes": 63,
+            "sourceLexemes": 33,
+            "evalSteps": 24,
+            "scalarOps": 4,
+            "medianMs": 0.0112
+          },
+          "array": {
+            "astNodes": 4,
+            "astBytes": 46,
+            "sourceBytes": 5,
+            "sourceLexemes": 3,
+            "evalSteps": 3,
+            "scalarOps": 4,
+            "shapeChecks": 3,
+            "medianMs": 0.0023
+          }
+        },
+        {
+          "name": "turtleCoords36",
+          "equalResult": true,
+          "list": {
+            "astNodes": 16,
+            "astBytes": 191,
+            "sourceBytes": 45,
+            "sourceLexemes": 25,
+            "evalSteps": 220,
+            "scalarOps": 108,
+            "medianMs": 0.06
+          },
+          "array": {
+            "astNodes": 11,
+            "astBytes": 142,
+            "sourceBytes": 27,
+            "sourceLexemes": 14,
+            "evalSteps": 7,
+            "scalarOps": 108,
+            "shapeChecks": 2,
+            "medianMs": 0.0139
+          }
+        },
+        {
+          "name": "musicPattern8",
+          "equalResult": true,
+          "list": {
+            "astNodes": 14,
+            "astBytes": 150,
+            "sourceBytes": 37,
+            "sourceLexemes": 17,
+            "evalSteps": 44,
+            "scalarOps": 16,
+            "medianMs": 0.0147
+          },
+          "array": {
+            "astNodes": 9,
+            "astBytes": 101,
+            "sourceBytes": 19,
+            "sourceLexemes": 7,
+            "evalSteps": 6,
+            "scalarOps": 16,
+            "shapeChecks": 2,
+            "medianMs": 0.0056
+          }
+        },
+        {
+          "name": "normalizeMatrix",
+          "equalResult": true,
+          "list": {
+            "astNodes": 21,
+            "astBytes": 228,
+            "sourceBytes": 60,
+            "sourceLexemes": 35,
+            "evalSteps": 51,
+            "scalarOps": 12,
+            "medianMs": 0.0346
+          },
+          "array": {
+            "astNodes": 11,
+            "astBytes": 128,
+            "sourceBytes": 22,
+            "sourceLexemes": 13,
+            "evalSteps": 7,
+            "scalarOps": 12,
+            "shapeChecks": 6,
+            "medianMs": 0.0047
+          }
+        }
+      ],
+      "shapeSafety": {
+        "arrayMismatchError": "rank/length mismatch: 4 vs 3",
+        "listModeHasNoShapeConcept": true,
+        "note": "Runtime shape checks catch mismatches only when executed; Remora-style static rank/shape checking would reject them at compile time at the cost of a restricted dependent index language."
+      },
+      "concatenative": [
+        {
+          "name": "vectorNorm",
+          "equalResult": true,
+          "tokens": 6,
+          "topLevelTokens": 4,
+          "shuffleWords": 1,
+          "textBytes": 22,
+          "text": "[ dup * ] map sum sqrt",
+          "evalSteps": 12,
+          "medianMs": 0.0053
+        },
+        {
+          "name": "scaleMatrix",
+          "equalResult": true,
+          "tokens": 6,
+          "topLevelTokens": 2,
+          "shuffleWords": 0,
+          "textBytes": 19,
+          "text": "[ [ 2 * ] map ] map",
+          "evalSteps": 18,
+          "medianMs": 0.0071
+        },
+        {
+          "name": "turtleCoords36",
+          "equalResult": true,
+          "tokens": 9,
+          "topLevelTokens": 4,
+          "shuffleWords": 0,
+          "textBytes": 47,
+          "text": "36 range [ 0.17453292519943295 * cos 40 * ] map",
+          "evalSteps": 184,
+          "medianMs": 0.0153
+        },
+        {
+          "name": "musicPattern8",
+          "equalResult": true,
+          "tokens": 8,
+          "topLevelTokens": 4,
+          "shuffleWords": 0,
+          "textBytes": 27,
+          "text": "8 range [ 12 mod 60 + ] map",
+          "evalSteps": 36,
+          "medianMs": 0.0103
+        }
+      ]
+    },
+    "bounded": {
+      "prototype": "bounded",
+      "terminationChecker": {
+        "results": [
+          {
+            "name": "plus",
+            "ok": true,
+            "callsChecked": 1
+          },
+          {
+            "name": "mult",
+            "ok": true,
+            "callsChecked": 1
+          },
+          {
+            "name": "fib",
+            "ok": true,
+            "callsChecked": 2
+          },
+          {
+            "name": "ack",
+            "ok": true,
+            "callsChecked": 3
+          },
+          {
+            "name": "loopBad",
+            "ok": false,
+            "reason": "NO_STRICT_DECREASE"
+          },
+          {
+            "name": "growBad",
+            "ok": false,
+            "reason": "NOT_NON_INCREASING:x"
+          },
+          {
+            "name": "swapBad",
+            "ok": false,
+            "reason": "NOT_NON_INCREASING:a"
+          },
+          {
+            "name": "evenBad",
+            "ok": false,
+            "reason": "MUTUAL_FORBIDDEN:oddBad"
+          },
+          {
+            "name": "oddBad",
+            "ok": false,
+            "reason": "MUTUAL_FORBIDDEN:evenBad"
+          }
+        ],
+        "accepted": [
+          "plus",
+          "mult",
+          "fib",
+          "ack"
+        ],
+        "rejected": [
+          {
+            "name": "loopBad",
+            "reason": "NO_STRICT_DECREASE"
+          },
+          {
+            "name": "growBad",
+            "reason": "NOT_NON_INCREASING:x"
+          },
+          {
+            "name": "swapBad",
+            "reason": "NOT_NON_INCREASING:a"
+          },
+          {
+            "name": "evenBad",
+            "reason": "MUTUAL_FORBIDDEN:oddBad"
+          },
+          {
+            "name": "oddBad",
+            "reason": "MUTUAL_FORBIDDEN:evenBad"
+          }
+        ],
+        "expected": {
+          "accepted": [
+            "plus",
+            "mult",
+            "fib",
+            "ack"
+          ],
+          "rejected": [
+            "loopBad",
+            "growBad",
+            "swapBad",
+            "evenBad",
+            "oddBad"
+          ]
+        },
+        "allChecksMatched": true,
+        "medianMs": 0.0118,
+        "implementationLines": {
+          "compareArg": 13,
+          "collectCalls": 10,
+          "checkFunction": 27,
+          "totalCore": 50
+        }
+      },
+      "evaluations": [
+        {
+          "fn": "plus",
+          "args": [
+            3,
+            4
+          ],
+          "value": 7,
+          "expected": 7,
+          "ok": true,
+          "steps": 28
+        },
+        {
+          "fn": "mult",
+          "args": [
+            3,
+            4
+          ],
+          "value": 12,
+          "expected": 12,
+          "ok": true,
+          "steps": 31
+        },
+        {
+          "fn": "fib",
+          "args": [
+            10
+          ],
+          "value": 55,
+          "expected": 55,
+          "ok": true,
+          "steps": 1501
+        },
+        {
+          "fn": "ack",
+          "args": [
+            2,
+            3
+          ],
+          "value": 9,
+          "expected": 9,
+          "ok": true,
+          "steps": 397
+        }
+      ],
+      "fibFuelSweep": [
+        {
+          "n": 10,
+          "withinFuel50000": true,
+          "value": 55,
+          "steps": 1501
+        },
+        {
+          "n": 15,
+          "withinFuel50000": true,
+          "value": 610,
+          "steps": 16767
+        },
+        {
+          "n": 18,
+          "withinFuel50000": false,
+          "error": "fuel",
+          "exactSteps": 71065,
+          "value": 2584
+        },
+        {
+          "n": 20,
+          "withinFuel50000": false,
+          "error": "fuel",
+          "exactSteps": 186070,
+          "value": 6765
+        },
+        {
+          "n": 22,
+          "withinFuel50000": false,
+          "error": "fuel"
+        }
+      ],
+      "fuelMeteringOverhead": {
+        "stepsAtFib15": 16767,
+        "meteredMedianMs": 0.4173,
+        "unmeteredMedianMs": 0.5377,
+        "ratio": 0.78,
+        "note": "JS microbenchmark, 30 reps; small workload, treat timing as indicative only."
+      },
+      "note": "The checker proves termination for accepted self-recursive functions but does not prove totality (predecessor-of-zero errors) or bound cost; fuel remains necessary."
+    }
+  }
+}
