@@ -1,0 +1,9 @@
+{
+  "oracle": "independent naive full iteration over hand-derived generation ranges",
+  "expectedEvents": 12,
+  "actualActiveEvents": 12,
+  "duplicateOrMissingDifferences": 0,
+  "match": true,
+  "expectedKey": "a#1#0/1#220|a#1#1/1#220|a#1#2/1#220|a#1#3/1#220|a#2#4/1#330|a#2#5/1#330|a#2#6/1#330|a#2#7/1#330|a#3#10/1#440|a#3#11/1#440|a#3#8/1#440|a#3#9/1#440",
+  "actualKey": "a#1#0/1#220|a#1#1/1#220|a#1#2/1#220|a#1#3/1#220|a#2#4/1#330|a#2#5/1#330|a#2#6/1#330|a#2#7/1#330|a#3#10/1#440|a#3#11/1#440|a#3#8/1#440|a#3#9/1#440"
+}

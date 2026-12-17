@@ -1,0 +1,57 @@
+{
+  "harness": "SIMON-GRAPHICS-005",
+  "kind": "scheduling-evidence-not-audition",
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.0.0 Safari/537.36 Edg/160.0.0.0",
+  "contextState": "running",
+  "sampleRate": 48000,
+  "baseLatency": 0.01,
+  "phaseTransactional": {
+    "durationSec": 7.021333333333334,
+    "tickJitter": {
+      "samples": 273,
+      "maxGapMs": 40,
+      "p95GapMs": 32.00000000000003
+    },
+    "swaps": 3,
+    "rejects": 0,
+    "staleRejected": 1,
+    "staleRequestOutcomes": [
+      "STALE_GENERATION"
+    ],
+    "maxCommitTickMs": 0.6000000014901161,
+    "scopedCancels": 2,
+    "sceneFinal": [
+      "stage",
+      "stage2"
+    ],
+    "t1": {
+      "scheduled": 14,
+      "live": 13,
+      "cancelled": 1,
+      "duplicates": 0,
+      "beatGaps": [
+        [
+          9,
+          20
+        ]
+      ]
+    },
+    "t2": {
+      "scheduled": 16,
+      "live": 15,
+      "cancelled": 1,
+      "duplicates": 0,
+      "beatGaps": []
+    }
+  },
+  "phaseBaseline": {
+    "scheduled": 16,
+    "live": 11,
+    "killedByGlobalStop": 5,
+    "duplicates": 0,
+    "beatGaps": [],
+    "globalStops": 1,
+    "note": "baseline restarts at the commit position, not the bar boundary: beat gaps at the swap are the measured loss"
+  },
+  "audioClockRan": true
+}

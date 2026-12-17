@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SIMON-GRAPHICS-005 live performance measurements</title>
+</head>
+<body>
+<h1>SIMON-GRAPHICS-005 — live swap measurements (scheduling evidence, NOT audition)</h1>
+<p>No sound is played: everything below is scheduling-side evidence. Audible
+   audition is human dogfood and is never claimed here.</p>
+<pre id="results">MEASUREMENTS_RUNNING</pre>
+<script>
+window.addEventListener("error", (e) => {
+  document.getElementById("results").textContent = "SCRIPT_ERROR: " + (e.error && e.error.stack ? e.error.stack : e.message);
+});
+window.addEventListener("unhandledrejection", (e) => {
+  document.getElementById("results").textContent = "SCRIPT_REJECTION: " + (e.reason && e.reason.stack ? e.reason.stack : String(e.reason));
+});
+</script>
+<img src="/slow?ms=22000" alt="" width="1" height="1">
+<script type="module">
+  import { createSessionEngine } from '../lib/session-engine.js';
+  import { createSceneStore } from '../lib/scene-store.js';
+  import { createLiveSet } from '../lib/live-set.js';
+  import { createBaselineLiveSet } from '../lib/baseline-swap.js';
+  import { createTempoMap, spbFromBpm } from '../../../round4/prototypes/lib/tempo-map.js';
+  import { estimateDrift } from '../../../round4/prototypes/lib/av-sync.js';
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const results = { harness: 'SIMON-GRAPHICS-005', kind: 'scheduling-evidence-not-audition', ua: navigator.userAgent };
+
+  // real audio clock (running; scheduling only — no oscillators are created)
+  const ctx = new AudioContext();
+  try { await ctx.resume(); } catch (e) { /* reported below */ }
+  results.contextState = ctx.state;
+  results.sampleRate = ctx.sampleRate;
+  results.baseLatency = ctx.baseLatency;
+
+  const recordingCtx = {
+    scheduleNote() { /* recording only */ },
+    stopAll() { /* recording only */ },
+  };
+
+  const map120 = createTempoMap([{ beat: { n: 0, d: 1 }, secondsPerBeat: spbFromBpm(120).value }]).map;
+  const map90 = createTempoMap([{ beat: { n: 0, d: 1 }, secondsPerBeat: spbFromBpm(90).value }]).map;
+
+  const mkRev = (hz) => ({
+    noteStream: (from, to) => {
+      const f = from.n / from.d, t = to.n / to.d;
+      const out = [];
+      for (let b = Math.ceil(f); b < t; b++) out.push({ beat: { n: b, d: 1 }, hz, duration: { n: 1, d: 4 }, gain: 0.2 });
+      return out;
+    },
+    sceneOps: [{ op: 'replace', id: 'stage', scene: { width: 60, height: 60, background: '#101418', elements: [{ type: 'circle', cx: 30, cy: 30, r: 8, fill: '#669bbc' }] } }],
+  });
+
+  function analyseNodes(engine, session) {
+    const nodes = engine.nodes(session);
+    const live = nodes.filter((n) => !n.stopped);
+    const beats = live.map((n) => n.atBeat.n + n.atBeat.d / 10);
+    const duplicates = beats.length - new Set(beats).size;
+    const gaps = [];
+    const sorted = live.map((n) => n.atBeat.n / n.atBeat.d).sort((a, b) => a - b);
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i] - sorted[i - 1] > 1.0000001) gaps.push([sorted[i - 1], sorted[i]]);
+    }
+    return {
+      scheduled: nodes.length,
+      live: live.length,
+      cancelled: nodes.filter((n) => n.endKind === 'cancelled').length,
+      duplicates,
+      beatGaps: gaps,
+    };
+  }
+
+  // ---------- phase A: transactional, two independent sessions ----------
+  {
+    const engine = createSessionEngine({ ctx: recordingCtx, maxNodes: 8192 }).engine;
+    const sceneStore = createSceneStore();
+    sceneStore.add('stage', { width: 60, height: 60, background: '#101418', elements: [] });
+    const live = createLiveSet({ engine, sceneStore, tempoMap: map120, barBeats: 4, marginBeats: 1, lookaheadSec: 0.15 }).live;
+    const events = [];
+    live.onEvent((e) => events.push(e));
+    const t1 = live.openSession({ id: 't1' }).session;
+    const t2 = live.openSession({ id: 't2' }).session;
+    const staleReqs = [];
+    let maxCommitMs = 0;
+
+    const startAudio = ctx.currentTime;
+    t1.start(startAudio, { n: 0, d: 1 }, mkRev(220));
+    t2.start(startAudio, { n: 0, d: 1 }, mkRev(440));
+    sceneStore.add('stage2', { width: 60, height: 60, background: '#101418', elements: [] });
+
+    const script = [
+      [1.0, () => t1.submit(mkRev(330), { baseGen: 1 })],
+      [1.1, () => staleReqs.push(t1.submit(mkRev(999), { baseGen: 99 }))],
+      [2.5, () => t2.submit(mkRev(550), { baseGen: 1 })],
+      [3.0, () => t1.pause(ctx.currentTime)],
+      [3.5, () => t1.resume(ctx.currentTime)],
+      [4.0, () => t1.submit(mkRev(660), { baseGen: 2 })],
+      [5.0, () => t1.setTempoMap(map90, ctx.currentTime)],
+      [5.5, () => t1.seek({ n: 20, d: 1 }, ctx.currentTime)],
+      [7.0, () => 'END'],
+    ];
+    let nextAction = 0;
+    const tickGaps = [];
+    let lastTick = null;
+    let phase = 'A';
+    while (phase === 'A') {
+      const now = ctx.currentTime;
+      const elapsed = now - startAudio;
+      while (nextAction < script.length && elapsed >= script[nextAction][0]) {
+        const r = script[nextAction][1]();
+        if (r === 'END') { phase = 'A-DONE'; break; }
+        nextAction += 1;
+      }
+      const t0 = performance.now();
+      const r1 = t1.tick(now);
+      const r2 = t2.tick(now);
+      const dt = performance.now() - t0;
+      if (r1 && r1.scheduled !== undefined && r1.scheduled > 0) maxCommitMs = Math.max(maxCommitMs, dt);
+      if (lastTick !== null) tickGaps.push(now - lastTick);
+      lastTick = now;
+      await sleep(25);
+    }
+    const analyseT1 = analyseNodes(engine, 't1');
+    const analyseT2 = analyseNodes(engine, 't2');
+    t1.stop();
+    t2.stop();
+    results.phaseTransactional = {
+      durationSec: ctx.currentTime - startAudio,
+      tickJitter: {
+        samples: tickGaps.length,
+        maxGapMs: Math.max(...tickGaps) * 1000,
+        p95GapMs: tickGaps.slice().sort((a, b) => a - b)[Math.floor(tickGaps.length * 0.95)] * 1000,
+      },
+      swaps: events.filter((e) => e.type === 'swap').length,
+      rejects: events.filter((e) => e.type === 'reject').length,
+      staleRejected: events.filter((e) => e.type === 'stale').length,
+      staleRequestOutcomes: staleReqs.map((r) => (r.ok ? 'accepted' : r.error.code)),
+      maxCommitTickMs: maxCommitMs,
+      scopedCancels: events.filter((e) => e.type === 'cancel').reduce((a, e) => a + e.cancelled, 0),
+      sceneFinal: sceneStore.snapshot().map((x) => x.id),
+      t1: analyseT1,
+      t2: analyseT2,
+    };
+  }
+
+  // ---------- phase B: simple baseline (stopAll + restart at commit) ----------
+  {
+    const engine = createSessionEngine({ ctx: recordingCtx, maxNodes: 8192 }).engine;
+    const base = createBaselineLiveSet({ engine, tempoMap: map120, lookaheadSec: 0.15 }).baseline;
+    const s = base.openSession({ id: 'base' }).session;
+    const startAudio = ctx.currentTime;
+    s.start(startAudio, { n: 0, d: 1 }, mkRev(220));
+    let submitted = false;
+    let commitPos = null;
+    while (ctx.currentTime - startAudio < 7) {
+      const now = ctx.currentTime;
+      const elapsed = now - startAudio;
+      if (!submitted && elapsed >= 1.0) {
+        s.submit(mkRev(330));
+        submitted = true;
+      }
+      s.tick(now);
+      await sleep(25);
+    }
+    const nodes = engine.nodes('base');
+    const live = nodes.filter((n) => !n.stopped);
+    const beats = live.map((n) => n.atBeat.n / n.atBeat.d).sort((a, b) => a - b);
+    const gaps = [];
+    for (let i = 1; i < beats.length; i++) {
+      if (beats[i] - beats[i - 1] > 1.0000001) gaps.push([beats[i - 1], beats[i]]);
+    }
+    results.phaseBaseline = {
+      scheduled: nodes.length,
+      live: live.length,
+      killedByGlobalStop: nodes.filter((n) => n.stopped).length,
+      duplicates: beats.length - new Set(beats).size,
+      beatGaps: gaps,
+      globalStops: base.stats().globalStops,
+      note: 'baseline restarts at the commit position, not the bar boundary: beat gaps at the swap are the measured loss',
+    };
+  }
+
+  results.audioClockRan = ctx.currentTime > 1;
+  document.getElementById('results').textContent = JSON.stringify(results, null, 2);
+  document.title = 'MEASUREMENTS_DONE';
+</script>
+</body>
+</html>
