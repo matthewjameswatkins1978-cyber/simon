@@ -96,6 +96,7 @@ export interface SnapshotOptions {
   readonly maxStringLength?: number;
   readonly freeze: boolean;
   readonly onStep?: () => void;
+  readonly onAlloc?: () => void;
 }
 
 function jsonStringBytes(s: string): number {
@@ -121,11 +122,17 @@ export function snapshotPlainValue(
   if (isActionValue(raw)) {
     throw new DataBoundaryError("NESTED_ACTION_FORBIDDEN", `${path}: action value forbidden`);
   }
+  if (typeof raw === "object" && raw !== null && seen.has(raw)) {
+    throw new DataBoundaryError("CYCLIC_INPUT", `${path}: cyclic reference forbidden`);
+  }
 
   switch (expected.kind) {
     case "num": {
-      if (typeof raw !== "number" || !Number.isFinite(raw)) {
+      if (typeof raw !== "number") {
         throw new DataBoundaryError("INVALID_INPUT", `${path} expected finite num`);
+      }
+      if (!Number.isFinite(raw)) {
+        throw new DataBoundaryError("NON_FINITE_NUMBER", `${path}: non-finite number`);
       }
       const n = raw === 0 ? 0 : raw;
       addBytes(budget, String(n).length, path);
@@ -167,6 +174,7 @@ export function snapshotPlainValue(
       }
       seen.add(raw);
       addBytes(budget, 2, path); // []
+      opts.onAlloc?.();
       const arr: SimonValue[] = [];
       try {
         for (let i = 0; i < raw.length; i++) {
@@ -201,6 +209,7 @@ export function snapshotPlainValue(
       }
       seen.add(raw);
       addBytes(budget, 2, path); // {}
+      opts.onAlloc?.();
       const rec: Record<string, SimonValue> = Object.create(null);
       try {
         for (let i = 0; i < expectedKeys.length; i++) {
@@ -234,7 +243,7 @@ export function snapshotUntypedPlainData(
       return null;
     }
     if (typeof v === "number") {
-      if (!Number.isFinite(v)) throw new DataBoundaryError("INVALID_INPUT", `${path}: non-finite number`);
+      if (!Number.isFinite(v)) throw new DataBoundaryError("NON_FINITE_NUMBER", `${path}: non-finite number`);
       const n = v === 0 ? 0 : v;
       addBytes(budget, String(n).length, path);
       return n;
@@ -293,6 +302,9 @@ export function exportBoundedJsonWithBudget(
   }
   onStep?.();
   if (typeof v === "number") {
+    if (!Number.isFinite(v)) {
+      throw new DataBoundaryError("NON_FINITE_NUMBER", `Output contains non-finite number (${String(v)})`);
+    }
     const n = v === 0 ? 0 : v;
     addBytes(budget, String(n).length, "output");
     return n;

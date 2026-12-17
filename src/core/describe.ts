@@ -61,13 +61,13 @@ export function describe(context: Context): string {
 export function exportGbnf(manifest: CapabilityManifest, libraries: readonly PureLibrary[] = []): string {
   const capNames = Array.from(manifest.capabilities.keys()).sort();
   const pureNames = libraries.flatMap((l) => l.functions.map((f) => f.name)).sort();
-  const allQualNames = [...capNames, ...pureNames];
-  const capRule =
-    allQualNames.length > 0
-      ? allQualNames.map((n) => `"${n}"`).join(" | ")
-      : 'ident "." ident';
+  const capRule = capNames.length > 0 ? capNames.map((n) => `"${n}"`).join(" | ") : 'ident "." ident';
+  const pureRule = pureNames.length > 0 ? pureNames.map((n) => `"${n}"`).join(" | ") : "";
+  const pipeTargetRule = pureNames.length > 0 ? "pure-call | fn-call" : "fn-call";
+  const qualRule = pureNames.length > 0 ? "cap-call | pure-call" : "cap-call";
 
   return [
+    "# Simon surface syntax GBNF (syntax + active qualified names only; semantic checks such as types, arity, bounds, scope, and recursion remain in check(); not validated against an external C++ GBNF engine)",
     'root ::= ws decl* ws',
     'decl ::= type-decl | fn-decl | on-decl',
     'type-decl ::= "type" ws1 ident ws "=" ws type-expr ws',
@@ -81,18 +81,20 @@ export function exportGbnf(manifest: CapabilityManifest, libraries: readonly Pur
     'let-stmt ::= "let" ws1 ident ws "=" ws expr ws1',
     'expr ::= pipe-expr',
     'pipe-expr ::= bin-expr (ws "|>" ws pipe-target)*',
-    'pipe-target ::= qual-call | fn-call',
-    'bin-expr ::= if-expr | unary-expr (ws bin-op ws unary-expr)*',
+    `pipe-target ::= ${pipeTargetRule}`,
+    'bin-expr ::= unary-expr (ws bin-op ws unary-expr)*',
     'if-expr ::= "if" ws1 expr ws block ws "else" ws block',
-    'unary-expr ::= ("-" | "!")? postfix-expr',
+    'unary-expr ::= ("-" | "!")* postfix-expr',
     'postfix-expr ::= primary ("." ident)*',
-    'primary ::= number | string | "true" | "false" | "()" | hole | list-lit | record-lit | qual-call | fn-call | ident | "(" ws expr ws ")"',
+    `primary ::= number | string | "true" | "false" | "()" | hole | if-expr | list-lit | record-lit | qual-call | fn-call | ident | "(" ws expr ws ")"`,
     'fn-call ::= ident "(" ws arg-list? ws ")"',
-    'qual-call ::= cap-name "(" ws arg-list? ws ")"',
+    `qual-call ::= ${qualRule}`,
+    'cap-call ::= cap-name "(" ws arg-list? ws ")"',
     `cap-name ::= ${capRule}`,
+    ...(pureNames.length > 0 ? ['pure-call ::= pure-name "(" ws arg-list? ws ")"', `pure-name ::= ${pureRule}`] : []),
     'arg-list ::= expr (ws "," ws expr)* (ws ",")?',
     'list-lit ::= "[" ws arg-list? ws "]"',
-    'record-lit ::= "{" ws (".." ident ws "," ws)? record-fields? ws "}"',
+    'record-lit ::= "{" ws record-fields? ws "}" | "{" ws ".." ident ws "," ws record-fields ws "}"',
     'record-fields ::= record-field (ws "," ws record-field)* (ws ",")?',
     'record-field ::= ident (ws ":" ws expr)?',
     'hole ::= "?" ident',

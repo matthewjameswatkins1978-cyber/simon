@@ -384,29 +384,54 @@ export function checkAst(
     return sig;
   };
 
-  const checkBuiltinCall = (callee: string, args: readonly Expr[], span: Span, scope: ReadonlyMap<string, SimonType>, depth: number): SimonType => {
+  const checkBuiltinCall = (
+    callee: string,
+    args: readonly Expr[],
+    span: Span,
+    scope: ReadonlyMap<string, SimonType>,
+    depth: number,
+    pipedFirst?: { readonly type: SimonType; readonly span: Span }
+  ): SimonType => {
     const spec = BUILTIN_MAP.get(callee)!;
-    if (args.length !== spec.arity) {
-      err("ARITY_MISMATCH", `'${callee}' expects ${spec.arity} arguments, got ${args.length}`, span);
+    const offset = pipedFirst ? 1 : 0;
+    const totalArgs = offset + args.length;
+    const argSpan = (i: number): Span => (pipedFirst && i === 0 ? pipedFirst.span : args[i - offset]!.span);
+    const checkArg = (i: number, exp?: SimonType): SimonType =>
+      pipedFirst && i === 0 ? pipedFirst.type : checkExpr(args[i - offset]!, scope, exp, depth + 1);
+    const argExprAt = (i: number): Expr => args[i - offset]!;
+    const expectListArg = (i: number): SimonType | null => {
+      const t = checkArg(i, undefined);
+      if (t.kind === "list") return t;
+      if (t.kind !== "hole") {
+        err("TYPE_MISMATCH", `Expected list, found '${typeToString(t)}'`, argSpan(i), {
+          expected: "list<T>",
+          found: typeToString(t),
+        });
+      }
+      return null;
+    };
+
+    if (totalArgs !== spec.arity) {
+      err("ARITY_MISMATCH", `'${callee}' expects ${spec.arity} arguments, got ${totalArgs}`, span);
       for (const a of args) checkExpr(a, scope, undefined, depth + 1);
       return TYPE_HOLE;
     }
     if (spec.paramTypes && spec.returnType) {
-      for (let i = 0; i < args.length; i++) {
+      for (let i = 0; i < totalArgs; i++) {
         const pt = spec.paramTypes[i]!;
-        expectType(checkExpr(args[i]!, scope, pt, depth + 1), pt, args[i]!.span, scope);
+        expectType(checkArg(i, pt), pt, argSpan(i), scope);
       }
       return spec.returnType;
     }
     switch (callee) {
       case "map":
       case "filter": {
-        const listT = expectList(args[0]!, scope, depth);
-        const fnSig = checkNamedFnArg(args[1]!, scope, 1);
+        const listT = expectListArg(0);
+        const fnSig = checkNamedFnArg(argExprAt(1), scope, 1);
         if (fnSig) {
-          if (listT?.kind === "list") expectType(listT.item, fnSig.params[0]!.type, args[0]!.span, scope);
+          if (listT?.kind === "list") expectType(listT.item, fnSig.params[0]!.type, argSpan(0), scope);
           if (callee === "filter") {
-            expectType(fnSig.returnType, TYPE_BOOL, args[1]!.span, scope);
+            expectType(fnSig.returnType, TYPE_BOOL, argSpan(1), scope);
             return listT ?? TYPE_HOLE;
           }
           return typeList(fnSig.returnType);
@@ -415,14 +440,14 @@ export function checkAst(
       }
       case "map_ctx":
       case "filter_ctx": {
-        const listT = expectList(args[0]!, scope, depth);
-        const ctxT = checkExpr(args[1]!, scope, undefined, depth + 1);
-        const fnSig = checkNamedFnArg(args[2]!, scope, 2);
+        const listT = expectListArg(0);
+        const ctxT = checkArg(1, undefined);
+        const fnSig = checkNamedFnArg(argExprAt(2), scope, 2);
         if (fnSig) {
-          if (listT?.kind === "list") expectType(listT.item, fnSig.params[0]!.type, args[0]!.span, scope);
-          expectType(ctxT, fnSig.params[1]!.type, args[1]!.span, scope);
+          if (listT?.kind === "list") expectType(listT.item, fnSig.params[0]!.type, argSpan(0), scope);
+          expectType(ctxT, fnSig.params[1]!.type, argSpan(1), scope);
           if (callee === "filter_ctx") {
-            expectType(fnSig.returnType, TYPE_BOOL, args[2]!.span, scope);
+            expectType(fnSig.returnType, TYPE_BOOL, argSpan(2), scope);
             return listT ?? TYPE_HOLE;
           }
           return typeList(fnSig.returnType);
@@ -430,23 +455,23 @@ export function checkAst(
         return callee === "filter_ctx" ? (listT ?? TYPE_HOLE) : TYPE_HOLE;
       }
       case "fold": {
-        const listT = expectList(args[0]!, scope, depth);
-        const initT = checkExpr(args[1]!, scope, undefined, depth + 1);
-        const fnSig = checkNamedFnArg(args[2]!, scope, 2);
+        const listT = expectListArg(0);
+        const initT = checkArg(1, undefined);
+        const fnSig = checkNamedFnArg(argExprAt(2), scope, 2);
         if (fnSig) {
-          expectType(initT, fnSig.params[0]!.type, args[1]!.span, scope);
-          if (listT?.kind === "list") expectType(listT.item, fnSig.params[1]!.type, args[0]!.span, scope);
-          expectType(fnSig.returnType, fnSig.params[0]!.type, args[2]!.span, scope);
+          expectType(initT, fnSig.params[0]!.type, argSpan(1), scope);
+          if (listT?.kind === "list") expectType(listT.item, fnSig.params[1]!.type, argSpan(0), scope);
+          expectType(fnSig.returnType, fnSig.params[0]!.type, argSpan(2), scope);
           return fnSig.returnType;
         }
         return initT;
       }
       case "repeat":
-        expectType(checkExpr(args[0]!, scope, TYPE_NUM, depth + 1), TYPE_NUM, args[0]!.span, scope);
-        return typeList(checkExpr(args[1]!, scope, undefined, depth + 1));
+        expectType(checkArg(0, TYPE_NUM), TYPE_NUM, argSpan(0), scope);
+        return typeList(checkArg(1, undefined));
       case "concat": {
-        const a = expectList(args[0]!, scope, depth);
-        const b = expectList(args[1]!, scope, depth);
+        const a = expectListArg(0);
+        const b = expectListArg(1);
         if (!a || !b) return TYPE_HOLE;
         const u = unifyTypes(a, b);
         if (!u) {
@@ -459,50 +484,50 @@ export function checkAst(
         return u;
       }
       case "flatten": {
-        const a = checkExpr(args[0]!, scope, undefined, depth + 1);
+        const a = checkArg(0, undefined);
         if (a.kind === "list" && a.item.kind === "list") return a.item;
         if (a.kind === "list" && a.item.kind === "never") return typeList(TYPE_NEVER);
-        if (a.kind !== "hole") err("TYPE_MISMATCH", `Expected list<list<T>>, found '${typeToString(a)}'`, args[0]!.span);
+        if (a.kind !== "hole") err("TYPE_MISMATCH", `Expected list<list<T>>, found '${typeToString(a)}'`, argSpan(0));
         return TYPE_HOLE;
       }
       case "range":
-        expectType(checkExpr(args[0]!, scope, TYPE_NUM, depth + 1), TYPE_NUM, args[0]!.span, scope);
-        expectType(checkExpr(args[1]!, scope, TYPE_NUM, depth + 1), TYPE_NUM, args[1]!.span, scope);
+        expectType(checkArg(0, TYPE_NUM), TYPE_NUM, argSpan(0), scope);
+        expectType(checkArg(1, TYPE_NUM), TYPE_NUM, argSpan(1), scope);
         return typeList(TYPE_NUM);
       case "len":
-        expectList(args[0]!, scope, depth);
+        expectListArg(0);
         return TYPE_NUM;
       case "at": {
-        const a = expectList(args[0]!, scope, depth);
-        expectType(checkExpr(args[1]!, scope, TYPE_NUM, depth + 1), TYPE_NUM, args[1]!.span, scope);
+        const a = expectListArg(0);
+        expectType(checkArg(1, TYPE_NUM), TYPE_NUM, argSpan(1), scope);
         return a?.kind === "list" ? a.item : TYPE_HOLE;
       }
       case "at_or": {
-        const a = expectList(args[0]!, scope, depth);
-        expectType(checkExpr(args[1]!, scope, TYPE_NUM, depth + 1), TYPE_NUM, args[1]!.span, scope);
+        const a = expectListArg(0);
+        expectType(checkArg(1, TYPE_NUM), TYPE_NUM, argSpan(1), scope);
         const itemT = a?.kind === "list" ? a.item : undefined;
-        const fbT = checkExpr(args[2]!, scope, itemT, depth + 1);
+        const fbT = checkArg(2, itemT);
         return itemT ? (unifyTypes(itemT, fbT) ?? itemT) : fbT;
       }
       case "reverse":
-        return expectList(args[0]!, scope, depth) ?? TYPE_HOLE;
+        return expectListArg(0) ?? TYPE_HOLE;
       case "slice": {
-        const a = expectList(args[0]!, scope, depth);
-        expectType(checkExpr(args[1]!, scope, TYPE_NUM, depth + 1), TYPE_NUM, args[1]!.span, scope);
-        expectType(checkExpr(args[2]!, scope, TYPE_NUM, depth + 1), TYPE_NUM, args[2]!.span, scope);
+        const a = expectListArg(0);
+        expectType(checkArg(1, TYPE_NUM), TYPE_NUM, argSpan(1), scope);
+        expectType(checkArg(2, TYPE_NUM), TYPE_NUM, argSpan(2), scope);
         return a ?? TYPE_HOLE;
       }
       case "rotate":
       case "cycle": {
-        const a = expectList(args[0]!, scope, depth);
-        expectType(checkExpr(args[1]!, scope, TYPE_NUM, depth + 1), TYPE_NUM, args[1]!.span, scope);
+        const a = expectListArg(0);
+        expectType(checkArg(1, TYPE_NUM), TYPE_NUM, argSpan(1), scope);
         return a ?? TYPE_HOLE;
       }
       case "contains": {
-        const a = expectList(args[0]!, scope, depth);
-        const vT = checkExpr(args[1]!, scope, a?.kind === "list" ? a.item : undefined, depth + 1);
+        const a = expectListArg(0);
+        const vT = checkArg(1, a?.kind === "list" ? a.item : undefined);
         if (a?.kind === "list" && !unifyTypes(a.item, vT)) {
-          err("TYPE_MISMATCH", `Cannot search list<${typeToString(a.item)}> for '${typeToString(vT)}'`, args[1]!.span, {
+          err("TYPE_MISMATCH", `Cannot search list<${typeToString(a.item)}> for '${typeToString(vT)}'`, argSpan(1), {
             expected: typeToString(a.item),
             found: typeToString(vT),
           });
@@ -510,8 +535,8 @@ export function checkAst(
         return TYPE_BOOL;
       }
       case "interleave": {
-        const a = expectList(args[0]!, scope, depth);
-        const b = expectList(args[1]!, scope, depth);
+        const a = expectListArg(0);
+        const b = expectListArg(1);
         if (!a || !b) return TYPE_HOLE;
         const u = unifyTypes(a, b);
         if (!u) {
@@ -524,24 +549,24 @@ export function checkAst(
         return u;
       }
       case "zip_with": {
-        const a = expectList(args[0]!, scope, depth);
-        const b = expectList(args[1]!, scope, depth);
-        const fnSig = checkNamedFnArg(args[2]!, scope, 2);
+        const a = expectListArg(0);
+        const b = expectListArg(1);
+        const fnSig = checkNamedFnArg(argExprAt(2), scope, 2);
         if (fnSig) {
-          if (a?.kind === "list") expectType(a.item, fnSig.params[0]!.type, args[0]!.span, scope);
-          if (b?.kind === "list") expectType(b.item, fnSig.params[1]!.type, args[1]!.span, scope);
+          if (a?.kind === "list") expectType(a.item, fnSig.params[0]!.type, argSpan(0), scope);
+          if (b?.kind === "list") expectType(b.item, fnSig.params[1]!.type, argSpan(1), scope);
           return typeList(fnSig.returnType);
         }
         return TYPE_HOLE;
       }
       case "scan": {
-        const a = expectList(args[0]!, scope, depth);
-        const initT = checkExpr(args[1]!, scope, undefined, depth + 1);
-        const fnSig = checkNamedFnArg(args[2]!, scope, 2);
+        const a = expectListArg(0);
+        const initT = checkArg(1, undefined);
+        const fnSig = checkNamedFnArg(argExprAt(2), scope, 2);
         if (fnSig) {
-          expectType(initT, fnSig.params[0]!.type, args[1]!.span, scope);
-          if (a?.kind === "list") expectType(a.item, fnSig.params[1]!.type, args[0]!.span, scope);
-          expectType(fnSig.returnType, fnSig.params[0]!.type, args[2]!.span, scope);
+          expectType(initT, fnSig.params[0]!.type, argSpan(1), scope);
+          if (a?.kind === "list") expectType(a.item, fnSig.params[1]!.type, argSpan(0), scope);
+          expectType(fnSig.returnType, fnSig.params[0]!.type, argSpan(2), scope);
           return typeList(fnSig.returnType);
         }
         return typeList(initT);
@@ -630,24 +655,62 @@ export function checkAst(
         break;
       }
       case "PipeExpr": {
-        const leftT = checkExpr(expr.left, scope, undefined, depth + 1);
+        let lhsExpected: SimonType | undefined;
         if (expr.target.kind === "CallExpr") {
-          const synthArgs: Expr[] = [{ id: expr.left.id, kind: "HoleExpr", name: "__pipe_lhs", span: expr.left.span }, ...expr.target.args];
-          // Temporarily check piped call using leftT as the first argument type
-          if (BUILTIN_MAP.has(expr.target.callee)) {
-            const spec = BUILTIN_MAP.get(expr.target.callee)!;
-            if (1 + expr.target.args.length !== spec.arity) {
-              err("ARITY_MISMATCH", `'${expr.target.callee}' expects ${spec.arity} arguments, got ${1 + expr.target.args.length}`, expr.target.span);
-              for (const a of expr.target.args) checkExpr(a, scope, undefined, depth + 1);
-            } else {
-              // Build synthetic typed call by wrapping left as a temporary scope binding
-              const pipeScope = new Map(scope);
-              const pipeVar = `__pipe_${expr.id}`;
-              pipeScope.set(pipeVar, leftT);
-              const identArg: Expr = { id: expr.left.id, kind: "Ident", name: pipeVar, span: expr.left.span };
-              resultType = checkBuiltinCall(expr.target.callee, [identArg, ...expr.target.args], expr.target.span, pipeScope, depth + 1);
-              recordNode(expr.target.id, "CallExpr", expr.target.span, resultType, scope);
+          const spec = BUILTIN_MAP.get(expr.target.callee);
+          if (spec) {
+            if (spec.paramTypes?.[0]) {
+              lhsExpected = spec.paramTypes[0];
+            } else if (expr.target.callee === "repeat" || expr.target.callee === "range") {
+              lhsExpected = TYPE_NUM;
+            } else if (expr.target.callee === "map" || expr.target.callee === "filter") {
+              const fnArg = expr.target.args[0];
+              const fnSig = fnArg?.kind === "Ident" ? functions.get(fnArg.name) : undefined;
+              if (fnSig && fnSig.params.length === 1) lhsExpected = typeList(fnSig.params[0]!.type);
+            } else if (
+              expr.target.callee === "map_ctx" ||
+              expr.target.callee === "filter_ctx" ||
+              expr.target.callee === "zip_with"
+            ) {
+              const fnArg = expr.target.args[1];
+              const fnSig = fnArg?.kind === "Ident" ? functions.get(fnArg.name) : undefined;
+              if (fnSig && fnSig.params.length === 2) lhsExpected = typeList(fnSig.params[0]!.type);
+            } else if (expr.target.callee === "fold" || expr.target.callee === "scan") {
+              const fnArg = expr.target.args[1];
+              const fnSig = fnArg?.kind === "Ident" ? functions.get(fnArg.name) : undefined;
+              if (fnSig && fnSig.params.length === 2) lhsExpected = typeList(fnSig.params[1]!.type);
+            } else if (
+              (expr.target.callee === "reverse" ||
+                expr.target.callee === "slice" ||
+                expr.target.callee === "rotate" ||
+                expr.target.callee === "cycle" ||
+                expr.target.callee === "concat" ||
+                expr.target.callee === "interleave") &&
+              expected?.kind === "list"
+            ) {
+              lhsExpected = expected;
             }
+          } else {
+            const fnSig = functions.get(expr.target.callee);
+            if (fnSig) lhsExpected = fnSig.params[0]?.type;
+          }
+        } else if (expr.target.kind === "CapCallExpr") {
+          const pureFn = pureFunctions.get(expr.target.capability);
+          if (pureFn) lhsExpected = pureFn.params[0]?.type;
+        }
+
+        const leftT = checkExpr(expr.left, scope, lhsExpected, depth + 1);
+        if (expr.target.kind === "CallExpr") {
+          if (BUILTIN_MAP.has(expr.target.callee)) {
+            resultType = checkBuiltinCall(
+              expr.target.callee,
+              expr.target.args,
+              expr.target.span,
+              scope,
+              depth,
+              { type: leftT, span: expr.left.span }
+            );
+            recordNode(expr.target.id, "CallExpr", expr.target.span, resultType, scope);
           } else {
             const fnSig = functions.get(expr.target.callee);
             if (!fnSig) {
@@ -670,7 +733,6 @@ export function checkAst(
               recordNode(expr.target.id, "CallExpr", expr.target.span, resultType, scope);
             }
           }
-          void synthArgs;
         } else if (expr.target.kind === "CapCallExpr") {
           const pureFn = pureFunctions.get(expr.target.capability);
           if (pureFn) {

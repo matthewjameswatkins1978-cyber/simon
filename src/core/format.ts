@@ -11,6 +11,30 @@ function fmtType(t: TypeExpr): string {
   }
 }
 
+function formatTextLit(s: string): string {
+  let out = '"';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i]!;
+    const code = s.charCodeAt(i);
+    if (ch === '"') out += '\\"';
+    else if (ch === "\\") out += "\\\\";
+    else if (ch === "\n") out += "\\n";
+    else if (ch === "\r") out += "\\r";
+    else if (ch === "\t") out += "\\t";
+    else if (code < 0x20 || code === 0x7f) {
+      out += `\\u${code.toString(16).padStart(4, "0")}`;
+    } else {
+      out += ch;
+    }
+  }
+  return out + '"';
+}
+
+function wrapIf(e: Expr, indent: number, cond: boolean): string {
+  const s = fmtExpr(e, indent);
+  return cond ? `(${s})` : s;
+}
+
 function fmtExpr(e: Expr, indent: number): string {
   switch (e.kind) {
     case "NumLit":
@@ -18,7 +42,7 @@ function fmtExpr(e: Expr, indent: number): string {
     case "BoolLit":
       return e.value ? "true" : "false";
     case "TextLit":
-      return JSON.stringify(e.value);
+      return formatTextLit(e.value);
     case "UnitLit":
       return "()";
     case "Ident":
@@ -28,6 +52,7 @@ function fmtExpr(e: Expr, indent: number): string {
     case "ListLit":
       return `[${e.items.map((it) => fmtExpr(it, indent)).join(", ")}]`;
     case "RecordLit":
+      if (e.fields.length === 0) return "{}";
       return `{ ${e.fields
         .map((f) => (f.shorthand || (f.value.kind === "Ident" && f.value.name === f.name) ? f.name : `${f.name}: ${fmtExpr(f.value, indent)}`))
         .join(", ")} }`;
@@ -35,18 +60,25 @@ function fmtExpr(e: Expr, indent: number): string {
       return `{ ..${e.base.name}, ${e.fields
         .map((f) => (f.shorthand || (f.value.kind === "Ident" && f.value.name === f.name) ? f.name : `${f.name}: ${fmtExpr(f.value, indent)}`))
         .join(", ")} }`;
-    case "PipeExpr":
-      return `${fmtExpr(e.left, indent)} |> ${fmtExpr(e.target, indent)}`;
+    case "PipeExpr": {
+      const left = wrapIf(e.left, indent, e.left.kind === "IfExpr");
+      const target = wrapIf(e.target, indent, e.target.kind === "PipeExpr" || e.target.kind === "IfExpr");
+      return `${left} |> ${target}`;
+    }
     case "FieldAccess": {
       const needsParens =
-        e.target.kind === "IfExpr" || e.target.kind === "BinaryExpr" || e.target.kind === "UnaryExpr";
-      const targetStr = fmtExpr(e.target, indent);
-      return `${needsParens ? `(${targetStr})` : targetStr}.${e.field}`;
+        e.target.kind === "IfExpr" || e.target.kind === "BinaryExpr" || e.target.kind === "UnaryExpr" || e.target.kind === "PipeExpr";
+      return `${wrapIf(e.target, indent, needsParens)}.${e.field}`;
     }
-    case "UnaryExpr":
-      return `${e.op}${fmtExpr(e.operand, indent)}`;
-    case "BinaryExpr":
-      return `(${fmtExpr(e.left, indent)} ${e.op} ${fmtExpr(e.right, indent)})`;
+    case "UnaryExpr": {
+      const needsParens = e.operand.kind === "PipeExpr" || e.operand.kind === "IfExpr" || e.operand.kind === "UnaryExpr";
+      return `${e.op}${wrapIf(e.operand, indent, needsParens)}`;
+    }
+    case "BinaryExpr": {
+      const left = wrapIf(e.left, indent, e.left.kind === "PipeExpr" || e.left.kind === "IfExpr");
+      const right = wrapIf(e.right, indent, e.right.kind === "PipeExpr" || e.right.kind === "IfExpr");
+      return `(${left} ${e.op} ${right})`;
+    }
     case "IfExpr":
       return `if ${fmtExpr(e.cond, indent)} ${fmtBlock(e.thenBranch, indent)} else ${fmtBlock(e.elseBranch, indent)}`;
     case "CallExpr":

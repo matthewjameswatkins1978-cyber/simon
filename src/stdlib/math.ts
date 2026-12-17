@@ -33,10 +33,13 @@ export const STD_MATH: PureLibrary = {
       impl: ([xRaw, mRaw]) => {
         const x = xRaw as number;
         const m = mRaw as number;
-        if (!Number.isInteger(m) || m <= 0) {
-          throw new DataBoundaryError("INVALID_ARGUMENT", `math.mod requires positive integer modulus, got ${m}`);
+        if (!Number.isSafeInteger(m) || m <= 0) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `math.mod requires positive safe integer modulus, got ${m}`);
         }
         const r = ((x % m) + m) % m;
+        if (!Number.isFinite(r)) {
+          throw new DataBoundaryError("NON_FINITE_NUMBER", "math.mod produced non-finite result");
+        }
         return r === 0 ? 0 : r;
       },
     },
@@ -49,6 +52,9 @@ export const STD_MATH: PureLibrary = {
       summary: "Linear interpolation a + (b - a) * t",
       impl: ([a, b, t]) => {
         const res = (a as number) + ((b as number) - (a as number)) * (t as number);
+        if (!Number.isFinite(res)) {
+          throw new DataBoundaryError("NON_FINITE_NUMBER", "math.lerp produced non-finite result");
+        }
         return res === 0 ? 0 : res;
       },
     },

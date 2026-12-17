@@ -44,9 +44,11 @@ export const STD_TEXT: PureLibrary = {
       params: [{ name: "s", type: TYPE_TEXT }, { name: "part", type: TYPE_TEXT }],
       returnType: TYPE_BOOL,
       summary: "True if s contains part",
-      impl: ([s, part], ctx) => {
-        ctx.burnFuel(Math.max(1, Math.ceil((s as string).length / 64)));
-        return (s as string).includes(part as string);
+      impl: ([sRaw, partRaw], ctx) => {
+        const s = sRaw as string;
+        const part = partRaw as string;
+        ctx.burnFuel(Math.max(1, Math.ceil((s.length + part.length) / 64)));
+        return s.includes(part);
       },
     },
     {
@@ -63,11 +65,20 @@ export const STD_TEXT: PureLibrary = {
           throw new DataBoundaryError("INVALID_ARGUMENT", "text.split separator must be non-empty");
         }
         ctx.burnFuel(Math.max(1, Math.ceil(s.length / 32)));
-        const parts = s.split(sep);
-        if (parts.length > ctx.limits.maxListLength) {
-          throw new DataBoundaryError("LIST_TOO_LONG", `text.split output (${parts.length}) exceeds maxListLength`);
+        const parts: string[] = [];
+        let start = 0;
+        while (true) {
+          if (parts.length >= ctx.limits.maxListLength) {
+            throw new DataBoundaryError("LIST_TOO_LONG", `text.split output exceeds maxListLength (${ctx.limits.maxListLength})`);
+          }
+          const idx = s.indexOf(sep, start);
+          if (idx === -1) {
+            parts.push(s.slice(start));
+            break;
+          }
+          parts.push(s.slice(start, idx));
+          start = idx + sep.length;
         }
-        ctx.alloc(1);
         return Object.freeze(parts);
       },
     },
@@ -81,12 +92,15 @@ export const STD_TEXT: PureLibrary = {
       impl: ([xsRaw, sepRaw], ctx) => {
         const xs = xsRaw as readonly string[];
         const sep = sepRaw as string;
-        ctx.burnFuel(Math.max(1, xs.length));
-        const out = xs.join(sep);
-        if (out.length > ctx.limits.maxStringLength) {
-          throw new DataBoundaryError("STRING_TOO_LONG", `text.join output exceeds maxStringLength (${ctx.limits.maxStringLength})`);
+        let totalLen = xs.length > 1 ? (xs.length - 1) * sep.length : 0;
+        for (let i = 0; i < xs.length; i++) {
+          totalLen += xs[i]!.length;
         }
-        return out;
+        ctx.burnFuel(Math.max(1, xs.length + Math.ceil(totalLen / 64)));
+        if (totalLen > ctx.limits.maxStringLength) {
+          throw new DataBoundaryError("STRING_TOO_LONG", `text.join output (${totalLen}) exceeds maxStringLength (${ctx.limits.maxStringLength})`);
+        }
+        return xs.join(sep);
       },
     },
     {
@@ -110,9 +124,10 @@ export const STD_TEXT: PureLibrary = {
       returnType: TYPE_NUM,
       summary: "Parse strict finite decimal/scientific number or return fallback",
       impl: ([sRaw, fbRaw], ctx) => {
-        const s = (sRaw as string).trim();
+        const raw = sRaw as string;
         const fb = fbRaw as number;
-        ctx.burnFuel(1);
+        ctx.burnFuel(Math.max(1, Math.ceil(raw.length / 64)));
+        const s = raw.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
         if (!/^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/.test(s)) {
           return fb === 0 ? 0 : fb;
         }

@@ -6,13 +6,29 @@ const TYPE_MAT2D = typeRecord({ a: TYPE_NUM, b: TYPE_NUM, c: TYPE_NUM, d: TYPE_N
 const TYPE_SEG = typeRecord({ x1: TYPE_NUM, y1: TYPE_NUM, x2: TYPE_NUM, y2: TYPE_NUM });
 const TYPE_CMD = typeRecord({ kind: TYPE_TEXT, val: TYPE_NUM });
 
+function assertFinite(v: number, label: string): number {
+  if (!Number.isFinite(v)) {
+    throw new DataBoundaryError("NON_FINITE_NUMBER", `${label}: non-finite number (${String(v)})`);
+  }
+  return v === 0 ? 0 : v;
+}
+
 function mkPt(x: number, y: number) {
-  return Object.freeze(Object.assign(Object.create(null), { x: x === 0 ? 0 : x, y: y === 0 ? 0 : y }));
+  return Object.freeze(Object.assign(Object.create(null), {
+    x: assertFinite(x, "gfx.pt.x"),
+    y: assertFinite(y, "gfx.pt.y"),
+  }));
 }
 
 function mkMat(a: number, b: number, c: number, d: number, tx: number, ty: number) {
-  const n = (v: number) => (v === 0 ? 0 : v);
-  return Object.freeze(Object.assign(Object.create(null), { a: n(a), b: n(b), c: n(c), d: n(d), tx: n(tx), ty: n(ty) }));
+  return Object.freeze(Object.assign(Object.create(null), {
+    a: assertFinite(a, "gfx.mat.a"),
+    b: assertFinite(b, "gfx.mat.b"),
+    c: assertFinite(c, "gfx.mat.c"),
+    d: assertFinite(d, "gfx.mat.d"),
+    tx: assertFinite(tx, "gfx.mat.tx"),
+    ty: assertFinite(ty, "gfx.mat.ty"),
+  }));
 }
 
 export const STD_GFX: PureLibrary = {
@@ -54,9 +70,9 @@ export const STD_GFX: PureLibrary = {
       returnType: TYPE_MAT2D,
       summary: "2x3 rotation matrix (degrees)",
       impl: ([deg]) => {
-        const rad = ((deg as number) * Math.PI) / 180;
-        const c = Math.cos(rad);
-        const s = Math.sin(rad);
+        const rad = assertFinite(((deg as number) * Math.PI) / 180, "gfx.mat_rotate.rad");
+        const c = assertFinite(Math.cos(rad), "gfx.mat_rotate.cos");
+        const s = assertFinite(Math.sin(rad), "gfx.mat_rotate.sin");
         return mkMat(c, s, -s, c, 0, 0);
       },
     },
@@ -89,11 +105,11 @@ export const STD_GFX: PureLibrary = {
       summary: "Inverse of 2x3 affine matrix (fails on singular matrix)",
       impl: ([mRaw]) => {
         const m = mRaw as { a: number; b: number; c: number; d: number; tx: number; ty: number };
-        const det = m.a * m.d - m.b * m.c;
+        const det = assertFinite(m.a * m.d - m.b * m.c, "gfx.mat_inv.det");
         if (Math.abs(det) < 1e-12) {
           throw new DataBoundaryError("SINGULAR_MATRIX", "Cannot invert singular 2x3 matrix");
         }
-        const invDet = 1 / det;
+        const invDet = assertFinite(1 / det, "gfx.mat_inv.invDet");
         const a = m.d * invDet;
         const b = -m.b * invDet;
         const c = -m.c * invDet;
@@ -129,34 +145,31 @@ export const STD_GFX: PureLibrary = {
         for (const cmd of cmds) {
           ctx.burnFuel(1);
           if (cmd.kind === "fwd") {
-            const rad = (heading * Math.PI) / 180;
-            const nx = x + cmd.val * Math.cos(rad);
-            const ny = y + cmd.val * Math.sin(rad);
+            const rad = assertFinite((heading * Math.PI) / 180, "gfx.turtle_path.rad");
+            const nx = assertFinite(x + cmd.val * Math.cos(rad), "gfx.turtle_path.nx");
+            const ny = assertFinite(y + cmd.val * Math.sin(rad), "gfx.turtle_path.ny");
             if (pen) {
               if (segs.length >= ctx.limits.maxListLength) {
                 throw new DataBoundaryError("LIST_TOO_LONG", "gfx.turtle_path exceeded maxListLength");
               }
-              const x1 = m.a * x + m.c * y + m.tx;
-              const y1 = m.b * x + m.d * y + m.ty;
-              const x2 = m.a * nx + m.c * ny + m.tx;
-              const y2 = m.b * nx + m.d * ny + m.ty;
-              segs.push(Object.freeze(Object.assign(Object.create(null), {
-                x1: x1 === 0 ? 0 : x1,
-                y1: y1 === 0 ? 0 : y1,
-                x2: x2 === 0 ? 0 : x2,
-                y2: y2 === 0 ? 0 : y2,
-              })));
+              if (segs.length + 2 > ctx.limits.maxAllocations) {
+                throw new DataBoundaryError("ALLOCATION_LIMIT", "gfx.turtle_path exceeded maxAllocations");
+              }
+              const x1 = assertFinite(m.a * x + m.c * y + m.tx, "gfx.turtle_path.x1");
+              const y1 = assertFinite(m.b * x + m.d * y + m.ty, "gfx.turtle_path.y1");
+              const x2 = assertFinite(m.a * nx + m.c * ny + m.tx, "gfx.turtle_path.x2");
+              const y2 = assertFinite(m.b * nx + m.d * ny + m.ty, "gfx.turtle_path.y2");
+              segs.push(Object.freeze(Object.assign(Object.create(null), { x1, y1, x2, y2 })));
             }
             x = nx; y = ny;
           } else if (cmd.kind === "turn") {
-            heading = (heading + cmd.val) % 360;
+            heading = assertFinite((heading + cmd.val) % 360, "gfx.turtle_path.heading");
           } else if (cmd.kind === "pen") {
             pen = cmd.val !== 0;
           } else {
             throw new DataBoundaryError("INVALID_ARGUMENT", `Unknown turtle command kind '${cmd.kind}'`);
           }
         }
-        ctx.alloc(1);
         return Object.freeze(segs as import("../core/types.js").SimonValue[]);
       },
     },
@@ -182,6 +195,12 @@ export const STD_GFX: PureLibrary = {
         if (!Number.isInteger(steps) || steps < 1 || steps > 512) {
           throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.bezier_pts steps must be integer in [1, 512], got ${steps}`);
         }
+        if (steps + 1 > ctx.limits.maxListLength) {
+          throw new DataBoundaryError("LIST_TOO_LONG", `gfx.bezier_pts output (${steps + 1}) exceeds maxListLength`);
+        }
+        if (steps + 2 > ctx.limits.maxAllocations) {
+          throw new DataBoundaryError("ALLOCATION_LIMIT", `gfx.bezier_pts allocations (${steps + 2}) exceed maxAllocations`);
+        }
         const pts: ReturnType<typeof mkPt>[] = [];
         for (let i = 0; i <= steps; i++) {
           ctx.burnFuel(1);
@@ -191,7 +210,6 @@ export const STD_GFX: PureLibrary = {
           const y = u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y;
           pts.push(mkPt(x, y));
         }
-        ctx.alloc(1);
         return Object.freeze(pts);
       },
     },

@@ -4,8 +4,8 @@ import { PureLibrary, TYPE_NUM, typeRecord } from "../core/types.js";
 const TYPE_RAND_RES = typeRecord({ value: TYPE_NUM, seed: TYPE_NUM });
 
 function mulberryStep(seedRaw: number): { value: number; seed: number } {
-  if (!Number.isInteger(seedRaw)) {
-    throw new DataBoundaryError("INVALID_ARGUMENT", `Seed must be an integer, got ${seedRaw}`);
+  if (!Number.isSafeInteger(seedRaw)) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `Seed must be a safe integer, got ${seedRaw}`);
   }
   const nextSeed = (seedRaw + 0x6d2b79f5) >>> 0;
   let t = Math.imul(nextSeed ^ (nextSeed >>> 15), 1 | nextSeed);
@@ -40,11 +40,15 @@ export const STD_RAND: PureLibrary = {
       impl: ([seed, minRaw, maxRaw]) => {
         const min = minRaw as number;
         const max = maxRaw as number;
-        if (!Number.isInteger(min) || !Number.isInteger(max) || min > max) {
-          throw new DataBoundaryError("INVALID_ARGUMENT", `rand.int requires integer min <= max, got [${min}, ${max}]`);
+        if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min > max) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `rand.int requires safe integer min <= max, got [${min}, ${max}]`);
+        }
+        const span = max - min + 1;
+        if (!Number.isSafeInteger(span) || span <= 0 || span > 0x100000000) {
+          throw new DataBoundaryError("SAFE_INTEGER_OVERFLOW", `rand.int range [${min}, ${max}] exceeds 32-bit uniform span`);
         }
         const r = mulberryStep(seed as number);
-        const val = min + Math.floor(r.value * (max - min + 1));
+        const val = min + Math.floor(r.value * span);
         return Object.freeze(Object.assign(Object.create(null), { value: val === 0 ? 0 : val, seed: r.seed }));
       },
     },
@@ -56,8 +60,8 @@ export const STD_RAND: PureLibrary = {
       returnType: TYPE_NUM,
       summary: "Deterministic 32-bit hash in [0, 1) from (seed, integer x)",
       impl: ([seedRaw, xRaw]) => {
-        if (!Number.isInteger(seedRaw) || !Number.isInteger(xRaw)) {
-          throw new DataBoundaryError("INVALID_ARGUMENT", "rand.hash requires integer seed and x");
+        if (!Number.isSafeInteger(seedRaw) || !Number.isSafeInteger(xRaw)) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", "rand.hash requires safe integer seed and x");
         }
         let h = ((seedRaw as number) ^ Math.imul(xRaw as number, 0x9e3779b1)) >>> 0;
         h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;

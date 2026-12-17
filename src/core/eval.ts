@@ -50,6 +50,9 @@ class Tracker {
   constructor(readonly limits: Limits) {}
 
   burnFuel(amount = 1, span?: Span): void {
+    if (!Number.isInteger(amount) || amount < 0) {
+      throw new EvalError("INVALID_METERING", `Invalid fuel increment (${String(amount)})`, span);
+    }
     this.fuelUsed += amount;
     if (this.fuelUsed > this.limits.maxFuel) {
       throw new EvalError("FUEL_EXHAUSTED", `Evaluation exceeded maxFuel (${this.limits.maxFuel})`, span);
@@ -57,6 +60,9 @@ class Tracker {
   }
 
   alloc(count = 1, span?: Span): void {
+    if (!Number.isInteger(count) || count < 0) {
+      throw new EvalError("INVALID_METERING", `Invalid allocation increment (${String(count)})`, span);
+    }
     this.allocationsUsed += count;
     if (this.allocationsUsed > this.limits.maxAllocations) {
       throw new EvalError("ALLOCATION_LIMIT", `Allocations exceeded maxAllocations (${this.limits.maxAllocations})`, span);
@@ -251,14 +257,27 @@ export function plan(
           alloc: (cnt = 1) => tracker.alloc(cnt, span),
           limits,
         });
-        if (typeof res === "number") return normNum(res);
-        if (typeof res === "string" && res.length > limits.maxStringLength) {
-          throw new EvalError("STRING_TOO_LONG", `Pure function '${fn.name}' exceeded maxStringLength`, span);
+        const outBudget: ByteBudget = {
+          bytes: 0,
+          maxBytes: Math.max(limits.maxStateBytes, limits.maxActionPayloadBytes),
+          errorCode: "PURE_LIB_OUTPUT_TOO_LARGE",
+        };
+        try {
+          return snapshotPlainValue(res, fn.returnType, outBudget, fn.name, {
+            maxDepth: limits.maxNesting,
+            maxListLength: limits.maxListLength,
+            maxRecordFields: limits.maxRecordFields,
+            maxStringLength: limits.maxStringLength,
+            freeze: true,
+            onStep: () => tracker.burnFuel(1, span),
+            onAlloc: () => tracker.alloc(1, span),
+          });
+        } catch (e) {
+          if (e instanceof DataBoundaryError && e.code === "INVALID_INPUT") {
+            throw new EvalError("PURE_LIB_CONTRACT_VIOLATION", e.message, span);
+          }
+          throw e;
         }
-        if (Array.isArray(res) && res.length > limits.maxListLength) {
-          throw new EvalError("LIST_TOO_LONG", `Pure function '${fn.name}' exceeded maxListLength`, span);
-        }
-        return res;
       } catch (e) {
         if (e instanceof EvalError || e instanceof DataBoundaryError) throw e;
         throw new EvalError("PURE_LIB_ERROR", e instanceof Error ? e.message : String(e), span);
@@ -273,12 +292,23 @@ export function plan(
       return evalExpr(block.result, local);
     };
 
-    const evalBuiltin = (name: string, args: readonly Expr[], env: Map<string, SimonValue>, span: Span): SimonValue => {
+    const evalBuiltin = (
+      name: string,
+      args: readonly Expr[],
+      env: Map<string, SimonValue>,
+      span: Span,
+      pipedFirst?: { readonly value: SimonValue }
+    ): SimonValue => {
+      const offset = pipedFirst ? 1 : 0;
+      const evalArg = (i: number): SimonValue =>
+        pipedFirst && i === 0 ? pipedFirst.value : evalExpr(args[i - offset]!, env);
+      const fnArgName = (i: number): string => (args[i - offset]! as { name: string }).name;
+
       switch (name) {
         case "map":
         case "filter": {
-          const list = evalExpr(args[0]!, env) as readonly SimonValue[];
-          const fnSig = checked.functions.get((args[1] as { name: string }).name)!;
+          const list = evalArg(0) as readonly SimonValue[];
+          const fnSig = checked.functions.get(fnArgName(1))!;
           const out: SimonValue[] = [];
           for (const item of list) {
             tracker.burnFuel(1, span);
@@ -291,9 +321,9 @@ export function plan(
         }
         case "map_ctx":
         case "filter_ctx": {
-          const list = evalExpr(args[0]!, env) as readonly SimonValue[];
-          const ctx = evalExpr(args[1]!, env);
-          const fnSig = checked.functions.get((args[2] as { name: string }).name)!;
+          const list = evalArg(0) as readonly SimonValue[];
+          const ctx = evalArg(1);
+          const fnSig = checked.functions.get(fnArgName(2))!;
           const out: SimonValue[] = [];
           for (const item of list) {
             tracker.burnFuel(1, span);
@@ -305,9 +335,9 @@ export function plan(
           return Object.freeze(out);
         }
         case "fold": {
-          const list = evalExpr(args[0]!, env) as readonly SimonValue[];
-          let acc = evalExpr(args[1]!, env);
-          const fnSig = checked.functions.get((args[2] as { name: string }).name)!;
+          const list = evalArg(0) as readonly SimonValue[];
+          let acc = evalArg(1);
+          const fnSig = checked.functions.get(fnArgName(2))!;
           for (const item of list) {
             tracker.burnFuel(1, span);
             acc = invokeUserFn(fnSig, [acc, item], span);
@@ -315,8 +345,8 @@ export function plan(
           return acc;
         }
         case "repeat": {
-          const count = evalExpr(args[0]!, env) as number;
-          const val = evalExpr(args[1]!, env);
+          const count = evalArg(0) as number;
+          const val = evalArg(1);
           if (!Number.isInteger(count) || count < 0) {
             throw new EvalError("INVALID_ARGUMENT", `repeat count must be a non-negative integer, got ${count}`, span);
           }
@@ -332,8 +362,8 @@ export function plan(
           return Object.freeze(out);
         }
         case "concat": {
-          const a = evalExpr(args[0]!, env) as readonly SimonValue[];
-          const b = evalExpr(args[1]!, env) as readonly SimonValue[];
+          const a = evalArg(0) as readonly SimonValue[];
+          const b = evalArg(1) as readonly SimonValue[];
           if (a.length + b.length > limits.maxListLength) {
             throw new EvalError("LIST_TOO_LONG", `concat length ${a.length + b.length} exceeds maxListLength (${limits.maxListLength})`, span);
           }
@@ -342,7 +372,7 @@ export function plan(
           return Object.freeze([...a, ...b]);
         }
         case "flatten": {
-          const lists = evalExpr(args[0]!, env) as readonly (readonly SimonValue[])[];
+          const lists = evalArg(0) as readonly (readonly SimonValue[])[];
           const out: SimonValue[] = [];
           for (const sub of lists) {
             tracker.burnFuel(1, span);
@@ -358,8 +388,8 @@ export function plan(
           return Object.freeze(out);
         }
         case "range": {
-          const start = evalExpr(args[0]!, env) as number;
-          const end = evalExpr(args[1]!, env) as number;
+          const start = evalArg(0) as number;
+          const end = evalArg(1) as number;
           if (!Number.isInteger(start) || !Number.isInteger(end)) {
             throw new EvalError("INVALID_ARGUMENT", `range bounds must be integers`, span);
           }
@@ -376,34 +406,34 @@ export function plan(
           return Object.freeze(out);
         }
         case "len":
-          return (evalExpr(args[0]!, env) as readonly SimonValue[]).length;
+          return (evalArg(0) as readonly SimonValue[]).length;
         case "at": {
-          const list = evalExpr(args[0]!, env) as readonly SimonValue[];
-          const idx = evalExpr(args[1]!, env) as number;
+          const list = evalArg(0) as readonly SimonValue[];
+          const idx = evalArg(1) as number;
           if (!Number.isInteger(idx) || idx < 0 || idx >= list.length) {
             throw new EvalError("INDEX_OUT_OF_BOUNDS", `Index ${idx} out of bounds for list of length ${list.length}`, span);
           }
           return list[idx]!;
         }
         case "at_or": {
-          const list = evalExpr(args[0]!, env) as readonly SimonValue[];
-          const idx = evalExpr(args[1]!, env) as number;
-          const fallback = evalExpr(args[2]!, env);
+          const list = evalArg(0) as readonly SimonValue[];
+          const idx = evalArg(1) as number;
+          const fallback = evalArg(2);
           if (!Number.isInteger(idx)) {
             throw new EvalError("INVALID_ARGUMENT", `at_or index must be an integer, got ${idx}`, span);
           }
           return idx >= 0 && idx < list.length ? list[idx]! : fallback;
         }
         case "reverse": {
-          const list = evalExpr(args[0]!, env) as readonly SimonValue[];
+          const list = evalArg(0) as readonly SimonValue[];
           tracker.burnFuel(Math.max(1, list.length), span);
           tracker.alloc(1, span);
           return Object.freeze([...list].reverse());
         }
         case "slice": {
-          const list = evalExpr(args[0]!, env) as readonly SimonValue[];
-          const start = evalExpr(args[1]!, env) as number;
-          const end = evalExpr(args[2]!, env) as number;
+          const list = evalArg(0) as readonly SimonValue[];
+          const start = evalArg(1) as number;
+          const end = evalArg(2) as number;
           if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start || end > list.length) {
             throw new EvalError("INDEX_OUT_OF_BOUNDS", `Invalid slice [${start}, ${end}) for list of length ${list.length}`, span);
           }
@@ -412,8 +442,8 @@ export function plan(
           return Object.freeze(list.slice(start, end));
         }
         case "contains": {
-          const list = evalExpr(args[0]!, env) as readonly SimonValue[];
-          const target = evalExpr(args[1]!, env);
+          const list = evalArg(0) as readonly SimonValue[];
+          const target = evalArg(1);
           for (const item of list) {
             tracker.burnFuel(1, span);
             if (valuesEqual(item, target, tracker)) return true;
@@ -421,12 +451,12 @@ export function plan(
           return false;
         }
         case "zip_with": {
-          const a = evalExpr(args[0]!, env) as readonly SimonValue[];
-          const b = evalExpr(args[1]!, env) as readonly SimonValue[];
+          const a = evalArg(0) as readonly SimonValue[];
+          const b = evalArg(1) as readonly SimonValue[];
           if (a.length !== b.length) {
             throw new EvalError("LENGTH_MISMATCH", `zip_with requires equal-length lists (${a.length} != ${b.length})`, span);
           }
-          const fnSig = checked.functions.get((args[2] as { name: string }).name)!;
+          const fnSig = checked.functions.get(fnArgName(2))!;
           const out: SimonValue[] = [];
           for (let i = 0; i < a.length; i++) {
             tracker.burnFuel(1, span);
@@ -436,9 +466,9 @@ export function plan(
           return Object.freeze(out);
         }
         case "scan": {
-          const list = evalExpr(args[0]!, env) as readonly SimonValue[];
-          let acc = evalExpr(args[1]!, env);
-          const fnSig = checked.functions.get((args[2] as { name: string }).name)!;
+          const list = evalArg(0) as readonly SimonValue[];
+          let acc = evalArg(1);
+          const fnSig = checked.functions.get(fnArgName(2))!;
           if (list.length + 1 > limits.maxListLength) {
             throw new EvalError("LIST_TOO_LONG", `scan output exceeds maxListLength (${limits.maxListLength})`, span);
           }
@@ -452,8 +482,8 @@ export function plan(
           return Object.freeze(out);
         }
         case "rotate": {
-          const list = evalExpr(args[0]!, env) as readonly SimonValue[];
-          const k = evalExpr(args[1]!, env) as number;
+          const list = evalArg(0) as readonly SimonValue[];
+          const k = evalArg(1) as number;
           if (!Number.isInteger(k)) {
             throw new EvalError("INVALID_ARGUMENT", `rotate shift must be an integer, got ${k}`, span);
           }
@@ -464,8 +494,8 @@ export function plan(
           return Object.freeze([...list.slice(shift), ...list.slice(0, shift)]);
         }
         case "interleave": {
-          const a = evalExpr(args[0]!, env) as readonly SimonValue[];
-          const b = evalExpr(args[1]!, env) as readonly SimonValue[];
+          const a = evalArg(0) as readonly SimonValue[];
+          const b = evalArg(1) as readonly SimonValue[];
           if (a.length + b.length > limits.maxListLength) {
             throw new EvalError("LIST_TOO_LONG", `interleave exceeds maxListLength (${limits.maxListLength})`, span);
           }
@@ -480,8 +510,8 @@ export function plan(
           return Object.freeze(out);
         }
         case "cycle": {
-          const list = evalExpr(args[0]!, env) as readonly SimonValue[];
-          const n = evalExpr(args[1]!, env) as number;
+          const list = evalArg(0) as readonly SimonValue[];
+          const n = evalArg(1) as number;
           if (!Number.isInteger(n) || n < 0) {
             throw new EvalError("INVALID_ARGUMENT", `cycle count must be non-negative integer, got ${n}`, span);
           }
@@ -500,8 +530,8 @@ export function plan(
           return Object.freeze(out);
         }
         case "euclid": {
-          const hits = evalExpr(args[0]!, env) as number;
-          const steps = evalExpr(args[1]!, env) as number;
+          const hits = evalArg(0) as number;
+          const steps = evalArg(1) as number;
           if (!Number.isInteger(hits) || !Number.isInteger(steps) || steps <= 0 || hits < 0 || hits > steps) {
             throw new EvalError("INVALID_ARGUMENT", `euclid(${hits}, ${steps}) requires 0 <= hits <= steps and steps >= 1`, span);
           }
@@ -516,29 +546,29 @@ export function plan(
           tracker.alloc(1, span);
           return Object.freeze(out);
         }
-        case "abs": return normNum(Math.abs(evalExpr(args[0]!, env) as number));
-        case "min": return normNum(Math.min(evalExpr(args[0]!, env) as number, evalExpr(args[1]!, env) as number));
-        case "max": return normNum(Math.max(evalExpr(args[0]!, env) as number, evalExpr(args[1]!, env) as number));
+        case "abs": return normNum(Math.abs(evalArg(0) as number));
+        case "min": return normNum(Math.min(evalArg(0) as number, evalArg(1) as number));
+        case "max": return normNum(Math.max(evalArg(0) as number, evalArg(1) as number));
         case "clamp": {
-          const x = evalExpr(args[0]!, env) as number;
-          const lo = evalExpr(args[1]!, env) as number;
-          const hi = evalExpr(args[2]!, env) as number;
+          const x = evalArg(0) as number;
+          const lo = evalArg(1) as number;
+          const hi = evalArg(2) as number;
           if (lo > hi) throw new EvalError("INVALID_RANGE", `clamp min ${lo} > max ${hi}`, span);
           return normNum(Math.min(Math.max(x, lo), hi));
         }
-        case "floor": return normNum(Math.floor(evalExpr(args[0]!, env) as number));
-        case "ceil": return normNum(Math.ceil(evalExpr(args[0]!, env) as number));
-        case "round": return normNum(Math.round(evalExpr(args[0]!, env) as number));
+        case "floor": return normNum(Math.floor(evalArg(0) as number));
+        case "ceil": return normNum(Math.ceil(evalArg(0) as number));
+        case "round": return normNum(Math.round(evalArg(0) as number));
         case "sqrt": {
-          const x = evalExpr(args[0]!, env) as number;
+          const x = evalArg(0) as number;
           if (x < 0) throw new EvalError("NON_FINITE_NUMBER", `sqrt(${x}) is not a real finite number`, span);
           return normNum(Math.sqrt(x));
         }
-        case "sin": return normNum(Math.sin(evalExpr(args[0]!, env) as number));
-        case "cos": return normNum(Math.cos(evalExpr(args[0]!, env) as number));
-        case "num_to_text": return String(normNum(evalExpr(args[0]!, env) as number));
-        case "bool_to_text": return evalExpr(args[0]!, env) ? "true" : "false";
-        case "str_len": return (evalExpr(args[0]!, env) as string).length;
+        case "sin": return normNum(Math.sin(evalArg(0) as number));
+        case "cos": return normNum(Math.cos(evalArg(0) as number));
+        case "num_to_text": return String(normNum(evalArg(0) as number));
+        case "bool_to_text": return evalArg(0) ? "true" : "false";
+        case "str_len": return (evalArg(0) as string).length;
         default:
           throw new EvalError("UNKNOWN_BUILTIN", `Unknown builtin '${name}'`, span);
       }
@@ -585,12 +615,7 @@ export function plan(
           if (expr.target.kind === "CallExpr") {
             const fnSig = checked.functions.get(expr.target.callee);
             if (!fnSig) {
-              // Builtin with synthetic first arg bound in env
-              const pipeVar = `__pipe_${expr.id}`;
-              const pipeEnv = new Map(env);
-              pipeEnv.set(pipeVar, lhs);
-              const identArg: Expr = { id: expr.left.id, kind: "Ident", name: pipeVar, span: expr.left.span };
-              return evalBuiltin(expr.target.callee, [identArg, ...expr.target.args], pipeEnv, expr.target.span);
+              return evalBuiltin(expr.target.callee, expr.target.args, env, expr.target.span, { value: lhs });
             }
             const rest = expr.target.args.map((a) => evalExpr(a, env));
             return invokeUserFn(fnSig, [lhs, ...rest], expr.target.span);
