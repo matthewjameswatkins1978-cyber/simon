@@ -1,0 +1,87 @@
+// SIMON-004 Integrated Cross-Media Exhibit:
+// One Euclidean pulse pattern transformed by rotate_k, reverse_pat, and invert_pitch
+// drives (1) a 2D affine-transformed turtle motif, (2) a tuned musical phrase on an
+// exact rational beat clock, and (3) synchronized finite animation keyframes.
+
+type Config = {
+  hits: num,
+  steps: num,
+  rotate_k: num,
+  reverse_pat: bool,
+  invert_pitch: bool,
+  tuning: text,
+  seed: num
+}
+
+type PulseCtx = {
+  hits: num,
+  steps: num,
+  invert_pitch: bool,
+  tuning: text,
+  seed: num,
+  hue_base: num
+}
+
+fn pulse_to_cmd(active: bool, idx: num) -> { kind: text, val: num } {
+  if active { { kind: "fwd", val: 26 + (idx % 3) * 8 } } else { { kind: "turn", val: 45 } }
+}
+
+fn pulse_pair(active: bool, idx: num) -> list<{ kind: text, val: num }> {
+  let step_cmd = pulse_to_cmd(active, idx)
+  let turn_cmd = { kind: "turn", val: if active { 135 } else { 30 } }
+  [step_cmd, turn_cmd]
+}
+
+fn idx_to_cmd(idx: num, pat: list<bool>) -> list<{ kind: text, val: num }> {
+  let active = at_or(pat, idx, false)
+  pulse_pair(active, idx)
+}
+
+fn seg_to_action(seg: { x1: num, y1: num, x2: num, y2: num }, color: text) -> action {
+  gfx.segment(seg.x1, seg.y1, seg.x2, seg.y2, color, 2.2)
+}
+
+fn step_event(idx: num, ctx: PulseCtx) -> list<action> {
+  let beat_dur = time.rat(1, 2)
+  let t_start = time.mul(time.rat(idx, 1), beat_dur)
+  let deg = idx * 2 - 2
+  let base_step = music.scale_degree(0, [0, 2, 4, 7, 9], deg)
+  let pitch_step = if ctx.invert_pitch { music.invert(base_step, 4) } else { base_step }
+  let hz = music.step_to_hz(pitch_step, ctx.tuning)
+  let color = gfx.hsl_hex(math.mod(ctx.hue_base + idx * 28, 360), 0.78, 0.62)
+  let angle = idx * (360 / ctx.steps)
+  let rad = angle * math.pi() / 180
+  let kx = cos(rad) * 42
+  let ky = sin(rad) * 42
+  [
+    music.tone(hz, t_start.n, t_start.d, beat_dur.n, beat_dur.d, 0.82, pitch_step, ctx.tuning),
+    anim.keyframe(t_start.n, t_start.d, kx, ky, 1 + (idx % 3) * 0.25, angle, color)
+  ]
+}
+
+on compose(e: Config) -> list<action> {
+  let base_pat = euclid(e.hits, e.steps)
+  let rot_pat = base_pat |> rotate(e.rotate_k)
+  let pat = if e.reverse_pat { rot_pat |> reverse() } else { rot_pat }
+  let indices = range(0, e.steps)
+  let cmds = indices |> map_ctx(pat, idx_to_cmd) |> flatten()
+  let mat = gfx.mat_mul(
+    gfx.mat_translate(0, 0),
+    gfx.mat_rotate(e.rotate_k * 22.5)
+  )
+  let segs = gfx.turtle_path(cmds, mat)
+  let r0 = rand.next(e.seed)
+  let hue_base = floor(r0.value * 360)
+  let motif_color = gfx.hsl_hex(hue_base, 0.8, 0.64)
+  let gfx_actions = segs |> map_ctx(motif_color, seg_to_action)
+  let pctx = {
+    hits: e.hits,
+    steps: e.steps,
+    invert_pitch: e.invert_pitch,
+    tuning: e.tuning,
+    seed: e.seed,
+    hue_base
+  }
+  let media_actions = indices |> map_ctx(pctx, step_event) |> flatten()
+  concat(gfx_actions, media_actions)
+}

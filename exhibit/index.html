@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Simon Cross-Media Exhibit (SIMON-004)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0d1016; color: #e8ecf4; margin: 2rem; }
+    .controls { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; align-items: center; }
+    label { display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; }
+    #svg-stage svg { border: 1px solid #2b3242; border-radius: 8px; }
+    #status { font-family: monospace; font-size: 0.85rem; color: #9cb2d8; margin-top: 0.75rem; }
+  </style>
+</head>
+<body>
+  <h1>Simon — Cross-Media Pattern Exhibit</h1>
+  <p>One finite Euclidean pattern drives vector geometry, tuned Web Audio notes, and synchronized animation keyframes.</p>
+  <div class="controls">
+    <label>Rotate k <input id="rotate_k" type="number" min="-8" max="8" value="0" /></label>
+    <label><input id="reverse_pat" type="checkbox" /> Reverse pattern</label>
+    <label><input id="invert_pitch" type="checkbox" /> Invert pitch</label>
+    <label>Tuning
+      <select id="tuning">
+        <option value="12-edo">12-edo</option>
+        <option value="19-edo">19-edo</option>
+        <option value="31-edo">31-edo</option>
+        <option value="just-5limit">just-5limit</option>
+      </select>
+    </label>
+    <label>Seed <input id="seed" type="number" value="42" /></label>
+    <button id="play-btn" type="button">Play Audio Phrase</button>
+  </div>
+  <div id="svg-stage"></div>
+  <div id="status"></div>
+  <script type="module" src="./demo.bundle.js"></script>
+</body>
+</html>

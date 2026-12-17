@@ -12,3 +12,4 @@ export {
   createTurtleHost,
   createUiHost,
 } from "./reference-capabilities.js";
+export { EXHIBIT_CAPABILITIES, EXHIBIT_MANIFEST, createExhibitHost } from "./exhibit-capabilities.js";
