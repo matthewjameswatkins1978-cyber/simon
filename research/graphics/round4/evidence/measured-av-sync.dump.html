@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>MEASUREMENTS_DONE</title>
+</head>
+<body>
+<h1>SIMON-GRAPHICS-004 — AV sync measurements (scheduling evidence, NOT audition)</h1>
+<p>This page measures browser clock behaviour and lookahead scheduling with real
+   timers. It makes NO sound: everything below is scheduling evidence; audible
+   audition is human dogfood and is never claimed here.</p>
+<pre id="results">{
+  "harness": "SIMON-GRAPHICS-004",
+  "kind": "scheduling-evidence-not-audition",
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.0.0 Safari/537.36 Edg/160.0.0.0",
+  "sampleRate": 48000,
+  "baseLatency": 0.01,
+  "outputLatency": 0,
+  "contextState": "running",
+  "audioClockRunning": true,
+  "drift": {
+    "n": 74,
+    "slopePerMs": 0.0009990547227543898,
+    "ppm": -945.27724561011,
+    "offsetMs": 242.81154299005627,
+    "maxResidualMs": 83.46231471073109
+  },
+  "twoContext": {
+    "samples": 74,
+    "spreadFirstMs": 0,
+    "spreadLastMs": 18.666666666667275,
+    "spreadMinMs": 0,
+    "spreadMaxMs": 21.33333333333365,
+    "divergenceMs": 18.666666666667275
+  },
+  "strategySetInterval": {
+    "driver": "setInterval25",
+    "ticks": 100,
+    "maxTickGapMs": 0.03200000000000003,
+    "p95TickGapMs": 0.03200000000000003,
+    "scheduledNotes": 6,
+    "duplicates": 0,
+    "lateNotes": 1,
+    "minScheduleMarginMs": -32.00000000000003,
+    "maxConversionErrorSec": 0
+  },
+  "strategyRaf": {
+    "driver": "requestAnimationFrame",
+    "ticks": 151,
+    "maxTickGapMs": 0.021333333333334537,
+    "p95TickGapMs": 0.021333333333334537,
+    "scheduledNotes": 6,
+    "duplicates": 0,
+    "lateNotes": 0,
+    "minScheduleMarginMs": 0,
+    "maxConversionErrorSec": 0
+  },
+  "avSyncSanity": {
+    "beatAt1004": {
+      "n": 8,
+      "d": 1
+    },
+    "frameIndexAt1004": 96,
+    "expected": {
+      "beat": {
+        "n": 8,
+        "d": 1
+      },
+      "frameIndex": 96
+    },
+    "pass": true
+  }
+}</pre>
+<!-- the slow image keeps window `load` open until the real-time program ends -->
+<img src="/slow?ms=16000" alt="" width="1" height="1">
+<script type="module">
+  import { createTempoMap, spbFromBpm } from '../lib/tempo-map.js';
+  import { createLookaheadScheduler } from '../lib/lookahead-scheduler.js';
+  import { createAvSync, estimateDrift } from '../lib/av-sync.js';
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const results = { harness: 'SIMON-GRAPHICS-004', kind: 'scheduling-evidence-not-audition', ua: navigator.userAgent };
+
+  // ---------- context setup ----------
+  const ctxA = new AudioContext();
+  const ctxB = new AudioContext();
+  try { await ctxA.resume(); await ctxB.resume(); } catch (e) { /* reported below */ }
+  results.sampleRate = ctxA.sampleRate;
+  results.baseLatency = ctxA.baseLatency;
+  results.outputLatency = ctxA.outputLatency;
+  results.contextState = ctxA.state;
+
+  // ---------- phase 1: clock drift + two-context spread (8 s, 100 ms cadence) ----------
+  const samples = [];
+  const spreads = [];
+  const t0 = performance.now();
+  while (performance.now() - t0 < 8000) {
+    samples.push({ hostMs: performance.now(), audioSec: ctxA.currentTime });
+    spreads.push(ctxA.currentTime - ctxB.currentTime);
+    await sleep(100);
+  }
+  results.audioClockRunning = (samples[samples.length - 1].audioSec - samples[0].audioSec) > 0.5;
+  const drift = estimateDrift(samples);
+  results.drift = drift.ok ? drift.drift : { error: drift.error.code };
+  results.twoContext = {
+    samples: spreads.length,
+    spreadFirstMs: spreads[0] * 1000,
+    spreadLastMs: spreads[spreads.length - 1] * 1000,
+    spreadMinMs: Math.min(...spreads) * 1000,
+    spreadMaxMs: Math.max(...spreads) * 1000,
+    divergenceMs: (spreads[spreads.length - 1] - spreads[0]) * 1000,
+  };
+
+  // ---------- shared scheduling exercise (tempo change mid-run) ----------
+  const map120to60 = createTempoMap([
+    { beat: { n: 0, d: 1 }, secondsPerBeat: spbFromBpm(120).value },
+    { beat: { n: 8, d: 1 }, secondsPerBeat: spbFromBpm(60).value },
+  ]).map;
+  const beatSecFloat = (b) => (b < 8 ? b * 0.5 : 4 + (b - 8) * 1.0); // independent float oracle
+
+  function runStrategy(driverName, drive) {
+    return new Promise((resolve) => {
+      const scheduled = [];
+      const engine = {
+        scheduleNote(n) { scheduled.push({ ...n, atAudioNow: ctxA.currentTime }); },
+        stopAll() {},
+      };
+      const sched = createLookaheadScheduler({
+        noteStream: (from, to) => {
+          const notes = [];
+          for (let b = Math.ceil(from.n / from.d); b < to.n / to.d; b++) {
+            notes.push({ beat: { n: b, d: 1 }, hz: 220, duration: { n: 1, d: 4 }, gain: 0.1 });
+          }
+          return notes;
+        },
+        tempoMap: map120to60,
+        engine,
+        lookaheadSec: 0.15,
+      });
+      const tickGaps = [];
+      let lastTick = null;
+      const anchorSec = ctxA.currentTime;
+      sched.start(anchorSec);
+      const done = () => {
+        const gaps = tickGaps.slice(1).map((g, i) => g - tickGaps[i]);
+        const dupKey = (n) => n.atBeat.n + '/' + n.atBeat.d;
+        const seen = new Set();
+        let duplicates = 0;
+        let maxConvErr = 0;
+        let lateNotes = 0;
+        let minMarginMs = Infinity;
+        for (const n of scheduled) {
+          const k = dupKey(n);
+          if (seen.has(k)) duplicates += 1;
+          seen.add(k);
+          const expected = anchorSec + (beatSecFloat(n.atBeat.n) - 0); // anchor beat 0 => map-sec 0
+          maxConvErr = Math.max(maxConvErr, Math.abs(n.atSeconds - expected));
+          if (n.atSeconds < n.atAudioNow) lateNotes += 1;
+          minMarginMs = Math.min(minMarginMs, (n.atSeconds - n.atAudioNow) * 1000);
+        }
+        const sorted = gaps.slice().sort((a, b) => a - b);
+        resolve({
+          driver: driverName,
+          ticks: tickGaps.length,
+          maxTickGapMs: gaps.length ? Math.max(...gaps) : 0,
+          p95TickGapMs: sorted.length ? sorted[Math.floor(sorted.length * 0.95)] : 0,
+          scheduledNotes: scheduled.length,
+          duplicates,
+          lateNotes,
+          minScheduleMarginMs: minMarginMs === Infinity ? null : minMarginMs,
+          maxConversionErrorSec: maxConvErr,
+        });
+      };
+      drive(
+        () => {
+          tickGaps.push(ctxA.currentTime);
+          const r = sched.tick(ctxA.currentTime);
+          if (!r.ok && r.error && r.error.code === 'SCHED_SESSION_BUDGET') sched.stop();
+        },
+        () => { sched.stop(); done(); }
+      );
+    });
+  }
+
+  // strategy A: setInterval(25 ms) driver (2.5 s)
+  results.strategySetInterval = await runStrategy('setInterval25', (tick, finish) => {
+    const id = setInterval(tick, 25);
+    setTimeout(() => { clearInterval(id); finish(); }, 2500);
+  });
+
+  // strategy B: requestAnimationFrame driver (2.5 s)
+  results.strategyRaf = await runStrategy('requestAnimationFrame', (tick, finish) => {
+    let stopped = false;
+    const loop = () => { if (stopped) return; tick(); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+    setTimeout(() => { stopped = true; finish(); }, 2500);
+  });
+
+  // ---------- sanity: av-sync mapping against the same map (exact oracle) ----------
+  const av = createAvSync({ tempoMap: map120to60, fps: 12, totalBeats: { n: 16, d: 1 } });
+  av.setAnchor({ n: 0, d: 1 }, 1000);
+  const frame = av.frameAtAudio(1004); // beat 8 => frame 96 (8 * 12)
+  results.avSyncSanity = {
+    beatAt1004: av.beatAtAudio(1004).value,
+    frameIndexAt1004: frame.frame.frameIndex,
+    expected: { beat: { n: 8, d: 1 }, frameIndex: 96 },
+    pass: frame.frame.frameIndex === 96,
+  };
+
+  document.getElementById('results').textContent = JSON.stringify(results, null, 2);
+  document.title = 'MEASUREMENTS_DONE';
+</script>
+
+
+</body></html>

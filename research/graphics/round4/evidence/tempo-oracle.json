@@ -1,0 +1,78 @@
+{
+  "source": "hand-derived from tempo definitions (see tempo-map.test.js)",
+  "differences": 0,
+  "cases": [
+    {
+      "case": "120bpm @ beat 4/1",
+      "expected": {
+        "n": 2,
+        "d": 1
+      },
+      "got": {
+        "n": 2,
+        "d": 1
+      },
+      "match": true
+    },
+    {
+      "case": "120bpm @ beat 3/1",
+      "expected": {
+        "n": 3,
+        "d": 2
+      },
+      "got": {
+        "n": 3,
+        "d": 2
+      },
+      "match": true
+    },
+    {
+      "case": "120→60@4 @ beat 4/1",
+      "expected": {
+        "n": 2,
+        "d": 1
+      },
+      "got": {
+        "n": 2,
+        "d": 1
+      },
+      "match": true
+    },
+    {
+      "case": "120→60@4 @ beat 5/1",
+      "expected": {
+        "n": 3,
+        "d": 1
+      },
+      "got": {
+        "n": 3,
+        "d": 1
+      },
+      "match": true
+    },
+    {
+      "case": "120→60@4 @ beat 8/1",
+      "expected": {
+        "n": 6,
+        "d": 1
+      },
+      "got": {
+        "n": 6,
+        "d": 1
+      },
+      "match": true
+    },
+    {
+      "case": "120→60@4 @ beat 12/1",
+      "expected": {
+        "n": 10,
+        "d": 1
+      },
+      "got": {
+        "n": 10,
+        "d": 1
+      },
+      "match": true
+    }
+  ]
+}

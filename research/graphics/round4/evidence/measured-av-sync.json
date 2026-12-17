@@ -1,0 +1,62 @@
+{
+  "harness": "SIMON-GRAPHICS-004",
+  "kind": "scheduling-evidence-not-audition",
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.0.0 Safari/537.36 Edg/160.0.0.0",
+  "sampleRate": 48000,
+  "baseLatency": 0.01,
+  "outputLatency": 0,
+  "contextState": "running",
+  "audioClockRunning": true,
+  "drift": {
+    "n": 74,
+    "slopePerMs": 0.0009990547227543898,
+    "ppm": -945.27724561011,
+    "offsetMs": 242.81154299005627,
+    "maxResidualMs": 83.46231471073109
+  },
+  "twoContext": {
+    "samples": 74,
+    "spreadFirstMs": 0,
+    "spreadLastMs": 18.666666666667275,
+    "spreadMinMs": 0,
+    "spreadMaxMs": 21.33333333333365,
+    "divergenceMs": 18.666666666667275
+  },
+  "strategySetInterval": {
+    "driver": "setInterval25",
+    "ticks": 100,
+    "maxTickGapMs": 0.03200000000000003,
+    "p95TickGapMs": 0.03200000000000003,
+    "scheduledNotes": 6,
+    "duplicates": 0,
+    "lateNotes": 1,
+    "minScheduleMarginMs": -32.00000000000003,
+    "maxConversionErrorSec": 0
+  },
+  "strategyRaf": {
+    "driver": "requestAnimationFrame",
+    "ticks": 151,
+    "maxTickGapMs": 0.021333333333334537,
+    "p95TickGapMs": 0.021333333333334537,
+    "scheduledNotes": 6,
+    "duplicates": 0,
+    "lateNotes": 0,
+    "minScheduleMarginMs": 0,
+    "maxConversionErrorSec": 0
+  },
+  "avSyncSanity": {
+    "beatAt1004": {
+      "n": 8,
+      "d": 1
+    },
+    "frameIndexAt1004": 96,
+    "expected": {
+      "beat": {
+        "n": 8,
+        "d": 1
+      },
+      "frameIndex": 96
+    },
+    "pass": true
+  }
+}

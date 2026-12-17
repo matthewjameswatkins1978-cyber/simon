@@ -1,0 +1,200 @@
+{
+  "script": "start@10 · tick(10)×2 · tick(11) · tempo 120→60 @12 · tick(12) · tick(13) · seek(6)@20 · tick(20) · stop",
+  "deterministicRestart": true,
+  "runA": {
+    "events": [
+      {
+        "label": "start",
+        "state": "running",
+        "error": null
+      },
+      {
+        "label": "tick(10)",
+        "state": "running",
+        "scheduled": 1,
+        "error": null
+      },
+      {
+        "label": "tick(10) again",
+        "state": "running",
+        "scheduled": 0,
+        "error": null
+      },
+      {
+        "label": "tick(11)",
+        "state": "running",
+        "scheduled": 2,
+        "error": null
+      },
+      {
+        "label": "tempo-change@12",
+        "state": "running",
+        "error": null
+      },
+      {
+        "label": "tick(12)",
+        "state": "running",
+        "scheduled": 1,
+        "error": null
+      },
+      {
+        "label": "tick(13)",
+        "state": "running",
+        "scheduled": 1,
+        "error": null
+      },
+      {
+        "label": "seek(6)@20",
+        "state": "running",
+        "error": null
+      },
+      {
+        "label": "tick(20)",
+        "state": "running",
+        "scheduled": 1,
+        "error": null
+      },
+      {
+        "label": "stop",
+        "state": "stopped",
+        "error": null
+      }
+    ],
+    "schedule": [
+      {
+        "beat": "0/1",
+        "atSeconds": 10,
+        "durationSeconds": 0.125,
+        "hz": 220
+      },
+      {
+        "beat": "1/1",
+        "atSeconds": 10.5,
+        "durationSeconds": 0.125,
+        "hz": 240
+      },
+      {
+        "beat": "2/1",
+        "atSeconds": 11,
+        "durationSeconds": 0.125,
+        "hz": 260
+      },
+      {
+        "beat": "4/1",
+        "atSeconds": 12,
+        "durationSeconds": 0.25,
+        "hz": 300
+      },
+      {
+        "beat": "5/1",
+        "atSeconds": 13,
+        "durationSeconds": 0.25,
+        "hz": 320
+      },
+      {
+        "beat": "6/1",
+        "atSeconds": 20,
+        "durationSeconds": 0.25,
+        "hz": 340
+      }
+    ]
+  },
+  "runB": {
+    "events": [
+      {
+        "label": "start",
+        "state": "running",
+        "error": null
+      },
+      {
+        "label": "tick(10)",
+        "state": "running",
+        "scheduled": 1,
+        "error": null
+      },
+      {
+        "label": "tick(10) again",
+        "state": "running",
+        "scheduled": 0,
+        "error": null
+      },
+      {
+        "label": "tick(11)",
+        "state": "running",
+        "scheduled": 2,
+        "error": null
+      },
+      {
+        "label": "tempo-change@12",
+        "state": "running",
+        "error": null
+      },
+      {
+        "label": "tick(12)",
+        "state": "running",
+        "scheduled": 1,
+        "error": null
+      },
+      {
+        "label": "tick(13)",
+        "state": "running",
+        "scheduled": 1,
+        "error": null
+      },
+      {
+        "label": "seek(6)@20",
+        "state": "running",
+        "error": null
+      },
+      {
+        "label": "tick(20)",
+        "state": "running",
+        "scheduled": 1,
+        "error": null
+      },
+      {
+        "label": "stop",
+        "state": "stopped",
+        "error": null
+      }
+    ],
+    "schedule": [
+      {
+        "beat": "0/1",
+        "atSeconds": 10,
+        "durationSeconds": 0.125,
+        "hz": 220
+      },
+      {
+        "beat": "1/1",
+        "atSeconds": 10.5,
+        "durationSeconds": 0.125,
+        "hz": 240
+      },
+      {
+        "beat": "2/1",
+        "atSeconds": 11,
+        "durationSeconds": 0.125,
+        "hz": 260
+      },
+      {
+        "beat": "4/1",
+        "atSeconds": 12,
+        "durationSeconds": 0.25,
+        "hz": 300
+      },
+      {
+        "beat": "5/1",
+        "atSeconds": 13,
+        "durationSeconds": 0.25,
+        "hz": 320
+      },
+      {
+        "beat": "6/1",
+        "atSeconds": 20,
+        "durationSeconds": 0.25,
+        "hz": 340
+      }
+    ]
+  }
+}
