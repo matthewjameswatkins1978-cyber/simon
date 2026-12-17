@@ -33,6 +33,14 @@ test("verifyTaskForRepresentation verifies Simon IR and sandboxed JS accurately"
   const c1 = check(fs.readFileSync("examples/w1_turtle_star.simon", "utf8"), { manifest: REFERENCE_MANIFEST });
   const irStr = JSON.stringify(astToIr(c1.ast!));
   assert.equal(verifyTaskForRepresentation("G-W1", "simon-ir", irStr).ok, true);
+  assert.equal(
+    verifyTaskForRepresentation(
+      "G-W1",
+      "simon-p",
+      `fn step(i: num) -> list<action> = [turtle.forward(40 + (i % 4) * 15), turtle.turn(170)]\non draw(e: { steps: num }) -> list<action> = concat([turtle.pen(true), turtle.color("ink")], 0..e.steps |> map(step) |> flatten())`
+    ).ok,
+    true
+  );
   assert.equal(verifyTaskForRepresentation("G-W1", "js-untyped", JS_W1).ok, true);
   assert.equal(verifyTaskForRepresentation("G-W1", "js-untyped", "function draw() { return []; }").ok, false);
 });

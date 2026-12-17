@@ -1,4 +1,4 @@
-# Simon Language Guide (0.x Provisional Canonical A+)
+# Simon Language Guide (0.x Provisional A+ & Simon-P)
 
 Simon is a small, pure, deterministic, statically typed, AI-first multimedia language. Programs compute immutable state transitions and ordered `action` values; the host application validates and executes actions.
 
@@ -36,10 +36,19 @@ npm run simon -- plan examples/w1_turtle_star.simon --event draw --payload '{"st
 | 2 | `&&` | Logical AND (short-circuit `bool`) |
 | 3 | `==`, `!=` | Structural equality (same compatible type) |
 | 4 | `<`, `<=`, `>`, `>=` | Numeric comparison |
-| 5 | `+`, `-`, `++` | Numeric add/sub; `++` is `text` concatenation |
-| 6 | `*`, `/`, `%` | Numeric mul/div/remainder (`/0` and `%0` fail) |
-| Unary | `-`, `!` | Numeric negation, boolean NOT |
+| 5 | `@` | Timed segment `value @ duration` -> `hold(value, duration)` (non-assoc; positive rational duration) |
+| 6 | `..` | Half-open integer range `start..end` -> `range(start, end)` (non-assoc) |
+| 7 | `+`, `-`, `++` | Numeric add/sub; `++` is `text` concatenation |
+| 8 | `*`, `/`, `%` | Numeric mul/div/remainder (`/0` and `%0` fail; `1/4` is division) |
+| Unary | `-`, `!` | Numeric negation (`-1/4r` unsupported; use `rat(-1, 4)`), boolean NOT |
 | Postfix | `.field`, `f(...)`, `ns.verb(...)` | Record field access, function call, pure-lib or capability call |
+
+## 2a. Simon-P Additions (Experimental)
+
+- **Expression-bodied declarations**: `fn square(x: num) -> num = x * x` (brace `{ ... }` bodies remain valid). Newline continuations are allowed after `=` and after infix operators, or before `|>`.
+- **Exact rationals**: `1/4r` is a contiguous unsigned rational literal equivalent to `rat(1, 4)` -> `{ n: 1, d: 4 }` (safe integers, canonical `d > 0`, `0/d` -> `0/1`). Signed rationals use `rat(-1, 4)`. No implicit `num <-> rat` conversion.
+- **Timed segments**: `v @ 1/4r` is equivalent to `hold(v, 1/4r)` -> `{ value: v, duration: { n: 1, d: 4 } }`. Durations must be strictly positive exact rationals; `action` values cannot be nested inside `hold`.
+- **Half-open ranges**: `0..8` is equivalent to `range(0, 8)` (`[0, 1, ..., 7]`); descending/empty ranges return `[]`.
 
 ## 3. Records & Updates
 
@@ -49,7 +58,7 @@ npm run simon -- plan examples/w1_turtle_star.simon --event draw --payload '{"st
 
 ## 4. Pure Libraries vs Host Capabilities
 
-- **Pure libraries** (`simon-lang/std/*`): `std.text`, `std.math`, `std.time`, `std.rand`, `std.gfx`, `std.music`. Selected by the host via `Context.libraries`, fuel/allocation metered, zero side effects.
+- **Pure libraries** (`simon-lang/std/*`): `std.text`, `std.math`, `std.time`, `std.rand`, `std.gfx`, `std.music`, `std.pattern`. Selected by the host via `Context.libraries`, fuel/allocation metered, zero side effects.
 - **Capabilities** (`Context.manifest`): `turtle.*`, `music.*`, `ui.*`, `data.*`, `gfx.segment`, `music.tone`, `anim.keyframe`. Calling a capability constructs an immutable `action` value; the host validates and executes the plan in `run()`.
 
 ## 5. Testing Pure Calculations Without a Renderer

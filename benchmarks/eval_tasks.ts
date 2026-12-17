@@ -29,6 +29,7 @@ import {
 export type EvalTaskKind = "generation" | "comprehension" | "modification" | "hole_repair";
 export type EvalRepresentation =
   | "simon-a"
+  | "simon-p"
   | "simon-b"
   | "simon-c"
   | "simon-lisp"
