@@ -1,0 +1,50 @@
+# SIMON-R2 — Four Pi research packets: executable evidence
+
+2026-12-17 · Matthew authorises a second parallel round; Lucy coordinates and reviews. Antigravity owns implementation/repair of SIMON-004 and its branch. These four research assignments are deliberately disjoint and may proceed during repairs. No paid model/API calls, new dependencies, external deployment, or public release without Matthew's approval.
+
+## Binding, inputs and ownership (applies to every lane)
+
+- Repository: https://github.com/matthewjameswatkins1978-cyber/simon
+- Read [SIMON-004 independent review](https://github.com/matthewjameswatkins1978-cyber/simon/blob/1a81d9d96e69b591dc506a6652d73a055a6a50d8/docs/SIMON-004-INDEPENDENT-REVIEW.md), [foundation](https://github.com/matthewjameswatkins1978-cyber/simon/blob/e164c4b24d23a6f004426faba8789cbf00895c4a/docs/SIMON-004-LANGUAGE-FOUNDATION-PACKET.md), [Simon-P experiment](https://github.com/matthewjameswatkins1978-cyber/simon/blob/06430bf71353129cc93f22ce1e7fabd092fb5f59/docs/SIMON-004-SIMON-P-SYNTAX-DELTA.md) and [Round 1 synthesis](https://github.com/matthewjameswatkins1978-cyber/simon/blob/18e89ed0a73d2cd70ed68cafba9c72cf85f406a4/docs/SIMON-004-RESEARCH-SYNTHESIS.md). Inspect implementation at pinned `cd758327052e43ca1e51fd3f4ccf82c36b9495c0` through git show/fetch, not by checking it out over your branch. The implementation is under repair; do not assume its current behavior is correct.
+- Work exclusively in your original research worktree and branch, append new artifacts under `research/<lane>/round2/`. Keep original files and Round 1 history intact. Check local status and origin before edits; don't change source, tests or docs outside your lane. No writes to main, synthesis, or simon-004 implementation branch, no merges, no force pushes. Use original independent branch heads as parent or verify a legitimate newer head. Independently written compact JS/TS prototypes and fixtures, no copied GPL/AGPL implementations.
+- Produce `FINDINGS.md`, `RECOMMENDATIONS.md`, `EXPERIMENTS.md` and executable reproduction commands/fixtures, original source references/provenance where used, and compact `RECEIPT.md` with exact tested SHA, actual pass/fail counts, limitations, analysis vs experiments, and actionable handoff. Commit/push to your original origin branch; verify remote head. Record scoped compact LK continuity if authorised/available; otherwise receipt is durable GitHub fallback. Notify Lucy with exact commit, commands, strongest results and true status. No unauthorised dual writes. A message/store receipt isn't proof of completion. Lucy reviews useful evidence and Antigravity integrates explicitly if needed.
+
+## SIMON-LOGIC-002 — DeepSeek
+
+**Worktree:** F:\Projects\simon-research-logic · branch `research/logic` · Round 1 `8b004f729cfde861f48eb45fae9def34bc5a9603`.
+**Objective:** Make Simon difficult to miscompile or misrepair. Independent bounded conformance oracle, not core changes. 
+- Derive systematic fixture generator (small exhaustive or seeded) for A+ pipeline vs direct call equivalence, operator precedence, synthetic binding hygiene, immutable record updates, lexical scope, typed hole expected type and node metadata. Cover F01/F02 explicitly: nested pipe/arithmetic/unary/field, adversarial authored identifier, unicode lexical/formatter boundaries, stale revisions. Golden AST/expected value independently specified, not just roundtripping correlated implementations.
+- Extend to proposed expression bodies, range and exact timed syntax ambiguity. Create matched pairs for explicit `rat`/ `hold` and `1/4r`/ `@` and malformed variants. Spell out grammar/precedence policy and expected errors; avoid implementing a second full parser. Test source/AST/semantic/repair identity separately.
+- Explore a compact machine-oriented conformance corpus/harness that a small model can use for repair; prepare held-out tasks and semantic oracle, no claims about model accuracy without live authorised trials.
+- Deliver few high-value reproducible property fixtures and independent results on pinned revision where possible; deliberately distinguish currently failing fixtures from proposal-only syntax. Quantify fixture coverage and test runtime. Keep work compact. 
+
+## SIMON-MATH-002 — Meta Wonder
+
+**Worktree:** F:\Projects\simon-research-mathematics · branch `research/mathematics` · Round 1 `ca46701d884c9492843e653966a68982724d0560`.
+**Objective:** Exact time and numerical contract reference for Simon, not a new numeric tower.
+- Build independent BigInt reference oracle (research only) for bounded safe-int rational normalization, add/subtract/multiply, order/equality, tick conversions, half-open windows, positive durations, negative pickup times, prefix-sum onsets and period alignment (thirds, 3:4 and 3/4). Compare finite safe-int library algorithm to oracle, label conservative overflow rejections vs wrong answers; explicit cross-cancellation and safe intermediate policy. Include generated near-boundary cases and malformed structural pairs. Numeric inputs remain finite; no implicit conversion.
+- Compare exact rational pairs vs integer ticks, identify the smallest representation that correctly meets cross-media requirements; test alternating prime denominators and overflow without huge unbounded workloads. Recommend fuel/alloc costs, 2 or 3 line invariants per operation, optional host BigInt fallback only as proposal with bounded limits.
+- Test finite matrix/angle and seeded RNG numerical properties related to F03, recommend narrowly scoped fixes for overflow/unsafe integer vs broader changes. Coordinate ownership: music owns musical pattern semantics, graphics owns rendering; provide exact time oracle to both via pinned receipt, no implementation changes.
+- Deliver runnable oracle and independent comparisons, with seed/reproduction and measurable cost. No speculative category theory engine, reverse AD or general solver.
+
+## SIMON-GRAPHICS-002 — Mimo 2.6 Pro
+
+**Worktree:** F:\Projects\simon-research-graphics · branch `research/graphics` · Round 1 `8c0d1dc6559bf50f2e66c62c00ef5b17307fa6c1`.
+**Objective:** Prove a small, safe and meaningful visual/animation interpretation of shared timed patterns.
+- Build isolated original prototype using finite typed path segments and timed value/keyframe data (explicit rational offsets and interpolation). Same finite pattern -> original compelling visual motif, transformation only changes underlying pattern, no independent fake visual transform; validate exact onset oracle, finite coordinates, duration/ordering and bounded expansion. Compare static SVG and live timeline; draw real animation visibly. Demonstrate baseline + isolated rotate/reverse, fixed seed, visual evidence screenshots or generated SVG, timestamp trace. Use host-side clock, no ambient authority for Simon.
+- Investigate safe SVG emission: strict color schemas and DOM/XML attribute construction with hostile-looking but harmless strings; no raw unchecked markup or executable payloads. Fail-closed validation before rendering, preflight caps and honest error evidence. Test negative inputs; no exploitation against real sites or deployment.
+- Prototype single-session playback/cancel/restart contract, interpolation (linear plus optional simple easing). Show shared authoritative source/reference data and avoid duplicated demo scripts. Host must not synthesize unbounded frames; finite track and playback scheduler. Coordinate with music lane via exact timeline fixture; dimensions/time semantics separately defined.
+- Deliver 1-2 compact runnable visual experiments and test evidence, advice for Antigravity F04/F05. SDF, OKLCH and richer effects deferred unless free after essentials; make no claims of actual repaired implementation.
+
+## SIMON-MUSIC-002 — Muse Ember
+
+**Worktree:** F:\Projects\simon-research-music · branch `research/music` · Round 1 `56f84ba5fe0f35bc01d3615905bff21150efec28`.
+**Objective:** Establish a small but genuinely musical timed-pattern algebra and independent musical oracle suitable for Simon-P, not a sequencer engine.
+- Design finite typed segments `{value,duration}` and explicit musical event values (rests, integer steps, tuning context, no magic pitch). Derive onsets by exact prefix sum; specify rotation/reversal (segment duration travels with value), transposition/inversion, explicit rest/pickup/window semantics, pitch octave wrapping in 12/19/31 EDO and just tuning contexts. Correct potential 12-only scale-degree bias in proposed interfaces; provide invariant fixtures, not changes to current core.
+- Construct musically convincing short phrase, polyrhythm and transformed variation. One rhythm pattern drives note/rest decisions, pitch/time and the same onset/event trace consumable by graphics/animation. Test zero hits (defined silence), Euclidean hits, transform-only changes, total-duration invariant, exact aligned boundaries, pitch group laws and explicit tunings. Ensure no confounding changes to tuning when testing rotation.
+- Use exact rational oracle from math if available, independent small implementation if not, preserve explicit evidence of assumptions. Optional short host-generated audio file or notation as artifact, respect bounded runtime, no third-party sound assets or heavy dependencies. Do not claim listening unless actually heard.
+- Deliver concise minimal music vocabulary and executable fixtures; optional richer PLR, pitch-class or voice-leading examples only after essential semantics. No general DSP, DAW integration or Fretpress dependency.
+
+## Coordination / acceptance
+
+These are research/evidence packets, not four competing implementations. Agents choose exact algorithms independent of Antigravity. Review gate is runnable evidence tied to branch SHA, not just prose; negative results welcome. If insertion into current code requires changes to shared core or host, hand off the concrete proposed contract and fixture to Lucy; she coordinates Antigravity. No waiting for other lanes where independent experiments can proceed. No agents consume paid live benchmark APIs under this packet. 
