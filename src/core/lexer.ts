@@ -12,7 +12,9 @@ export type TokenKind =
   | "IDENT"
   | "HOLE"
   | "NUM"
+  | "RAT"
   | "TEXT"
+  | "AT"
   | "ARROW"
   | "PIPE"
   | "DOTDOT"
@@ -93,6 +95,7 @@ const ONE_CHAR_OPS: Readonly<Record<string, TokenKind>> = {
   ",": "COMMA",
   ":": "COLON",
   ".": "DOT",
+  "@": "AT",
 };
 
 function isIdentStart(ch: string): boolean {
@@ -265,13 +268,58 @@ export function lex(
       continue;
     }
 
-    // Number literal
+    // Number or contiguous rational literal
     if (isDigit(ch)) {
       let raw = "";
       while (i < source.length && isDigit(source[i]!)) {
         raw += source[i]!;
         i++;
         col++;
+      }
+      // Check for contiguous rational literal <digits>/<digits>r (or malformed variants)
+      if (source[i] === "/" && i + 1 < source.length && isDigit(source[i + 1]!)) {
+        let j = i + 1;
+        let denPart = "";
+        while (j < source.length && isDigit(source[j]!)) {
+          denPart += source[j]!;
+          j++;
+        }
+        if (source[j] === "." && j + 1 < source.length && isDigit(source[j + 1]!)) {
+          let k = j + 1;
+          while (k < source.length && isDigit(source[k]!)) k++;
+          if (source[k] === "r") {
+            while (source[k] === "r") k++;
+            col += k - i;
+            i = k;
+            pushError("MALFORMED_RATIONAL", `Decimal denominator in rational literal '${source.slice(start, i)}'`, start, i, sLine, sCol);
+            continue;
+          }
+        }
+        if (source[j] === "r") {
+          if (source[j + 1] === "r") {
+            let k = j;
+            while (source[k] === "r") k++;
+            col += k - i;
+            i = k;
+            pushError("MALFORMED_RATIONAL", `Invalid double 'r' suffix in rational literal '${source.slice(start, i)}'`, start, i, sLine, sCol);
+            continue;
+          }
+          if (j + 1 >= source.length || !isIdentCont(source[j + 1]!)) {
+            const end = j + 1;
+            col += end - i;
+            i = end;
+            const n = Number(raw);
+            const d = Number(denPart);
+            if (!Number.isSafeInteger(n) || !Number.isSafeInteger(d)) {
+              pushError("SAFE_INTEGER_OVERFLOW", `Rational literal '${raw}/${denPart}r' exceeds safe integer bounds`, start, i, sLine, sCol);
+            } else if (d === 0) {
+              pushError("INVALID_RATIONAL", `Rational literal '${raw}/${denPart}r' cannot have zero denominator`, start, i, sLine, sCol);
+            } else {
+              tokens.push({ kind: "RAT", value: `${raw}/${denPart}r`, span: { start, end: i, line: sLine, col: sCol } });
+            }
+            continue;
+          }
+        }
       }
       if (source[i] === "." && i + 1 < source.length && isDigit(source[i + 1]!)) {
         raw += ".";
@@ -305,6 +353,14 @@ export function lex(
           }
         }
       }
+      if (source[i] === "r" && (i + 1 >= source.length || !isIdentCont(source[i + 1]!) || source[i + 1] === "r")) {
+        while (source[i] === "r") {
+          i++;
+          col++;
+        }
+        pushError("MALFORMED_RATIONAL", `Malformed rational literal '${source.slice(start, i)}'`, start, i, sLine, sCol);
+        continue;
+      }
       const n = Number(raw);
       if (!Number.isFinite(n)) {
         pushError("NON_FINITE_NUMBER", `Numeric literal '${raw}' is not finite`, start, i, sLine, sCol);
@@ -324,6 +380,14 @@ export function lex(
       }
       const kw = Object.prototype.hasOwnProperty.call(KEYWORDS, ident) ? KEYWORDS[ident] : undefined;
       tokens.push({ kind: kw ?? "IDENT", value: ident, span: { start, end: i, line: sLine, col: sCol } });
+      continue;
+    }
+
+    // Three-dot malformed range
+    if (source.slice(i, i + 3) === "...") {
+      i += 3;
+      col += 3;
+      pushError("MALFORMED_RANGE", "Unexpected '...' (use '..' for half-open range)", start, i, sLine, sCol);
       continue;
     }
 

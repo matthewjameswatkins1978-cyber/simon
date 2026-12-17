@@ -112,6 +112,26 @@ export function check(source: string, context: Context): CheckedProgram {
   return checkAst(parsed.ast, source, "canonical", context, revision);
 }
 
+const TYPE_RAT = typeRecord({ n: TYPE_NUM, d: TYPE_NUM });
+
+function extractStaticInt(e: Expr | undefined): number | null {
+  if (!e) return null;
+  if (e.kind === "NumLit") return e.value;
+  if (e.kind === "UnaryExpr" && e.op === "-" && e.operand.kind === "NumLit") return -e.operand.value;
+  return null;
+}
+
+function extractStaticRat(e: Expr | undefined): { n: number; d: number } | null {
+  if (!e) return null;
+  if (e.kind === "RatLit") return { n: e.num, d: e.den };
+  if (e.kind === "CallExpr" && e.callee === "rat" && e.args.length === 2) {
+    const n = extractStaticInt(e.args[0]);
+    const d = extractStaticInt(e.args[1]);
+    if (n !== null && d !== null) return { n, d };
+  }
+  return null;
+}
+
 export function checkAst(
   ast: Program,
   source: string,
@@ -421,6 +441,18 @@ export function checkAst(
         const pt = spec.paramTypes[i]!;
         expectType(checkArg(i, pt), pt, argSpan(i), scope);
       }
+      if (callee === "rat") {
+        const n = extractStaticInt(argExprAt(0));
+        const d = extractStaticInt(argExprAt(1));
+        if (n !== null && !Number.isSafeInteger(n)) {
+          err("SAFE_INTEGER_OVERFLOW", `Rational numerator '${n}' exceeds safe integer bounds`, argSpan(0));
+        }
+        if (d !== null && !Number.isSafeInteger(d)) {
+          err("SAFE_INTEGER_OVERFLOW", `Rational denominator '${d}' exceeds safe integer bounds`, argSpan(1));
+        } else if (d === 0) {
+          err("INVALID_RATIONAL", "Rational denominator cannot be zero", argSpan(1));
+        }
+      }
       return spec.returnType;
     }
     switch (callee) {
@@ -490,10 +522,44 @@ export function checkAst(
         if (a.kind !== "hole") err("TYPE_MISMATCH", `Expected list<list<T>>, found '${typeToString(a)}'`, argSpan(0));
         return TYPE_HOLE;
       }
-      case "range":
+      case "range": {
         expectType(checkArg(0, TYPE_NUM), TYPE_NUM, argSpan(0), scope);
         expectType(checkArg(1, TYPE_NUM), TYPE_NUM, argSpan(1), scope);
+        const s0 = extractStaticInt(argExprAt(0));
+        const s1 = extractStaticInt(argExprAt(1));
+        if (s0 !== null && !Number.isSafeInteger(s0)) {
+          err("UNSAFE_RANGE_BOUND", `Range start '${s0}' exceeds safe integer bounds`, argSpan(0));
+        }
+        if (s1 !== null && !Number.isSafeInteger(s1)) {
+          err("UNSAFE_RANGE_BOUND", `Range end '${s1}' exceeds safe integer bounds`, argSpan(1));
+        }
         return typeList(TYPE_NUM);
+      }
+      case "hold": {
+        const valT = checkArg(0, undefined);
+        if (containsTypeKind(valT, "action")) {
+          err("NESTED_ACTION_FORBIDDEN", "Timed segment value cannot contain action values", argSpan(0));
+        }
+        const durExpr = argExprAt(1);
+        const durT = checkArg(1, TYPE_RAT);
+        if (durT.kind === "num") {
+          err("NUM_DURATION", "Timed duration must be an exact rational (e.g. 1/4r or rat(1,4)), not num", argSpan(1), {
+            expected: typeToString(TYPE_RAT),
+            found: "num",
+            suggestions: ["use an exact rational duration, e.g. 1/4r or rat(1,4)"],
+          });
+        } else {
+          expectType(durT, TYPE_RAT, argSpan(1), scope);
+        }
+        const sr = extractStaticRat(durExpr);
+        if (sr && Number.isSafeInteger(sr.n) && Number.isSafeInteger(sr.d) && sr.d !== 0) {
+          const signedN = sr.d < 0 ? -sr.n : sr.n;
+          if (signedN <= 0) {
+            err("NON_POSITIVE_DURATION", `Timed duration must be strictly positive, got ${sr.n}/${sr.d}`, argSpan(1));
+          }
+        }
+        return typeRecord({ value: valT, duration: TYPE_RAT });
+      }
       case "len":
         expectListArg(0);
         return TYPE_NUM;
@@ -584,6 +650,53 @@ export function checkAst(
     let resultType: SimonType = TYPE_HOLE;
     switch (expr.kind) {
       case "NumLit": resultType = TYPE_NUM; break;
+      case "RatLit":
+        if (!Number.isSafeInteger(expr.num) || !Number.isSafeInteger(expr.den)) {
+          err("SAFE_INTEGER_OVERFLOW", `Rational literal '${expr.raw}' exceeds safe integer bounds`, expr.span);
+        } else if (expr.den === 0) {
+          err("INVALID_RATIONAL", `Rational literal '${expr.raw}' cannot have zero denominator`, expr.span);
+        }
+        resultType = TYPE_RAT;
+        break;
+      case "RangeExpr": {
+        expectType(checkExpr(expr.start, scope, TYPE_NUM, depth + 1), TYPE_NUM, expr.start.span, scope);
+        expectType(checkExpr(expr.end, scope, TYPE_NUM, depth + 1), TYPE_NUM, expr.end.span, scope);
+        const s0 = extractStaticInt(expr.start);
+        const s1 = extractStaticInt(expr.end);
+        if (s0 !== null && !Number.isSafeInteger(s0)) {
+          err("UNSAFE_RANGE_BOUND", `Range start '${s0}' exceeds safe integer bounds`, expr.start.span);
+        }
+        if (s1 !== null && !Number.isSafeInteger(s1)) {
+          err("UNSAFE_RANGE_BOUND", `Range end '${s1}' exceeds safe integer bounds`, expr.end.span);
+        }
+        resultType = typeList(TYPE_NUM);
+        break;
+      }
+      case "TimedExpr": {
+        const valT = checkExpr(expr.value, scope, undefined, depth + 1);
+        if (containsTypeKind(valT, "action")) {
+          err("NESTED_ACTION_FORBIDDEN", "Timed segment value cannot contain action values", expr.value.span);
+        }
+        const durT = checkExpr(expr.duration, scope, TYPE_RAT, depth + 1);
+        if (durT.kind === "num") {
+          err("NUM_DURATION", "Timed duration must be an exact rational (e.g. 1/4r or rat(1,4)), not num", expr.duration.span, {
+            expected: typeToString(TYPE_RAT),
+            found: "num",
+            suggestions: ["use an exact rational duration, e.g. 1/4r or rat(1,4)"],
+          });
+        } else {
+          expectType(durT, TYPE_RAT, expr.duration.span, scope);
+        }
+        const sr = extractStaticRat(expr.duration);
+        if (sr && Number.isSafeInteger(sr.n) && Number.isSafeInteger(sr.d) && sr.d !== 0) {
+          const signedN = sr.d < 0 ? -sr.n : sr.n;
+          if (signedN <= 0) {
+            err("NON_POSITIVE_DURATION", `Timed duration must be strictly positive, got ${sr.n}/${sr.d}`, expr.duration.span);
+          }
+        }
+        resultType = typeRecord({ value: valT, duration: TYPE_RAT });
+        break;
+      }
       case "BoolLit": resultType = TYPE_BOOL; break;
       case "TextLit": resultType = TYPE_TEXT; break;
       case "UnitLit": resultType = TYPE_UNIT; break;
@@ -779,6 +892,23 @@ export function checkAst(
         break;
       }
       case "BinaryExpr": {
+        if (
+          (expr.op === "==" ||
+            expr.op === "!=" ||
+            expr.op === "<" ||
+            expr.op === "<=" ||
+            expr.op === ">" ||
+            expr.op === ">=" ||
+            expr.op === "&&" ||
+            expr.op === "||") &&
+          (expr.left.kind === "TimedExpr" || expr.right.kind === "TimedExpr")
+        ) {
+          err(
+            "TIMED_BOOLEAN_REQUIRES_PARENS",
+            "Boolean or comparison expression with '@' requires parentheses around the boolean operand",
+            expr.span
+          );
+        }
         if (expr.op === "++") {
           expectType(checkExpr(expr.left, scope, TYPE_TEXT, depth + 1), TYPE_TEXT, expr.left.span, scope);
           expectType(checkExpr(expr.right, scope, TYPE_TEXT, depth + 1), TYPE_TEXT, expr.right.span, scope);

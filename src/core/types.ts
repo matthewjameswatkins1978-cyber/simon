@@ -264,6 +264,7 @@ export type BinaryOp =
 
 export type Expr =
   | { readonly id: number; readonly kind: "NumLit"; readonly value: number; readonly span: Span }
+  | { readonly id: number; readonly kind: "RatLit"; readonly num: number; readonly den: number; readonly raw: string; readonly span: Span }
   | { readonly id: number; readonly kind: "BoolLit"; readonly value: boolean; readonly span: Span }
   | { readonly id: number; readonly kind: "TextLit"; readonly value: string; readonly span: Span }
   | { readonly id: number; readonly kind: "UnitLit"; readonly span: Span }
@@ -308,6 +309,8 @@ export type Expr =
       readonly elseBranch: BlockExpr;
       readonly span: Span;
     }
+  | { readonly id: number; readonly kind: "RangeExpr"; readonly start: Expr; readonly end: Expr; readonly span: Span }
+  | { readonly id: number; readonly kind: "TimedExpr"; readonly value: Expr; readonly duration: Expr; readonly span: Span }
   | { readonly id: number; readonly kind: "CallExpr"; readonly callee: string; readonly args: readonly Expr[]; readonly span: Span }
   | {
       readonly id: number;
@@ -330,6 +333,7 @@ export interface FnDecl {
   readonly params: readonly Param[];
   readonly returnType: TypeExpr;
   readonly body: BlockExpr;
+  readonly exprBody?: boolean;
   readonly span: Span;
 }
 
@@ -339,6 +343,7 @@ export interface HandlerDecl {
   readonly params: readonly Param[];
   readonly returnType: TypeExpr;
   readonly body: BlockExpr;
+  readonly exprBody?: boolean;
   readonly span: Span;
 }
 

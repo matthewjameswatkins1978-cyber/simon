@@ -502,6 +502,9 @@ function fmtType(t: TypeExpr): string {
 function fmtExpr(e: Expr, indent: number): string {
   switch (e.kind) {
     case "NumLit": return String(e.value);
+    case "RatLit": return e.raw;
+    case "RangeExpr": return `${fmtExpr(e.start, indent)}..${fmtExpr(e.end, indent)}`;
+    case "TimedExpr": return `${fmtExpr(e.value, indent)} @ ${fmtExpr(e.duration, indent)}`;
     case "BoolLit": return e.value ? "true" : "false";
     case "TextLit": return JSON.stringify(e.value);
     case "UnitLit": return "()";

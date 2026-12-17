@@ -66,6 +66,9 @@ function typeToIr(t: TypeExpr): IrType {
 function exprToIr(e: Expr): IrExpr {
   switch (e.kind) {
     case "NumLit": return e.value;
+    case "RatLit": return ["call", "rat", e.num, e.den];
+    case "RangeExpr": return ["call", "range", exprToIr(e.start), exprToIr(e.end)];
+    case "TimedExpr": return ["call", "hold", exprToIr(e.value), exprToIr(e.duration)];
     case "BoolLit": return e.value;
     case "TextLit": return ["txt", e.value];
     case "UnitLit": return null;

@@ -26,12 +26,12 @@ const INFIX_PRECEDENCE: Readonly<Partial<Record<TokenKind, { prec: number; op: B
   LTE: { prec: 4, op: "<=" },
   GT: { prec: 4, op: ">" },
   GTE: { prec: 4, op: ">=" },
-  PLUS: { prec: 5, op: "+" },
-  MINUS: { prec: 5, op: "-" },
-  CONCAT: { prec: 5, op: "++" },
-  STAR: { prec: 6, op: "*" },
-  SLASH: { prec: 6, op: "/" },
-  PERCENT: { prec: 6, op: "%" },
+  PLUS: { prec: 7, op: "+" },
+  MINUS: { prec: 7, op: "-" },
+  CONCAT: { prec: 7, op: "++" },
+  STAR: { prec: 8, op: "*" },
+  SLASH: { prec: 8, op: "/" },
+  PERCENT: { prec: 8, op: "%" },
 };
 
 class Parser {
@@ -83,9 +83,9 @@ class Parser {
     return t;
   }
 
-  private error(code: string, message: string, span: Span): void {
+  private error(code: string, message: string, span: Span, suggestions?: readonly string[]): void {
     if (this.diagnostics.length < this.limits.maxDiagnostics) {
-      this.diagnostics.push({ code, severity: "error", message, span });
+      this.diagnostics.push({ code, severity: "error", message, span, ...(suggestions ? { suggestions } : {}) });
     }
   }
 
@@ -148,13 +148,14 @@ class Parser {
     const params = this.parseParams();
     this.expect("ARROW", "'->'");
     const returnType = this.parseTypeExpr();
-    const body = this.parseBlock();
+    const { body, exprBody } = this.parseBody();
     return {
       id: this.allocId(kw.span),
       name: nameTok.value,
       params,
       returnType,
       body,
+      ...(exprBody ? { exprBody: true } : {}),
       span: this.spanFrom(kw.span, body.span),
     };
   }
@@ -165,15 +166,51 @@ class Parser {
     const params = this.parseParams();
     this.expect("ARROW", "'->'");
     const returnType = this.parseTypeExpr();
-    const body = this.parseBlock();
+    const { body, exprBody } = this.parseBody();
     return {
       id: this.allocId(kw.span),
       event: eventTok.value,
       params,
       returnType,
       body,
+      ...(exprBody ? { exprBody: true } : {}),
       span: this.spanFrom(kw.span, body.span),
     };
+  }
+
+  private parseBody(): { body: BlockExpr; exprBody: boolean } {
+    if (this.peek().kind === "ASSIGN") {
+      const eq = this.advance();
+      this.skipNewlines();
+      const first = this.peek();
+      if (
+        first.kind === "EOF" ||
+        first.kind === "KW_FN" ||
+        first.kind === "KW_ON" ||
+        first.kind === "KW_TYPE" ||
+        first.kind === "RBRACE"
+      ) {
+        this.error("EXPR_BODY_EMPTY", "Expected expression after '=' in expression-bodied declaration", eq.span);
+        throw new ParseAbort();
+      }
+      const result = this.parseExpr(0);
+      if (this.peek().kind === "NEWLINE") {
+        const afterNl = this.peekSkippingNewlines();
+        if (INFIX_PRECEDENCE[afterNl.kind] || afterNl.kind === "DOTDOT" || afterNl.kind === "AT") {
+          this.error(
+            "EXPR_BODY_CONTINUATION_BEFORE_OPERATOR",
+            `Newline before '${afterNl.value}' ends expression body; place the operator at the end of the previous line`,
+            afterNl.span
+          );
+          throw new ParseAbort();
+        }
+      }
+      return {
+        body: { id: this.allocId(eq.span), lets: [], result, span: result.span },
+        exprBody: true,
+      };
+    }
+    return { body: this.parseBlock(), exprBody: false };
   }
 
   private parseParams(): Param[] {
@@ -318,6 +355,70 @@ class Parser {
         };
         continue;
       }
+      if (next.kind === "AT" && minPrec <= 5) {
+        if (left.kind === "TimedExpr") {
+          this.error("CHAINED_TIMING", "Timed '@' operator is non-associative and cannot be chained", next.span);
+          throw new ParseAbort();
+        }
+        const atTok = this.advance();
+        this.skipNewlines();
+        const afterAt = this.peek();
+        if (
+          afterAt.kind === "EOF" ||
+          afterAt.kind === "RBRACE" ||
+          afterAt.kind === "RPAREN" ||
+          afterAt.kind === "RBRACKET" ||
+          afterAt.kind === "COMMA"
+        ) {
+          this.error("MALFORMED_TIMED", "Expected duration expression after '@'", atTok.span);
+          throw new ParseAbort();
+        }
+        const duration = this.parseExpr(6);
+        if (this.peek().kind === "AT") {
+          this.error("CHAINED_TIMING", "Timed '@' operator is non-associative and cannot be chained", this.peek().span);
+          throw new ParseAbort();
+        }
+        left = {
+          id: this.allocId(left.span),
+          kind: "TimedExpr",
+          value: left,
+          duration,
+          span: this.spanFrom(left.span, duration.span),
+        };
+        continue;
+      }
+      if (next.kind === "DOTDOT" && minPrec <= 6) {
+        if (left.kind === "RangeExpr") {
+          this.error("CHAINED_RANGE", "Range '..' operator is non-associative and cannot be chained", next.span);
+          throw new ParseAbort();
+        }
+        const dotTok = this.advance();
+        this.skipNewlines();
+        const afterDot = this.peek();
+        if (
+          afterDot.kind === "EOF" ||
+          afterDot.kind === "RBRACE" ||
+          afterDot.kind === "RPAREN" ||
+          afterDot.kind === "RBRACKET" ||
+          afterDot.kind === "COMMA"
+        ) {
+          this.error("MALFORMED_RANGE", "Expected upper bound expression after '..'", dotTok.span);
+          throw new ParseAbort();
+        }
+        const end = this.parseExpr(7);
+        if (this.peek().kind === "DOTDOT") {
+          this.error("CHAINED_RANGE", "Range '..' operator is non-associative and cannot be chained", this.peek().span);
+          throw new ParseAbort();
+        }
+        left = {
+          id: this.allocId(left.span),
+          kind: "RangeExpr",
+          start: left,
+          end,
+          span: this.spanFrom(left.span, end.span),
+        };
+        continue;
+      }
       const info = INFIX_PRECEDENCE[next.kind];
       if (!info || info.prec < minPrec) break;
       this.advance();
@@ -343,6 +444,15 @@ class Parser {
       this.enterNesting(t.span);
       try {
         const operand = this.parseUnary();
+        if (t.kind === "MINUS" && operand.kind === "RatLit") {
+          this.error(
+            "UNARY_RATIONAL_UNSUPPORTED",
+            `Unary '-' on rational literal '${operand.raw}' is not supported; use rat(-${operand.num}, ${operand.den})`,
+            this.spanFrom(t.span, operand.span),
+            [`use rat(-${operand.num},${operand.den})`]
+          );
+          throw new ParseAbort();
+        }
         return {
           id: this.allocId(t.span),
           kind: "UnaryExpr",
@@ -429,6 +539,13 @@ class Parser {
         this.advance();
         const v = Number(t.value);
         return { id: this.allocId(t.span), kind: "NumLit", value: v === 0 ? 0 : v, span: t.span };
+      }
+      if (t.kind === "RAT") {
+        this.advance();
+        const slash = t.value.indexOf("/");
+        const num = Number(t.value.slice(0, slash));
+        const den = Number(t.value.slice(slash + 1, -1));
+        return { id: this.allocId(t.span), kind: "RatLit", num, den, raw: t.value, span: t.span };
       }
       if (t.kind === "BOOL") {
         this.advance();

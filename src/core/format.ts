@@ -39,6 +39,27 @@ function fmtExpr(e: Expr, indent: number): string {
   switch (e.kind) {
     case "NumLit":
       return String(e.value);
+    case "RatLit":
+      return e.raw;
+    case "RangeExpr": {
+      const needs = (x: Expr) =>
+        x.kind === "IfExpr" ||
+        x.kind === "PipeExpr" ||
+        x.kind === "RangeExpr" ||
+        x.kind === "TimedExpr" ||
+        (x.kind === "BinaryExpr" &&
+          (x.op === "==" || x.op === "!=" || x.op === "<" || x.op === "<=" || x.op === ">" || x.op === ">=" || x.op === "&&" || x.op === "||"));
+      return `${wrapIf(e.start, indent, needs(e.start))}..${wrapIf(e.end, indent, needs(e.end))}`;
+    }
+    case "TimedExpr": {
+      const needs = (x: Expr) =>
+        x.kind === "IfExpr" ||
+        x.kind === "PipeExpr" ||
+        x.kind === "TimedExpr" ||
+        (x.kind === "BinaryExpr" &&
+          (x.op === "==" || x.op === "!=" || x.op === "<" || x.op === "<=" || x.op === ">" || x.op === ">=" || x.op === "&&" || x.op === "||"));
+      return `${wrapIf(e.value, indent, needs(e.value))} @ ${wrapIf(e.duration, indent, needs(e.duration))}`;
+    }
     case "BoolLit":
       return e.value ? "true" : "false";
     case "TextLit":
@@ -67,11 +88,21 @@ function fmtExpr(e: Expr, indent: number): string {
     }
     case "FieldAccess": {
       const needsParens =
-        e.target.kind === "IfExpr" || e.target.kind === "BinaryExpr" || e.target.kind === "UnaryExpr" || e.target.kind === "PipeExpr";
+        e.target.kind === "IfExpr" ||
+        e.target.kind === "BinaryExpr" ||
+        e.target.kind === "UnaryExpr" ||
+        e.target.kind === "PipeExpr" ||
+        e.target.kind === "RangeExpr" ||
+        e.target.kind === "TimedExpr";
       return `${wrapIf(e.target, indent, needsParens)}.${e.field}`;
     }
     case "UnaryExpr": {
-      const needsParens = e.operand.kind === "PipeExpr" || e.operand.kind === "IfExpr" || e.operand.kind === "UnaryExpr";
+      const needsParens =
+        e.operand.kind === "PipeExpr" ||
+        e.operand.kind === "IfExpr" ||
+        e.operand.kind === "UnaryExpr" ||
+        e.operand.kind === "RangeExpr" ||
+        e.operand.kind === "TimedExpr";
       return `${e.op}${wrapIf(e.operand, indent, needsParens)}`;
     }
     case "BinaryExpr": {
@@ -107,11 +138,13 @@ export function format(program: Program): string {
   }
   for (const fn of program.functions) {
     const params = fn.params.map((p) => `${p.name}: ${fmtType(p.typeExpr)}`).join(", ");
-    parts.push(`fn ${fn.name}(${params}) -> ${fmtType(fn.returnType)} ${fmtBlock(fn.body, 0)}`);
+    const bodyStr = fn.exprBody && fn.body.lets.length === 0 ? `= ${fmtExpr(fn.body.result, 0)}` : fmtBlock(fn.body, 0);
+    parts.push(`fn ${fn.name}(${params}) -> ${fmtType(fn.returnType)} ${bodyStr}`);
   }
   for (const h of program.handlers) {
     const params = h.params.map((p) => `${p.name}: ${fmtType(p.typeExpr)}`).join(", ");
-    parts.push(`on ${h.event}(${params}) -> ${fmtType(h.returnType)} ${fmtBlock(h.body, 0)}`);
+    const bodyStr = h.exprBody && h.body.lets.length === 0 ? `= ${fmtExpr(h.body.result, 0)}` : fmtBlock(h.body, 0);
+    parts.push(`on ${h.event}(${params}) -> ${fmtType(h.returnType)} ${bodyStr}`);
   }
   return parts.join("\n\n") + "\n";
 }

@@ -365,6 +365,9 @@ function fmtType(t: TypeExpr): string {
 function fmtExpr(e: Expr): string {
   switch (e.kind) {
     case "NumLit": return String(e.value);
+    case "RatLit": return `(rat ${e.num} ${e.den})`;
+    case "RangeExpr": return `(range ${fmtExpr(e.start)} ${fmtExpr(e.end)})`;
+    case "TimedExpr": return `(hold ${fmtExpr(e.value)} ${fmtExpr(e.duration)})`;
     case "BoolLit": return e.value ? "true" : "false";
     case "TextLit": return JSON.stringify(e.value);
     case "UnitLit": return "unit";

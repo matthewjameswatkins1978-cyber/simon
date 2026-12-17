@@ -1,4 +1,5 @@
 import { isCheckedProgramAuthentic } from "./checker.js";
+import { assertPositiveRat, makeRat } from "./rational.js";
 import {
   addBytes,
   ByteBudget,
@@ -390,20 +391,19 @@ export function plan(
         case "range": {
           const start = evalArg(0) as number;
           const end = evalArg(1) as number;
-          if (!Number.isInteger(start) || !Number.isInteger(end)) {
-            throw new EvalError("INVALID_ARGUMENT", `range bounds must be integers`, span);
-          }
-          const len = Math.max(0, end - start);
-          if (len > limits.maxListLength) {
-            throw new EvalError("LIST_TOO_LONG", `range(${start}, ${end}) exceeds maxListLength (${limits.maxListLength})`, span);
-          }
-          const out: number[] = [];
-          for (let v = start; v < end; v++) {
-            tracker.burnFuel(1, span);
-            out.push(v === 0 ? 0 : v);
-          }
+          return evalRange(start, end, span);
+        }
+        case "rat": {
+          const n = evalArg(0) as number;
+          const d = evalArg(1) as number;
+          const r = makeRat(n, d, () => tracker.burnFuel(1, span));
           tracker.alloc(1, span);
-          return Object.freeze(out);
+          return r as unknown as SimonValue;
+        }
+        case "hold": {
+          const val = evalArg(0);
+          const dur = evalArg(1);
+          return evalHold(val, dur, span);
         }
         case "len":
           return (evalArg(0) as readonly SimonValue[]).length;
@@ -574,10 +574,54 @@ export function plan(
       }
     };
 
+    const evalRange = (start: number, end: number, span: Span): SimonValue => {
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) {
+        throw new EvalError("UNSAFE_RANGE_BOUND", `Range bounds must be safe integers (${start}..${end})`, span);
+      }
+      const len = Math.max(0, end - start);
+      if (len > limits.maxListLength) {
+        throw new EvalError("LIST_TOO_LONG", `range(${start}, ${end}) exceeds maxListLength (${limits.maxListLength})`, span);
+      }
+      const out: number[] = [];
+      for (let v = start; v < end; v++) {
+        tracker.burnFuel(1, span);
+        out.push(v === 0 ? 0 : v);
+      }
+      tracker.alloc(1, span);
+      return Object.freeze(out);
+    };
+
+    const evalHold = (val: SimonValue, dur: SimonValue, span: Span): SimonValue => {
+      if (isActionValue(val)) {
+        throw new EvalError("NESTED_ACTION_FORBIDDEN", "Timed segment value cannot contain action values", span);
+      }
+      const canonicalDur = assertPositiveRat(dur, () => tracker.burnFuel(1, span));
+      tracker.alloc(1, span);
+      return Object.freeze(Object.assign(Object.create(null), {
+        value: val,
+        duration: Object.freeze(Object.assign(Object.create(null), canonicalDur)),
+      }));
+    };
+
     const evalExpr = (expr: Expr, env: Map<string, SimonValue>): SimonValue => {
       tracker.burnFuel(1, expr.span);
       switch (expr.kind) {
         case "NumLit": return expr.value;
+        case "RatLit": {
+          const r = makeRat(expr.num, expr.den, () => tracker.burnFuel(1, expr.span));
+          tracker.alloc(1, expr.span);
+          return r as unknown as SimonValue;
+        }
+        case "RangeExpr": {
+          const start = evalExpr(expr.start, env) as number;
+          const end = evalExpr(expr.end, env) as number;
+          return evalRange(start, end, expr.span);
+        }
+        case "TimedExpr": {
+          const val = evalExpr(expr.value, env);
+          const dur = evalExpr(expr.duration, env);
+          return evalHold(val, dur, expr.span);
+        }
         case "BoolLit": return expr.value;
         case "TextLit": return expr.value;
         case "UnitLit": return UNIT_VALUE;
