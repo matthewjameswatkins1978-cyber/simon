@@ -1,0 +1,16 @@
+# AGENTS.md — Simon Repository Guide
+
+## Core Invariants
+
+1. **Zero runtime dependencies**: `package.json` must never have a `dependencies` field.
+2. **Browser + Node purity**: `src/core/` and `src/host/` must never import `node:*` modules and must never use `eval`, `Function`, or dynamic code generation.
+3. **Single source of truth**: Built-in signatures and `describe()` documentation derive from `src/core/builtins.ts` and the active `CapabilityManifest`.
+4. **Host-owned authority**: `plan()` never executes side effects. The host (`src/host/runner.ts`) re-validates every proposed plan before executing action `0`.
+5. **No unapproved licensing**: Do not create a `LICENSE` file or add a `"license"` field to `package.json` without Matthew Watkins's explicit approval.
+6. **Evidence over claims**: Only report test counts, LOC, bundle sizes, and token counts directly observed from `npm test` and `npm run bench`.
+
+## Commands
+
+- `npm run build` — compile TypeScript (`tsc`)
+- `npm test` — build and run all automated tests (`node --test dist/tests/*.test.js`)
+- `npm run bench` — build and run footprint, BPE token, and execution benchmarks

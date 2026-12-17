@@ -1,0 +1,70 @@
+# Simon Experimental Semantics (SIMON-001)
+
+## 1. Values
+
+- **`num`**: Finite IEEE-754 double-precision float. Negative zero (`-0`) is normalized to `0`. `NaN` and `±Infinity` are rejected at lex, eval, and host boundaries (`NON_FINITE_NUMBER`).
+- **`bool`**: `true` or `false`. No truthiness or implicit coercion.
+- **`text`**: Immutable UTF-16 string, bounded by `maxStringLength`.
+- **`unit`**: Singleton `()` (`UNIT_VALUE`).
+- **`list<T>`**: Frozen homogeneous array, bounded by `maxListLength`.
+- **`{ k: T, ... }`**: Frozen null-prototype record. Reserved keys (`__proto__`, `constructor`, `prototype`, `__simon`) and duplicate keys are rejected.
+- **`action`**: Frozen capability request `{ __simon: "action", capability, version, effect, args }`. Cannot be forged from external inputs, cannot appear in state or event types, and cannot be nested inside another action's arguments.
+
+## 2. Numeric & Operator Semantics
+
+- Arithmetic (`+`, `-`, `*`, `/`, `%`) requires `num -> num`. Division or modulo by `0` fails with `DIVISION_BY_ZERO`. Overflow to non-finite fails with `NON_FINITE_NUMBER`.
+- `round(x)` uses JavaScript `Math.round(x)` (half toward `+Infinity`) with `-0` normalized to `0`.
+- `sqrt(x)` requires `x >= 0`. `clamp(x, lo, hi)` requires `lo <= hi`.
+- `++` concatenates `text ++ text -> text`.
+- `==` and `!=` require compatible types and perform deep structural equality (charging fuel per element/field).
+- `&&`, `||`, `!`, and `if cond { ... } else { ... }` require `bool`. `&&` and `||` short-circuit.
+
+## 3. Declarations, Scoping & Recursion
+
+- Top-level declarations: `type Name = TypeExpr`, `fn name(params) -> RetType { ... }`, `on event(params) -> RetType { ... }`.
+- `type` aliases cannot be recursive (`RECURSIVE_TYPE_ALIAS`).
+- Function names cannot shadow built-ins, and `let` bindings cannot shadow built-ins or declared functions.
+- **Recursion**: A 3-color DFS over the static call graph (including named functions passed to `map`, `map_ctx`, `filter`, `filter_ctx`, `fold`) rejects all direct and mutual call cycles (`RECURSION_FORBIDDEN`).
+
+## 4. Built-ins
+
+All built-ins are defined authoritatively in `src/core/builtins.ts`:
+- **Combinators**: `map`, `map_ctx`, `filter`, `filter_ctx`, `fold`, `repeat`, `concat`, `flatten`, `range`
+- **List**: `len`, `at`
+- **Math**: `abs`, `min`, `max`, `clamp`, `floor`, `ceil`, `round`, `sqrt`, `sin`, `cos`
+- **Text**: `num_to_text`, `bool_to_text`, `str_len`
+
+## 5. Handlers & Failure Semantics
+
+Handlers support three shapes:
+1. **Stateless**: `on ev() -> list<action>` or `on ev(e: E) -> list<action>` (preserves input state).
+2. **Event transition**: `on ev(e: E) -> { state: S, actions: list<action> }`.
+3. **Stateful transition**: `on ev(s: S, e: E) -> { state: S, actions: list<action> }`.
+
+### Failure Outcomes
+
+- **Planning failure** (`plan()` returns `{ ok: false, error, metrics }`): Incomplete (`?hole`) or invalid programs are refused before evaluation. Fuel exhaustion, division by zero, out-of-bounds index, or state/action size violations abort planning cleanly with zero host side effects.
+- **Invalid or denied plan** (`run()` returns `status: "invalid_plan" | "denied"`): The host validates the entire plan before executing action `0`. On any violation, `executedCount` is `0` and `rolledBack` is `false`.
+- **Stale event** (`run()` returns `status: "stale_event"`): If `expectedGeneration !== getCurrentGeneration()`, execution is aborted before action `0`.
+- **First-action failure** (`run()` returns `status: "failed"`): Action `0` threw; `executedCount: 0`, `failedIndex: 0`, `rolledBack: false`.
+- **Partial execution failure** (`run()` returns `status: "partial_failure"`): Actions `0..k-1` executed, action `k` threw. Execution stops immediately; `executedCount: k`, `failedIndex: k`, `unexecutedCount: total - k - 1`, `rolledBack: false`. The host never claims transactional rollback of external effects.
+
+## 6. Default Resource Limits & Threat Model
+
+| Limit | Default |
+|---|---|
+| `maxSourceBytes` | 32,768 |
+| `maxNesting` | 32 |
+| `maxAstNodes` | 2,000 |
+| `maxFuel` | 50,000 |
+| `maxCallDepth` | 32 |
+| `maxListLength` | 2,000 |
+| `maxRecordFields` | 64 |
+| `maxStringLength` | 8,192 |
+| `maxAllocations` | 10,000 |
+| `maxActions` | 1,000 |
+| `maxActionPayloadBytes` | 65,536 |
+| `maxStateBytes` | 65,536 |
+| `maxDiagnostics` | 50 |
+
+**Threat model**: Untrusted programs and untrusted plans are assumed adversarial. Pure evaluation cannot access host handles or ambient JS objects. For browser embeddings, running `check()` + `plan()` inside a dedicated Web Worker with a wall-clock `terminate()` watchdog provides hard preemption against pathological inputs, while the main-thread host remains the sole policy and capability-execution authority.
