@@ -68,6 +68,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "build:exhibit": "npm run build && node scripts/build-exhibit.mjs",
     "test": "npm run build && node --test dist/tests/*.test.js",
     "bench": "npm run build && node dist/benchmarks/run.js",
     "eval:models": "npm run build && node dist/benchmarks/eval_cli.js",

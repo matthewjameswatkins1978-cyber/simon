@@ -5,47 +5,98 @@ import { check, plan } from "../src/core/index.js";
 import { createExhibitHost, run } from "../src/host/index.js";
 import { ALL_STD_LIBRARIES } from "../src/stdlib/index.js";
 
-test("exhibit_cross_media.simon drives graphics, music, and animation with exact clock alignment", () => {
-  const src = fs.readFileSync("examples/exhibit_cross_media.simon", "utf8");
-  const hostBase = createExhibitHost();
-  const checked = check(src, { manifest: hostBase.manifest, libraries: ALL_STD_LIBRARIES });
-  assert.equal(checked.status, "valid", JSON.stringify(checked.diagnostics));
+function jsEuclid(hits: number, steps: number): boolean[] {
+  const out: boolean[] = [];
+  for (let i = 0; i < steps; i++) out.push(((i * hits) % steps) < hits);
+  return out;
+}
 
+function runCompose(cfg: {
+  hits: number;
+  steps: number;
+  rotate_k: number;
+  reverse_pat: boolean;
+  invert_pitch: boolean;
+  tuning: string;
+  seed: number;
+}) {
+  const src = fs.readFileSync("examples/exhibit_cross_media.simon", "utf8");
+  const host = createExhibitHost();
+  const checked = check(src, { manifest: host.manifest, libraries: ALL_STD_LIBRARIES });
+  assert.equal(checked.status, "valid", JSON.stringify(checked.diagnostics));
+  const planned = plan(checked, "compose", cfg, null);
+  assert.equal(planned.ok, true, planned.ok ? "" : planned.error.message);
+  if (!planned.ok) throw new Error("unreachable");
+  assert.equal(host.segments.length, 0);
+  const outcome = run(planned, host.manifest, host.grants, host.executors);
+  assert.equal(outcome.status, "ok");
+  return { host, planned };
+}
+
+test("exhibit_cross_media.simon drives graphics, music, and animation from one transformed pattern with unconfounded oracles", () => {
   const baseCfg = { hits: 5, steps: 8, rotate_k: 0, reverse_pat: false, invert_pitch: false, tuning: "12-edo", seed: 42 };
-  const pBase1 = plan(checked, "compose", baseCfg, null);
-  const pBase2 = plan(checked, "compose", baseCfg, null);
-  assert.equal(pBase1.ok && pBase2.ok, true);
-  if (!pBase1.ok || !pBase2.ok) return;
+  const base1 = runCompose(baseCfg);
+  const base2 = runCompose(baseCfg);
 
   // Deterministic reproducible plans & zero host mutation during plan()
-  assert.deepEqual(pBase1.actions, pBase2.actions);
-  assert.equal(hostBase.segments.length, 0);
+  assert.deepEqual(base1.planned.actions, base2.planned.actions);
+  assert.ok(base1.host.segments.length > 0);
+  assert.equal(base1.host.tones.length, 5);
+  assert.equal(base1.host.keyframes.length, 8);
 
-  const outcomeBase = run(pBase1, hostBase.manifest, hostBase.grants, hostBase.executors);
-  assert.equal(outcomeBase.status, "ok");
-  assert.ok(hostBase.segments.length > 0);
-  assert.equal(hostBase.tones.length, 8);
-  assert.equal(hostBase.keyframes.length, 8);
-
-  // Exact rational clock alignment oracle: every tone[i] and keyframe[i] share identical exact rational timestamp
+  // Independent onset/clock alignment oracle for base pattern
+  const basePat = jsEuclid(5, 8);
+  let toneIdx = 0;
   for (let i = 0; i < 8; i++) {
-    assert.equal(hostBase.tones[i]!.startN, hostBase.keyframes[i]!.tN);
-    assert.equal(hostBase.tones[i]!.startD, hostBase.keyframes[i]!.tD);
+    const kf = base1.host.keyframes[i]!;
+    // t = i * 1/2
+    assert.equal(kf.tN / kf.tD, i / 2);
+    if (basePat[i]) {
+      const tone = base1.host.tones[toneIdx++]!;
+      assert.equal(tone.startN, kf.tN);
+      assert.equal(tone.startD, kf.tD);
+      assert.ok(kf.scale > 1);
+    } else {
+      assert.equal(kf.scale, 0.55);
+    }
   }
+  assert.equal(toneIdx, base1.host.tones.length);
 
-  // Transformation visibly & audibly transforms outputs while preserving alignment
-  const hostXform = createExhibitHost();
-  const xformCfg = { hits: 5, steps: 8, rotate_k: 2, reverse_pat: true, invert_pitch: true, tuning: "19-edo", seed: 42 };
-  const pXform = plan(checked, "compose", xformCfg, null);
-  assert.equal(pXform.ok, true);
-  if (!pXform.ok) return;
-  const outcomeXform = run(pXform, hostXform.manifest, hostXform.grants, hostXform.executors);
-  assert.equal(outcomeXform.status, "ok");
+  // 1. Unconfounded rotate_k ONLY (0 -> 2): graphics, music, AND animation all change
+  const rotOnly = runCompose({ ...baseCfg, rotate_k: 2 });
+  assert.notDeepEqual(rotOnly.host.segments, base1.host.segments);
+  assert.notDeepEqual(rotOnly.host.tones, base1.host.tones);
+  assert.notDeepEqual(rotOnly.host.keyframes, base1.host.keyframes);
 
-  assert.notDeepEqual(hostXform.segments, hostBase.segments);
-  assert.notDeepEqual(hostXform.tones, hostBase.tones);
-  for (let i = 0; i < 8; i++) {
-    assert.equal(hostXform.tones[i]!.startN, hostXform.keyframes[i]!.tN);
-    assert.equal(hostXform.tones[i]!.startD, hostXform.keyframes[i]!.tD);
-  }
+  // 2. Unconfounded reverse_pat ONLY (false -> true): graphics, music, AND animation all change
+  const revOnly = runCompose({ ...baseCfg, reverse_pat: true });
+  assert.notDeepEqual(revOnly.host.segments, base1.host.segments);
+  assert.notDeepEqual(revOnly.host.tones, base1.host.tones);
+  assert.notDeepEqual(revOnly.host.keyframes, base1.host.keyframes);
+
+  // 3. Unconfounded invert_pitch ONLY: music pitches change; graphics & keyframes stay identical
+  const invOnly = runCompose({ ...baseCfg, invert_pitch: true });
+  assert.deepEqual(invOnly.host.segments, base1.host.segments);
+  assert.deepEqual(invOnly.host.keyframes, base1.host.keyframes);
+  assert.notDeepEqual(invOnly.host.tones, base1.host.tones);
+
+  // 4. Unconfounded tuning ONLY: tone Hz change; integer steps, segments, & keyframes stay identical
+  const tuneOnly = runCompose({ ...baseCfg, tuning: "19-edo" });
+  assert.deepEqual(tuneOnly.host.segments, base1.host.segments);
+  assert.deepEqual(tuneOnly.host.keyframes, base1.host.keyframes);
+  assert.deepEqual(
+    tuneOnly.host.tones.map((t) => t.step),
+    base1.host.tones.map((t) => t.step)
+  );
+  assert.notDeepEqual(
+    tuneOnly.host.tones.map((t) => t.hz),
+    base1.host.tones.map((t) => t.hz)
+  );
+
+  // 5. Zero-hit policy (hits = 0): valid plan with 0 segments, 0 tones, 8 rest keyframes
+  const zeroHits = runCompose({ ...baseCfg, hits: 0 });
+  assert.equal(zeroHits.host.segments.length, 0);
+  assert.equal(zeroHits.host.tones.length, 0);
+  assert.equal(zeroHits.host.keyframes.length, 8);
+  assert.ok(zeroHits.host.keyframes.every((k) => k.scale === 0.55));
 });

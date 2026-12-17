@@ -400,3 +400,74 @@ test("F03: PureLibrary boundary rejects type mismatches, non-finite nested value
     (err: { code?: string }) => err.code === "NON_FINITE_NUMBER"
   );
 });
+
+test("F05: exhibit enforces strict #rrggbb hex_color contract at check, plan, host run, and SVG/DOM", () => {
+  const host = createExhibitHost();
+  const ctx = { manifest: host.manifest, libraries: ALL_STD_LIBRARIES };
+  const badColors = ['a" b="c', "<script>", "red", "#fff", "#gggggg", "#1234567"];
+
+  for (const bad of badColors) {
+    // 1. Static literal rejected by check() for gfx.segment and anim.keyframe
+    const cSeg = check(`on go() -> list<action> { [gfx.segment(0, 0, 10, 10, ${JSON.stringify(bad)}, 2)] }`, ctx);
+    assert.equal(cSeg.status, "invalid", `Expected check invalid for segment color ${bad}`);
+    assert.ok(
+      cSeg.diagnostics[0]?.code === "CAPABILITY_ARG_FORMAT" || cSeg.diagnostics[0]?.code === "CAPABILITY_ARG_TOO_LONG",
+      `Unexpected diagnostic code ${cSeg.diagnostics[0]?.code}`
+    );
+
+    const cKf = check(`on go() -> list<action> { [anim.keyframe(0, 1, 0, 0, 1, 0, ${JSON.stringify(bad)})] }`, ctx);
+    assert.equal(cKf.status, "invalid", `Expected check invalid for keyframe color ${bad}`);
+    assert.ok(
+      cKf.diagnostics[0]?.code === "CAPABILITY_ARG_FORMAT" || cKf.diagnostics[0]?.code === "CAPABILITY_ARG_TOO_LONG",
+      `Unexpected diagnostic code ${cKf.diagnostics[0]?.code}`
+    );
+
+    // 2. Dynamic string rejected by plan()
+    const cDyn = check(`on go(e: { c: text }) -> list<action> { [gfx.segment(0, 0, 10, 10, e.c, 2)] }`, ctx);
+    assert.equal(cDyn.status, "valid");
+    const pDyn = plan(cDyn, "go", { c: bad }, null);
+    assert.equal(pDyn.ok, false, `Expected plan failure for dynamic color ${bad}`);
+
+    // 3. Forged plan bypassing checker/planner rejected by host run() with zero mutation
+    const h2 = createExhibitHost();
+    const outcome = run(
+      {
+        ok: true,
+        actions: [{ capability: "gfx.segment", version: "1", args: [0, 0, 10, 10, bad, 2] }],
+      },
+      h2.manifest,
+      h2.grants,
+      h2.executors
+    );
+    assert.equal(outcome.status, "invalid_plan");
+    assert.equal(outcome.executedCount, 0);
+    assert.equal(h2.segments.length, 0);
+  }
+
+  // Valid #rrggbb renders clean SVG containing only svg, rect, and line elements
+  const goodHost = createExhibitHost();
+  const okOutcome = run(
+    {
+      ok: true,
+      actions: [{ capability: "gfx.segment", version: "1", args: [0, 0, 10, 20, "#33aaFF", 2] }],
+    },
+    goodHost.manifest,
+    goodHost.grants,
+    goodHost.executors
+  );
+  assert.equal(okOutcome.status, "ok");
+  const svg = goodHost.toSvg();
+  assert.ok(svg.includes('stroke="#33aaFF"'));
+  assert.equal(svg.includes('b="c"'), false);
+
+  // Static source safety check: exhibit/demo.ts has zero innerHTML and no duplicated DEFAULT_SOURCE
+  const demoSrc = fs.readFileSync("exhibit/demo.ts", "utf8");
+  assert.equal(demoSrc.includes("innerHTML"), false);
+  assert.equal(demoSrc.includes("DEFAULT_SOURCE"), false);
+  assert.ok(demoSrc.includes('from "../examples/exhibit_cross_media.simon"'));
+
+  // Bundle contains authoritative source
+  const bundleSrc = fs.readFileSync("exhibit/demo.bundle.js", "utf8");
+  assert.ok(bundleSrc.includes("explicit onset/rest"));
+});
+

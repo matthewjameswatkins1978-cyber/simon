@@ -15,6 +15,7 @@
   <h1>Simon — Cross-Media Pattern Exhibit</h1>
   <p>One finite Euclidean pattern drives vector geometry, tuned Web Audio notes, and synchronized animation keyframes.</p>
   <div class="controls">
+    <label>Hits <input id="hits" type="number" min="0" max="8" value="5" /></label>
     <label>Rotate k <input id="rotate_k" type="number" min="-8" max="8" value="0" /></label>
     <label><input id="reverse_pat" type="checkbox" /> Reverse pattern</label>
     <label><input id="invert_pitch" type="checkbox" /> Invert pitch</label>
@@ -27,7 +28,8 @@
       </select>
     </label>
     <label>Seed <input id="seed" type="number" value="42" /></label>
-    <button id="play-btn" type="button">Play Audio Phrase</button>
+    <button id="play-btn" type="button">Play Phrase</button>
+    <button id="stop-btn" type="button">Stop</button>
   </div>
   <div id="svg-stage"></div>
   <div id="status"></div>

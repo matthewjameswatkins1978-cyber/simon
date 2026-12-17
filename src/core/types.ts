@@ -167,6 +167,7 @@ export interface CapabilityParam {
   readonly max?: number;
   readonly integer?: boolean;
   readonly maxLength?: number;
+  readonly format?: "hex_color";
   readonly enum?: readonly (string | number)[];
 }
 

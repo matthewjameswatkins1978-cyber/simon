@@ -65,6 +65,9 @@ export function validateScalarConstraint(
     if (p.maxLength !== undefined && val.length > p.maxLength) {
       return { code: "CAPABILITY_ARG_TOO_LONG", message: `${path}: parameter '${p.name}' exceeds maxLength ${p.maxLength}` };
     }
+    if (p.format === "hex_color" && !/^#[0-9a-fA-F]{6}$/.test(val)) {
+      return { code: "CAPABILITY_ARG_FORMAT", message: `${path}: parameter '${p.name}' must match #rrggbb hex color` };
+    }
     if (p.enum && !p.enum.includes(val)) {
       return { code: "CAPABILITY_ARG_ENUM", message: `${path}: parameter '${p.name}' must be one of: ${p.enum.join(", ")}` };
     }

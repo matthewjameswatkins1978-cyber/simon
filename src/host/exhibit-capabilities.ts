@@ -2,6 +2,24 @@ import { CapabilityContract, TYPE_NUM, TYPE_TEXT } from "../core/types.js";
 import { createManifest } from "./registry.js";
 import { CapabilityExecutor, HostGrants } from "./runner.js";
 
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+function assertHexColor(val: unknown, label: string): string {
+  if (typeof val !== "string" || !HEX_COLOR_RE.test(val)) {
+    throw new Error(`${label}: invalid hex color '${String(val)}'`);
+  }
+  return val;
+}
+
+function escapeXmlAttr(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
 export const EXHIBIT_CAPABILITIES: readonly CapabilityContract[] = [
   {
     name: "gfx.segment",
@@ -13,7 +31,7 @@ export const EXHIBIT_CAPABILITIES: readonly CapabilityContract[] = [
       { name: "y1", type: TYPE_NUM, min: -1000, max: 1000 },
       { name: "x2", type: TYPE_NUM, min: -1000, max: 1000 },
       { name: "y2", type: TYPE_NUM, min: -1000, max: 1000 },
-      { name: "color", type: TYPE_TEXT, maxLength: 16 },
+      { name: "color", type: TYPE_TEXT, maxLength: 7, format: "hex_color" },
       { name: "width", type: TYPE_NUM, min: 0.1, max: 20 },
     ],
     result: "action",
@@ -47,7 +65,7 @@ export const EXHIBIT_CAPABILITIES: readonly CapabilityContract[] = [
       { name: "y", type: TYPE_NUM, min: -1000, max: 1000 },
       { name: "scale", type: TYPE_NUM, min: 0.05, max: 10 },
       { name: "rotation_deg", type: TYPE_NUM, min: -3600, max: 3600 },
-      { name: "color", type: TYPE_TEXT, maxLength: 16 },
+      { name: "color", type: TYPE_TEXT, maxLength: 7, format: "hex_color" },
     ],
     result: "action",
   },
@@ -62,7 +80,8 @@ export function createExhibitHost() {
 
   const executors: Record<string, CapabilityExecutor> = {
     "gfx.segment": ([x1, y1, x2, y2, color, width]) => {
-      const seg = { x1: x1 as number, y1: y1 as number, x2: x2 as number, y2: y2 as number, color: color as string, width: width as number };
+      const safeColor = assertHexColor(color, "gfx.segment.color");
+      const seg = { x1: x1 as number, y1: y1 as number, x2: x2 as number, y2: y2 as number, color: safeColor, width: width as number };
       segments.push(seg);
       return seg;
     },
@@ -81,6 +100,7 @@ export function createExhibitHost() {
       return tone;
     },
     "anim.keyframe": ([tN, tD, x, y, scale, rotationDeg, color]) => {
+      const safeColor = assertHexColor(color, "anim.keyframe.color");
       const kf = {
         tN: tN as number,
         tD: tD as number,
@@ -88,7 +108,7 @@ export function createExhibitHost() {
         y: y as number,
         scale: scale as number,
         rotationDeg: rotationDeg as number,
-        color: color as string,
+        color: safeColor,
       };
       keyframes.push(kf);
       return kf;
@@ -103,10 +123,10 @@ export function createExhibitHost() {
   };
 
   const toSvg = () => {
-    const lines = segments.map(
-      (s) =>
-        `  <line x1="${s.x1.toFixed(2)}" y1="${s.y1.toFixed(2)}" x2="${s.x2.toFixed(2)}" y2="${s.y2.toFixed(2)}" stroke="${s.color}" stroke-width="${s.width.toFixed(2)}" stroke-linecap="round"/>`
-    );
+    const lines = segments.map((s) => {
+      const safeColor = escapeXmlAttr(assertHexColor(s.color, "gfx.segment.color"));
+      return `  <line x1="${s.x1.toFixed(2)}" y1="${s.y1.toFixed(2)}" x2="${s.x2.toFixed(2)}" y2="${s.y2.toFixed(2)}" stroke="${safeColor}" stroke-width="${s.width.toFixed(2)}" stroke-linecap="round"/>`;
+    });
     return [
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-120 -120 240 240" width="360" height="360">`,
       `  <rect x="-120" y="-120" width="240" height="240" fill="#111318"/>`,

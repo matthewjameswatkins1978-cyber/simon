@@ -8,6 +8,7 @@ function formatParam(p: CapabilityParam): string {
     bounds.push(`${p.min ?? "-inf"}..${p.max ?? "+inf"}`);
   }
   if (p.maxLength !== undefined) bounds.push(`len<=${p.maxLength}`);
+  if (p.format) bounds.push(p.format);
   if (p.enum) bounds.push(`enum[${p.enum.join("|")}]`);
   const suffix = bounds.length > 0 ? ` (${bounds.join(", ")})` : "";
   return `${p.name}: ${typeToString(p.type)}${suffix}`;
