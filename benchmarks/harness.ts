@@ -5,14 +5,21 @@ import { build as esbuild } from "esbuild";
 import { encode as encodeCl100k } from "gpt-tokenizer/encoding/cl100k_base";
 import { encode as encodeO200k } from "gpt-tokenizer/encoding/o200k_base";
 import { check, describe, plan } from "../src/core/index.js";
+import { desugarLispSpike, LISP_SPIKE_W1, LISP_SPIKE_W2, LISP_SPIKE_W3, LISP_SPIKE_W4, LISP_SPIKE_W5, runCrossMediaPatternDemo } from "../src/experiments/lisp_spike.js";
 import { formatCompact } from "../src/experiments/syntax_b.js";
+import { formatSexp } from "../src/experiments/syntax_c_sexp.js";
 import { createManifest, REFERENCE_MANIFEST, TURTLE_CAPABILITIES } from "../src/host/index.js";
+import { SIMON_003_TASKS, VALIDATED_JS_W1, VALIDATED_JS_W2, VALIDATED_JS_W3, VALIDATED_JS_W4, VALIDATED_JS_W5, verifyGenerationTask } from "./eval_tasks.js";
 import { JS_W1, JS_W2, JS_W3, JS_W4, JS_W5 } from "./js_baselines.js";
 import { W1_STEPS, W2_INPUT, W3_EVENTS, W3_INITIAL_STATE, W4_EVENT, W4_INITIAL_STATE, W5_EVENT } from "./oracles.js";
 
 export interface ModelAdapter {
   readonly name: string;
   generate(prompt: string): Promise<{ text: string; promptTokens: number; completionTokens: number }>;
+}
+
+export interface EvalSuiteOptions {
+  readonly maxRepairAttempts?: number;
 }
 
 export interface ModelBenchmarkReport {
@@ -24,10 +31,57 @@ export interface ModelBenchmarkReport {
   readonly firstAttemptTaskPass: number;
   readonly finalTaskPass: number;
   readonly totalRepairAttempts: number;
+  readonly syntaxErrorCount: number;
+  readonly semanticErrorCount: number;
+  readonly runtimeErrorCount: number;
+  readonly referenceTokens: number;
+  readonly generationTokens: number;
+  readonly repairTokens: number;
   readonly totalTokens: number;
+  readonly tokensPerSolvedTask: number | null;
 }
 
-export async function runModelBenchmark(adapter: ModelAdapter | null): Promise<ModelBenchmarkReport> {
+export function createOpenAICompatibleAdapter(config: {
+  endpoint: string;
+  model: string;
+  apiKey?: string;
+}): ModelAdapter {
+  return {
+    name: config.model,
+    async generate(prompt: string) {
+      const headers: Record<string, string> = { "content-type": "application/json" };
+      if (config.apiKey) headers.authorization = `Bearer ${config.apiKey}`;
+      const res = await fetch(`${config.endpoint.replace(/\/$/, "")}/chat/completions`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          model: config.model,
+          temperature: 0,
+          messages: [{ role: "user", content: prompt }],
+        }),
+      });
+      if (!res.ok) throw new Error(`Model HTTP ${res.status}`);
+      const data = (await res.json()) as {
+        choices: { message: { content: string } }[];
+        usage?: { prompt_tokens?: number; completion_tokens?: number };
+      };
+      const text = data.choices[0]?.message.content ?? "";
+      return {
+        text,
+        promptTokens: data.usage?.prompt_tokens ?? encodeO200k(prompt).length,
+        completionTokens: data.usage?.completion_tokens ?? encodeO200k(text).length,
+      };
+    },
+  };
+}
+
+export async function runEvalSuite(
+  adapter: ModelAdapter | null,
+  options: EvalSuiteOptions = {}
+): Promise<ModelBenchmarkReport> {
+  const ref = describe({ manifest: REFERENCE_MANIFEST });
+  const refTokens = encodeO200k(ref).length;
+
   if (!adapter) {
     return {
       status: "PENDING_MODEL_ACCESS",
@@ -38,23 +92,96 @@ export async function runModelBenchmark(adapter: ModelAdapter | null): Promise<M
       firstAttemptTaskPass: 0,
       finalTaskPass: 0,
       totalRepairAttempts: 0,
+      syntaxErrorCount: 0,
+      semanticErrorCount: 0,
+      runtimeErrorCount: 0,
+      referenceTokens: refTokens,
+      generationTokens: 0,
+      repairTokens: 0,
       totalTokens: 0,
+      tokensPerSolvedTask: null,
     };
   }
-  // Bounded repair loop scaffold ready for frontier and local (Bertha) models
-  const ref = describe({ manifest: REFERENCE_MANIFEST });
-  const res = await adapter.generate(`${ref}\n\nWrite W1 draw handler.`);
-  const checked = check(res.text, { manifest: REFERENCE_MANIFEST });
+
+  const maxRepairs = options.maxRepairAttempts ?? 3;
+  let firstAttemptSyntacticPass = 0;
+  let firstAttemptSemanticPass = 0;
+  let firstAttemptTaskPass = 0;
+  let finalTaskPass = 0;
+  let totalRepairAttempts = 0;
+  let syntaxErrorCount = 0;
+  let semanticErrorCount = 0;
+  let runtimeErrorCount = 0;
+  let generationTokens = 0;
+  let repairTokens = 0;
+
+  for (const task of SIMON_003_TASKS) {
+    const prompt = task.kind === "generation" ? `${ref}\n\n${task.prompt}` : task.prompt;
+    let res = await adapter.generate(prompt);
+    generationTokens += res.promptTokens + res.completionTokens;
+
+    if (task.verifyText) {
+      const ok = task.verifyText(res.text);
+      firstAttemptSyntacticPass++;
+      firstAttemptSemanticPass++;
+      if (ok) {
+        firstAttemptTaskPass++;
+        finalTaskPass++;
+      }
+      continue;
+    }
+
+    let checked = check(res.text, { manifest: REFERENCE_MANIFEST });
+    if (checked.ast) firstAttemptSyntacticPass++;
+    else syntaxErrorCount++;
+
+    if (checked.status === "valid") firstAttemptSemanticPass++;
+    else if (checked.ast) semanticErrorCount++;
+
+    let verdict = verifyGenerationTask(task.id, checked, plan);
+    if (verdict.ok) {
+      firstAttemptTaskPass++;
+      finalTaskPass++;
+      continue;
+    }
+
+    for (let attempt = 0; attempt < maxRepairs; attempt++) {
+      totalRepairAttempts++;
+      const diagSummary = checked.diagnostics.length > 0
+        ? JSON.stringify(checked.diagnostics)
+        : `Runtime/task mismatch: ${verdict.reason ?? "failed"}`;
+      res = await adapter.generate(`${prompt}\n\nPrevious code failed:\n${diagSummary}\n\nFix and return Simon code only.`);
+      repairTokens += res.promptTokens + res.completionTokens;
+      checked = check(res.text, { manifest: REFERENCE_MANIFEST });
+      if (!checked.ast) syntaxErrorCount++;
+      else if (checked.status !== "valid") semanticErrorCount++;
+      verdict = verifyGenerationTask(task.id, checked, plan);
+      if (!verdict.ok && checked.status === "valid") runtimeErrorCount++;
+      if (verdict.ok) {
+        finalTaskPass++;
+        break;
+      }
+    }
+  }
+
+  const totalTokens = generationTokens + repairTokens;
   return {
     status: "COMPLETED",
     model: adapter.name,
-    tasksAttempted: 1,
-    firstAttemptSyntacticPass: checked.ast ? 1 : 0,
-    firstAttemptSemanticPass: checked.status === "valid" ? 1 : 0,
-    firstAttemptTaskPass: 0,
-    finalTaskPass: 0,
-    totalRepairAttempts: 0,
-    totalTokens: res.promptTokens + res.completionTokens,
+    tasksAttempted: SIMON_003_TASKS.length,
+    firstAttemptSyntacticPass,
+    firstAttemptSemanticPass,
+    firstAttemptTaskPass,
+    finalTaskPass,
+    totalRepairAttempts,
+    syntaxErrorCount,
+    semanticErrorCount,
+    runtimeErrorCount,
+    referenceTokens: refTokens,
+    generationTokens,
+    repairTokens,
+    totalTokens,
+    tokensPerSolvedTask: finalTaskPass > 0 ? Math.round(totalTokens / finalTaskPass) : null,
   };
 }
 
@@ -109,6 +236,27 @@ export async function measureBundleSize(entryPoint: string) {
   };
 }
 
+export async function measureRuntimeOnlyBundle() {
+  const res = await esbuild({
+    stdin: {
+      contents: `export { check, checkAst, plan } from "./src/core/index.js";`,
+      resolveDir: process.cwd(),
+      loader: "ts",
+    },
+    bundle: true,
+    minify: true,
+    format: "esm",
+    platform: "browser",
+    write: false,
+  });
+  const code = res.outputFiles[0]!.contents;
+  return {
+    minifiedBytes: code.byteLength,
+    gzipBytes: zlib.gzipSync(code, { level: 9 }).byteLength,
+    brotliBytes: zlib.brotliCompressSync(code).byteLength,
+  };
+}
+
 export function tokenCount(text: string) {
   return {
     chars: text.length,
@@ -122,11 +270,22 @@ function median(nums: number[]): number {
   return sorted[Math.floor(sorted.length / 2)]!;
 }
 
+function splitTypeContractTokens(srcA: string): { typeTokens: number; bodyTokens: number } {
+  const lines = srcA.split(/\r?\n/).filter((l) => !l.trim().startsWith("//"));
+  const typeLines = lines.filter((l) => l.trim().startsWith("type "));
+  const bodyLines = lines.filter((l) => !l.trim().startsWith("type "));
+  return {
+    typeTokens: encodeO200k(typeLines.join("\n")).length,
+    bodyTokens: encodeO200k(bodyLines.join("\n")).length,
+  };
+}
+
 export async function collectAllBenchmarks() {
   const coreLoc = measureDirectoryLoc("src/core");
   const hostLoc = measureDirectoryLoc("src/host");
   const expLoc = measureDirectoryLoc("src/experiments");
 
+  const runtimeOnlyBundle = await measureRuntimeOnlyBundle();
   const coreBundle = await measureBundleSize("src/core/index.ts");
   const fullBundle = await measureBundleSize("src/index.ts");
 
@@ -134,17 +293,21 @@ export async function collectAllBenchmarks() {
   const turtleDescribe = describe({ manifest: createManifest(TURTLE_CAPABILITIES) });
 
   const workloads = [
-    { id: "W1", file: "examples/w1_turtle_star.simon", js: JS_W1, event: "draw", payload: { steps: W1_STEPS }, state: null },
-    { id: "W2", file: "examples/w2_music_pattern.simon", js: JS_W2, event: "render", payload: W2_INPUT, state: null },
-    { id: "W3", file: "examples/w3_stateful_counter.simon", js: JS_W3, event: "click", payload: W3_EVENTS[0], state: W3_INITIAL_STATE },
-    { id: "W4", file: "examples/w4_physics_oscillator.simon", js: JS_W4, event: "simulate", payload: W4_EVENT, state: W4_INITIAL_STATE },
-    { id: "W5", file: "examples/w5_data_transform.simon", js: JS_W5, event: "summarize", payload: W5_EVENT, state: null },
+    { id: "W1", file: "examples/w1_turtle_star.simon", lisp: LISP_SPIKE_W1, js: JS_W1, valJs: VALIDATED_JS_W1, event: "draw", payload: { steps: W1_STEPS }, state: null },
+    { id: "W2", file: "examples/w2_music_pattern.simon", lisp: LISP_SPIKE_W2, js: JS_W2, valJs: VALIDATED_JS_W2, event: "render", payload: W2_INPUT, state: null },
+    { id: "W3", file: "examples/w3_stateful_counter.simon", lisp: LISP_SPIKE_W3, js: JS_W3, valJs: VALIDATED_JS_W3, event: "click", payload: W3_EVENTS[0], state: W3_INITIAL_STATE },
+    { id: "W4", file: "examples/w4_physics_oscillator.simon", lisp: LISP_SPIKE_W4, js: JS_W4, valJs: VALIDATED_JS_W4, event: "simulate", payload: W4_EVENT, state: W4_INITIAL_STATE },
+    { id: "W5", file: "examples/w5_data_transform.simon", lisp: LISP_SPIKE_W5, js: JS_W5, valJs: VALIDATED_JS_W5, event: "summarize", payload: W5_EVENT, state: null },
   ];
 
   const workloadMetrics = workloads.map((w) => {
     const srcA = fs.readFileSync(w.file, "utf8");
     const checked = check(srcA, { manifest: REFERENCE_MANIFEST });
     const srcB = checked.ast ? formatCompact(checked.ast) : "";
+    const srcC = checked.ast ? formatSexp(checked.ast) : "";
+    // Verify lisp spike desugars & checks cleanly too
+    const desugared = desugarLispSpike(w.lisp, { s: ["count", "min", "max"] });
+    void check(desugared, { manifest: REFERENCE_MANIFEST });
 
     const samplesMs: number[] = [];
     let lastPlan = plan(checked, w.event, w.payload, w.state);
@@ -157,8 +320,12 @@ export async function collectAllBenchmarks() {
     return {
       id: w.id,
       simonA: tokenCount(srcA),
+      simonASplit: splitTypeContractTokens(srcA),
       simonB: tokenCount(srcB),
+      simonC: tokenCount(srcC),
+      lispSpike: tokenCount(w.lisp),
       js: tokenCount(w.js),
+      validatedJs: tokenCount(w.valJs),
       medianEvalMs: Number(median(samplesMs).toFixed(4)),
       fuelUsed: lastPlan.metrics.fuelUsed,
       allocationsUsed: lastPlan.metrics.allocationsUsed,
@@ -166,55 +333,22 @@ export async function collectAllBenchmarks() {
     };
   });
 
-  const brokenSample = `fn f(x: num) -> num { x + "oops" }`;
-  const brokenChecked = check(brokenSample, { manifest: REFERENCE_MANIFEST });
-  const diagnosticJson = JSON.stringify(brokenChecked.diagnostics);
-
-  // Iteration comparison on W2: map_ctx vs explicit-context fold vs JS for-loop
-  const w2MapCtxSrc = fs.readFileSync("examples/w2_music_pattern.simon", "utf8");
-  const w2FoldSrc = `type NoteIn = { pitch: num, start: num, dur: num, vel: num }
-type Acc = { axis: num, shift: num, actions: list<action> }
-
-fn step_note(acc: Acc, n: NoteIn) -> Acc {
-  let clamped = clamp(2 * acc.axis - n.pitch + acc.shift, 21, 108)
-  { axis: acc.axis, shift: acc.shift, actions: concat(acc.actions, [music.note(clamped, n.start, n.dur, n.vel)]) }
-}
-
-on render(e: { bpm: num, axis: num, shift: num, notes: list<NoteIn> }) -> list<action> {
-  let init = { axis: e.axis, shift: e.shift, actions: [music.tempo(e.bpm)] }
-  fold(e.notes, init, step_note).actions
-}
-`;
-  const pMapCtx = plan(check(w2MapCtxSrc, { manifest: REFERENCE_MANIFEST }), "render", W2_INPUT, null);
-  const pFold = plan(check(w2FoldSrc, { manifest: REFERENCE_MANIFEST }), "render", W2_INPUT, null);
-  const iterationComparison = {
-    mapCtx: {
-      tokens: tokenCount(w2MapCtxSrc),
-      fuel: pMapCtx.metrics.fuelUsed,
-      allocations: pMapCtx.metrics.allocationsUsed,
-    },
-    foldConcat: {
-      tokens: tokenCount(w2FoldSrc),
-      fuel: pFold.metrics.fuelUsed,
-      allocations: pFold.metrics.allocationsUsed,
-    },
-    jsForLoop: {
-      tokens: tokenCount(JS_W2),
-    },
-  };
-
-  const modelReport = await runModelBenchmark(null);
+  const crossMediaDemo = runCrossMediaPatternDemo([0, 2, 1, 3], 8);
+  const modelReport = await runEvalSuite(null);
 
   return {
     loc: { core: coreLoc, host: hostLoc, experiments: expLoc },
-    bundles: { coreOnly: coreBundle, corePlusHost: fullBundle },
+    bundles: { runtimeOnly: runtimeOnlyBundle, coreOnly: coreBundle, corePlusHost: fullBundle },
     describeTokens: {
       fullReference: tokenCount(fullDescribe),
       turtleOnly: tokenCount(turtleDescribe),
     },
     workloads: workloadMetrics,
-    iterationComparison,
-    diagnosticPayloadTokens: tokenCount(diagnosticJson),
+    crossMediaDemoCounts: {
+      turtleActions: crossMediaDemo.turtleActions.length,
+      musicActions: crossMediaDemo.musicActions.length,
+      animationKeyframes: crossMediaDemo.animationKeyframes.length,
+    },
     modelBenchmark: modelReport,
   };
 }

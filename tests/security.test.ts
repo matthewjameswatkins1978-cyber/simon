@@ -136,11 +136,14 @@ test("host rejects forged/tampered untrusted plans", () => {
   }
 });
 
-test("static invariant: zero runtime dependencies, no license yet, no node:* or eval in src/core and src/host", () => {
+test("static invariant: zero runtime dependencies, MIT license, no node:* or eval in src/core and src/host", () => {
   const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")) as Record<string, unknown>;
   assert.equal("dependencies" in pkg, false, "package.json must have zero runtime dependencies");
-  assert.equal("license" in pkg, false, "package.json must not declare a license without approval");
-  assert.equal(fs.existsSync("LICENSE"), false, "LICENSE file must not exist without approval");
+  assert.equal(pkg.license, "MIT", "package.json must declare MIT license");
+  assert.equal(fs.existsSync("LICENSE"), true, "LICENSE file must exist");
+  const licenseText = fs.readFileSync("LICENSE", "utf8");
+  assert.ok(licenseText.includes("MIT License"), "LICENSE must be MIT");
+  assert.ok(licenseText.includes("Copyright (c) 2026 Matthew Watkins"), "LICENSE must include copyright notice");
 
   for (const dir of ["src/core", "src/host"]) {
     for (const file of fs.readdirSync(dir)) {
