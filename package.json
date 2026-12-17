@@ -36,13 +36,42 @@
     "./capabilities": {
       "types": "./dist/src/host/reference-capabilities.d.ts",
       "import": "./dist/src/host/reference-capabilities.js"
+    },
+    "./std": {
+      "types": "./dist/src/stdlib/index.d.ts",
+      "import": "./dist/src/stdlib/index.js"
+    },
+    "./std/text": {
+      "types": "./dist/src/stdlib/text.d.ts",
+      "import": "./dist/src/stdlib/text.js"
+    },
+    "./std/math": {
+      "types": "./dist/src/stdlib/math.d.ts",
+      "import": "./dist/src/stdlib/math.js"
+    },
+    "./std/time": {
+      "types": "./dist/src/stdlib/time.d.ts",
+      "import": "./dist/src/stdlib/time.js"
+    },
+    "./std/rand": {
+      "types": "./dist/src/stdlib/rand.d.ts",
+      "import": "./dist/src/stdlib/rand.js"
+    },
+    "./std/gfx": {
+      "types": "./dist/src/stdlib/gfx.d.ts",
+      "import": "./dist/src/stdlib/gfx.js"
+    },
+    "./std/music": {
+      "types": "./dist/src/stdlib/music.d.ts",
+      "import": "./dist/src/stdlib/music.js"
     }
   },
   "scripts": {
     "build": "tsc",
     "test": "npm run build && node --test dist/tests/*.test.js",
     "bench": "npm run build && node dist/benchmarks/run.js",
-    "eval:models": "npm run build && node dist/benchmarks/eval_cli.js"
+    "eval:models": "npm run build && node dist/benchmarks/eval_cli.js",
+    "simon": "npm run build && node dist/src/cli.js"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
