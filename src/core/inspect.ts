@@ -1,0 +1,85 @@
+import { CheckedProgram, HoleInfo, NodeMeta, RequiredCapability, typeToString } from "./types.js";
+
+export type InspectQuery =
+  | { readonly kind: "summary" }
+  | { readonly kind: "holes" }
+  | { readonly kind: "at"; readonly offset: number }
+  | { readonly kind: "capabilities" };
+
+export function inspect(checked: CheckedProgram, query: InspectQuery): unknown {
+  switch (query.kind) {
+    case "summary":
+      return {
+        status: checked.status,
+        revision: checked.revision,
+        syntax: checked.syntax,
+        functions: Array.from(checked.functions.values()).map((f) => ({
+          name: f.name,
+          params: f.params.map((p) => ({ name: p.name, type: typeToString(p.type) })),
+          returnType: typeToString(f.returnType),
+        })),
+        handlers: Array.from(checked.handlers.values()).map((h) => ({
+          event: h.event,
+          mode: h.mode,
+          stateType: h.stateType ? typeToString(h.stateType) : null,
+          eventType: h.eventType ? typeToString(h.eventType) : null,
+          returnType: typeToString(h.returnType),
+        })),
+        capabilities: checked.requiredCapabilities.map((c) => c.name),
+        holes: checked.holes.length,
+        diagnosticCount: checked.diagnostics.length,
+      };
+    case "holes":
+      return checked.holes as readonly HoleInfo[];
+    case "capabilities":
+      return checked.requiredCapabilities as readonly RequiredCapability[];
+    case "at": {
+      let best: NodeMeta | null = null;
+      for (const meta of checked.nodeMap.values()) {
+        if (query.offset >= meta.span.start && query.offset <= meta.span.end) {
+          if (!best || meta.span.end - meta.span.start <= best.span.end - best.span.start) {
+            best = meta;
+          }
+        }
+      }
+      if (!best) return null;
+      return {
+        nodeId: best.nodeId,
+        kind: best.kind,
+        span: best.span,
+        type: typeToString(best.type),
+        scope: best.scope,
+      };
+    }
+  }
+}
+
+export type PatchResult =
+  | { readonly ok: true; readonly source: string }
+  | { readonly ok: false; readonly code: string; readonly message: string };
+
+export function patchNode(
+  checked: CheckedProgram,
+  revision: string,
+  nodeId: number,
+  replacementSource: string
+): PatchResult {
+  if (checked.revision !== revision) {
+    return {
+      ok: false,
+      code: "STALE_REVISION",
+      message: `Revision mismatch: expected ${checked.revision}, got ${revision}`,
+    };
+  }
+  const meta = checked.nodeMap.get(nodeId);
+  if (!meta) {
+    return {
+      ok: false,
+      code: "UNKNOWN_NODE_ID",
+      message: `No node with id ${nodeId} in revision ${revision}`,
+    };
+  }
+  const patched =
+    checked.source.slice(0, meta.span.start) + replacementSource + checked.source.slice(meta.span.end);
+  return { ok: true, source: patched };
+}

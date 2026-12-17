@@ -1,0 +1,66 @@
+export { BUILTINS, BUILTIN_MAP } from "./builtins.js";
+export type { BuiltinSpec } from "./builtins.js";
+export { check, checkAst } from "./checker.js";
+export { describe, exportGbnf } from "./describe.js";
+export { plan } from "./eval.js";
+export { format } from "./format.js";
+export { sha256Hex } from "./hash.js";
+export { inspect, patchNode } from "./inspect.js";
+export type { InspectQuery, PatchResult } from "./inspect.js";
+export { lex } from "./lexer.js";
+export type { Token, TokenKind } from "./lexer.js";
+export { parse } from "./parser.js";
+export {
+  DEFAULT_LIMITS,
+  FORBIDDEN_KEYS,
+  TYPE_ACTION,
+  TYPE_BOOL,
+  TYPE_HOLE,
+  TYPE_NEVER,
+  TYPE_NUM,
+  TYPE_TEXT,
+  TYPE_UNIT,
+  UNIT_VALUE,
+  containsTypeKind,
+  isActionValue,
+  isAssignable,
+  isUnitValue,
+  typeList,
+  typeRecord,
+  typeToString,
+  unifyTypes,
+} from "./types.js";
+export type {
+  ActionValue,
+  BinaryOp,
+  BlockExpr,
+  CapabilityContract,
+  CapabilityManifest,
+  CapabilityParam,
+  CheckedFnSig,
+  CheckedHandlerSig,
+  CheckedProgram,
+  Context,
+  Diagnostic,
+  Expr,
+  FnDecl,
+  HandlerDecl,
+  HoleInfo,
+  LetStmt,
+  Limits,
+  NodeMeta,
+  Param,
+  PlanResult,
+  PlannedAction,
+  Program,
+  RequiredCapability,
+  ResourceMetrics,
+  ScopeBinding,
+  SimonType,
+  SimonValue,
+  Span,
+  TypeAliasDecl,
+  TypeExpr,
+  UnaryOp,
+  UnitValue,
+} from "./types.js";

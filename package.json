@@ -1,0 +1,20 @@
+{
+  "name": "simon-lang",
+  "version": "0.1.0-exp",
+  "description": "Experimental tiny, embeddable, AI-first programming language kernel",
+  "private": true,
+  "type": "module",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test dist/tests/*.test.js",
+    "bench": "npm run build && node dist/benchmarks/run.js"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "gpt-tokenizer": "^4.1.2",
+    "typescript": "^6.0.2"
+  }
+}
