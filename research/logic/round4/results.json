@@ -1,0 +1,2410 @@
+{
+  "lane": "SIMON-LOGIC-004",
+  "prototype": "research/logic/round4/lib/recursion.mjs (isolated; no production recursion)",
+  "referenceSutSha": "00b07a5251da0d899c933e354dc53fec038ade62",
+  "round3CorrectionCommit": "bba9380638b43b3dbc8609a5148ecc3c69ef1ff3",
+  "node": "v24.19.0",
+  "runtimeMs": 340,
+  "summary": {
+    "fixturesTotal": 35,
+    "fixturesPassed": 35,
+    "fixturesFailed": 0,
+    "fixtureFeatures": [
+      "numeric_recursion",
+      "termination_cost_separation",
+      "list_recursion",
+      "totality_guards",
+      "helper_calls",
+      "lexicographic_recursion",
+      "diagnostics",
+      "totality_diagnostics"
+    ],
+    "recursiveVsFoldTasks": 6,
+    "prototypeFoldChecksPassed": 6,
+    "prototypeFoldChecksFailed": 0,
+    "actualSutFoldScanChecks": 7,
+    "actualSutFoldScanPassed": 7,
+    "actualSutFoldScanFailed": 0,
+    "harnessErrors": 0,
+    "strictMode": false,
+    "modelAccuracy": "NOT_MEASURED (no model calls)"
+  },
+  "fixtures": [
+    {
+      "id": "rec-pos-plus-num",
+      "feature": "numeric_recursion",
+      "expect": "valid",
+      "ok": true,
+      "details": {
+        "status": "valid",
+        "codes": [],
+        "diagnostics": [],
+        "proofs": {
+          "plus": {
+            "recursive": true,
+            "termination": "proven",
+            "totality": "proven_modulo_resource_caps",
+            "measure": [
+              "a"
+            ],
+            "measureKind": "safe-int-num",
+            "branchingBound": 1,
+            "callBoundDescription": "linear: calls <= initial rank + 1",
+            "callProofs": [
+              {
+                "param": "a",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "param"
+              }
+            ],
+            "runtimeCaps": {
+              "maxFuel": 50000,
+              "maxCallDepth": 32,
+              "maxAllocations": 10000,
+              "maxListLength": 2000,
+              "maxRecordFields": 64
+            },
+            "note": "Termination is logical; fuel/callDepth/allocations/listLength caps remain mandatory and may reject long executions."
+          }
+        },
+        "evals": [
+          {
+            "fn": "plus",
+            "argsSummary": [
+              0,
+              4
+            ],
+            "expected": 4,
+            "pass": true,
+            "actual": 4,
+            "metrics": {
+              "fuelUsed": 6,
+              "fuelLimit": 50000,
+              "allocationsUsed": 0,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 1,
+              "callDepthLimit": 32,
+              "recursiveCalls": 0
+            },
+            "limits": null,
+            "note": null
+          },
+          {
+            "fn": "plus",
+            "argsSummary": [
+              3,
+              4
+            ],
+            "expected": 7,
+            "pass": true,
+            "actual": 7,
+            "metrics": {
+              "fuelUsed": 54,
+              "fuelLimit": 50000,
+              "allocationsUsed": 0,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 4,
+              "callDepthLimit": 32,
+              "recursiveCalls": 3
+            },
+            "limits": null,
+            "note": null
+          },
+          {
+            "fn": "plus",
+            "argsSummary": [
+              20,
+              2
+            ],
+            "expected": 22,
+            "pass": true,
+            "actual": 22,
+            "metrics": {
+              "fuelUsed": 326,
+              "fuelLimit": 50000,
+              "allocationsUsed": 0,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 21,
+              "callDepthLimit": 32,
+              "recursiveCalls": 20
+            },
+            "limits": null,
+            "note": null
+          }
+        ]
+      },
+      "note": "bounded natural addition with safe-integer guard; termination and totality accepted"
+    },
+    {
+      "id": "rec-pos-mult-num",
+      "feature": "numeric_recursion",
+      "expect": "valid",
+      "ok": true,
+      "details": {
+        "status": "valid",
+        "codes": [],
+        "diagnostics": [],
+        "proofs": {
+          "mult": {
+            "recursive": true,
+            "termination": "proven",
+            "totality": "proven_modulo_resource_caps",
+            "measure": [
+              "a"
+            ],
+            "measureKind": "safe-int-num",
+            "branchingBound": 1,
+            "callBoundDescription": "linear: calls <= initial rank + 1",
+            "callProofs": [
+              {
+                "param": "a",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "param"
+              }
+            ],
+            "runtimeCaps": {
+              "maxFuel": 50000,
+              "maxCallDepth": 32,
+              "maxAllocations": 10000,
+              "maxListLength": 2000,
+              "maxRecordFields": 64
+            },
+            "note": "Termination is logical; fuel/callDepth/allocations/listLength caps remain mandatory and may reject long executions."
+          }
+        },
+        "evals": [
+          {
+            "fn": "mult",
+            "argsSummary": [
+              3,
+              4
+            ],
+            "expected": 12,
+            "pass": true,
+            "actual": 12,
+            "metrics": {
+              "fuelUsed": 54,
+              "fuelLimit": 50000,
+              "allocationsUsed": 0,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 4,
+              "callDepthLimit": 32,
+              "recursiveCalls": 3
+            },
+            "limits": null,
+            "note": null
+          },
+          {
+            "fn": "mult",
+            "argsSummary": [
+              0,
+              9
+            ],
+            "expected": 0,
+            "pass": true,
+            "actual": 0,
+            "metrics": {
+              "fuelUsed": 6,
+              "fuelLimit": 50000,
+              "allocationsUsed": 0,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 1,
+              "callDepthLimit": 32,
+              "recursiveCalls": 0
+            },
+            "limits": null,
+            "note": null
+          }
+        ]
+      },
+      "note": "bounded natural multiplication"
+    },
+    {
+      "id": "rec-pos-factorial",
+      "feature": "numeric_recursion",
+      "expect": "valid",
+      "ok": true,
+      "details": {
+        "status": "valid",
+        "codes": [],
+        "diagnostics": [],
+        "proofs": {
+          "fac": {
+            "recursive": true,
+            "termination": "proven",
+            "totality": "proven_modulo_resource_caps",
+            "measure": [
+              "n"
+            ],
+            "measureKind": "safe-int-num",
+            "branchingBound": 1,
+            "callBoundDescription": "linear: calls <= initial rank + 1",
+            "callProofs": [
+              {
+                "param": "n",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "param"
+              }
+            ],
+            "runtimeCaps": {
+              "maxFuel": 50000,
+              "maxCallDepth": 32,
+              "maxAllocations": 10000,
+              "maxListLength": 2000,
+              "maxRecordFields": 64
+            },
+            "note": "Termination is logical; fuel/callDepth/allocations/listLength caps remain mandatory and may reject long executions."
+          }
+        },
+        "evals": [
+          {
+            "fn": "fac",
+            "argsSummary": [
+              0
+            ],
+            "expected": 1,
+            "pass": true,
+            "actual": 1,
+            "metrics": {
+              "fuelUsed": 6,
+              "fuelLimit": 50000,
+              "allocationsUsed": 0,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 1,
+              "callDepthLimit": 32,
+              "recursiveCalls": 0
+            },
+            "limits": null,
+            "note": null
+          },
+          {
+            "fn": "fac",
+            "argsSummary": [
+              5
+            ],
+            "expected": 120,
+            "pass": true,
+            "actual": 120,
+            "metrics": {
+              "fuelUsed": 81,
+              "fuelLimit": 50000,
+              "allocationsUsed": 0,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 6,
+              "callDepthLimit": 32,
+              "recursiveCalls": 5
+            },
+            "limits": null,
+            "note": null
+          }
+        ]
+      },
+      "note": "factorial with base n<=0 and safe-domain guard"
+    },
+    {
+      "id": "rec-pos-fib-termination-vs-fuel",
+      "feature": "termination_cost_separation",
+      "expect": "valid",
+      "ok": true,
+      "details": {
+        "status": "valid",
+        "codes": [],
+        "diagnostics": [],
+        "proofs": {
+          "fib": {
+            "recursive": true,
+            "termination": "proven",
+            "totality": "proven_modulo_resource_caps",
+            "measure": [
+              "n"
+            ],
+            "measureKind": "safe-int-num",
+            "branchingBound": 2,
+            "callBoundDescription": "exponential: calls <= 2^(rank+1) - 1 (or tighter)",
+            "callProofs": [
+              {
+                "param": "n",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "param"
+              },
+              {
+                "param": "n",
+                "relation": "lt",
+                "decrease": 2,
+                "measure": "param"
+              }
+            ],
+            "runtimeCaps": {
+              "maxFuel": 50000,
+              "maxCallDepth": 32,
+              "maxAllocations": 10000,
+              "maxListLength": 2000,
+              "maxRecordFields": 64
+            },
+            "note": "Termination is logical; fuel/callDepth/allocations/listLength caps remain mandatory and may reject long executions."
+          }
+        },
+        "evals": [
+          {
+            "fn": "fib",
+            "argsSummary": [
+              10
+            ],
+            "expected": 55,
+            "pass": true,
+            "actual": 55,
+            "metrics": {
+              "fuelUsed": 2118,
+              "fuelLimit": 50000,
+              "allocationsUsed": 0,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 10,
+              "callDepthLimit": 32,
+              "recursiveCalls": 176
+            },
+            "limits": null,
+            "note": null
+          },
+          {
+            "fn": "fib",
+            "argsSummary": [
+              18
+            ],
+            "expected": "FUEL_EXHAUSTED",
+            "pass": true,
+            "actual": "FUEL_EXHAUSTED",
+            "metrics": {
+              "fuelUsed": 50001,
+              "fuelLimit": 50000,
+              "allocationsUsed": 0,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 18,
+              "callDepthLimit": 32,
+              "recursiveCalls": 4165
+            },
+            "limits": null,
+            "note": "default 50k fuel exhausted despite proven termination/totality"
+          },
+          {
+            "fn": "fib",
+            "argsSummary": [
+              18
+            ],
+            "expected": 2584,
+            "pass": true,
+            "actual": 2584,
+            "metrics": {
+              "fuelUsed": 100326,
+              "fuelLimit": 5000000,
+              "allocationsUsed": 0,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 18,
+              "callDepthLimit": 32,
+              "recursiveCalls": 8360
+            },
+            "limits": {
+              "maxFuel": 5000000
+            },
+            "note": "exact value with raised fuel; static bound exponential"
+          },
+          {
+            "fn": "fib",
+            "argsSummary": [
+              20
+            ],
+            "expected": 6765,
+            "pass": true,
+            "actual": 6765,
+            "metrics": {
+              "fuelUsed": 262686,
+              "fuelLimit": 5000000,
+              "allocationsUsed": 0,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 20,
+              "callDepthLimit": 32,
+              "recursiveCalls": 21890
+            },
+            "limits": {
+              "maxFuel": 5000000
+            },
+            "note": null
+          }
+        ]
+      },
+      "note": "fib(18) separation: checker accepts/proves total, default fuel cap still fails"
+    },
+    {
+      "id": "rec-pos-list-length",
+      "feature": "list_recursion",
+      "expect": "valid",
+      "ok": true,
+      "details": {
+        "status": "valid",
+        "codes": [],
+        "diagnostics": [],
+        "proofs": {
+          "llen": {
+            "recursive": true,
+            "termination": "proven",
+            "totality": "proven_modulo_resource_caps",
+            "measure": [
+              "len(xs)"
+            ],
+            "measureKind": "list-length",
+            "branchingBound": 1,
+            "callBoundDescription": "linear: calls <= initial rank + 1",
+            "callProofs": [
+              {
+                "param": "xs",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "len"
+              }
+            ],
+            "runtimeCaps": {
+              "maxFuel": 50000,
+              "maxCallDepth": 32,
+              "maxAllocations": 10000,
+              "maxListLength": 2000,
+              "maxRecordFields": 64
+            },
+            "note": "Termination is logical; fuel/callDepth/allocations/listLength caps remain mandatory and may reject long executions."
+          }
+        },
+        "evals": [
+          {
+            "fn": "llen",
+            "argsSummary": [
+              "list(0)"
+            ],
+            "expected": 0,
+            "pass": true,
+            "actual": 0,
+            "metrics": {
+              "fuelUsed": 7,
+              "fuelLimit": 50000,
+              "allocationsUsed": 0,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 1,
+              "callDepthLimit": 32,
+              "recursiveCalls": 0
+            },
+            "limits": null,
+            "note": null
+          },
+          {
+            "fn": "llen",
+            "argsSummary": [
+              "list(3)"
+            ],
+            "expected": 3,
+            "pass": true,
+            "actual": 3,
+            "metrics": {
+              "fuelUsed": 53,
+              "fuelLimit": 50000,
+              "allocationsUsed": 3,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 4,
+              "callDepthLimit": 32,
+              "recursiveCalls": 3
+            },
+            "limits": null,
+            "note": null
+          },
+          {
+            "fn": "llen",
+            "argsSummary": [
+              "list(40)"
+            ],
+            "expected": "CALL_DEPTH_EXCEEDED",
+            "pass": true,
+            "actual": "CALL_DEPTH_EXCEEDED",
+            "metrics": {
+              "fuelUsed": 1201,
+              "fuelLimit": 50000,
+              "allocationsUsed": 32,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 33,
+              "callDepthLimit": 32,
+              "recursiveCalls": 31
+            },
+            "limits": null,
+            "note": "default maxCallDepth=32; termination does not remove depth cap"
+          }
+        ]
+      },
+      "note": "structural list recursion with slice tail; default depth cap dominates long lists"
+    },
+    {
+      "id": "rec-pos-list-sum-guarded-at",
+      "feature": "totality_guards",
+      "expect": "valid",
+      "ok": true,
+      "details": {
+        "status": "valid",
+        "codes": [],
+        "diagnostics": [],
+        "proofs": {
+          "lsum": {
+            "recursive": true,
+            "termination": "proven",
+            "totality": "proven_modulo_resource_caps",
+            "measure": [
+              "len(xs)"
+            ],
+            "measureKind": "list-length",
+            "branchingBound": 1,
+            "callBoundDescription": "linear: calls <= initial rank + 1",
+            "callProofs": [
+              {
+                "param": "xs",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "len"
+              }
+            ],
+            "runtimeCaps": {
+              "maxFuel": 50000,
+              "maxCallDepth": 32,
+              "maxAllocations": 10000,
+              "maxListLength": 2000,
+              "maxRecordFields": 64
+            },
+            "note": "Termination is logical; fuel/callDepth/allocations/listLength caps remain mandatory and may reject long executions."
+          }
+        },
+        "evals": [
+          {
+            "fn": "lsum",
+            "argsSummary": [
+              "list(0)"
+            ],
+            "expected": 0,
+            "pass": true,
+            "actual": 0,
+            "metrics": {
+              "fuelUsed": 7,
+              "fuelLimit": 50000,
+              "allocationsUsed": 0,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 1,
+              "callDepthLimit": 32,
+              "recursiveCalls": 0
+            },
+            "limits": null,
+            "note": null
+          },
+          {
+            "fn": "lsum",
+            "argsSummary": [
+              "list(4)"
+            ],
+            "expected": 10,
+            "pass": true,
+            "actual": 10,
+            "metrics": {
+              "fuelUsed": 78,
+              "fuelLimit": 50000,
+              "allocationsUsed": 4,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 5,
+              "callDepthLimit": 32,
+              "recursiveCalls": 4
+            },
+            "limits": null,
+            "note": null
+          }
+        ]
+      },
+      "note": "at(xs,0) and slice guard discharged by len(xs)>0 branch fact"
+    },
+    {
+      "id": "rec-pos-list-reverse",
+      "feature": "list_recursion",
+      "expect": "valid",
+      "ok": true,
+      "details": {
+        "status": "valid",
+        "codes": [],
+        "diagnostics": [],
+        "proofs": {
+          "lrev": {
+            "recursive": true,
+            "termination": "proven",
+            "totality": "proven_modulo_resource_caps",
+            "measure": [
+              "len(xs)"
+            ],
+            "measureKind": "list-length",
+            "branchingBound": 1,
+            "callBoundDescription": "linear: calls <= initial rank + 1",
+            "callProofs": [
+              {
+                "param": "xs",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "len"
+              }
+            ],
+            "runtimeCaps": {
+              "maxFuel": 50000,
+              "maxCallDepth": 32,
+              "maxAllocations": 10000,
+              "maxListLength": 2000,
+              "maxRecordFields": 64
+            },
+            "note": "Termination is logical; fuel/callDepth/allocations/listLength caps remain mandatory and may reject long executions."
+          }
+        },
+        "evals": [
+          {
+            "fn": "lrev",
+            "argsSummary": [
+              "list(0)",
+              "list(0)"
+            ],
+            "expected": [],
+            "pass": true,
+            "actual": [],
+            "metrics": {
+              "fuelUsed": 7,
+              "fuelLimit": 50000,
+              "allocationsUsed": 0,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 1,
+              "callDepthLimit": 32,
+              "recursiveCalls": 0
+            },
+            "limits": null,
+            "note": null
+          },
+          {
+            "fn": "lrev",
+            "argsSummary": [
+              "list(3)",
+              "list(1)"
+            ],
+            "expected": [
+              3,
+              2,
+              1,
+              4
+            ],
+            "pass": true,
+            "actual": [
+              3,
+              2,
+              1,
+              4
+            ],
+            "metrics": {
+              "fuelUsed": 74,
+              "fuelLimit": 50000,
+              "allocationsUsed": 9,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 4,
+              "callDepthLimit": 32,
+              "recursiveCalls": 3
+            },
+            "limits": null,
+            "note": null
+          },
+          {
+            "fn": "lrev",
+            "argsSummary": [
+              "list(40)",
+              "list(0)"
+            ],
+            "expected": "CALL_DEPTH_EXCEEDED",
+            "pass": true,
+            "actual": "CALL_DEPTH_EXCEEDED",
+            "metrics": {
+              "fuelUsed": 1857,
+              "fuelLimit": 50000,
+              "allocationsUsed": 96,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 33,
+              "callDepthLimit": 32,
+              "recursiveCalls": 31
+            },
+            "limits": null,
+            "note": "depth cap before list cap"
+          }
+        ]
+      },
+      "note": "accumulator reverse; concat bounded by maxListLength"
+    },
+    {
+      "id": "rec-pos-list-double-at",
+      "feature": "list_recursion",
+      "expect": "valid",
+      "ok": true,
+      "details": {
+        "status": "valid",
+        "codes": [],
+        "diagnostics": [],
+        "proofs": {
+          "ldouble": {
+            "recursive": true,
+            "termination": "proven",
+            "totality": "proven_modulo_resource_caps",
+            "measure": [
+              "len(xs)"
+            ],
+            "measureKind": "list-length",
+            "branchingBound": 1,
+            "callBoundDescription": "linear: calls <= initial rank + 1",
+            "callProofs": [
+              {
+                "param": "xs",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "len"
+              }
+            ],
+            "runtimeCaps": {
+              "maxFuel": 50000,
+              "maxCallDepth": 32,
+              "maxAllocations": 10000,
+              "maxListLength": 2000,
+              "maxRecordFields": 64
+            },
+            "note": "Termination is logical; fuel/callDepth/allocations/listLength caps remain mandatory and may reject long executions."
+          }
+        },
+        "evals": [
+          {
+            "fn": "ldouble",
+            "argsSummary": [
+              "list(3)"
+            ],
+            "expected": [
+              2,
+              4,
+              6
+            ],
+            "pass": true,
+            "actual": [
+              2,
+              4,
+              6
+            ],
+            "metrics": {
+              "fuelUsed": 74,
+              "fuelLimit": 50000,
+              "allocationsUsed": 10,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 4,
+              "callDepthLimit": 32,
+              "recursiveCalls": 3
+            },
+            "limits": null,
+            "note": null
+          }
+        ]
+      },
+      "note": "recursive list transformation"
+    },
+    {
+      "id": "rec-pos-nested-list-flatten",
+      "feature": "list_recursion",
+      "expect": "valid",
+      "ok": true,
+      "details": {
+        "status": "valid",
+        "codes": [],
+        "diagnostics": [],
+        "proofs": {
+          "lflat": {
+            "recursive": true,
+            "termination": "proven",
+            "totality": "proven_modulo_resource_caps",
+            "measure": [
+              "len(xs)"
+            ],
+            "measureKind": "list-length",
+            "branchingBound": 1,
+            "callBoundDescription": "linear: calls <= initial rank + 1",
+            "callProofs": [
+              {
+                "param": "xs",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "len"
+              }
+            ],
+            "runtimeCaps": {
+              "maxFuel": 50000,
+              "maxCallDepth": 32,
+              "maxAllocations": 10000,
+              "maxListLength": 2000,
+              "maxRecordFields": 64
+            },
+            "note": "Termination is logical; fuel/callDepth/allocations/listLength caps remain mandatory and may reject long executions."
+          }
+        },
+        "evals": [
+          {
+            "fn": "lflat",
+            "argsSummary": [
+              "list(3)"
+            ],
+            "expected": [
+              1,
+              2,
+              3
+            ],
+            "pass": true,
+            "actual": [
+              1,
+              2,
+              3
+            ],
+            "metrics": {
+              "fuelUsed": 64,
+              "fuelLimit": 50000,
+              "allocationsUsed": 7,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 4,
+              "callDepthLimit": 32,
+              "recursiveCalls": 3
+            },
+            "limits": null,
+            "note": null
+          }
+        ]
+      },
+      "note": "nested finite list flattening; output bounded by maxListLength at runtime"
+    },
+    {
+      "id": "rec-pos-helper-call",
+      "feature": "helper_calls",
+      "expect": "valid",
+      "ok": true,
+      "details": {
+        "status": "valid",
+        "codes": [],
+        "diagnostics": [],
+        "proofs": {
+          "inc": {
+            "recursive": false,
+            "termination": "bounded_combinators_or_nonrecursive",
+            "totality": "proven_modulo_resource_caps",
+            "partialOpsChecked": 0
+          },
+          "sum_inc": {
+            "recursive": true,
+            "termination": "proven",
+            "totality": "proven_modulo_resource_caps",
+            "measure": [
+              "len(xs)"
+            ],
+            "measureKind": "list-length",
+            "branchingBound": 1,
+            "callBoundDescription": "linear: calls <= initial rank + 1",
+            "callProofs": [
+              {
+                "param": "xs",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "len"
+              }
+            ],
+            "runtimeCaps": {
+              "maxFuel": 50000,
+              "maxCallDepth": 32,
+              "maxAllocations": 10000,
+              "maxListLength": 2000,
+              "maxRecordFields": 64
+            },
+            "note": "Termination is logical; fuel/callDepth/allocations/listLength caps remain mandatory and may reject long executions."
+          }
+        },
+        "evals": [
+          {
+            "fn": "sum_inc",
+            "argsSummary": [
+              "list(3)"
+            ],
+            "expected": 9,
+            "pass": true,
+            "actual": 9,
+            "metrics": {
+              "fuelUsed": 74,
+              "fuelLimit": 50000,
+              "allocationsUsed": 3,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 4,
+              "callDepthLimit": 32,
+              "recursiveCalls": 3
+            },
+            "limits": null,
+            "note": null
+          }
+        ]
+      },
+      "note": "recursive function may call a non-recursive total helper; cycle check clean"
+    },
+    {
+      "id": "rec-pos-division-literal-total",
+      "feature": "totality_guards",
+      "expect": "valid",
+      "ok": true,
+      "details": {
+        "status": "valid",
+        "codes": [],
+        "diagnostics": [],
+        "proofs": {
+          "halfsum": {
+            "recursive": true,
+            "termination": "proven",
+            "totality": "proven_modulo_resource_caps",
+            "measure": [
+              "n"
+            ],
+            "measureKind": "safe-int-num",
+            "branchingBound": 1,
+            "callBoundDescription": "linear: calls <= initial rank + 1",
+            "callProofs": [
+              {
+                "param": "n",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "param"
+              }
+            ],
+            "runtimeCaps": {
+              "maxFuel": 50000,
+              "maxCallDepth": 32,
+              "maxAllocations": 10000,
+              "maxListLength": 2000,
+              "maxRecordFields": 64
+            },
+            "note": "Termination is logical; fuel/callDepth/allocations/listLength caps remain mandatory and may reject long executions."
+          }
+        },
+        "evals": [
+          {
+            "fn": "halfsum",
+            "argsSummary": [
+              4
+            ],
+            "expected": 5,
+            "pass": true,
+            "actual": 5,
+            "metrics": {
+              "fuelUsed": 74,
+              "fuelLimit": 50000,
+              "allocationsUsed": 0,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 5,
+              "callDepthLimit": 32,
+              "recursiveCalls": 4
+            },
+            "limits": null,
+            "note": null
+          }
+        ]
+      },
+      "note": "division by nonzero literal 2 discharged statically"
+    },
+    {
+      "id": "rec-pos-ack-lexicographic",
+      "feature": "lexicographic_recursion",
+      "expect": "valid",
+      "ok": true,
+      "details": {
+        "status": "valid",
+        "codes": [],
+        "diagnostics": [],
+        "proofs": {
+          "ack": {
+            "recursive": true,
+            "termination": "proven",
+            "totality": "proven_modulo_resource_caps",
+            "measure": [
+              "m",
+              "n"
+            ],
+            "measureKind": "lexicographic",
+            "branchingBound": 2,
+            "callBoundDescription": "exponential: calls <= 2^(rank+1) - 1 (or tighter)",
+            "callProofs": [
+              {
+                "param": "m",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "param"
+              },
+              {
+                "param": "m",
+                "relation": "eq",
+                "measure": "param"
+              },
+              {
+                "param": "n",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "param"
+              },
+              {
+                "param": "m",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "param"
+              }
+            ],
+            "runtimeCaps": {
+              "maxFuel": 50000,
+              "maxCallDepth": 32,
+              "maxAllocations": 10000,
+              "maxListLength": 2000,
+              "maxRecordFields": 64
+            },
+            "note": "Termination is logical; fuel/callDepth/allocations/listLength caps remain mandatory and may reject long executions."
+          }
+        },
+        "evals": [
+          {
+            "fn": "ack",
+            "argsSummary": [
+              0,
+              3
+            ],
+            "expected": 4,
+            "pass": true,
+            "actual": 4,
+            "metrics": {
+              "fuelUsed": 16,
+              "fuelLimit": 50000,
+              "allocationsUsed": 0,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 1,
+              "callDepthLimit": 32,
+              "recursiveCalls": 0
+            },
+            "limits": null,
+            "note": null
+          },
+          {
+            "fn": "ack",
+            "argsSummary": [
+              1,
+              2
+            ],
+            "expected": 4,
+            "pass": true,
+            "actual": 4,
+            "metrics": {
+              "fuelUsed": 122,
+              "fuelLimit": 50000,
+              "allocationsUsed": 0,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 4,
+              "callDepthLimit": 32,
+              "recursiveCalls": 5
+            },
+            "limits": null,
+            "note": null
+          },
+          {
+            "fn": "ack",
+            "argsSummary": [
+              2,
+              2
+            ],
+            "expected": 7,
+            "pass": true,
+            "actual": 7,
+            "metrics": {
+              "fuelUsed": 566,
+              "fuelLimit": 50000,
+              "allocationsUsed": 0,
+              "allocationsLimit": 10000,
+              "maxCallDepthReached": 8,
+              "callDepthLimit": 32,
+              "recursiveCalls": 26
+            },
+            "limits": null,
+            "note": null
+          }
+        ]
+      },
+      "note": "lexicographic measure (m,n): m decreases when m>0, n decreases when m equal and n>0"
+    },
+    {
+      "id": "rec-neg-missing-measure",
+      "feature": "diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "RECURSION_MEASURE_REQUIRED"
+        ],
+        "diagnostics": [
+          {
+            "code": "RECURSION_MEASURE_REQUIRED",
+            "message": "Recursive function 'loop' requires a 'decreasing <measure>' annotation"
+          }
+        ]
+      },
+      "note": "self-recursion without a decreasing annotation rejected"
+    },
+    {
+      "id": "rec-neg-unknown-measure",
+      "feature": "diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "RECURSION_MEASURE_UNKNOWN"
+        ],
+        "diagnostics": [
+          {
+            "code": "RECURSION_MEASURE_UNKNOWN",
+            "message": "Measure references unknown parameter 'm'"
+          }
+        ]
+      },
+      "note": "measure must name a parameter"
+    },
+    {
+      "id": "rec-neg-domain-unproven-float-hazard",
+      "feature": "diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "RECURSION_MEASURE_DOMAIN_UNPROVEN"
+        ],
+        "diagnostics": [
+          {
+            "code": "RECURSION_MEASURE_DOMAIN_UNPROVEN",
+            "message": "Numeric measure 'n' is not guarded to safe-integer domain (<= 9007199254740991); IEEE-754 n-1 may not decrease for large n"
+          }
+        ]
+      },
+      "note": "finite IEEE-754 num: for n > 2^53, n-1 may equal n; safe-int guard required"
+    },
+    {
+      "id": "rec-neg-non-decreasing-same",
+      "feature": "diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "RECURSION_NOT_DECREASING"
+        ],
+        "diagnostics": [
+          {
+            "code": "RECURSION_NOT_DECREASING",
+            "message": "Recursive call has no strictly decreasing measure component"
+          }
+        ]
+      },
+      "note": "same argument does not decrease"
+    },
+    {
+      "id": "rec-neg-growing",
+      "feature": "diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "RECURSION_NOT_DECREASING"
+        ],
+        "diagnostics": [
+          {
+            "code": "RECURSION_NOT_DECREASING",
+            "message": "Recursive argument for measure 'n' is not a strict structural decrease (n - k, k >= 1)"
+          }
+        ]
+      },
+      "note": "growing argument rejected"
+    },
+    {
+      "id": "rec-neg-no-base-positive-bound",
+      "feature": "totality_diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "RECURSION_BASE_MISSING"
+        ],
+        "diagnostics": [
+          {
+            "code": "RECURSION_BASE_MISSING",
+            "message": "Recursive call in 'f' not bounded to positive n; add a base branch guard (e.g. n <= 0)"
+          }
+        ]
+      },
+      "note": "no positive/base guard; recursion not bounded below"
+    },
+    {
+      "id": "rec-neg-recursion-in-base-branch",
+      "feature": "totality_diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "RECURSION_BASE_MISSING"
+        ],
+        "diagnostics": [
+          {
+            "code": "RECURSION_BASE_MISSING",
+            "message": "Recursive call in 'f' not bounded to positive n; add a base branch guard (e.g. n <= 0)"
+          }
+        ]
+      },
+      "note": "recursion on non-positive measure branch rejected"
+    },
+    {
+      "id": "rec-neg-wrong-guard-negative",
+      "feature": "totality_diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "RECURSION_BASE_MISSING"
+        ],
+        "diagnostics": [
+          {
+            "code": "RECURSION_BASE_MISSING",
+            "message": "Recursive call in 'f' not bounded to positive n; add a base branch guard (e.g. n <= 0)"
+          }
+        ]
+      },
+      "note": "base on positive side, recursion on negative side rejected"
+    },
+    {
+      "id": "rec-neg-mutual",
+      "feature": "diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "MUTUAL_RECURSION_FORBIDDEN"
+        ],
+        "diagnostics": [
+          {
+            "code": "MUTUAL_RECURSION_FORBIDDEN",
+            "message": "Mutual recursion cycle involving 'odd' is forbidden"
+          },
+          {
+            "code": "MUTUAL_RECURSION_FORBIDDEN",
+            "message": "Mutual recursion cycle involving 'even' is forbidden"
+          }
+        ]
+      },
+      "note": "mutual recursion remains forbidden even with per-function measures"
+    },
+    {
+      "id": "rec-neg-callback-fold",
+      "feature": "diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "RECURSION_CALLBACK_UNSUPPORTED",
+          "FN_ARITY_MISMATCH"
+        ],
+        "diagnostics": [
+          {
+            "code": "RECURSION_CALLBACK_UNSUPPORTED",
+            "message": "Recursive function 'f' cannot be passed to fold"
+          },
+          {
+            "code": "FN_ARITY_MISMATCH",
+            "message": "Callback 'f' must take 2 parameters"
+          }
+        ]
+      },
+      "note": "recursive function passed as combinator callback rejected"
+    },
+    {
+      "id": "rec-neg-list-no-decrease",
+      "feature": "list_recursion",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "RECURSION_NOT_DECREASING"
+        ],
+        "diagnostics": [
+          {
+            "code": "RECURSION_NOT_DECREASING",
+            "message": "Recursive call has no strictly decreasing measure component"
+          }
+        ]
+      },
+      "note": "same list argument does not decrease"
+    },
+    {
+      "id": "rec-neg-list-slice-zero",
+      "feature": "list_recursion",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "RECURSION_NOT_DECREASING"
+        ],
+        "diagnostics": [
+          {
+            "code": "RECURSION_NOT_DECREASING",
+            "message": "Recursive argument for measure len(xs) must be slice(xs, k, len(xs)) with k >= 1 or unchanged"
+          }
+        ]
+      },
+      "note": "slice length 0 is not a structural decrease"
+    },
+    {
+      "id": "rec-neg-at-unguarded-base",
+      "feature": "totality_diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "TOTALITY_AT_UNGUARDED"
+        ],
+        "diagnostics": [
+          {
+            "code": "TOTALITY_AT_UNGUARDED",
+            "message": "at(...) may be out of bounds: branch facts do not prove len > 0"
+          }
+        ]
+      },
+      "note": "at in empty branch not discharged"
+    },
+    {
+      "id": "rec-neg-slice-unguarded-base",
+      "feature": "totality_diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "TOTALITY_SLICE_UNGUARDED"
+        ],
+        "diagnostics": [
+          {
+            "code": "TOTALITY_SLICE_UNGUARDED",
+            "message": "slice(...) bounds not proven: branch facts do not prove len >= 1"
+          }
+        ]
+      },
+      "note": "slice in empty branch not discharged"
+    },
+    {
+      "id": "rec-neg-slice-k2-unguarded",
+      "feature": "totality_diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "TOTALITY_SLICE_UNGUARDED",
+          "RECURSION_NOT_DECREASING"
+        ],
+        "diagnostics": [
+          {
+            "code": "TOTALITY_SLICE_UNGUARDED",
+            "message": "slice(...) bounds not proven: branch facts do not prove len >= 2"
+          },
+          {
+            "code": "RECURSION_NOT_DECREASING",
+            "message": "Branch facts do not prove len(xs) >= 2 for recursive slice decrease"
+          }
+        ]
+      },
+      "note": "slice decrement 2 needs len >= 2 guard, len > 0 is insufficient"
+    },
+    {
+      "id": "rec-neg-div-zero-literal",
+      "feature": "totality_diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "TOTALITY_DIVISION_BY_ZERO"
+        ],
+        "diagnostics": [
+          {
+            "code": "TOTALITY_DIVISION_BY_ZERO",
+            "message": "Division/modulo by zero literal in total function"
+          }
+        ]
+      },
+      "note": "division by zero literal rejected as non-total"
+    },
+    {
+      "id": "rec-neg-divisor-unproven",
+      "feature": "totality_diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "TOTALITY_DIVISOR_UNPROVEN"
+        ],
+        "diagnostics": [
+          {
+            "code": "TOTALITY_DIVISOR_UNPROVEN",
+            "message": "Divisor could be zero; add a non-zero branch guard"
+          }
+        ]
+      },
+      "note": "dynamic denominator without nonzero guard rejected"
+    },
+    {
+      "id": "rec-neg-nested-recursive-arg",
+      "feature": "numeric_recursion",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "RECURSION_NOT_DECREASING"
+        ],
+        "diagnostics": [
+          {
+            "code": "RECURSION_NOT_DECREASING",
+            "message": "Recursive argument for measure 'n' is not a strict structural decrease (n - k, k >= 1)"
+          }
+        ]
+      },
+      "note": "nested recursive call argument not a syntactic strict decrease"
+    },
+    {
+      "id": "rec-neg-return-type-mismatch",
+      "feature": "diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "BRANCH_TYPE_MISMATCH",
+          "TYPE_MISMATCH"
+        ],
+        "diagnostics": [
+          {
+            "code": "BRANCH_TYPE_MISMATCH",
+            "message": "if branches have incompatible types num and bool"
+          },
+          {
+            "code": "TYPE_MISMATCH",
+            "message": "Function 'f' returns num, expected bool"
+          }
+        ]
+      },
+      "note": "recursion does not bypass ordinary typing"
+    },
+    {
+      "id": "rec-neg-measure-param-type",
+      "feature": "diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "RECURSION_MEASURE_TYPE"
+        ],
+        "diagnostics": [
+          {
+            "code": "RECURSION_MEASURE_TYPE",
+            "message": "Numeric measure 'xs' requires a num parameter"
+          }
+        ]
+      },
+      "note": "list measure must be written len(xs)"
+    },
+    {
+      "id": "rec-neg-measure-len-on-num",
+      "feature": "diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "RECURSION_MEASURE_TYPE"
+        ],
+        "diagnostics": [
+          {
+            "code": "RECURSION_MEASURE_TYPE",
+            "message": "Measure len(n) requires a list parameter"
+          }
+        ]
+      },
+      "note": "len measure requires list parameter"
+    },
+    {
+      "id": "rec-neg-helper-partial-at",
+      "feature": "helper_calls",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "TOTALITY_AT_UNGUARDED"
+        ],
+        "diagnostics": [
+          {
+            "code": "TOTALITY_AT_UNGUARDED",
+            "message": "at(...) may be out of bounds: branch facts do not prove len > 0"
+          }
+        ]
+      },
+      "note": "helper called by recursive function must also be total"
+    },
+    {
+      "id": "rec-neg-map-callback-recursion",
+      "feature": "diagnostics",
+      "expect": "invalid",
+      "ok": true,
+      "details": {
+        "status": "invalid",
+        "codes": [
+          "RECURSION_CALLBACK_UNSUPPORTED",
+          "TYPE_MISMATCH"
+        ],
+        "diagnostics": [
+          {
+            "code": "RECURSION_CALLBACK_UNSUPPORTED",
+            "message": "Recursive function 'f' cannot be passed to map"
+          },
+          {
+            "code": "TYPE_MISMATCH",
+            "message": "map callback element mismatch"
+          },
+          {
+            "code": "TYPE_MISMATCH",
+            "message": "Function 'f' returns list<list<num>>, expected list<num>"
+          }
+        ]
+      },
+      "note": "recursive function passed to map rejected"
+    }
+  ],
+  "failures": [],
+  "foldScanComparison": {
+    "prototypeSameEvaluator": [
+      {
+        "label": "list20 sum",
+        "expected": 210,
+        "fold": {
+          "fn": "sum_fold",
+          "value": 210,
+          "metrics": {
+            "fuelUsed": 104,
+            "fuelLimit": 50000,
+            "allocationsUsed": 0,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 2,
+            "callDepthLimit": 32,
+            "recursiveCalls": 0
+          },
+          "proof": {
+            "recursive": false,
+            "termination": "bounded_combinators_or_nonrecursive",
+            "totality": "proven_modulo_resource_caps",
+            "partialOpsChecked": 0
+          },
+          "source": {
+            "chars": 98,
+            "lines": 2,
+            "lexicalTokens": 40,
+            "lexDiagnostics": 0
+          }
+        },
+        "recursion": {
+          "fn": "lsum",
+          "value": 210,
+          "metrics": {
+            "fuelUsed": 518,
+            "fuelLimit": 50000,
+            "allocationsUsed": 20,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 21,
+            "callDepthLimit": 32,
+            "recursiveCalls": 20
+          },
+          "proof": {
+            "recursive": true,
+            "termination": "proven",
+            "totality": "proven_modulo_resource_caps",
+            "measure": [
+              "len(xs)"
+            ],
+            "measureKind": "list-length",
+            "branchingBound": 1,
+            "callBoundDescription": "linear: calls <= initial rank + 1",
+            "callProofs": [
+              {
+                "param": "xs",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "len"
+              }
+            ],
+            "runtimeCaps": {
+              "maxFuel": 50000,
+              "maxCallDepth": 32,
+              "maxAllocations": 10000,
+              "maxListLength": 2000,
+              "maxRecordFields": 64
+            },
+            "note": "Termination is logical; fuel/callDepth/allocations/listLength caps remain mandatory and may reject long executions."
+          },
+          "source": {
+            "chars": 127,
+            "lines": 4,
+            "lexicalTokens": 53,
+            "lexDiagnostics": 0
+          }
+        },
+        "sameEvaluatorValueEqual": true,
+        "ok": true
+      },
+      {
+        "label": "list20 length",
+        "expected": 20,
+        "fold": {
+          "fn": "len_fold",
+          "value": 20,
+          "metrics": {
+            "fuelUsed": 104,
+            "fuelLimit": 50000,
+            "allocationsUsed": 0,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 2,
+            "callDepthLimit": 32,
+            "recursiveCalls": 0
+          },
+          "proof": {
+            "recursive": false,
+            "termination": "bounded_combinators_or_nonrecursive",
+            "totality": "proven_modulo_resource_caps",
+            "partialOpsChecked": 0
+          },
+          "source": {
+            "chars": 102,
+            "lines": 2,
+            "lexicalTokens": 40,
+            "lexDiagnostics": 0
+          }
+        },
+        "recursion": {
+          "fn": "llen",
+          "value": 20,
+          "metrics": {
+            "fuelUsed": 478,
+            "fuelLimit": 50000,
+            "allocationsUsed": 20,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 21,
+            "callDepthLimit": 32,
+            "recursiveCalls": 20
+          },
+          "proof": {
+            "recursive": true,
+            "termination": "proven",
+            "totality": "proven_modulo_resource_caps",
+            "measure": [
+              "len(xs)"
+            ],
+            "measureKind": "list-length",
+            "branchingBound": 1,
+            "callBoundDescription": "linear: calls <= initial rank + 1",
+            "callProofs": [
+              {
+                "param": "xs",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "len"
+              }
+            ],
+            "runtimeCaps": {
+              "maxFuel": 50000,
+              "maxCallDepth": 32,
+              "maxAllocations": 10000,
+              "maxListLength": 2000,
+              "maxRecordFields": 64
+            },
+            "note": "Termination is logical; fuel/callDepth/allocations/listLength caps remain mandatory and may reject long executions."
+          },
+          "source": {
+            "chars": 119,
+            "lines": 4,
+            "lexicalTokens": 48,
+            "lexDiagnostics": 0
+          }
+        },
+        "sameEvaluatorValueEqual": true,
+        "ok": true
+      },
+      {
+        "label": "list20 reverse",
+        "expected": [
+          20,
+          19,
+          18,
+          17,
+          16,
+          15,
+          14,
+          13,
+          12,
+          11,
+          10,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "fold": {
+          "fn": "rev_fold",
+          "value": [
+            20,
+            19,
+            18,
+            17,
+            16,
+            15,
+            14,
+            13,
+            12,
+            11,
+            10,
+            9,
+            8,
+            7,
+            6,
+            5,
+            4,
+            3,
+            2,
+            1
+          ],
+          "metrics": {
+            "fuelUsed": 334,
+            "fuelLimit": 50000,
+            "allocationsUsed": 41,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 2,
+            "callDepthLimit": 32,
+            "recursiveCalls": 0
+          },
+          "proof": {
+            "recursive": false,
+            "termination": "bounded_combinators_or_nonrecursive",
+            "totality": "proven_modulo_resource_caps",
+            "partialOpsChecked": 0
+          },
+          "source": {
+            "chars": 128,
+            "lines": 2,
+            "lexicalTokens": 55,
+            "lexDiagnostics": 0
+          }
+        },
+        "recursion": {
+          "fn": "lrev",
+          "value": [
+            20,
+            19,
+            18,
+            17,
+            16,
+            15,
+            14,
+            13,
+            12,
+            11,
+            10,
+            9,
+            8,
+            7,
+            6,
+            5,
+            4,
+            3,
+            2,
+            1
+          ],
+          "metrics": {
+            "fuelUsed": 768,
+            "fuelLimit": 50000,
+            "allocationsUsed": 60,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 21,
+            "callDepthLimit": 32,
+            "recursiveCalls": 20
+          },
+          "proof": {
+            "recursive": true,
+            "termination": "proven",
+            "totality": "proven_modulo_resource_caps",
+            "measure": [
+              "len(xs)"
+            ],
+            "measureKind": "list-length",
+            "branchingBound": 1,
+            "callBoundDescription": "linear: calls <= initial rank + 1",
+            "callProofs": [
+              {
+                "param": "xs",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "len"
+              }
+            ],
+            "runtimeCaps": {
+              "maxFuel": 50000,
+              "maxCallDepth": 32,
+              "maxAllocations": 10000,
+              "maxListLength": 2000,
+              "maxRecordFields": 64
+            },
+            "note": "Termination is logical; fuel/callDepth/allocations/listLength caps remain mandatory and may reject long executions."
+          },
+          "source": {
+            "chars": 165,
+            "lines": 4,
+            "lexicalTokens": 70,
+            "lexDiagnostics": 0
+          }
+        },
+        "sameEvaluatorValueEqual": true,
+        "ok": true
+      },
+      {
+        "label": "factorial5",
+        "expected": 120,
+        "fold": {
+          "fn": "fact_fold",
+          "value": 120,
+          "metrics": {
+            "fuelUsed": 38,
+            "fuelLimit": 50000,
+            "allocationsUsed": 1,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 2,
+            "callDepthLimit": 32,
+            "recursiveCalls": 0
+          },
+          "proof": {
+            "recursive": false,
+            "termination": "bounded_combinators_or_nonrecursive",
+            "totality": "proven_modulo_resource_caps",
+            "partialOpsChecked": 0
+          },
+          "source": {
+            "chars": 105,
+            "lines": 2,
+            "lexicalTokens": 44,
+            "lexDiagnostics": 0
+          }
+        },
+        "recursion": {
+          "fn": "fac",
+          "value": 120,
+          "metrics": {
+            "fuelUsed": 81,
+            "fuelLimit": 50000,
+            "allocationsUsed": 0,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 6,
+            "callDepthLimit": 32,
+            "recursiveCalls": 5
+          },
+          "proof": {
+            "recursive": true,
+            "termination": "proven",
+            "totality": "proven_modulo_resource_caps",
+            "measure": [
+              "n"
+            ],
+            "measureKind": "safe-int-num",
+            "branchingBound": 1,
+            "callBoundDescription": "linear: calls <= initial rank + 1",
+            "callProofs": [
+              {
+                "param": "n",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "param"
+              }
+            ],
+            "runtimeCaps": {
+              "maxFuel": 50000,
+              "maxCallDepth": 32,
+              "maxAllocations": 10000,
+              "maxListLength": 2000,
+              "maxRecordFields": 64
+            },
+            "note": "Termination is logical; fuel/callDepth/allocations/listLength caps remain mandatory and may reject long executions."
+          },
+          "source": {
+            "chars": 131,
+            "lines": 7,
+            "lexicalTokens": 41,
+            "lexDiagnostics": 0
+          }
+        },
+        "sameEvaluatorValueEqual": true,
+        "ok": true
+      },
+      {
+        "label": "fib18",
+        "expected": 2584,
+        "fold": {
+          "fn": "fib_fold",
+          "value": 2584,
+          "metrics": {
+            "fuelUsed": 207,
+            "fuelLimit": 5000000,
+            "allocationsUsed": 20,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 2,
+            "callDepthLimit": 32,
+            "recursiveCalls": 0
+          },
+          "proof": {
+            "recursive": false,
+            "termination": "bounded_combinators_or_nonrecursive",
+            "totality": "proven_modulo_resource_caps",
+            "partialOpsChecked": 0
+          },
+          "source": {
+            "chars": 182,
+            "lines": 6,
+            "lexicalTokens": 82,
+            "lexDiagnostics": 0
+          }
+        },
+        "recursion": {
+          "fn": "fib",
+          "value": 2584,
+          "metrics": {
+            "fuelUsed": 100326,
+            "fuelLimit": 5000000,
+            "allocationsUsed": 0,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 18,
+            "callDepthLimit": 32,
+            "recursiveCalls": 8360
+          },
+          "proof": {
+            "recursive": true,
+            "termination": "proven",
+            "totality": "proven_modulo_resource_caps",
+            "measure": [
+              "n"
+            ],
+            "measureKind": "safe-int-num",
+            "branchingBound": 2,
+            "callBoundDescription": "exponential: calls <= 2^(rank+1) - 1 (or tighter)",
+            "callProofs": [
+              {
+                "param": "n",
+                "relation": "lt",
+                "decrease": 1,
+                "measure": "param"
+              },
+              {
+                "param": "n",
+                "relation": "lt",
+                "decrease": 2,
+                "measure": "param"
+              }
+            ],
+            "runtimeCaps": {
+              "maxFuel": 50000,
+              "maxCallDepth": 32,
+              "maxAllocations": 10000,
+              "maxListLength": 2000,
+              "maxRecordFields": 64
+            },
+            "note": "Termination is logical; fuel/callDepth/allocations/listLength caps remain mandatory and may reject long executions."
+          },
+          "source": {
+            "chars": 139,
+            "lines": 7,
+            "lexicalTokens": 46,
+            "lexDiagnostics": 0
+          }
+        },
+        "sameEvaluatorValueEqual": true,
+        "ok": true
+      },
+      {
+        "label": "list10 prefix_sum_scan",
+        "expected": [
+          0,
+          1,
+          3,
+          6,
+          10,
+          15,
+          21,
+          28,
+          36,
+          45,
+          55
+        ],
+        "fold": {
+          "fn": "prefix_scan",
+          "value": [
+            0,
+            1,
+            3,
+            6,
+            10,
+            15,
+            21,
+            28,
+            36,
+            45,
+            55
+          ],
+          "metrics": {
+            "fuelUsed": 54,
+            "fuelLimit": 50000,
+            "allocationsUsed": 1,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 2,
+            "callDepthLimit": 32,
+            "recursiveCalls": 0
+          },
+          "proof": {
+            "recursive": false,
+            "termination": "bounded_combinators_or_nonrecursive",
+            "totality": "proven_modulo_resource_caps",
+            "partialOpsChecked": 0
+          },
+          "source": {
+            "chars": 107,
+            "lines": 2,
+            "lexicalTokens": 43,
+            "lexDiagnostics": 0
+          }
+        },
+        "recursion": {
+          "note": "no equivalent single-measure recursion fixture; cumulative output requires list-building across map/ctx helpers"
+        },
+        "sameEvaluatorValueEqual": true,
+        "ok": true
+      }
+    ],
+    "actualPinnedSimon005": [
+      {
+        "key": "sum_fold",
+        "fn": "sum_fold",
+        "ok": true,
+        "expected": 210,
+        "value": 210,
+        "status": "valid",
+        "codes": [],
+        "metrics": {
+          "fuelUsed": 108,
+          "fuelLimit": 50000,
+          "allocationsUsed": 3,
+          "allocationsLimit": 10000,
+          "maxCallDepthReached": 2,
+          "actionCount": 0
+        },
+        "astNodes": 52,
+        "source": {
+          "chars": 261,
+          "lexicalTokens": 112
+        },
+        "testFold": true
+      },
+      {
+        "key": "len_fold",
+        "fn": "len_fold",
+        "ok": true,
+        "expected": 20,
+        "value": 20,
+        "status": "valid",
+        "codes": [],
+        "metrics": {
+          "fuelUsed": 108,
+          "fuelLimit": 50000,
+          "allocationsUsed": 3,
+          "allocationsLimit": 10000,
+          "maxCallDepthReached": 2,
+          "actionCount": 0
+        },
+        "astNodes": 52,
+        "source": {
+          "chars": 265,
+          "lexicalTokens": 112
+        },
+        "testFold": true
+      },
+      {
+        "key": "rev_fold",
+        "fn": "rev_fold",
+        "ok": true,
+        "expected": [
+          20,
+          19,
+          18,
+          17,
+          16,
+          15,
+          14,
+          13,
+          12,
+          11,
+          10,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "value": [
+          20,
+          19,
+          18,
+          17,
+          16,
+          15,
+          14,
+          13,
+          12,
+          11,
+          10,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "status": "valid",
+        "codes": [],
+        "metrics": {
+          "fuelUsed": 358,
+          "fuelLimit": 50000,
+          "allocationsUsed": 44,
+          "allocationsLimit": 10000,
+          "maxCallDepthReached": 2,
+          "actionCount": 0
+        },
+        "astNodes": 58,
+        "source": {
+          "chars": 297,
+          "lexicalTokens": 130
+        },
+        "testFold": true
+      },
+      {
+        "key": "prefix_scan",
+        "fn": "prefix_scan",
+        "ok": true,
+        "expected": [
+          0,
+          1,
+          3,
+          6,
+          10,
+          15,
+          21,
+          28,
+          36,
+          45,
+          55
+        ],
+        "value": [
+          0,
+          1,
+          3,
+          6,
+          10,
+          15,
+          21,
+          28,
+          36,
+          45,
+          55
+        ],
+        "status": "valid",
+        "codes": [],
+        "metrics": {
+          "fuelUsed": 69,
+          "fuelLimit": 50000,
+          "allocationsUsed": 4,
+          "allocationsLimit": 10000,
+          "maxCallDepthReached": 2,
+          "actionCount": 0
+        },
+        "astNodes": 44,
+        "source": {
+          "chars": 239,
+          "lexicalTokens": 98
+        },
+        "testFold": true
+      },
+      {
+        "key": "fact_fold",
+        "fn": "fact_fold",
+        "ok": true,
+        "expected": 120,
+        "value": 120,
+        "status": "valid",
+        "codes": [],
+        "metrics": {
+          "fuelUsed": 37,
+          "fuelLimit": 50000,
+          "allocationsUsed": 3,
+          "allocationsLimit": 10000,
+          "maxCallDepthReached": 2,
+          "actionCount": 0
+        },
+        "astNodes": 36,
+        "source": {
+          "chars": 199,
+          "lexicalTokens": 76
+        },
+        "testFold": true
+      },
+      {
+        "key": "fib_fold",
+        "fn": "fib_fold",
+        "ok": true,
+        "expected": 2584,
+        "value": 2584,
+        "status": "valid",
+        "codes": [],
+        "metrics": {
+          "fuelUsed": 193,
+          "fuelLimit": 50000,
+          "allocationsUsed": 22,
+          "allocationsLimit": 10000,
+          "maxCallDepthReached": 2,
+          "actionCount": 0
+        },
+        "astNodes": 46,
+        "source": {
+          "chars": 276,
+          "lexicalTokens": 114
+        },
+        "testFold": true
+      },
+      {
+        "key": "len_fold_40_depth_contrast",
+        "fn": "len_fold",
+        "ok": true,
+        "expected": 40,
+        "value": 40,
+        "status": "valid",
+        "metrics": {
+          "fuelUsed": 208,
+          "fuelLimit": 50000,
+          "allocationsUsed": 3,
+          "allocationsLimit": 10000,
+          "maxCallDepthReached": 2,
+          "actionCount": 0
+        },
+        "comparison": "fold succeeds with depth ~2 while recursion prototype at default maxCallDepth=32 returns CALL_DEPTH_EXCEEDED"
+      }
+    ],
+    "note": "Prototype comparison uses one evaluator/cost model for recursion and fold/scan; actual SIMON-005 confirms fold/scan semantics and metrics on the real implementation."
+  },
+  "describeBudget": {
+    "method": "gpt-tokenizer 4.1.2 o200k_base/cl100k_base (existing local package, no install)",
+    "contexts": {
+      "referenceManifestOnly": {
+        "actual": {
+          "chars": 3618,
+          "lines": 72,
+          "lexicalTokens": 1277,
+          "tokens": {
+            "o200k": 1216,
+            "cl100k": 1210
+          }
+        },
+        "withProposedRecursionRules": {
+          "chars": 4138,
+          "lines": 75,
+          "lexicalTokens": 1391,
+          "tokens": {
+            "o200k": 1335,
+            "cl100k": 1328
+          }
+        },
+        "tokenDelta": {
+          "o200k": 119,
+          "cl100k": 118
+        },
+        "budgetUnder1500": true
+      },
+      "allStdLibraries": {
+        "actual": {
+          "chars": 8913,
+          "lines": 127,
+          "lexicalTokens": 3348,
+          "tokens": {
+            "o200k": 3175,
+            "cl100k": 3160
+          }
+        },
+        "withProposedRecursionRules": {
+          "chars": 9433,
+          "lines": 130,
+          "lexicalTokens": 3462,
+          "tokens": {
+            "o200k": 3294,
+            "cl100k": 3278
+          }
+        },
+        "tokenDelta": {
+          "o200k": 119,
+          "cl100k": 118
+        },
+        "budgetUnder1500": false
+      }
+    },
+    "note": "Two contexts measured: minimal reference context and all standard libraries active. Production describe() was not modified; projected addition only. No BPE claim when tokenizer unavailable."
+  },
+  "limitations": [
+    "Prototype language subset only (num/bool/list/record, if/let, selected builtins); not a production parser or checker.",
+    "Numeric recursion requires safe-integer branch guard because finite IEEE-754 n-1 can equal n above 2^53; list recursion requires structural slice/decrease and guards.",
+    "Termination proof is logical; runtime fuel/maxCallDepth/maxAllocations/maxListLength caps remain mandatory and may reject terminating runs (fib(18), list length 40).",
+    "Static totality is modulo configured resource caps; concat/list outputs can still exhaust maxListLength at runtime.",
+    "No live model or human readability trials; AI-usability metrics are static (source, AST, lexical tokens, diagnostics, projected describe delta)."
+  ]
+}
