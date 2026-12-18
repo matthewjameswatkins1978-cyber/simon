@@ -271,6 +271,34 @@ test("Baby Sound: chained arrangement demo renders deterministically end-to-end"
   assert.ok(a.peak <= 0.951);
 });
 
+test("Baby Sound: sampler reverse and loop-region playback behave musically", () => {
+  const sr = 22050;
+  const { bank, addSlot } = createSamplerBank();
+  const ramp = Array.from({ length: 100 }, (_, i) => (i / 99) * 0.8);
+  addSlot({ id: "ramp", sampleRate: sr, channels: 1, samples: ramp });
+  const rev = renderSamplerVoices(bank, [{ slotId: "ramp", startFrame: 0, rate: 1, gain: 1, reverse: true }], 200);
+  assert.ok(Math.abs(rev.samples[0]! - 0.8) < 0.02);
+  assert.ok(rev.samples[50]! < rev.samples[0]! - 0.3);
+  const looped = renderSamplerVoices(bank, [{ slotId: "ramp", startFrame: 0, rate: 1, gain: 1, loop: { start: 10, end: 20 } }], 45);
+  // after reaching loop end (frame 20), playback wraps to loop start (value ≈ 10/99*0.8)
+  assert.ok(Math.abs(looped.samples[20]! - (10 / 99) * 0.8) < 0.02, `frame20=${looped.samples[20]}`);
+  assert.ok(Math.abs(looped.samples[25]! - (15 / 99) * 0.8) < 0.02, `frame25=${looped.samples[25]}`);
+  assert.throws(() => renderSamplerVoices(bank, [{ slotId: "ramp", startFrame: 0, rate: 1, loop: { start: 50, end: 40 } }], 100), /loop/);
+});
+
+test("Baby Sound: 19-EDO score renders with explicit tuning end-to-end", async () => {
+  const { buildScore } = await import("../src/baby/sound/groovebox.js");
+  const pattern: BabyPattern = {
+    id: "micro", bars: 1, stepsPerBar: 4, subdivisionBeats: rat(1, 2), swing: 0, seed: 1,
+    tracks: [{ id: "bell", presetId: "lead_bell_fm", kind: "synth", lengthSteps: 4, steps: [{ on: true, step: 19, velocity: 0.7 }, { on: false }, { on: true, step: 38, velocity: 0.7 }, { on: false }] }],
+  };
+  const score = buildScore(pattern, "19-edo", rat(100, 1));
+  const a = renderBabyScore(score, granted(), { sampleRate: 22050, maxSeconds: 10 });
+  const b = renderBabyScore(score, granted(), { sampleRate: 22050, maxSeconds: 10 });
+  assert.equal(a.sha256, b.sha256);
+  assert.ok(a.peak > 0.02);
+});
+
 test("Baby Sound: committed Simon example parses against baby.sound library", () => {
   const src = readFileSync(new URL("../../examples/baby/sound/four_bar_sounds.simon", import.meta.url), "utf8");
   const lib = BABY_SOUND_CONTRIBUTION.pureLibraries[0]!;

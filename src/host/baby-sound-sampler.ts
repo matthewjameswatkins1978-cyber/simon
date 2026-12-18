@@ -124,6 +124,10 @@ export function renderSamplerVoices(
     let pos = v.reverse ? slice.end - 1 : slice.start;
     let dir = v.reverse ? -1 : 1;
     for (let f = v.startFrame; f < totalFrames; f++) {
+      if (loop) {
+        if (dir > 0 && pos >= loop.end) pos = loop.start + (pos - loop.end);
+        else if (dir < 0 && pos < loop.start) pos = loop.end - 1 - (loop.start - 1 - pos);
+      }
       if (pos < slice.start || pos >= slice.end) {
         if (loop) { pos = v.reverse ? loop.end - 1 : loop.start; }
         else break;
@@ -147,7 +151,6 @@ export function renderSamplerVoices(
         if (remaining >= 0 && remaining < release) env *= Math.max(0, remaining / release);
       }
       mix[f]! += s * env;
-      void dir;
       pos += dir * v.rate;
       if (!loop && (pos < slice.start || pos >= slice.end)) {
         // allow final interpolation sample then stop next iteration

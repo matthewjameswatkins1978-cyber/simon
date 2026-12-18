@@ -9,7 +9,7 @@ import { BABY_SOUND_LIMITS, BabySoundError, clamp01, type BabySemanticControls }
 
 const bad = (code: string, msg: string): never => { throw new BabySoundError(code, msg); };
 const isInt = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x);
-const rat = (n: number, d = 1): RatValue => makeRat(n, d, undefined, "DIVISION_BY_ZERO");
+
 
 export interface BabyStep {
   readonly on?: boolean;

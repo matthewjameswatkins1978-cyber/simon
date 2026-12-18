@@ -181,8 +181,11 @@ export function renderBabyScore(score: BabyRenderableScore, grants: HostGrants, 
     for (let i = 0; i < totalFrames; i++) mix[i]! += r.samples[i]!;
   }
 
-  // Space: bounded feedback delay (dotted-quarter-ish = 0.75 beats)
-  const spaceMix = score.events.length ? resolvePresetParams(getFactoryPreset(score.events[0]!.presetId)).spaceMix : 0;
+  // Space: bounded feedback delay (dotted-quarter-ish = 0.75 beats).
+  // Send level is the max resolved spaceMix across distinct presets in the score (documented simplification).
+  const spaceMix = score.events.length
+    ? Math.max(...[...new Set(score.events.map((e) => e.presetId))].map((id) => resolvePresetParams(getFactoryPreset(id)).spaceMix))
+    : 0;
   if (spaceMix > 0.01) {
     const tempo = ratToFloat(score.tempoBpm);
     const delayFrames = Math.max(1, Math.floor(sampleRate * (60 / tempo) * 0.75));
