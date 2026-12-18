@@ -24,6 +24,8 @@ import {
   Expr,
   FailureBehavior,
   FunctionSummary,
+  isOptionType,
+  isOutcomeType,
   Limits,
   NamedArg,
   NodeMeta,
@@ -317,18 +319,34 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
         const builtin = BUILTIN_MAP.get(calleeName);
         if (builtin) {
           for (const r of builtin.failureReasons ?? []) directFailures.add(r);
-          if (builtin.inputDependentCost) hasInputDependentCost = true;
+          if (builtin.inputDependentCost) {
+            if (calleeName === "map" || calleeName === "map_ctx") {
+              const firstExpr = pipedLeft ?? args[0] ?? namedArgs?.find((na) => na.name === builtin.paramNames[0])?.value;
+              const firstType = firstExpr ? nodeMap.get(firstExpr.id)?.type : undefined;
+              if (!firstType || (!isOptionType(firstType) && !isOutcomeType(firstType))) {
+                hasInputDependentCost = true;
+              }
+            } else {
+              hasInputDependentCost = true;
+            }
+          }
           let cbTag: unknown = null;
           if (builtin.callbackArgIndex !== undefined) {
+            const cbBind = callPlan?.[builtin.callbackArgIndex];
             const offset = pipedLeft ? 1 : 0;
-            const cbExpr = args[builtin.callbackArgIndex - offset];
+            const cbExpr =
+              cbBind?.kind === "pos"
+                ? args[cbBind.index]
+                : cbBind?.kind === "named"
+                  ? namedArgs?.[cbBind.index]?.value
+                  : args[builtin.callbackArgIndex - offset];
             const cbSig = resolveCallbackExpr(cbExpr);
             if (cbSig) {
               recordFnDep(cbSig);
               cbTag = [cbSig.moduleId ?? moduleId, cbSig.name];
             }
           }
-          return ["builtin", calleeName, cbTag, ...projLeft, ...projArgs];
+          return ["builtin", calleeName, cbTag, callPlan, ...projLeft, ...projArgs, ...projNamed];
         }
         const fnSig = lookupFnSig(calleeName);
         if (fnSig) {
@@ -376,7 +394,7 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
             ]),
           ]);
         }
-        return ["cap", contract.name, contract.version, contract.effect, ...projLeft, ...projArgs, ...projNamed];
+        return ["cap", contract.name, contract.version, contract.effect, callPlan, ...projLeft, ...projArgs, ...projNamed];
       }
 
       return ["unknown_cap", calleeName, ...projLeft, ...projArgs, ...projNamed];

@@ -138,13 +138,13 @@ test("named/default argument negative diagnostics", () => {
       code: "HANDLER_DEFAULT_FORBIDDEN",
     },
     {
-      name: "NAMED_ARGS_UNSUPPORTED on capability",
-      src: `on init() -> list<action> { [turtle.forward(distance: 10)] }`,
+      name: "NAMED_ARGS_UNSUPPORTED on positional variant constructor",
+      src: `on init() -> list<action> { let x = Some(value: 5)\n[] }`,
       code: "NAMED_ARGS_UNSUPPORTED",
     },
     {
-      name: "NAMED_ARGS_UNSUPPORTED on builtin",
-      src: `on init() -> list<action> { [turtle.forward(abs(x: -5))] }`,
+      name: "NAMED_ARGS_UNSUPPORTED on duplicate capability parameter manifest",
+      src: `on init() -> list<action> { [dup.cap(x: 1)] }`,
       code: "NAMED_ARGS_UNSUPPORTED",
     },
     {
@@ -154,8 +154,27 @@ test("named/default argument negative diagnostics", () => {
     },
   ];
 
+  const dupManifest = {
+    capabilities: new Map([
+      ...REFERENCE_MANIFEST.capabilities,
+      [
+        "dup.cap",
+        {
+          name: "dup.cap",
+          version: "1",
+          effect: "graphics" as const,
+          description: "Duplicate parameter test",
+          parameters: [
+            { name: "x", type: { kind: "num" as const } },
+            { name: "x", type: { kind: "num" as const } },
+          ],
+          result: "action" as const,
+        },
+      ],
+    ]),
+  };
   for (const c of cases) {
-    const res = check(c.src, { manifest: REFERENCE_MANIFEST });
+    const res = check(c.src, { manifest: c.src.includes("dup.cap") ? dupManifest : REFERENCE_MANIFEST });
     assert.equal(res.status, "invalid", c.name);
     assert.ok(
       res.diagnostics.some((d) => d.code === c.code),

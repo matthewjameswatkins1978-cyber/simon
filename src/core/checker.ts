@@ -1,5 +1,6 @@
 import { ResourceBudget } from "./budget.js";
-import { BUILTIN_MAP } from "./builtins.js";
+import { BUILTIN_MAP, BuiltinSpec } from "./builtins.js";
+import { hasValidUniqueParamNames } from "./callables.js";
 import type { SummaryComputationInput } from "./summary.js";
 import { validateScalarConstraint, utf8ByteLength } from "./data.js";
 import {
@@ -1124,8 +1125,10 @@ function checkSingleModule(params: {
   };
 
   const checkBuiltinCall = (
+    callId: number,
     callee: string,
     args: readonly Expr[],
+    namedArgs: readonly NamedArg[] | undefined,
     span: Span,
     scope: ReadonlyMap<string, SimonType>,
     depth: number,
@@ -1133,12 +1136,31 @@ function checkSingleModule(params: {
     expected?: SimonType
   ): SimonType => {
     const spec = BUILTIN_MAP.get(callee)!;
-    const offset = pipedFirst ? 1 : 0;
-    const totalArgs = offset + args.length;
-    const argSpan = (i: number): Span => (pipedFirst && i === 0 ? pipedFirst.span : args[i - offset]!.span);
+    if (namedArgs && namedArgs.length > 0 && spec.namedArgsUnsupportedReason) {
+      err("NAMED_ARGS_UNSUPPORTED", spec.namedArgsUnsupportedReason, namedArgs[0]!.span, {
+        suggestions: ["Pass arguments positionally"],
+      });
+      for (const a of args) checkExpr(a, scope, undefined, depth + 1);
+      for (const na of namedArgs) checkExpr(na.value, scope, undefined, depth + 1);
+      return TYPE_HOLE;
+    }
+    const formalParams = spec.paramNames.map((name) => ({ name, type: TYPE_HOLE }));
+    if (!resolveCallArgs(callId, callee, formalParams, args, namedArgs, pipedFirst, span, scope, depth, true)) {
+      for (const a of args) checkExpr(a, scope, undefined, depth + 1);
+      for (const na of namedArgs ?? []) checkExpr(na.value, scope, undefined, depth + 1);
+      return TYPE_HOLE;
+    }
+    const boundExprs = resolvedCalls
+      .get(callId)!
+      .bindings.map((b) =>
+        b.kind === "pos" ? args[b.index] : b.kind === "named" ? namedArgs![b.index]!.value : undefined
+      );
+
+    const totalArgs = spec.arity;
+    const argSpan = (i: number): Span => (pipedFirst && i === 0 ? pipedFirst.span : boundExprs[i]!.span);
     const checkArg = (i: number, exp?: SimonType): SimonType =>
-      pipedFirst && i === 0 ? pipedFirst.type : checkExpr(args[i - offset]!, scope, exp, depth + 1);
-    const argExprAt = (i: number): Expr => args[i - offset]!;
+      pipedFirst && i === 0 ? pipedFirst.type : checkExpr(boundExprs[i]!, scope, exp, depth + 1);
+    const argExprAt = (i: number): Expr => boundExprs[i]!;
     const expectListArg = (i: number): SimonType | null => {
       const t = checkArg(i, undefined);
       if (t.kind === "list") return t;
@@ -1150,12 +1172,6 @@ function checkSingleModule(params: {
       }
       return null;
     };
-
-    if (totalArgs !== spec.arity) {
-      err("ARITY_MISMATCH", `'${callee}' expects ${spec.arity} arguments, got ${totalArgs}`, span);
-      for (const a of args) checkExpr(a, scope, undefined, depth + 1);
-      return TYPE_HOLE;
-    }
     if (spec.paramTypes && spec.returnType) {
       for (let i = 0; i < totalArgs; i++) {
         const pt = spec.paramTypes[i]!;
@@ -1177,34 +1193,54 @@ function checkSingleModule(params: {
     }
     switch (callee) {
       case "map":
-      case "filter": {
-        const listT = expectListArg(0);
-        const fnSig = checkNamedFnArg(argExprAt(1), scope, 1);
-        if (fnSig) {
-          if (listT?.kind === "list") expectType(listT.item, fnSig.params[0]!.type, argSpan(0), scope);
-          if (callee === "filter") {
-            expectType(fnSig.returnType, TYPE_BOOL, argSpan(1), scope);
-            return listT ?? TYPE_HOLE;
-          }
-          return typeList(fnSig.returnType);
-        }
-        return callee === "filter" ? (listT ?? TYPE_HOLE) : TYPE_HOLE;
-      }
+      case "filter":
       case "map_ctx":
       case "filter_ctx": {
-        const listT = expectListArg(0);
-        const ctxT = checkArg(1, undefined);
-        const fnSig = checkNamedFnArg(argExprAt(2), scope, 2);
-        if (fnSig) {
-          if (listT?.kind === "list") expectType(listT.item, fnSig.params[0]!.type, argSpan(0), scope);
-          expectType(ctxT, fnSig.params[1]!.type, argSpan(1), scope);
-          if (callee === "filter_ctx") {
-            expectType(fnSig.returnType, TYPE_BOOL, argSpan(2), scope);
-            return listT ?? TYPE_HOLE;
+        const isCtx = callee === "map_ctx" || callee === "filter_ctx";
+        const isFilter = callee === "filter" || callee === "filter_ctx";
+        const fnIdx = isCtx ? 2 : 1;
+        if (isFilter) {
+          const listT = expectListArg(0);
+          const ctxT = isCtx ? checkArg(1, undefined) : undefined;
+          const fnSig = checkNamedFnArg(argExprAt(fnIdx), scope, fnIdx);
+          if (fnSig) {
+            if (listT?.kind === "list") expectType(listT.item, fnSig.params[0]!.type, argSpan(0), scope);
+            if (isCtx) expectType(ctxT!, fnSig.params[1]!.type, argSpan(1), scope);
+            expectType(fnSig.returnType, TYPE_BOOL, argSpan(fnIdx), scope);
           }
-          return typeList(fnSig.returnType);
+          return listT ?? TYPE_HOLE;
         }
-        return callee === "filter_ctx" ? (listT ?? TYPE_HOLE) : TYPE_HOLE;
+        const valT = checkArg(0, undefined);
+        const ctxT = isCtx ? checkArg(1, undefined) : undefined;
+        const fnSig = checkNamedFnArg(argExprAt(fnIdx), scope, fnIdx);
+        if (valT.kind === "list") {
+          if (fnSig) {
+            expectType(valT.item, fnSig.params[0]!.type, argSpan(0), scope);
+            if (isCtx) expectType(ctxT!, fnSig.params[1]!.type, argSpan(1), scope);
+            return typeList(fnSig.returnType);
+          }
+          return TYPE_HOLE;
+        }
+        if (valT.kind === "variant" && (isOptionType(valT) || isOutcomeType(valT))) {
+          const isOpt = isOptionType(valT);
+          const payloadT = valT.constructors[0]?.fields[0]?.type ?? TYPE_HOLE;
+          if (fnSig) {
+            expectType(payloadT, fnSig.params[0]!.type, argSpan(0), scope);
+            if (isCtx) expectType(ctxT!, fnSig.params[1]!.type, argSpan(1), scope);
+            if (containsTypeKind(fnSig.returnType, "action")) {
+              err("NESTED_ACTION_FORBIDDEN", `${isOpt ? "Option" : "Outcome"} payload cannot contain action values`, argSpan(fnIdx));
+            }
+            return isOpt ? makeOptionType(fnSig.returnType) : makeOutcomeType(fnSig.returnType);
+          }
+          return TYPE_HOLE;
+        }
+        if (valT.kind !== "hole") {
+          err("TYPE_MISMATCH", `${callee} expects list<A>, Option<A>, or Outcome<A>, found '${typeToString(valT)}'`, argSpan(0), {
+            expected: "list<A> | Option<A> | Outcome<A>",
+            found: typeToString(valT),
+          });
+        }
+        return TYPE_HOLE;
       }
       case "fold": {
         const listT = expectListArg(0);
@@ -1328,6 +1364,81 @@ function checkSingleModule(params: {
         }
         expectType(checkArg(1, TYPE_TEXT), TYPE_TEXT, argSpan(1), scope);
         return makeOutcomeType(payloadT);
+      }
+      case "and_then": {
+        const vT = checkArg(0);
+        const fnSig = checkNamedFnArg(argExprAt(1), scope, 1);
+        if (vT.kind === "variant" && (isOptionType(vT) || isOutcomeType(vT))) {
+          const isOpt = isOptionType(vT);
+          const payloadT = vT.constructors[0]?.fields[0]?.type ?? TYPE_HOLE;
+          if (fnSig) {
+            expectType(payloadT, fnSig.params[0]!.type, argSpan(0), scope);
+            const retOk = isOpt ? isOptionType(fnSig.returnType) : isOutcomeType(fnSig.returnType);
+            if (!retOk && fnSig.returnType.kind !== "hole") {
+              const expLabel = isOpt ? "Option<U>" : "Outcome<U>";
+              const inLabel = isOpt ? "Option<T>" : "Outcome<T>";
+              err("TYPE_MISMATCH", `and_then callback on ${inLabel} must return ${expLabel}, found '${typeToString(fnSig.returnType)}'`, argSpan(1), {
+                expected: expLabel,
+                found: typeToString(fnSig.returnType),
+              });
+              return TYPE_HOLE;
+            }
+            return fnSig.returnType;
+          }
+          return TYPE_HOLE;
+        }
+        if (vT.kind !== "hole") {
+          err("TYPE_MISMATCH", `and_then expects Option<A> or Outcome<A>, found '${typeToString(vT)}'`, argSpan(0), {
+            expected: "Option<A> | Outcome<A>",
+            found: typeToString(vT),
+          });
+        }
+        return fnSig && (isOptionType(fnSig.returnType) || isOutcomeType(fnSig.returnType)) ? fnSig.returnType : TYPE_HOLE;
+      }
+      case "map_err": {
+        const vT = checkArg(0);
+        const fnSig = checkNamedFnArg(argExprAt(1), scope, 1);
+        if (!isOutcomeType(vT) && vT.kind !== "hole") {
+          err("TYPE_MISMATCH", `map_err expects Outcome<T>, found '${typeToString(vT)}'`, argSpan(0), {
+            expected: "Outcome<T>",
+            found: typeToString(vT),
+            ...(isOptionType(vT) ? { suggestions: ["Convert Option<T> first using ok_or(opt, \"message\")"] } : {}),
+          });
+        }
+        if (fnSig) {
+          expectType(TYPE_TEXT, fnSig.params[0]!.type, argSpan(1), scope);
+          expectType(fnSig.returnType, TYPE_TEXT, argSpan(1), scope);
+        }
+        return isOutcomeType(vT) ? vT : expected && isOutcomeType(expected) ? expected : TYPE_HOLE;
+      }
+      case "or_else":
+      case "unwrap_or_else": {
+        const isOrElse = callee === "or_else";
+        const vT = checkArg(0);
+        const effT =
+          isOrElse && vT.kind === "hole" && expected && (isOptionType(expected) || isOutcomeType(expected))
+            ? expected
+            : vT;
+        if (effT.kind === "variant" && (isOptionType(effT) || isOutcomeType(effT))) {
+          const isOpt = isOptionType(effT);
+          const payloadT = effT.constructors[0]?.fields[0]?.type ?? TYPE_HOLE;
+          const targetRet = isOrElse ? effT : payloadT;
+          const fnSig = checkNamedFnArg(argExprAt(1), scope, isOpt ? 0 : 1);
+          if (fnSig) {
+            if (!isOpt) expectType(TYPE_TEXT, fnSig.params[0]!.type, argSpan(1), scope);
+            const u = unifyTypes(targetRet, fnSig.returnType);
+            if (!u) expectType(fnSig.returnType, targetRet, argSpan(1), scope);
+            return isOrElse ? effT : (u ?? payloadT);
+          }
+          return targetRet;
+        }
+        if (vT.kind !== "hole") {
+          err("TYPE_MISMATCH", `${callee} expects Option<T> or Outcome<T>, found '${typeToString(vT)}'`, argSpan(0), {
+            expected: "Option<T> | Outcome<T>",
+            found: typeToString(vT),
+          });
+        }
+        return isOrElse ? TYPE_HOLE : (expected ?? TYPE_HOLE);
       }
       case "reverse":
         return expectListArg(0) ?? TYPE_HOLE;
@@ -1548,23 +1659,58 @@ function checkSingleModule(params: {
         if (expr.target.kind === "CallExpr") {
           const spec = BUILTIN_MAP.get(expr.target.callee);
           if (spec) {
+            const pipedBuiltinArg = (paramIdx: number): Expr | undefined => {
+              const targetCall = expr.target as Extract<Expr, { kind: "CallExpr" }>;
+              if (paramIdx >= 1 && targetCall.args[paramIdx - 1]) return targetCall.args[paramIdx - 1];
+              const pName = spec.paramNames[paramIdx];
+              return pName ? targetCall.namedArgs?.find((na) => na.name === pName)?.value : undefined;
+            };
             if (spec.paramTypes?.[0]) {
               lhsExpected = spec.paramTypes[0];
             } else if (expr.target.callee === "repeat" || expr.target.callee === "range") {
               lhsExpected = TYPE_NUM;
             } else if (expr.target.callee === "map" || expr.target.callee === "filter") {
-              const fnSig = resolveCombinatorFnSig(expr.target.args[0]);
-              if (fnSig && fnSig.params.length === 1) lhsExpected = typeList(fnSig.params[0]!.type);
+              const fnSig = resolveCombinatorFnSig(pipedBuiltinArg(1));
+              if (fnSig && fnSig.params.length === 1) {
+                if (expr.target.callee === "map" && expected && isOptionType(expected)) {
+                  lhsExpected = makeOptionType(fnSig.params[0]!.type);
+                } else if (expr.target.callee === "map" && expected && isOutcomeType(expected)) {
+                  lhsExpected = makeOutcomeType(fnSig.params[0]!.type);
+                } else {
+                  lhsExpected = typeList(fnSig.params[0]!.type);
+                }
+              }
             } else if (
               expr.target.callee === "map_ctx" ||
               expr.target.callee === "filter_ctx" ||
               expr.target.callee === "zip_with"
             ) {
-              const fnSig = resolveCombinatorFnSig(expr.target.args[1]);
-              if (fnSig && fnSig.params.length === 2) lhsExpected = typeList(fnSig.params[0]!.type);
+              const fnSig = resolveCombinatorFnSig(pipedBuiltinArg(2));
+              if (fnSig && fnSig.params.length === 2) {
+                if (expr.target.callee === "map_ctx" && expected && isOptionType(expected)) {
+                  lhsExpected = makeOptionType(fnSig.params[0]!.type);
+                } else if (expr.target.callee === "map_ctx" && expected && isOutcomeType(expected)) {
+                  lhsExpected = makeOutcomeType(fnSig.params[0]!.type);
+                } else {
+                  lhsExpected = typeList(fnSig.params[0]!.type);
+                }
+              }
             } else if (expr.target.callee === "fold" || expr.target.callee === "scan") {
-              const fnSig = resolveCombinatorFnSig(expr.target.args[1]);
+              const fnSig = resolveCombinatorFnSig(pipedBuiltinArg(2));
               if (fnSig && fnSig.params.length === 2) lhsExpected = typeList(fnSig.params[1]!.type);
+            } else if (expr.target.callee === "and_then") {
+              const fnSig = resolveCombinatorFnSig(pipedBuiltinArg(1));
+              if (fnSig && fnSig.params.length === 1) {
+                if (isOptionType(fnSig.returnType)) lhsExpected = makeOptionType(fnSig.params[0]!.type);
+                else if (isOutcomeType(fnSig.returnType)) lhsExpected = makeOutcomeType(fnSig.params[0]!.type);
+              }
+            } else if (expr.target.callee === "or_else") {
+              const fnSig = resolveCombinatorFnSig(pipedBuiltinArg(1));
+              if (fnSig && (isOptionType(fnSig.returnType) || isOutcomeType(fnSig.returnType))) {
+                lhsExpected = fnSig.returnType;
+              }
+            } else if (expr.target.callee === "map_err") {
+              if (expected && isOutcomeType(expected)) lhsExpected = expected;
             } else if (expr.target.callee === "hold") {
               if (expected?.kind === "record" && "value" in expected.fields) {
                 lhsExpected = expected.fields.value;
@@ -1603,18 +1749,11 @@ function checkSingleModule(params: {
         const leftT = checkExpr(expr.left, scope, lhsExpected, depth + 1);
         if (expr.target.kind === "CallExpr") {
           if (BUILTIN_MAP.has(expr.target.callee)) {
-            if (expr.target.namedArgs && expr.target.namedArgs.length > 0) {
-              err(
-                "NAMED_ARGS_UNSUPPORTED",
-                `Built-in '${expr.target.callee}' does not accept named arguments`,
-                expr.target.namedArgs[0]!.span,
-                { suggestions: ["Pass arguments positionally"] }
-              );
-              for (const na of expr.target.namedArgs) checkExpr(na.value, scope, undefined, depth + 1);
-            }
             resultType = checkBuiltinCall(
+              expr.target.id,
               expr.target.callee,
               expr.target.args,
+              expr.target.namedArgs,
               expr.target.span,
               scope,
               depth,
@@ -1804,16 +1943,7 @@ function checkSingleModule(params: {
       }
       case "CallExpr": {
         if (BUILTIN_MAP.has(expr.callee)) {
-          if (expr.namedArgs && expr.namedArgs.length > 0) {
-            err(
-              "NAMED_ARGS_UNSUPPORTED",
-              `Built-in '${expr.callee}' does not accept named arguments`,
-              expr.namedArgs[0]!.span,
-              { suggestions: ["Pass arguments positionally"] }
-            );
-            for (const na of expr.namedArgs) checkExpr(na.value, scope, undefined, depth + 1);
-          }
-          resultType = checkBuiltinCall(expr.callee, expr.args, expr.span, scope, depth, undefined, expected);
+          resultType = checkBuiltinCall(expr.id, expr.callee, expr.args, expr.namedArgs, expr.span, scope, depth, undefined, expected);
         } else {
           const fnSig = lookupFnSig(expr.callee);
           if (!fnSig) {
@@ -1918,42 +2048,74 @@ function checkSingleModule(params: {
         }
         if (currentFnName) fnDirectCaps.get(currentFnName)?.add(contract.name);
         if (activeDefault) activeDefault.directCaps.add(contract.name);
-        if (expr.namedArgs && expr.namedArgs.length > 0) {
-          err(
-            "NAMED_ARGS_UNSUPPORTED",
-            `Host capability '${contract.name}' does not accept named arguments`,
-            expr.namedArgs[0]!.span,
-            { suggestions: ["Pass capability arguments positionally"] }
-          );
-          for (const na of expr.namedArgs) checkExpr(na.value, scope, undefined, depth + 1);
-        }
         recordCapSpan(contract.name, contract.effect, expr.span);
-
-        if (expr.args.length !== contract.parameters.length) {
-          err("CAPABILITY_ARITY", `Capability '${contract.name}' expects ${contract.parameters.length} arguments, got ${expr.args.length}`, expr.span);
-        }
-        for (let i = 0; i < expr.args.length; i++) {
-          const argExpr = expr.args[i]!;
-          const p = contract.parameters[i];
-          const argT = checkExpr(argExpr, scope, p?.type, depth + 1);
-          if (!p) continue;
-          if (containsTypeKind(argT, "action")) {
-            err("NESTED_ACTION_FORBIDDEN", "Capability arguments cannot contain action values", argExpr.span);
-          } else {
-            expectType(argT, p.type, argExpr.span, scope);
+        if (!hasValidUniqueParamNames(contract.parameters)) {
+          if (expr.namedArgs && expr.namedArgs.length > 0) {
+            err(
+              "NAMED_ARGS_UNSUPPORTED",
+              `Host capability '${contract.name}' has duplicate or invalid parameter names and does not accept named arguments`,
+              expr.namedArgs[0]!.span,
+              { suggestions: ["Pass capability arguments positionally"] }
+            );
+            for (const na of expr.namedArgs) checkExpr(na.value, scope, undefined, depth + 1);
           }
-          const staticNum =
-            argExpr.kind === "NumLit"
-              ? argExpr.value
-              : argExpr.kind === "UnaryExpr" && argExpr.op === "-" && argExpr.operand.kind === "NumLit"
-                ? -argExpr.operand.value
-                : null;
-          if (staticNum !== null) {
-            const vErr = validateScalarConstraint(p, staticNum, contract.name);
-            if (vErr) err(vErr.code, vErr.message, argExpr.span);
-          } else if (argExpr.kind === "TextLit") {
-            const vErr = validateScalarConstraint(p, argExpr.value, contract.name);
-            if (vErr) err(vErr.code, vErr.message, argExpr.span);
+          if (expr.args.length !== contract.parameters.length) {
+            err("CAPABILITY_ARITY", `Capability '${contract.name}' expects ${contract.parameters.length} arguments, got ${expr.args.length}`, expr.span);
+          }
+          for (let i = 0; i < expr.args.length; i++) {
+            const argExpr = expr.args[i]!;
+            const p = contract.parameters[i];
+            const argT = checkExpr(argExpr, scope, p?.type, depth + 1);
+            if (!p) continue;
+            if (containsTypeKind(argT, "action")) {
+              err("NESTED_ACTION_FORBIDDEN", "Capability arguments cannot contain action values", argExpr.span);
+            } else {
+              expectType(argT, p.type, argExpr.span, scope);
+            }
+          }
+        } else {
+          resolveCallArgs(
+            expr.id,
+            contract.name,
+            contract.parameters.map((p) => ({ name: p.name, type: p.type })),
+            expr.args,
+            expr.namedArgs,
+            undefined,
+            expr.span,
+            scope,
+            depth
+          );
+          const capBindings = resolvedCalls.get(expr.id)?.bindings;
+          if (capBindings) {
+            for (let i = 0; i < contract.parameters.length; i++) {
+              const p = contract.parameters[i]!;
+              const b = capBindings[i];
+              if (!b) continue;
+              const argExpr =
+                b.kind === "pos"
+                  ? expr.args[b.index]
+                  : b.kind === "named"
+                    ? expr.namedArgs?.[b.index]?.value
+                    : undefined;
+              if (!argExpr) continue;
+              const argMeta = nodeMap.get(argExpr.id);
+              if (argMeta && containsTypeKind(argMeta.type, "action")) {
+                err("NESTED_ACTION_FORBIDDEN", "Capability arguments cannot contain action values", argExpr.span);
+              }
+              const staticNum =
+                argExpr.kind === "NumLit"
+                  ? argExpr.value
+                  : argExpr.kind === "UnaryExpr" && argExpr.op === "-" && argExpr.operand.kind === "NumLit"
+                    ? -argExpr.operand.value
+                    : null;
+              if (staticNum !== null) {
+                const vErr = validateScalarConstraint(p, staticNum, contract.name);
+                if (vErr) err(vErr.code, vErr.message, argExpr.span);
+              } else if (argExpr.kind === "TextLit") {
+                const vErr = validateScalarConstraint(p, argExpr.value, contract.name);
+                if (vErr) err(vErr.code, vErr.message, argExpr.span);
+              }
+            }
           }
         }
         resultType = TYPE_ACTION;
@@ -2096,8 +2258,9 @@ function checkSingleModule(params: {
     pipeLhs: { readonly type: SimonType; readonly span: Span } | undefined,
     callSpan: Span,
     scope: ReadonlyMap<string, SimonType>,
-    depth: number
-  ): void => {
+    depth: number,
+    skipTypeCheck = false
+  ): boolean => {
     const startIdx = pipeLhs ? 1 : 0;
     const bindings: (
       | { readonly kind: "pipe_lhs" }
@@ -2106,17 +2269,20 @@ function checkSingleModule(params: {
       | { readonly kind: "default" }
       | null
     )[] = new Array(formalParams.length).fill(null);
+    let hasErr = false;
 
     if (pipeLhs) {
       if (formalParams.length === 0) {
+        hasErr = true;
         err("ARITY_MISMATCH", `Function '${calleeName}' takes 0 arguments, cannot receive pipe input`, callSpan);
       } else {
         bindings[0] = { kind: "pipe_lhs" };
-        expectType(pipeLhs.type, formalParams[0]!.type, pipeLhs.span, scope);
+        if (!skipTypeCheck) expectType(pipeLhs.type, formalParams[0]!.type, pipeLhs.span, scope);
       }
     }
 
     if (startIdx + posArgs.length > formalParams.length) {
+      hasErr = true;
       err(
         "ARITY_MISMATCH",
         `Function '${calleeName}' expects at most ${formalParams.length} arguments, got ${startIdx + posArgs.length}`,
@@ -2127,11 +2293,11 @@ function checkSingleModule(params: {
     for (let i = 0; i < posArgs.length; i++) {
       const pIdx = startIdx + i;
       const paramT = formalParams[pIdx]?.type;
-      const argT = checkExpr(posArgs[i]!, scope, paramT, depth + 1);
-      if (paramT) {
-        expectType(argT, paramT, posArgs[i]!.span, scope);
-        bindings[pIdx] = { kind: "pos", index: i };
+      if (!skipTypeCheck) {
+        const argT = checkExpr(posArgs[i]!, scope, paramT, depth + 1);
+        if (paramT) expectType(argT, paramT, posArgs[i]!.span, scope);
       }
+      if (pIdx < formalParams.length) bindings[pIdx] = { kind: "pos", index: i };
     }
 
     if (namedArgs) {
@@ -2140,16 +2306,20 @@ function checkSingleModule(params: {
         const na = namedArgs[ni]!;
         const pIdx = formalParams.findIndex((p) => p.name === na.name);
         if (pIdx < 0) {
+          hasErr = true;
           err("UNKNOWN_NAMED_ARG", `Unknown parameter '${na.name}' for '${calleeName}'`, na.span, {
             suggestions: [`Valid parameters: ${paramNames.join(", ")}`],
           });
-          checkExpr(na.value, scope, undefined, depth + 1);
+          if (!skipTypeCheck) checkExpr(na.value, scope, undefined, depth + 1);
           continue;
         }
         const paramT = formalParams[pIdx]!.type;
-        const argT = checkExpr(na.value, scope, paramT, depth + 1);
-        expectType(argT, paramT, na.value.span, scope);
+        if (!skipTypeCheck) {
+          const argT = checkExpr(na.value, scope, paramT, depth + 1);
+          expectType(argT, paramT, na.value.span, scope);
+        }
         if (bindings[pIdx] !== null) {
+          hasErr = true;
           err("DUPLICATE_NAMED_ARG", `Parameter '${na.name}' for '${calleeName}' is already supplied`, na.span, {
             suggestions: [`Remove duplicate '${na.name}: ...' argument`],
           });
@@ -2167,6 +2337,7 @@ function checkSingleModule(params: {
       } else if (formalParams[i]!.hasDefault) {
         finalBindings.push({ kind: "default" });
       } else {
+        hasErr = true;
         err(
           "MISSING_REQUIRED_ARG",
           `Missing required argument '${formalParams[i]!.name}: ${typeToString(formalParams[i]!.type)}' for '${calleeName}'`,
@@ -2177,6 +2348,7 @@ function checkSingleModule(params: {
       }
     }
     resolvedCalls.set(callId, { bindings: finalBindings });
+    return !hasErr;
   };
 
   for (const sig of functions.values()) {

@@ -3,12 +3,72 @@ import { ExtendedDoc, ExtendedDocsRegistry } from "./contract.js";
 const DOCS: readonly ExtendedDoc[] = [
   {
     symbolId: "core.builtins#map",
-    explanation: "Applies a named 1-argument pure function to every element of a list, preserving list length.",
+    explanation: "Applies a named 1-argument pure function to every element of a list, or to a Some/Ok payload while short-circuiting None/Err.",
     compositionNotes: "Pairs naturally with '|>' pipelines; use 'map_ctx' when an extra context record is required.",
     examples: [
       {
         title: "Double a range",
         source: "fn dbl(x: num) -> num = x * 2\non go() -> { state: list<num>, actions: list<action> } = { state: 0..4 |> map(dbl), actions: [] }",
+        libraries: [],
+        capabilities: [],
+        event: "go",
+        expectedStatus: "valid",
+      },
+    ],
+  },
+  {
+    symbolId: "core.builtins#and_then",
+    explanation: "Chains an Option/Outcome-returning function across Some/Ok values while short-circuiting None/Err without invoking the callback.",
+    compositionNotes: "Use with '|>' to sequence fallible steps cleanly instead of nested match expressions.",
+    examples: [
+      {
+        title: "Chain safe Option step",
+        source: "fn pos(x: num) -> Option<num> = if x > 0 { Some(x) } else { None }\non go() -> { state: num, actions: list<action> } = { state: Some(5) |> and_then(pos) |> unwrap_or(0), actions: [] }",
+        libraries: [],
+        capabilities: [],
+        event: "go",
+        expectedStatus: "valid",
+      },
+    ],
+  },
+  {
+    symbolId: "core.builtins#map_err",
+    explanation: "Transforms an Outcome Err message using a named function while passing Ok values through unchanged.",
+    compositionNotes: "Convert Option<T> to Outcome<T> first with ok_or(opt, message).",
+    examples: [
+      {
+        title: "Prefix an Outcome error",
+        source: 'fn prefix(m: text) -> text = "ERR:" ++ m\non go() -> { state: num, actions: list<action> } = { state: Some(1) |> ok_or("missing") |> map_err(prefix) |> unwrap_or(0), actions: [] }',
+        libraries: [],
+        capabilities: [],
+        event: "go",
+        expectedStatus: "valid",
+      },
+    ],
+  },
+  {
+    symbolId: "core.builtins#or_else",
+    explanation: "Recovers lazily from None or Err by invoking a fallback Option/Outcome function only when needed.",
+    compositionNotes: "Short-circuits Some and Ok without invoking the recovery function.",
+    examples: [
+      {
+        title: "Recover from None lazily",
+        source: "fn fb() -> Option<num> = Some(42)\non go() -> { state: num, actions: list<action> } = { state: at_opt([1], 5) |> or_else(fb) |> unwrap_or(0), actions: [] }",
+        libraries: [],
+        capabilities: [],
+        event: "go",
+        expectedStatus: "valid",
+      },
+    ],
+  },
+  {
+    symbolId: "core.builtins#unwrap_or_else",
+    explanation: "Extracts a Some/Ok value or computes a fallback lazily from a named function (short-circuiting Some/Ok).",
+    compositionNotes: "Prefer unwrap_or_else over eager unwrap_or when fallback computation is non-trivial or domain-checked.",
+    examples: [
+      {
+        title: "Lazy fallback extraction",
+        source: "fn def_val() -> num = 99\non go() -> { state: num, actions: list<action> } = { state: at_opt([1], 5) |> unwrap_or_else(def_val), actions: [] }",
         libraries: [],
         capabilities: [],
         event: "go",

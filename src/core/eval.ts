@@ -1,4 +1,5 @@
 import { ResourceBudget } from "./budget.js";
+import { BUILTIN_MAP } from "./builtins.js";
 import { isCheckedProgramAuthentic } from "./checker.js";
 import { assertPositiveRat, makeRat } from "./rational.js";
 import {
@@ -425,19 +426,69 @@ export function plan(
       return evalExpr(block.result, local, moduleId);
     };
 
+    const makeOptionVal = (tag: "Some" | "None", value?: SimonValue): VariantValue => {
+      const fields: Record<string, SimonValue> = Object.create(null);
+      if (tag === "Some") fields.value = value!;
+      return Object.freeze({
+        __simon: "variant",
+        type: "Option",
+        typeId: "<builtin>:Option",
+        tag,
+        fields: Object.freeze(fields),
+      });
+    };
+
+    const makeOutcomeVal = (tag: "Ok" | "Err", valOrMsg: SimonValue): VariantValue => {
+      const fields: Record<string, SimonValue> = Object.create(null);
+      if (tag === "Ok") fields.value = valOrMsg;
+      else fields.message = valOrMsg;
+      return Object.freeze({
+        __simon: "variant",
+        type: "Outcome",
+        typeId: "<builtin>:Outcome",
+        tag,
+        fields: Object.freeze(fields),
+      });
+    };
+
     const evalBuiltin = (
+      callId: number,
       name: string,
       args: readonly Expr[],
+      namedArgs: readonly NamedArg[] | undefined,
       env: Map<string, SimonValue>,
       span: Span,
       moduleId?: string,
       pipedFirst?: { readonly value: SimonValue }
     ): SimonValue => {
       const offset = pipedFirst ? 1 : 0;
-      const evalArg = (i: number): SimonValue =>
-        pipedFirst && i === 0 ? pipedFirst.value : evalExpr(args[i - offset]!, env, moduleId);
+      const spec = BUILTIN_MAP.get(name)!;
+      const callPlan = getResolvedCall(callId, moduleId);
+      const cbParamIdx = spec.callbackArgIndex;
+      const cbBinding = cbParamIdx !== undefined ? callPlan?.bindings[cbParamIdx] : undefined;
+      const posVals: (SimonValue | undefined)[] = args.map((a, idx) =>
+        cbBinding?.kind === "pos" && cbBinding.index === idx ? undefined : evalExpr(a, env, moduleId)
+      );
+      const namedVals: (SimonValue | undefined)[] = (namedArgs ?? []).map((na, idx) =>
+        cbBinding?.kind === "named" && cbBinding.index === idx ? undefined : evalExpr(na.value, env, moduleId)
+      );
+      const evalArg = (i: number): SimonValue => {
+        if (callPlan) {
+          const b = callPlan.bindings[i]!;
+          if (b.kind === "pipe_lhs") return pipedFirst!.value;
+          if (b.kind === "pos") return posVals[b.index]!;
+          if (b.kind === "named") return namedVals[b.index]!;
+        }
+        return pipedFirst && i === 0 ? pipedFirst.value : posVals[i - offset]!;
+      };
       const resolveFnArg = (i: number): CheckedFnSig => {
-        const expr = args[i - offset]!;
+        const b = callPlan?.bindings[i];
+        const expr =
+          b?.kind === "pos"
+            ? args[b.index]!
+            : b?.kind === "named"
+              ? namedArgs![b.index]!.value
+              : args[i - offset]!;
         const key =
           expr.kind === "FieldAccess" && expr.target.kind === "Ident"
             ? `${expr.target.name}.${expr.field}`
@@ -448,8 +499,25 @@ export function plan(
       switch (name) {
         case "map":
         case "filter": {
-          const list = evalArg(0) as readonly SimonValue[];
+          const val = evalArg(0);
           const fnSig = resolveFnArg(1);
+          if (name === "map" && isVariantValue(val)) {
+            if (val.type === "Option") {
+              if (val.tag === "None") return val;
+              tracker.burnFuel(1, span);
+              const mapped = invokeUserFn(fnSig, [val.fields.value!], span);
+              tracker.alloc(1, span);
+              return makeOptionVal("Some", mapped);
+            }
+            if (val.type === "Outcome") {
+              if (val.tag === "Err") return val;
+              tracker.burnFuel(1, span);
+              const mapped = invokeUserFn(fnSig, [val.fields.value!], span);
+              tracker.alloc(1, span);
+              return makeOutcomeVal("Ok", mapped);
+            }
+          }
+          const list = val as readonly SimonValue[];
           const out: SimonValue[] = [];
           for (const item of list) {
             tracker.burnFuel(1, span);
@@ -462,9 +530,26 @@ export function plan(
         }
         case "map_ctx":
         case "filter_ctx": {
-          const list = evalArg(0) as readonly SimonValue[];
+          const val = evalArg(0);
           const ctx = evalArg(1);
           const fnSig = resolveFnArg(2);
+          if (name === "map_ctx" && isVariantValue(val)) {
+            if (val.type === "Option") {
+              if (val.tag === "None") return val;
+              tracker.burnFuel(1, span);
+              const mapped = invokeUserFn(fnSig, [val.fields.value!, ctx], span);
+              tracker.alloc(1, span);
+              return makeOptionVal("Some", mapped);
+            }
+            if (val.type === "Outcome") {
+              if (val.tag === "Err") return val;
+              tracker.burnFuel(1, span);
+              const mapped = invokeUserFn(fnSig, [val.fields.value!, ctx], span);
+              tracker.alloc(1, span);
+              return makeOutcomeVal("Ok", mapped);
+            }
+          }
+          const list = val as readonly SimonValue[];
           const out: SimonValue[] = [];
           for (const item of list) {
             tracker.burnFuel(1, span);
@@ -591,13 +676,51 @@ export function plan(
           const msg = evalArg(1) as string;
           tracker.alloc(1, span);
           if (isVariantValue(val) && val.tag === "Some") {
-            const fields: Record<string, SimonValue> = Object.create(null);
-            fields.value = val.fields.value!;
-            return Object.freeze({ __simon: "variant", type: "Outcome", typeId: "<builtin>:Outcome", tag: "Ok", fields: Object.freeze(fields) });
+            return makeOutcomeVal("Ok", val.fields.value!);
           }
-          const fields: Record<string, SimonValue> = Object.create(null);
-          fields.message = msg;
-          return Object.freeze({ __simon: "variant", type: "Outcome", typeId: "<builtin>:Outcome", tag: "Err", fields: Object.freeze(fields) });
+          return makeOutcomeVal("Err", msg);
+        }
+        case "and_then": {
+          const val = evalArg(0) as VariantValue;
+          const fnSig = resolveFnArg(1);
+          if (isVariantValue(val) && (val.tag === "None" || val.tag === "Err")) {
+            return val;
+          }
+          tracker.burnFuel(1, span);
+          return invokeUserFn(fnSig, [val.fields.value!], span);
+        }
+        case "map_err": {
+          const val = evalArg(0) as VariantValue;
+          const fnSig = resolveFnArg(1);
+          if (isVariantValue(val) && val.tag === "Ok") {
+            return val;
+          }
+          tracker.burnFuel(1, span);
+          const msg = invokeUserFn(fnSig, [val.fields.message!], span);
+          tracker.alloc(1, span);
+          return makeOutcomeVal("Err", msg);
+        }
+        case "or_else": {
+          const val = evalArg(0) as VariantValue;
+          const fnSig = resolveFnArg(1);
+          if (isVariantValue(val) && (val.tag === "Some" || val.tag === "Ok")) {
+            return val;
+          }
+          tracker.burnFuel(1, span);
+          return val.tag === "None"
+            ? invokeUserFn(fnSig, [], span)
+            : invokeUserFn(fnSig, [val.fields.message!], span);
+        }
+        case "unwrap_or_else": {
+          const val = evalArg(0) as VariantValue;
+          const fnSig = resolveFnArg(1);
+          if (isVariantValue(val) && (val.tag === "Some" || val.tag === "Ok")) {
+            return val.fields.value!;
+          }
+          tracker.burnFuel(1, span);
+          return val.tag === "None"
+            ? invokeUserFn(fnSig, [], span)
+            : invokeUserFn(fnSig, [val.fields.message!], span);
         }
         case "reverse": {
           const list = evalArg(0) as readonly SimonValue[];
@@ -848,7 +971,7 @@ export function plan(
           if (expr.target.kind === "CallExpr") {
             const fnSig = resolveUserFn(expr.target.callee, moduleId);
             if (!fnSig) {
-              return evalBuiltin(expr.target.callee, expr.target.args, env, expr.target.span, moduleId, { value: lhs });
+              return evalBuiltin(expr.target.id, expr.target.callee, expr.target.args, expr.target.namedArgs, env, expr.target.span, moduleId, { value: lhs });
             }
             const args = evalCallArgs(
               expr.target.id,
@@ -962,7 +1085,7 @@ export function plan(
             return vv;
           }
           const fnSig = resolveUserFn(expr.callee, moduleId);
-          if (!fnSig) return evalBuiltin(expr.callee, expr.args, env, expr.span, moduleId);
+          if (!fnSig) return evalBuiltin(expr.id, expr.callee, expr.args, expr.namedArgs, env, expr.span, moduleId);
           const args = evalCallArgs(expr.id, fnSig.params, fnSig.moduleId, expr.args, expr.namedArgs, env, moduleId);
           return invokeUserFn(fnSig, args, expr.span);
         }
@@ -1006,11 +1129,20 @@ export function plan(
             return invokePureLibFn(pureFn, args, expr.span);
           }
           const contract = checked.manifest.capabilities.get(expr.capability)!;
-          const args = expr.args.map((a, idx) => {
-            const val = evalExpr(a, env, moduleId);
-            validateCapabilityArgValue(contract, idx, val, a.span, 0, limits.maxNesting);
-            return val;
-          });
+          const posVals = expr.args.map((a) => evalExpr(a, env, moduleId));
+          const namedVals = (expr.namedArgs ?? []).map((na) => evalExpr(na.value, env, moduleId));
+          const capCallPlan = getResolvedCall(expr.id, moduleId);
+          const args = capCallPlan
+            ? capCallPlan.bindings.map((b, idx) => {
+                const val = b.kind === "pos" ? posVals[b.index]! : b.kind === "named" ? namedVals[b.index]! : undefined!;
+                const argSpan = b.kind === "pos" ? expr.args[b.index]!.span : b.kind === "named" ? expr.namedArgs![b.index]!.value.span : expr.span;
+                validateCapabilityArgValue(contract, idx, val, argSpan, 0, limits.maxNesting);
+                return val;
+              })
+            : posVals.map((val, idx) => {
+                validateCapabilityArgValue(contract, idx, val, expr.args[idx]!.span, 0, limits.maxNesting);
+                return val;
+              });
           tracker.alloc(1, expr.span);
           const action: ActionValue = Object.freeze({
             __simon: "action",

@@ -123,8 +123,13 @@ Use a stateless or transition handler returning `{ state: result, actions: [] }`
 
 - **Default parameters**: `fn draw_rect(width: num, height: num, color: text = "ink") -> list<action>`. Required parameters must precede parameters with defaults (`REQUIRED_PARAM_AFTER_DEFAULT`). Event handlers cannot declare default values (`HANDLER_DEFAULT_FORBIDDEN`).
 - **Pure empty-scope defaults**: Default expressions are type-checked and evaluated in an empty local scope (they cannot reference earlier parameters, ambient state, or host capabilities: `DEFAULT_VALUE_EFFECT_FORBIDDEN`) inside the callee's defining module, and are evaluated only when omitted at the call site.
-- **Named arguments & pipelines**: Positional arguments precede named arguments (`POSITIONAL_AFTER_NAMED`):
+- **Named arguments & pipelines**: Positional arguments precede named arguments (`POSITIONAL_AFTER_NAMED`). Named arguments work uniformly across user functions, imported native module functions, pure libraries, core built-ins, and host capability constructors:
   - `draw_rect(height: 30, width: 60, color: "blue")`
   - `10 |> add_scaled(bias: 4)` and `math.lerp(b: 100, a: 0, t: 0.25)`
-  - Host capabilities and core built-ins remain positional-only (`NAMED_ARGS_UNSUPPORTED`).
-- **Option / Outcome / List helpers**: `at_opt(xs, idx) -> Option<T>`, `ok_or(opt, msg) -> Outcome<T>`, and `unwrap_or(opt_or_outcome, fallback) -> T`, plus nested record destructuring (`let { pos: { x, y }, tag } = obj`).
+  - `clamp(hi: 100, lo: 0, x: val)` and `music.note(pitch: 60, start: 0, duration: 0.5, velocity: 0.8)`
+  - Positional variant constructors (`Some(v)`, `Ok(v)`, `Err(m)`) and malformed manifests with duplicate/invalid parameter names remain positional (`NAMED_ARGS_UNSUPPORTED`).
+- **Option / Outcome / List ergonomics (`SIMON-ERGONOMICS-001`)**:
+  - `at_opt(xs, idx) -> Option<T>`, `ok_or(opt, msg) -> Outcome<T>`, `unwrap_or(val, fallback) -> T` (eager fallback).
+  - `map(val, f)` and `map_ctx(val, ctx, f)` transform `Some`/`Ok` payloads and short-circuit `None`/`Err`.
+  - `and_then(val, f)`, `map_err(val, f)`, `or_else(val, f)`, and `unwrap_or_else(val, f)` compose and recover from `Option<T>`/`Outcome<T>` pipelines with short-circuiting semantics (callbacks are skipped when not needed).
+  - Nested record destructuring (`let { pos: { x, y }, tag } = obj`).

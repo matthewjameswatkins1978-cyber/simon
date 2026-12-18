@@ -118,7 +118,7 @@ export function projectBuiltinsModule(
     const contract: SemanticContract = {
       symbolId,
       params: (b.paramTypes ?? []).map((pt, i) => {
-        const pname = `arg${i}`;
+        const pname = b.paramNames[i] ?? `arg${i}`;
         return {
           name: pname,
           type: typeToString(pt),

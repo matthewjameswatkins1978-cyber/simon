@@ -41,8 +41,8 @@ test("minimal Runtime browser bundle is < 20 KB gzip, Core+Host delta is bounded
     write: false,
   });
   const runtimeGz = zlib.gzipSync(runtimeRes.outputFiles[0]!.contents, { level: 9 }).byteLength;
-  // SIMON-CONSOLIDATE-002: includes generated node schema metadata, shared callable knowledge, and bounded summary (45,290 B gzip).
-  assert.ok(runtimeGz < 46_000, `Expected Runtime gzip < 46000 B, got ${runtimeGz} B`);
+  // SIMON-ERGONOMICS-001: adds built-in & capability named-arg resolution plus Option/Outcome composition (47,233 B gzip).
+  assert.ok(runtimeGz < 48_000, `Expected Runtime gzip < 48000 B, got ${runtimeGz} B`);
 
   const coreHostRes = await esbuild({
     entryPoints: ["src/core-host.ts"],
@@ -53,8 +53,8 @@ test("minimal Runtime browser bundle is < 20 KB gzip, Core+Host delta is bounded
     write: false,
   });
   const gz = zlib.gzipSync(coreHostRes.outputFiles[0]!.contents, { level: 9 }).byteLength;
-  // SIMON-CONSOLIDATE-002: core-host includes generated node schema metadata, shared callable knowledge, describeCore, and bounded summary (51,734 B gzip; embedded profile is 41,650 B gzip).
-  assert.ok(gz < 53_000, `Expected Core+Host gzip < 53000 B, got ${gz} B`);
+  // SIMON-ERGONOMICS-001: core-host includes named-arg built-in/capability support and Option/Outcome composition (53,941 B gzip; embedded profile ~43.7 KB gzip).
+  assert.ok(gz < 55_000, `Expected Core+Host gzip < 55000 B, got ${gz} B`);
 
   const treeRes = await esbuild({
     stdin: {

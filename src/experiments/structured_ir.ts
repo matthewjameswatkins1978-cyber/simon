@@ -515,6 +515,15 @@ export function irToAst(
           span: ZERO_SPAN,
         };
       }
+      if (op === "pipe" && arr.length === 3) {
+        return {
+          id: alloc(),
+          kind: "PipeExpr",
+          left: lowerExpr(readProp(arr, "1", "pipe"), depth + 1),
+          target: lowerExpr(readProp(arr, "2", "pipe"), depth + 1),
+          span: ZERO_SPAN,
+        };
+      }
       if (op === "call_named" && arr.length === 4) {
         const callee = readProp(arr, "1", "call_named");
         if (typeof callee !== "string") fail("INVALID_CALL", "Callee must be string");

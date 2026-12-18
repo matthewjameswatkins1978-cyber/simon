@@ -441,7 +441,7 @@ export function createLibraryIndex(ecosystem: LibraryEcosystem, view?: RuntimeAu
         REQUIRED_PARAM_AFTER_DEFAULT: "Required parameters must precede parameters with default values.",
         DEFAULT_VALUE_EFFECT_FORBIDDEN: "Default parameter expressions must be pure and cannot invoke host capabilities.",
         HANDLER_DEFAULT_FORBIDDEN: "Event handler parameters cannot declare default values.",
-        NAMED_ARGS_UNSUPPORTED: "Host capabilities and core built-ins currently require positional arguments.",
+        NAMED_ARGS_UNSUPPORTED: "Positional variant constructors (e.g. Some(x)) and callables with duplicate or invalid manifest parameter names require positional arguments.",
       };
 
       return {
