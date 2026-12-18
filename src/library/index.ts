@@ -27,6 +27,7 @@ export {
   createDefaultEcosystem,
   projectBuiltinsModule,
   projectCapabilityManifestModule,
+  projectNativeSimonModule,
   projectPureLibraryModule,
 } from "./registry.js";
 export type { ContractOverlay, ModuleMeta } from "./registry.js";

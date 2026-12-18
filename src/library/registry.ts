@@ -3,6 +3,8 @@ import {
   CapabilityContract,
   CapabilityManifest,
   CapabilityParam,
+  CheckedProgram,
+  LinkedModule,
   PureFnContract,
   PureLibrary,
   TYPE_ACTION,
@@ -410,9 +412,156 @@ const STDLIB_META: Readonly<Record<string, ModuleMeta>> = {
   "std.scene": { domains: ["graphics", "scene", "geometry"], summary: "Immutable retained scene constructors, styling, transforms, and composition" },
 };
 
+const UNMEASURED_NATIVE_COST: CostContract = {
+  kind: "unmeasured",
+  fuelFormula: "unknown (bounded by runtime maxFuel)",
+  allocationsFormula: "unknown (bounded by runtime maxAllocations)",
+  refusalConditions: ["FUEL_EXHAUSTED", "ALLOCATION_LIMIT", "NON_FINITE_NUMBER"],
+  measured: false,
+};
+
+function isLinkedModuleInput(x: LinkedModule | CheckedProgram): x is LinkedModule {
+  return "interface" in x && "privateFnNames" in x;
+}
+
+export function projectNativeSimonModule(
+  linkedOrChecked: LinkedModule | CheckedProgram,
+  meta: ModuleMeta = {},
+  overlays: Readonly<Record<string, ContractOverlay>> = {}
+): { readonly module: CatalogueModule; readonly entries: readonly CatalogueEntry[]; readonly contracts: ReadonlyMap<string, SemanticContract> } {
+  const linked: LinkedModule | undefined = isLinkedModuleInput(linkedOrChecked)
+    ? linkedOrChecked
+    : linkedOrChecked.moduleId && linkedOrChecked.linkedModules
+      ? linkedOrChecked.linkedModules.get(linkedOrChecked.moduleId)
+      : undefined;
+
+  if (!linked) {
+    throw new Error("projectNativeSimonModule requires a LinkedModule or a CheckedProgram with a linked root module");
+  }
+
+  const moduleId = linked.moduleId;
+  const version = linked.version;
+  const entries: CatalogueEntry[] = [];
+  const contracts = new Map<string, SemanticContract>();
+  const domainSet = new Set<string>(meta.domains ?? linked.domains ?? ["native"]);
+  const reqCaps = linked.requiredCapabilities.map((c) => c.name);
+  const needsGrant = reqCaps.length > 0;
+  const moduleAuthority = needsGrant
+    ? { kind: "capability" as const, effect: linked.requiredCapabilities.map((c) => c.effect).join(","), requiresGrant: true }
+    : { kind: "pure" as const, requiresGrant: false };
+
+  for (const expType of linked.interface.exportedTypes.values()) {
+    const symbolId = makeSymbolId(moduleId, expType.name);
+    const ov = overlays[expType.name] ?? overlays[symbolId];
+    const domains = ov?.domains ?? Array.from(domainSet);
+    const entry: CatalogueEntry = {
+      symbolId,
+      moduleId,
+      moduleKind: "native_simon",
+      name: expType.name,
+      symbolKind: "type",
+      signature: `type ${expType.name} = ${typeToString(expType.type)}`,
+      returnType: expType.type,
+      domains,
+      roles: ov?.roles ?? ["type"],
+      authority: { kind: "pure", requiresGrant: false },
+    };
+    entries.push(entry);
+    contracts.set(symbolId, {
+      symbolId,
+      params: [],
+      guarantees: ov?.guarantees ?? [`Exported structural type ${expType.name} from native module ${moduleId}`],
+      invariants: ov?.invariants ?? ["Closed structural type; no runtime side effects"],
+      failureCodes: ov?.failureCodes ?? [],
+      cost: ov?.cost ?? {
+        kind: "constant",
+        fuelFormula: "0",
+        allocationsFormula: "0",
+        refusalConditions: [],
+        measured: true,
+      },
+      composition: { pure: true, pipeFriendly: false, deterministic: true, notes: ov?.compositionNotes },
+      provenance: { signature: "mechanically_derived", constraints: "mechanically_derived" },
+    });
+  }
+
+  for (const expFn of linked.interface.exportedFunctions.values()) {
+    const symbolId = makeSymbolId(moduleId, expFn.name);
+    const ov = overlays[expFn.name] ?? overlays[symbolId];
+    const domains = ov?.domains ?? Array.from(domainSet);
+    const sig = `${expFn.name}(${expFn.params.map((p) => `${p.name}: ${typeToString(p.type)}`).join(", ")}) -> ${typeToString(expFn.returnType)}`;
+    const entry: CatalogueEntry = {
+      symbolId,
+      moduleId,
+      moduleKind: "native_simon",
+      name: expFn.name,
+      symbolKind: "function",
+      signature: sig,
+      paramTypes: expFn.params.map((p) => p.type),
+      returnType: expFn.returnType,
+      domains,
+      roles: ov?.roles ?? ["native_fn"],
+      authority: moduleAuthority,
+    };
+    entries.push(entry);
+
+    const cost = ov?.cost ?? UNMEASURED_NATIVE_COST;
+    const params: ParamContract[] = expFn.params.map((p) => ({
+      name: p.name,
+      type: typeToString(p.type),
+      meaning: ov?.paramMeanings?.[p.name] ?? `${p.name} input`,
+      constraints: ov?.paramConstraints?.[p.name] ?? [],
+    }));
+    contracts.set(symbolId, {
+      symbolId,
+      params,
+      guarantees: ov?.guarantees ?? [
+        needsGrant
+          ? `Native Simon function ${moduleId}.${expFn.name}; deterministic within declared capability requirements (${reqCaps.join(", ")})`
+          : `Pure native Simon function ${moduleId}.${expFn.name}; deterministic, no side effects`,
+      ],
+      invariants: ov?.invariants ?? [
+        "Type-checked across module boundary; bounded by runtime fuel, allocations, and call depth",
+      ],
+      failureCodes: ov?.failureCodes ?? cost.refusalConditions,
+      cost,
+      composition: {
+        pure: !needsGrant,
+        pipeFriendly: expFn.params.length >= 1,
+        deterministic: true,
+        notes: ov?.compositionNotes,
+      },
+      provenance: {
+        signature: "mechanically_derived",
+        constraints: ov ? "author_documented" : "mechanically_derived",
+      },
+    });
+  }
+
+  const mod: CatalogueModule = {
+    moduleId,
+    version,
+    digest: computeModuleDigest(moduleId, version, entries),
+    sourceDigest: linked.sourceDigest,
+    moduleKind: "native_simon",
+    domains: Array.from(domainSet),
+    summary: meta.summary ?? linked.summary ?? `Native Simon module ${moduleId}@${version}`,
+    symbolIds: entries.map((e) => e.symbolId),
+    dependencies: linked.interface.dependencies.map((d) => ({
+      moduleId: d.moduleId,
+      version: d.version,
+      digest: d.sourceDigest,
+    })),
+    requiredCapabilities: reqCaps,
+  };
+
+  return { module: mod, entries, contracts };
+}
+
 export function buildEcosystemFromSources(opts: {
   readonly includeBuiltins?: boolean;
   readonly pureLibraries?: readonly PureLibrary[];
+  readonly nativeModules?: readonly (LinkedModule | { readonly module: LinkedModule; readonly meta?: ModuleMeta; readonly overlays?: Readonly<Record<string, ContractOverlay>> })[];
   readonly capabilityModules?: readonly { readonly moduleId: string; readonly version: string; readonly manifest: CapabilityManifest; readonly meta?: ModuleMeta }[];
   readonly overlays?: Readonly<Record<string, ContractOverlay>>;
 }): LibraryEcosystem {
@@ -433,6 +582,15 @@ export function buildEcosystemFromSources(opts: {
     modules.push(p.module);
     entries.push(...p.entries);
     for (const [k, v] of p.contracts) contracts.set(k, v);
+  }
+
+  for (const nm of opts.nativeModules ?? []) {
+    const isWrapped = "module" in nm;
+    const mod = isWrapped ? nm.module : nm;
+    const n = projectNativeSimonModule(mod, isWrapped ? nm.meta : undefined, isWrapped ? (nm.overlays ?? overlays) : overlays);
+    modules.push(n.module);
+    entries.push(...n.entries);
+    for (const [k, v] of n.contracts) contracts.set(k, v);
   }
 
   for (const cm of opts.capabilityModules ?? []) {

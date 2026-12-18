@@ -49,10 +49,13 @@ export interface CatalogueModule {
   readonly moduleId: string;
   readonly version: string;
   readonly digest: string;
+  readonly sourceDigest?: string;
   readonly moduleKind: ModuleKind;
   readonly domains: readonly string[];
   readonly summary: string;
   readonly symbolIds: readonly string[];
+  readonly dependencies?: readonly { readonly moduleId: string; readonly version: string; readonly digest: string }[];
+  readonly requiredCapabilities?: readonly string[];
 }
 
 export interface ParamContract {

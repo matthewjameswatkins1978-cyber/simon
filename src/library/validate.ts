@@ -1,7 +1,7 @@
 import { BUILTIN_MAP } from "../core/builtins.js";
 import { check } from "../core/checker.js";
 import { plan } from "../core/eval.js";
-import { CapabilityManifest, PureLibrary, typeToString } from "../core/types.js";
+import { CapabilityManifest, ModuleResolver, PureLibrary, typeToString } from "../core/types.js";
 import { computeModuleDigest, ExtendedDocsRegistry, LibraryEcosystem } from "./contract.js";
 
 export interface ValidationIssue {
@@ -34,6 +34,7 @@ export function validateLibraryEcosystem(
   opts?: {
     readonly pureLibraries?: readonly PureLibrary[];
     readonly manifests?: readonly { readonly moduleId: string; readonly manifest: CapabilityManifest }[];
+    readonly moduleResolver?: ModuleResolver;
     readonly docs?: ExtendedDocsRegistry;
     readonly executeExamples?: boolean;
   }
@@ -43,6 +44,7 @@ export function validateLibraryEcosystem(
   const symIds = new Set<string>();
   const pureMap = new Map((opts?.pureLibraries ?? []).map((l) => [l.id, l]));
   const manifestMap = new Map((opts?.manifests ?? []).map((m) => [m.moduleId, m.manifest]));
+  const modById = new Map(ecosystem.modules.map((m) => [m.moduleId, m]));
 
   for (const mod of ecosystem.modules) {
     if (modIds.has(mod.moduleId)) {
@@ -77,13 +79,39 @@ export function validateLibraryEcosystem(
       issues.push({ code: "MISSING_COST", severity: "error", targetId: entry.symbolId, message: `Incomplete CostContract for '${entry.symbolId}'` });
     }
 
-    if ((entry.moduleKind === "host_pure" || entry.moduleKind === "core_builtin" || entry.moduleKind === "native_simon") && entry.authority.kind !== "pure") {
+    if ((entry.moduleKind === "host_pure" || entry.moduleKind === "core_builtin") && entry.authority.kind !== "pure") {
       issues.push({
         code: "AUTHORITY_CONFLICT",
         severity: "error",
         targetId: entry.symbolId,
         message: `Pure module '${entry.moduleId}' cannot declare capability authority on '${entry.symbolId}'`,
       });
+    }
+    if (entry.moduleKind === "native_simon") {
+      const modMeta = modById.get(entry.moduleId);
+      const hasCaps = (modMeta?.requiredCapabilities?.length ?? 0) > 0;
+      if (entry.symbolKind === "type" && entry.authority.kind !== "pure") {
+        issues.push({
+          code: "AUTHORITY_CONFLICT",
+          severity: "error",
+          targetId: entry.symbolId,
+          message: `Exported type '${entry.symbolId}' cannot declare capability authority`,
+        });
+      } else if (entry.symbolKind !== "type" && !hasCaps && entry.authority.kind !== "pure") {
+        issues.push({
+          code: "AUTHORITY_CONFLICT",
+          severity: "error",
+          targetId: entry.symbolId,
+          message: `Pure native module '${entry.moduleId}' cannot declare capability authority on '${entry.symbolId}'`,
+        });
+      } else if (entry.symbolKind !== "type" && hasCaps && (entry.authority.kind !== "capability" || !entry.authority.requiresGrant)) {
+        issues.push({
+          code: "AUTHORITY_CONFLICT",
+          severity: "error",
+          targetId: entry.symbolId,
+          message: `Capability-using native module '${entry.moduleId}' must require host grant on '${entry.symbolId}'`,
+        });
+      }
     }
     if (entry.moduleKind === "host_capability" && (entry.authority.kind !== "capability" || !entry.authority.requiresGrant)) {
       issues.push({
@@ -149,7 +177,11 @@ export function validateLibraryEcosystem(
           }
         }
         const manifest: CapabilityManifest = caps.size > 0 ? { capabilities: caps } : emptyManifest;
-        const checked = check(ex.source, { manifest, libraries: libs });
+        const checked = check(ex.source, {
+          manifest,
+          libraries: libs,
+          ...(opts.moduleResolver ? { moduleResolver: opts.moduleResolver } : {}),
+        });
         if (checked.status !== ex.expectedStatus) {
           issues.push({
             code: "EXAMPLE_CHECK_FAILED",

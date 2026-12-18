@@ -21,6 +21,7 @@ import {
 
 export interface RuntimeAuthorityView {
   readonly loadedLibraries?: readonly PureLibrary[];
+  readonly loadedNativeModules?: readonly string[];
   readonly manifest?: CapabilityManifest;
   readonly grants?: HostGrants;
 }
@@ -129,11 +130,32 @@ export function formatSymbolCompact(desc: SymbolDescription): string {
   return lines.join("\n");
 }
 
-function resolveEntryAvailability(entry: CatalogueEntry, view?: RuntimeAuthorityView): AvailabilityState {
+function resolveEntryAvailability(
+  entry: CatalogueEntry,
+  view?: RuntimeAuthorityView,
+  moduleReqCaps?: readonly string[]
+): AvailabilityState {
   if (entry.moduleKind === "core_builtin") return "loaded";
-  if (entry.moduleKind === "host_pure" || entry.moduleKind === "native_simon") {
+  if (entry.moduleKind === "host_pure") {
     const loadedIds = new Set((view?.loadedLibraries ?? []).map((l) => l.id));
     return loadedIds.has(entry.moduleId) ? "loaded" : "available";
+  }
+  if (entry.moduleKind === "native_simon") {
+    if (entry.authority.kind === "pure") {
+      const loadedNative = new Set(view?.loadedNativeModules ?? []);
+      return loadedNative.has(entry.moduleId) ? "loaded" : "available";
+    }
+    if (!view?.manifest) return "restricted";
+    const caps = moduleReqCaps ?? [];
+    if (caps.some((c) => !view.manifest!.capabilities.has(c))) return "unavailable";
+    if (!view.grants) return "restricted";
+    for (const capName of caps) {
+      const cap = view.manifest.capabilities.get(capName)!;
+      const hasCap = view.grants.allowedCapabilities.has(cap.name);
+      const hasEff = view.grants.allowedEffects ? view.grants.allowedEffects.has(cap.effect) : true;
+      if (!hasCap || !hasEff) return "restricted";
+    }
+    return "permitted";
   }
   // host_capability: discovery never grants authority
   if (!view?.manifest) return "restricted";
@@ -147,9 +169,21 @@ function resolveEntryAvailability(entry: CatalogueEntry, view?: RuntimeAuthority
 
 function resolveModuleAvailability(mod: CatalogueModule, entries: readonly CatalogueEntry[], view?: RuntimeAuthorityView): AvailabilityState {
   if (mod.moduleKind === "core_builtin") return "loaded";
-  if (mod.moduleKind === "host_pure" || mod.moduleKind === "native_simon") {
+  if (mod.moduleKind === "host_pure") {
     const loadedIds = new Set((view?.loadedLibraries ?? []).map((l) => l.id));
     return loadedIds.has(mod.moduleId) ? "loaded" : "available";
+  }
+  if (mod.moduleKind === "native_simon") {
+    if ((mod.requiredCapabilities?.length ?? 0) === 0) {
+      const loadedNative = new Set(view?.loadedNativeModules ?? []);
+      return loadedNative.has(mod.moduleId) ? "loaded" : "available";
+    }
+    const modEntries = entries.filter((e) => e.moduleId === mod.moduleId);
+    if (modEntries.length === 0) return "unavailable";
+    const states = modEntries.map((e) => resolveEntryAvailability(e, view, mod.requiredCapabilities));
+    if (states.some((s) => s === "permitted")) return "permitted";
+    if (states.some((s) => s === "restricted")) return "restricted";
+    return "unavailable";
   }
   const modEntries = entries.filter((e) => e.moduleId === mod.moduleId);
   if (modEntries.length === 0) return "unavailable";
@@ -198,6 +232,7 @@ function matchTypeScore(
 export function createLibraryIndex(ecosystem: LibraryEcosystem, view?: RuntimeAuthorityView): LibraryIndex {
   const bySymbolId = new Map<string, CatalogueEntry>();
   const byName = new Map<string, CatalogueEntry[]>();
+  const modById = new Map(ecosystem.modules.map((m) => [m.moduleId, m]));
   for (const e of ecosystem.entries) {
     bySymbolId.set(e.symbolId, e);
     const list = byName.get(e.name) ?? [];
@@ -207,7 +242,7 @@ export function createLibraryIndex(ecosystem: LibraryEcosystem, view?: RuntimeAu
 
   return {
     availabilityOf(entry) {
-      return resolveEntryAvailability(entry, view);
+      return resolveEntryAvailability(entry, view, modById.get(entry.moduleId)?.requiredCapabilities);
     },
 
     listModules(filter) {
@@ -241,7 +276,7 @@ export function createLibraryIndex(ecosystem: LibraryEcosystem, view?: RuntimeAu
         if (query.domain && !entry.domains.includes(query.domain)) continue;
         if (query.role && !entry.roles.includes(query.role)) continue;
 
-        const availability = resolveEntryAvailability(entry, view);
+        const availability = resolveEntryAvailability(entry, view, modById.get(entry.moduleId)?.requiredCapabilities);
         if (query.onlyAvailable && availability !== "loaded" && availability !== "permitted") continue;
 
         const tm = matchTypeScore(entry, query.inputType, query.outputType);
