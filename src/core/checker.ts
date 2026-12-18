@@ -1551,7 +1551,7 @@ export function checkAst(
       }
       return existing;
     }
-    if (checkedModules.size + 1 >= limits.maxModules) {
+    if (checkedModules.size + visiting.size + 1 >= limits.maxModules) {
       pushGraphErr(
         "MODULE_LIMIT_EXCEEDED",
         `Module count exceeds maxModules (${limits.maxModules})`,

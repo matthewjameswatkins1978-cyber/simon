@@ -99,9 +99,13 @@ Reviewed `F:\Projects\simon-research-mathematics\research\mathematics\round3` (H
 
 ---
 
-## 6. Recommendations for `SIMON-LIBRARY-002` (Native Simon Modules)
+## 6. Native Simon Module Projection & Portable Cartridge Boundary (`SIMON-LIBRARY-002`)
 
-1. **Module Declaration & Deterministic Import:** Introduce `module <id>` / `import <id>` syntax lowering to `CheckedProgram` with content-addressed digest pinning (`CatalogueModule.digest`), zero network resolution, and acyclic import DAG enforcement (reusing `checker.ts` cycle detection).
-2. **Unified `TYPE_RAT` / `TYPE_SEGMENT` Schemas:** Factor shared record type definitions (`TYPE_RAT`, `TYPE_SEGMENT`, `TYPE_TIMED_EVENT`) into one authoritative location so native Simon modules and `PureLibrary` modules share identical structural types.
-3. **Auto-Project Native Modules:** Add `projectNativeSimonModule(checkedProgram)` to `src/library/registry.ts` using the exact same `CatalogueModule` / `SemanticContract` schema established here.
-4. **CLI `simon doctor`:** Expose `validateLibraryEcosystem()` via `src/cli.ts` (`simon doctor`) for CI and author workflows.
+- **Implemented (`SIMON-LIBRARY-002`)**:
+  - `projectNativeSimonModule(linkedOrChecked, meta?, overlays?)` in `src/library/registry.ts` projects exported types and exported functions from a `LinkedModule` or linked `CheckedProgram` into `CatalogueModule` (`moduleKind: "native_simon"`) and `SemanticContract` entries. Private definitions are never exposed.
+  - Pure native modules report `authority: { kind: "pure", requiresGrant: false }`; capability-using native modules report `authority: { kind: "capability", requiresGrant: true }` with `requiredCapabilities` propagated from the linked module graph.
+  - Native function costs default to `kind: "unmeasured"`, `measured: false` (`fuelFormula: "unknown (bounded by runtime maxFuel)"`) rather than fabricated static estimates.
+  - `src/cli.ts` exposes `simon doctor` (`validateLibraryEcosystem()`) and `--module-dir` / `--module` offline resolution.
+- **Future Portable Cartridge Boundary (`CARTRIDGE-001`, informed by `SIMON-GRAPHICS-006`)**:
+  - A portable cartridge JSON bundle will package `source`, pinned `modules` (`moduleId`, `version`, `sourceDigest`, `interfaceDigest`), initial `state`, `seed`, bounded non-executable `assets`, `presentation`, `author`/`license`, requested `capabilities`, and `resources` limits.
+  - The host validates integrity digests, path confinement, and resource bounds fail-closed before loading; cartridge declarations only *request* capabilities and never grant or escalate host permissions. Implementation is deferred to `CARTRIDGE-001`.

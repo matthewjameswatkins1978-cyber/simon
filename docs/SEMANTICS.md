@@ -69,5 +69,17 @@ Handlers support three shapes:
 | `maxActionPayloadBytes` | 65,536 |
 | `maxStateBytes` | 65,536 |
 | `maxDiagnostics` | 50 |
+| `maxModules` | 32 |
+| `maxModuleDepth` | 8 |
+| `maxTotalSourceBytes` | 131,072 |
+| `maxTotalAstNodes` | 8,000 |
+
+## 7. Native Module Linking & Authority Semantics (`SIMON-LIBRARY-002`)
+
+- **Offline deterministic resolution**: `check()` and `checkAst()` resolve `import` declarations solely through the host-supplied `Context.moduleResolver` (`createMemoryModuleResolver(...)` or confined CLI `--module-dir`). Dynamic imports, URLs, relative paths, registries, and version solvers are rejected (`REMOTE_IMPORT_FORBIDDEN`).
+- **DAG & cycle rejection**: Dependencies form a directed acyclic graph checked via 3-color DFS (`CYCLIC_MODULE_DEPENDENCY`). Diamond dependencies are memoized by canonical `moduleId` so shared modules are parsed, type-checked, and accounted once without exponential expansion.
+- **Content digests & pinning**: Every linked module computes `sourceDigest` (`sha256:<hex>`) and `interfaceDigest` (`sha256:<hex>` over `interfaceVersion: 1`, sorted exported types, exported functions, and dependency interface digests). Inline `@ "sha256:..."` pins and host `expectedDigest` values are verified fail-closed (`MODULE_HASH_MISMATCH`). Root `CheckedProgram.revision` incorporates all linked dependency digests.
+- **Privacy & collision safety**: Unexported `type` and `fn` declarations are invisible to consumers (`PRIVATE_SYMBOL`). Duplicate namespace aliases (`IMPORT_ALIAS_COLLISION`) and collisions with local declarations, built-ins, or host capabilities (`IMPORT_SYMBOL_COLLISION`) are rejected at check time.
+- **Capability non-escalation**: Native modules cannot grant themselves host permissions. Any capability calls inside an imported module propagate transitively into `CheckedProgram.requiredCapabilities` (preserving module-attributed `Span`s) and remain governed by `Context.manifest` at check time and `HostGrants` in `run()`. Loading and checking modules execute zero host effects.
 
 **Threat model**: Untrusted programs and untrusted plans are assumed adversarial. Pure evaluation cannot access host handles or ambient JS objects. For browser embeddings, running `check()` + `plan()` inside a dedicated Web Worker with a wall-clock `terminate()` watchdog provides hard preemption against pathological inputs, while the main-thread host remains the sole policy and capability-execution authority.

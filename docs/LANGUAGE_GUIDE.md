@@ -61,6 +61,19 @@ npm run simon -- plan examples/w1_turtle_star.simon --event draw --payload '{"st
 - **Pure libraries** (`simon-lang/std/*`): `std.text`, `std.math`, `std.time`, `std.rand`, `std.gfx`, `std.music` (including `music.scale_chord`, `music.voice_lead`), `std.pattern` (including `pattern.chord`, `pattern.track`, `pattern.arrange`), `std.scene` (pure bounded SVG scene constructors & transforms). Selected by the host via `Context.libraries`, fuel/allocation metered, zero side effects.
 - **Capabilities** (`Context.manifest`): `turtle.*`, `music.*`, `ui.*`, `data.*`, `gfx.segment`, `music.tone`, `anim.keyframe`, `console.*` (`console.draw_circle`, `console.draw_rect`, `console.draw_line`, `console.play_tone`, `console.clear`). Calling a capability constructs an immutable `action` value; the host validates and executes the plan in `run()`.
 
+## 4a. Native Simon Modules (`SIMON-LIBRARY-002`)
+
+Simon programs can author and import reusable libraries written in Simon itself:
+
+- **Module header (optional)**: `module geom.shapes version "1.0"` (must appear first).
+- **Private by default**: `type` and `fn` definitions are module-private unless marked `export type ...` or `export fn ...`. Event handlers (`on`) cannot be exported or declared in imported modules.
+- **Offline imports**:
+  - Namespace import: `import geom.shapes` (qualified as `shapes.Point`, `shapes.translate(...)`) or `import geom.shapes as g` (`g.Point`, `g.translate(...)`).
+  - Selective import: `import geom.shapes { Point, translate as move }`.
+  - Optional digest pin: `import geom.shapes @ "sha256:..." as g`.
+  - Remote URLs and filesystem paths (`"https://..."`, `./...`, `/...`) are forbidden (`REMOTE_IMPORT_FORBIDDEN`). Modules are resolved strictly via the host-supplied offline `ModuleResolver`.
+- **CLI usage**: `npm run simon -- check file.simon --module-dir examples/modules` (or `--module id=path.simon`), `npm run simon -- inspect file.simon --modules --module-dir examples/modules`, `npm run simon -- doctor`.
+
 ## 5. Testing Pure Calculations Without a Renderer
 
 Use a stateless or transition handler returning `{ state: result, actions: [] }` and invoke `plan(checked, "test", payload, state)` or `npm run simon -- plan file.simon --event test --std`.
