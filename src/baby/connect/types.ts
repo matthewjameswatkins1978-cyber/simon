@@ -127,6 +127,8 @@ export interface PatchGraphOptions {
   /** Host-supplied capability grants. Callers must obtain these from the host, never self-declare. */
   readonly grants?: readonly string[];
   readonly signal?: AbortSignal;
+  /** Explicitly externally driven inputs ("nodeId.port"); satisfy required-port admission. */
+  readonly drivenInputs?: ReadonlySet<string>;
 }
 
 export interface ValidatedPatch {

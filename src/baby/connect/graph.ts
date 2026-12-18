@@ -299,11 +299,17 @@ export function validatePatchGraph(
       diagnostics.push(diagnostic("UNKNOWN_COMPONENT", `Node '${n.id}' references unknown component '${n.componentId}'`, [n.id]));
       continue;
     }
+    const driven = options.drivenInputs ?? new Set<string>();
     for (const p of contract.inputs) {
       if (!p.required || p.defaultValue !== undefined) continue;
-      if (!wiredInputs.has(`${n.id}\u0000${p.name}`)) {
+      const key = `${n.id}\u0000${p.name}`;
+      if (!wiredInputs.has(key) && !driven.has(`${n.id}.${p.name}`)) {
         diagnostics.push(
-          diagnostic("MISSING_REQUIRED_INPUT", `Required input '${n.id}.${p.name}' has no wire and no default value`, [n.id])
+          diagnostic(
+            "MISSING_REQUIRED_INPUT",
+            `Required input '${n.id}.${p.name}' has no wire, external drive, or default value`,
+            [n.id]
+          )
         );
       }
     }
