@@ -233,6 +233,31 @@ test("Baby Sound: arrangement chaining, fill bars and track variation are exact 
   assert.throws(() => varyTrack(base, "nope", {}), /unknown track/);
 });
 
+test("Baby Sound: modulation ports are contract-compatible and semantics fail closed", async () => {
+  const { checkPortCompatibility } = await import("../src/baby/shared/contracts.js");
+  const { TYPE_NUM } = await import("../src/core/types.js");
+  const { modulateSemantics } = await import("../src/baby/sound/presets.js");
+  const synth = BABY_SOUND_CREATIVE_CONTRACTS.find((c) => c.componentId === "baby.sound.synth_voice")!;
+  const brightnessPort = synth.inputs.find((p) => p.name === "brightness")!;
+  assert.equal(brightnessPort.modulatable, true);
+  const lfoOut = { name: "lfo", direction: "out" as const, simonType: TYPE_NUM, signalKind: "control" as const, rate: "control" as const, unit: "norm" as const, range: { min: 0, max: 1 }, cardinality: "single" as const, required: true };
+  assert.deepEqual(checkPortCompatibility(lfoOut, brightnessPort), { ok: true });
+  const midiOut = { ...lfoOut, name: "note", signalKind: "scalar" as const, unit: "midi" as const };
+  const mismatch = checkPortCompatibility(midiOut, brightnessPort);
+  assert.equal(mismatch.ok, false);
+
+  const base = getFactoryPreset("lead_glass_fm").semantics;
+  const mod = modulateSemantics(base, { brightness: 0.5, decay: -1 });
+  assert.equal(mod.brightness, 1);
+  assert.equal(mod.decay, 0);
+  assert.throws(() => modulateSemantics(base, { cutoff: 0.5 }), /unknown semantic modulation port/);
+  assert.throws(() => modulateSemantics(base, { brightness: Number.NaN }), /finite/);
+  const p1 = resolvePresetParams(getFactoryPreset("lead_glass_fm"), mod);
+  const p0 = resolvePresetParams(getFactoryPreset("lead_glass_fm"), base);
+  assert.ok(p1.cutoffHz > p0.cutoffHz);
+  assert.ok(p1.decayMs < p0.decayMs);
+});
+
 test("Baby Sound: committed Simon example parses against baby.sound library", () => {
   const src = readFileSync(new URL("../../examples/baby/sound/four_bar_sounds.simon", import.meta.url), "utf8");
   const lib = BABY_SOUND_CONTRIBUTION.pureLibraries[0]!;

@@ -172,6 +172,24 @@ export function resolvePresetParams(
   return Object.freeze(resolved);
 }
 
+export const SEMANTIC_CONTROL_NAMES: readonly (keyof BabySemanticControls)[] = Object.freeze(["brightness", "body", "attack", "decay", "movement", "space"]);
+
+/**
+ * Apply external control-port modulation to a semantic record.
+ * Unknown ports and non-finite values fail closed; results clamp to [0,1]
+ * (ports declare clamp semantics in the shared contract).
+ */
+export function modulateSemantics(base: BabySemanticControls, inputs: Readonly<Record<string, number>>): BabySemanticControls {
+  const out: { -readonly [K in keyof BabySemanticControls]: number } = { ...base };
+  for (const [k, v] of Object.entries(inputs)) {
+    if (!(SEMANTIC_CONTROL_NAMES as readonly string[]).includes(k)) bad("UNKNOWN_MODULATION_PORT", `unknown semantic modulation port '${k}'`);
+    if (typeof v !== "number" || !Number.isFinite(v)) bad("INVALID_MODULATION", `modulation '${k}' must be finite, got ${String(v)}`);
+    const key = k as keyof BabySemanticControls;
+    out[key] = Math.min(1, Math.max(0, out[key] + v));
+  }
+  return Object.freeze(out);
+}
+
 export function validateParams(p: BabyPresetParams): void {
   const num = (n: string, v: unknown, lo: number, hi: number) => {
     if (typeof v !== "number" || !Number.isFinite(v) || v < lo || v > hi) bad("INVALID_PARAMETER", `${n} must be finite in [${lo}, ${hi}], got ${String(v)}`);
