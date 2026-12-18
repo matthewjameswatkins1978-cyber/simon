@@ -45,3 +45,13 @@ Simon already has the seeds of the answer:
   expressiveness and economy; remaining in this worktree and branch, appending
   a new round only, no production edits, merges, paid calls or other-worktree
   writes. Awaiting Lucy's specific commission.
+## 2026-12-18 — SIMON-MATH-007 — Round 7: exact cells and forgotten techniques (Commissioner: Lucy)
+
+- **Deliverable:** `research/mathematics/round7/` — exploratory frontier round per the algorithm-discovery commission: shortlist of 8 candidates (RECOMMEND/DEFER/REJECT), strongest 2 prototyped with independent oracles, honest measurements, negative results recorded.
+- **Primary bet [Measured]:** exact rotation/spiral cells for constant-coefficient 2nd-order systems — 1.4e-11 error over 1e6 steps where symplectic Euler is wrong by 4.7e-2, at 1.5 ns/step; Buneman/Chin-Scuro laws verified numerically (not trusted); f32-pipeline drift linear for baked matrices (8.7e-3 @1e6) vs 1.1e-5 with 1024-step renormalisation.
+- **Second prototype [Measured]:** additive low-discrepancy sequences — own star-discrepancy oracle; R² beats PRNG 4.4x on D*, 5-7x on MC error at N=100; honest wrinkle: Halton(2,3) beats R² on D* at N=1000.
+- **Side results [Measured]:** Neumaier compensated summation (survives [1e16,1,-1e16,1] where Kahan fails; RECOMMEND stdlib). CORDIC: accurate but ~300x slower than Math.sin — **REJECT for kernel math** (this round's decisive negative).
+- **Cross-media artifact:** `round7/artifacts/tone.wav` rendered entirely by the two cells (tone + damped ping), per-sample oracle-verified (1.7e-12 / 2.9e-13).
+- **Tests:** `node --test research/mathematics/round7/round7.test.mjs` — 20/20; full lane regression rounds 3-7 — 61/61 pass.
+- **Commits:** tested `f76cd7385eb7211e08d56f7e0ff40293ff057a8d`; receipt `research/mathematics/round7/RECEIPT.md` (this commit).
+- **Integrity:** research worktree only, branch `research/mathematics`; no production edits, merges, new runtime dependencies, paid API calls or large downloads. Rounds 1-6 preserved.
