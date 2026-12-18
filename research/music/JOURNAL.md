@@ -72,3 +72,18 @@ Final state: **13/13 tests pass**; `example.mjs` and `bench.mjs` run clean
   question for the director rather than silently skipped.
 - Species-counterpoint constraint rules, tuning *search* (which temperament fits
   a passage), and synthesis/rendering are deferred; see RECOMMENDATIONS.md.
+
+## 2026-12-18 — Research reactivation check-in
+
+- Lane: `research/music` in `F:\Projects\simon-research-music`; agent model
+  `opencode-go/deepseek-v4.1-flash` (DeepSeek V4.1 Flash 1214).
+- Branch/HEAD at check-in: `research/music` @
+  `a6d7bbe6e0ae9a06fbf86252d8a92b8a74b7f65c`, clean, matching
+  `origin/research/music` (remote SHA verified).
+- Last completed work: SIMON-MUSIC-005 (Round 5) — native creative
+  vocabulary, independent oracle, three 12-EDO/19-EDO dogfood pieces, 10/10
+  tests on a clean `641045c` production snapshot, committed under
+  `research/music/round5/` (tested code `e308ad7b…`, receipt `a6d7bbe`).
+- Readiness: ready for a new commission; prior Rounds 1–5 preserved; no
+  production edits, merges, paid calls or other-worktree writes made during
+  reactivation. Awaiting Lucy's specific commission.
