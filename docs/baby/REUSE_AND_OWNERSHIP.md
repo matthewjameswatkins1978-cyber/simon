@@ -120,6 +120,16 @@ The four Pi specialists collaborate directly, proactively, and economically thro
    - Run `npm test`, `simon doctor`, `npm run bench`, cartridge round-trip, and independent inspection.
 5. **Step 3 (Stage C Breadth Expansion):** Expand recipe banks, DSP warp/granular, and external connectors in measured batches only after Matthew's human audition and visual review of Stage B.
 
+### 4.1 Stage B Integration Obligations (Baby Connect & Antigravity)
+
+The Step Zero cross-domain cartridge demonstration is a smoke test over existing Console capabilities, not a complete Baby patch executor. During Stage B integration, Baby Connect and Antigravity must wire the shared helpers into the Baby project save/load/run boundary:
+
+1. Integrate transient media-handle refusal (`assertNoTransientHandles`) into Baby project persistence.
+2. Verify component pins (`verifyComponentPins`) before execution, refusing missing or drifted pins.
+3. Validate saved patch graphs and initial state on reopening before any execution.
+4. Resolve media handles through trusted host session/domain metadata (`MediaHandleRegistry`).
+5. Refuse invalid Baby projects before executing any host effects (with negative tests for denial).
+
 ---
 
 ## 5. Material Risks, Unresolved Questions & Deferred Capabilities

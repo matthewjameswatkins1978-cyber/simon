@@ -353,18 +353,54 @@ export function checkPortCompatibility(src: PortSpec, dst: PortSpec): PortCompat
     };
   }
   if (
-    src.numericRateHz !== undefined &&
-    dst.numericRateHz !== undefined &&
-    src.numericRateHz !== dst.numericRateHz
+    (src.numericRateHz !== undefined && (!Number.isFinite(src.numericRateHz) || src.numericRateHz <= 0)) ||
+    (dst.numericRateHz !== undefined && (!Number.isFinite(dst.numericRateHz) || dst.numericRateHz <= 0))
   ) {
     return {
       ok: false,
       code: "RATE_MISMATCH",
-      message: `Numeric rate mismatch ${src.numericRateHz} Hz -> ${dst.numericRateHz} Hz`,
-      suggestedAdapters: ["resample_control", "linear_interp"],
+      message: `Port numericRateHz must be positive finite`,
+      suggestedAdapters: [],
     };
   }
-  if (src.range && dst.range && !dst.range.clamp) {
+  if (dst.numericRateHz !== undefined && src.rate !== "static") {
+    if (src.numericRateHz === undefined) {
+      return {
+        ok: false,
+        code: "RATE_MISMATCH",
+        message: `Destination '${dst.name}' requires numericRateHz=${dst.numericRateHz} Hz, but non-static source '${src.name}' declares no numericRateHz`,
+        suggestedAdapters: ["resample_control", "linear_interp"],
+      };
+    }
+    if (src.numericRateHz !== dst.numericRateHz) {
+      return {
+        ok: false,
+        code: "RATE_MISMATCH",
+        message: `Numeric rate mismatch ${src.numericRateHz} Hz -> ${dst.numericRateHz} Hz`,
+        suggestedAdapters: ["resample_control", "linear_interp"],
+      };
+    }
+  }
+  if (
+    (src.range && (!Number.isFinite(src.range.min) || !Number.isFinite(src.range.max) || src.range.min > src.range.max)) ||
+    (dst.range && (!Number.isFinite(dst.range.min) || !Number.isFinite(dst.range.max) || dst.range.min > dst.range.max))
+  ) {
+    return {
+      ok: false,
+      code: "RANGE_MISMATCH",
+      message: `Port range bounds must be finite with min <= max`,
+      suggestedAdapters: [],
+    };
+  }
+  if (dst.range && !dst.range.clamp) {
+    if (!src.range) {
+      return {
+        ok: false,
+        code: "RANGE_MISMATCH",
+        message: `Destination '${dst.name}' requires bounded range [${dst.range.min}, ${dst.range.max}], but source '${src.name}' declares no range`,
+        suggestedAdapters: ["range_map_clamp"],
+      };
+    }
     if (src.range.min < dst.range.min || src.range.max > dst.range.max) {
       return {
         ok: false,
@@ -447,13 +483,38 @@ export interface ModulationRoute {
 
 export type TopologyValidationResult =
   | { readonly ok: true; readonly order: readonly string[]; readonly delayFeedbackNodes: readonly string[] }
-  | { readonly ok: false; readonly code: "UNKNOWN_NODE" | "INVALID_DELAY_BOUNDS" | "INVALID_MODULATION" | "CYCLE_WITHOUT_DELAY"; readonly message: string };
+  | { readonly ok: false; readonly code: "UNKNOWN_NODE" | "INVALID_DELAY_BOUNDS" | "DELAY_BUDGET_EXCEEDED" | "INVALID_MODULATION" | "CYCLE_WITHOUT_DELAY"; readonly message: string };
+
+function hasNonFiniteInitialValue(v: unknown, depth = 0): boolean {
+  if (depth > 32) return true;
+  if (typeof v === "number") return !Number.isFinite(v);
+  if (v === null || typeof v !== "object") return false;
+  if (Array.isArray(v)) return v.some((item) => hasNonFiniteInitialValue(item, depth + 1));
+  return Object.values(v as Record<string, unknown>).some((val) => hasNonFiniteInitialValue(val, depth + 1));
+}
 
 export function validatePatchGraphTopology(
   nodes: readonly PatchNodeSpec[],
   wires: readonly PatchWireSpec[],
-  modulations: readonly ModulationRoute[] = []
+  modulations: readonly ModulationRoute[] = [],
+  options?: { readonly maxDelaySteps?: number; readonly maxTotalDelaySteps?: number }
 ): TopologyValidationResult {
+  const maxDelaySteps = options?.maxDelaySteps ?? DEFAULT_BABY_RESOURCE_LIMITS.maxDelaySteps;
+  const maxTotalDelaySteps = options?.maxTotalDelaySteps ?? DEFAULT_BABY_RESOURCE_LIMITS.maxTotalDelaySteps;
+  if (
+    !Number.isSafeInteger(maxDelaySteps) ||
+    maxDelaySteps < 1 ||
+    !Number.isSafeInteger(maxTotalDelaySteps) ||
+    maxTotalDelaySteps < 1
+  ) {
+    return {
+      ok: false,
+      code: "INVALID_DELAY_BOUNDS",
+      message: "Topology delay budget limits (maxDelaySteps, maxTotalDelaySteps) must be positive safe integers",
+    };
+  }
+
+  let totalDelaySteps = 0;
   const nodeMap = new Map<string, PatchNodeSpec>();
   const delayNodes = new Set<string>();
   for (const n of nodes) {
@@ -463,15 +524,36 @@ export function validatePatchGraphTopology(
         !n.delay ||
         !Number.isSafeInteger(n.delay.delaySteps) ||
         n.delay.delaySteps < 1 ||
+        n.delay.delaySteps > maxDelaySteps ||
         n.delay.clamp !== true ||
         !Number.isFinite(n.delay.outRange.min) ||
         !Number.isFinite(n.delay.outRange.max) ||
-        n.delay.outRange.min > n.delay.outRange.max
+        n.delay.outRange.min > n.delay.outRange.max ||
+        n.delay.initialValue === undefined ||
+        hasNonFiniteInitialValue(n.delay.initialValue)
       ) {
         return {
           ok: false,
           code: "INVALID_DELAY_BOUNDS",
-          message: `Delay/state node '${n.id}' must declare delaySteps >= 1, finite outRange, and clamp: true`,
+          message: `Delay/state node '${n.id}' must declare delaySteps in [1, ${maxDelaySteps}], finite outRange, finite initialValue, and clamp: true`,
+        };
+      }
+      if (
+        typeof n.delay.initialValue === "number" &&
+        (n.delay.initialValue < n.delay.outRange.min || n.delay.initialValue > n.delay.outRange.max)
+      ) {
+        return {
+          ok: false,
+          code: "INVALID_DELAY_BOUNDS",
+          message: `Delay/state node '${n.id}' initialValue ${n.delay.initialValue} is outside outRange [${n.delay.outRange.min}, ${n.delay.outRange.max}]`,
+        };
+      }
+      totalDelaySteps += n.delay.delaySteps;
+      if (!Number.isSafeInteger(totalDelaySteps) || totalDelaySteps > maxTotalDelaySteps) {
+        return {
+          ok: false,
+          code: "DELAY_BUDGET_EXCEEDED",
+          message: `Total delaySteps ${totalDelaySteps} exceeds admitted budget ${maxTotalDelaySteps}`,
         };
       }
       delayNodes.add(n.id);
@@ -863,6 +945,8 @@ export interface BabyResourceLimits {
   readonly maxDurationSec: number;
   readonly maxPixels: number;
   readonly maxIterations: number;
+  readonly maxDelaySteps: number;
+  readonly maxTotalDelaySteps: number;
 }
 
 export const DEFAULT_BABY_RESOURCE_LIMITS: BabyResourceLimits = Object.freeze({
@@ -873,6 +957,8 @@ export const DEFAULT_BABY_RESOURCE_LIMITS: BabyResourceLimits = Object.freeze({
   maxDurationSec: 30,
   maxPixels: 1_048_576,
   maxIterations: 100_000,
+  maxDelaySteps: 4096,
+  maxTotalDelaySteps: 16_384,
 });
 
 export interface BabyWorkloadRequest {
@@ -883,6 +969,7 @@ export interface BabyWorkloadRequest {
   readonly durationSec?: number;
   readonly pixels?: number;
   readonly iterations?: number;
+  readonly delaySteps?: number;
 }
 
 export type AdmissionResult =
@@ -891,14 +978,25 @@ export type AdmissionResult =
       readonly ok: false;
       readonly code:
         | "CANCELLED"
+        | "INVALID_LIMITS"
+        | "INVALID_REQUEST"
         | "GRAPH_TOO_LARGE"
         | "EVENT_LIMIT"
         | "SAMPLE_MEMORY_LIMIT"
         | "DURATION_LIMIT"
         | "PIXEL_LIMIT"
-        | "ITERATION_LIMIT";
+        | "ITERATION_LIMIT"
+        | "DELAY_LIMIT";
       readonly message: string;
     };
+
+function isNonNegativeSafeInt(v: unknown): v is number {
+  return typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+}
+
+function isNonNegativeFinite(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0;
+}
 
 export function admitBabyWorkload(
   req: BabyWorkloadRequest,
@@ -907,6 +1005,47 @@ export function admitBabyWorkload(
 ): AdmissionResult {
   if (signal?.aborted) {
     return { ok: false, code: "CANCELLED", message: "Workload cancelled before admission" };
+  }
+  if (!limits || typeof limits !== "object") {
+    return { ok: false, code: "INVALID_LIMITS", message: "Resource limits must be an object" };
+  }
+  const intLimits: readonly [keyof BabyResourceLimits, unknown][] = [
+    ["maxNodes", limits.maxNodes],
+    ["maxWires", limits.maxWires],
+    ["maxEvents", limits.maxEvents],
+    ["maxSampleMemoryBytes", limits.maxSampleMemoryBytes],
+    ["maxPixels", limits.maxPixels],
+    ["maxIterations", limits.maxIterations],
+    ["maxDelaySteps", limits.maxDelaySteps],
+    ["maxTotalDelaySteps", limits.maxTotalDelaySteps],
+  ];
+  for (const [k, v] of intLimits) {
+    if (!isNonNegativeSafeInt(v)) {
+      return { ok: false, code: "INVALID_LIMITS", message: `Limit '${k}' must be a nonnegative safe integer` };
+    }
+  }
+  if (!isNonNegativeFinite(limits.maxDurationSec)) {
+    return { ok: false, code: "INVALID_LIMITS", message: "Limit 'maxDurationSec' must be a nonnegative finite number" };
+  }
+  if (!req || typeof req !== "object") {
+    return { ok: false, code: "INVALID_REQUEST", message: "Workload request must be an object" };
+  }
+  const intReqs: readonly [keyof BabyWorkloadRequest, unknown][] = [
+    ["nodes", req.nodes],
+    ["wires", req.wires],
+    ["events", req.events],
+    ["sampleMemoryBytes", req.sampleMemoryBytes],
+    ["pixels", req.pixels],
+    ["iterations", req.iterations],
+    ["delaySteps", req.delaySteps],
+  ];
+  for (const [k, v] of intReqs) {
+    if (v !== undefined && !isNonNegativeSafeInt(v)) {
+      return { ok: false, code: "INVALID_REQUEST", message: `Request '${k}' must be a nonnegative safe integer` };
+    }
+  }
+  if (req.durationSec !== undefined && !isNonNegativeFinite(req.durationSec)) {
+    return { ok: false, code: "INVALID_REQUEST", message: "Request 'durationSec' must be a nonnegative finite number" };
   }
   if (req.nodes !== undefined && req.nodes > limits.maxNodes) {
     return { ok: false, code: "GRAPH_TOO_LARGE", message: `Node count ${req.nodes} exceeds maxNodes ${limits.maxNodes}` };
@@ -939,6 +1078,13 @@ export function admitBabyWorkload(
       ok: false,
       code: "ITERATION_LIMIT",
       message: `Iterations ${req.iterations} exceeds maxIterations ${limits.maxIterations}`,
+    };
+  }
+  if (req.delaySteps !== undefined && req.delaySteps > limits.maxDelaySteps) {
+    return {
+      ok: false,
+      code: "DELAY_LIMIT",
+      message: `Delay steps ${req.delaySteps} exceeds maxDelaySteps ${limits.maxDelaySteps}`,
     };
   }
   return { ok: true };

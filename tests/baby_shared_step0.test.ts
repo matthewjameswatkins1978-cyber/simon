@@ -11,6 +11,7 @@ import {
   computeCreativeComponentDigest,
   createBabyComponentPin,
   CreativeComponentContract,
+  DEFAULT_BABY_RESOURCE_LIMITS,
   frameCountForHalfOpenWindow,
   MediaHandleRegistry,
   PortSpec,
@@ -242,6 +243,140 @@ test("Step 0: Resource admission and cancellation", () => {
   const cancelled = admitBabyWorkload({ nodes: 1 }, undefined, ac.signal);
   assert.equal(cancelled.ok, false);
   if (!cancelled.ok) assert.equal(cancelled.code, "CANCELLED");
+});
+
+test("SIMON-BABY-001C F01: Resource admission rejects malformed quantities and limits, preserves boundaries", () => {
+  const invalidReqs: readonly unknown[] = [
+    { nodes: Number.NaN },
+    { durationSec: -1 },
+    { events: 0.5 },
+    { sampleMemoryBytes: -100 },
+    { durationSec: Number.POSITIVE_INFINITY },
+    { pixels: -1 },
+    { iterations: 1.5 },
+    { delaySteps: -2 },
+  ];
+  for (const r of invalidReqs) {
+    const res = admitBabyWorkload(r as Record<string, number>);
+    assert.equal(res.ok, false, `Expected refusal for ${JSON.stringify(r)}`);
+    if (!res.ok) assert.equal(res.code, "INVALID_REQUEST");
+  }
+
+  const invalidLimits = [
+    { ...DEFAULT_BABY_RESOURCE_LIMITS, maxNodes: -1 },
+    { ...DEFAULT_BABY_RESOURCE_LIMITS, maxDurationSec: Number.NaN },
+    { ...DEFAULT_BABY_RESOURCE_LIMITS, maxEvents: 0.5 },
+  ];
+  for (const l of invalidLimits) {
+    const res = admitBabyWorkload({ nodes: 1 }, l);
+    assert.equal(res.ok, false);
+    if (!res.ok) assert.equal(res.code, "INVALID_LIMITS");
+  }
+
+  // Zero and exact upper-bound boundaries pass
+  assert.equal(
+    admitBabyWorkload({
+      nodes: 0,
+      wires: 0,
+      events: 0,
+      sampleMemoryBytes: 0,
+      durationSec: 0,
+      pixels: 0,
+      iterations: 0,
+      delaySteps: 0,
+    }).ok,
+    true
+  );
+  assert.equal(
+    admitBabyWorkload({
+      nodes: DEFAULT_BABY_RESOURCE_LIMITS.maxNodes,
+      wires: DEFAULT_BABY_RESOURCE_LIMITS.maxWires,
+      events: DEFAULT_BABY_RESOURCE_LIMITS.maxEvents,
+      sampleMemoryBytes: DEFAULT_BABY_RESOURCE_LIMITS.maxSampleMemoryBytes,
+      durationSec: DEFAULT_BABY_RESOURCE_LIMITS.maxDurationSec,
+      pixels: DEFAULT_BABY_RESOURCE_LIMITS.maxPixels,
+      iterations: DEFAULT_BABY_RESOURCE_LIMITS.maxIterations,
+      delaySteps: DEFAULT_BABY_RESOURCE_LIMITS.maxDelaySteps,
+    }).ok,
+    true
+  );
+
+  const delayOver = admitBabyWorkload({ delaySteps: DEFAULT_BABY_RESOURCE_LIMITS.maxDelaySteps + 1 });
+  assert.equal(delayOver.ok, false);
+  if (!delayOver.ok) assert.equal(delayOver.code, "DELAY_LIMIT");
+});
+
+test("SIMON-BABY-001C F02: Delay/state feedback bounds and explicit bounded-port compatibility", () => {
+  // Oversized delaySteps
+  const bigDelay = validatePatchGraphTopology(
+    [
+      {
+        id: "d1",
+        kind: "delay",
+        delay: { delaySteps: 1_000_000, initialValue: 0, outRange: { min: 0, max: 1 }, clamp: true },
+      },
+    ],
+    []
+  );
+  assert.equal(bigDelay.ok, false);
+  if (!bigDelay.ok) assert.equal(bigDelay.code, "INVALID_DELAY_BOUNDS");
+
+  // Total delay budget exceeded across multiple nodes
+  const totalBudget = validatePatchGraphTopology(
+    [
+      { id: "d1", kind: "delay", delay: { delaySteps: 3000, initialValue: 0, outRange: { min: 0, max: 1 }, clamp: true } },
+      { id: "d2", kind: "delay", delay: { delaySteps: 3000, initialValue: 0, outRange: { min: 0, max: 1 }, clamp: true } },
+    ],
+    [],
+    [],
+    { maxDelaySteps: 4096, maxTotalDelaySteps: 5000 }
+  );
+  assert.equal(totalBudget.ok, false);
+  if (!totalBudget.ok) assert.equal(totalBudget.code, "DELAY_BUDGET_EXCEEDED");
+
+  // Nonfinite and out-of-range numeric initial values refused
+  for (const badInit of [Number.NaN, Number.POSITIVE_INFINITY, -0.1, 1.1]) {
+    const res = validatePatchGraphTopology(
+      [
+        {
+          id: "d1",
+          kind: "delay",
+          delay: { delaySteps: 4, initialValue: badInit, outRange: { min: 0, max: 1 }, clamp: true },
+        },
+      ],
+      []
+    );
+    assert.equal(res.ok, false);
+    if (!res.ok) assert.equal(res.code, "INVALID_DELAY_BOUNDS");
+  }
+
+  // Boundary initial values (min/max) pass
+  assert.equal(
+    validatePatchGraphTopology(
+      [{ id: "d1", kind: "delay", delay: { delaySteps: 4, initialValue: 1, outRange: { min: 0, max: 1 }, clamp: true } }],
+      []
+    ).ok,
+    true
+  );
+
+  // Port compatibility: destination requires range/numericRateHz -> undeclared source refused
+  const unboundedSrc = makePort({ name: "raw", direction: "out", rate: "control" });
+  const boundedDst = makePort({ name: "cutoff", direction: "in", rate: "control", numericRateHz: 24, range: { min: 0, max: 1 } });
+  const missingRate = checkPortCompatibility(unboundedSrc, boundedDst);
+  assert.equal(missingRate.ok, false);
+  if (!missingRate.ok) assert.equal(missingRate.code, "RATE_MISMATCH");
+
+  const ratedUnboundedSrc = makePort({ name: "raw", direction: "out", rate: "control", numericRateHz: 24 });
+  const missingRange = checkPortCompatibility(ratedUnboundedSrc, boundedDst);
+  assert.equal(missingRange.ok, false);
+  if (!missingRange.ok) {
+    assert.equal(missingRange.code, "RANGE_MISMATCH");
+    assert.ok(missingRange.suggestedAdapters.includes("range_map_clamp"));
+  }
+
+  // Static rate without numericRateHz + unit none remain valid when range is satisfied
+  const staticBounded = makePort({ name: "const", direction: "out", rate: "static", unit: "none", range: { min: 0, max: 1 } });
+  assert.equal(checkPortCompatibility(staticBounded, boundedDst).ok, true);
 });
 
 test("Step 0: Executable Simon smoke examples (Maths, Sound, Graphics, Connect/Time, and Cross-Domain Cartridge)", () => {
