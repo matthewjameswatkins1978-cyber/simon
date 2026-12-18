@@ -1,11 +1,30 @@
-export { SIMON_SEMANTICS_VERSION } from "./summary.js";
+export { analyzeProgramSummaries, computeFunctionSummaries, SIMON_SEMANTICS_VERSION } from "./summary.js";
+export {
+  EXPR_KINDS,
+  ORDERED_EVAL_KINDS,
+  PATTERN_KINDS,
+  SEMANTIC_NODE_SCHEMA,
+} from "./node_schema.generated.js";
+export type { SemanticNodeDescription, SemanticNodeFamily } from "./node_schema.generated.js";
+export {
+  describeCapabilityConstraints,
+  deriveBuiltinCostKind,
+  hasCapabilityConstraints,
+  projectBuiltinDescriptor,
+  projectCapabilityDescriptor,
+  projectNativeFnDescriptor,
+  projectPureFnDescriptor,
+} from "./callables.js";
+export type { KnowledgeSource, UnifiedCallableDescriptor } from "./callables.js";
 export { ResourceBudget } from "./budget.js";
 export type { BudgetOutcome, ProofOutcome } from "./budget.js";
 export { BUILTINS, BUILTIN_MAP } from "./builtins.js";
 export type { BuiltinSpec } from "./builtins.js";
-export { check, checkAst, isCheckedProgramAuthentic } from "./checker.js";
+export { check, checkAst } from "./check_with_summary.js";
+export { checkAstCore, checkCore, isCheckedProgramAuthentic } from "./checker.js";
+export type { SummaryAnalyzerFn } from "./checker.js";
 export { DataBoundaryError } from "./data.js";
-export { describe, exportGbnf } from "./describe.js";
+export { describe, describeCore, exportGbnf } from "./describe.js";
 export { plan } from "./eval.js";
 export { format } from "./format.js";
 export { sha256Hex } from "./hash.js";
@@ -54,6 +73,7 @@ export type {
   CheckedProgram,
   Context,
   CostBoundKind,
+  CostClass,
   Diagnostic,
   Expr,
   FailureBehavior,

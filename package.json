@@ -33,6 +33,14 @@
       "types": "./dist/src/runtime-host.d.ts",
       "import": "./dist/src/runtime-host.js"
     },
+    "./embedded": {
+      "types": "./dist/src/embedded.d.ts",
+      "import": "./dist/src/embedded.js"
+    },
+    "./summary": {
+      "types": "./dist/src/core/summary.d.ts",
+      "import": "./dist/src/core/summary.js"
+    },
     "./capabilities": {
       "types": "./dist/src/host/reference-capabilities.d.ts",
       "import": "./dist/src/host/reference-capabilities.js"
@@ -88,6 +96,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "gen:schema": "node scripts/gen-node-schema.mjs",
     "build:exhibit": "npm run build && node scripts/build-exhibit.mjs",
     "test": "npm run build && node --test dist/tests/*.test.js",
     "bench": "npm run build && node dist/benchmarks/run.js",

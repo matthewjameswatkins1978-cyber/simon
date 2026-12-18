@@ -75,12 +75,57 @@ export interface ContractDiagnosticGuidance {
   readonly repairConfidence: RepairKind;
 }
 
+export interface DiscoveredTypeInfo {
+  readonly name: string;
+  readonly moduleId: string;
+  readonly signature: string;
+  readonly constructors?: readonly string[];
+}
+
+export interface ContextualDiscoveryQuery {
+  readonly task?: string;
+  readonly domain?: string;
+  readonly moduleId?: string;
+  readonly symbolLimit?: number;
+  readonly diagnostic?: Diagnostic;
+  readonly revision?: string;
+  readonly docs?: ExtendedDocsRegistry;
+}
+
+export interface ContextualDiscoveryBundle {
+  readonly coreRules: readonly string[];
+  readonly matchedSymbols: readonly SymbolDescription[];
+  readonly matchedTypes: readonly DiscoveredTypeInfo[];
+  readonly diagnosticGuidance?: ContractDiagnosticGuidance;
+  readonly authoritySummary: Readonly<Record<AvailabilityState, number>>;
+}
+
 export interface LibraryIndex {
   readonly listModules: (filter?: { readonly domain?: string; readonly kind?: ModuleKind }) => readonly ModuleSummary[];
   readonly searchSymbols: (query: SymbolSearchQuery) => readonly SymbolSearchHit[];
   readonly describeSymbol: (symbolIdOrName: string, opts?: { readonly docs?: ExtendedDocsRegistry }) => SymbolDescription | null;
   readonly availabilityOf: (entry: CatalogueEntry) => AvailabilityState;
   readonly diagnoseWithContract: (diagnostic: Diagnostic, symbolName?: string, revision?: string) => ContractDiagnosticGuidance;
+  readonly discoverContext: (query: ContextualDiscoveryQuery) => ContextualDiscoveryBundle;
+}
+
+export function formatContextualDiscoveryCompact(bundle: ContextualDiscoveryBundle): string {
+  const lines: string[] = [
+    "# Contextual Discovery",
+    ...bundle.coreRules.map((r) => `- ${r}`),
+    `authority: loaded=${bundle.authoritySummary.loaded} permitted=${bundle.authoritySummary.permitted} available=${bundle.authoritySummary.available} restricted=${bundle.authoritySummary.restricted} unavailable=${bundle.authoritySummary.unavailable}`,
+  ];
+  if (bundle.matchedTypes.length > 0) {
+    lines.push("## Types", ...bundle.matchedTypes.map((t) => `- ${t.moduleId}.${t.name}: ${t.signature}`));
+  }
+  if (bundle.matchedSymbols.length > 0) {
+    lines.push("## Symbols", ...bundle.matchedSymbols.map((s) => formatSymbolCompact(s)));
+  }
+  if (bundle.diagnosticGuidance) {
+    const g = bundle.diagnosticGuidance;
+    lines.push(`## Diagnostic (${g.code})`, `why: ${g.why}`, `next: ${g.suggestedNextSteps.join("; ")}`);
+  }
+  return lines.join("\n");
 }
 
 export function formatModulesCompact(modules: readonly ModuleSummary[]): string {
@@ -415,6 +460,72 @@ export function createLibraryIndex(ecosystem: LibraryEcosystem, view?: RuntimeAu
         relatedSymbolIds: related.map((r) => r.symbolId),
         suggestedNextSteps: suggestions,
         repairConfidence,
+      };
+    },
+    discoverContext(query: ContextualDiscoveryQuery): ContextualDiscoveryBundle {
+      const limit = query.symbolLimit ?? 8;
+      const hits = this.searchSymbols({
+        text: query.task,
+        domain: query.domain,
+        moduleId: query.moduleId,
+        limit,
+      });
+      const matchedSymbols: SymbolDescription[] = [];
+      for (const h of hits) {
+        const desc = this.describeSymbol(h.entry.symbolId, { docs: query.docs });
+        if (desc) matchedSymbols.push(desc);
+      }
+
+      const matchedTypes: DiscoveredTypeInfo[] = [
+        {
+          name: "Option<T>",
+          moduleId: "<builtin>",
+          signature: "Some(value: T) | None",
+          constructors: ["Some", "None"],
+        },
+        {
+          name: "Outcome<T>",
+          moduleId: "<builtin>",
+          signature: "Ok(value: T) | Err(message: text)",
+          constructors: ["Ok", "Err"],
+        },
+      ];
+      for (const entry of ecosystem.entries) {
+        if (entry.symbolKind !== "type") continue;
+        if (query.moduleId && entry.moduleId !== query.moduleId) continue;
+        matchedTypes.push({
+          name: entry.name,
+          moduleId: entry.moduleId,
+          signature: entry.signature,
+          ...(entry.returnType?.kind === "variant"
+            ? { constructors: entry.returnType.constructors.map((c) => c.tag) }
+            : {}),
+        });
+      }
+
+      const authoritySummary: Record<AvailabilityState, number> = {
+        loaded: 0,
+        available: 0,
+        permitted: 0,
+        restricted: 0,
+        unavailable: 0,
+      };
+      for (const entry of ecosystem.entries) {
+        authoritySummary[this.availabilityOf(entry)]++;
+      }
+
+      return {
+        coreRules: [
+          "Pure, deterministic, finite IEEE-754 `num` (-0->0), no null/mutation/loops/closures/recursion.",
+          "Named args supported on user/module fns (`f(b: 2, a: 1)`); combinators take named fn references.",
+          "Capabilities construct immutable `action` values; host authority is never escalated by discovery.",
+        ],
+        matchedSymbols,
+        matchedTypes,
+        ...(query.diagnostic
+          ? { diagnosticGuidance: this.diagnoseWithContract(query.diagnostic, undefined, query.revision) }
+          : {}),
+        authoritySummary,
       };
     },
   };

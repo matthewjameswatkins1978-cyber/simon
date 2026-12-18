@@ -33,12 +33,16 @@ export {
 export type { ContractOverlay, ModuleMeta } from "./registry.js";
 export {
   createLibraryIndex,
+  formatContextualDiscoveryCompact,
   formatModulesCompact,
   formatSearchHitsCompact,
   formatSymbolCompact,
 } from "./discovery.js";
 export type {
+  ContextualDiscoveryBundle,
+  ContextualDiscoveryQuery,
   ContractDiagnosticGuidance,
+  DiscoveredTypeInfo,
   LibraryIndex,
   ModuleSummary,
   RuntimeAuthorityView,

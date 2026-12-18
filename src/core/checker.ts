@@ -1,6 +1,6 @@
 import { ResourceBudget } from "./budget.js";
 import { BUILTIN_MAP } from "./builtins.js";
-import { computeFunctionSummaries } from "./summary.js";
+import type { SummaryComputationInput } from "./summary.js";
 import { validateScalarConstraint, utf8ByteLength } from "./data.js";
 import {
   createExhaustivenessBudget,
@@ -160,6 +160,7 @@ function makeInvalidResult(
     pureFunctions: new Map(),
     libraryIds: Object.freeze([]),
     limits,
+    summaryAvailability: "unavailable",
   });
   VALID_CHECKED_PROGRAMS.add(cp);
   return cp;
@@ -181,7 +182,13 @@ function compareSpans(a: Span, b: Span): number {
   );
 }
 
-export function check(source: string, context: Context): CheckedProgram {
+export type SummaryAnalyzerFn = (input: SummaryComputationInput) => ReadonlyMap<string, FunctionSummary>;
+
+export function checkCore(
+  source: string,
+  context: Context,
+  summaryAnalyzer?: SummaryAnalyzerFn
+): CheckedProgram {
   const limits = { ...DEFAULT_LIMITS, ...context.limits };
   if (source.length > limits.maxSourceBytes * 3 || utf8ByteLength(source) > limits.maxSourceBytes) {
     const byteLen = source.length > limits.maxSourceBytes * 3 ? source.length : utf8ByteLength(source);
@@ -207,7 +214,11 @@ export function check(source: string, context: Context): CheckedProgram {
   if (!parsed.ast || parsed.diagnostics.length > 0) {
     return makeInvalidResult(revision, source, "canonical", parsed.diagnostics, context, limits);
   }
-  return checkAst(parsed.ast, source, "canonical", context, revision);
+  return checkAstCore(parsed.ast, source, "canonical", context, revision, summaryAnalyzer);
+}
+
+export function check(source: string, context: Context): CheckedProgram {
+  return checkCore(source, context);
 }
 
 const TYPE_RAT = typeRecord({ n: TYPE_NUM, d: TYPE_NUM });
@@ -239,7 +250,7 @@ interface SingleModuleCheckResult {
   readonly nodeMap: Map<number, NodeMeta>;
   readonly resolvedCtors: Map<number, ResolvedCtorMeta>;
   readonly resolvedCalls: Map<number, ResolvedCallPlan>;
-  readonly functionSummaries: Map<string, FunctionSummary>;
+  readonly functionSummaries?: ReadonlyMap<string, FunctionSummary>;
   readonly linkedModule?: LinkedModule;
 }
 
@@ -293,6 +304,7 @@ function checkSingleModule(params: {
   readonly buildLinkedModule: boolean;
   readonly patternBudget?: ExhaustivenessBudget;
   readonly summaryBudget?: ResourceBudget;
+  readonly summaryAnalyzer?: SummaryAnalyzerFn;
   readonly hasExternalErrors?: boolean;
 }): SingleModuleCheckResult {
   const { ast, source, sourceDigest, context, limits, pureFunctions, moduleId, linkedDeps, depInfos, buildLinkedModule } = params;
@@ -2247,21 +2259,23 @@ function checkSingleModule(params: {
     }
   }
 
-  const functionSummaries = computeFunctionSummaries({
-    moduleId: moduleId ?? "<main>",
-    functions,
-    linkedDeps,
-    importedNamespaces,
-    importedFns,
-    pureFunctions,
-    manifest: context.manifest,
-    nodeMap,
-    resolvedCtors,
-    resolvedCalls,
-    programValid: diagnostics.length === 0 && holes.length === 0 && !params.hasExternalErrors,
-    limits,
-    budget: summaryBudget,
-  });
+  const functionSummaries = params.summaryAnalyzer
+    ? params.summaryAnalyzer({
+        moduleId: moduleId ?? "<main>",
+        functions,
+        linkedDeps,
+        importedNamespaces,
+        importedFns,
+        pureFunctions,
+        manifest: context.manifest,
+        nodeMap,
+        resolvedCtors,
+        resolvedCalls,
+        programValid: diagnostics.length === 0 && holes.length === 0 && !params.hasExternalErrors,
+        limits,
+        budget: summaryBudget,
+      })
+    : undefined;
 
   for (const h of handlers.values()) {
     const scope = new Map<string, SimonType>();
@@ -2367,7 +2381,7 @@ function checkSingleModule(params: {
       fnBindings,
       resolvedCtors,
       resolvedCalls,
-      functionSummaries,
+      ...(functionSummaries ? { functionSummaries } : {}),
       requiredCapabilities: Object.freeze(requiredCapabilities),
     });
   }
@@ -2386,12 +2400,13 @@ function checkSingleModule(params: {
   };
 }
 
-export function checkAst(
+export function checkAstCore(
   ast: Program,
   source: string,
   syntax: "canonical" | "compact",
   context: Context,
-  precomputedRevision?: string
+  precomputedRevision?: string,
+  summaryAnalyzer?: SummaryAnalyzerFn
 ): CheckedProgram {
   const limits = { ...DEFAULT_LIMITS, ...context.limits };
   const baseRevision = precomputedRevision ?? `sha256:${sha256Hex(source)}`;
@@ -2432,6 +2447,7 @@ export function checkAst(
       buildLinkedModule: false,
       patternBudget,
       summaryBudget,
+      summaryAnalyzer,
       hasExternalErrors: pureReg.diagnostics.length > 0,
     });
     const allDiags = [...pureReg.diagnostics, ...res.diagnostics].slice(0, limits.maxDiagnostics);
@@ -2454,7 +2470,8 @@ export function checkAst(
       limits,
       resolvedCtors: res.resolvedCtors,
       resolvedCalls: res.resolvedCalls,
-      functionSummaries: res.functionSummaries,
+      ...(res.functionSummaries ? { functionSummaries: res.functionSummaries } : {}),
+      summaryAvailability: res.functionSummaries ? "available" : "unavailable",
     });
     VALID_CHECKED_PROGRAMS.add(cp);
     return cp;
@@ -2468,8 +2485,11 @@ export function checkAst(
   const stack: string[] = [rootId];
   const graphDiagnostics: Diagnostic[] = [...pureReg.diagnostics];
 
-  let totalSourceBytes = utf8ByteLength(source);
-  let totalAstNodes = ast.nodeCount;
+  const graphBudget = new ResourceBudget("module_graph", {
+    modules: limits.maxModules,
+    sourceBytes: limits.maxTotalSourceBytes,
+    astNodes: limits.maxTotalAstNodes,
+  });
   let maxDepthReached = 0;
 
   const pushGraphErr = (
@@ -2492,15 +2512,17 @@ export function checkAst(
     }
   };
 
-  if (totalSourceBytes > limits.maxTotalSourceBytes) {
+  graphBudget.charge("modules", 1);
+  if (!graphBudget.charge("sourceBytes", utf8ByteLength(source)).ok) {
     pushGraphErr(
       "TOTAL_SOURCE_TOO_LARGE",
-      `Aggregate source size ${totalSourceBytes} exceeds maxTotalSourceBytes (${limits.maxTotalSourceBytes})`,
+      `Aggregate source size ${graphBudget.getUsed("sourceBytes")} exceeds maxTotalSourceBytes (${limits.maxTotalSourceBytes})`,
       { start: 0, end: Math.min(source.length, 1), line: 1, col: 1 },
       rootId,
       ["Reduce total module source size or split unused dependencies"]
     );
   }
+  graphBudget.charge("astNodes", ast.nodeCount);
 
   const visitDep = (
     targetId: string,
@@ -2557,7 +2579,7 @@ export function checkAst(
       }
       return existing;
     }
-    if (checkedModules.size + visiting.size + 1 >= limits.maxModules) {
+    if (!graphBudget.charge("modules", 1).ok) {
       pushGraphErr(
         "MODULE_LIMIT_EXCEEDED",
         `Module count exceeds maxModules (${limits.maxModules})`,
@@ -2631,18 +2653,16 @@ export function checkAst(
       );
       return null;
     }
-    const nextBytes = totalSourceBytes + depBytes;
-    if (nextBytes > limits.maxTotalSourceBytes) {
+    if (!graphBudget.charge("sourceBytes", depBytes).ok) {
       pushGraphErr(
         "TOTAL_SOURCE_TOO_LARGE",
-        `Aggregate module source size ${nextBytes} exceeds maxTotalSourceBytes (${limits.maxTotalSourceBytes})`,
+        `Aggregate module source size ${graphBudget.getUsed("sourceBytes")} exceeds maxTotalSourceBytes (${limits.maxTotalSourceBytes})`,
         importSpan,
         requesterId,
         ["Reduce total module source size or split unused dependencies"]
       );
       return null;
     }
-    totalSourceBytes = nextBytes;
 
     const depSourceDigest = `sha256:${sha256Hex(resolved.source)}`;
     if (resolved.expectedDigest && resolved.expectedDigest !== depSourceDigest) {
@@ -2675,18 +2695,16 @@ export function checkAst(
     }
 
     const depAst = parsedDep.ast;
-    const nextNodes = totalAstNodes + depAst.nodeCount;
-    if (nextNodes > limits.maxTotalAstNodes) {
+    if (!graphBudget.charge("astNodes", depAst.nodeCount).ok) {
       pushGraphErr(
         "TOTAL_AST_TOO_LARGE",
-        `Aggregate AST node count ${nextNodes} exceeds maxTotalAstNodes (${limits.maxTotalAstNodes})`,
+        `Aggregate AST node count ${graphBudget.getUsed("astNodes")} exceeds maxTotalAstNodes (${limits.maxTotalAstNodes})`,
         importSpan,
         requesterId,
         ["Reduce aggregate AST complexity or increase limits.maxTotalAstNodes"]
       );
       return null;
     }
-    totalAstNodes = nextNodes;
 
     if (depAst.moduleDecl && depAst.moduleDecl.moduleId !== targetId) {
       pushGraphErr(
@@ -2749,6 +2767,7 @@ export function checkAst(
       buildLinkedModule: true,
       patternBudget,
       summaryBudget,
+      summaryAnalyzer,
     });
     for (const d of depCheck.diagnostics) {
       if (graphDiagnostics.length < limits.maxDiagnostics) graphDiagnostics.push(d);
@@ -2792,6 +2811,7 @@ export function checkAst(
     buildLinkedModule: true,
     patternBudget,
     summaryBudget,
+    summaryAnalyzer,
     hasExternalErrors: pureReg.diagnostics.length > 0 || graphDiagnostics.length > 0,
   });
 
@@ -2817,8 +2837,8 @@ export function checkAst(
   const metrics: ModuleGraphMetrics = Object.freeze({
     moduleCount: moduleOrder.length,
     maxDepthReached,
-    totalSourceBytes,
-    totalAstNodes,
+    totalSourceBytes: graphBudget.getUsed("sourceBytes"),
+    totalAstNodes: graphBudget.getUsed("astNodes"),
     uniqueModulesChecked: checkedModules.size,
   });
 
@@ -2844,8 +2864,19 @@ export function checkAst(
     moduleGraphMetrics: metrics,
     resolvedCtors: rootRes.resolvedCtors,
     resolvedCalls: rootRes.resolvedCalls,
-    functionSummaries: rootRes.functionSummaries,
+    ...(rootRes.functionSummaries ? { functionSummaries: rootRes.functionSummaries } : {}),
+    summaryAvailability: rootRes.functionSummaries ? "available" : "unavailable",
   });
   VALID_CHECKED_PROGRAMS.add(cp);
   return cp;
+}
+
+export function checkAst(
+  ast: Program,
+  source: string,
+  syntax: "canonical" | "compact",
+  context: Context,
+  precomputedRevision?: string
+): CheckedProgram {
+  return checkAstCore(ast, source, syntax, context, precomputedRevision);
 }

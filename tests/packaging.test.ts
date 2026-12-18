@@ -41,8 +41,8 @@ test("minimal Runtime browser bundle is < 20 KB gzip, Core+Host delta is bounded
     write: false,
   });
   const runtimeGz = zlib.gzipSync(runtimeRes.outputFiles[0]!.contents, { level: 9 }).byteLength;
-  // SIMON-CONSOLIDATE-001A: adds bounded semantic summary + canonical AST projection (43,592 B gzip).
-  assert.ok(runtimeGz < 44_500, `Expected Runtime gzip < 44500 B, got ${runtimeGz} B`);
+  // SIMON-CONSOLIDATE-002: includes generated node schema metadata, shared callable knowledge, and bounded summary (45,290 B gzip).
+  assert.ok(runtimeGz < 46_000, `Expected Runtime gzip < 46000 B, got ${runtimeGz} B`);
 
   const coreHostRes = await esbuild({
     entryPoints: ["src/core-host.ts"],
@@ -53,8 +53,8 @@ test("minimal Runtime browser bundle is < 20 KB gzip, Core+Host delta is bounded
     write: false,
   });
   const gz = zlib.gzipSync(coreHostRes.outputFiles[0]!.contents, { level: 9 }).byteLength;
-  // SIMON-CONSOLIDATE-001A: core-host includes bounded semantic summary + canonical AST projection (49,059 B gzip).
-  assert.ok(gz < 50_000, `Expected Core+Host gzip < 50000 B, got ${gz} B`);
+  // SIMON-CONSOLIDATE-002: core-host includes generated node schema metadata, shared callable knowledge, describeCore, and bounded summary (51,734 B gzip; embedded profile is 41,650 B gzip).
+  assert.ok(gz < 53_000, `Expected Core+Host gzip < 53000 B, got ${gz} B`);
 
   const treeRes = await esbuild({
     stdin: {

@@ -322,8 +322,10 @@ export async function collectAllBenchmarks() {
   const expLoc = measureDirectoryLoc("src/experiments");
 
   const bundles = {
+    embedded: await measureBundleSize("src/embedded.ts"),
     runtime: await measureBundleSize("src/runtime.ts"),
     runtimeHost: await measureBundleSize("src/runtime-host.ts"),
+    summaryTooling: await measureBundleSize("src/core/summary.ts"),
     core: await measureBundleSize("src/core/index.ts"),
     coreHost: await measureBundleSize("src/core-host.ts"),
     capabilities: await measureBundleSize("src/host/reference-capabilities.ts"),

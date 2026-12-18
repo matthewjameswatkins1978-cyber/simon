@@ -1,3 +1,4 @@
+import { ResourceBudget } from "./budget.js";
 import { isCheckedProgramAuthentic } from "./checker.js";
 import { assertPositiveRat, makeRat } from "./rational.js";
 import {
@@ -48,20 +49,32 @@ function normNum(n: number): number {
 }
 
 class Tracker {
-  fuelUsed = 0;
-  allocationsUsed = 0;
+  private readonly budget: ResourceBudget;
   callDepth = 0;
   maxCallDepthReached = 0;
   actionCount = 0;
 
-  constructor(readonly limits: Limits) {}
+  constructor(readonly limits: Limits) {
+    this.budget = new ResourceBudget("eval", {
+      fuel: limits.maxFuel,
+      allocations: limits.maxAllocations,
+    });
+  }
+
+  get fuelUsed(): number {
+    return this.budget.getUsed("fuel");
+  }
+
+  get allocationsUsed(): number {
+    return this.budget.getUsed("allocations");
+  }
 
   burnFuel(amount = 1, span?: Span): void {
     if (!Number.isInteger(amount) || amount < 0) {
       throw new EvalError("INVALID_METERING", `Invalid fuel increment (${String(amount)})`, span);
     }
-    this.fuelUsed += amount;
-    if (this.fuelUsed > this.limits.maxFuel) {
+    const res = this.budget.charge("fuel", amount);
+    if (!res.ok) {
       throw new EvalError("FUEL_EXHAUSTED", `Evaluation exceeded maxFuel (${this.limits.maxFuel})`, span);
     }
   }
@@ -70,8 +83,8 @@ class Tracker {
     if (!Number.isInteger(count) || count < 0) {
       throw new EvalError("INVALID_METERING", `Invalid allocation increment (${String(count)})`, span);
     }
-    this.allocationsUsed += count;
-    if (this.allocationsUsed > this.limits.maxAllocations) {
+    const res = this.budget.charge("allocations", count);
+    if (!res.ok) {
       throw new EvalError("ALLOCATION_LIMIT", `Allocations exceeded maxAllocations (${this.limits.maxAllocations})`, span);
     }
   }

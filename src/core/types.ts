@@ -694,6 +694,7 @@ export interface ResolvedCtorMeta {
 }
 
 export type CostBoundKind = "EXACT" | "CONSERVATIVE" | "UNKNOWN";
+export type CostClass = "constant_shape" | "input_dependent" | "unknown";
 export type FailureBehavior = "PROVEN_TOTAL" | "MAY_FAIL" | "UNKNOWN";
 export type SummaryStatus = "complete" | "invalid_program" | "budget_exhausted";
 
@@ -723,6 +724,7 @@ export interface FunctionSummary {
   readonly failureReasons: readonly string[];
   readonly resourceExhaustionPossible: boolean;
   readonly costBound: CostBoundKind;
+  readonly costClass: CostClass;
   readonly hasTrustworthyCostInfo: boolean;
   readonly hasTrustworthyDependencyIdentity: boolean;
   readonly cacheEligible: boolean;
@@ -753,6 +755,7 @@ export interface CheckedProgram {
   readonly resolvedCtors?: ReadonlyMap<number, ResolvedCtorMeta>;
   readonly resolvedCalls?: ReadonlyMap<number, ResolvedCallPlan>;
   readonly functionSummaries?: ReadonlyMap<string, FunctionSummary>;
+  readonly summaryAvailability?: "available" | "unavailable";
 }
 
 // --- Planning & Resource Metrics ---

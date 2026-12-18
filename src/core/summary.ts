@@ -6,16 +6,20 @@
 
 import { ResourceBudget } from "./budget.js";
 import { BUILTIN_MAP } from "./builtins.js";
+import { hasCapabilityConstraints } from "./callables.js";
 import { utf8ByteLength } from "./data.js";
 import { sha256Hex } from "./hash.js";
 import { LinkedModule } from "./modules.js";
+import { isOrderSensitiveNode, projectOrderedFields } from "./node_schema.generated.js";
 import {
   BlockExpr,
   canonicalTypeId,
   CapabilityManifest,
   CheckedFnSig,
+  CheckedProgram,
   containsTypeKind,
   CostBoundKind,
+  CostClass,
   Expr,
   FailureBehavior,
   FunctionSummary,
@@ -31,7 +35,48 @@ import {
   variantFamilyId,
 } from "./types.js";
 
-export const SIMON_SEMANTICS_VERSION = "simon-sem/1";
+export const SIMON_SEMANTICS_VERSION = "simon-sem/2";
+
+function serializeCanonicalBounded(
+  root: unknown,
+  budget: ResourceBudget,
+  maxDepth: number
+): string | null {
+  const parts: string[] = [];
+  const emit = (chunk: string): boolean => {
+    if (!budget.charge("bytes", utf8ByteLength(chunk)).ok) return false;
+    parts.push(chunk);
+    return true;
+  };
+  const walk = (val: unknown, depth: number): boolean => {
+    if (depth > maxDepth) return false;
+    if (val === null || typeof val === "boolean" || typeof val === "number" || typeof val === "string") {
+      return emit(JSON.stringify(val));
+    }
+    if (Array.isArray(val)) {
+      if (!emit("[")) return false;
+      for (let i = 0; i < val.length; i++) {
+        if (i > 0 && !emit(",")) return false;
+        if (!walk(val[i], depth + 1)) return false;
+      }
+      return emit("]");
+    }
+    if (typeof val === "object") {
+      const rec = val as Record<string, unknown>;
+      const keys = Object.keys(rec);
+      if (!emit("{")) return false;
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i]!;
+        if (i > 0 && !emit(",")) return false;
+        if (!emit(`${JSON.stringify(k)}:`)) return false;
+        if (!walk(rec[k], depth + 1)) return false;
+      }
+      return emit("}");
+    }
+    return emit("null");
+  };
+  return walk(root, 0) ? parts.join("") : null;
+}
 
 export interface SummaryComputationInput {
   readonly moduleId: string;
@@ -116,6 +161,7 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
       failureReasons: Object.freeze([...reasons].sort()),
       resourceExhaustionPossible: true,
       costBound: "UNKNOWN",
+      costClass: "unknown",
       hasTrustworthyCostInfo: false,
       hasTrustworthyDependencyIdentity: false,
       cacheEligible: false,
@@ -156,11 +202,16 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
     const refVariants = new Map<string, Extract<SimonType, { kind: "variant" }>>();
     let hasInputDependentCost = false;
     let hasOpaquePureLib = false;
+    let depthExceeded = false;
 
     const chargeStep = (): boolean => budget.charge("work", 1).ok;
 
     const collectVariantTypes = (t: SimonType | undefined, depth = 0): void => {
-      if (!t || depth > limits.maxNesting || budget.isExhausted) return;
+      if (!t || budget.isExhausted || depthExceeded) return;
+      if (depth > limits.maxNesting) {
+        depthExceeded = true;
+        return;
+      }
       if (!chargeStep()) return;
       if (t.kind === "list") {
         collectVariantTypes(t.item, depth + 1);
@@ -186,7 +237,11 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
     };
 
     const projectPattern = (pat: Pattern, depth = 0): unknown => {
-      if (budget.isExhausted || !chargeStep() || depth > limits.maxNesting) return null;
+      if (depth > limits.maxNesting) {
+        depthExceeded = true;
+        return null;
+      }
+      if (budget.isExhausted || !chargeStep()) return null;
       collectNodeType(pat.id);
       switch (pat.kind) {
         case "WildcardPat":
@@ -198,10 +253,11 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
         case "RecordPat":
           return [
             "rec_pat",
-            pat.fields
-              .slice()
-              .sort((a, b) => a.name.localeCompare(b.name))
-              .map((f) => [f.name, projectPattern(f.pattern, depth + 1)]),
+            projectOrderedFields(
+              pat.fields,
+              (f) => projectPattern(f.pattern, depth + 1),
+              isOrderSensitiveNode("RecordPat")
+            ),
           ];
         case "VariantPat": {
           const ctor = resolvedCtors.get(pat.id);
@@ -213,10 +269,11 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
             "ctor_pat",
             typeId,
             pat.tag,
-            pat.fields
-              .slice()
-              .sort((a, b) => a.name.localeCompare(b.name))
-              .map((f) => [f.name, projectPattern(f.pattern, depth + 1)]),
+            projectOrderedFields(
+              pat.fields,
+              (f) => projectPattern(f.pattern, depth + 1),
+              isOrderSensitiveNode("VariantPat")
+            ),
           ];
         }
       }
@@ -251,10 +308,8 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
     ): unknown => {
       const projLeft = pipedLeft ? [projectExpr(pipedLeft, depth + 1)] : [];
       const projArgs = args.map((a) => projectExpr(a, depth + 1));
-      const projNamed = (namedArgs ?? [])
-        .slice()
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((na) => [na.name, projectExpr(na.value, depth + 1)]);
+      // Preserve evaluation order of supplied named arguments
+      const projNamed = (namedArgs ?? []).map((na) => [na.name, projectExpr(na.value, depth + 1)]);
       const callPlan = resolvedCalls.get(nodeId)?.bindings ?? null;
 
       if (!isQualifiedOrCap) {
@@ -300,17 +355,7 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
       const contract = manifest.capabilities.get(calleeName);
       if (contract) {
         directCaps.add(contract.name);
-        if (
-          contract.parameters.some(
-            (p) =>
-              p.min !== undefined ||
-              p.max !== undefined ||
-              p.integer === true ||
-              p.maxLength !== undefined ||
-              p.format !== undefined ||
-              p.enum !== undefined
-          )
-        ) {
+        if (contract.parameters.some(hasCapabilityConstraints)) {
           directFailures.add("capability_arg_constraint");
         }
         if (!capContracts.has(contract.name)) {
@@ -337,7 +382,11 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
     };
 
     const projectBlock = (b: BlockExpr, depth = 0): unknown => {
-      if (budget.isExhausted || !chargeStep() || depth > limits.maxNesting) return null;
+      if (depth > limits.maxNesting) {
+        depthExceeded = true;
+        return null;
+      }
+      if (budget.isExhausted || !chargeStep()) return null;
       return [
         "block",
         b.lets.map((l) => [
@@ -351,7 +400,11 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
     };
 
     const projectExpr = (e: Expr, depth = 0): unknown => {
-      if (budget.isExhausted || !chargeStep() || depth > limits.maxNesting) return null;
+      if (depth > limits.maxNesting) {
+        depthExceeded = true;
+        return null;
+      }
+      if (budget.isExhausted || !chargeStep()) return null;
       collectNodeType(e.id);
       switch (e.kind) {
         case "NumLit":
@@ -389,19 +442,22 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
         case "RecordLit":
           return [
             "rec",
-            e.fields
-              .slice()
-              .sort((a, b) => a.name.localeCompare(b.name))
-              .map((f) => [f.name, projectExpr(f.value, depth + 1)]),
+            projectOrderedFields(
+              e.fields,
+              (f) => projectExpr(f.value, depth + 1),
+              isOrderSensitiveNode("RecordLit")
+            ),
           ];
         case "RecordUpdateExpr":
+          hasInputDependentCost = true;
           return [
             "rec_upd",
             e.base.name,
-            e.fields
-              .slice()
-              .sort((a, b) => a.name.localeCompare(b.name))
-              .map((f) => [f.name, projectExpr(f.value, depth + 1)]),
+            projectOrderedFields(
+              e.fields,
+              (f) => projectExpr(f.value, depth + 1),
+              isOrderSensitiveNode("RecordUpdateExpr")
+            ),
           ];
         case "FieldAccess": {
           const ctor = resolvedCtors.get(e.id);
@@ -422,9 +478,9 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
           } else if (e.op === "==" || e.op === "!=") {
             const lt = nodeMap.get(e.left.id)?.type;
             const rt = nodeMap.get(e.right.id)?.type;
-            const isScalar = (t: SimonType | undefined) =>
-              t !== undefined && (t.kind === "num" || t.kind === "bool" || t.kind === "text" || t.kind === "unit");
-            if (!isScalar(lt) || !isScalar(rt)) {
+            const isConstScalar = (t: SimonType | undefined) =>
+              t !== undefined && (t.kind === "num" || t.kind === "bool" || t.kind === "unit");
+            if (!isConstScalar(lt) || !isConstScalar(rt)) {
               hasInputDependentCost = true;
             }
           }
@@ -460,10 +516,11 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
             "ctor",
             ctor?.typeId ?? `${e.qualifier ?? "<unresolved>"}:${e.tag}`,
             e.tag,
-            e.fields
-              .slice()
-              .sort((a, b) => a.name.localeCompare(b.name))
-              .map((f) => [f.name, projectExpr(f.value, depth + 1)]),
+            projectOrderedFields(
+              e.fields,
+              (f) => projectExpr(f.value, depth + 1),
+              isOrderSensitiveNode("VariantCtorExpr")
+            ),
           ];
         }
         case "MatchExpr":
@@ -486,9 +543,13 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
     ]);
     const projectedBody = projectBlock(sig.decl.body, 0);
 
-    if (budget.isExhausted) {
+    if (depthExceeded || budget.isExhausted) {
       visiting.delete(fnName);
-      const s = buildDegradedSummary(sig, "budget_exhausted", ["analysis_budget_exhausted"]);
+      const s = buildDegradedSummary(
+        sig,
+        "budget_exhausted",
+        [depthExceeded ? "projection_depth_exceeded" : "analysis_budget_exhausted"]
+      );
       summaries.set(fnName, s);
       return s;
     }
@@ -583,14 +644,17 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
     const mayFail = failureBehavior !== "PROVEN_TOTAL";
 
     let costBound: CostBoundKind;
+    let costClass: CostClass;
     if (
       hasOpaquePureLib ||
       hasInputDependentCost ||
       depSummaries.some((d) => d.costBound === "UNKNOWN")
     ) {
       costBound = "UNKNOWN";
+      costClass = hasOpaquePureLib || depSummaries.some((d) => d.costClass === "unknown") ? "unknown" : "input_dependent";
     } else {
       costBound = "CONSERVATIVE";
+      costClass = depSummaries.some((d) => d.costClass === "input_dependent") ? "input_dependent" : "constant_shape";
     }
     const hasTrustworthyCostInfo = costBound !== "UNKNOWN";
 
@@ -605,7 +669,7 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([, v]) => v);
 
-    const canonPayload = JSON.stringify({
+    const canonObj = {
       semVersion: SIMON_SEMANTICS_VERSION,
       id: `${moduleId}:${fnName}`,
       params: projectedParams,
@@ -615,9 +679,9 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
       depDigests,
       pureLibDeps: Array.from(allPureLibDeps).sort(),
       capContracts: sortedCapContracts,
-    });
-
-    if (!budget.charge("bytes", utf8ByteLength(canonPayload)).ok) {
+    };
+    const canonPayload = serializeCanonicalBounded(canonObj, budget, Math.max(limits.maxNesting * 4, 64));
+    if (canonPayload === null) {
       const s = buildDegradedSummary(sig, "budget_exhausted", ["analysis_budget_exhausted"]);
       summaries.set(fnName, s);
       return s;
@@ -652,6 +716,7 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
       failureReasons: Object.freeze(Array.from(reasons).sort()),
       resourceExhaustionPossible: true,
       costBound,
+      costClass,
       hasTrustworthyCostInfo,
       hasTrustworthyDependencyIdentity,
       cacheEligible: pure && deterministic && failureBehavior === "PROVEN_TOTAL" && hasTrustworthyDependencyIdentity,
@@ -666,4 +731,46 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
     summarizeFn(fnName);
   }
   return summaries;
+}
+
+/**
+ * Compute FunctionSummaries on demand for a CheckedProgram (used by optional tooling
+ * or embedded profiles that defer summary analysis).
+ */
+export function analyzeProgramSummaries(checked: CheckedProgram): ReadonlyMap<string, FunctionSummary> {
+  if (checked.functionSummaries) return checked.functionSummaries;
+  const modId = checked.moduleId ?? "<main>";
+  const linkedDeps = checked.linkedModules ?? new Map<string, LinkedModule>();
+  const importedNamespaces = new Map<string, LinkedModule>();
+  const importedFns = new Map<string, { readonly moduleId: string; readonly fnName: string; readonly sig: CheckedFnSig }>();
+  if (checked.ast?.imports) {
+    for (const imp of checked.ast.imports) {
+      const dep = linkedDeps.get(imp.moduleId);
+      if (!dep) continue;
+      importedNamespaces.set(imp.alias ?? imp.moduleId, dep);
+      for (const item of imp.items ?? []) {
+        const sig = dep.functions.get(item.name);
+        if (sig) importedFns.set(item.alias ?? item.name, { moduleId: imp.moduleId, fnName: item.name, sig });
+      }
+    }
+  }
+  const budget = new ResourceBudget("summary", {
+    work: checked.limits.maxSummaryWork,
+    bytes: checked.limits.maxSummaryBytes,
+  });
+  return computeFunctionSummaries({
+    moduleId: modId,
+    functions: checked.functions,
+    linkedDeps,
+    importedNamespaces,
+    importedFns,
+    pureFunctions: checked.pureFunctions,
+    manifest: checked.manifest,
+    nodeMap: checked.nodeMap,
+    resolvedCtors: checked.resolvedCtors ?? new Map(),
+    resolvedCalls: checked.resolvedCalls ?? new Map(),
+    programValid: checked.status === "valid",
+    limits: checked.limits,
+    budget,
+  });
 }

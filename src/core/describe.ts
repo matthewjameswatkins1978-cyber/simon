@@ -1,17 +1,31 @@
 import { BUILTINS } from "./builtins.js";
+import { describeCapabilityConstraints } from "./callables.js";
 import { CapabilityManifest, CapabilityParam, Context, DEFAULT_LIMITS, PureLibrary, typeToString } from "./types.js";
 
 function formatParam(p: CapabilityParam): string {
-  const bounds: string[] = [];
-  if (p.integer) bounds.push("int");
-  if (p.min !== undefined || p.max !== undefined) {
-    bounds.push(`${p.min ?? "-inf"}..${p.max ?? "+inf"}`);
-  }
-  if (p.maxLength !== undefined) bounds.push(`len<=${p.maxLength}`);
-  if (p.format) bounds.push(p.format);
-  if (p.enum) bounds.push(`enum[${p.enum.join("|")}]`);
+  const bounds = describeCapabilityConstraints(p);
   const suffix = bounds.length > 0 ? ` (${bounds.join(", ")})` : "";
   return `${p.name}: ${typeToString(p.type)}${suffix}`;
+}
+
+/**
+ * Compact core language reference (~350-450 tokens) for contextual discovery workflows.
+ * Lists language rules and active capability names without dumping all built-in/library catalogs.
+ */
+export function describeCore(context: Context): string {
+  const limits = { ...DEFAULT_LIMITS, ...context.limits };
+  const capNames = Array.from(context.manifest.capabilities.keys()).sort();
+  const libNames = (context.libraries ?? []).map((l) => `${l.id}@${l.version}`).sort();
+  return [
+    "# Simon Core Reference",
+    "Pure, deterministic, statically typed; handlers return state/ordered `action` values.",
+    "Types: `num` (finite IEEE-754), `bool`, `text`, `unit` (`()`), `action`, `list<T>`, `{ k: T }`, `Option<T>` (`Some(v)|None`), `Outcome<T>` (`Ok(v)|Err(m)`).",
+    "Syntax: `fn f(p: T = d) -> R = expr` | `{ let { a } = r; expr }`, `type V = A | B { x: num }`, `match v { ... }`, `if c { ... } else { ... }`, `0..n`, `v @ 1/4r`, `x |> f(y)`, `?hole`.",
+    "Modules: `module id`, `import id [@ \"sha256:...\"] [as alias]`, `export type|fn`.",
+    `Limits: fuel=${limits.maxFuel}, callDepth=${limits.maxCallDepth}, listLen=${limits.maxListLength}, actions=${limits.maxActions}.`,
+    `Active capabilities: ${capNames.length > 0 ? capNames.join(", ") : "(none)"}`,
+    ...(libNames.length > 0 ? [`Active pure libraries: ${libNames.join(", ")}`] : []),
+  ].join("\n");
 }
 
 export function describe(context: Context): string {

@@ -8,7 +8,8 @@ export { ResourceBudget } from "./core/budget.js";
 export type { BudgetOutcome, ProofOutcome } from "./core/budget.js";
 export { BUILTINS, BUILTIN_MAP } from "./core/builtins.js";
 export type { BuiltinSpec } from "./core/builtins.js";
-export { check, checkAst, isCheckedProgramAuthentic } from "./core/checker.js";
+export { check, checkAst } from "./core/check_with_summary.js";
+export { checkAstCore, checkCore, isCheckedProgramAuthentic } from "./core/checker.js";
 export { DataBoundaryError } from "./core/data.js";
 export { plan } from "./core/eval.js";
 export { createMemoryModuleResolver, isValidModuleId } from "./core/modules.js";
@@ -51,6 +52,7 @@ export type {
   CheckedProgram,
   Context,
   CostBoundKind,
+  CostClass,
   Diagnostic,
   Expr,
   FailureBehavior,

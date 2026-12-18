@@ -1,4 +1,5 @@
 import { BUILTINS, BuiltinSpec } from "../core/builtins.js";
+import { deriveBuiltinCostKind, describeCapabilityConstraints } from "../core/callables.js";
 import {
   CapabilityContract,
   CapabilityManifest,
@@ -50,43 +51,36 @@ const DEFAULT_COST_PURE: CostContract = {
   measured: true,
 };
 
-function capParamConstraints(p: CapabilityParam): string[] {
-  const out: string[] = [];
-  if (p.integer) out.push("safe integer");
-  if (p.min !== undefined || p.max !== undefined) out.push(`range [${p.min ?? "-inf"}, ${p.max ?? "+inf"}]`);
-  if (p.maxLength !== undefined) out.push(`maxLength <= ${p.maxLength}`);
-  if (p.format) out.push(`format: ${p.format}`);
-  if (p.enum) out.push(`enum: ${p.enum.join(" | ")}`);
-  return out;
-}
+const capParamConstraints = describeCapabilityConstraints;
 
 function defaultBuiltinCost(b: BuiltinSpec): CostContract {
-  if (b.name === "map" || b.name === "filter" || b.name === "map_ctx" || b.name === "filter_ctx" || b.name === "fold" || b.name === "zip_with" || b.name === "scan" || b.name === "reverse" || b.name === "rotate" || b.name === "interleave" || b.name === "contains") {
-    return {
-      kind: "linear",
-      fuelFormula: "1 + len(list) * fn_cost",
-      allocationsFormula: "1",
-      outputBound: "len(out) <= maxListLength",
-      refusalConditions: ["FUEL_EXHAUSTED", "ALLOCATION_LIMIT", "LIST_TOO_LONG"],
-      measured: true,
-    };
-  }
-  if (b.name === "range" || b.name === "repeat" || b.name === "cycle") {
-    return {
-      kind: "linear",
-      fuelFormula: "1 + n",
-      allocationsFormula: "1",
-      outputBound: "n <= maxListLength",
-      refusalConditions: ["LIST_TOO_LONG", "INVALID_ARGUMENT", "FUEL_EXHAUSTED"],
-      measured: true,
-    };
-  }
+  const costKind = deriveBuiltinCostKind(b);
   if (b.name === "rat" || b.name === "hold") {
     return {
       kind: "constant",
       fuelFormula: "1 + gcd_steps (<= 54)",
       allocationsFormula: "1..2",
       refusalConditions: b.name === "rat" ? ["SAFE_INTEGER_OVERFLOW", "INVALID_RATIONAL"] : ["NON_POSITIVE_DURATION", "NUM_DURATION", "NESTED_ACTION_FORBIDDEN"],
+      measured: true,
+    };
+  }
+  if (costKind === "linear") {
+    if (b.name === "range" || b.name === "repeat" || b.name === "cycle" || b.name === "euclid") {
+      return {
+        kind: "linear",
+        fuelFormula: "1 + n",
+        allocationsFormula: "1",
+        outputBound: "n <= maxListLength",
+        refusalConditions: ["LIST_TOO_LONG", "INVALID_ARGUMENT", "FUEL_EXHAUSTED"],
+        measured: true,
+      };
+    }
+    return {
+      kind: "linear",
+      fuelFormula: "1 + len(list) * fn_cost",
+      allocationsFormula: "1",
+      outputBound: "len(out) <= maxListLength",
+      refusalConditions: ["FUEL_EXHAUSTED", "ALLOCATION_LIMIT", "LIST_TOO_LONG"],
       measured: true,
     };
   }
