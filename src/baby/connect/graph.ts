@@ -106,6 +106,9 @@ function sortDiagnostics(list: readonly PatchDiagnostic[]): readonly PatchDiagno
   });
 }
 
+/** Dimensionless numeric units a bounded ModulationRoute may adapt explicitly. */
+const DIMENSIONLESS_UNITS = new Set<string>(["none", "norm", "bipolar"]);
+
 function isParamValue(v: unknown): v is number | string | boolean {
   if (typeof v === "string" || typeof v === "boolean") return true;
   return typeof v === "number" && Number.isFinite(v);
@@ -376,7 +379,22 @@ export function validatePatchGraph(
       );
     }
     const compat = checkPortCompatibility(srcPort, dstPort);
-    if (!compat.ok) {
+    // A ModulationRoute's declared outRange + mandatory clamp IS an explicit bounded
+    // adaptation (never silent): dimensionless numeric control/scalar units may differ
+    // (none|norm|bipolar) and range containment is enforced by the route's clamp.
+    // Semantic unit conversions (midi<->hz, deg<->rad, beat<->sec, ...) still require
+    // an explicit adapter. This mirrors docs/baby/ARCHITECTURE.md Example 2.
+    const boundedAdaptation =
+      !compat.ok &&
+      (compat.code === "UNIT_MISMATCH" || compat.code === "RANGE_MISMATCH") &&
+      srcPort.simonType.kind === "num" &&
+      dstPort.simonType.kind === "num" &&
+      (srcPort.signalKind === "control" || srcPort.signalKind === "scalar") &&
+      (dstPort.signalKind === "control" || dstPort.signalKind === "scalar") &&
+      DIMENSIONLESS_UNITS.has(srcPort.unit) &&
+      DIMENSIONLESS_UNITS.has(dstPort.unit) &&
+      m.clamp === true;
+    if (!compat.ok && !boundedAdaptation) {
       diagnostics.push(
         diagnostic(
           "MODULATION_INCOMPATIBLE",
@@ -468,57 +486,102 @@ export function createPatchGraph(
 // ---------------------------------------------------------------------------
 
 /**
- * Splice an explicit adapter node into an existing wire and re-validate the
- * whole graph. Bare incompatible wires are refused by validation with the
- * matching `suggestedAdapters` id; this performs the explicit repair.
+ * Splice one or more explicit adapter chains into existing wires and re-validate
+ * the whole graph exactly once. Structural repair is batched on purpose: a graph
+ * with several independent defects cannot be repaired one wire at a time because
+ * every intermediate state would still be refused. Bare incompatible wires are
+ * refused by validation with the matching `suggestedAdapters` ids; this performs
+ * the explicit repair for each.
  */
+export function repairWires(
+  graph: PatchGraph,
+  repairs: readonly { readonly wireId: string; readonly adapterIds: readonly string[] }[],
+  registry: ComponentRegistry,
+  options: PatchGraphOptions = {}
+): PatchValidation {
+  const diagnostics: PatchDiagnostic[] = [];
+  const newNodes: ConnectNode[] = [];
+  const wireReplacements = new Map<string, readonly PatchWireSpec[]>();
+
+  for (const repair of repairs) {
+    const wire = graph.wires.find((w) => w.id === repair.wireId);
+    if (!wire) {
+      diagnostics.push(diagnostic("UNKNOWN_WIRE", `Wire '${repair.wireId}' does not exist in this graph`, [], { wireId: repair.wireId }));
+      continue;
+    }
+    if (wireReplacements.has(repair.wireId)) {
+      diagnostics.push(diagnostic("DUPLICATE_WIRE", `Wire '${repair.wireId}' is repaired twice`, [wire.fromNode, wire.toNode], { wireId: wire.id }));
+      continue;
+    }
+    if (repair.adapterIds.length === 0) {
+      diagnostics.push(diagnostic("INVALID_REQUEST", `Repair of wire '${repair.wireId}' lists no adapters`, [], { wireId: wire.id }));
+      continue;
+    }
+
+    // Resolve the chain first; a single unknown adapter aborts this wire's repair.
+    const chain: ConnectComponentContract[] = [];
+    let failed = false;
+    for (const adapterId of repair.adapterIds) {
+      const adapter = ADAPTER_BY_ID.get(adapterId)?.component ?? registry.get(`baby.connect.adapter.${adapterId}`);
+      if (!adapter) {
+        diagnostics.push(diagnostic("UNKNOWN_COMPONENT", `Unknown adapter '${adapterId}'`, [wire.toNode], { wireId: wire.id }));
+        failed = true;
+        break;
+      }
+      chain.push(adapter);
+    }
+    if (failed) continue;
+
+    // Chain node ids are deterministic: <wireId>__<a1>, <wireId>__<a1>__<a2>, ...
+    const nodeIds: string[] = [];
+    let prefix = repair.wireId;
+    for (const adapter of chain) {
+      const adapterId = adapter.adapterId ?? adapter.componentId;
+      prefix = `${prefix}__${adapterId}`;
+      nodeIds.push(prefix);
+    }
+    for (const id of nodeIds) {
+      if (graph.nodes.some((n) => n.id === id) || newNodes.some((n) => n.id === id)) {
+        diagnostics.push(diagnostic("DUPLICATE_NODE", `Adapter node '${id}' already exists`, [id], { wireId: wire.id }));
+        failed = true;
+      }
+    }
+    if (failed) continue;
+
+    chain.forEach((adapter, i) => {
+      newNodes.push({ id: nodeIds[i]!, componentId: adapter.componentId, kind: "processor", params: {} });
+    });
+
+    const segments: PatchWireSpec[] = [];
+    let fromNode = wire.fromNode;
+    let fromPort = wire.fromPort;
+    nodeIds.forEach((id, i) => {
+      segments.push({ id: `${wire.id}__seg${i}`, fromNode, fromPort, toNode: id, toPort: "in" });
+      fromNode = id;
+      fromPort = "out";
+    });
+    segments.push({ id: `${wire.id}__seg${nodeIds.length}`, fromNode, fromPort, toNode: wire.toNode, toPort: wire.toPort });
+    wireReplacements.set(repair.wireId, segments);
+  }
+
+  if (diagnostics.length > 0) return { ok: false, diagnostics: sortDiagnostics(diagnostics) };
+
+  const patched: PatchGraph = {
+    nodes: [...graph.nodes, ...newNodes],
+    wires: graph.wires.flatMap((w) => wireReplacements.get(w.id) ?? [w]),
+    modulations: graph.modulations,
+    timebase: graph.timebase,
+    seed: graph.seed,
+  };
+  return validatePatchGraph(patched, registry, options);
+}
+
+/** Splice a single explicit adapter into one wire (see `repairWires` for batches). */
 export function insertAdapter(
   graph: PatchGraph,
   target: { wireId: string; adapterId: string },
   registry: ComponentRegistry,
   options: PatchGraphOptions = {}
 ): PatchValidation {
-  const wire = graph.wires.find((w) => w.id === target.wireId);
-  if (!wire) {
-    return {
-      ok: false,
-      diagnostics: [diagnostic("UNKNOWN_WIRE", `Wire '${target.wireId}' does not exist in this graph`, [], { wireId: target.wireId })],
-    };
-  }
-  const adapter = ADAPTER_BY_ID.get(target.adapterId)?.component ?? registry.get(`baby.connect.adapter.${target.adapterId}`);
-  if (!adapter) {
-    return {
-      ok: false,
-      diagnostics: [diagnostic("UNKNOWN_COMPONENT", `Unknown adapter '${target.adapterId}'`, [wire.toNode], { wireId: wire.id })],
-    };
-  }
-  const adapterNodeId = `${target.wireId}__${target.adapterId}`;
-  if (graph.nodes.some((n) => n.id === adapterNodeId)) {
-    return {
-      ok: false,
-      diagnostics: [diagnostic("DUPLICATE_NODE", `Adapter node '${adapterNodeId}' already exists`, [adapterNodeId], { wireId: wire.id })],
-    };
-  }
-
-  const adapterNode: ConnectNode = {
-    id: adapterNodeId,
-    componentId: adapter.componentId,
-    kind: "processor",
-    params: {},
-  };
-  const patched: PatchGraph = {
-    nodes: [...graph.nodes, adapterNode],
-    wires: graph.wires.flatMap((w) =>
-      w.id !== wire.id
-        ? [w]
-        : [
-            { id: `${wire.id}__in`, fromNode: wire.fromNode, fromPort: wire.fromPort, toNode: adapterNodeId, toPort: "in" },
-            { id: `${wire.id}__out`, fromNode: adapterNodeId, fromPort: "out", toNode: wire.toNode, toPort: wire.toPort },
-          ]
-    ),
-    modulations: graph.modulations,
-    timebase: graph.timebase,
-    seed: graph.seed,
-  };
-  return validatePatchGraph(patched, registry, options);
+  return repairWires(graph, [{ wireId: target.wireId, adapterIds: [target.adapterId] }], registry, options);
 }

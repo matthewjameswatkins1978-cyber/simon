@@ -116,7 +116,7 @@ export const MERGE_EVENTS = component({
     port({ name: "a", direction: "in", simonType: TYPE_CONNECT_EVENT, signalKind: "event", rate: "event", unit: "none", required: true }),
     port({ name: "b", direction: "in", simonType: TYPE_CONNECT_EVENT, signalKind: "event", rate: "event", unit: "none", required: true }),
   ],
-  outputs: [port({ name: "out", direction: "out", simonType: EVENT_LIST, signalKind: "event", rate: "event", unit: "none" })],
+  outputs: [port({ name: "out", direction: "out", simonType: EVENT_LIST, signalKind: "event", rate: "event", unit: "none", cardinality: "list" })],
 });
 
 export const MIX_SCALAR = component({
@@ -179,11 +179,21 @@ export const BUILTIN_GRAPH_COMPONENTS: readonly ConnectComponentContract[] = Obj
 // Explicit adapter catalog (units, rates, types, signal kinds)
 // ---------------------------------------------------------------------------
 
+interface AdapterSide {
+  readonly simonType: SimonType;
+  readonly signalKind: SignalKind;
+  readonly rate: SignalRate;
+  readonly unit: SignalUnit;
+  readonly numericRateHz?: number;
+  readonly range?: { min: number; max: number; clamp?: boolean };
+  readonly cardinality?: "single" | "list" | "stream_ref";
+}
+
 function adapter(
   adapterId: string,
   purpose: string,
-  from: { simonType: SimonType; signalKind: SignalKind; rate: SignalRate; unit: SignalUnit; numericRateHz?: number },
-  to: { simonType: SimonType; signalKind: SignalKind; rate: SignalRate; unit: SignalUnit; numericRateHz?: number },
+  from: AdapterSide,
+  to: AdapterSide,
   extra?: { sanitizes?: boolean; requiredCapability?: string }
 ): AdapterCatalogEntry {
   const spec = Object.freeze({
@@ -201,8 +211,33 @@ function adapter(
   const comp = component({
     componentId: `baby.connect.adapter.${adapterId}`,
     purpose,
-    inputs: [port({ name: "in", direction: "in", simonType: from.simonType, signalKind: from.signalKind, rate: from.rate, unit: from.unit, numericRateHz: from.numericRateHz, required: true })],
-    outputs: [port({ name: "out", direction: "out", simonType: to.simonType, signalKind: to.signalKind, rate: to.rate, unit: to.unit, numericRateHz: to.numericRateHz })],
+    inputs: [
+      port({
+        name: "in",
+        direction: "in",
+        simonType: from.simonType,
+        signalKind: from.signalKind,
+        rate: from.rate,
+        unit: from.unit,
+        numericRateHz: from.numericRateHz,
+        range: from.range,
+        cardinality: from.cardinality,
+        required: true,
+      }),
+    ],
+    outputs: [
+      port({
+        name: "out",
+        direction: "out",
+        simonType: to.simonType,
+        signalKind: to.signalKind,
+        rate: to.rate,
+        unit: to.unit,
+        numericRateHz: to.numericRateHz,
+        range: to.range,
+        cardinality: to.cardinality,
+      }),
+    ],
     adapterId,
     sanitizes: extra?.sanitizes,
     requiredCapability: extra?.requiredCapability,
@@ -213,8 +248,19 @@ function adapter(
 const NUM = TYPE_NUM;
 
 export const ADAPTER_CATALOG: readonly AdapterCatalogEntry[] = Object.freeze([
-  adapter("event_to_trigger", "Impulse trigger per event", { simonType: TYPE_CONNECT_EVENT, signalKind: "event", rate: "event", unit: "none" }, { simonType: NUM, signalKind: "trigger", rate: "event", unit: "norm" }),
-  adapter("trigger_to_envelope", "Bounded envelope from trigger impulses", { simonType: NUM, signalKind: "trigger", rate: "event", unit: "norm" }, { simonType: NUM, signalKind: "control", rate: "control", unit: "norm", numericRateHz: 1000 }),
+  adapter("event_to_trigger", "Impulse trigger per event record", { simonType: TYPE_CONNECT_EVENT, signalKind: "event", rate: "event", unit: "none" }, { simonType: NUM, signalKind: "trigger", rate: "event", unit: "norm" }),
+  adapter(
+    "event_times_to_trigger",
+    "Bridge declared event times (list of beat timestamps) to step-aligned triggers: impulse when a beat time falls in [step*beatsPerStep, (step+1)*beatsPerStep)",
+    { simonType: typeList(TYPE_NUM), signalKind: "event", rate: "event", unit: "beat", cardinality: "list" },
+    { simonType: NUM, signalKind: "trigger", rate: "event", unit: "norm" }
+  ),
+  adapter(
+    "trigger_to_envelope",
+    "Bounded frame-rate envelope from trigger impulses (the shared event->frame bridge)",
+    { simonType: NUM, signalKind: "trigger", rate: "event", unit: "norm" },
+    { simonType: NUM, signalKind: "control", rate: "frame", unit: "norm", numericRateHz: 24, range: { min: 0, max: 1 } }
+  ),
   adapter("audio_envelope_follow", "Host-side envelope follower over an audio handle", { simonType: TYPE_MEDIA_HANDLE_REF, signalKind: "audio_ref", rate: "audio", unit: "none" }, { simonType: NUM, signalKind: "control", rate: "control", unit: "norm", numericRateHz: 1000 }, { requiredCapability: "audio.render_wav" }),
   adapter("scalar_to_control", "Identity rate bridge scalar -> control", { simonType: NUM, signalKind: "scalar", rate: "static", unit: "none" }, { simonType: NUM, signalKind: "control", rate: "control", unit: "none" }),
   adapter("sample_and_hold", "Hold last control value at the destination rate", { simonType: NUM, signalKind: "control", rate: "control", unit: "none" }, { simonType: NUM, signalKind: "control", rate: "audio", unit: "none" }),
@@ -227,9 +273,9 @@ export const ADAPTER_CATALOG: readonly AdapterCatalogEntry[] = Object.freeze([
   adapter("rad_to_deg", "Radians -> degrees", { simonType: NUM, signalKind: "control", rate: "control", unit: "rad" }, { simonType: NUM, signalKind: "control", rate: "control", unit: "deg" }),
   adapter("beat_to_sec", "Beats -> seconds at the patch timebase tempo", { simonType: NUM, signalKind: "control", rate: "control", unit: "beat" }, { simonType: NUM, signalKind: "control", rate: "control", unit: "sec" }),
   adapter("sec_to_beat", "Seconds -> beats at the patch timebase tempo", { simonType: NUM, signalKind: "control", rate: "control", unit: "sec" }, { simonType: NUM, signalKind: "control", rate: "control", unit: "beat" }),
-  adapter("bipolar_to_norm", "Bipolar [-1,1] -> norm [0,1]", { simonType: NUM, signalKind: "control", rate: "control", unit: "bipolar" }, { simonType: NUM, signalKind: "control", rate: "control", unit: "norm" }),
+  adapter("bipolar_to_norm", "Bipolar [-1,1] -> norm [0,1] (declared output range [0,1])", { simonType: NUM, signalKind: "control", rate: "control", unit: "bipolar" }, { simonType: NUM, signalKind: "control", rate: "control", unit: "norm", range: { min: 0, max: 1 } }),
   adapter("range_map_clamp", "Explicit bounded range map with clamp", { simonType: NUM, signalKind: "control", rate: "control", unit: "none" }, { simonType: NUM, signalKind: "control", rate: "control", unit: "none" }),
-  adapter("wrap_list", "Wrap a single value into a one-element list", { simonType: NUM, signalKind: "scalar", rate: "static", unit: "none" }, { simonType: typeList(NUM), signalKind: "scalar", rate: "static", unit: "none" }),
+  adapter("wrap_list", "Wrap a single value into a one-element list", { simonType: NUM, signalKind: "scalar", rate: "static", unit: "none" }, { simonType: typeList(NUM), signalKind: "scalar", rate: "static", unit: "none", cardinality: "list" }),
   adapter("sanitize_data", "Explicit sanitiser: clears taint on structured data", { simonType: TYPE_TEXT, signalKind: "data", rate: "event", unit: "none" }, { simonType: TYPE_TEXT, signalKind: "data", rate: "event", unit: "none" }, { sanitizes: true }),
 ]);
 

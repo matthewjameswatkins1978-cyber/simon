@@ -299,6 +299,18 @@ const BUILTIN_KERNELS = new Map<string, NodeKernel>([
       return new Map<string, SignalValue>([["out", Math.max(lo, Math.min(hi, y))]]);
     },
   ],
+  [
+    "baby.connect.adapter.event_times_to_trigger",
+    (inputs, ctx) => {
+      const beatsPerStep = numParam(ctx.params, "beatsPerStep", 0.5);
+      const raw = inputs.get("in");
+      const times: number[] = Array.isArray(raw) ? raw.filter((v): v is number => typeof v === "number") : [];
+      const windowStart = ctx.step * beatsPerStep;
+      const windowEnd = windowStart + beatsPerStep;
+      const hit = times.some((t) => t >= windowStart && t < windowEnd);
+      return new Map<string, SignalValue>([["out", hit ? 1 : 0]]);
+    },
+  ],
   ["baby.connect.adapter.wrap_list", (inputs, _ctx) => new Map<string, SignalValue>([["out", [asNumber(inputs.get("in"))]]])],
   ["baby.connect.adapter.sanitize_data", (inputs, _ctx) => new Map<string, SignalValue>([["out", inputs.get("in") ?? null]])],
 ]);

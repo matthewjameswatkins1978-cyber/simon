@@ -50,6 +50,8 @@ export interface BabyProjectState {
   readonly timebase: Timebase;
   readonly seed: number;
   readonly render?: { readonly steps: number; readonly dtMs?: number };
+  /** Input ports driven externally at run time (part of the persisted contract). */
+  readonly externalInputs?: readonly string[];
   readonly babyPins: readonly BabyComponentPin[];
   readonly requestedCapabilities: readonly string[];
   readonly assets?: Readonly<Record<string, { readonly name: string; readonly mimeType: string; readonly sha256: string }>>;
@@ -124,6 +126,7 @@ export function exportBabyProject(input: {
   author?: string;
   render?: { steps: number; dtMs?: number };
   requestedCapabilities?: readonly string[];
+  externalInputs?: readonly string[];
   assets?: BabyProjectState["assets"];
 }): ProjectResult<ExportedBabyProject> {
   const { graph, registry } = input;
@@ -141,7 +144,7 @@ export function exportBabyProject(input: {
   // Structural validation at save time (without host grants: authority is runtime).
   const validated = validatePatchGraph(graph, registry, {
     grants: input.requestedCapabilities ?? [],
-    drivenInputs: new Set<string>(),
+    drivenInputs: new Set<string>(input.externalInputs ?? []),
   });
   if (!validated.ok) {
     return refusal("GRAPH_REFUSED", "Patch graph is not saveable as declared", {
@@ -166,6 +169,7 @@ export function exportBabyProject(input: {
     timebase: graph.timebase,
     seed: graph.seed,
     render: input.render,
+    externalInputs: input.externalInputs,
     babyPins,
     requestedCapabilities: input.requestedCapabilities ?? [],
     assets: input.assets,
@@ -311,6 +315,7 @@ export function importBabyProject(
   const validated = validatePatchGraph(graph, registry, {
     limits: options.limits ?? DEFAULT_BABY_RESOURCE_LIMITS,
     grants: s.requestedCapabilities ?? [],
+    drivenInputs: new Set<string>(s.externalInputs ?? []),
   });
   if (!validated.ok) {
     return refusal("GRAPH_REFUSED", "Saved patch graph failed validation before execution", {
