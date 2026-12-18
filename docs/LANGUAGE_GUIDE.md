@@ -118,3 +118,13 @@ Use a stateless or transition handler returning `{ state: result, actions: [] }`
   Scrutinees are evaluated once. Patterns support `_`, variable binders, literals (`num`, `text`, `bool`), record patterns `{ a, b: x }`, nullary/positional/record constructors (including qualified `ns.Tag`), and nested combinations. The checker verifies exhaustiveness via pattern-matrix usefulness and rejects unreachable arms.
 - **Record destructuring**: `let { a, b: localName } = expr` binds closed record fields cleanly at `let` sites.
 - **Cross-module variants**: `export type Shape = | Square { side: num } | Dot` exports both the variant type and its constructors for qualified (`g.Square { side: 5 }`) or selective import.
+
+## 9. Named & Default Arguments and Ergonomic Helpers (`SIMON-LANGUAGE-002`)
+
+- **Default parameters**: `fn draw_rect(width: num, height: num, color: text = "ink") -> list<action>`. Required parameters must precede parameters with defaults (`REQUIRED_PARAM_AFTER_DEFAULT`). Event handlers cannot declare default values (`HANDLER_DEFAULT_FORBIDDEN`).
+- **Pure empty-scope defaults**: Default expressions are type-checked and evaluated in an empty local scope (they cannot reference earlier parameters, ambient state, or host capabilities: `DEFAULT_VALUE_EFFECT_FORBIDDEN`) inside the callee's defining module, and are evaluated only when omitted at the call site.
+- **Named arguments & pipelines**: Positional arguments precede named arguments (`POSITIONAL_AFTER_NAMED`):
+  - `draw_rect(height: 30, width: 60, color: "blue")`
+  - `10 |> add_scaled(bias: 4)` and `math.lerp(b: 100, a: 0, t: 0.25)`
+  - Host capabilities and core built-ins remain positional-only (`NAMED_ARGS_UNSUPPORTED`).
+- **Option / Outcome / List helpers**: `at_opt(xs, idx) -> Option<T>`, `ok_or(opt, msg) -> Outcome<T>`, and `unwrap_or(opt_or_outcome, fallback) -> T`, plus nested record destructuring (`let { pos: { x, y }, tag } = obj`).
