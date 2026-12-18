@@ -1,0 +1,7 @@
+// Reusable native Simon module exposing functions with default parameters.
+module examples.ergonomics.ergonomic_lib
+
+fn private_bias() -> num = 10
+
+export fn scaled_step(dist: num, scale: num = 2, offset: num = private_bias()) -> num =
+  (dist * scale) + offset

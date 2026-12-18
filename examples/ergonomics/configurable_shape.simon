@@ -1,0 +1,28 @@
+// Configurable graphical object using default parameters and named arguments.
+
+type BoxStyle = | Solid { color: text, pen_down: bool } | Wire
+
+fn draw_rect(
+  width: num,
+  height: num,
+  color: text = "ink",
+  pen_down: bool = true
+) -> list<action> {
+  [
+    turtle.pen(pen_down),
+    turtle.color(color),
+    turtle.forward(width),
+    turtle.turn(90),
+    turtle.forward(height),
+    turtle.turn(90),
+    turtle.forward(width),
+    turtle.turn(90),
+    turtle.forward(height)
+  ]
+}
+
+on init() -> list<action> {
+  let a = draw_rect(40, 20)
+  let b = draw_rect(height: 30, width: 60, color: "blue")
+  concat(a, b)
+}

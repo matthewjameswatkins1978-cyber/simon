@@ -1,0 +1,28 @@
+// Interactive game state with variants, nested record destructuring, and named defaults.
+
+type HeroState = | Ready { pos: { x: num, y: num }, hp: num } | Defeated
+
+fn spawn_hero(x: num = 0, y: num = 0, hp: num = 100) -> HeroState =
+  Ready { pos: { x: x, y: y }, hp: hp }
+
+fn move_hero(s: HeroState, dx: num = 0, dy: num = 0) -> HeroState {
+  match s {
+    Ready { pos, hp } => {
+      let { x, y } = pos
+      Ready { pos: { x: x + dx, y: y + dy }, hp: hp }
+    },
+    Defeated => Defeated
+  }
+}
+
+on init() -> list<action> {
+  let h0 = spawn_hero(hp: 120)
+  let h1 = h0 |> move_hero(dx: 15, dy: 5)
+  match h1 {
+    Ready { pos, hp } => {
+      let { x, y } = pos
+      [turtle.forward(x + y), ui.text("hp", num_to_text(hp))]
+    },
+    Defeated => [ui.text("hp", "0")]
+  }
+}

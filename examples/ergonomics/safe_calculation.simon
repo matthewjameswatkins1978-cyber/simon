@@ -1,0 +1,21 @@
+// Safe mathematical calculation using Option, Outcome, at_opt, ok_or, and unwrap_or.
+
+fn safe_div(a: num, b: num) -> Outcome<num> {
+  if b == 0 { Err("division by zero") } else { Ok(a / b) }
+}
+
+fn ratio_at(xs: list<num>, idx: num, denom: num = 2) -> num {
+  let picked = xs |> at_opt(idx) |> ok_or("index out of range")
+  match picked {
+    Ok(v) => safe_div(v, denom) |> unwrap_or(0),
+    Err(msg) => -1
+  }
+}
+
+on init() -> list<action> {
+  let nums = [10, 24, 36]
+  let a = ratio_at(nums, 1)
+  let b = ratio_at(nums, 2, denom: 0)
+  let c = ratio_at(nums, 9)
+  [turtle.forward(a + b + c)]
+}

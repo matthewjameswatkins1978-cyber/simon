@@ -1,0 +1,24 @@
+// Musical phrase with explicit duration, tuning, and velocity defaults.
+
+fn make_note(
+  pitch: num,
+  start: num = 0,
+  duration: num = 0.5,
+  velocity: num = 0.8
+) -> action = music.note(pitch, start, duration, velocity)
+
+fn transpose_note(
+  pitch: num,
+  semitones: num = 0,
+  start: num = 0,
+  duration: num = 0.25,
+  velocity: num = 0.85
+) -> action = make_note(pitch + semitones, start: start, duration: duration, velocity: velocity)
+
+on init() -> list<action> {
+  [
+    make_note(60),
+    transpose_note(60, semitones: 4, start: 0.5),
+    transpose_note(60, start: 1.0, semitones: 7, velocity: 0.95)
+  ]
+}
