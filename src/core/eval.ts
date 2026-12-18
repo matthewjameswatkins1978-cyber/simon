@@ -122,9 +122,9 @@ function valuesEqual(a: SimonValue, b: SimonValue, tracker: Tracker, depth = 0):
     }
     if (isVariantValue(a) || isVariantValue(b)) {
       if (!isVariantValue(a) || !isVariantValue(b)) return false;
-      const isOpt = (s: string) => s === "Option" || s.startsWith("Option<");
-      const isOut = (s: string) => s === "Outcome" || s.startsWith("Outcome<");
-      const sameFam = a.type === b.type || (isOpt(a.type) && isOpt(b.type)) || (isOut(a.type) && isOut(b.type));
+      const sameFam = a.typeId !== undefined && b.typeId !== undefined
+        ? a.typeId === b.typeId
+        : a.type === b.type;
       return sameFam && a.tag === b.tag && valuesEqual(a.fields, b.fields, tracker, depth + 1);
     }
     const ak = Object.keys(a);
@@ -358,7 +358,8 @@ export function plan(
       pat: Pattern,
       val: SimonValue,
       bindings: Map<string, SimonValue>,
-      span: Span
+      span: Span,
+      moduleId?: string
     ): boolean => {
       tracker.burnFuel(1, span);
       switch (pat.kind) {
@@ -376,20 +377,22 @@ export function plan(
           const rec = val as Record<string, SimonValue>;
           for (const f of pat.fields) {
             if (!(f.name in rec)) return false;
-            if (!matchPattern(f.pattern, rec[f.name]!, bindings, f.span)) return false;
+            if (!matchPattern(f.pattern, rec[f.name]!, bindings, f.span, moduleId)) return false;
           }
           return true;
         }
         case "VariantPat": {
           if (!isVariantValue(val) || val.tag !== pat.tag) return false;
+          const ctorMeta = getResolvedCtor(pat.id, moduleId);
+          if (ctorMeta && val.typeId !== undefined && val.typeId !== ctorMeta.typeId) return false;
           if (pat.positional) {
             const keys = Object.keys(val.fields);
             if (keys.length !== 1) return false;
-            return matchPattern(pat.positional, val.fields[keys[0]!]!, bindings, pat.span);
+            return matchPattern(pat.positional, val.fields[keys[0]!]!, bindings, pat.span, moduleId);
           }
           for (const f of pat.fields) {
             if (!(f.name in val.fields)) return false;
-            if (!matchPattern(f.pattern, val.fields[f.name]!, bindings, f.span)) return false;
+            if (!matchPattern(f.pattern, val.fields[f.name]!, bindings, f.span, moduleId)) return false;
           }
           return true;
         }
@@ -558,9 +561,9 @@ export function plan(
           if (idx >= 0 && idx < list.length) {
             const fields: Record<string, SimonValue> = Object.create(null);
             fields.value = list[idx]!;
-            return Object.freeze({ __simon: "variant", type: "Option<any>", tag: "Some", fields: Object.freeze(fields) });
+            return Object.freeze({ __simon: "variant", type: "Option", typeId: "<builtin>:Option", tag: "Some", fields: Object.freeze(fields) });
           }
-          return Object.freeze({ __simon: "variant", type: "Option<any>", tag: "None", fields: Object.freeze(Object.create(null)) });
+          return Object.freeze({ __simon: "variant", type: "Option", typeId: "<builtin>:Option", tag: "None", fields: Object.freeze(Object.create(null)) });
         }
         case "unwrap_or": {
           const val = evalArg(0) as VariantValue;
@@ -577,11 +580,11 @@ export function plan(
           if (isVariantValue(val) && val.tag === "Some") {
             const fields: Record<string, SimonValue> = Object.create(null);
             fields.value = val.fields.value!;
-            return Object.freeze({ __simon: "variant", type: "Outcome<any>", tag: "Ok", fields: Object.freeze(fields) });
+            return Object.freeze({ __simon: "variant", type: "Outcome", typeId: "<builtin>:Outcome", tag: "Ok", fields: Object.freeze(fields) });
           }
           const fields: Record<string, SimonValue> = Object.create(null);
           fields.message = msg;
-          return Object.freeze({ __simon: "variant", type: "Outcome<any>", tag: "Err", fields: Object.freeze(fields) });
+          return Object.freeze({ __simon: "variant", type: "Outcome", typeId: "<builtin>:Outcome", tag: "Err", fields: Object.freeze(fields) });
         }
         case "reverse": {
           const list = evalArg(0) as readonly SimonValue[];
@@ -791,6 +794,7 @@ export function plan(
             const vv: VariantValue = Object.freeze({
               __simon: "variant",
               type: ctorMeta.typeName,
+              typeId: ctorMeta.typeId,
               tag: ctorMeta.tag,
               fields: Object.freeze(Object.create(null)),
             });
@@ -880,6 +884,7 @@ export function plan(
             const vv: VariantValue = Object.freeze({
               __simon: "variant",
               type: ctorMeta.typeName,
+              typeId: ctorMeta.typeId,
               tag: ctorMeta.tag,
               fields: Object.freeze(Object.create(null)),
             });
@@ -937,6 +942,7 @@ export function plan(
             const vv: VariantValue = Object.freeze({
               __simon: "variant",
               type: ctorMeta.typeName,
+              typeId: ctorMeta.typeId,
               tag: ctorMeta.tag,
               fields: Object.freeze(fields),
             });
@@ -957,6 +963,7 @@ export function plan(
           const vv: VariantValue = Object.freeze({
             __simon: "variant",
             type: ctorMeta.typeName,
+            typeId: ctorMeta.typeId,
             tag: ctorMeta.tag,
             fields: Object.freeze(fields),
           });
@@ -966,7 +973,7 @@ export function plan(
           const scrutVal = evalExpr(expr.scrutinee, env, moduleId);
           for (const arm of expr.arms) {
             const bindings = new Map<string, SimonValue>();
-            if (matchPattern(arm.pattern, scrutVal, bindings, arm.pattern.span)) {
+            if (matchPattern(arm.pattern, scrutVal, bindings, arm.pattern.span, moduleId)) {
               const armEnv = new Map(env);
               for (const [k, v] of bindings) armEnv.set(k, v);
               return evalBlock(arm.body, armEnv, moduleId);

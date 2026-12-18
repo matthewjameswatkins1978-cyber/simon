@@ -1,3 +1,5 @@
+export { ResourceBudget } from "./budget.js";
+export type { BudgetOutcome, ProofOutcome } from "./budget.js";
 export { BUILTINS, BUILTIN_MAP } from "./builtins.js";
 export type { BuiltinSpec } from "./builtins.js";
 export { check, checkAst, isCheckedProgramAuthentic } from "./checker.js";
@@ -23,9 +25,12 @@ export {
   TYPE_TEXT,
   TYPE_UNIT,
   UNIT_VALUE,
+  canonicalTypeId,
   containsTypeKind,
   isActionValue,
   isAssignable,
+  isOptionType,
+  isOutcomeType,
   isUnitValue,
   isVariantValue,
   typeList,
@@ -33,11 +38,13 @@ export {
   typeToString,
   typeVariant,
   unifyTypes,
+  variantFamilyId,
 } from "./types.js";
 export type {
   ActionValue,
   BinaryOp,
   BlockExpr,
+  BuiltinTypeFamily,
   CapabilityContract,
   CapabilityManifest,
   CapabilityParam,
@@ -45,10 +52,13 @@ export type {
   CheckedHandlerSig,
   CheckedProgram,
   Context,
+  CostBoundKind,
   Diagnostic,
   Expr,
   FnBinding,
   FnDecl,
+  FunctionParamSummary,
+  FunctionSummary,
   HandlerDecl,
   HoleInfo,
   ImportDecl,
@@ -86,6 +96,7 @@ export type {
   ExportedTypeInfo,
   TypeAliasDecl,
   TypeExpr,
+  TypeId,
   UnaryOp,
   UnitValue,
   VariantCtorDecl,

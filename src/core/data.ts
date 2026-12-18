@@ -13,6 +13,7 @@ import {
   SimonValue,
   typeToString,
   UNIT_VALUE,
+  variantFamilyId,
 } from "./types.js";
 
 const ENCODER = new TextEncoder();
@@ -256,6 +257,13 @@ export function snapshotPlainValue(
       if (marker !== "variant") {
         throw new DataBoundaryError("INVALID_INPUT", `${path} expected __simon='variant'`);
       }
+      const expectedTypeId = variantFamilyId(expected);
+      const rawTypeId = Object.prototype.hasOwnProperty.call(raw, "typeId")
+        ? readOwnDataProperty(raw, "typeId", path)
+        : undefined;
+      if (rawTypeId !== undefined && rawTypeId !== expectedTypeId) {
+        throw new DataBoundaryError("INVALID_INPUT", `${path} expected variant typeId '${expectedTypeId}', got '${String(rawTypeId)}'`);
+      }
       const typeName = readOwnDataProperty(raw, "type", path);
       if (typeName !== expected.name) {
         throw new DataBoundaryError("INVALID_INPUT", `${path} expected variant type '${expected.name}', got '${String(typeName)}'`);
@@ -296,6 +304,7 @@ export function snapshotPlainValue(
       const out = Object.assign(Object.create(null), {
         __simon: "variant" as const,
         type: expected.name,
+        typeId: expectedTypeId,
         tag: ctor.tag,
         fields: opts.freeze ? Object.freeze(fields) : fields,
       });

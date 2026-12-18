@@ -3,6 +3,8 @@
  * Excludes AI-facing tooling (describe, inspect, patchNode, format, exportGbnf).
  */
 
+export { ResourceBudget } from "./core/budget.js";
+export type { BudgetOutcome, ProofOutcome } from "./core/budget.js";
 export { BUILTINS, BUILTIN_MAP } from "./core/builtins.js";
 export type { BuiltinSpec } from "./core/builtins.js";
 export { check, checkAst, isCheckedProgramAuthentic } from "./core/checker.js";
@@ -20,9 +22,12 @@ export {
   TYPE_TEXT,
   TYPE_UNIT,
   UNIT_VALUE,
+  canonicalTypeId,
   containsTypeKind,
   isActionValue,
   isAssignable,
+  isOptionType,
+  isOutcomeType,
   isUnitValue,
   isVariantValue,
   typeList,
@@ -30,11 +35,13 @@ export {
   typeToString,
   typeVariant,
   unifyTypes,
+  variantFamilyId,
 } from "./core/types.js";
 export type {
   ActionValue,
   BinaryOp,
   BlockExpr,
+  BuiltinTypeFamily,
   CapabilityContract,
   CapabilityManifest,
   CapabilityParam,
@@ -42,6 +49,7 @@ export type {
   CheckedHandlerSig,
   CheckedProgram,
   Context,
+  CostBoundKind,
   Diagnostic,
   Expr,
   ExportedFnInfo,
@@ -49,6 +57,8 @@ export type {
   ExportedTypeInfo,
   FnBinding,
   FnDecl,
+  FunctionParamSummary,
+  FunctionSummary,
   HandlerDecl,
   HoleInfo,
   ImportDecl,
@@ -83,6 +93,7 @@ export type {
   Span,
   TypeAliasDecl,
   TypeExpr,
+  TypeId,
   UnaryOp,
   UnitValue,
   VariantCtorDecl,

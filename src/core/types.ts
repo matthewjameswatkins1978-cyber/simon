@@ -41,6 +41,9 @@ export interface VariantCtorSig {
   readonly fields: readonly { readonly name: string; readonly type: SimonType }[];
 }
 
+export type BuiltinTypeFamily = "Option" | "Outcome";
+export type TypeId = string;
+
 export type SimonType =
   | { readonly kind: "num" | "bool" | "text" | "unit" | "action" | "never" | "hole" }
   | { readonly kind: "list"; readonly item: SimonType }
@@ -49,6 +52,7 @@ export type SimonType =
       readonly kind: "variant";
       readonly moduleId: string;
       readonly name: string;
+      readonly family?: BuiltinTypeFamily;
       readonly typeArgs?: readonly SimonType[];
       readonly constructors: readonly VariantCtorSig[];
     };
@@ -73,9 +77,50 @@ export function typeVariant(
   moduleId: string,
   name: string,
   constructors: readonly VariantCtorSig[],
-  typeArgs?: readonly SimonType[]
+  typeArgs?: readonly SimonType[],
+  family?: BuiltinTypeFamily
 ): SimonType {
-  return { kind: "variant", moduleId, name, ...(typeArgs && typeArgs.length > 0 ? { typeArgs } : {}), constructors };
+  return {
+    kind: "variant",
+    moduleId,
+    name,
+    ...(family ? { family } : {}),
+    ...(typeArgs && typeArgs.length > 0 ? { typeArgs } : {}),
+    constructors,
+  };
+}
+
+export function variantFamilyId(t: Extract<SimonType, { kind: "variant" }>): TypeId {
+  return t.family ? `<builtin>:${t.family}` : `${t.moduleId}:${t.name}`;
+}
+
+export function canonicalTypeId(t: SimonType): TypeId {
+  switch (t.kind) {
+    case "list":
+      return `list<${canonicalTypeId(t.item)}>`;
+    case "record": {
+      const entries = Object.keys(t.fields)
+        .sort()
+        .map((k) => `${k}:${canonicalTypeId(t.fields[k]!)}`);
+      return `{${entries.join(",")}}`;
+    }
+    case "variant": {
+      const fam = variantFamilyId(t);
+      return t.typeArgs && t.typeArgs.length > 0
+        ? `${fam}<${t.typeArgs.map(canonicalTypeId).join(",")}>`
+        : fam;
+    }
+    default:
+      return t.kind;
+  }
+}
+
+export function isOptionType(t: SimonType): t is Extract<SimonType, { kind: "variant" }> {
+  return t.kind === "variant" && t.family === "Option";
+}
+
+export function isOutcomeType(t: SimonType): t is Extract<SimonType, { kind: "variant" }> {
+  return t.kind === "variant" && t.family === "Outcome";
 }
 
 export function typeToString(t: SimonType): string {
@@ -123,7 +168,7 @@ export function isAssignable(from: SimonType, to: SimonType): boolean {
     return toKeys.every((k) => k in from.fields && isAssignable(from.fields[k]!, to.fields[k]!));
   }
   if (from.kind === "variant" && to.kind === "variant") {
-    if (from.moduleId !== to.moduleId || from.name !== to.name) return false;
+    if (from.family !== to.family || from.moduleId !== to.moduleId || from.name !== to.name) return false;
     const fa = from.typeArgs ?? [];
     const ta = to.typeArgs ?? [];
     if (fa.length !== ta.length) return false;
@@ -156,7 +201,7 @@ export function unifyTypes(a: SimonType, b: SimonType): SimonType | null {
     return typeRecord(merged);
   }
   if (a.kind === "variant" && b.kind === "variant") {
-    if (a.moduleId !== b.moduleId || a.name !== b.name) return null;
+    if (a.family !== b.family || a.moduleId !== b.moduleId || a.name !== b.name) return null;
     const aa = a.typeArgs ?? [];
     const ba = b.typeArgs ?? [];
     if (aa.length !== ba.length) return null;
@@ -174,7 +219,7 @@ export function unifyTypes(a: SimonType, b: SimonType): SimonType | null {
         type: unifyTypes(f.type, ba.length > 0 ? b.constructors[ci]!.fields[fi]!.type : f.type) ?? f.type,
       })),
     }));
-    return typeVariant(a.moduleId, a.name, ctors, unifiedArgs);
+    return typeVariant(a.moduleId, a.name, ctors, unifiedArgs, a.family);
   }
   return a;
 }
@@ -197,6 +242,7 @@ export interface ActionValue {
 export interface VariantValue {
   readonly __simon: "variant";
   readonly type: string;
+  readonly typeId?: TypeId;
   readonly tag: string;
   readonly fields: Readonly<Record<string, SimonValue>>;
 }
@@ -638,8 +684,37 @@ export interface RequiredCapability {
 
 export interface ResolvedCtorMeta {
   readonly typeName: string;
+  readonly typeId: TypeId;
   readonly tag: string;
   readonly singleField?: string;
+}
+
+export type CostBoundKind = "EXACT" | "CONSERVATIVE" | "UNKNOWN";
+
+export interface FunctionParamSummary {
+  readonly name: string;
+  readonly typeId: TypeId;
+  readonly hasDefault: boolean;
+}
+
+export interface FunctionSummary {
+  readonly id: string;
+  readonly moduleId: string;
+  readonly name: string;
+  readonly exported: boolean;
+  readonly params: readonly FunctionParamSummary[];
+  readonly returnTypeId: TypeId;
+  readonly directDependencies: readonly string[];
+  readonly transitiveDependencies: readonly string[];
+  readonly capabilities: readonly string[];
+  readonly pure: boolean;
+  readonly constructsActions: boolean;
+  readonly mayFail: boolean;
+  readonly failureReasons: readonly string[];
+  readonly costBound: CostBoundKind;
+  readonly cacheEligible: boolean;
+  readonly parallelEligible: boolean;
+  readonly semanticDigest: string;
 }
 
 export interface CheckedProgram {
@@ -664,6 +739,7 @@ export interface CheckedProgram {
   readonly moduleGraphMetrics?: ModuleGraphMetrics;
   readonly resolvedCtors?: ReadonlyMap<number, ResolvedCtorMeta>;
   readonly resolvedCalls?: ReadonlyMap<number, ResolvedCallPlan>;
+  readonly functionSummaries?: ReadonlyMap<string, FunctionSummary>;
 }
 
 // --- Planning & Resource Metrics ---

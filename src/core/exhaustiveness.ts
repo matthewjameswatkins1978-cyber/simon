@@ -1,3 +1,4 @@
+import { ResourceBudget } from "./budget.js";
 import { SimonType } from "./types.js";
 
 export type PatCell =
@@ -11,6 +12,7 @@ export const WILD_CELL: PatCell = Object.freeze({ p: "wild" });
 export interface ExhaustivenessBudget {
   readonly maxWork: number;
   readonly maxRowCells: number;
+  readonly resourceBudget: ResourceBudget;
   workUsed: number;
   cellsAllocated: number;
   exhausted: boolean;
@@ -20,9 +22,14 @@ export function createExhaustivenessBudget(
   maxWork = 16_384,
   maxRowCells = maxWork * 4
 ): ExhaustivenessBudget {
+  const resourceBudget = new ResourceBudget("exhaustiveness", {
+    work: maxWork,
+    cells: maxRowCells,
+  });
   return {
     maxWork,
     maxRowCells,
+    resourceBudget,
     workUsed: 0,
     cellsAllocated: 0,
     exhausted: false,
@@ -40,20 +47,22 @@ export type ExhaustivenessResult =
   | { readonly kind: "budget_exhausted"; readonly workUsed: number; readonly cellsAllocated: number; readonly reason: string };
 
 function stepWork(budget: ExhaustivenessBudget): string | null {
-  budget.workUsed += 1;
-  if (budget.workUsed > budget.maxWork) {
+  const res = budget.resourceBudget.charge("work", 1);
+  budget.workUsed = budget.resourceBudget.getUsed("work");
+  if (!res.ok) {
     budget.exhausted = true;
-    return `pattern work steps (${budget.workUsed}) exceeded maxWork (${budget.maxWork})`;
+    return `pattern work steps (${res.used}) exceeded maxWork (${budget.maxWork})`;
   }
   return null;
 }
 
 function chargeCells(budget: ExhaustivenessBudget, cells: number): string | null {
   if (cells <= 0) return null;
-  budget.cellsAllocated += cells;
-  if (budget.cellsAllocated > budget.maxRowCells) {
+  const res = budget.resourceBudget.charge("cells", cells);
+  budget.cellsAllocated = budget.resourceBudget.getUsed("cells");
+  if (!res.ok) {
     budget.exhausted = true;
-    return `pattern matrix cells (${budget.cellsAllocated}) exceeded maxRowCells (${budget.maxRowCells})`;
+    return `pattern matrix cells (${res.used}) exceeded maxRowCells (${budget.maxRowCells})`;
   }
   return null;
 }

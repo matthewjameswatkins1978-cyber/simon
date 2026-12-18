@@ -461,7 +461,9 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
     // Truncate redo branch on divergent commit
     const nextHistory = s.history.slice(0, s.historyIndex + 1);
     nextHistory.push(snap);
-    while (nextHistory.length > limits.maxHistory) {
+    // Keep at least the active committed snapshot even when maxHistory=0 (zero undo revisions).
+    const maxSnapshots = Math.max(1, limits.maxHistory);
+    while (nextHistory.length > maxSnapshots) {
       nextHistory.shift();
     }
     s.history = nextHistory;

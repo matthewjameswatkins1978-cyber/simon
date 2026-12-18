@@ -250,7 +250,7 @@ on init() -> list<action> { [] }`,
   assert.ok(lim.diagnostics.some((d) => d.code === "MATCH_ANALYSIS_LIMIT"));
 });
 
-test("reproduction of r5-history-zero-budget defect (assigned to CONSOLIDATE-001)", () => {
+test("r5-history-zero-budget preserves active committed revision with zero undo history", () => {
   const mgr = createSessionManager({ limits: { maxHistory: 0 } });
   const open = mgr.handle({ requestId: "o1", operation: "open" });
   assert.equal(open.status, "ok");
@@ -264,10 +264,16 @@ test("reproduction of r5-history-zero-budget defect (assigned to CONSOLIDATE-001
   assert.equal(def.status, "ok");
   assert.equal(def.canUndo, false);
 
-  // Known defect in SessionManager when maxHistory=0: pushSnapshot() shifts out the active snapshot,
-  // so subsequent export() crashes reading `.definitions` of undefined. Assigned to CONSOLIDATE-001.
-  assert.throws(
-    () => mgr.handle({ requestId: "e1", sessionId: open.sessionId, operation: "export" }),
-    TypeError
-  );
+  const exp = mgr.handle({ requestId: "e1", sessionId: open.sessionId, operation: "export" });
+  assert.equal(exp.status, "ok");
+  const expSrc = exp.exportedSource ?? "";
+  assert.match(expSrc, /fn a\(\) -> num = 1/);
+
+  const undo = mgr.handle({
+    requestId: "u1",
+    sessionId: open.sessionId,
+    expectedRevision: def.revision,
+    operation: "undo",
+  });
+  assert.equal(undo.status, "validation_error");
 });

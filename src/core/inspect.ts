@@ -28,6 +28,9 @@ export function inspect(checked: CheckedProgram, query: InspectQuery): unknown {
           })),
           returnType: typeToString(f.returnType),
         })),
+        ...(checked.functionSummaries !== undefined
+          ? { functionSummaries: Array.from(checked.functionSummaries.values()) }
+          : {}),
         handlers: Array.from(checked.handlers.values()).map((h) => ({
           event: h.event,
           mode: h.mode,

@@ -23,15 +23,18 @@ import {
 import { parse } from "./parser.js";
 import {
   BlockExpr,
+  canonicalTypeId,
   CheckedFnSig,
   CheckedHandlerSig,
   CheckedProgram,
   containsTypeKind,
   Context,
+  CostBoundKind,
   DEFAULT_LIMITS,
   Diagnostic,
   Expr,
   FORBIDDEN_KEYS,
+  FunctionSummary,
   HoleInfo,
   isAssignable,
   Limits,
@@ -54,11 +57,14 @@ import {
   TYPE_TEXT,
   TYPE_UNIT,
   TypeExpr,
+  isOptionType,
+  isOutcomeType,
   typeList,
   typeRecord,
   typeToString,
   typeVariant,
   unifyTypes,
+  variantFamilyId,
   VariantCtorSig,
   VariantDecl,
 } from "./types.js";
@@ -110,7 +116,8 @@ function makeOptionType(item: SimonType): VariantSimonType {
       { tag: "Some", fields: [{ name: "value", type: item }] },
       { tag: "None", fields: [] },
     ],
-    [item]
+    [item],
+    "Option"
   ) as VariantSimonType;
 }
 
@@ -122,7 +129,8 @@ function makeOutcomeType(item: SimonType): VariantSimonType {
       { tag: "Ok", fields: [{ name: "value", type: item }] },
       { tag: "Err", fields: [{ name: "message", type: TYPE_TEXT }] },
     ],
-    [item]
+    [item],
+    "Outcome"
   ) as VariantSimonType;
 }
 
@@ -231,6 +239,7 @@ interface SingleModuleCheckResult {
   readonly nodeMap: Map<number, NodeMeta>;
   readonly resolvedCtors: Map<number, ResolvedCtorMeta>;
   readonly resolvedCalls: Map<number, ResolvedCallPlan>;
+  readonly functionSummaries: Map<string, FunctionSummary>;
   readonly linkedModule?: LinkedModule;
 }
 
@@ -292,6 +301,10 @@ function checkSingleModule(params: {
   const resolvedCtors = new Map<number, ResolvedCtorMeta>();
   const resolvedCalls = new Map<number, ResolvedCallPlan>();
   const fnDirectCaps = new Map<string, Set<string>>();
+  const fnDirectImportedCalls = new Map<string, Set<string>>();
+  const fnDirectFailures = new Map<string, Set<string>>();
+  const fnDynamicWork = new Set<string>();
+  const fnPureLibCalls = new Set<string>();
   type DefaultEffectCheck = {
     readonly fnName: string;
     readonly paramName: string;
@@ -641,10 +654,15 @@ function checkSingleModule(params: {
     if (moduleId !== undefined) fnBindings.set(fn.name, { moduleId, fnName: fn.name });
     callEdges.set(fn.name, new Set());
     fnDirectCaps.set(fn.name, new Set());
+    fnDirectImportedCalls.set(fn.name, new Set());
+    fnDirectFailures.set(fn.name, new Set());
   }
 
   const recordFnCallEffects = (calleeSig: CheckedFnSig) => {
     if (calleeSig.moduleId !== undefined && calleeSig.moduleId !== moduleId) {
+      if (currentFnName) {
+        fnDirectImportedCalls.get(currentFnName)?.add(`${calleeSig.moduleId}:${calleeSig.name}`);
+      }
       const depCaps = linkedDeps.get(calleeSig.moduleId)?.interface.exportedFunctions.get(calleeSig.name)?.requiredCapabilities ?? [];
       for (const c of depCaps) {
         if (currentFnName) fnDirectCaps.get(currentFnName)?.add(c);
@@ -1013,13 +1031,13 @@ function checkSingleModule(params: {
           }
           const f = ctor.fields[0]!;
           const cell = checkPattern(pat.positional, f.type, patScope, boundNames, depth + 1);
-          resolvedCtors.set(pat.id, { typeName: res.variantType.name, tag: ctor.tag, singleField: f.name });
+          resolvedCtors.set(pat.id, { typeName: res.variantType.name, typeId: variantFamilyId(res.variantType), tag: ctor.tag, singleField: f.name });
           recordNode(pat.id, "VariantPat", pat.span, res.variantType, patScope);
           return { p: "ctor", tag: ctor.tag, fields: { [f.name]: cell } };
         }
 
         const cells = checkRecordPatFields(pat.fields, ctorFieldMap, patScope, boundNames, depth, `Constructor '${ctor.tag}'`);
-        resolvedCtors.set(pat.id, { typeName: res.variantType.name, tag: ctor.tag });
+        resolvedCtors.set(pat.id, { typeName: res.variantType.name, typeId: variantFamilyId(res.variantType), tag: ctor.tag });
         recordNode(pat.id, "VariantPat", pat.span, res.variantType, patScope);
         return { p: "ctor", tag: ctor.tag, fields: cells };
       }
@@ -1280,7 +1298,7 @@ function checkSingleModule(params: {
       case "unwrap_or": {
         const vT = checkArg(0);
         let payloadT: SimonType | undefined;
-        if (vT.kind === "variant" && (vT.name === "Option" || vT.name.startsWith("Option<") || vT.name === "Outcome" || vT.name.startsWith("Outcome<"))) {
+        if (isOptionType(vT) || isOutcomeType(vT)) {
           payloadT = vT.constructors[0]?.fields[0]?.type;
         } else if (vT.kind !== "hole") {
           err("TYPE_MISMATCH", `unwrap_or expects Option<T> or Outcome<T>, found '${typeToString(vT)}'`, argSpan(0), {
@@ -1294,7 +1312,7 @@ function checkSingleModule(params: {
       case "ok_or": {
         const vT = checkArg(0);
         let payloadT: SimonType = TYPE_HOLE;
-        if (vT.kind === "variant" && (vT.name === "Option" || vT.name.startsWith("Option<"))) {
+        if (isOptionType(vT)) {
           payloadT = vT.constructors[0]?.fields[0]?.type ?? TYPE_HOLE;
         } else if (vT.kind !== "hole") {
           err("TYPE_MISMATCH", `ok_or expects Option<T>, found '${typeToString(vT)}'`, argSpan(0), {
@@ -1444,7 +1462,7 @@ function checkSingleModule(params: {
               if (res.ctor.fields.length > 0) {
                 err("MISSING_CONSTRUCTOR_FIELD", `Constructor '${expr.name}' requires fields { ${res.ctor.fields.map((f) => f.name).join(", ")} }`, expr.span);
               } else {
-                resolvedCtors.set(expr.id, { typeName: res.variantType.name, tag: res.ctor.tag });
+                resolvedCtors.set(expr.id, { typeName: res.variantType.name, typeId: variantFamilyId(res.variantType), tag: res.ctor.tag });
               }
               resultType = res.variantType;
               break;
@@ -1689,7 +1707,7 @@ function checkSingleModule(params: {
             if (res.ctor.fields.length > 0) {
               err("MISSING_CONSTRUCTOR_FIELD", `Constructor '${expr.target.name}.${expr.field}' requires fields { ${res.ctor.fields.map((f) => f.name).join(", ")} }`, expr.span);
             } else {
-              resolvedCtors.set(expr.id, { typeName: res.variantType.name, tag: res.ctor.tag });
+              resolvedCtors.set(expr.id, { typeName: res.variantType.name, typeId: variantFamilyId(res.variantType), tag: res.ctor.tag });
             }
             resultType = res.variantType;
             break;
@@ -1759,6 +1777,9 @@ function checkSingleModule(params: {
               expr.span
             );
           }
+          if (currentFnName && (expr.op === "/" || expr.op === "%")) {
+            fnDirectFailures.get(currentFnName)?.add("division_by_zero");
+          }
           expectType(checkExpr(expr.left, scope, TYPE_NUM, depth + 1), TYPE_NUM, expr.left.span, scope);
           expectType(checkExpr(expr.right, scope, TYPE_NUM, depth + 1), TYPE_NUM, expr.right.span, scope);
           resultType = expr.op === "<" || expr.op === "<=" || expr.op === ">" || expr.op === ">=" ? TYPE_BOOL : TYPE_NUM;
@@ -1780,6 +1801,44 @@ function checkSingleModule(params: {
       }
       case "CallExpr": {
         if (BUILTIN_MAP.has(expr.callee)) {
+          if (currentFnName) {
+            if (expr.callee === "at") fnDirectFailures.get(currentFnName)?.add("index_bounds");
+            else if (expr.callee === "parse_num") fnDirectFailures.get(currentFnName)?.add("parse_failure");
+            else if (
+              expr.callee === "div" ||
+              expr.callee === "mod" ||
+              expr.callee === "sqrt" ||
+              expr.callee === "acos" ||
+              expr.callee === "asin" ||
+              expr.callee === "log" ||
+              expr.callee === "ln" ||
+              expr.callee === "tan" ||
+              expr.callee === "atan2" ||
+              expr.callee === "pow"
+            ) {
+              fnDirectFailures.get(currentFnName)?.add("domain_arithmetic");
+            }
+            if (
+              expr.callee === "map" ||
+              expr.callee === "filter" ||
+              expr.callee === "fold" ||
+              expr.callee === "flat_map" ||
+              expr.callee === "zip" ||
+              expr.callee === "any" ||
+              expr.callee === "all" ||
+              expr.callee === "find" ||
+              expr.callee === "take" ||
+              expr.callee === "drop" ||
+              expr.callee === "range" ||
+              expr.callee === "concat" ||
+              expr.callee === "reverse" ||
+              expr.callee === "slice" ||
+              expr.callee === "sort" ||
+              expr.callee === "unique"
+            ) {
+              fnDynamicWork.add(currentFnName);
+            }
+          }
           if (expr.namedArgs && expr.namedArgs.length > 0) {
             err(
               "NAMED_ARGS_UNSUPPORTED",
@@ -1809,7 +1868,7 @@ function checkSingleModule(params: {
                     err("NESTED_ACTION_FORBIDDEN", "Variant payload cannot contain action values", expr.args[0]!.span);
                   }
                   const vt = res.kind === "builtin_some" ? makeOptionType(valT) : makeOutcomeType(valT);
-                  resolvedCtors.set(expr.id, { typeName: vt.name, tag: expr.callee, singleField: "value" });
+                  resolvedCtors.set(expr.id, { typeName: vt.name, typeId: variantFamilyId(vt), tag: expr.callee, singleField: "value" });
                   resultType = vt;
                 }
                 break;
@@ -1825,7 +1884,7 @@ function checkSingleModule(params: {
                   const f = res.ctor.fields[0]!;
                   const argT = checkExpr(expr.args[0]!, scope, f.type, depth + 1);
                   expectType(argT, f.type, expr.args[0]!.span, scope);
-                  resolvedCtors.set(expr.id, { typeName: res.variantType.name, tag: res.ctor.tag, singleField: f.name });
+                  resolvedCtors.set(expr.id, { typeName: res.variantType.name, typeId: variantFamilyId(res.variantType), tag: res.ctor.tag, singleField: f.name });
                 }
                 resultType = res.variantType;
                 break;
@@ -1867,6 +1926,7 @@ function checkSingleModule(params: {
         }
         const pureFn = pureFunctions.get(expr.capability);
         if (pureFn) {
+          if (currentFnName) fnPureLibCalls.add(currentFnName);
           resolveCallArgs(
             expr.id,
             pureFn.name,
@@ -1950,7 +2010,7 @@ function checkSingleModule(params: {
             err("NESTED_ACTION_FORBIDDEN", "Variant payload cannot contain action values", valField.value.span);
           }
           const vt = res.kind === "builtin_some" ? makeOptionType(valT) : makeOutcomeType(valT);
-          resolvedCtors.set(expr.id, { typeName: vt.name, tag: expr.tag });
+          resolvedCtors.set(expr.id, { typeName: vt.name, typeId: variantFamilyId(vt), tag: expr.tag });
           resultType = vt;
           break;
         }
@@ -1984,7 +2044,7 @@ function checkSingleModule(params: {
             err("MISSING_CONSTRUCTOR_FIELD", `Constructor '${ctor.tag}' missing required field '${cf.name}: ${typeToString(cf.type)}'`, expr.span);
           }
         }
-        resolvedCtors.set(expr.id, { typeName: res.variantType.name, tag: ctor.tag });
+        resolvedCtors.set(expr.id, { typeName: res.variantType.name, typeId: variantFamilyId(res.variantType), tag: ctor.tag });
         resultType = res.variantType;
         break;
       }
@@ -2235,6 +2295,154 @@ function checkSingleModule(params: {
     }
   }
 
+  const curModId = moduleId ?? "<main>";
+  const functionSummaries = new Map<string, FunctionSummary>();
+  const hasCycleFn = new Set<string>();
+  const summarizeFn = (fnName: string, visiting = new Set<string>()): FunctionSummary => {
+    const existing = functionSummaries.get(fnName);
+    if (existing) return existing;
+    const sig = functions.get(fnName)!;
+    const fnId = `${curModId}:${fnName}`;
+    if (visiting.has(fnName)) {
+      hasCycleFn.add(fnName);
+      const caps = Array.from(getTransitiveCaps(fnName)).sort();
+      const constructsActions =
+        caps.length > 0 ||
+        containsTypeKind(sig.returnType, "action") ||
+        sig.params.some((p) => containsTypeKind(p.type, "action"));
+      return Object.freeze({
+        id: fnId,
+        moduleId: curModId,
+        name: fnName,
+        exported: Boolean(sig.exported),
+        params: Object.freeze(
+          sig.params.map((p) =>
+            Object.freeze({
+              name: p.name,
+              typeId: canonicalTypeId(p.type),
+              hasDefault: Boolean(p.hasDefault),
+            })
+          )
+        ),
+        returnTypeId: canonicalTypeId(sig.returnType),
+        directDependencies: Object.freeze([]),
+        transitiveDependencies: Object.freeze([]),
+        capabilities: Object.freeze(caps),
+        pure: !constructsActions && caps.length === 0,
+        constructsActions,
+        mayFail: isOutcomeType(sig.returnType) || (fnDirectFailures.get(fnName)?.size ?? 0) > 0,
+        failureReasons: Object.freeze(Array.from(fnDirectFailures.get(fnName) ?? []).sort()),
+        costBound: "UNKNOWN" as CostBoundKind,
+        cacheEligible: false,
+        parallelEligible: false,
+        semanticDigest: `sha256:${sha256Hex(JSON.stringify({ id: fnId, cycle: true }))}`,
+      });
+    }
+    visiting.add(fnName);
+    const directSet = new Set<string>();
+    const transSet = new Set<string>();
+    const depDigests: string[] = [];
+    const depSummaries: FunctionSummary[] = [];
+    for (const localCallee of Array.from(callEdges.get(fnName) ?? []).sort()) {
+      const depId = `${curModId}:${localCallee}`;
+      directSet.add(depId);
+      transSet.add(depId);
+      const depSum = summarizeFn(localCallee, visiting);
+      depSummaries.push(depSum);
+      depDigests.push(depSum.semanticDigest);
+      for (const td of depSum.transitiveDependencies) transSet.add(td);
+    }
+    for (const impKey of Array.from(fnDirectImportedCalls.get(fnName) ?? []).sort()) {
+      directSet.add(impKey);
+      transSet.add(impKey);
+      const colonIdx = impKey.indexOf(":");
+      const impMod = impKey.slice(0, colonIdx);
+      const impFn = impKey.slice(colonIdx + 1);
+      const impSum = linkedDeps.get(impMod)?.functionSummaries?.get(impFn);
+      if (impSum) {
+        depSummaries.push(impSum);
+        depDigests.push(impSum.semanticDigest);
+        for (const td of impSum.transitiveDependencies) transSet.add(td);
+      } else {
+        depDigests.push(linkedDeps.get(impMod)?.interface.interfaceDigest ?? impKey);
+      }
+    }
+    visiting.delete(fnName);
+
+    const caps = Array.from(getTransitiveCaps(fnName)).sort();
+    const constructsActions =
+      caps.length > 0 ||
+      containsTypeKind(sig.returnType, "action") ||
+      sig.params.some((p) => containsTypeKind(p.type, "action"));
+    const pure = !constructsActions && caps.length === 0;
+
+    const reasons = new Set<string>(fnDirectFailures.get(fnName) ?? []);
+    if (isOutcomeType(sig.returnType)) reasons.add("outcome_return");
+    if (depSummaries.some((d) => d.mayFail)) reasons.add("dependency_failure");
+    const failureReasons = Array.from(reasons).sort();
+    const mayFail = failureReasons.length > 0;
+
+    let costBound: CostBoundKind = "EXACT";
+    if (hasCycleFn.has(fnName) || fnPureLibCalls.has(fnName) || depSummaries.some((d) => d.costBound === "UNKNOWN")) {
+      costBound = "UNKNOWN";
+    } else if (fnDynamicWork.has(fnName) || depSummaries.some((d) => d.costBound === "CONSERVATIVE")) {
+      costBound = "CONSERVATIVE";
+    }
+
+    const bodyCanon = {
+      lets: sig.decl.body.lets.map((s) => [s.name, formatExpr(s.value)]),
+      result: formatExpr(sig.decl.body.result),
+    };
+    const semanticDigest = `sha256:${sha256Hex(
+      JSON.stringify({
+        id: fnId,
+        params: sig.params.map((p) => [
+          p.name,
+          canonicalTypeId(p.type),
+          Boolean(p.hasDefault),
+          p.defaultValue ? formatExpr(p.defaultValue) : null,
+        ]),
+        returnType: canonicalTypeId(sig.returnType),
+        body: bodyCanon,
+        caps,
+        depDigests,
+      })
+    )}`;
+
+    const summary: FunctionSummary = Object.freeze({
+      id: fnId,
+      moduleId: curModId,
+      name: fnName,
+      exported: Boolean(sig.exported),
+      params: Object.freeze(
+        sig.params.map((p) =>
+          Object.freeze({
+            name: p.name,
+            typeId: canonicalTypeId(p.type),
+            hasDefault: Boolean(p.hasDefault),
+          })
+        )
+      ),
+      returnTypeId: canonicalTypeId(sig.returnType),
+      directDependencies: Object.freeze(Array.from(directSet).sort()),
+      transitiveDependencies: Object.freeze(Array.from(transSet).sort()),
+      capabilities: Object.freeze(caps),
+      pure,
+      constructsActions,
+      mayFail,
+      failureReasons: Object.freeze(failureReasons),
+      costBound,
+      cacheEligible: pure && !mayFail,
+      parallelEligible: pure && !constructsActions,
+      semanticDigest,
+    });
+    functionSummaries.set(fnName, summary);
+    return summary;
+  };
+  for (const fnName of functions.keys()) {
+    summarizeFn(fnName);
+  }
+
   for (const h of handlers.values()) {
     const scope = new Map<string, SimonType>();
     if (h.decl.params.length === 1 && h.eventType) scope.set(h.decl.params[0]!.name, h.eventType);
@@ -2339,6 +2547,7 @@ function checkSingleModule(params: {
       fnBindings,
       resolvedCtors,
       resolvedCalls,
+      functionSummaries,
       requiredCapabilities: Object.freeze(requiredCapabilities),
     });
   }
@@ -2352,6 +2561,7 @@ function checkSingleModule(params: {
     nodeMap,
     resolvedCtors,
     resolvedCalls,
+    functionSummaries,
     linkedModule,
   };
 }
@@ -2421,6 +2631,7 @@ export function checkAst(
       limits,
       resolvedCtors: res.resolvedCtors,
       resolvedCalls: res.resolvedCalls,
+      functionSummaries: res.functionSummaries,
     });
     VALID_CHECKED_PROGRAMS.add(cp);
     return cp;
@@ -2807,6 +3018,7 @@ export function checkAst(
     moduleGraphMetrics: metrics,
     resolvedCtors: rootRes.resolvedCtors,
     resolvedCalls: rootRes.resolvedCalls,
+    functionSummaries: rootRes.functionSummaries,
   });
   VALID_CHECKED_PROGRAMS.add(cp);
   return cp;
