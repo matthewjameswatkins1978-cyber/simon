@@ -1,0 +1,37 @@
+module geom.shapes version "1.0"
+
+export type Point = { x: num, y: num }
+
+export type Segment2D = { start: Point, end: Point }
+
+fn clamp_positive(x: num) -> num = if x < 0 {
+  0
+} else {
+  x
+}
+
+export fn origin() -> Point = { x: 0, y: 0 }
+
+export fn translate(p: Point, dx: num, dy: num) -> Point = { x: (p.x + dx), y: (p.y + dy) }
+
+export fn scale_point(p: Point, factor: num) -> Point {
+  let f = clamp_positive(factor)
+  { x: (p.x * f), y: (p.y * f) }
+}
+
+export fn orbit_step(idx: num, radius: num) -> Point {
+  let r = clamp_positive(radius)
+  let angle = (idx * 0.7853981633974483)
+  { x: round((r * cos(angle))), y: round((r * sin(angle))) }
+}
+
+export fn ring_segments(count: num, radius: num) -> list<Segment2D> {
+  let indices = 0..count
+  map_ctx(indices, radius, make_ring_seg)
+}
+
+fn make_ring_seg(idx: num, radius: num) -> Segment2D {
+  let p0 = orbit_step(idx, radius)
+  let p1 = orbit_step((idx + 1), radius)
+  { start: p0, end: p1 }
+}

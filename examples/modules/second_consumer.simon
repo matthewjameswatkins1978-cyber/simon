@@ -1,0 +1,6 @@
+import geom.shapes { Point, translate }
+
+on shift(p: Point) -> list<action> {
+  let moved = translate(p, 10, 5)
+  [ui.text("pos", ((num_to_text(moved.x) ++ ",") ++ num_to_text(moved.y)))]
+}

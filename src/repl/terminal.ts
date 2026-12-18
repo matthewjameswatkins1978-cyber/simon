@@ -1,4 +1,5 @@
 import readline from "node:readline";
+import { ModuleResolver } from "../core/types.js";
 import { createSessionManager, SessionManager } from "./session.js";
 import { SessionResponse } from "./protocol.js";
 
@@ -6,6 +7,7 @@ export interface TerminalReplOptions {
   readonly manager?: SessionManager;
   readonly profile?: "reference" | "exhibit" | "pure";
   readonly withStdlib?: boolean;
+  readonly moduleResolver?: ModuleResolver;
 }
 
 export interface TerminalStepOutput {
@@ -63,7 +65,7 @@ export function formatTerminalResponse(res: SessionResponse): string {
 }
 
 export function createTerminalCommandHandler(opts: TerminalReplOptions = {}) {
-  const manager = opts.manager ?? createSessionManager();
+  const manager = opts.manager ?? createSessionManager(opts.moduleResolver ? { moduleResolver: opts.moduleResolver } : {});
   let reqCounter = 1;
   let requestSeq = 1;
   const openSeq = requestSeq++;
@@ -153,7 +155,7 @@ export function createTerminalCommandHandler(opts: TerminalReplOptions = {}) {
         return { input: line, response: res, text: prefix + formatTerminalResponse(res) };
       }
 
-      if (/^(let|fn|type|on)\b/.test(line)) {
+      if (/^(import|let|(?:export\s+)?(?:fn|type)|on)\b/.test(line)) {
         let res = track(manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, expectedRevision: currentRevision, operation: "define", arguments: { source: line } }));
         if (res.status === "validation_error" && res.error?.code === "DUPLICATE_DEFINITION") {
           res = track(manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, expectedRevision: currentRevision, operation: "replace", arguments: { source: line } }));

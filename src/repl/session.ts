@@ -7,6 +7,8 @@ import {
   CapabilityManifest,
   CheckedProgram,
   Diagnostic,
+  LinkedModule,
+  ModuleResolver,
   PureLibrary,
   SimonType,
   typeToString,
@@ -15,7 +17,15 @@ import { CONSOLE_MANIFEST, createConsoleHost } from "../host/console-capabilitie
 import { createExhibitHost, EXHIBIT_MANIFEST } from "../host/exhibit-capabilities.js";
 import { REFERENCE_MANIFEST } from "../host/reference-capabilities.js";
 import { CapabilityExecutor, HostGrants, run } from "../host/runner.js";
-import { createDefaultEcosystem, createLibraryIndex, formatModulesCompact, formatSearchHitsCompact, formatSymbolCompact, LibraryIndex } from "../library/index.js";
+import {
+  createDefaultEcosystem,
+  createLibraryIndex,
+  formatModulesCompact,
+  formatSearchHitsCompact,
+  formatSymbolCompact,
+  LibraryIndex,
+  projectNativeSimonModule,
+} from "../library/index.js";
 import { ALL_STD_LIBRARIES } from "../stdlib/index.js";
 import {
   createDefaultPresentationRegistry,
@@ -81,21 +91,24 @@ function emptyManifest(): CapabilityManifest {
 
 function parseDefinitionHeader(rawSource: string): { readonly ok: true; readonly kind: DefinitionKind; readonly name: string; readonly source: string } | { readonly ok: false; readonly message: string } {
   const src = rawSource.trim();
+  const impMatch = src.match(/^import\s+([a-zA-Z_][a-zA-Z0-9_.]*)(?:.*?\bas\s+([a-zA-Z_][a-zA-Z0-9_]*))?/);
+  if (impMatch) return { ok: true, kind: "import", name: impMatch[2] ?? impMatch[1]!, source: src };
   const letMatch = src.match(/^let\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=/);
   if (letMatch) return { ok: true, kind: "let", name: letMatch[1]!, source: src };
-  const fnMatch = src.match(/^fn\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/);
+  const fnMatch = src.match(/^(?:export\s+)?fn\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/);
   if (fnMatch) return { ok: true, kind: "fn", name: fnMatch[1]!, source: src };
-  const typeMatch = src.match(/^type\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=/);
+  const typeMatch = src.match(/^(?:export\s+)?type\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=/);
   if (typeMatch) return { ok: true, kind: "type", name: typeMatch[1]!, source: src };
   const onMatch = src.match(/^on\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/);
   if (onMatch) return { ok: true, kind: "on", name: onMatch[1]!, source: src };
-  return { ok: false, message: "Definition must begin with 'let <name> =', 'fn <name>(', 'type <Name> =', or 'on <event>('" };
+  return { ok: false, message: "Definition must begin with 'import <mod>', 'let <name> =', 'fn <name>(', 'type <Name> =', or 'on <event>('" };
 }
 
 function buildModuleSource(defs: readonly SessionDefinition[], evalExpr?: string): string {
-  const topDecls = defs.filter((d) => d.kind !== "let").map((d) => d.source);
+  const importDecls = defs.filter((d) => d.kind === "import").map((d) => d.source);
+  const topDecls = defs.filter((d) => d.kind !== "let" && d.kind !== "import").map((d) => d.source);
   const letDecls = defs.filter((d) => d.kind === "let").map((d) => d.source);
-  const parts: string[] = [...topDecls];
+  const parts: string[] = [...importDecls, ...topDecls];
 
   if (evalExpr !== undefined) {
     const bodyLines = [...letDecls, `let __repl_probe = ${evalExpr}`, `{ state: __repl_probe, actions: [] }`];
@@ -109,16 +122,17 @@ function buildModuleSource(defs: readonly SessionDefinition[], evalExpr?: string
 }
 
 function buildExportSource(defs: readonly SessionDefinition[]): string {
-  const topDecls = defs.filter((d) => d.kind !== "let").map((d) => d.source);
+  const importDecls = defs.filter((d) => d.kind === "import").map((d) => d.source);
+  const topDecls = defs.filter((d) => d.kind !== "let" && d.kind !== "import").map((d) => d.source);
   const letDecls = defs.filter((d) => d.kind === "let").map((d) => d.source);
   if (letDecls.length === 0) {
-    return topDecls.join("\n\n");
+    return [...importDecls, ...topDecls].join("\n\n");
   }
   const hasOn = defs.some((d) => d.kind === "on");
   if (hasOn) {
-    return [...topDecls, `// Session let bindings\nfn __session_bindings() -> unit {\n  ${letDecls.join("\n  ")}\n  ()\n}`].join("\n\n");
+    return [...importDecls, ...topDecls, `// Session let bindings\nfn __session_bindings() -> unit {\n  ${letDecls.join("\n  ")}\n  ()\n}`].join("\n\n");
   }
-  return [...topDecls, `on main() -> { state: unit, actions: list<action> } {\n  ${letDecls.join("\n  ")}\n  { state: (), actions: [] }\n}`].join("\n\n");
+  return [...importDecls, ...topDecls, `on main() -> { state: unit, actions: list<action> } {\n  ${letDecls.join("\n  ")}\n  { state: (), actions: [] }\n}`].join("\n\n");
 }
 
 function computeSnapshotHash(defs: readonly SessionDefinition[]): string {
@@ -148,18 +162,21 @@ function inferExprTypeAndCheck(
   defs: readonly SessionDefinition[],
   expr: string,
   manifest: CapabilityManifest,
-  libraries: readonly PureLibrary[]
+  libraries: readonly PureLibrary[],
+  moduleResolver?: ModuleResolver
 ): {
   readonly checked: CheckedProgram;
   readonly inferredType?: SimonType;
 } {
-  const topDecls = defs.filter((d) => d.kind !== "let").map((d) => d.source);
+  const importDecls = defs.filter((d) => d.kind === "import").map((d) => d.source);
+  const topDecls = [...importDecls, ...defs.filter((d) => d.kind !== "let" && d.kind !== "import").map((d) => d.source)];
   const letDecls = defs.filter((d) => d.kind === "let").map((d) => d.source);
+  const ctx = { manifest, libraries, ...(moduleResolver ? { moduleResolver } : {}) };
 
   // Probe inside a dummy fn/handler using block lets so check() infers __repl_probe's exact type
   const probeLines = [...letDecls, `let __repl_probe = ${expr}`, `()`];
   const probeSrc = [...topDecls, `fn __repl_typecheck() -> unit {\n  ${probeLines.join("\n  ")}\n}`].join("\n\n");
-  const probeChecked = check(probeSrc, { manifest, libraries });
+  const probeChecked = check(probeSrc, ctx);
 
   let inferredType: SimonType | undefined;
   for (const meta of probeChecked.nodeMap.values()) {
@@ -177,26 +194,28 @@ function inferExprTypeAndCheck(
   const typeStr = typeToString(inferredType);
   if (typeStr === "action") {
     const actSrc = [...topDecls, `on __repl_eval() -> list<action> {\n  ${[...letDecls, `[${expr}]`].join("\n  ")}\n}`].join("\n\n");
-    return { checked: check(actSrc, { manifest, libraries }), inferredType };
+    return { checked: check(actSrc, ctx), inferredType };
   }
 
   // If expr is list<action>, run as stateless handler; otherwise wrap in { state, actions: [] }
   if (inferredType.kind === "list" && inferredType.item.kind === "action") {
     const listActSrc = [...topDecls, `on __repl_eval() -> list<action> {\n  ${[...letDecls, expr].join("\n  ")}\n}`].join("\n\n");
-    return { checked: check(listActSrc, { manifest, libraries }), inferredType };
+    return { checked: check(listActSrc, ctx), inferredType };
   }
 
   const evalSrc = [
     ...topDecls,
     `on __repl_eval() -> { state: ${typeStr}, actions: list<action> } {\n  ${[...letDecls, `let __repl_res = ${expr}`, `{ state: __repl_res, actions: [] }`].join("\n  ")}\n}`,
   ].join("\n\n");
-  return { checked: check(evalSrc, { manifest, libraries }), inferredType };
+  return { checked: check(evalSrc, ctx), inferredType };
 }
 
 export interface SessionManagerOptions {
   readonly limits?: Partial<SessionLimits>;
   readonly presentationRegistry?: PresentationRegistry;
   readonly libraryIndex?: LibraryIndex;
+  readonly moduleResolver?: ModuleResolver;
+  readonly nativeModules?: readonly LinkedModule[];
   readonly grants?: HostGrants;
   readonly executors?: Readonly<Record<string, CapabilityExecutor>>;
 }
@@ -210,7 +229,20 @@ export interface SessionManager {
 export function createSessionManager(opts: SessionManagerOptions = {}): SessionManager {
   const limits: SessionLimits = { ...DEFAULT_SESSION_LIMITS, ...opts.limits };
   const presentationRegistry = opts.presentationRegistry ?? createDefaultPresentationRegistry();
-  const defaultEco = createDefaultEcosystem();
+  const baseEco = createDefaultEcosystem();
+  const defaultEco = (() => {
+    if (!opts.nativeModules || opts.nativeModules.length === 0) return baseEco;
+    const modules = [...baseEco.modules];
+    const entries = [...baseEco.entries];
+    const contracts = new Map(baseEco.contracts);
+    for (const nm of opts.nativeModules) {
+      const p = projectNativeSimonModule(nm);
+      modules.push(p.module);
+      entries.push(...p.entries);
+      for (const [k, v] of p.contracts) contracts.set(k, v);
+    }
+    return { modules, entries, contracts };
+  })();
   const sessions = new Map<string, SessionState>();
   const openRequestCache = new Map<string, RequestCacheEntry>();
   const evictedOpenRequestIds = new Set<string>();
@@ -252,10 +284,16 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
   }
 
   function makeIndex(s: SessionState): LibraryIndex {
+    const current = s.history[s.historyIndex];
+    const loadedNativeModules = (current?.definitions ?? [])
+      .filter((d) => d.kind === "import")
+      .map((d) => d.source.match(/^import\s+([a-zA-Z_][a-zA-Z0-9_.]*)/)?.[1])
+      .filter((x): x is string => Boolean(x));
     return (
       opts.libraryIndex ??
       createLibraryIndex(defaultEco, {
         loadedLibraries: s.libraries,
+        loadedNativeModules,
         manifest: s.manifest,
         grants: s.grants,
       })
@@ -326,13 +364,15 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
 
   function checkCandidate(defs: readonly SessionDefinition[], s: SessionState): CheckedProgram {
     const src = buildModuleSource(defs);
+    const ctx = {
+      manifest: s.manifest,
+      libraries: s.libraries,
+      ...(opts.moduleResolver ? { moduleResolver: opts.moduleResolver } : {}),
+    };
     if (src.trim().length === 0) {
-      return check("on __repl_idle() -> { state: unit, actions: list<action> } { { state: (), actions: [] } }", {
-        manifest: s.manifest,
-        libraries: s.libraries,
-      });
+      return check("on __repl_idle() -> { state: unit, actions: list<action> } { { state: (), actions: [] } }", ctx);
     }
-    return check(src, { manifest: s.manifest, libraries: s.libraries });
+    return check(src, ctx);
   }
 
   return {
@@ -942,7 +982,10 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
         }
 
         if (req.operation === "check") {
-          const checked = expr !== undefined ? inferExprTypeAndCheck(current.definitions, expr, s.manifest, s.libraries).checked : checkCandidate(current.definitions, s);
+          const checked =
+            expr !== undefined
+              ? inferExprTypeAndCheck(current.definitions, expr, s.manifest, s.libraries, opts.moduleResolver).checked
+              : checkCandidate(current.definitions, s);
           const idx = makeIndex(s);
           return {
             requestId: req.requestId,
@@ -1061,7 +1104,13 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
         if (!expr || expr.trim().length === 0) {
           return errResp(req, sid, current.revision, "validation_error", "EMPTY_EXPR", "Expected expression to evaluate", s);
         }
-        const { checked, inferredType } = inferExprTypeAndCheck(current.definitions, expr, s.manifest, s.libraries);
+        const { checked, inferredType } = inferExprTypeAndCheck(
+          current.definitions,
+          expr,
+          s.manifest,
+          s.libraries,
+          opts.moduleResolver
+        );
         if (checked.status !== "valid") {
           const idx = makeIndex(s);
           return {

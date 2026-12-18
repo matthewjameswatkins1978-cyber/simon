@@ -60,7 +60,7 @@ export const DEFAULT_SESSION_LIMITS: SessionLimits = {
   maxEvictedRequestIds: 512,
 };
 
-export type DefinitionKind = "let" | "fn" | "type" | "on";
+export type DefinitionKind = "import" | "let" | "fn" | "type" | "on";
 
 export interface SessionDefinition {
   readonly name: string;
@@ -127,7 +127,7 @@ export function splitTopLevelDefinitions(source: string): SessionDefinition[] {
   let bracketDepth = 0;
   let inString = false;
 
-  const isTopDecl = (line: string): boolean => /^(type|let|fn|on)\s+[a-zA-Z_][a-zA-Z0-9_]*/.test(line.trim());
+  const isTopDecl = (line: string): boolean => /^(module|import|(?:export\s+)?(?:type|fn)|let|on)\s+[a-zA-Z_][a-zA-Z0-9_]*/.test(line.trim());
 
   for (const line of lines) {
     const trimmed = line.trim();

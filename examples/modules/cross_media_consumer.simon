@@ -1,0 +1,21 @@
+import geom.shapes as g
+import music.rhythm as r
+
+fn emit_step_draw(seg: g.Segment2D) -> action {
+  let dx = (seg.end.x - seg.start.x)
+  let dy = (seg.end.y - seg.start.y)
+  let dist = clamp(round(sqrt(((dx * dx) + (dy * dy)))), 1, 500)
+  turtle.forward(dist)
+}
+
+fn is_active(step: r.PulseStep) -> bool = step.active
+
+fn emit_step_note(step: r.PulseStep) -> action = music.note(clamp(step.pitch, 0, 127), 0, 0.25, step.velocity)
+
+on render(e: { count: num, hits: num, radius: num, base_pitch: num }) -> list<action> {
+  let segs = g.ring_segments(e.count, e.radius)
+  let draw_actions = segs |> map(emit_step_draw)
+  let pulse = r.euclid_pulse(e.count, e.hits, e.base_pitch) |> r.transpose_steps(2)
+  let note_actions = pulse |> filter(is_active) |> map(emit_step_note)
+  concat(draw_actions, note_actions)
+}

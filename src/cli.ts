@@ -4,8 +4,10 @@
  */
 
 import fs from "node:fs";
-import { check, format, inspect, patchNode, plan } from "./core/index.js";
+import path from "node:path";
+import { check, format, inspect, isValidModuleId, ModuleResolver, patchNode, plan } from "./core/index.js";
 import { REFERENCE_MANIFEST } from "./host/reference-capabilities.js";
+import { createDefaultEcosystem, validateLibraryEcosystem } from "./library/index.js";
 import { startTerminalRepl } from "./repl/terminal.js";
 import { ALL_STD_LIBRARIES } from "./stdlib/index.js";
 
@@ -14,15 +16,75 @@ function flag(name: string): string | undefined {
   return idx !== -1 ? process.argv[idx + 1] : undefined;
 }
 
+function flags(name: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < process.argv.length; i++) {
+    if (process.argv[i] === name && process.argv[i + 1] !== undefined) {
+      out.push(process.argv[i + 1]!);
+    }
+  }
+  return out;
+}
+
+function createOfflineCliModuleResolver(dirs: readonly string[], explicitPairs: readonly string[]): ModuleResolver | undefined {
+  if (dirs.length === 0 && explicitPairs.length === 0) return undefined;
+  const explicit = new Map<string, string>();
+  for (const pair of explicitPairs) {
+    const eq = pair.indexOf("=");
+    if (eq > 0) {
+      const id = pair.slice(0, eq);
+      const file = pair.slice(eq + 1);
+      if (isValidModuleId(id) && file.length > 0) {
+        explicit.set(id, path.resolve(file));
+      }
+    }
+  }
+  const resolvedDirs = dirs.map((d) => path.resolve(d));
+  return {
+    resolve(moduleId: string) {
+      if (!isValidModuleId(moduleId)) return null;
+      const expPath = explicit.get(moduleId);
+      if (expPath && fs.existsSync(expPath)) {
+        return { moduleId, source: fs.readFileSync(expPath, "utf8") };
+      }
+      const relSlash = `${moduleId.split(".").join(path.sep)}.simon`;
+      const relUnderscore = `${moduleId.split(".").join("_")}.simon`;
+      const relDot = `${moduleId}.simon`;
+      for (const dir of resolvedDirs) {
+        for (const rel of [relSlash, relUnderscore, relDot]) {
+          const candidate = path.resolve(dir, rel);
+          if (!candidate.startsWith(dir + path.sep) && candidate !== dir) continue;
+          if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+            return { moduleId, source: fs.readFileSync(candidate, "utf8") };
+          }
+        }
+      }
+      return null;
+    },
+  };
+}
+
 const cmd = process.argv[2];
 const filePath = process.argv[3];
+const moduleResolver = createOfflineCliModuleResolver(flags("--module-dir"), flags("--module"));
+
+if (cmd === "doctor") {
+  const eco = createDefaultEcosystem();
+  const report = validateLibraryEcosystem(eco, {
+    pureLibraries: ALL_STD_LIBRARIES,
+    manifests: [{ moduleId: "cap.reference", manifest: REFERENCE_MANIFEST }],
+    ...(moduleResolver ? { moduleResolver } : {}),
+  });
+  console.log(JSON.stringify(report, null, 2));
+  process.exit(report.ok ? 0 : 1);
+}
 
 if (cmd === "repl") {
   const useStd = process.argv.includes("--std") || !process.argv.includes("--no-std");
-  startTerminalRepl({ withStdlib: useStd });
+  startTerminalRepl({ withStdlib: useStd, ...(moduleResolver ? { moduleResolver } : {}) });
 } else {
   if (!cmd || !filePath) {
-    console.error("Usage: simon <repl|check|format|inspect|plan|patch> [file.simon] [--std] [--event ev] [--payload json] [--state json] [--holes|--caps|--at N] [--rev sha] [--node id] [--replace expr]");
+    console.error("Usage: simon <repl|doctor|check|format|inspect|plan|patch> [file.simon] [--std] [--module-dir dir] [--module id=path] [--event ev] [--payload json] [--state json] [--holes|--caps|--modules|--at N] [--rev sha] [--node id] [--replace expr]");
     process.exit(1);
   }
 
@@ -31,6 +93,7 @@ const useStd = process.argv.includes("--std");
 const checked = check(source, {
   manifest: REFERENCE_MANIFEST,
   libraries: useStd ? ALL_STD_LIBRARIES : [],
+  ...(moduleResolver ? { moduleResolver } : {}),
 });
 
 if (cmd === "check") {
@@ -58,9 +121,11 @@ if (cmd === "inspect") {
     ? ({ kind: "holes" } as const)
     : process.argv.includes("--caps")
       ? ({ kind: "capabilities" } as const)
-      : atRaw !== undefined
-        ? ({ kind: "at", offset: Number(atRaw) } as const)
-        : ({ kind: "summary" } as const);
+      : process.argv.includes("--modules")
+        ? ({ kind: "modules" } as const)
+        : atRaw !== undefined
+          ? ({ kind: "at", offset: Number(atRaw) } as const)
+          : ({ kind: "summary" } as const);
   console.log(JSON.stringify(inspect(checked, query), null, 2));
   process.exit(0);
 }
