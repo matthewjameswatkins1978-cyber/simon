@@ -1,0 +1,41 @@
+// Musical events: Note, Rest, and Control variants with exhaustive matching.
+
+type MusicEvent =
+  | Note { pitch: num, start: num, duration: num, velocity: num }
+  | Rest { duration: num }
+  | Control { name: text, value: num }
+
+fn transpose_event(ev: MusicEvent, semitones: num) -> MusicEvent {
+  match ev {
+    Note { pitch, start, duration, velocity } =>
+      Note { pitch: pitch + semitones, start: start, duration: duration, velocity: velocity },
+    Rest { duration } => Rest { duration: duration },
+    Control { name, value } => Control { name: name, value: value }
+  }
+}
+
+fn emit_event(ev: MusicEvent) -> list<action> {
+  match ev {
+    Note { pitch, start, duration, velocity } =>
+      [music.note(pitch, start, duration, velocity)],
+    Rest { duration } =>
+      [ui.text("rest", "rest")],
+    Control { name, value } =>
+      [ui.text(name, "control")]
+  }
+}
+
+fn transpose_by_2(ev: MusicEvent) -> MusicEvent {
+  transpose_event(ev, 2)
+}
+
+on init() -> list<action> {
+  let phrase = [
+    Note { pitch: 60, start: 0, duration: 0.5, velocity: 0.85 },
+    Rest { duration: 0.25 },
+    Control { name: "cutoff", value: 0.7 },
+    Note { pitch: 64, start: 0.75, duration: 0.5, velocity: 0.9 }
+  ]
+  let shifted = map(phrase, transpose_by_2)
+  flatten(map(shifted, emit_event))
+}

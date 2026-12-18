@@ -1,0 +1,11 @@
+// Consumer importing native variant type and pattern-based transforms.
+import examples.language.shapes_lib as shapes
+
+on init() -> list<action> {
+  let sq = shapes.Square { side: 10 }
+  let scaled = shapes.scale_shape(sq, 3)
+  let dist = shapes.shape_perimeter_hint(scaled)
+  let tri = shapes.Triangle { base: 8, height: 6 }
+  let tri_dist = shapes.shape_perimeter_hint(tri)
+  [turtle.forward(dist), turtle.turn(90), turtle.forward(tri_dist)]
+}

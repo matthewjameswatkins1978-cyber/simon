@@ -1,0 +1,20 @@
+// Native reusable geometry module exposing a variant type and pattern transforms.
+module examples.language.shapes_lib
+
+export type Shape =
+  | Square { side: num }
+  | Triangle { base: num, height: num }
+
+export fn scale_shape(s: Shape, factor: num) -> Shape {
+  match s {
+    Square { side } => Square { side: side * factor },
+    Triangle { base, height } => Triangle { base: base * factor, height: height * factor }
+  }
+}
+
+export fn shape_perimeter_hint(s: Shape) -> num {
+  match s {
+    Square { side } => side * 4,
+    Triangle { base, height } => base + height * 2
+  }
+}

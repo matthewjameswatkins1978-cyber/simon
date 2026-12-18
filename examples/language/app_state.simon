@@ -1,0 +1,47 @@
+// Interactive application state: Idle, Playing, Paused, and Failed.
+
+type AppState =
+  | Idle
+  | Playing { track: text, beat: num }
+  | Paused { track: text, beat: num }
+  | Failed { reason: text }
+
+fn step_state(state: AppState, cmd: text) -> AppState {
+  match state {
+    Idle => match cmd {
+      "play" => Playing { track: "intro", beat: 0 },
+      _ => Idle
+    },
+    Playing { track, beat } => match cmd {
+      "pause" => Paused { track: track, beat: beat },
+      "stop" => Idle,
+      "tick" => Playing { track: track, beat: beat + 1 },
+      _ => Playing { track: track, beat: beat }
+    },
+    Paused { track, beat } => match cmd {
+      "play" => Playing { track: track, beat: beat },
+      "stop" => Idle,
+      _ => Paused { track: track, beat: beat }
+    },
+    Failed { reason } => match cmd {
+      "reset" => Idle,
+      _ => Failed { reason: reason }
+    }
+  }
+}
+
+fn state_label(state: AppState) -> text {
+  match state {
+    Idle => "idle",
+    Playing { track, beat } => track,
+    Paused { track, beat } => track,
+    Failed { reason } => reason
+  }
+}
+
+on init() -> list<action> {
+  let s1 = step_state(Idle, "play")
+  let s2 = step_state(s1, "tick")
+  let s3 = step_state(s2, "pause")
+  [ui.text("status", state_label(s3))]
+}

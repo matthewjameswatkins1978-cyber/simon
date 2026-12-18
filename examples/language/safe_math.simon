@@ -1,0 +1,34 @@
+// Safe mathematical computation using Option<num> and Outcome<num>.
+
+fn safe_div(a: num, b: num) -> Outcome<num> {
+  if b == 0 {
+    Err("division by zero")
+  } else {
+    Ok(a / b)
+  }
+}
+
+fn safe_sqrt(x: num) -> Option<num> {
+  if x < 0 {
+    None
+  } else {
+    Some(sqrt(x))
+  }
+}
+
+fn normalize_ratio(a: num, b: num) -> num {
+  match safe_div(a, b) {
+    Ok(q) => match safe_sqrt(q) {
+      Some(r) => r,
+      None => 0
+    },
+    Err(msg) => -1
+  }
+}
+
+on init() -> list<action> {
+  let ok_val = normalize_ratio(16, 4)
+  let neg_val = normalize_ratio(-9, 1)
+  let zero_val = normalize_ratio(10, 0)
+  [turtle.forward(ok_val + neg_val + zero_val)]
+}
