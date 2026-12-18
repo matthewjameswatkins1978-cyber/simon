@@ -696,7 +696,7 @@ export interface ResolvedCtorMeta {
 export type CostBoundKind = "EXACT" | "CONSERVATIVE" | "UNKNOWN";
 export type CostClass = "constant_shape" | "input_dependent" | "unknown";
 export type FailureBehavior = "PROVEN_TOTAL" | "MAY_FAIL" | "UNKNOWN";
-export type SummaryStatus = "complete" | "invalid_program" | "budget_exhausted";
+export type SummaryStatus = "complete" | "invalid_program" | "budget_exhausted" | "unavailable";
 
 export interface FunctionParamSummary {
   readonly name: string;

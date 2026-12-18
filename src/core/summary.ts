@@ -7,6 +7,7 @@
 import { ResourceBudget } from "./budget.js";
 import { BUILTIN_MAP } from "./builtins.js";
 import { hasCapabilityConstraints } from "./callables.js";
+import { isCheckedProgramAuthentic } from "./checker.js";
 import { utf8ByteLength } from "./data.js";
 import { sha256Hex } from "./hash.js";
 import { LinkedModule } from "./modules.js";
@@ -577,6 +578,7 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
       depDigests.push(`${depId}=${depSum.semanticDigest ?? depSum.analysisStatus}`);
     }
 
+    let missingImpDep = false;
     for (const impKey of Array.from(directImportedDeps).sort()) {
       if (!chargeStep()) break;
       directDepIds.add(impKey);
@@ -595,7 +597,7 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
         for (const pl of impSum.pureLibraryDependencies) allPureLibDeps.add(pl);
         depDigests.push(`${impKey}=${impSum.semanticDigest ?? impSum.analysisStatus}`);
       } else {
-        depDigests.push(`${impKey}=missing_summary`);
+        missingImpDep = true;
       }
     }
 
@@ -603,6 +605,12 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
 
     if (budget.isExhausted) {
       const s = buildDegradedSummary(sig, "budget_exhausted", ["analysis_budget_exhausted"]);
+      summaries.set(fnName, s);
+      return s;
+    }
+
+    if (missingImpDep) {
+      const s = buildDegradedSummary(sig, "unavailable", ["missing_dependency_summary"]);
       summaries.set(fnName, s);
       return s;
     }
@@ -735,33 +743,124 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
 
 /**
  * Compute FunctionSummaries on demand for a CheckedProgram (used by optional tooling
- * or embedded profiles that defer summary analysis).
+ * or embedded profiles that defer summary analysis). Topologically reconstructs
+ * summaries across the already-checked, pinned module DAG using a shared ResourceBudget.
  */
 export function analyzeProgramSummaries(checked: CheckedProgram): ReadonlyMap<string, FunctionSummary> {
-  if (checked.functionSummaries) return checked.functionSummaries;
-  const modId = checked.moduleId ?? "<main>";
-  const linkedDeps = checked.linkedModules ?? new Map<string, LinkedModule>();
-  const importedNamespaces = new Map<string, LinkedModule>();
-  const importedFns = new Map<string, { readonly moduleId: string; readonly fnName: string; readonly sig: CheckedFnSig }>();
-  if (checked.ast?.imports) {
-    for (const imp of checked.ast.imports) {
-      const dep = linkedDeps.get(imp.moduleId);
-      if (!dep) continue;
-      importedNamespaces.set(imp.alias ?? imp.moduleId, dep);
-      for (const item of imp.items ?? []) {
-        const sig = dep.functions.get(item.name);
-        if (sig) importedFns.set(item.alias ?? item.name, { moduleId: imp.moduleId, fnName: item.name, sig });
-      }
+  if (!isCheckedProgramAuthentic(checked)) {
+    const modId = checked.moduleId ?? "<main>";
+    const degraded = new Map<string, FunctionSummary>();
+    for (const sig of checked.functions.values()) {
+      degraded.set(
+        sig.name,
+        Object.freeze({
+          id: `${modId}:${sig.name}`,
+          moduleId: modId,
+          name: sig.name,
+          exported: Boolean(sig.exported),
+          analysisStatus: "invalid_program" as SummaryStatus,
+          params: Object.freeze(
+            sig.params.map((p) =>
+              Object.freeze({
+                name: p.name,
+                typeId: canonicalTypeId(p.type),
+                hasDefault: Boolean(p.hasDefault),
+              })
+            )
+          ),
+          returnTypeId: canonicalTypeId(sig.returnType),
+          directDependencies: Object.freeze([]),
+          transitiveDependencies: Object.freeze([]),
+          pureLibraryDependencies: Object.freeze([]),
+          capabilities: Object.freeze([]),
+          pure: false,
+          deterministic: false,
+          constructsActions: containsTypeKind(sig.returnType, "action") || sig.params.some((p) => containsTypeKind(p.type, "action")),
+          failureBehavior: "UNKNOWN",
+          mayFail: true,
+          failureReasons: Object.freeze(["unauthentic_program"]),
+          resourceExhaustionPossible: true,
+          costBound: "UNKNOWN",
+          costClass: "unknown",
+          hasTrustworthyCostInfo: false,
+          hasTrustworthyDependencyIdentity: false,
+          cacheEligible: false,
+          parallelEligible: false,
+          semanticDigest: null,
+        })
+      );
     }
+    return degraded;
   }
+
+  if (checked.functionSummaries && checked.summaryAvailability === "available") {
+    return checked.functionSummaries;
+  }
+
+  const rootId = checked.moduleId ?? "<main>";
   const budget = new ResourceBudget("summary", {
     work: checked.limits.maxSummaryWork,
     bytes: checked.limits.maxSummaryBytes,
   });
+  const programValid = checked.status === "valid";
+
+  const buildImportViews = (
+    imports: readonly { readonly moduleId: string; readonly alias?: string; readonly items?: readonly { readonly name: string; readonly alias?: string }[] }[] | undefined,
+    depMap: ReadonlyMap<string, LinkedModule>
+  ) => {
+    const importedNamespaces = new Map<string, LinkedModule>();
+    const importedFns = new Map<string, { readonly moduleId: string; readonly fnName: string; readonly sig: CheckedFnSig }>();
+    if (imports) {
+      for (const imp of imports) {
+        const dep = depMap.get(imp.moduleId);
+        if (!dep) continue;
+        if (imp.alias !== undefined || !imp.items || imp.items.length === 0) {
+          importedNamespaces.set(imp.alias ?? imp.moduleId, dep);
+        }
+        for (const item of imp.items ?? []) {
+          const sig = dep.functions.get(item.name);
+          if (sig) importedFns.set(item.alias ?? item.name, { moduleId: imp.moduleId, fnName: item.name, sig });
+        }
+      }
+    }
+    return { importedNamespaces, importedFns };
+  };
+
+  const reconstructedModules = new Map<string, LinkedModule>();
+  const origModules = checked.linkedModules ?? new Map<string, LinkedModule>();
+  for (const modId of checked.moduleOrder ?? []) {
+    if (modId === rootId) continue;
+    const mod = origModules.get(modId);
+    if (!mod) continue;
+    if (mod.functionSummaries) {
+      reconstructedModules.set(modId, mod);
+      continue;
+    }
+    const { importedNamespaces, importedFns } = buildImportViews(mod.ast.imports, reconstructedModules);
+    const modSummaries = computeFunctionSummaries({
+      moduleId: modId,
+      functions: mod.functions,
+      linkedDeps: reconstructedModules,
+      importedNamespaces,
+      importedFns,
+      pureFunctions: checked.pureFunctions,
+      manifest: checked.manifest,
+      nodeMap: mod.nodeMap ?? new Map(),
+      resolvedCtors: mod.resolvedCtors ?? new Map(),
+      resolvedCalls: mod.resolvedCalls ?? new Map(),
+      programValid,
+      limits: checked.limits,
+      budget,
+    });
+    reconstructedModules.set(modId, Object.freeze({ ...mod, functionSummaries: modSummaries }));
+  }
+
+  const rootDeps = reconstructedModules.size > 0 ? reconstructedModules : origModules;
+  const { importedNamespaces, importedFns } = buildImportViews(checked.ast?.imports, rootDeps);
   return computeFunctionSummaries({
-    moduleId: modId,
+    moduleId: rootId,
     functions: checked.functions,
-    linkedDeps,
+    linkedDeps: rootDeps,
     importedNamespaces,
     importedFns,
     pureFunctions: checked.pureFunctions,
@@ -769,7 +868,7 @@ export function analyzeProgramSummaries(checked: CheckedProgram): ReadonlyMap<st
     nodeMap: checked.nodeMap,
     resolvedCtors: checked.resolvedCtors ?? new Map(),
     resolvedCalls: checked.resolvedCalls ?? new Map(),
-    programValid: checked.status === "valid",
+    programValid,
     limits: checked.limits,
     budget,
   });

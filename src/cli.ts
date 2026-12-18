@@ -10,6 +10,7 @@ import { REFERENCE_MANIFEST } from "./host/reference-capabilities.js";
 import { createDefaultEcosystem, validateLibraryEcosystem } from "./library/index.js";
 import { startTerminalRepl } from "./repl/terminal.js";
 import { ALL_STD_LIBRARIES } from "./stdlib/index.js";
+import { formatTestReportHuman, formatTestReportJson, runTestSuite, TestSuiteSpec } from "./testing/index.js";
 
 function flag(name: string): string | undefined {
   const idx = process.argv.indexOf(name);
@@ -103,6 +104,35 @@ if (cmd === "doctor") {
   });
   console.log(JSON.stringify(report, null, 2));
   process.exit(report.ok ? 0 : 1);
+}
+
+if (cmd === "test") {
+  if (!filePath || !fs.existsSync(filePath)) {
+    console.error("Usage: simon test <suite.json> [--json] [--seed N] [--module-dir dir] [--module id=path]");
+    process.exit(1);
+  }
+  const rawSuite = JSON.parse(fs.readFileSync(filePath, "utf8")) as Omit<TestSuiteSpec, "context">;
+  const seedFlag = flag("--seed");
+  const parsedSeed = seedFlag !== undefined ? Number(seedFlag) : rawSuite.seed;
+  if (seedFlag !== undefined && (!Number.isInteger(parsedSeed) || !Number.isSafeInteger(parsedSeed))) {
+    console.error(`Invalid --seed '${seedFlag}'`);
+    process.exit(1);
+  }
+  const report = runTestSuite({
+    ...rawSuite,
+    ...(parsedSeed !== undefined ? { seed: parsedSeed } : {}),
+    context: {
+      manifest: REFERENCE_MANIFEST,
+      libraries: ALL_STD_LIBRARIES,
+      ...(moduleResolver ? { moduleResolver } : {}),
+    },
+  });
+  if (process.argv.includes("--json")) {
+    console.log(formatTestReportJson(report));
+  } else {
+    console.log(formatTestReportHuman(report));
+  }
+  process.exit(report.status === "passed" ? 0 : 1);
 }
 
 if (cmd === "repl") {

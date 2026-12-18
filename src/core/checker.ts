@@ -2379,6 +2379,7 @@ function checkSingleModule(params: {
       privateFnNames,
       privateTypeNames,
       fnBindings,
+      nodeMap,
       resolvedCtors,
       resolvedCalls,
       ...(functionSummaries ? { functionSummaries } : {}),

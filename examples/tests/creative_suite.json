@@ -1,0 +1,57 @@
+{
+  "name": "creative_suite",
+  "seed": 42,
+  "cases": [
+    {
+      "id": "gfx_turtle_box",
+      "name": "Turtle square draws 4 forward/turn pairs",
+      "source": "fn side(d: num) -> list<action> = [turtle.forward(d), turtle.turn(90)]\non init() -> list<action> = concat(side(40), side(40))",
+      "expect": {
+        "kind": "actions",
+        "actions": [
+          { "capability": "turtle.forward", "args": [40] },
+          { "capability": "turtle.turn", "args": [90] },
+          { "capability": "turtle.forward", "args": [40] },
+          { "capability": "turtle.turn", "args": [90] }
+        ]
+      }
+    },
+    {
+      "id": "music_exact_rhythm",
+      "name": "Exact rational triplet sum 1/3r + 1/3r + 1/3r == 1",
+      "source": "fn triplet_sum() -> { n: num, d: num } = time.add(time.add(1/3r, 1/3r), 1/3r)\non init() -> list<action> = [turtle.forward(triplet_sum().n / triplet_sum().d)]",
+      "expect": { "kind": "equals", "value": 1 }
+    },
+    {
+      "id": "math_domain_refusal",
+      "name": "Negative sqrt refuses with NON_FINITE_NUMBER",
+      "source": "on init(e: { x: num }) -> list<action> = [turtle.forward(sqrt(e.x))]",
+      "payload": { "x": -4 },
+      "expect": { "kind": "error", "code": "NON_FINITE_NUMBER" }
+    }
+  ],
+  "properties": [
+    {
+      "id": "prop_abs_nonneg",
+      "name": "abs(x) >= 0 for all sampled integers",
+      "source": "on init(e: { x: num }) -> list<action> = [turtle.forward(if abs(e.x) >= 0 { 1 } else { 0 })]",
+      "generator": { "kind": "record", "fields": { "x": { "kind": "int", "min": -50, "max": 50 } } },
+      "trials": 20,
+      "invariant": "no_error"
+    }
+  ],
+  "stateMachines": [
+    {
+      "id": "game_counter_sm",
+      "name": "Bounded game score transitions and replay",
+      "source": "on step(s: { score: num, active: bool }, e: { delta: num }) -> { state: { score: num, active: bool }, actions: list<action> } = { state: { score: clamp(s.score + e.delta, 0, 100), active: s.active }, actions: [] }",
+      "initialState": { "score": 10, "active": true },
+      "steps": [
+        { "event": "step", "payload": { "delta": 25 }, "expect": { "kind": "equals", "value": { "score": 35, "active": true } } },
+        { "event": "step", "payload": { "delta": 90 }, "expect": { "kind": "equals", "value": { "score": 100, "active": true } } },
+        { "event": "step", "payload": { "delta": -150 }, "expect": { "kind": "equals", "value": { "score": 0, "active": true } } }
+      ],
+      "verifyDeterministicReplay": true
+    }
+  ]
+}
