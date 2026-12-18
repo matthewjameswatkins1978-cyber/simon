@@ -1,9 +1,16 @@
 /**
- * SIMON-AI-PILOT-001: Held-out comparative AI evaluation harness (Simon vs JS vs Python)
- * across 4 experimental conditions with disposable subprocess sandboxes and independent oracles.
+ * SIMON-AI-PILOT-001 / 001A: Held-out comparative AI evaluation harness (Simon vs JS vs Python).
+ *
+ * IMPORTANT SECURITY BOUNDARY:
+ * - Simon candidates always execute deterministically through Simon's pure check()/plan() kernel.
+ * - `runTrustedReferenceJs` and `runTrustedReferencePython` are bounded child-process runners
+ *   for TRUSTED reference-solution verification only. They share the host filesystem and
+ *   network stack and DO NOT constitute a security sandbox.
+ * - Untrusted model-generated JS and Python default to fail-closed refusal (`isolation_unavailable`)
+ *   unless an independently qualified `IsolationBackend` (`qualifiedForUntrusted: true`) is supplied.
  */
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { encode as encodeO200k } from "gpt-tokenizer/encoding/o200k_base";
 import {
   check,
@@ -21,11 +28,34 @@ import { discoverModelAccess, ModelAccessDiscovery, ModelAdapter } from "./adapt
 import { wilsonInterval } from "./eval_tasks.js";
 
 export type PilotLanguage = "simon" | "js" | "python";
+export type ExecutionTrust = "trusted_reference" | "untrusted_generated";
 export type PilotCondition =
   | "A_unassisted"
   | "B_checked_repair"
   | "C_simon_semantic"
   | "D_constrained_gbnf";
+
+export interface SubprocessLimits {
+  readonly timeoutMs?: number;
+  readonly maxOutputBytes?: number;
+}
+
+export interface IsolationBackend {
+  readonly id: string;
+  readonly qualifiedForUntrusted: boolean;
+  executeJs(
+    code: string,
+    fnName: string,
+    inputs: readonly unknown[],
+    limits?: SubprocessLimits
+  ): Promise<SandboxOutcome>;
+  executePython(
+    code: string,
+    fnName: string,
+    inputs: readonly unknown[],
+    limits?: SubprocessLimits
+  ): Promise<SandboxOutcome>;
+}
 
 export interface PilotCase {
   readonly input: unknown;
@@ -42,14 +72,23 @@ export interface PilotTask {
   readonly modules?: readonly { readonly moduleId: string; readonly source: string }[];
   readonly useStdlib?: boolean;
   readonly cases: readonly PilotCase[];
-  readonly extractSimonOutput: (actions: readonly { readonly capability: string; readonly args: readonly unknown[] }[]) => unknown;
+  readonly extractSimonOutput: (
+    actions: readonly { readonly capability: string; readonly args: readonly unknown[] }[]
+  ) => unknown;
   readonly references: Readonly<Record<PilotLanguage, string>>;
 }
 
 export interface SandboxOutcome {
   readonly ok: boolean;
   readonly results?: readonly unknown[];
-  readonly errorKind?: "syntax" | "runtime" | "timeout" | "capability" | "mismatch";
+  readonly errorKind?:
+    | "syntax"
+    | "runtime"
+    | "timeout"
+    | "output_limit"
+    | "capability"
+    | "mismatch"
+    | "isolation_unavailable";
   readonly error?: string;
 }
 
@@ -63,103 +102,191 @@ function sanitizedEnv(): NodeJS.ProcessEnv {
   return env;
 }
 
+function killProcessTree(pid: number | undefined): void {
+  if (!pid) return;
+  if (process.platform === "win32") {
+    spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], {
+      stdio: "ignore",
+      timeout: 1500,
+    });
+  } else {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      // process may have already exited
+    }
+  }
+}
+
 /**
- * Execute untrusted JS in a disposable subprocess with code-generation-from-strings disabled,
- * sanitized environment (no API keys), strict timeout, and bounded stdout/stderr.
+ * Bounded async child-process runner that enforces stdout/stderr byte limits
+ * incrementally DURING execution and kills the process tree immediately on overflow or timeout.
  */
-export function runDisposableJs(code: string, fnName: string, inputs: readonly unknown[]): SandboxOutcome {
-  const runner = `
-    let buf = "";
-    process.stdin.setEncoding("utf8");
-    process.stdin.on("data", (d) => { buf += d; });
-    process.stdin.on("end", () => {
+function runBoundedChildProcess(
+  exe: string,
+  args: readonly string[],
+  stdinData: string,
+  limits: SubprocessLimits = {}
+): Promise<SandboxOutcome> {
+  const timeoutMs = limits.timeoutMs ?? 2000;
+  const maxOutputBytes = limits.maxOutputBytes ?? 65_536;
+
+  return new Promise((resolve) => {
+    const child = spawn(exe, args, {
+      env: sanitizedEnv(),
+      stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
+    });
+
+    const stdoutChunks: Buffer[] = [];
+    const stderrChunks: Buffer[] = [];
+    let stdoutBytes = 0;
+    let stderrBytes = 0;
+    let settled = false;
+
+    const finish = (outcome: SandboxOutcome) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(outcome);
+    };
+
+    const timer = setTimeout(() => {
+      killProcessTree(child.pid);
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      finish({
+        ok: false,
+        errorKind: "timeout",
+        error: `Subprocess exceeded ${timeoutMs}ms timeout`,
+      });
+    }, timeoutMs);
+
+    child.stdout.on("data", (chunk: Buffer) => {
+      stdoutBytes += chunk.byteLength;
+      if (stdoutBytes > maxOutputBytes) {
+        killProcessTree(child.pid);
+        child.stdout.destroy();
+        child.stderr.destroy();
+        finish({
+          ok: false,
+          errorKind: "output_limit",
+          error: `Subprocess stdout exceeded maxOutputBytes (${maxOutputBytes}) during execution`,
+        });
+        return;
+      }
+      stdoutChunks.push(chunk);
+    });
+
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderrBytes += chunk.byteLength;
+      if (stderrBytes > maxOutputBytes) {
+        killProcessTree(child.pid);
+        child.stdout.destroy();
+        child.stderr.destroy();
+        finish({
+          ok: false,
+          errorKind: "output_limit",
+          error: `Subprocess stderr exceeded maxOutputBytes (${maxOutputBytes}) during execution`,
+        });
+        return;
+      }
+      stderrChunks.push(chunk);
+    });
+
+    child.on("error", (err) => {
+      finish({
+        ok: false,
+        errorKind: "runtime",
+        error: err.message,
+      });
+    });
+
+    child.on("close", (code) => {
+      if (settled) return;
+      const stdout = Buffer.concat(stdoutChunks).toString("utf8");
+      const stderr = Buffer.concat(stderrChunks).toString("utf8");
+      if (code !== 0) {
+        const snippet = stderr.slice(0, 500);
+        finish({
+          ok: false,
+          errorKind: snippet.includes("SyntaxError") ? "syntax" : "runtime",
+          error: snippet || `Exited with status ${code}`,
+        });
+        return;
+      }
       try {
-        const { code, fnName, inputs } = JSON.parse(buf);
-        const fsMod = {};
-        const mod = { exports: {} };
-        const fn = new Function("exports", "module", code + "\\nreturn typeof " + fnName + " === 'function' ? " + fnName + " : mod.exports." + fnName + ";");
-        const target = fn(mod.exports, mod);
-        if (typeof target !== "function") {
-          process.stdout.write(JSON.stringify({ ok: false, errorKind: "runtime", error: "Missing function " + fnName }));
-          return;
-        }
-        const results = inputs.map((x) => target(x));
-        process.stdout.write(JSON.stringify({ ok: true, results }));
+        finish(JSON.parse(stdout) as SandboxOutcome);
       } catch (e) {
-        const name = e && e.name ? e.name : "";
-        const errorKind = name === "SyntaxError" ? "syntax" : "runtime";
-        process.stdout.write(JSON.stringify({ ok: false, errorKind, error: String(e && e.message ? e.message : e) }));
+        finish({
+          ok: false,
+          errorKind: "runtime",
+          error: `Invalid runner JSON output: ${String(e)}`,
+        });
       }
     });
-  `;
-  // Note: outer node uses default flags to load runner Function once, OR evaluate via stdin module import.
-  // Better: run node --disallow-code-generation-from-strings with an inline ESM data URL or temp-free wrapper:
-  // Since --disallow-code-generation-from-strings blocks `new Function`, use a pure AST/ESM wrapper via base64 data: URL!
+
+    child.stdin.on("error", () => {
+      // ignore EPIPE if child exits early
+    });
+    child.stdin.end(stdinData, "utf8");
+  });
+}
+
+/**
+ * Trusted reference-solution JS runner (NOT a security sandbox).
+ * Runs with sanitized env, `--disallow-code-generation-from-strings`, streaming output cap, and process-tree kill.
+ */
+export function runTrustedReferenceJs(
+  code: string,
+  fnName: string,
+  inputs: readonly unknown[],
+  limits?: SubprocessLimits
+): Promise<SandboxOutcome> {
   const wrappedEsm = `${code}\nimport { readFileSync } from "node:fs";\nconst payload = JSON.parse(readFileSync(0, "utf8"));\nconst out = payload.inputs.map((x) => ${fnName}(x));\nprocess.stdout.write(JSON.stringify({ ok: true, results: out }));\n`;
   const dataUrl = `data:text/javascript;base64,${Buffer.from(wrappedEsm, "utf8").toString("base64")}`;
-  const res = spawnSync(
+  return runBoundedChildProcess(
     process.execPath,
     ["--disallow-code-generation-from-strings", "--input-type=module", "-e", `import ${JSON.stringify(dataUrl)};`],
-    {
-      input: JSON.stringify({ inputs }),
-      encoding: "utf8",
-      env: sanitizedEnv(),
-      timeout: 2000,
-      maxBuffer: 65_536,
-    }
+    JSON.stringify({ inputs }),
+    limits
   );
-  void runner;
-  if (res.error) {
-    const codeStr = (res.error as NodeJS.ErrnoException).code;
-    return {
-      ok: false,
-      errorKind: codeStr === "ETIMEDOUT" ? "timeout" : "runtime",
-      error: res.error.message,
-    };
-  }
-  if (res.status !== 0) {
-    const stderr = (res.stderr || "").slice(0, 500);
-    return {
-      ok: false,
-      errorKind: stderr.includes("SyntaxError") ? "syntax" : "runtime",
-      error: stderr || `Exited with status ${res.status}`,
-    };
-  }
-  try {
-    return JSON.parse(res.stdout) as SandboxOutcome;
-  } catch (e) {
-    return { ok: false, errorKind: "runtime", error: `Invalid sandbox JSON output: ${String(e)}` };
-  }
 }
 
 let cachedPythonExe: string | null = null;
 function resolvePythonExe(): string {
   if (cachedPythonExe) return cachedPythonExe;
-  const probe = process.platform === "win32"
-    ? spawnSync("cmd.exe", ["/c", "python", "-c", "import sys; print(sys.executable)"], {
-        encoding: "utf8",
-        timeout: 2000,
-      })
-    : spawnSync("python", ["-c", "import sys; print(sys.executable)"], {
-        encoding: "utf8",
-        timeout: 2000,
-      });
+  const probe =
+    process.platform === "win32"
+      ? spawnSync("cmd.exe", ["/c", "python", "-c", "import sys; print(sys.executable)"], {
+          encoding: "utf8",
+          timeout: 2000,
+        })
+      : spawnSync("python", ["-c", "import sys; print(sys.executable)"], {
+          encoding: "utf8",
+          timeout: 2000,
+        });
   const out = (probe.stdout || "").trim().split(/\r?\n/)[0]?.trim() ?? "";
   cachedPythonExe = probe.status === 0 && out.length > 0 ? out : "python";
   return cachedPythonExe;
 }
 
 /**
- * Execute untrusted Python in an isolated disposable subprocess (`python -I -S`)
- * with sanitized environment (no API keys), strict timeout, and bounded output.
+ * Trusted reference-solution Python runner (NOT a security sandbox).
+ * Runs with `python -I -S`, sanitized env, streaming output cap, and process-tree kill.
  */
-export function runDisposablePython(code: string, fnName: string, inputs: readonly unknown[]): SandboxOutcome {
+export function runTrustedReferencePython(
+  code: string,
+  fnName: string,
+  inputs: readonly unknown[],
+  limits?: SubprocessLimits
+): Promise<SandboxOutcome> {
   const harness = `
 import sys, json
 try:
     payload = json.loads(sys.stdin.read())
     ns = {}
-    exec(compile(payload["code"], "<candidate>", "exec"), ns, ns)
+    exec(compile(payload["code"], "<reference>", "exec"), ns, ns)
     fn = ns.get(payload["fnName"])
     if not callable(fn):
         print(json.dumps({"ok": False, "errorKind": "runtime", "error": "Missing function " + payload["fnName"]}))
@@ -171,29 +298,12 @@ except SyntaxError as e:
 except Exception as e:
     print(json.dumps({"ok": False, "errorKind": "runtime", "error": str(e)}))
 `;
-  const res = spawnSync(resolvePythonExe(), ["-I", "-S", "-c", harness], {
-    input: JSON.stringify({ code, fnName, inputs }),
-    encoding: "utf8",
-    env: sanitizedEnv(),
-    timeout: 2000,
-    maxBuffer: 65_536,
-  });
-  if (res.error) {
-    const codeStr = (res.error as NodeJS.ErrnoException).code;
-    return {
-      ok: false,
-      errorKind: codeStr === "ETIMEDOUT" ? "timeout" : "runtime",
-      error: res.error.message,
-    };
-  }
-  if (res.status !== 0) {
-    return { ok: false, errorKind: "runtime", error: (res.stderr || "").slice(0, 500) || `Exited with status ${res.status}` };
-  }
-  try {
-    return JSON.parse(res.stdout) as SandboxOutcome;
-  } catch (e) {
-    return { ok: false, errorKind: "runtime", error: `Invalid sandbox JSON output: ${String(e)}` };
-  }
+  return runBoundedChildProcess(
+    resolvePythonExe(),
+    ["-I", "-S", "-c", harness],
+    JSON.stringify({ code, fnName, inputs }),
+    limits
+  );
 }
 
 export const AI_PILOT_TASKS: readonly PilotTask[] = [
@@ -201,7 +311,8 @@ export const AI_PILOT_TASKS: readonly PilotTask[] = [
     id: "P01_math_safe",
     category: "mathematical_computation",
     title: "Safe ratio with non-negative numerator and non-zero denominator",
-    prompt: "Implement solve(e) where e={a,b}: if a<0 or b==0 return {label:'err',value:-1}, else {label:'ok',value:a/b} (normalizing -0 to 0).",
+    prompt:
+      "Implement solve(e) where e={a,b}: if a<0 or b==0 return {label:'err',value:-1}, else {label:'ok',value:a/b} (normalizing -0 to 0).",
     eventName: "solve",
     cases: [
       { input: { a: 12, b: 3 }, expected: { label: "ok", value: 4 } },
@@ -236,7 +347,8 @@ on solve(e: { a: num, b: num }) -> list<action> {
     id: "P02_list_transform",
     category: "lists_and_data",
     title: "Filter positive evens, double, and safe-index with fallback -1",
-    prompt: "Implement solve(e) where e={xs,idx}: keep positive even integers, double them, return element at idx or -1.",
+    prompt:
+      "Implement solve(e) where e={xs,idx}: keep positive even integers, double them, return element at idx or -1.",
     eventName: "solve",
     cases: [
       { input: { xs: [1, 2, 3, 4, 6], idx: 1 }, expected: 8 },
@@ -264,8 +376,9 @@ on solve(e: { xs: list<num>, idx: num }) -> list<action> {
   {
     id: "P03_graphics_procedural",
     category: "procedural_graphics",
-    title: "Configurable rectangle with named/default color",
-    prompt: "Implement solve(e) where e={w,h,useBlue}: emit color ('ink' default or 'blue' if useBlue), forward(w), turn(90), forward(h).",
+    title: "Configurable rectangle helper with default color",
+    prompt:
+      "Define rect(w, h, color='ink') returning color, forward(w), turn(90), forward(h); solve(e) uses default when !useBlue else 'blue'.",
     eventName: "solve",
     cases: [
       { input: { w: 30, h: 15, useBlue: false }, expected: ["ink", 30, 90, 15] },
@@ -278,18 +391,25 @@ on solve(e: { xs: list<num>, idx: num }) -> list<action> {
 
 on solve(e: { w: num, h: num, useBlue: bool }) -> list<action> =
   if e.useBlue { rect(h: e.h, w: e.w, color: "blue") } else { rect(e.w, e.h) }`,
-      js: `export function solve(e) {
-  return [e.useBlue ? "blue" : "ink", e.w, 90, e.h];
+      js: `function rect(w, h, color = "ink") {
+  return [color, w, 90, h];
+}
+export function solve(e) {
+  return e.useBlue ? rect(e.w, e.h, "blue") : rect(e.w, e.h);
 }`,
-      python: `def solve(e):
-    return ["blue" if e["useBlue"] else "ink", e["w"], 90, e["h"]]`,
+      python: `def rect(w, h, color="ink"):
+    return [color, w, 90, h]
+
+def solve(e):
+    return rect(e["w"], e["h"], color="blue") if e["useBlue"] else rect(e["w"], e["h"])`,
     },
   },
   {
     id: "P04_music_exact_time",
     category: "music_exact_time",
     title: "Euclidean rhythm pitches with exact rational triplet check",
-    prompt: "Implement solve(e) where e={hits}: compute euclid(hits,4), check 1/3r+1/3r+1/3r==1/1r, emit pitches for true beats.",
+    prompt:
+      "Compute euclid(hits,4), verify exact rational 1/3 + 1/3 + 1/3 == 1/1, emit pitches for true beats.",
     eventName: "solve",
     useStdlib: true,
     cases: [
@@ -310,17 +430,24 @@ on solve(e: { hits: num }) -> list<action> {
     concat(concat(a0, a1), concat(a2, a3))
   } else { [] }
 }`,
-      js: `export function solve(e) {
-  if (e.hits <= 0) return [];
+      js: `function gcd(a, b) { return b === 0 ? Math.abs(a) : gcd(b, a % b); }
+function addRat(x, y) {
+  const n = x.n * y.d + y.n * x.d, d = x.d * y.d, g = gcd(n, d);
+  return { n: n / g, d: d / g };
+}
+export function solve(e) {
+  const t = addRat(addRat({ n: 1, d: 3 }, { n: 1, d: 3 }), { n: 1, d: 3 });
+  if (t.n !== 1 || t.d !== 1 || e.hits <= 0) return [];
   const out = [];
   for (let i = 0; i < 4; i++) {
     if (((i * e.hits) % 4) < e.hits) out.push(60 + i * 2);
   }
   return out;
 }`,
-      python: `def solve(e):
+      python: `from fractions import Fraction
+def solve(e):
     hits = e["hits"]
-    if hits <= 0:
+    if Fraction(1, 3) + Fraction(1, 3) + Fraction(1, 3) != Fraction(1, 1) or hits <= 0:
         return []
     return [60 + i * 2 for i in range(4) if ((i * hits) % 4) < hits]`,
     },
@@ -328,31 +455,48 @@ on solve(e: { hits: num }) -> list<action> {
   {
     id: "P05_cross_media",
     category: "cross_media_composition",
-    title: "Cross-media graphics and music from single sequence",
-    prompt: "Implement solve(e) where e={amps}: for each v>0 emit forward(v) and note(60+v/10), returning total action count.",
+    title: "Cross-media graphics and music action sequence from single source",
+    prompt:
+      "For each v>0 in e.amps emit [forward, v] and [note, 60+v/10, 0, 0.5, 0.8].",
     eventName: "solve",
     cases: [
-      { input: { amps: [20, 0, 40] }, expected: 4 },
-      { input: { amps: [0, -5] }, expected: 0, hidden: true },
+      {
+        input: { amps: [20, 0, 40] },
+        expected: [
+          ["turtle.forward", 20],
+          ["music.note", 62, 0, 0.5, 0.8],
+          ["turtle.forward", 40],
+          ["music.note", 64, 0, 0.5, 0.8],
+        ],
+      },
+      { input: { amps: [0, -5] }, expected: [], hidden: true },
     ],
-    extractSimonOutput: (actions) => actions.length,
+    extractSimonOutput: (actions) => actions.map((a) => [a.capability, ...a.args]),
     references: {
       simon: `fn is_pos(x: num) -> bool = x > 0
 fn emit_pair(v: num) -> list<action> = [turtle.forward(v), music.note(60 + (v / 10), 0, 0.5, 0.8)]
 on solve(e: { amps: list<num> }) -> list<action> =
   e.amps |> filter(is_pos) |> map(emit_pair) |> flatten()`,
       js: `export function solve(e) {
-  return e.amps.filter((v) => v > 0).length * 2;
+  return e.amps
+    .filter((v) => v > 0)
+    .flatMap((v) => [["turtle.forward", v], ["music.note", 60 + v / 10, 0, 0.5, 0.8]]);
 }`,
       python: `def solve(e):
-    return len([v for v in e["amps"] if v > 0]) * 2`,
+    out = []
+    for v in e["amps"]:
+        if v > 0:
+            out.append(["turtle.forward", v])
+            out.append(["music.note", 60 + v / 10, 0, 0.5, 0.8])
+    return out`,
     },
   },
   {
     id: "P06_stateful_app",
     category: "stateful_interactive",
     title: "Variant state machine over command list",
-    prompt: "Implement solve(e) where e={cmds}: step Idle -> Playing{beat} -> Paused{beat} on play/tick/pause/reset; return 'idle:0' or 'paused:<beat>'.",
+    prompt:
+      "Step Idle -> Playing{beat} -> Paused{beat} on play/tick/pause/reset; return 'idle:0' or 'paused:<beat>'.",
     eventName: "solve",
     cases: [
       { input: { cmds: ["play", "tick", "pause"] }, expected: "paused:1" },
@@ -414,7 +558,8 @@ on solve(e: { cmds: list<text> }) -> list<action> {
     id: "P07_native_module",
     category: "native_module_usage",
     title: "Cross-module variant + defaulted helper",
-    prompt: "Import pilot.geom exporting Square{side} and score(s, scale=1) -> side*side + side*4*scale.",
+    prompt:
+      "Construct Square{side} and compute score(s, scale=1) -> side*side + side*4*scale.",
     eventName: "solve",
     modules: [
       {
@@ -435,18 +580,24 @@ export fn score(s: Shape, scale: num = 1) -> num = match s {
       simon: `import pilot.geom as g
 on solve(e: { side: num, scale: num }) -> list<action> =
   [turtle.forward(g.score(g.Square { side: e.side }, scale: e.scale))]`,
-      js: `export function solve(e) {
-  return e.side * e.side + e.side * 4 * e.scale;
+      js: `function score(s, scale = 1) {
+  return s.side * s.side + s.side * 4 * scale;
+}
+export function solve(e) {
+  return score({ tag: "Square", side: e.side }, e.scale);
 }`,
-      python: `def solve(e):
-    return e["side"] * e["side"] + e["side"] * 4 * e["scale"]`,
+      python: `def score(s, scale=1):
+    return s["side"] * s["side"] + s["side"] * 4 * scale
+
+def solve(e):
+    return score({"tag": "Square", "side": e["side"]}, scale=e["scale"])`,
     },
   },
   {
     id: "P08_library_discovery",
     category: "library_discovery",
     title: "Compose std.math.lerp and std.text.trim",
-    prompt: "Implement solve(e) where e={a,b,t,s}: compute math.lerp(a,b,t) and text.trim(s).",
+    prompt: "Compute math.lerp(a,b,t) and text.trim(s).",
     eventName: "solve",
     useStdlib: true,
     cases: [
@@ -480,9 +631,13 @@ on solve(e: { side: num, scale: num }) -> list<action> =
     references: {
       simon: `fn scale(x: num) -> num = x * 3
 on solve(e: { x: num }) -> list<action> = [turtle.forward(scale(e.x))]`,
-      js: `export function solve(e) { return e.x * 3; }`,
-      python: `def solve(e):
-    return e["x"] * 3`,
+      js: `function scale(x) { return x * 3; }
+export function solve(e) { return scale(e.x); }`,
+      python: `def scale(x):
+    return x * 3
+
+def solve(e):
+    return scale(e["x"])`,
     },
   },
   {
@@ -553,14 +708,46 @@ export function verifySimonPilotCandidate(task: PilotTask, source: string): Sand
   return { ok: true, results };
 }
 
-export function verifyLanguagePilotCandidate(
+/**
+ * Evaluate a task candidate. Defaults to fail-closed `trust: "untrusted_generated"`.
+ * Untrusted JS/Python MUST NOT execute without an `isolationBackend` marked `qualifiedForUntrusted: true`.
+ */
+export async function verifyLanguagePilotCandidate(
   task: PilotTask,
   lang: PilotLanguage,
-  source: string
-): SandboxOutcome {
+  source: string,
+  options: {
+    readonly trust?: ExecutionTrust;
+    readonly isolationBackend?: IsolationBackend;
+    readonly limits?: SubprocessLimits;
+  } = {}
+): Promise<SandboxOutcome> {
   if (lang === "simon") return verifySimonPilotCandidate(task, source);
+
+  const trust: ExecutionTrust = options.trust ?? "untrusted_generated";
   const inputs = task.cases.map((c) => c.input);
-  const out = lang === "js" ? runDisposableJs(source, "solve", inputs) : runDisposablePython(source, "solve", inputs);
+
+  let out: SandboxOutcome;
+  if (trust === "trusted_reference") {
+    out =
+      lang === "js"
+        ? await runTrustedReferenceJs(source, "solve", inputs, options.limits)
+        : await runTrustedReferencePython(source, "solve", inputs, options.limits);
+  } else {
+    const backend = options.isolationBackend;
+    if (!backend || backend.qualifiedForUntrusted !== true) {
+      return {
+        ok: false,
+        errorKind: "isolation_unavailable",
+        error: "Untrusted JS/Python execution disabled: no independently qualified OS/container isolation backend configured",
+      };
+    }
+    out =
+      lang === "js"
+        ? await backend.executeJs(source, "solve", inputs, options.limits)
+        : await backend.executePython(source, "solve", inputs, options.limits);
+  }
+
   if (!out.ok || !out.results) return out;
   for (let i = 0; i < task.cases.length; i++) {
     if (!deepEqual(out.results[i], task.cases[i]!.expected)) {
@@ -574,7 +761,7 @@ export function verifyLanguagePilotCandidate(
   return out;
 }
 
-export function verifyAllPilotReferences(): {
+export async function verifyAllPilotReferences(): Promise<{
   readonly allPassed: boolean;
   readonly rows: readonly {
     readonly id: string;
@@ -586,12 +773,13 @@ export function verifyAllPilotReferences(): {
     readonly jsOk: boolean;
     readonly pythonOk: boolean;
   }[];
-} {
-  const rows = AI_PILOT_TASKS.map((task) => {
-    const sOut = verifyLanguagePilotCandidate(task, "simon", task.references.simon);
-    const jOut = verifyLanguagePilotCandidate(task, "js", task.references.js);
-    const pOut = verifyLanguagePilotCandidate(task, "python", task.references.python);
-    return {
+}> {
+  const rows = [];
+  for (const task of AI_PILOT_TASKS) {
+    const sOut = await verifyLanguagePilotCandidate(task, "simon", task.references.simon, { trust: "trusted_reference" });
+    const jOut = await verifyLanguagePilotCandidate(task, "js", task.references.js, { trust: "trusted_reference" });
+    const pOut = await verifyLanguagePilotCandidate(task, "python", task.references.python, { trust: "trusted_reference" });
+    rows.push({
       id: task.id,
       category: task.category,
       simonTokens: encodeO200k(task.references.simon).length,
@@ -600,8 +788,8 @@ export function verifyAllPilotReferences(): {
       simonOk: sOut.ok,
       jsOk: jOut.ok,
       pythonOk: pOut.ok,
-    };
-  });
+    });
+  }
   return {
     allPassed: rows.every((r) => r.simonOk && r.jsOk && r.pythonOk),
     rows,
@@ -639,6 +827,7 @@ export async function runAiPilot(
     readonly conditions?: readonly PilotCondition[];
     readonly languages?: readonly PilotLanguage[];
     readonly maxRepairAttempts?: number;
+    readonly isolationBackend?: IsolationBackend;
   } = {}
 ): Promise<AiPilotReport> {
   const accessDiscovery = discoverModelAccess();
@@ -688,22 +877,26 @@ export async function runAiPilot(
         outputTokens += r0.completionTokens;
         elapsedMs += r0.elapsedMs;
 
-        let out = verifyLanguagePilotCandidate(task, language, r0.text);
-        if (out.errorKind !== "syntax") firstAttemptSyntaxValid++;
+        let out = await verifyLanguagePilotCandidate(task, language, r0.text, {
+          trust: "untrusted_generated",
+          isolationBackend: options.isolationBackend,
+        });
+        if (out.errorKind !== "syntax" && out.errorKind !== "isolation_unavailable") {
+          firstAttemptSyntaxValid++;
+        }
         if (out.ok) {
           firstAttemptBehaviouralPass++;
           eventualPass++;
           continue;
         }
 
-        if (condition === "A_unassisted") {
+        if (condition === "A_unassisted" || out.errorKind === "isolation_unavailable") {
           if (out.errorKind === "capability") capabilityViolations++;
           const k = out.errorKind ?? "runtime";
           failureCategories[k] = (failureCategories[k] ?? 0) + 1;
           continue;
         }
 
-        // Bounded repair loop for B/C/D
         let solved = false;
         let lastCode = r0.text;
         for (let attempt = 1; attempt <= maxRepairs; attempt++) {
@@ -724,7 +917,10 @@ export async function runAiPilot(
           outputTokens += rr.completionTokens;
           elapsedMs += rr.elapsedMs;
           lastCode = rr.text;
-          out = verifyLanguagePilotCandidate(task, language, lastCode);
+          out = await verifyLanguagePilotCandidate(task, language, lastCode, {
+            trust: "untrusted_generated",
+            isolationBackend: options.isolationBackend,
+          });
           if (out.ok) {
             solved = true;
             repairSuccess++;

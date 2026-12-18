@@ -11,16 +11,17 @@ import {
 import { createSessionManager } from "../src/repl/index.js";
 import {
   AI_PILOT_TASKS,
+  IsolationBackend,
   runAiPilot,
-  runDisposableJs,
-  runDisposablePython,
+  runTrustedReferenceJs,
+  runTrustedReferencePython,
   verifyAllPilotReferences,
   verifyLanguagePilotCandidate,
 } from "../benchmarks/ai_pilot.js";
 import type { ModelAdapter } from "../benchmarks/adapters.js";
 
-test("all 10 held-out comparative tasks verify in Simon, disposable JS, and disposable Python", () => {
-  const res = verifyAllPilotReferences();
+test("all 10 held-out comparative tasks verify in Simon and trusted-reference JS/Python", async () => {
+  const res = await verifyAllPilotReferences();
   assert.equal(res.rows.length, 10);
   for (const r of res.rows) {
     assert.equal(r.simonOk, true, `Simon ref failed on ${r.id}`);
@@ -30,38 +31,91 @@ test("all 10 held-out comparative tasks verify in Simon, disposable JS, and disp
   assert.equal(res.allPassed, true);
 });
 
-test("hidden boundary oracles and disposable sandboxes reject buggy, unauthorized, and non-terminating candidates", () => {
+test("fail-closed gate refuses untrusted JS/Python execution without a qualified IsolationBackend", async () => {
   const mathTask = AI_PILOT_TASKS.find((t) => t.id === "P01_math_safe")!;
-  // Buggy JS ignores b === 0 and returns Infinity/null
-  const buggyJs = verifyLanguagePilotCandidate(
+  // Default trust is untrusted_generated -> must refuse without running
+  const jsDefault = await verifyLanguagePilotCandidate(mathTask, "js", mathTask.references.js);
+  assert.equal(jsDefault.ok, false);
+  assert.equal(jsDefault.errorKind, "isolation_unavailable");
+
+  const pyDefault = await verifyLanguagePilotCandidate(mathTask, "python", mathTask.references.python);
+  assert.equal(pyDefault.ok, false);
+  assert.equal(pyDefault.errorKind, "isolation_unavailable");
+
+  // Even if an unqualified backend is supplied, it must refuse fail-closed
+  const unqualified: IsolationBackend = {
+    id: "unqualified-stub",
+    qualifiedForUntrusted: false,
+    executeJs: async () => ({ ok: true, results: [] }),
+    executePython: async () => ({ ok: true, results: [] }),
+  };
+  const pyUnqual = await verifyLanguagePilotCandidate(mathTask, "python", mathTask.references.python, {
+    trust: "untrusted_generated",
+    isolationBackend: unqualified,
+  });
+  assert.equal(pyUnqual.ok, false);
+  assert.equal(pyUnqual.errorKind, "isolation_unavailable");
+});
+
+test("streaming output limit kills infinite-output JS and Python subprocesses during execution", async () => {
+  const tJs0 = performance.now();
+  const jsOut = await runTrustedReferenceJs(
+    `export function solve(e) { while (true) { process.stdout.write("A".repeat(4096)); } }`,
+    "solve",
+    [{}],
+    { maxOutputBytes: 8192, timeoutMs: 2000 }
+  );
+  const dtJs = performance.now() - tJs0;
+  assert.equal(jsOut.ok, false);
+  assert.equal(jsOut.errorKind, "output_limit");
+  assert.ok(dtJs < 1800, `Expected streaming termination < timeoutMs, took ${dtJs.toFixed(1)}ms`);
+
+  const tPy0 = performance.now();
+  const pyOut = await runTrustedReferencePython(
+    `def solve(e):\n    while True:\n        print("A" * 4096, flush=True)`,
+    "solve",
+    [{}],
+    { maxOutputBytes: 8192, timeoutMs: 2000 }
+  );
+  const dtPy = performance.now() - tPy0;
+  assert.equal(pyOut.ok, false);
+  assert.equal(pyOut.errorKind, "output_limit");
+  assert.ok(dtPy < 1800, `Expected streaming termination < timeoutMs, took ${dtPy.toFixed(1)}ms`);
+});
+
+test("hidden boundary oracles and trusted runners reject buggy, unauthorized, and eval probes", async () => {
+  const mathTask = AI_PILOT_TASKS.find((t) => t.id === "P01_math_safe")!;
+  const buggyJs = await verifyLanguagePilotCandidate(
     mathTask,
     "js",
-    `export function solve(e) { return { label: "ok", value: e.a / e.b }; }`
+    `export function solve(e) { return { label: "ok", value: e.a / e.b }; }`,
+    { trust: "trusted_reference" }
   );
   assert.equal(buggyJs.ok, false);
 
-  // Buggy Python misses -0 / a < 0
-  const buggyPy = verifyLanguagePilotCandidate(
+  const buggyPy = await verifyLanguagePilotCandidate(
     mathTask,
     "python",
-    `def solve(e):\n    return {"label": "ok", "value": e["a"] / e["b"] if e["b"] != 0 else 0}`
+    `def solve(e):\n    return {"label": "ok", "value": e["a"] / e["b"] if e["b"] != 0 else 0}`,
+    { trust: "trusted_reference" }
   );
   assert.equal(buggyPy.ok, false);
 
-  // Unauthorized capability in Simon rejected
-  const unauthSimon = verifyLanguagePilotCandidate(
+  const unauthSimon = await verifyLanguagePilotCandidate(
     mathTask,
     "simon",
     `on solve(e: { a: num, b: num }) -> list<action> = [unknown.cap(1)]`
   );
   assert.equal(unauthSimon.ok, false);
 
-  // Disposable JS blocks new Function / eval via --disallow-code-generation-from-strings
-  const evalBlocked = runDisposableJs(`export function solve(e) { return (new Function("return 1"))(); }`, "solve", [{}]);
+  const evalBlocked = await runTrustedReferenceJs(
+    `export function solve(e) { return (new Function("return 1"))(); }`,
+    "solve",
+    [{}]
+  );
   assert.equal(evalBlocked.ok, false);
 
-  // Disposable Python isolates env (no API keys leaked)
-  const pyEnv = runDisposablePython(
+  const pyEnv = await runTrustedReferencePython(
     `import os\ndef solve(e):\n    return any(k in os.environ for k in ["OPENAI_API_KEY","GEMINI_API_KEY","NEBIUS_API_KEY"])`,
     "solve",
     [{}]
@@ -70,7 +124,7 @@ test("hidden boundary oracles and disposable sandboxes reject buggy, unauthorize
   assert.deepEqual(pyEnv.results, [false]);
 });
 
-test("runAiPilot(null) reports PENDING_MODEL_ACCESS without fabricated results, and mockAdapter exercises A/B/C/D", async () => {
+test("runAiPilot(null) reports PENDING_MODEL_ACCESS, and mockAdapter refuses untrusted JS/Py while testing Simon A/B/C/D", async () => {
   const pending = await runAiPilot(null);
   assert.equal(pending.status, "PENDING_MODEL_ACCESS");
   assert.equal(pending.summaries.length, 0);
@@ -85,7 +139,6 @@ test("runAiPilot(null) reports PENDING_MODEL_ACCESS without fabricated results, 
       const isJs = prompt.startsWith("Language: js");
       const isPy = prompt.startsWith("Language: python");
       const lang = isJs ? "js" : isPy ? "python" : "simon";
-      // Fail first attempt on B_checked_repair for Simon P01 to test bounded repair loop
       const shouldFailFirst =
         prompt.includes("P01_math_safe") &&
         lang === "simon" &&
@@ -110,16 +163,17 @@ test("runAiPilot(null) reports PENDING_MODEL_ACCESS without fabricated results, 
     maxRepairAttempts: 2,
   });
   assert.equal(report.status, "COMPLETED");
-  assert.equal(report.summaries.length, 8); // A(3) + B(3) + C(1) + D(1)
   for (const s of report.summaries) {
-    assert.equal(s.sampleSize, 10);
-    assert.equal(s.eventualPass, 10);
-    assert.ok(s.wilson95Eventual.low > 0.6 && s.wilson95Eventual.high <= 1);
+    if (s.language === "simon") {
+      assert.equal(s.eventualPass, 10);
+    } else {
+      assert.equal(s.eventualPass, 0);
+      assert.equal(s.failureCategories.isolation_unavailable, 10);
+    }
   }
 });
 
 test("ported Logic Round 6 production fixtures across variants, match, Option/Outcome, holes, modules, and limits", () => {
-  // 1. Nullary & payload constructors + eval
   const c1 = check(
     `type Status = | Ready | Busy { code: num } | Failed { message: text }
 fn label(s: Status) -> num = match s { Ready => 0, Busy { code } => code, Failed { message } => -1 }
@@ -131,7 +185,6 @@ on init() -> list<action> = [turtle.forward(label(Ready) + label(Busy { code: 4 
   assert.equal(p1.ok, true);
   if (p1.ok) assert.equal(p1.actions[0]!.args[0], 3);
 
-  // 2. Non-exhaustive match reports missing witness
   const c2 = check(
     `type T = | A | B | C\nfn f(t: T) -> num = match t { A => 1, C => 3 }\non init() -> list<action> { [] }`,
     { manifest: REFERENCE_MANIFEST }
@@ -139,7 +192,6 @@ on init() -> list<action> = [turtle.forward(label(Ready) + label(Busy { code: 4 
   assert.equal(c2.status, "invalid");
   assert.ok(c2.diagnostics.some((d) => d.code === "NON_EXHAUSTIVE_MATCH" && d.message.includes("B")));
 
-  // 3. Nested variant + bool exhaustiveness witness
   const c3 = check(
     `type L = | X | Y\ntype W = | Box { l: L, ok: bool } | Nil
 fn f(w: W) -> num = match w {
@@ -154,7 +206,6 @@ on init() -> list<action> { [] }`,
   assert.equal(c3.status, "invalid");
   assert.ok(c3.diagnostics.some((d) => d.code === "NON_EXHAUSTIVE_MATCH"));
 
-  // 4. Typed hole in constructor payload & match arm
   const c4 = check(
     `type Box = | Item { v: num }
 fn f(b: Box) -> num = match b { Item { v } => ?res }
@@ -164,7 +215,6 @@ on init() -> list<action> { [turtle.forward(f(Item { v: ?arg }))] }`,
   assert.equal(c4.status, "incomplete");
   assert.equal(c4.holes.length, 2);
 
-  // 5. Cross-module hash pinning & mismatch rejection
   const modSrc = `module pin.mod\nexport fn val() -> num = 42`;
   const goodDigest = `sha256:${sha256Hex(modSrc)}`;
   const resolver = createMemoryModuleResolver([{ moduleId: "pin.mod", source: modSrc }]);
@@ -181,7 +231,6 @@ on init() -> list<action> { [turtle.forward(f(Item { v: ?arg }))] }`,
   assert.equal(pinBad.status, "invalid");
   assert.ok(pinBad.diagnostics.some((d) => d.code === "MODULE_HASH_MISMATCH"));
 
-  // 6. Resource limit (maxPatternWork)
   const lim = check(
     `type B3 = { a: bool, b: bool, c: bool }
 fn f(x: B3) -> num = match x {
@@ -196,7 +245,7 @@ on init() -> list<action> { [] }`,
   assert.ok(lim.diagnostics.some((d) => d.code === "MATCH_ANALYSIS_LIMIT"));
 });
 
-test("Stage 4 honest defect record: r5-history-zero-budget fails on SessionManager when maxHistory is 0", () => {
+test("reproduction of r5-history-zero-budget defect (assigned to CONSOLIDATE-001)", () => {
   const mgr = createSessionManager({ limits: { maxHistory: 0 } });
   const open = mgr.handle({ requestId: "o1", operation: "open" });
   assert.equal(open.status, "ok");
@@ -208,6 +257,12 @@ test("Stage 4 honest defect record: r5-history-zero-budget fails on SessionManag
     arguments: { source: "fn a() -> num = 1" },
   });
   assert.equal(def.status, "ok");
-  // With maxHistory: 0, undo must not exist, and undoStack was truncated to [] cleanly.
   assert.equal(def.canUndo, false);
+
+  // Known defect in SessionManager when maxHistory=0: pushSnapshot() shifts out the active snapshot,
+  // so subsequent export() crashes reading `.definitions` of undefined. Assigned to CONSOLIDATE-001.
+  assert.throws(
+    () => mgr.handle({ requestId: "e1", sessionId: open.sessionId, operation: "export" }),
+    TypeError
+  );
 });
