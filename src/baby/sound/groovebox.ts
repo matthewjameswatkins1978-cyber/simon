@@ -314,6 +314,34 @@ export function varyTrack(p: BabyPattern, trackId: string, opts: { readonly rota
   return Object.freeze({ ...p, tracks: Object.freeze(tracks) });
 }
 
+/**
+ * Graphics interop: lift score events into the baby.graphics event-fold shape
+ * ({beat: RatValue, value} list for gfx.event_fold_value). Mode "velocity"
+ * folds dynamics; "accent" folds 1 for accented events (0 otherwise events
+ * are omitted, so the fold holds the last accent). Output is stably sorted
+ * by (beat, original order) so same-beat ties resolve to the later event,
+ * matching the graphics step-fold semantics. Beats stay canonical rationals.
+ */
+export interface GraphicsFoldEvent {
+  readonly beat: RatValue;
+  readonly value: number;
+}
+
+export function eventsForGraphicsFold(events: readonly BabyEvent[], mode: "velocity" | "accent" = "velocity"): GraphicsFoldEvent[] {
+  if (mode !== "velocity" && mode !== "accent") bad("INVALID_FOLD", `unknown fold mode '${String(mode)}'`);
+  if (!Array.isArray(events) || events.length > 1024) bad("FOLD_LIMIT", "fold input must be an array of at most 1024 events");
+  const out: GraphicsFoldEvent[] = [];
+  for (const e of events) {
+    if (mode === "accent" && !e.accent) continue;
+    out.push(Object.freeze({ beat: e.onset, value: mode === "accent" ? 1 : e.velocity }));
+  }
+  out.sort((a, b) => {
+    const c = a.beat.n * b.beat.d - b.beat.n * a.beat.d;
+    return c; // Array.sort is stable: ties keep original (later-event-wins) order
+  });
+  return out;
+}
+
 // ---- Structural Artificial Ears ----
 export function analyseScore(score: BabyScore): AnalysisReport {
   const ev = score.events;

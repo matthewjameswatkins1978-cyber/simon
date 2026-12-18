@@ -360,6 +360,37 @@ test("Baby Sound: contribution passes real library ecosystem validation (registr
   assert.ok(report.modulesChecked >= eco.modules.length + 1);
 });
 
+test("Baby Sound: graphics event-fold adapter preserves exact beats and tie order", async () => {
+  const { eventsForGraphicsFold } = await import("../src/baby/sound/groovebox.js");
+  const { score } = buildFourBarDemo();
+  const fold = eventsForGraphicsFold(score.events, "velocity");
+  assert.equal(fold.length, score.events.length);
+  // every beat is a canonical rational (reduced, d > 0)
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  for (const f of fold) {
+    assert.ok(f.beat.d > 0);
+    assert.equal(gcd(Math.abs(f.beat.n), f.beat.d), 1, `${f.beat.n}/${f.beat.d} not canonical`);
+  }
+  // sorted non-decreasing by beat
+  for (let i = 1; i < fold.length; i++) {
+    const a = fold[i - 1]!, b = fold[i]!;
+    assert.ok(a.beat.n * b.beat.d <= b.beat.n * a.beat.d);
+  }
+  // local step-fold oracle: value of last event at-or-before beat, 0 before first, later wins ties
+  const foldAt = (beat: { n: number; d: number }) => {
+    let v = 0;
+    for (const f of fold) if (f.beat.n * beat.d <= beat.n * f.beat.d) v = f.value;
+    return v;
+  };
+  const atZero = fold.filter((f) => f.beat.n === 0);
+  assert.ok(atZero.length >= 2);
+  assert.equal(foldAt({ n: 0, d: 1 }), atZero[atZero.length - 1]!.value); // later event wins the tie
+  assert.equal(foldAt({ n: 16, d: 1 }), fold[fold.length - 1]!.value);
+  const accents = eventsForGraphicsFold(score.events, "accent");
+  assert.ok(accents.length > 0 && accents.every((f) => f.value === 1));
+  assert.throws(() => eventsForGraphicsFold(score.events, "bogus" as never), /fold mode/);
+});
+
 test("Baby Sound: committed Simon example parses against baby.sound library", () => {
   const src = readFileSync(new URL("../../examples/baby/sound/four_bar_sounds.simon", import.meta.url), "utf8");
   const lib = BABY_SOUND_CONTRIBUTION.pureLibraries[0]!;
