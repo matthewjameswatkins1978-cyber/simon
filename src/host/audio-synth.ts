@@ -3,8 +3,13 @@
  *
  * Browser + Node pure (zero node:*, eval, or Function).
  * Excluded from embedded/runtime profiles and never runs inside the Simon interpreter.
+ *
+ * Cancellation & Execution Model:
+ * - Synchronous offline synthesis only; NOT qualified for real-time audio callbacks.
+ * - AbortSignal is polled between events and every 4,096 mixed samples; single-threaded
+ *   JavaScript execution cannot be preempted mid-loop by asynchronous timers.
  */
-import { sha256Hex } from "../core/hash.js";
+import { sha256BytesHex } from "../core/hash.js";
 
 export type SynthErrorCode =
   | "INVALID_CONFIG"
@@ -26,6 +31,7 @@ export type SynthErrorCode =
   | "INVALID_LUT"
   | "INVALID_FFT_SIZE"
   | "LUT_INTEGRATION_ERROR"
+  | "NON_FINITE_SAMPLE"
   | "WAV_SIZE_LIMIT"
   | "RENDER_MEMORY_LIMIT"
   | "CANCELLED";
@@ -54,6 +60,10 @@ export const AUDIO_SYNTH_LIMITS = Object.freeze({
   maxTaps: 255,
   defaultMaxWavBytes: 8 * 1024 * 1024,
   defaultMaxWorkBytes: 32 * 1024 * 1024,
+  minPdBreak: 0.01,
+  maxPdBreak: 0.99,
+  maxFmIndex: 32,
+  maxFmRatio: 32,
 });
 
 export type AudioWaveSpec =
@@ -112,6 +122,9 @@ export interface Adaa2Lut {
   readonly tableSize: number;
   readonly mean: number;
   readonly mean1: number;
+  /** Zero-mean first antiderivative F1z used as Hermite tangent slopes. */
+  readonly F1: Float64Array;
+  /** Second antiderivative F2 used for cubic Hermite ADAA2 interpolation. */
   readonly F: Float64Array;
   readonly order: 2;
   readonly bytes: number;
@@ -140,9 +153,25 @@ export interface AudioRenderResult {
   readonly lutCount: number;
   readonly lutBytes: number;
   readonly oversampleBufferBytes: number;
+  /** Estimated typed-array and encoded-WAV working bytes (not JS engine heap telemetry). */
+  readonly estimatedWorkBytes: number;
 }
 
 const isInt = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x);
+
+function assertFinitePositive(name: string, value: unknown, max: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > max) {
+    throw new SynthError("INVALID_CONFIG", `${name} must be finite in (0, ${max}], got ${String(value)}`);
+  }
+  return value;
+}
+
+function assertSafePositiveInt(name: string, value: unknown, min: number, max: number): number {
+  if (!isInt(value) || value < min || value > max) {
+    throw new SynthError("INVALID_CONFIG", `${name} must be safe integer in [${min}, ${max}], got ${String(value)}`);
+  }
+  return value;
+}
 
 export function normalizeTuning(tuning: AudioTuningSpec): { readonly name: string; readonly octaveSteps: number } {
   if (typeof tuning === "string") {
@@ -172,17 +201,39 @@ export function normalizeWave(wave: AudioWaveSpec): AudioWaveSpec {
   }
   if (wave.kind === "sine") return Object.freeze({ kind: "sine" });
   if (wave.kind === "pd") {
-    if (!Number.isFinite(wave.break) || wave.break <= 0 || wave.break >= 1) {
-      throw new SynthError("INVALID_WAVE", "pd wave requires break in (0, 1)");
+    if (
+      typeof wave.break !== "number" ||
+      !Number.isFinite(wave.break) ||
+      wave.break < AUDIO_SYNTH_LIMITS.minPdBreak ||
+      wave.break > AUDIO_SYNTH_LIMITS.maxPdBreak
+    ) {
+      throw new SynthError(
+        "INVALID_WAVE",
+        `pd wave requires break in [${AUDIO_SYNTH_LIMITS.minPdBreak}, ${AUDIO_SYNTH_LIMITS.maxPdBreak}], got ${String(wave.break)}`
+      );
     }
     return Object.freeze({ kind: "pd", break: wave.break });
   }
   if (wave.kind === "fm") {
-    if (!Number.isFinite(wave.index) || wave.index < 0) {
-      throw new SynthError("INVALID_WAVE", "fm wave requires finite non-negative index");
+    if (
+      typeof wave.index !== "number" ||
+      !Number.isFinite(wave.index) ||
+      wave.index < 0 ||
+      wave.index > AUDIO_SYNTH_LIMITS.maxFmIndex
+    ) {
+      throw new SynthError(
+        "INVALID_WAVE",
+        `fm wave requires finite index in [0, ${AUDIO_SYNTH_LIMITS.maxFmIndex}], got ${String(wave.index)}`
+      );
     }
     if (!isInt(wave.ratio) || wave.ratio < 1) {
       throw new SynthError("NON_PERIODIC_FM_RATIO", "fm wave requires integer ratio >= 1 for periodic LUT rendering");
+    }
+    if (wave.ratio > AUDIO_SYNTH_LIMITS.maxFmRatio) {
+      throw new SynthError(
+        "INVALID_WAVE",
+        `fm wave ratio (${wave.ratio}) exceeds maxFmRatio (${AUDIO_SYNTH_LIMITS.maxFmRatio})`
+      );
     }
     return Object.freeze({ kind: "fm", index: wave.index, ratio: wave.ratio });
   }
@@ -207,14 +258,21 @@ export function waveValue(wave: AudioWaveSpec, phase: number): number {
   return Math.sin(2 * Math.PI * u + wave.index * Math.sin(2 * Math.PI * wave.ratio * u));
 }
 
-function evalLut(F: Float64Array, K: number, phase: number): number {
+function evalHermiteF2(lut: Adaa2Lut, phase: number): number {
+  const K = lut.tableSize;
+  const h = 1 / K;
   const u = phase - Math.floor(phase);
   const pos = u * K;
   const i = Math.min(K - 1, Math.floor(pos));
-  const frac = pos - i;
-  const a = F[i]!;
-  const b = i + 1 === K ? 0 : F[i + 1]!;
-  return a + frac * (b - a);
+  const t = pos - i;
+  const iNext = i + 1 === K ? 0 : i + 1;
+  const p0 = lut.F[i]!;
+  const p1 = i + 1 === K ? 0 : lut.F[iNext]!;
+  const m0 = h * lut.F1[i]!;
+  const m1 = h * lut.F1[iNext]!;
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * p0 + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * p1 + (t3 - t2) * m1;
 }
 
 export function buildAdaa2Lut(wave: AudioWaveSpec, tableSize: number = AUDIO_SYNTH_LIMITS.defaultTableSize): Adaa2Lut {
@@ -225,37 +283,52 @@ export function buildAdaa2Lut(wave: AudioWaveSpec, tableSize: number = AUDIO_SYN
       `tableSize must be integer in [${AUDIO_SYNTH_LIMITS.minTableSize}, ${AUDIO_SYNTH_LIMITS.maxTableSize}]`
     );
   }
-  const samples = new Float64Array(tableSize);
+  const h = 1 / tableSize;
+  const f = new Float64Array(tableSize);
+  const fMid = new Float64Array(tableSize);
   let mean = 0;
   for (let k = 0; k < tableSize; k++) {
-    const val = waveValue(w, k / tableSize);
-    samples[k] = val;
-    mean += val;
+    const a = waveValue(w, k * h);
+    const m = waveValue(w, (k + 0.5) * h);
+    const b = waveValue(w, (k + 1) * h);
+    f[k] = a;
+    fMid[k] = m;
+    mean += a + 4 * m + b;
   }
-  mean /= tableSize;
+  mean /= 6 * tableSize;
 
   const F1 = new Float64Array(tableSize);
-  for (let k = 1; k < tableSize; k++) {
-    const prev = samples[k - 1]! - mean;
-    const cur = samples[k]! - mean;
-    F1[k] = F1[k - 1]! + (0.5 * (prev + cur)) / tableSize;
+  for (let k = 0; k < tableSize - 1; k++) {
+    F1[k + 1] = F1[k]! + (h / 6) * (f[k]! - mean + 4 * (fMid[k]! - mean) + (f[k + 1]! - mean));
   }
-  const closure1 = F1[tableSize - 1]! + (0.5 * (samples[tableSize - 1]! - mean + (samples[0]! - mean))) / tableSize;
+  const closure1 = F1[tableSize - 1]! + (h / 6) * (f[tableSize - 1]! - mean + 4 * (fMid[tableSize - 1]! - mean) + (f[0]! - mean));
   if (Math.abs(closure1) > 1e-9) {
     throw new SynthError("LUT_INTEGRATION_ERROR", `First antiderivative closure drift ${closure1}`);
   }
 
   let mean1 = 0;
-  for (let k = 0; k < tableSize; k++) mean1 += F1[k]!;
-  mean1 /= tableSize;
+  for (let k = 0; k < tableSize; k++) {
+    const y0 = F1[k]!;
+    const y1 = k + 1 === tableSize ? 0 : F1[k + 1]!;
+    const d0 = f[k]! - mean;
+    const d1 = (k + 1 === tableSize ? f[0]! : f[k + 1]!) - mean;
+    mean1 += (h / 2) * (y0 + y1) + ((h * h) / 12) * (d0 - d1);
+  }
+  const F1z = new Float64Array(tableSize);
+  for (let k = 0; k < tableSize; k++) F1z[k] = F1[k]! - mean1;
 
   const F2 = new Float64Array(tableSize);
-  for (let k = 1; k < tableSize; k++) {
-    const prev = F1[k - 1]! - mean1;
-    const cur = F1[k]! - mean1;
-    F2[k] = F2[k - 1]! + (0.5 * (prev + cur)) / tableSize;
+  for (let k = 0; k < tableSize - 1; k++) {
+    const y0 = F1z[k]!;
+    const y1 = F1z[k + 1]!;
+    const d0 = f[k]! - mean;
+    const d1 = f[k + 1]! - mean;
+    F2[k + 1] = F2[k]! + (h / 2) * (y0 + y1) + ((h * h) / 12) * (d0 - d1);
   }
-  const closure2 = F2[tableSize - 1]! + (0.5 * (F1[tableSize - 1]! - mean1 + (F1[0]! - mean1))) / tableSize;
+  const closure2 =
+    F2[tableSize - 1]! +
+    (h / 2) * (F1z[tableSize - 1]! + F1z[0]!) +
+    ((h * h) / 12) * ((f[tableSize - 1]! - mean) - (f[0]! - mean));
   if (Math.abs(closure2) > 1e-9) {
     throw new SynthError("LUT_INTEGRATION_ERROR", `Second antiderivative closure drift ${closure2}`);
   }
@@ -266,9 +339,10 @@ export function buildAdaa2Lut(wave: AudioWaveSpec, tableSize: number = AUDIO_SYN
     tableSize,
     mean,
     mean1,
+    F1: F1z,
     F: F2,
     order: 2 as const,
-    bytes: tableSize * 8,
+    bytes: tableSize * 8 * 2,
   });
 }
 
@@ -291,7 +365,7 @@ function validateFrames(totalFrames: number, sampleRate: number, maxSeconds: num
 }
 
 function validateFreq(freq: number, sampleRate: number): void {
-  if (!Number.isFinite(freq) || freq <= 0 || freq >= sampleRate / 2) {
+  if (typeof freq !== "number" || !Number.isFinite(freq) || freq <= 0 || freq >= sampleRate / 2) {
     throw new SynthError("INVALID_FREQUENCY", `frequency must be finite in (0, Nyquist=${sampleRate / 2}), got ${String(freq)}`);
   }
 }
@@ -307,6 +381,9 @@ export function renderNaiveOscillator(
   validateSampleRate(sampleRate);
   validateFrames(frames, sampleRate, AUDIO_SYNTH_LIMITS.maxSeconds);
   validateFreq(freq, sampleRate);
+  if (typeof startPhase !== "number" || !Number.isFinite(startPhase)) {
+    throw new SynthError("INVALID_CONFIG", `startPhase must be finite, got ${String(startPhase)}`);
+  }
   const out = new Float64Array(frames);
   const d = freq / sampleRate;
   for (let n = 0; n < frames; n++) out[n] = waveValue(w, startPhase + n * d);
@@ -320,28 +397,43 @@ export function renderAdaa2LutOscillator(
   frames: number,
   startPhase = 0
 ): Float64Array {
-  if (!lut || lut.order !== 2 || !(lut.F instanceof Float64Array)) {
-    throw new SynthError("INVALID_LUT", "renderAdaa2LutOscillator requires a built ADAA2-LUT");
+  if (!lut || lut.order !== 2 || !(lut.F instanceof Float64Array) || !(lut.F1 instanceof Float64Array)) {
+    throw new SynthError("INVALID_LUT", "renderAdaa2LutOscillator requires a cubic-Hermite ADAA2-LUT");
   }
   validateSampleRate(sampleRate);
   validateFrames(frames, sampleRate, AUDIO_SYNTH_LIMITS.maxSeconds);
   validateFreq(freq, sampleRate);
+  if (typeof startPhase !== "number" || !Number.isFinite(startPhase)) {
+    throw new SynthError("INVALID_CONFIG", `startPhase must be finite, got ${String(startPhase)}`);
+  }
+
   const out = new Float64Array(frames);
   const d = freq / sampleRate;
-  if (Math.abs(d) < 1e-12) {
-    for (let n = 0; n < frames; n++) out[n] = waveValue(lut.wave, startPhase + n * d - d);
+
+  // Sine is strictly bandlimited below Nyquist: evaluate analytic 1-sample-delayed sine directly.
+  if (lut.wave.kind === "sine") {
+    const twoPi = 2 * Math.PI;
+    for (let n = 0; n < frames; n++) {
+      out[n] = Math.sin(twoPi * (startPhase + (n - 1) * d));
+    }
     return out;
   }
-  const K = lut.tableSize;
-  const F = lut.F;
-  const xPrev2 = startPhase - 2 * d;
-  const xPrev1 = startPhase - d;
-  const f2Prev2 = evalLut(F, K, xPrev2);
-  let f2Prev1 = evalLut(F, K, xPrev1);
+
+  // At small phase increments relative to a table cell, direct 3-point ADAA2 triangular
+  // quadrature avoids divided-difference rounding amplification while matching ADAA2 delay.
+  if (d <= 16 / lut.tableSize) {
+    for (let n = 0; n < frames; n++) {
+      const x = startPhase + n * d;
+      out[n] = (waveValue(lut.wave, x - 1.5 * d) + waveValue(lut.wave, x - d) + waveValue(lut.wave, x - 0.5 * d)) / 3;
+    }
+    return out;
+  }
+
+  const f2Prev2 = evalHermiteF2(lut, startPhase - 2 * d);
+  let f2Prev1 = evalHermiteF2(lut, startPhase - d);
   let d1Prev = (f2Prev1 - f2Prev2) / d;
   for (let n = 0; n < frames; n++) {
-    const xCur = startPhase + n * d;
-    const f2Cur = evalLut(F, K, xCur);
+    const f2Cur = evalHermiteF2(lut, startPhase + n * d);
     const d1Cur = (f2Cur - f2Prev1) / d;
     out[n] = (d1Cur - d1Prev) / d;
     d1Prev = d1Cur;
@@ -365,8 +457,8 @@ export function designLowpassFir(
   if (!isInt(oversample) || oversample < 1 || oversample > AUDIO_SYNTH_LIMITS.maxOversample) {
     throw new SynthError("INVALID_OVERSAMPLE", `oversample must be integer in [1, ${AUDIO_SYNTH_LIMITS.maxOversample}]`);
   }
-  if (!Number.isFinite(cutoffRatio) || cutoffRatio <= 0 || cutoffRatio > 1) {
-    throw new SynthError("INVALID_FILTER", "cutoffRatio must be in (0, 1]");
+  if (typeof cutoffRatio !== "number" || !Number.isFinite(cutoffRatio) || cutoffRatio <= 0 || cutoffRatio > 1) {
+    throw new SynthError("INVALID_FILTER", "cutoffRatio must be finite in (0, 1]");
   }
   const fc = (cutoffRatio * 0.5) / oversample;
   const h = new Float64Array(taps);
@@ -412,6 +504,11 @@ export function encodeWavPcm16(
   samples: Float64Array,
   sampleRate: number
 ): { readonly wav: Uint8Array; readonly wavBytes: number; readonly clippedSamples: number; readonly sha256: string } {
+  if (!(samples instanceof Float64Array)) {
+    throw new SynthError("INVALID_CONFIG", "encodeWavPcm16 requires a Float64Array");
+  }
+  validateSampleRate(sampleRate);
+
   const dataBytes = samples.length * 2;
   const wavBytes = 44 + dataBytes;
   const buf = new ArrayBuffer(wavBytes);
@@ -439,7 +536,9 @@ export function encodeWavPcm16(
   let clippedSamples = 0;
   for (let i = 0; i < samples.length; i++) {
     let s = samples[i]!;
-    if (!Number.isFinite(s)) s = 0;
+    if (!Number.isFinite(s)) {
+      throw new SynthError("NON_FINITE_SAMPLE", `Sample at index ${i} is non-finite (${String(s)})`);
+    }
     if (s > 1) {
       s = 1;
       clippedSamples++;
@@ -451,13 +550,7 @@ export function encodeWavPcm16(
     view.setInt16(44 + i * 2, Math.max(-32768, Math.min(32767, q)), true);
   }
 
-  let hexInput = "";
-  const chunks: string[] = [];
-  for (let i = 0; i < bytes.length; i++) {
-    chunks.push(bytes[i]!.toString(16).padStart(2, "0"));
-  }
-  hexInput = chunks.join("");
-  const sha256 = sha256Hex(hexInput);
+  const sha256 = sha256BytesHex(bytes);
   return { wav: bytes, wavBytes, clippedSamples, sha256 };
 }
 
@@ -472,35 +565,62 @@ export function renderAudioEvents(
   if (!config || typeof config !== "object") {
     throw new SynthError("INVALID_CONFIG", "AudioSynthConfig object required");
   }
-
-  const maxSeconds = options.maxSeconds ?? AUDIO_SYNTH_LIMITS.defaultMaxSeconds;
-  const maxEvents = options.maxEvents ?? AUDIO_SYNTH_LIMITS.defaultMaxEvents;
-  const maxWavBytes = options.maxWavBytes ?? AUDIO_SYNTH_LIMITS.defaultMaxWavBytes;
-  const maxWorkBytes = options.maxWorkBytes ?? AUDIO_SYNTH_LIMITS.defaultMaxWorkBytes;
-  const maxPolyLimit = options.maxPolyphony ?? config.maxPolyphony ?? AUDIO_SYNTH_LIMITS.defaultMaxPolyphony;
-
-  if (!isInt(maxPolyLimit) || maxPolyLimit < 1 || maxPolyLimit > AUDIO_SYNTH_LIMITS.maxPolyphony) {
-    throw new SynthError("INVALID_CONFIG", `maxPolyphony must be integer in [1, ${AUDIO_SYNTH_LIMITS.maxPolyphony}]`);
+  if (!options || typeof options !== "object") {
+    throw new SynthError("INVALID_CONFIG", "AudioRenderOptions must be an object");
   }
+
+  const maxSeconds = assertFinitePositive(
+    "maxSeconds",
+    options.maxSeconds !== undefined ? options.maxSeconds : AUDIO_SYNTH_LIMITS.defaultMaxSeconds,
+    AUDIO_SYNTH_LIMITS.maxSeconds
+  );
+  const maxEvents = assertSafePositiveInt(
+    "maxEvents",
+    options.maxEvents !== undefined ? options.maxEvents : AUDIO_SYNTH_LIMITS.defaultMaxEvents,
+    1,
+    AUDIO_SYNTH_LIMITS.maxEvents
+  );
+  const maxWavBytes = assertSafePositiveInt(
+    "maxWavBytes",
+    options.maxWavBytes !== undefined ? options.maxWavBytes : AUDIO_SYNTH_LIMITS.defaultMaxWavBytes,
+    46,
+    Number.MAX_SAFE_INTEGER
+  );
+  const maxWorkBytes = assertSafePositiveInt(
+    "maxWorkBytes",
+    options.maxWorkBytes !== undefined ? options.maxWorkBytes : AUDIO_SYNTH_LIMITS.defaultMaxWorkBytes,
+    1024,
+    Number.MAX_SAFE_INTEGER
+  );
+  const maxPolyLimit = assertSafePositiveInt(
+    "maxPolyphony",
+    options.maxPolyphony !== undefined
+      ? options.maxPolyphony
+      : config.maxPolyphony !== undefined
+        ? config.maxPolyphony
+        : AUDIO_SYNTH_LIMITS.defaultMaxPolyphony,
+    1,
+    AUDIO_SYNTH_LIMITS.maxPolyphony
+  );
 
   const tuning = normalizeTuning(config.tuning);
   const sampleRate = config.sampleRate;
   validateSampleRate(sampleRate);
-  validateFrames(config.totalFrames, sampleRate, Math.min(maxSeconds, AUDIO_SYNTH_LIMITS.maxSeconds));
+  validateFrames(config.totalFrames, sampleRate, maxSeconds);
 
   const mode: AudioRenderMode = config.mode ?? "adaa2-lut";
   if (mode !== "adaa2-lut" && mode !== "oversample" && mode !== "naive") {
     throw new SynthError("INVALID_MODE", `Unsupported audio render mode '${String(mode)}'`);
   }
 
-  const tableSize = config.tableSize ?? AUDIO_SYNTH_LIMITS.defaultTableSize;
-  const oversample = config.oversample ?? 4;
-  const taps = config.taps ?? 63;
-  const cutoffRatio = config.cutoffRatio ?? 0.95;
+  const tableSize = config.tableSize !== undefined ? config.tableSize : AUDIO_SYNTH_LIMITS.defaultTableSize;
+  const oversample = config.oversample !== undefined ? config.oversample : 4;
+  const taps = config.taps !== undefined ? config.taps : 63;
+  const cutoffRatio = config.cutoffRatio !== undefined ? config.cutoffRatio : 0.95;
 
   if (mode === "adaa2-lut") {
     if (!isInt(tableSize) || tableSize < AUDIO_SYNTH_LIMITS.minTableSize || tableSize > AUDIO_SYNTH_LIMITS.maxTableSize) {
-      throw new SynthError("INVALID_TABLE_SIZE", `tableSize must be in [${AUDIO_SYNTH_LIMITS.minTableSize}, ${AUDIO_SYNTH_LIMITS.maxTableSize}]`);
+      throw new SynthError("INVALID_TABLE_SIZE", `tableSize must be integer in [${AUDIO_SYNTH_LIMITS.minTableSize}, ${AUDIO_SYNTH_LIMITS.maxTableSize}]`);
     }
   }
   const fir = mode === "oversample" ? designLowpassFir({ taps, oversample, cutoffRatio }) : null;
@@ -508,14 +628,20 @@ export function renderAudioEvents(
   if (!Array.isArray(events) || events.length === 0) {
     throw new SynthError("INVALID_EVENTS", "events must be a non-empty array");
   }
-  if (events.length > Math.min(maxEvents, AUDIO_SYNTH_LIMITS.maxEvents)) {
-    throw new SynthError("EVENT_LIMIT", `events count (${events.length}) exceeds limit (${Math.min(maxEvents, AUDIO_SYNTH_LIMITS.maxEvents)})`);
+  if (events.length > maxEvents) {
+    throw new SynthError("EVENT_LIMIT", `events count (${events.length}) exceeds maxEvents (${maxEvents})`);
   }
 
-  const defaultAttack = config.attackFrames ?? 96;
-  const defaultRelease = config.releaseFrames ?? 128;
-  if (!isInt(defaultAttack) || defaultAttack < 0 || !isInt(defaultRelease) || defaultRelease < 0) {
-    throw new SynthError("INVALID_CONFIG", "attackFrames and releaseFrames must be non-negative integers");
+  const defaultAttack = config.attackFrames !== undefined ? config.attackFrames : 96;
+  const defaultRelease = config.releaseFrames !== undefined ? config.releaseFrames : 128;
+  if (!isInt(defaultAttack) || defaultAttack < 0 || defaultAttack > config.totalFrames) {
+    throw new SynthError("INVALID_CONFIG", `attackFrames must be integer in [0, ${config.totalFrames}]`);
+  }
+  if (!isInt(defaultRelease) || defaultRelease < 0 || defaultRelease > config.totalFrames) {
+    throw new SynthError("INVALID_CONFIG", `releaseFrames must be integer in [0, ${config.totalFrames}]`);
+  }
+  if (config.refHz !== undefined && (typeof config.refHz !== "number" || !Number.isFinite(config.refHz) || config.refHz <= 0)) {
+    throw new SynthError("INVALID_CONFIG", `refHz must be finite positive, got ${String(config.refHz)}`);
   }
 
   const normalized = events.map((ev, idx) => {
@@ -528,9 +654,15 @@ export function renderAudioEvents(
     }
     const freq = ev.freq !== undefined ? ev.freq : ev.step !== undefined ? stepToHz(ev.step, tuning, config.refHz) : Number.NaN;
     validateFreq(freq, sampleRate);
-    const gain = ev.gain ?? 0.15;
-    if (!Number.isFinite(gain) || gain < 0 || gain > 2) {
+    const gain = ev.gain !== undefined ? ev.gain : 0.15;
+    if (typeof gain !== "number" || !Number.isFinite(gain) || gain < 0 || gain > 2) {
       throw new SynthError("INVALID_EVENTS", `event ${idx} gain must be finite in [0, 2]`);
+    }
+    if (ev.attackFrames !== undefined && (!isInt(ev.attackFrames) || ev.attackFrames < 0 || ev.attackFrames > config.totalFrames)) {
+      throw new SynthError("INVALID_TIMING", `event ${idx} attackFrames must be safe integer in [0, ${config.totalFrames}]`);
+    }
+    if (ev.releaseFrames !== undefined && (!isInt(ev.releaseFrames) || ev.releaseFrames < 0 || ev.releaseFrames > config.totalFrames)) {
+      throw new SynthError("INVALID_TIMING", `event ${idx} releaseFrames must be safe integer in [0, ${config.totalFrames}]`);
     }
     const dur = ev.endFrame - ev.startFrame;
     const attack = Math.min(ev.attackFrames ?? defaultAttack, dur);
@@ -566,20 +698,24 @@ export function renderAudioEvents(
     throw new SynthError("POLYPHONY_LIMIT", `peak polyphony ${polyphonyPeak} exceeds maxPolyphony ${maxPolyLimit}`);
   }
 
-  // Pre-validate WAV output size and working memory BEFORE allocating large buffers
+  // Honest typed-array & encoded-payload preflight before buffer allocation
   const wavBytesEst = 44 + config.totalFrames * 2;
   if (wavBytesEst > maxWavBytes) {
     throw new SynthError("WAV_SIZE_LIMIT", `WAV output size (${wavBytesEst} B) exceeds maxWavBytes (${maxWavBytes} B)`);
   }
-  const uniqueWaves = new Set(normalized.map((e) => e.waveKey));
-  const lutBytesEst = mode === "adaa2-lut" ? uniqueWaves.size * tableSize * 8 * 3 : 0;
+  const nonSineWaves = new Set(normalized.filter((e) => e.wave.kind !== "sine").map((e) => e.waveKey));
+  // buildAdaa2Lut builds f, fMid, F1, F1z, F2 (peak 5 * K * 8 B) and retains F1z + F2 (2 * K * 8 B)
+  const lutBuildBytesEst = mode === "adaa2-lut" && nonSineWaves.size > 0
+    ? nonSineWaves.size * tableSize * 8 * 2 + tableSize * 8 * 3
+    : 0;
   const maxDurFrames = normalized.reduce((m, e) => Math.max(m, e.durationFrames), 0);
-  const oversampleBytesEst = mode === "oversample" ? (maxDurFrames * oversample + taps) * 8 + maxDurFrames * 8 : maxDurFrames * 8;
-  const workBytesEst = config.totalFrames * 8 + wavBytesEst + lutBytesEst + oversampleBytesEst;
-  if (workBytesEst > maxWorkBytes) {
+  const oversampleScratchBytesEst = mode === "oversample" ? (maxDurFrames * oversample + taps) * 8 + maxDurFrames * 8 : maxDurFrames * 8;
+  const hashScratchBytes = 352;
+  const estimatedWorkBytes = config.totalFrames * 8 + wavBytesEst + lutBuildBytesEst + oversampleScratchBytesEst + hashScratchBytes;
+  if (estimatedWorkBytes > maxWorkBytes) {
     throw new SynthError(
       "RENDER_MEMORY_LIMIT",
-      `Estimated working render memory (${workBytesEst} B) exceeds maxWorkBytes (${maxWorkBytes} B)`
+      `Estimated working render bytes (${estimatedWorkBytes} B) exceeds maxWorkBytes (${maxWorkBytes} B)`
     );
   }
 
@@ -656,6 +792,7 @@ export function renderAudioEvents(
     lutCount: luts.size,
     lutBytes,
     oversampleBufferBytes,
+    estimatedWorkBytes,
   });
 }
 

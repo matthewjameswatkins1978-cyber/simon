@@ -3,6 +3,8 @@
  *
  * Browser + Node pure (zero node:*, eval, or Function).
  * Excluded from embedded/runtime/core-host profiles.
+ *
+ * Offline rendering only; NOT qualified for real-time audio callbacks.
  */
 import { CapabilityContract, TYPE_NUM, TYPE_TEXT, typeList, typeRecord } from "../core/types.js";
 import { createManifest } from "./registry.js";
@@ -78,6 +80,20 @@ export interface AudioRenderHost {
   readonly artifacts: ReadonlyMap<string, RenderedWavArtifact>;
 }
 
+function assertPositiveIntOption(name: string, val: unknown, min: number, max: number): number {
+  if (typeof val !== "number" || !Number.isSafeInteger(val) || val < min || val > max) {
+    throw new SynthError("INVALID_CONFIG", `AudioRenderHostOptions.${name} must be safe integer in [${min}, ${max}], got ${String(val)}`);
+  }
+  return val;
+}
+
+function assertPositiveFiniteOption(name: string, val: unknown, max: number): number {
+  if (typeof val !== "number" || !Number.isFinite(val) || val <= 0 || val > max) {
+    throw new SynthError("INVALID_CONFIG", `AudioRenderHostOptions.${name} must be finite in (0, ${max}], got ${String(val)}`);
+  }
+  return val;
+}
+
 function parseWaveSpec(kind: string, param: number, ratio: number): AudioWaveSpec {
   if (kind === "sine") return { kind: "sine" };
   if (kind === "pd") return { kind: "pd", break: param };
@@ -86,18 +102,54 @@ function parseWaveSpec(kind: string, param: number, ratio: number): AudioWaveSpe
 }
 
 export function createAudioRenderHost(options: AudioRenderHostOptions = {}): AudioRenderHost {
-  const maxTotalArtifactBytes = options.maxTotalArtifactBytes ?? 16 * 1024 * 1024;
-  const maxWavBytes = options.maxWavBytes ?? AUDIO_SYNTH_LIMITS.defaultMaxWavBytes;
-  const maxWorkBytes = options.maxWorkBytes ?? AUDIO_SYNTH_LIMITS.defaultMaxWorkBytes;
-  const maxPolyphony = options.maxPolyphony ?? AUDIO_SYNTH_LIMITS.defaultMaxPolyphony;
-  const maxEvents = options.maxEvents ?? AUDIO_SYNTH_LIMITS.defaultMaxEvents;
-  const maxDurationSec = options.maxDurationSec ?? AUDIO_SYNTH_LIMITS.defaultMaxSeconds;
+  if (!options || typeof options !== "object") {
+    throw new SynthError("INVALID_CONFIG", "AudioRenderHostOptions must be an object");
+  }
+  const maxTotalArtifactBytes = assertPositiveIntOption(
+    "maxTotalArtifactBytes",
+    options.maxTotalArtifactBytes !== undefined ? options.maxTotalArtifactBytes : 16 * 1024 * 1024,
+    46,
+    Number.MAX_SAFE_INTEGER
+  );
+  const maxWavBytes = assertPositiveIntOption(
+    "maxWavBytes",
+    options.maxWavBytes !== undefined ? options.maxWavBytes : AUDIO_SYNTH_LIMITS.defaultMaxWavBytes,
+    46,
+    Number.MAX_SAFE_INTEGER
+  );
+  const maxWorkBytes = assertPositiveIntOption(
+    "maxWorkBytes",
+    options.maxWorkBytes !== undefined ? options.maxWorkBytes : AUDIO_SYNTH_LIMITS.defaultMaxWorkBytes,
+    1024,
+    Number.MAX_SAFE_INTEGER
+  );
+  const maxPolyphony = assertPositiveIntOption(
+    "maxPolyphony",
+    options.maxPolyphony !== undefined ? options.maxPolyphony : AUDIO_SYNTH_LIMITS.defaultMaxPolyphony,
+    1,
+    AUDIO_SYNTH_LIMITS.maxPolyphony
+  );
+  const maxEvents = assertPositiveIntOption(
+    "maxEvents",
+    options.maxEvents !== undefined ? options.maxEvents : AUDIO_SYNTH_LIMITS.defaultMaxEvents,
+    1,
+    AUDIO_SYNTH_LIMITS.maxEvents
+  );
+  const maxDurationSec = assertPositiveFiniteOption(
+    "maxDurationSec",
+    options.maxDurationSec !== undefined ? options.maxDurationSec : AUDIO_SYNTH_LIMITS.defaultMaxSeconds,
+    AUDIO_SYNTH_LIMITS.maxSeconds
+  );
 
   const artifacts = new Map<string, RenderedWavArtifact>();
   let totalStoredBytes = 0;
 
   const executors: Record<string, CapabilityExecutor> = {
     "audio.render_wav": ([artifactIdRaw, modeRaw, tuningRaw, sampleRateRaw, durationSecRaw, eventsRaw]) => {
+      if (options.signal?.aborted) {
+        throw new SynthError("CANCELLED", "Audio render cancelled before start");
+      }
+
       const artifactId = artifactIdRaw as string;
       const mode = modeRaw as AudioRenderMode;
       const tuning = tuningRaw as AudioTuningSpec;
@@ -114,13 +166,46 @@ export function createAudioRenderHost(options: AudioRenderHostOptions = {}): Aud
         gain: number;
       }>;
 
-      if (!artifactId || !/^[a-zA-Z0-9._-]+$/.test(artifactId)) {
+      if (typeof artifactId !== "string" || artifactId.length === 0 || !/^[a-zA-Z0-9._-]+$/.test(artifactId)) {
         throw new SynthError("INVALID_CONFIG", `Invalid artifactId '${String(artifactId)}'`);
+      }
+      if (!Number.isSafeInteger(sampleRate) || sampleRate < AUDIO_SYNTH_LIMITS.minSampleRate || sampleRate > AUDIO_SYNTH_LIMITS.maxSampleRate) {
+        throw new SynthError("INVALID_SAMPLE_RATE", `Invalid sampleRate '${String(sampleRate)}'`);
+      }
+      if (typeof durationSec !== "number" || !Number.isFinite(durationSec) || durationSec <= 0) {
+        throw new SynthError("INVALID_DURATION", `Invalid durationSec '${String(durationSec)}'`);
+      }
+      if (durationSec > maxDurationSec) {
+        throw new SynthError("DURATION_LIMIT", `durationSec (${durationSec}) exceeds maxDurationSec (${maxDurationSec})`);
+      }
+      if (!Array.isArray(rawEvents) || rawEvents.length === 0) {
+        throw new SynthError("INVALID_EVENTS", "events must be a non-empty array");
+      }
+      if (rawEvents.length > maxEvents) {
+        throw new SynthError("EVENT_LIMIT", `events count (${rawEvents.length}) exceeds maxEvents (${maxEvents})`);
       }
 
       const totalFrames = Math.round(durationSec * sampleRate);
+      if (!Number.isSafeInteger(totalFrames) || totalFrames < 1) {
+        throw new SynthError("INVALID_DURATION", `Computed totalFrames invalid (${String(totalFrames)})`);
+      }
+      const estimatedWavBytes = 44 + totalFrames * 2;
+      if (estimatedWavBytes > maxWavBytes) {
+        throw new SynthError("WAV_SIZE_LIMIT", `WAV output size (${estimatedWavBytes} B) exceeds maxWavBytes (${maxWavBytes} B)`);
+      }
+
+      // Preflight artifact store capacity BEFORE allocating or rendering
+      const prev = artifacts.get(artifactId);
+      const projectedTotal = totalStoredBytes - (prev ? prev.wavBytes : 0) + estimatedWavBytes;
+      if (projectedTotal > maxTotalArtifactBytes) {
+        throw new SynthError(
+          "WAV_SIZE_LIMIT",
+          `Artifact store limit exceeded (${projectedTotal} B > ${maxTotalArtifactBytes} B)`
+        );
+      }
+
       const events: AudioSynthEventInput[] = rawEvents.map((e, idx) => {
-        if (!Number.isFinite(e.startSec) || !Number.isFinite(e.durSec) || e.startSec < 0 || e.durSec <= 0) {
+        if (!e || typeof e !== "object" || typeof e.startSec !== "number" || typeof e.durSec !== "number" || !Number.isFinite(e.startSec) || !Number.isFinite(e.durSec) || e.startSec < 0 || e.durSec <= 0) {
           throw new SynthError("INVALID_TIMING", `Event ${idx} startSec/durSec invalid`);
         }
         const startFrame = Math.round(e.startSec * sampleRate);
@@ -154,15 +239,7 @@ export function createAudioRenderHost(options: AudioRenderHostOptions = {}): Aud
         }
       );
 
-      const prev = artifacts.get(artifactId);
-      const nextTotal = totalStoredBytes - (prev ? prev.wavBytes : 0) + res.wavBytes;
-      if (nextTotal > maxTotalArtifactBytes) {
-        throw new SynthError(
-          "WAV_SIZE_LIMIT",
-          `Artifact store limit exceeded (${nextTotal} B > ${maxTotalArtifactBytes} B)`
-        );
-      }
-      totalStoredBytes = nextTotal;
+      totalStoredBytes = totalStoredBytes - (prev ? prev.wavBytes : 0) + res.wavBytes;
       artifacts.set(artifactId, {
         artifactId,
         wav: res.wav,
@@ -186,6 +263,8 @@ export function createAudioRenderHost(options: AudioRenderHostOptions = {}): Aud
         clippedSamples: res.clippedSamples,
         lutBytes: res.lutBytes,
         oversampleBufferBytes: res.oversampleBufferBytes,
+        estimatedWorkBytes: res.estimatedWorkBytes,
+        retainedArtifactBytes: totalStoredBytes,
       };
     },
   };

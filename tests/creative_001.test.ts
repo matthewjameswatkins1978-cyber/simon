@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { check, DEFAULT_LIMITS, plan } from "../src/core/index.js";
+import { check, DEFAULT_LIMITS, plan, sha256BytesHex } from "../src/core/index.js";
 import {
   createCombinedReferenceHost,
   createManifest,
@@ -11,12 +12,14 @@ import {
 } from "../src/host/index.js";
 import { AUDIO_RENDER_MANIFEST, createAudioRenderHost } from "../src/host/audio-capabilities.js";
 import {
+  buildAdaa2Lut,
+  encodeWavPcm16,
   measureAliasingDft,
+  renderAdaa2LutOscillator,
   renderAudioEvents,
   renderNaiveOscillator,
-  buildAdaa2Lut,
-  renderAdaa2LutOscillator,
   renderOversampledOscillator,
+  waveValue,
 } from "../src/host/audio-synth.js";
 import { computeSquaredEdtAtlas, edtAtlasToEuclidean, sampleEdtAtlas } from "../src/host/edt-atlas.js";
 import { createDefaultEcosystem, createLibraryIndex } from "../src/library/index.js";
@@ -509,6 +512,8 @@ test("all 5 creative demonstrations check, plan, run deterministically, and expo
     const art = audioHost.artifacts.get("polyphonic_demo")!;
     const diskBytes = fs.readFileSync(path.resolve(wavFile));
     assert.deepEqual(Buffer.from(art.wav), diskBytes, `${wavFile} must match deterministic WAV bytes`);
+    const nodeSha = crypto.createHash("sha256").update(diskBytes).digest("hex");
+    assert.equal(art.sha256, nodeSha, `${wavFile} binary sha256 must match node:crypto`);
   }
 
   // AI discovery includes all 11 new symbols
@@ -560,4 +565,174 @@ test("optional host EDT atlas and audio synthesis remain excluded from embedded/
     assert.ok(!/\beval\s*\(/.test(content), `${rel} must not use eval()`);
     assert.ok(!/\bnew Function\b/.test(content), `${rel} must not use new Function`);
   }
+});
+
+// --- 6. CREATIVE-001A Closures (F01, F02, F03) ---
+
+test("F01 regression: sha256BytesHex and encodeWavPcm16 match node:crypto binary SHA-256 across padding boundaries", () => {
+  const repro = encodeWavPcm16(Float64Array.from([0, 0.5, -0.5]), 48000);
+  assert.equal(
+    repro.sha256,
+    "4cb2f8d9ddaff22c1bc2c3bffeff122bdddcc1e5adbd6dadcb0d6d8236263171",
+    "Must hash raw WAV bytes, not hex strings"
+  );
+  assert.equal(
+    repro.sha256,
+    crypto.createHash("sha256").update(repro.wav).digest("hex")
+  );
+
+  for (const len of [0, 1, 55, 56, 63, 64, 65, 119, 120, 128, 257]) {
+    const buf = new Uint8Array(len);
+    for (let i = 0; i < len; i++) buf[i] = (i * 37 + 13) & 0xff;
+    assert.equal(
+      sha256BytesHex(buf),
+      crypto.createHash("sha256").update(buf).digest("hex"),
+      `SHA-256 mismatch at byte length ${len}`
+    );
+  }
+});
+
+test("F02 regression: ADAA2-LUT is accurate and bounded across low, mid, and near-Nyquist frequencies and sample rates", () => {
+  const sampleRates = [8000, 48000, 96000, 192000];
+  const testFreqs = [1, 5, 20, 180, 200, 440, 4186.01, 18000];
+  const waves = [
+    { kind: "sine" as const },
+    { kind: "pd" as const, break: 0.25 },
+    { kind: "fm" as const, index: 2.5, ratio: 2 },
+  ];
+
+  for (const w of waves) {
+    const lut = buildAdaa2Lut(w, 4096);
+    for (const sr of sampleRates) {
+      for (const freq of testFreqs) {
+        if (freq >= sr / 2) continue;
+        const frames = sr === 48000 && freq <= 20 ? 8192 : 2048;
+        const y = renderAdaa2LutOscillator(lut, freq, sr, frames);
+        const d = freq / sr;
+        let peak = 0;
+        let errSq = 0;
+        for (let n = 0; n < frames; n++) {
+          const v = y[n]!;
+          assert.ok(Number.isFinite(v), `Non-finite sample at ${w.kind} ${freq}Hz@${sr}`);
+          if (Math.abs(v) > peak) peak = Math.abs(v);
+          const ref = waveValue(w, (n - 1) * d);
+          errSq += (v - ref) * (v - ref);
+        }
+        const rmsErr = Math.sqrt(errSq / frames);
+        if (w.kind === "sine") {
+          assert.ok(peak <= 1.000001, `Sine peak ${peak} blew up at ${freq}Hz@${sr}`);
+          assert.ok(rmsErr < 1e-12, `Sine RMS error ${rmsErr} too high at ${freq}Hz@${sr}`);
+        } else {
+          assert.ok(peak < 1.35, `${w.kind} peak ${peak} blew up at ${freq}Hz@${sr}`);
+          if (d <= 0.01) {
+            assert.ok(rmsErr < 0.01, `${w.kind} low-freq RMS error ${rmsErr} too high at ${freq}Hz@${sr}`);
+          }
+        }
+      }
+    }
+  }
+
+  // Silence, clipping, and NON_FINITE_SAMPLE refusal
+  const silent = encodeWavPcm16(new Float64Array(64), 48000);
+  assert.equal(silent.clippedSamples, 0);
+  const clipped = encodeWavPcm16(Float64Array.from([1.5, -2.0, 0.25]), 48000);
+  assert.equal(clipped.clippedSamples, 2);
+  assert.throws(
+    () => encodeWavPcm16(Float64Array.from([0, Number.NaN]), 48000),
+    (e: unknown) => (e as { code?: string }).code === "NON_FINITE_SAMPLE"
+  );
+
+  // Extreme waveform parameters rejected explicitly
+  assert.throws(
+    () => buildAdaa2Lut({ kind: "pd", break: 1e-6 }, 4096),
+    (e: unknown) => (e as { code?: string }).code === "INVALID_WAVE"
+  );
+  assert.throws(
+    () => buildAdaa2Lut({ kind: "fm", index: 100, ratio: 2 }, 4096),
+    (e: unknown) => (e as { code?: string }).code === "INVALID_WAVE"
+  );
+  assert.throws(
+    () => buildAdaa2Lut({ kind: "fm", index: 2, ratio: 64 }, 4096),
+    (e: unknown) => (e as { code?: string }).code === "INVALID_WAVE"
+  );
+});
+
+test("F03 regression: invalid host limits fail closed, preflight checks reject before rendering, and existing artifacts stay intact", () => {
+  const validEvent = [{ track: "s", wave: { kind: "sine" as const }, step: 0, startFrame: 0, endFrame: 4800 }];
+  const validCfg = { mode: "adaa2-lut" as const, tuning: "12-edo" as const, sampleRate: 48000, totalFrames: 4800 };
+
+  for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -1, 0]) {
+    assert.throws(
+      () => renderAudioEvents(validCfg, validEvent, { maxWavBytes: bad }),
+      (e: unknown) => (e as { code?: string }).code === "INVALID_CONFIG"
+    );
+    assert.throws(
+      () => renderAudioEvents(validCfg, validEvent, { maxWorkBytes: bad }),
+      (e: unknown) => (e as { code?: string }).code === "INVALID_CONFIG"
+    );
+    assert.throws(
+      () => renderAudioEvents(validCfg, validEvent, { maxSeconds: bad }),
+      (e: unknown) => (e as { code?: string }).code === "INVALID_CONFIG"
+    );
+    assert.throws(
+      () => renderAudioEvents(validCfg, validEvent, { maxEvents: bad }),
+      (e: unknown) => (e as { code?: string }).code === "INVALID_CONFIG"
+    );
+    assert.throws(
+      () => renderAudioEvents(validCfg, validEvent, { maxPolyphony: bad }),
+      (e: unknown) => (e as { code?: string }).code === "INVALID_CONFIG"
+    );
+    assert.throws(
+      () => createAudioRenderHost({ maxTotalArtifactBytes: bad }),
+      (e: unknown) => (e as { code?: string }).code === "INVALID_CONFIG"
+    );
+  }
+
+  // Per-event envelope overrides validated
+  assert.throws(
+    () =>
+      renderAudioEvents(validCfg, [
+        { track: "s", wave: { kind: "sine" }, step: 0, startFrame: 0, endFrame: 4800, attackFrames: -5 },
+      ]),
+    (e: unknown) => (e as { code?: string }).code === "INVALID_TIMING"
+  );
+  assert.throws(
+    () =>
+      renderAudioEvents(validCfg, [
+        { track: "s", wave: { kind: "sine" }, step: 0, startFrame: 0, endFrame: 4800, releaseFrames: Number.NaN },
+      ]),
+    (e: unknown) => (e as { code?: string }).code === "INVALID_TIMING"
+  );
+
+  // Store admission preflight & preservation of existing artifact on failed replacement/addition
+  const host = createAudioRenderHost({ maxTotalArtifactBytes: 25_000, maxEvents: 2 });
+  const ev = [{ track: "a", wave: "sine", param: 0, ratio: 1, step: 0, startSec: 0, durSec: 0.1, gain: 0.2 }];
+  const ok1 = host.executors["audio.render_wav"]!(["keep_me", "adaa2-lut", "12-edo", 48000, 0.2, ev]) as {
+    sha256: string;
+    wavBytes: number;
+  };
+  assert.equal(ok1.wavBytes, 19244);
+  const keptSha = host.artifacts.get("keep_me")!.sha256;
+
+  // Adding a second artifact that exceeds maxTotalArtifactBytes must fail and preserve "keep_me"
+  assert.throws(
+    () => host.executors["audio.render_wav"]!(["second_too_big", "adaa2-lut", "12-edo", 48000, 0.2, ev]),
+    (e: unknown) => (e as { code?: string }).code === "WAV_SIZE_LIMIT"
+  );
+  assert.equal(host.artifacts.size, 1);
+  assert.equal(host.artifacts.get("keep_me")!.sha256, keptSha);
+
+  // Preflight event cap before mapping
+  assert.throws(
+    () => host.executors["audio.render_wav"]!(["too_many", "adaa2-lut", "12-edo", 48000, 0.1, [ev[0], ev[0], ev[0]]]),
+    (e: unknown) => (e as { code?: string }).code === "EVENT_LIMIT"
+  );
+  assert.equal(host.artifacts.size, 1);
+
+  // In-place replacement within total store budget succeeds
+  const okReplace = host.executors["audio.render_wav"]!(["keep_me", "oversample", "12-edo", 48000, 0.2, ev]) as {
+    retainedArtifactBytes: number;
+  };
+  assert.equal(host.artifacts.size, 1);
+  assert.equal(okReplace.retainedArtifactBytes, 19244);
 });

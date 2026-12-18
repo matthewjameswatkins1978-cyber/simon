@@ -27,7 +27,7 @@ export { DataBoundaryError } from "./data.js";
 export { describe, describeCore, exportGbnf } from "./describe.js";
 export { plan } from "./eval.js";
 export { format } from "./format.js";
-export { sha256Hex } from "./hash.js";
+export { sha256BytesHex, sha256Hex } from "./hash.js";
 export { inspect, patchNode } from "./inspect.js";
 export type { InspectQuery, PatchResult } from "./inspect.js";
 export { lex } from "./lexer.js";
