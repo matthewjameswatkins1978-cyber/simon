@@ -326,6 +326,40 @@ test("Baby Sound: Connect-shaped modulation patch validates against sound contra
   assert.equal(cyclic.ok, false, JSON.stringify(cyclic));
 });
 
+test("Baby Sound: contribution passes real library ecosystem validation (registration simulation)", async () => {
+  const { createDefaultEcosystem, projectPureLibraryModule, validateLibraryEcosystem } = await import("../src/library/index.js");
+  const { DEFAULT_EXTENDED_DOCS } = await import("../src/library/docs.js");
+  const { ALL_STD_LIBRARIES } = await import("../src/stdlib/index.js");
+  const { STD_MUSIC_VOICING } = await import("../src/stdlib/music-voicing.js");
+  const { REFERENCE_MANIFEST } = await import("../src/host/reference-capabilities.js");
+  const { EXHIBIT_MANIFEST } = await import("../src/host/exhibit-capabilities.js");
+  const { CONSOLE_MANIFEST } = await import("../src/host/console-capabilities.js");
+  const lib = BABY_SOUND_CONTRIBUTION.pureLibraries[0]!;
+  const proj = projectPureLibraryModule(lib, { domains: ["sound"] });
+  const eco = createDefaultEcosystem();
+  const merged = {
+    modules: [...eco.modules, proj.module],
+    entries: [...eco.entries, ...proj.entries],
+    contracts: new Map([...eco.contracts, ...proj.contracts]),
+  };
+  const docs = new Map(DEFAULT_EXTENDED_DOCS);
+  for (const d of BABY_SOUND_CONTRIBUTION.docs) docs.set(d.symbolId, d);
+  const report = validateLibraryEcosystem(merged, {
+    pureLibraries: [...ALL_STD_LIBRARIES, STD_MUSIC_VOICING, lib],
+    manifests: [
+      { moduleId: "cap.reference", manifest: REFERENCE_MANIFEST },
+      { moduleId: "cap.exhibit", manifest: EXHIBIT_MANIFEST },
+      { moduleId: "cap.console", manifest: CONSOLE_MANIFEST },
+    ],
+    docs,
+    executeExamples: true,
+  });
+  assert.equal(report.ok, true, JSON.stringify(report.issues));
+  assert.equal(report.issues.length, 0);
+  assert.ok(report.examplesChecked >= DEFAULT_EXTENDED_DOCS.size + 1, `examplesChecked=${report.examplesChecked} default=${DEFAULT_EXTENDED_DOCS.size}`);
+  assert.ok(report.modulesChecked >= eco.modules.length + 1);
+});
+
 test("Baby Sound: committed Simon example parses against baby.sound library", () => {
   const src = readFileSync(new URL("../../examples/baby/sound/four_bar_sounds.simon", import.meta.url), "utf8");
   const lib = BABY_SOUND_CONTRIBUTION.pureLibraries[0]!;
