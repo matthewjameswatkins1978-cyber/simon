@@ -1,0 +1,2084 @@
+{
+  "lane": "SIMON-LOGIC-006",
+  "baselineSutSha": "641045cc3490e73ce25e8943ee4b017360be93cf",
+  "productionFeatureStatus": "NOT_IMPLEMENTED_AT_PINNED_BASELINE",
+  "sutPassClaim": null,
+  "implementationLabel": "EXPLICITLY LABELLED INDEPENDENT PROTOTYPE/ORACLE (variants/modules/typed-hole conformance not present at baseline 641045c)",
+  "node": "v24.19.0",
+  "runtimeMs": 343.9,
+  "summary": {
+    "fixturesTotal": 72,
+    "fixturesPassed": 72,
+    "fixturesFailed": 0,
+    "fixturesByFeature": {
+      "variants_constructors": 13,
+      "exhaustive_match": 16,
+      "option_outcome": 7,
+      "typed_holes": 10,
+      "module_interfaces": 23,
+      "resource_costs": 3
+    },
+    "propertyTestsTotal": 400,
+    "propertyTestsPassed": 400,
+    "propertyTestsFailed": 0,
+    "formatChecksTotal": 18,
+    "formatChecksPassed": 18,
+    "formatChecksFailed": 0,
+    "baselineChecksTotal": 8,
+    "baselineChecksPassed": 8,
+    "baselineChecksFailed": 0,
+    "harnessErrors": 0,
+    "strictMode": false,
+    "modelAccuracy": "NOT_MEASURED (no model calls)"
+  },
+  "fixtures": [
+    {
+      "id": "r6-variant-area-eval",
+      "feature": "variants_constructors",
+      "ok": true,
+      "note": "closed variant declaration, constructor expressions and exhaustive match evaluate independently",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [
+        {
+          "ok": true,
+          "value": 29,
+          "metrics": {
+            "fuelUsed": 21,
+            "fuelLimit": 50000,
+            "allocationsUsed": 2,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 2,
+            "callDepthLimit": 32
+          }
+        }
+      ],
+      "patchResult": null
+    },
+    {
+      "id": "r6-variant-nullary",
+      "feature": "variants_constructors",
+      "ok": true,
+      "note": "nullary and payload constructors",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [
+        {
+          "ok": true,
+          "value": 3,
+          "metrics": {
+            "fuelUsed": 24,
+            "fuelLimit": 50000,
+            "allocationsUsed": 2,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 2,
+            "callDepthLimit": 32
+          }
+        }
+      ],
+      "patchResult": null
+    },
+    {
+      "id": "r6-variant-alias-type",
+      "feature": "variants_constructors",
+      "ok": true,
+      "note": "type aliases resolve through closed variants",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [
+        {
+          "ok": true,
+          "value": 2,
+          "metrics": {
+            "fuelUsed": 5,
+            "fuelLimit": 50000,
+            "allocationsUsed": 1,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 1,
+            "callDepthLimit": 32
+          }
+        }
+      ],
+      "patchResult": null
+    },
+    {
+      "id": "r6-constructor-expected-type-disambiguates",
+      "feature": "variants_constructors",
+      "ok": true,
+      "note": "same constructor tag across imported variants resolves by expected type",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [
+        {
+          "ok": true,
+          "value": 7,
+          "metrics": {
+            "fuelUsed": 16,
+            "fuelLimit": 50000,
+            "allocationsUsed": 2,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 2,
+            "callDepthLimit": 32
+          }
+        }
+      ],
+      "patchResult": null
+    },
+    {
+      "id": "r6-constructor-ambiguous-unannotated",
+      "feature": "variants_constructors",
+      "ok": true,
+      "note": "ambiguous constructor tag without expected type rejected with candidate suggestions",
+      "diffs": [],
+      "codes": [
+        "AMBIGUOUS_CONSTRUCTOR",
+        "UNKNOWN_CONSTRUCTOR",
+        "UNDEFINED_IDENTIFIER"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "AMBIGUOUS_CONSTRUCTOR",
+          "message": "Constructor 'Same' is ambiguous across variant types: A, B; add a type annotation or qualify the constructor",
+          "moduleId": "main"
+        },
+        {
+          "code": "UNKNOWN_CONSTRUCTOR",
+          "message": "Unknown constructor 'a'",
+          "moduleId": "main"
+        },
+        {
+          "code": "UNDEFINED_IDENTIFIER",
+          "message": "Undefined identifier 'a'",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-constructor-missing-field",
+      "feature": "variants_constructors",
+      "ok": true,
+      "note": "payload constructor called without fields rejected",
+      "diffs": [],
+      "codes": [
+        "MISSING_CONSTRUCTOR_FIELD"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "MISSING_CONSTRUCTOR_FIELD",
+          "message": "Constructor 'Circle' requires fields: radius",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-constructor-extra-field",
+      "feature": "variants_constructors",
+      "ok": true,
+      "note": "unknown constructor field rejected",
+      "diffs": [],
+      "codes": [
+        "UNKNOWN_FIELD"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "UNKNOWN_FIELD",
+          "message": "Constructor 'Rect' has no field 'depth'",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-constructor-wrong-field-type",
+      "feature": "variants_constructors",
+      "ok": true,
+      "note": "wrong payload field type rejected",
+      "diffs": [],
+      "codes": [
+        "TYPE_MISMATCH"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "TYPE_MISMATCH",
+          "message": "Constructor field 'Circle.radius' expects num, found text",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-variant-recursive-rejected",
+      "feature": "variants_constructors",
+      "ok": true,
+      "note": "recursive variant declarations remain forbidden (bounded finite types only)",
+      "diffs": [],
+      "codes": [
+        "RECURSIVE_TYPE",
+        "PRIVATE_TYPE_IN_SIGNATURE"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "RECURSIVE_TYPE",
+          "message": "Recursive type/variant declaration 'Tree' is forbidden",
+          "moduleId": "main"
+        },
+        {
+          "code": "PRIVATE_TYPE_IN_SIGNATURE",
+          "message": "Exported function 'f' exposes a private local type",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-variant-duplicate-constructor",
+      "feature": "variants_constructors",
+      "ok": true,
+      "note": "duplicate constructor tags rejected",
+      "diffs": [],
+      "codes": [
+        "DUPLICATE_CONSTRUCTOR",
+        "PRIVATE_TYPE_IN_SIGNATURE"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "DUPLICATE_CONSTRUCTOR",
+          "message": "Duplicate constructor 'A' in variant 'T'",
+          "moduleId": "main"
+        },
+        {
+          "code": "PRIVATE_TYPE_IN_SIGNATURE",
+          "message": "Exported function 'f' exposes a private local type",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-variant-duplicate-field",
+      "feature": "variants_constructors",
+      "ok": true,
+      "note": "duplicate constructor field rejected",
+      "diffs": [],
+      "codes": [
+        "DUPLICATE_FIELD"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "DUPLICATE_FIELD",
+          "message": "Duplicate constructor field 'x'",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-unknown-type-in-variant",
+      "feature": "variants_constructors",
+      "ok": true,
+      "note": "unknown payload type rejected",
+      "diffs": [],
+      "codes": [
+        "UNKNOWN_TYPE",
+        "PRIVATE_TYPE_IN_SIGNATURE"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "UNKNOWN_TYPE",
+          "message": "Unknown type 'Missing'",
+          "moduleId": "main"
+        },
+        {
+          "code": "PRIVATE_TYPE_IN_SIGNATURE",
+          "message": "Exported function 'f' exposes a private local type",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-unknown-constructor-expression",
+      "feature": "variants_constructors",
+      "ok": true,
+      "note": "unknown constructor in expression rejected",
+      "diffs": [],
+      "codes": [
+        "UNKNOWN_CONSTRUCTOR"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "UNKNOWN_CONSTRUCTOR",
+          "message": "Unknown constructor 'Triangle'",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-match-exhaustive-basic",
+      "feature": "exhaustive_match",
+      "ok": true,
+      "note": "complete constructor arm set accepted",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [
+        {
+          "ok": true,
+          "value": 29,
+          "metrics": {
+            "fuelUsed": 21,
+            "fuelLimit": 50000,
+            "allocationsUsed": 2,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 2,
+            "callDepthLimit": 32
+          }
+        }
+      ],
+      "patchResult": null
+    },
+    {
+      "id": "r6-match-wildcard",
+      "feature": "exhaustive_match",
+      "ok": true,
+      "note": "wildcard arm covers remaining constructors",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [
+        {
+          "ok": true,
+          "value": 2,
+          "metrics": {
+            "fuelUsed": 4,
+            "fuelLimit": 50000,
+            "allocationsUsed": 0,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 1,
+            "callDepthLimit": 32
+          }
+        }
+      ],
+      "patchResult": null
+    },
+    {
+      "id": "r6-match-nested-exhaustive",
+      "feature": "exhaustive_match",
+      "ok": true,
+      "note": "nested constructor patterns exhaust both outer and inner constructors",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [
+        {
+          "ok": true,
+          "value": 1,
+          "metrics": {
+            "fuelUsed": 5,
+            "fuelLimit": 50000,
+            "allocationsUsed": 1,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 1,
+            "callDepthLimit": 32
+          }
+        }
+      ],
+      "patchResult": null
+    },
+    {
+      "id": "r6-match-non-exhaustive-missing-ctor",
+      "feature": "exhaustive_match",
+      "ok": true,
+      "note": "missing Rect constructor diagnosed with missing witness",
+      "diffs": [],
+      "codes": [
+        "NON_EXHAUSTIVE_MATCH"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "NON_EXHAUSTIVE_MATCH",
+          "message": "Non-exhaustive match on variant 'Shape': missing pattern Rect { width: _, height: _ }",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-match-nested-non-exhaustive",
+      "feature": "exhaustive_match",
+      "ok": true,
+      "note": "nested pattern missing inner constructor diagnosed",
+      "diffs": [],
+      "codes": [
+        "PRIVATE_TYPE_IN_SIGNATURE",
+        "NON_EXHAUSTIVE_MATCH"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "PRIVATE_TYPE_IN_SIGNATURE",
+          "message": "Exported function 'f' exposes a private local type",
+          "moduleId": "main"
+        },
+        {
+          "code": "NON_EXHAUSTIVE_MATCH",
+          "message": "Non-exhaustive match on variant 'Outer': missing pattern P { inner: Y }",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-match-duplicate-case",
+      "feature": "exhaustive_match",
+      "ok": true,
+      "note": "duplicate constructor arm diagnosed",
+      "diffs": [],
+      "codes": [
+        "DUPLICATE_MATCH_CASE"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "DUPLICATE_MATCH_CASE",
+          "message": "Duplicate match case for constructor 'A'",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-match-unreachable-wildcard-last",
+      "feature": "exhaustive_match",
+      "ok": true,
+      "note": "arm after wildcard unreachable",
+      "diffs": [],
+      "codes": [
+        "UNREACHABLE_MATCH_CASE"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "UNREACHABLE_MATCH_CASE",
+          "message": "Match arm is unreachable because earlier arms already cover it",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-match-empty-arms",
+      "feature": "exhaustive_match",
+      "ok": true,
+      "note": "empty match non-exhaustive",
+      "diffs": [],
+      "codes": [
+        "NON_EXHAUSTIVE_MATCH"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "NON_EXHAUSTIVE_MATCH",
+          "message": "Non-exhaustive match on variant 'T': missing pattern A",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-match-unknown-constructor",
+      "feature": "exhaustive_match",
+      "ok": true,
+      "note": "unknown constructor in pattern rejected",
+      "diffs": [],
+      "codes": [
+        "PRIVATE_TYPE_IN_SIGNATURE",
+        "UNKNOWN_CONSTRUCTOR",
+        "UNDEFINED_IDENTIFIER"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "PRIVATE_TYPE_IN_SIGNATURE",
+          "message": "Exported function 'bad' exposes a private local type",
+          "moduleId": "main"
+        },
+        {
+          "code": "UNKNOWN_CONSTRUCTOR",
+          "message": "Variant 'Shape' has no constructor 'Triangle'",
+          "moduleId": "main"
+        },
+        {
+          "code": "UNKNOWN_CONSTRUCTOR",
+          "message": "Unknown constructor 'base'",
+          "moduleId": "main"
+        },
+        {
+          "code": "UNDEFINED_IDENTIFIER",
+          "message": "Undefined identifier 'base'",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-match-unknown-pattern-field",
+      "feature": "exhaustive_match",
+      "ok": true,
+      "note": "unknown field in pattern rejected",
+      "diffs": [],
+      "codes": [
+        "PRIVATE_TYPE_IN_SIGNATURE",
+        "UNKNOWN_FIELD"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "PRIVATE_TYPE_IN_SIGNATURE",
+          "message": "Exported function 'bad' exposes a private local type",
+          "moduleId": "main"
+        },
+        {
+          "code": "UNKNOWN_FIELD",
+          "message": "Constructor 'Circle' has no field 'color'",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-match-duplicate-pattern-field",
+      "feature": "exhaustive_match",
+      "ok": true,
+      "note": "duplicate pattern field rejected",
+      "diffs": [],
+      "codes": [
+        "DUPLICATE_PATTERN_FIELD"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "DUPLICATE_PATTERN_FIELD",
+          "message": "Duplicate pattern field 'radius'",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-match-duplicate-binding",
+      "feature": "exhaustive_match",
+      "ok": true,
+      "note": "duplicate variable binding inside a pattern rejected",
+      "diffs": [],
+      "codes": [
+        "DUPLICATE_PATTERN_BINDING"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "DUPLICATE_PATTERN_BINDING",
+          "message": "Duplicate pattern binding 'v'",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-match-not-variant",
+      "feature": "exhaustive_match",
+      "ok": true,
+      "note": "match on non-variant scrutinee rejected",
+      "diffs": [],
+      "codes": [
+        "MATCH_NOT_VARIANT"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "MATCH_NOT_VARIANT",
+          "message": "match scrutinee must have a closed variant type, found num",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-match-branch-type-mismatch",
+      "feature": "exhaustive_match",
+      "ok": true,
+      "note": "incompatible arm result types rejected",
+      "diffs": [],
+      "codes": [
+        "BRANCH_TYPE_MISMATCH"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "BRANCH_TYPE_MISMATCH",
+          "message": "match arm type text is not assignable to num",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-match-rename-binding",
+      "feature": "exhaustive_match",
+      "ok": true,
+      "note": "explicit pattern field rename binds value",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [
+        {
+          "ok": true,
+          "value": 5,
+          "metrics": {
+            "fuelUsed": 5,
+            "fuelLimit": 50000,
+            "allocationsUsed": 1,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 1,
+            "callDepthLimit": 32
+          }
+        }
+      ],
+      "patchResult": null
+    },
+    {
+      "id": "r6-match-unqualified-nullary",
+      "feature": "exhaustive_match",
+      "ok": true,
+      "note": "nullary constructor patterns accepted",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [
+        {
+          "ok": true,
+          "value": 1,
+          "metrics": {
+            "fuelUsed": 4,
+            "fuelLimit": 50000,
+            "allocationsUsed": 0,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 1,
+            "callDepthLimit": 32
+          }
+        }
+      ],
+      "patchResult": null
+    },
+    {
+      "id": "r6-option-exhaustive",
+      "feature": "option_outcome",
+      "ok": true,
+      "note": "built-in Option<T> Some/None constructor and exhaustive match",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [
+        {
+          "ok": true,
+          "value": 7,
+          "metrics": {
+            "fuelUsed": 15,
+            "fuelLimit": 50000,
+            "allocationsUsed": 1,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 2,
+            "callDepthLimit": 32
+          }
+        }
+      ],
+      "patchResult": null
+    },
+    {
+      "id": "r6-outcome-exhaustive",
+      "feature": "option_outcome",
+      "ok": true,
+      "note": "built-in Outcome<T> Ok/Err constructor and exhaustive match",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [
+        {
+          "ok": true,
+          "value": 9,
+          "metrics": {
+            "fuelUsed": 16,
+            "fuelLimit": 50000,
+            "allocationsUsed": 2,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 2,
+            "callDepthLimit": 32
+          }
+        }
+      ],
+      "patchResult": null
+    },
+    {
+      "id": "r6-option-nested-exhaustive",
+      "feature": "option_outcome",
+      "ok": true,
+      "note": "nested Option patterns exhaustively matched",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [
+        {
+          "ok": true,
+          "value": 4,
+          "metrics": {
+            "fuelUsed": 17,
+            "fuelLimit": 50000,
+            "allocationsUsed": 3,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 2,
+            "callDepthLimit": 32
+          }
+        }
+      ],
+      "patchResult": null
+    },
+    {
+      "id": "r6-option-nested-non-exhaustive",
+      "feature": "option_outcome",
+      "ok": true,
+      "note": "nested Option missing Some{None} case diagnosed",
+      "diffs": [],
+      "codes": [
+        "NON_EXHAUSTIVE_MATCH"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "NON_EXHAUSTIVE_MATCH",
+          "message": "Non-exhaustive match on variant 'Option': missing pattern Some { value: None }",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-option-missing-context",
+      "feature": "option_outcome",
+      "ok": true,
+      "note": "unannotated generic constructor missing type context rejected",
+      "diffs": [],
+      "codes": [
+        "MISSING_TYPE_CONTEXT",
+        "UNKNOWN_CONSTRUCTOR",
+        "UNDEFINED_IDENTIFIER"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "MISSING_TYPE_CONTEXT",
+          "message": "Constructor 'Some' requires an Option<T>/Outcome<T> type context",
+          "moduleId": "main"
+        },
+        {
+          "code": "UNKNOWN_CONSTRUCTOR",
+          "message": "Unknown constructor 'value'",
+          "moduleId": "main"
+        },
+        {
+          "code": "UNDEFINED_IDENTIFIER",
+          "message": "Undefined identifier 'value'",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-outcome-missing-err",
+      "feature": "option_outcome",
+      "ok": true,
+      "note": "Outcome match missing Err rejected",
+      "diffs": [],
+      "codes": [
+        "NON_EXHAUSTIVE_MATCH"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "NON_EXHAUSTIVE_MATCH",
+          "message": "Non-exhaustive match on variant 'Outcome': missing pattern Err { message: _ }",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-user-generic-rejected",
+      "feature": "option_outcome",
+      "ok": true,
+      "note": "user-defined generics not required/rejected in prototype",
+      "diffs": [],
+      "codes": [
+        "USER_GENERICS_UNSUPPORTED",
+        "UNKNOWN_TYPE"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "USER_GENERICS_UNSUPPORTED",
+          "message": "User-defined generic type 'Box' is not supported; only Option<T>, Outcome<T>, list<T> are built in",
+          "moduleId": "main"
+        },
+        {
+          "code": "UNKNOWN_TYPE",
+          "message": "Unknown type 'T'",
+          "moduleId": "main"
+        },
+        {
+          "code": "USER_GENERICS_UNSUPPORTED",
+          "message": "User-defined generic type 'Box' is not supported; only Option<T>, Outcome<T>, list<T> are built in",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-hole-match-arm-expected",
+      "feature": "typed_holes",
+      "ok": true,
+      "note": "hole in match arm inherits function return type num",
+      "diffs": [],
+      "codes": [],
+      "status": "incomplete",
+      "holes": [
+        {
+          "nodeId": 1,
+          "name": "r",
+          "moduleId": "main",
+          "expectedType": "num",
+          "span": {
+            "start": 84,
+            "end": 86,
+            "line": 3,
+            "col": 51
+          },
+          "scope": [
+            {
+              "name": "t",
+              "type": "T"
+            }
+          ]
+        }
+      ],
+      "diagnostics": [],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-hole-match-arm-inferred-from-other-arm",
+      "feature": "typed_holes",
+      "ok": true,
+      "note": "typed hole expected type propagated from other arm when no outer expected annotation",
+      "diffs": [],
+      "codes": [],
+      "status": "incomplete",
+      "holes": [
+        {
+          "nodeId": 1,
+          "name": "h",
+          "moduleId": "main",
+          "expectedType": "num",
+          "span": {
+            "start": 94,
+            "end": 96,
+            "line": 4,
+            "col": 34
+          },
+          "scope": [
+            {
+              "name": "t",
+              "type": "T"
+            }
+          ]
+        }
+      ],
+      "diagnostics": [],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-hole-constructor-field",
+      "feature": "typed_holes",
+      "ok": true,
+      "note": "hole in constructor payload gets field type",
+      "diffs": [],
+      "codes": [],
+      "status": "incomplete",
+      "holes": [
+        {
+          "nodeId": 1,
+          "name": "r",
+          "moduleId": "main",
+          "expectedType": "num",
+          "span": {
+            "start": 255,
+            "end": 257,
+            "line": 6,
+            "col": 49
+          },
+          "scope": []
+        }
+      ],
+      "diagnostics": [],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-hole-list-and-record",
+      "feature": "typed_holes",
+      "ok": true,
+      "note": "holes in list literal and text field get propagated element/field types",
+      "diffs": [],
+      "codes": [],
+      "status": "incomplete",
+      "holes": [
+        {
+          "nodeId": 1,
+          "name": "n",
+          "moduleId": "main",
+          "expectedType": "num",
+          "span": {
+            "start": 91,
+            "end": 93,
+            "line": 3,
+            "col": 31
+          },
+          "scope": []
+        },
+        {
+          "nodeId": 2,
+          "name": "t",
+          "moduleId": "main",
+          "expectedType": "text",
+          "span": {
+            "start": 103,
+            "end": 105,
+            "line": 3,
+            "col": 43
+          },
+          "scope": []
+        }
+      ],
+      "diagnostics": [],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-hole-imported-arg-expected",
+      "feature": "typed_holes",
+      "ok": true,
+      "note": "hole passed to imported function gets imported variant parameter type",
+      "diffs": [],
+      "codes": [],
+      "status": "incomplete",
+      "holes": [
+        {
+          "nodeId": 1,
+          "name": "s",
+          "moduleId": "main",
+          "expectedType": "Shape",
+          "span": {
+            "start": 78,
+            "end": 80,
+            "line": 3,
+            "col": 35
+          },
+          "scope": []
+        }
+      ],
+      "diagnostics": [],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-hole-option-constructor",
+      "feature": "typed_holes",
+      "ok": true,
+      "note": "hole in Some payload gets instantiated type num",
+      "diffs": [],
+      "codes": [],
+      "status": "incomplete",
+      "holes": [
+        {
+          "nodeId": 1,
+          "name": "v",
+          "moduleId": "main",
+          "expectedType": "num",
+          "span": {
+            "start": 57,
+            "end": 59,
+            "line": 2,
+            "col": 46
+          },
+          "scope": []
+        }
+      ],
+      "diagnostics": [],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-hole-spans-and-patch",
+      "feature": "typed_holes",
+      "ok": true,
+      "note": "hole span captured and patchable",
+      "diffs": [],
+      "codes": [],
+      "status": "incomplete",
+      "holes": [
+        {
+          "nodeId": 1,
+          "name": "n",
+          "moduleId": "main",
+          "expectedType": "num",
+          "span": {
+            "start": 97,
+            "end": 99,
+            "line": 3,
+            "col": 53
+          },
+          "scope": [
+            {
+              "name": "t",
+              "type": "T"
+            },
+            {
+              "name": "x",
+              "type": "num"
+            }
+          ]
+        }
+      ],
+      "diagnostics": [],
+      "evalResults": [],
+      "patchResult": {
+        "ok": true,
+        "recheckStatus": "valid",
+        "eval": 12
+      }
+    },
+    {
+      "id": "r6-hole-patch-module-boundary",
+      "feature": "typed_holes",
+      "ok": true,
+      "note": "cross-module hole patch with constructor expression resolves imported variant type and evaluates",
+      "diffs": [],
+      "codes": [],
+      "status": "incomplete",
+      "holes": [
+        {
+          "nodeId": 1,
+          "name": "s",
+          "moduleId": "main",
+          "expectedType": "Shape",
+          "span": {
+            "start": 78,
+            "end": 80,
+            "line": 3,
+            "col": 35
+          },
+          "scope": []
+        }
+      ],
+      "diagnostics": [],
+      "evalResults": [],
+      "patchResult": {
+        "ok": true,
+        "recheckStatus": "valid",
+        "eval": 9
+      }
+    },
+    {
+      "id": "r6-hole-unknown-scrutinee",
+      "feature": "typed_holes",
+      "ok": true,
+      "note": "hole in match scrutinee has unknown expected type (documented limitation)",
+      "diffs": [],
+      "codes": [],
+      "status": "incomplete",
+      "holes": [
+        {
+          "nodeId": 1,
+          "name": "x",
+          "moduleId": "main",
+          "expectedType": "unknown",
+          "span": {
+            "start": 63,
+            "end": 65,
+            "line": 3,
+            "col": 30
+          },
+          "scope": []
+        }
+      ],
+      "diagnostics": [],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-hole-in-pattern-malformed",
+      "feature": "typed_holes",
+      "ok": true,
+      "note": "hole in pattern position malformed (holes only in expressions)",
+      "diffs": [],
+      "codes": [
+        "MALFORMED_PATTERN"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "MALFORMED_PATTERN",
+          "message": "Expected pattern, found 'p'",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-basic-link-eval",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "offline module link, content digests, explicit exports, qualified import call, private helper hidden",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [
+        {
+          "ok": true,
+          "value": 16,
+          "metrics": {
+            "fuelUsed": 21,
+            "fuelLimit": 50000,
+            "allocationsUsed": 2,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 2,
+            "callDepthLimit": 32
+          }
+        }
+      ],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-private-symbol",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "importing private declaration rejected",
+      "diffs": [],
+      "codes": [
+        "PRIVATE_SYMBOL",
+        "UNKNOWN_FUNCTION"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "PRIVATE_SYMBOL",
+          "message": "Imported symbol 'geo.hidden' is private (not exported)",
+          "moduleId": "main"
+        },
+        {
+          "code": "UNKNOWN_FUNCTION",
+          "message": "Unknown imported function 'g.hidden'",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-export-not-imported",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "qualified call to exported but non-imported symbol rejected",
+      "diffs": [],
+      "codes": [
+        "SYMBOL_NOT_IMPORTED"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "SYMBOL_NOT_IMPORTED",
+          "message": "Function 'g.area' is exported but not in the explicit import list",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-missing",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "missing host-resolved module rejected",
+      "diffs": [],
+      "codes": [
+        "MODULE_NOT_FOUND"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "MODULE_NOT_FOUND",
+          "message": "Imported module 'nope' is not in the host-resolved module table",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-cycle",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "module import cycle rejected",
+      "diffs": [],
+      "codes": [
+        "MODULE_CYCLE",
+        "MODULE_EXPORT_NOT_FOUND"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "MODULE_CYCLE",
+          "message": "Import cycle detected: a -> b -> a",
+          "moduleId": "b"
+        },
+        {
+          "code": "MODULE_EXPORT_NOT_FOUND",
+          "message": "Module 'b' has no exported symbol 'Y'",
+          "moduleId": "a"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-self-cycle",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "self-import cycle rejected",
+      "diffs": [],
+      "codes": [
+        "MODULE_CYCLE"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "MODULE_CYCLE",
+          "message": "Import cycle detected: a -> a",
+          "moduleId": "a"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-hash-pin-match",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "content-hash prefix pin verified during link",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [
+        {
+          "ok": true,
+          "value": 4,
+          "metrics": {
+            "fuelUsed": 10,
+            "fuelLimit": 50000,
+            "allocationsUsed": 1,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 2,
+            "callDepthLimit": 32
+          }
+        }
+      ],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-hash-pin-mismatch",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "content-hash pin mismatch rejected",
+      "diffs": [],
+      "codes": [
+        "MODULE_HASH_MISMATCH"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "MODULE_HASH_MISMATCH",
+          "message": "Import 'geo' hash pin 'deadbeef' does not match module digest sha256:6e7df36d56e01e2749654e1eea854bc72d82837cd08d270ca6078aa42508e865",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-header-mismatch",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "module header id must match host id",
+      "diffs": [],
+      "codes": [
+        "MODULE_ID_MISMATCH"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "MODULE_ID_MISMATCH",
+          "message": "Module header 'other' does not match host id 'geo'",
+          "moduleId": "geo"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-remote-import-url",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "URL import forbidden (no runtime network/registry resolution)",
+      "diffs": [],
+      "codes": [
+        "REMOTE_IMPORT_FORBIDDEN"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "REMOTE_IMPORT_FORBIDDEN",
+          "message": "Remote or path import 'https://example.com/x.simon' is forbidden; modules are host-resolved offline ids",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-remote-import-path",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "path traversal import forbidden",
+      "diffs": [],
+      "codes": [
+        "REMOTE_IMPORT_FORBIDDEN"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "REMOTE_IMPORT_FORBIDDEN",
+          "message": "Remote or path import '../evil' is forbidden; modules are host-resolved offline ids",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-private-type-in-exported-signature",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "exported function cannot expose private local type",
+      "diffs": [],
+      "codes": [
+        "PRIVATE_TYPE_IN_SIGNATURE"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "PRIVATE_TYPE_IN_SIGNATURE",
+          "message": "Exported function 'f' exposes a private local type",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-private-type-in-exported-type",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "exported type cannot reference private type",
+      "diffs": [],
+      "codes": [
+        "PRIVATE_TYPE_IN_SIGNATURE"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "PRIVATE_TYPE_IN_SIGNATURE",
+          "message": "Exported type 'Public' references a private local type",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-duplicate-alias-and-symbol",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "duplicate symbol in import list rejected",
+      "diffs": [],
+      "codes": [
+        "DUPLICATE_IMPORT_SYMBOL"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "DUPLICATE_IMPORT_SYMBOL",
+          "message": "Duplicate imported symbol 'Shape'",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-duplicate-type-fn",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "duplicate function declaration rejected",
+      "diffs": [],
+      "codes": [
+        "DUPLICATE_FUNCTION"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "DUPLICATE_FUNCTION",
+          "message": "Duplicate function 'f'",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-type-fn-kind-mismatch",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "using imported type as function rejected",
+      "diffs": [],
+      "codes": [
+        "IMPORT_KIND_MISMATCH"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "IMPORT_KIND_MISMATCH",
+          "message": "'g.Shape' is a type, not a function",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-transitive-capabilities",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "transitive capability accounting across module graph with granted flag",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-transitive-capability-not-granted",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "ungranted transitive capability reported not granted; declarations never grant authority",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-unknown-capability",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "unknown capability/qualifier diagnosed",
+      "diffs": [],
+      "codes": [
+        "UNKNOWN_CAPABILITY"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "UNKNOWN_CAPABILITY",
+          "message": "Unknown capability 'mystery.do' (or unknown import alias 'mystery')",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-link-limit-modules",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "module count limit enforced",
+      "diffs": [],
+      "codes": [
+        "MODULE_LIMIT_EXCEEDED"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "MODULE_LIMIT_EXCEEDED",
+          "message": "Module count 2 exceeds maxModules (1)",
+          "moduleId": null
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-link-limit-bytes",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "linked source byte budget enforced",
+      "diffs": [],
+      "codes": [
+        "MODULE_LIMIT_EXCEEDED"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "MODULE_LIMIT_EXCEEDED",
+          "message": "Total link source bytes 283 exceeds maxLinkBytes (10)",
+          "moduleId": null
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-link-limit-depth",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "transitive import depth limit enforced",
+      "diffs": [],
+      "codes": [
+        "MODULE_LIMIT_EXCEEDED"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "MODULE_LIMIT_EXCEEDED",
+          "message": "Import depth 2 exceeds maxImportDepth (1)",
+          "moduleId": null
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-module-recursion-forbidden",
+      "feature": "module_interfaces",
+      "ok": true,
+      "note": "self-recursion remains forbidden across module functions",
+      "diffs": [],
+      "codes": [
+        "RECURSION_FORBIDDEN"
+      ],
+      "status": "invalid",
+      "holes": [],
+      "diagnostics": [
+        {
+          "code": "RECURSION_FORBIDDEN",
+          "message": "Recursive call cycle detected: main#loop -> main#loop (loop)",
+          "moduleId": "main"
+        }
+      ],
+      "evalResults": [],
+      "patchResult": null
+    },
+    {
+      "id": "r6-resource-fuel",
+      "feature": "resource_costs",
+      "ok": true,
+      "note": "evaluation fuel cap applies to variant/match evaluation",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [
+        {
+          "ok": true,
+          "error": "FUEL_EXHAUSTED",
+          "metrics": {
+            "fuelUsed": 2,
+            "fuelLimit": 1,
+            "allocationsUsed": 0,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 1,
+            "callDepthLimit": 32
+          }
+        }
+      ],
+      "patchResult": null
+    },
+    {
+      "id": "r6-resource-alloc",
+      "feature": "resource_costs",
+      "ok": true,
+      "note": "variant constructor allocation cap applies",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [
+        {
+          "ok": true,
+          "error": "ALLOCATION_LIMIT",
+          "metrics": {
+            "fuelUsed": 5,
+            "fuelLimit": 50000,
+            "allocationsUsed": 1,
+            "allocationsLimit": 0,
+            "maxCallDepthReached": 1,
+            "callDepthLimit": 32
+          }
+        }
+      ],
+      "patchResult": null
+    },
+    {
+      "id": "r6-cost-measured",
+      "feature": "resource_costs",
+      "ok": true,
+      "note": "variant construction + match fuel/allocation metrics measured",
+      "diffs": [],
+      "codes": [],
+      "status": "valid",
+      "holes": [],
+      "diagnostics": [],
+      "evalResults": [
+        {
+          "ok": true,
+          "value": 29,
+          "metrics": {
+            "fuelUsed": 21,
+            "fuelLimit": 50000,
+            "allocationsUsed": 2,
+            "allocationsLimit": 10000,
+            "maxCallDepthReached": 2,
+            "callDepthLimit": 32
+          }
+        }
+      ],
+      "patchResult": null
+    }
+  ],
+  "propertyOracle": {
+    "method": "independent finite-shape enumeration vs prototype NON_EXHAUSTIVE_MATCH diagnostic",
+    "cases": 400,
+    "failures": []
+  },
+  "formatterAndDocs": {
+    "formatChecks": [
+      {
+        "id": "r6-variant-area-eval",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "id": "r6-variant-nullary",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "id": "r6-variant-alias-type",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "id": "r6-constructor-expected-type-disambiguates",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "id": "r6-match-exhaustive-basic",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "id": "r6-match-wildcard",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "id": "r6-match-nested-exhaustive",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "id": "r6-match-rename-binding",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "id": "r6-match-unqualified-nullary",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "id": "r6-option-exhaustive",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "id": "r6-outcome-exhaustive",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "id": "r6-option-nested-exhaustive",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "id": "r6-module-basic-link-eval",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "id": "r6-module-transitive-capabilities",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "id": "r6-module-transitive-capability-not-granted",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "id": "r6-resource-fuel",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "id": "r6-resource-alloc",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "id": "r6-cost-measured",
+        "ok": true,
+        "detail": {}
+      }
+    ],
+    "formatFailures": [],
+    "featureDocs": {
+      "method": "gpt-tokenizer 4.1.2 o200k_base/cl100k_base (existing local package, no install)",
+      "chars": 778,
+      "lines": 6,
+      "tokens": {
+        "o200k": 168,
+        "cl100k": 164
+      },
+      "gbnfLines": 22,
+      "gbnfChars": 1500
+    },
+    "gbnfExcerpt": [
+      "# SIMON-LOGIC-006 prototype grammar (research only; not externally GBNF-validated)",
+      "root ::= module-header? ws decl*",
+      "module-header ::= \"module\" ws1 ident ws",
+      "decl ::= import-decl | export? (type-decl | fn-decl)",
+      "import-decl ::= \"import\" ws1 ident ws (\"@\" ws string ws)? \"as\" ws ident ws \"{\" ws import-list? ws \"}\" ws",
+      "import-list ::= ident (ws \",\" ws ident)* (ws \",\")?",
+      "type-decl ::= \"type\" ws1 ident ws \"=\" ws (variant-ctors | type-expr) ws",
+      "variant-ctors ::= \"|\"? ctor (\"|\" ctor)*",
+      "ctor ::= ident (ws \"{\" ws ctor-field-list? ws \"}\")?",
+      "ctor-field-list ::= ctor-field (ws \",\" ws ctor-field)* (ws \",\")?",
+      "ctor-field ::= ident ws \":\" ws type-expr",
+      "fn-decl ::= \"fn\" ws1 ident ws \"(\" ws param-list? ws \")\" ws \"->\" ws type-expr ws (block | \"=\" ws expr) ws"
+    ],
+    "describePrototype": "Experimental variant/module rules (research prototype, not production):\n- module <id>; explicit export on type/fn; imports are offline host-resolved ids with optional content-hash pin and qualified alias access.\n- Closed variants: type Name = Tag { field: T, ... } | Other; constructors resolve by expected variant type (or unique tag).\n- match scrutinee { Tag { field } => expr, _ => expr } must be exhaustive; duplicate/unreachable cases, unknown fields/tags and missing cases are diagnostics.\n- Built-in Option<T> (Some/None) and Outcome<T> (Ok/Err) use the same closed variant/match mechanism; no user-defined generics.\n- Typed holes ?name propagate expected type through match arms, constructor fields, function arguments (including imported signatures), and patch by span."
+  },
+  "baselineProbes": {
+    "note": "Pinned 641045c actual baseline probes; new variant/match/module/Option features observed NOT IMPLEMENTED and not counted as failures.",
+    "checks": [
+      {
+        "id": "baseline-typed-hole-return",
+        "ok": true,
+        "note": "existing typed hole expected return type works at baseline",
+        "observed": {
+          "status": "incomplete",
+          "codes": [],
+          "holes": [
+            {
+              "name": "h",
+              "expectedType": "num"
+            }
+          ]
+        }
+      },
+      {
+        "id": "baseline-typed-hole-record-field",
+        "ok": true,
+        "note": "existing record field hole propagation works at baseline",
+        "observed": {
+          "status": "incomplete",
+          "codes": [],
+          "holes": [
+            {
+              "name": "n",
+              "expectedType": "num"
+            },
+            {
+              "name": "t",
+              "expectedType": "text"
+            }
+          ]
+        }
+      },
+      {
+        "id": "baseline-variant-not-implemented",
+        "ok": true,
+        "note": "variant declaration syntax not implemented at baseline 641045c (expected invalid)",
+        "observed": {
+          "status": "invalid",
+          "codes": [
+            "UNEXPECTED_CHAR"
+          ],
+          "holes": []
+        }
+      },
+      {
+        "id": "baseline-match-not-implemented",
+        "ok": true,
+        "note": "match syntax not implemented at baseline",
+        "observed": {
+          "status": "invalid",
+          "codes": [
+            "UNEXPECTED_TOKEN"
+          ],
+          "holes": []
+        }
+      },
+      {
+        "id": "baseline-module-not-implemented",
+        "ok": true,
+        "note": "module/import/export syntax not implemented at baseline",
+        "observed": {
+          "status": "invalid",
+          "codes": [
+            "EXPECTED_DECL",
+            "EXPECTED_DECL",
+            "EXPECTED_DECL",
+            "EXPECTED_DECL",
+            "EXPECTED_DECL",
+            "EXPECTED_DECL"
+          ],
+          "holes": []
+        }
+      },
+      {
+        "id": "baseline-option-not-implemented",
+        "ok": true,
+        "note": "Option<T> built-in variant type not implemented at baseline",
+        "observed": {
+          "status": "invalid",
+          "codes": [
+            "UNEXPECTED_TOKEN"
+          ],
+          "holes": []
+        }
+      },
+      {
+        "id": "baseline-patch-hole",
+        "ok": true,
+        "note": "existing patchNode typed-hole repair works at baseline"
+      },
+      {
+        "id": "baseline-format",
+        "ok": true,
+        "note": "existing canonical formatter works at baseline"
+      }
+    ],
+    "newFeatureProbeObserved": {
+      "baseline-variant-not-implemented": {
+        "status": "invalid",
+        "codes": [
+          "UNEXPECTED_CHAR"
+        ],
+        "holes": []
+      },
+      "baseline-match-not-implemented": {
+        "status": "invalid",
+        "codes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "holes": []
+      },
+      "baseline-module-not-implemented": {
+        "status": "invalid",
+        "codes": [
+          "EXPECTED_DECL",
+          "EXPECTED_DECL",
+          "EXPECTED_DECL",
+          "EXPECTED_DECL",
+          "EXPECTED_DECL",
+          "EXPECTED_DECL"
+        ],
+        "holes": []
+      },
+      "baseline-option-not-implemented": {
+        "status": "invalid",
+        "codes": [
+          "UNEXPECTED_TOKEN"
+        ],
+        "holes": []
+      }
+    },
+    "baselineDescribe": {
+      "chars": 3618,
+      "tokens": {
+        "o200k": 1216,
+        "cl100k": 1210
+      }
+    }
+  },
+  "limitations": [
+    "Pinned 641045c does not implement variants, match, native modules/imports, Option/Outcome, or cross-module typed-hole propagation; all new-feature results are prototype/oracle only, not production SUT passes.",
+    "Prototype syntax/design is provisional research input for LIBRARY-002/LANGUAGE-001, not a frozen grammar or production implementation.",
+    "No user-defined generics; only built-in Option<T>/Outcome<T> single-parameter variants are prototyped (generic user types rejected USER_GENERICS_UNSUPPORTED).",
+    "Recursive variant types and general recursion remain forbidden; pattern subset is constructors/destructuring/wildcard only (no literal patterns, guards, or or-patterns).",
+    "Module resolver is an offline in-memory table; no filesystem/URL imports, registry, semver solver, or incremental linking; prototype evaluator does not execute host effects (accounts required capabilities only).",
+    "GBNF export is a prototype text grammar, not validated against an external GBNF engine; formatter covers prototype subset only.",
+    "No live model/human usability trials; resources measured in prototype evaluator, not production SUT."
+  ]
+}
