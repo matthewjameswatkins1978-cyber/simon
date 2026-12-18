@@ -1,7 +1,7 @@
 # RECEIPT — research/graphics/round6 (SIMON-GRAPHICS-006)
 
-**Tested SHA** = the commit before this receipt on `research/graphics` (clean
-tree; tests re-run post-commit) · **final** = this commit (push-verified) ·
+**Tested SHA** `af411d7869cad30e95966e5b36b01ef66025048e` (clean tree;
+tests re-run post-commit) · **final** = this commit (push-verified) ·
 commissioned by Lucy (authority Matthew), 2026-12-18. Rounds 1–5 preserved;
 all output under `research/graphics/round6/` only. Roadmap target:
 CARTRIDGE-001 + EMBED-001 (`SIMON-0.1-ROADMAP.md` @ `ace6696`).
