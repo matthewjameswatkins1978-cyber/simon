@@ -73,6 +73,7 @@ Handlers support three shapes:
 | `maxModuleDepth` | 8 |
 | `maxTotalSourceBytes` | 131,072 |
 | `maxTotalAstNodes` | 8,000 |
+| `maxPatternWork` | 16,384 |
 
 ## 7. Native Module Linking & Authority Semantics (`SIMON-LIBRARY-002`)
 
@@ -89,6 +90,6 @@ Handlers support three shapes:
 - **Closed non-recursive variants**: Variant declarations (`type T = | C1 { ... } | C2`) form tagged immutable sums. Self-referential or mutually recursive variant definitions are rejected statically (`RECURSIVE_VARIANT_TYPE`), and user-defined generic parameters remain rejected (`USER_GENERICS_UNSUPPORTED`).
 - **Built-in `Option<T>` and `Outcome<T>`**: `Option<T>` (`Some(value: T)` / `None`) and `Outcome<T>` (`Ok(value: T)` / `Err(message: text)`) are built-in parameterized variants. Constructors require target-type context when their type parameter cannot be inferred locally (`MISSING_TYPE_CONTEXT`).
 - **Immutable value & equality boundary**: Runtime `VariantValue` instances (`{ __simon: "variant", type, tag, fields }`) are deeply frozen, support structural `==` / `!=` over matching type, tag, and fields, and are validated fail-closed across `snapshotPlainValue` in `src/core/data.ts`.
-- **Pattern-matrix exhaustiveness & single evaluation**: `src/core/exhaustiveness.ts` checks usefulness (`isPatternUseful`) and produces concrete missing witnesses (`findMissingWitness`) across variant constructors, closed records, `bool`, and infinite literal domains (`num`, `text`). Match scrutinees are evaluated exactly once per `match` expression, arms do not fall through, and typed holes (`?h`) inside match branches receive bound pattern variables in scope.
+- **Pattern-matrix exhaustiveness & single evaluation (`SIMON-LANGUAGE-001A`)**: `src/core/exhaustiveness.ts` implements Maranget pattern-matrix usefulness (`isPatternUseful`) and witness construction (`findMissingWitness`) with wildcard-row subsumption, unconstrained-column elimination, sparse record field specialization, and constructor-signature completeness checks over variants, closed records, `bool`, and infinite literal domains (`num`, `text`). Aggregate analysis work and matrix cell allocations are bounded by `Limits.maxPatternWork` (`16,384` steps, `maxRowCells = maxWork * 4`); exceeding the budget fails closed with `MATCH_ANALYSIS_LIMIT` rather than silently assuming coverage or reachability. Match scrutinees are evaluated exactly once per `match` expression, arms do not fall through, and typed holes (`?h`) inside match branches receive bound pattern variables in scope.
 - **Cross-module variant exports**: Exported variants (`export type ...`) carry their `VariantCtorSig` signatures in `ModuleInterface.exportedTypes` (`kind: "variant"`) and deterministic `interfaceDigest`.
 - **Concurrency & memory readiness (Stage 6)**: Variant values and match expressions remain 100% pure, immutable, JSON/structured-clone friendly, and free of hidden effects or closures, preserving deterministic execution and future structural sharing.

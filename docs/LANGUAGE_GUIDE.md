@@ -92,7 +92,7 @@ Use a stateless or transition handler returning `{ state: result, actions: [] }`
 - `UNKNOWN_FIELD` / `NOT_A_RECORD`: invalid field access or `{ ..s, ... }` on unknown field.
 - `RECURSION_FORBIDDEN`: direct, mutual, or combinator-mediated call cycle.
 - `UNRESOLVED_HOLE` / `PROGRAM_INCOMPLETE`: `?hole` must be filled before `plan()`.
-- `NON_EXHAUSTIVE_MATCH` / `UNREACHABLE_MATCH_CASE` / `BRANCH_TYPE_MISMATCH`: `match` arms must cover every possible value of the scrutinee, avoid redundant arms, and return a unified type.
+- `NON_EXHAUSTIVE_MATCH` / `UNREACHABLE_MATCH_CASE` / `BRANCH_TYPE_MISMATCH` / `MATCH_ANALYSIS_LIMIT`: `match` arms must cover every possible value of the scrutinee, avoid redundant arms, return a unified type, and stay within `maxPatternWork` (add `_ => ...` or simplify wide/nested patterns if `MATCH_ANALYSIS_LIMIT` is reported).
 - `MISSING_TYPE_CONTEXT` / `AMBIGUOUS_CONSTRUCTOR` / `UNKNOWN_CONSTRUCTOR`: `Option<T>`/`Outcome<T>` nullary or generic constructors require expected type context, and unqualified constructor tags must be unambiguous.
 - `RECURSIVE_VARIANT_TYPE` / `USER_GENERICS_UNSUPPORTED`: closed variant types must be non-recursive and non-generic in `SIMON-LANGUAGE-001`.
 
