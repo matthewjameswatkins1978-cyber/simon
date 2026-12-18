@@ -86,3 +86,31 @@ test("baby.graphics timeline: refusals are clean and deterministic", () => {
   const many = Array.from({ length: 257 }, (_, i) => ({ beat: R(i, 1), value: i, ease: "linear" })) as unknown as SimonValue;
   assert.throws(() => call("gfx.beat_keyframe_value", [many, TEMPO_120, 24, R(0, 1)]), DataBoundaryError);
 });
+test("baby.graphics timeline: event fold carries onset/velocity semantics (Pi Music interop)", () => {
+  const events = [
+    { beat: R(0, 1), value: 0.2 },
+    { beat: R(2, 1), value: 0.9 },
+    { beat: R(4, 1), value: 0.5 },
+  ] as unknown as SimonValue;
+  const fold = (beat: SimonValue) => call("gfx.event_fold_value", [events, TEMPO_120, 24, beat]);
+  assert.equal(fold(R(0, 1)), 0.2); // first event exactly at query
+  assert.equal(fold(R(1, 1)), 0.2); // holds between events
+  assert.equal(fold(R(3, 1)), 0.9);
+  assert.equal(fold(R(19, 48)), 0.2); // swing/microtiming onset 19/48 beats (Pi Music interop, canonical)
+  assert.equal(fold(R(5, 1)), 0.5);
+  assert.equal(fold(R(99, 1)), 0.5); // clamps to the last event
+  // 0 before the first event
+  const late = [{ beat: R(2, 1), value: 0.7 }] as unknown as SimonValue;
+  assert.equal(call("gfx.event_fold_value", [late, TEMPO_120, 24, R(1, 1)]), 0);
+  // ties at the same beat: later event wins
+  const tied = [
+    { beat: R(1, 1), value: 0.3 },
+    { beat: R(1, 1), value: 0.8 },
+  ] as unknown as SimonValue;
+  assert.equal(call("gfx.event_fold_value", [tied, TEMPO_120, 24, R(1, 1)]), 0.8);
+  // replay determinism + refusals
+  assert.equal(fold(R(3, 1)), 0.9);
+  assert.throws(() => call("gfx.event_fold_value", [events, TEMPO_120, 24, R(-1, 1)]), DataBoundaryError);
+  const many = Array.from({ length: 1025 }, (_, i) => ({ beat: R(i, 1), value: i })) as unknown as SimonValue;
+  assert.throws(() => call("gfx.event_fold_value", [many, TEMPO_120, 24, R(0, 1)]), DataBoundaryError);
+});

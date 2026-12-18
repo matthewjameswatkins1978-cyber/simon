@@ -260,4 +260,36 @@ export const ANIMATION_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return Math.ceil((sec.n * fps) / sec.d);
     },
   },
+  {
+    name: "gfx.event_fold_value",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "events", type: typeList(typeRecord({ beat: TYPE_RAT, value: TYPE_NUM })) },
+      { name: "tempoBpm", type: TYPE_RAT },
+      { name: "fps", type: TYPE_NUM },
+      { name: "beat", type: TYPE_RAT },
+    ],
+    returnType: TYPE_NUM,
+    summary:
+      "Step-fold of {beat, value} events (e.g. baby.sound onsets/velocity) evaluated at a beat position: value of the last event at-or-before the beat, 0 before the first event; ties at the same beat resolve to the later event; at most 1024 events",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const raw = args[0];
+      if (!Array.isArray(raw) || raw.length === 0 || raw.length > 1024) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.event_fold_value.events must be 1..1024 events");
+      }
+      const folded = raw.map((eRaw, i) => {
+        const e = eRaw as { beat: RatValue; value: number };
+        const frame = beatToFrame(e.beat, args[1], args[2], `gfx.event_fold_value.events[${i}].beat`);
+        return { frame, value: assertFinite(e.value, `gfx.event_fold_value.events[${i}].value`) };
+      }).sort((p, q) => p.frame - q.frame);
+      const queryFrame = beatToFrame(args[3], args[1], args[2], "gfx.event_fold_value.beat");
+      let out = 0;
+      for (const e of folded) {
+        if (e.frame <= queryFrame) out = e.value;
+        else break;
+      }
+      return out;
+    },
+  },
 ]);
