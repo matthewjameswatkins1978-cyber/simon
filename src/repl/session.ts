@@ -92,6 +92,7 @@ interface SessionState {
   readonly withStdlib: boolean;
   readonly manifest: CapabilityManifest;
   readonly libraries: readonly PureLibrary[];
+  readonly moduleResolver?: ModuleResolver;
   readonly grants?: HostGrants;
   readonly executors?: Readonly<Record<string, CapabilityExecutor>>;
   generation: number;
@@ -597,6 +598,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
           withStdlib,
           manifest,
           libraries,
+          ...(args.moduleResolver ? { moduleResolver: args.moduleResolver as ModuleResolver } : {}),
           grants,
           executors,
           generation: 1,
@@ -883,7 +885,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
             errResp(req, sid, current.revision, "resource_exhausted", "SOURCE_TOO_LARGE", `Restored source (${totalBytes} B) exceeds maxSourceBytes (${limits.maxSourceBytes})`, s)
           );
         }
-        const checked = checkCandidate(restoredDefs, s, opts.moduleResolver);
+        const checked = checkCandidate(restoredDefs, s, s.moduleResolver ?? opts.moduleResolver);
         if (checked.status !== "valid") {
           const idx = makeIndex(s);
           return cacheResponse(s, req, {
@@ -925,7 +927,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
       }
 
       if (req.operation === "refresh_dependencies") {
-        const checked = checkCandidate(current.definitions, s, opts.moduleResolver);
+        const checked = checkCandidate(current.definitions, s, s.moduleResolver ?? opts.moduleResolver);
         if (checked.status !== "valid") {
           const idx = makeIndex(s);
           return cacheResponse(s, req, {
@@ -1163,7 +1165,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
           return errResp(req, sid, current.revision, "resource_exhausted", "SOURCE_TOO_LARGE", `Session source (${totalBytes} B) exceeds maxSourceBytes (${limits.maxSourceBytes})`, s);
         }
 
-        const checked = checkCandidate(nextDefs, s, makeLayeredResolver(current.resolvedDependencies, opts.moduleResolver));
+        const checked = checkCandidate(nextDefs, s, makeLayeredResolver(current.resolvedDependencies, s.moduleResolver ?? opts.moduleResolver));
         if (checked.status !== "valid") {
           const idx = makeIndex(s);
           return {

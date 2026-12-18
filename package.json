@@ -112,6 +112,10 @@
     "./repl": {
       "types": "./dist/src/repl/index.d.ts",
       "import": "./dist/src/repl/index.js"
+    },
+    "./cartridge": {
+      "types": "./dist/src/cartridge/index.d.ts",
+      "import": "./dist/src/cartridge/index.js"
     }
   },
   "scripts": {

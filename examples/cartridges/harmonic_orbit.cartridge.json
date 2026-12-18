@@ -1,0 +1,81 @@
+{
+  "schema": "simon.cartridge.v1",
+  "metadata": {
+    "title": "Harmonic Orbit",
+    "author": "Matthew Watkins",
+    "license": "MIT",
+    "description": "Cross-media damped oscillator, pentatonic music, and seeded color orbit for Creative Console and REPL",
+    "version": "1.0.0",
+    "tags": [
+      "cross-media",
+      "oscillator",
+      "pentatonic",
+      "console"
+    ],
+    "frameworks": [
+      "baby-graphics",
+      "baby-sound",
+      "baby-maths",
+      "baby-connect"
+    ]
+  },
+  "source": "import orbit.palette { orbit_color }\n\ntype OrbitState = { step: num, seed: num }\n\non frame(s: OrbitState, e: { degree: num }) -> { state: OrbitState, actions: list<action> } {\n  let osc0 = math.osc_bake(3.5, 0.08, 0.12, 140, 0)\n  let osc1 = math.osc_step(osc0)\n  let x = clamp(round(osc1.x), -180, 180)\n  let y = clamp(round(math.osc_velocity(osc1) * 0.25), -180, 180)\n  let r = clamp(12 + abs(round(osc1.x * 0.1)), 6, 48)\n  let col = orbit_color(s.step)\n\n  let pitch = music.scale_degree(0, [0, 2, 4, 7, 9], e.degree + s.step)\n  let hz = clamp(music.step_to_hz(pitch, \"12-edo\"), 80, 4000)\n  let rng = rand.next(s.seed + s.step)\n  let gain = clamp(0.12 + rng.value * 0.08, 0.05, 0.35)\n\n  let next = { step: s.step + 1, seed: rng.seed }\n  let acts = [\n    console.clear(),\n    console.draw_line(0, 0, x, y, col),\n    console.draw_circle(x, y, r, col),\n    console.play_tone(hz, 1, 4, \"triangle\", gain)\n  ]\n  { state: next, actions: acts }\n}\n",
+  "modules": [
+    {
+      "moduleId": "orbit.palette",
+      "version": "1.0.0",
+      "source": "module orbit.palette\n\nexport fn orbit_color(step: num) -> text {\n  let idx = ((step % 4) + 4) % 4\n  if idx == 0 {\n    \"#f4b942\"\n  } else {\n    if idx == 1 {\n      \"#58a6ff\"\n    } else {\n      if idx == 2 { \"#3fb950\" } else { \"#f778ba\" }\n    }\n  }\n}\n",
+      "sourceDigest": "sha256:7fad486b5070eaa530d1175c2f20dc78472e0ad96a3e56a81d5f6f64d415168a"
+    }
+  ],
+  "capabilities": {
+    "required": [
+      "console.clear",
+      "console.draw_line",
+      "console.draw_circle",
+      "console.play_tone"
+    ],
+    "optional": []
+  },
+  "presentation": {
+    "entryEvent": "frame",
+    "canvas": {
+      "width": 400,
+      "height": 400,
+      "background": "#111318"
+    },
+    "role": "console"
+  },
+  "resources": {
+    "maxFuel": 25000,
+    "maxAllocations": 5000,
+    "maxActions": 32,
+    "maxStateBytes": 4096,
+    "maxActionPayloadBytes": 8192,
+    "maxCallDepth": 16
+  },
+  "seed": 42,
+  "initialState": {
+    "step": 0,
+    "seed": 42
+  },
+  "assets": {
+    "scale_preset": {
+      "mimeType": "application/json",
+      "encoding": "json",
+      "data": {
+        "name": "Major Pentatonic",
+        "tuning": "12-edo",
+        "intervals": [
+          0,
+          2,
+          4,
+          7,
+          9
+        ]
+      },
+      "sha256": "sha256:9c5646eb77af5911aa42f6b76a2d976ec56fa9bc1bb1d49b3cf7f0080f569f11",
+      "bytes": 69
+    }
+  }
+}
