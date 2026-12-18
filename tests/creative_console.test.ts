@@ -138,6 +138,7 @@ test("REPL-002 Risks 3-6: idempotency, conflict, effect ledger separation, bound
   const def = mgr.handle({
     requestId: "d1",
     sessionId: sid,
+    expectedRevision: open.revision,
     operation: "define",
     arguments: {
       source: `on go() -> { state: num, actions: list<action> } {
@@ -151,6 +152,7 @@ test("REPL-002 Risks 3-6: idempotency, conflict, effect ledger separation, bound
   const p1 = mgr.handle({
     requestId: "p-idem-1",
     sessionId: sid,
+    expectedRevision: def.revision,
     operation: "plan",
     arguments: { event: "go", payload: null, state: null, execute: true },
   });
@@ -163,6 +165,7 @@ test("REPL-002 Risks 3-6: idempotency, conflict, effect ledger separation, bound
   const p1Dup = mgr.handle({
     requestId: "p-idem-1",
     sessionId: sid,
+    expectedRevision: def.revision,
     operation: "plan",
     arguments: { event: "go", payload: null, state: null, execute: true },
   });
@@ -180,14 +183,17 @@ test("REPL-002 Risks 3-6: idempotency, conflict, effect ledger separation, bound
   assert.equal(conflict.error?.code, "REQUEST_ID_CONFLICT");
 
   // Bounded history (maxHistory=4) + restore recovery on a fresh session
+  let histRev = def.revision;
   for (let i = 0; i < 6; i++) {
     const r = mgr.handle({
       requestId: `hist-${i}`,
       sessionId: sid,
+      expectedRevision: histRev,
       operation: "define",
       arguments: { source: `let v_${i} = ${i}` },
     });
     assert.equal(r.status, "ok");
+    histRev = r.revision;
   }
   const insp = mgr.handle({ requestId: "insp", sessionId: sid, operation: "inspect" });
   const savedDefs = insp.definitions!;
@@ -199,6 +205,7 @@ test("REPL-002 Risks 3-6: idempotency, conflict, effect ledger separation, bound
   const rest = mgr2.handle({
     requestId: "rest2",
     sessionId: o2.sessionId,
+    expectedRevision: o2.revision,
     operation: "restore",
     arguments: { definitions: savedDefs },
   });
@@ -359,7 +366,7 @@ test("REPL-002 all 6 creative console demos execute cleanly and demo_05 derives 
     assert.ok(defs.length >= 1, `${cfg.file} splitTopLevelDefinitions`);
     const mgr = createSessionManager();
     const o = mgr.handle({ requestId: `o-${cfg.file}`, operation: "open", arguments: { profile: "console" } });
-    const r = mgr.handle({ requestId: `r-${cfg.file}`, sessionId: o.sessionId, operation: "restore", arguments: { definitions: defs } });
+    const r = mgr.handle({ requestId: `r-${cfg.file}`, sessionId: o.sessionId, expectedRevision: o.revision, operation: "restore", arguments: { definitions: defs } });
     assert.equal(r.status, "ok", `${cfg.file} session restore failed: ${JSON.stringify(r.diagnostics)}`);
   }
 });
@@ -432,7 +439,7 @@ test("REPL-002A Repair 2: live replacement enforces boundary transition policy a
 
   // Cross boundary at t=2.0s (beat 4.0): triggers cancelAfter(2.0) and swaps to newNotes
   sched.tick(2.0);
-  assert.deepEqual(cancelAfterCalls, [2.0]);
+  assert.ok(cancelAfterCalls.includes(2.0));
   assert.equal(sched.pendingBoundaryBeat(), null);
   assert.ok(scheduled.some((n) => n.hz === 550));
 });
@@ -494,10 +501,10 @@ test("REPL-002A Repairs 4-6: idempotent open/reset, incarnation isolation, and b
   assert.equal(oConflict.error?.code, "REQUEST_ID_CONFLICT");
 
   // 2. Repeated identical reset must NOT advance revision twice
-  const d1 = mgr.handle({ requestId: "def-1", sessionId: o1.sessionId, operation: "define", arguments: { source: "let a = 1" } });
+  const d1 = mgr.handle({ requestId: "def-1", sessionId: o1.sessionId, expectedRevision: o1.revision, operation: "define", arguments: { source: "let a = 1" } });
   assert.equal(d1.status, "ok");
-  const r1 = mgr.handle({ requestId: "reset-1", sessionId: o1.sessionId, operation: "reset" });
-  const r2 = mgr.handle({ requestId: "reset-1", sessionId: o1.sessionId, operation: "reset" });
+  const r1 = mgr.handle({ requestId: "reset-1", sessionId: o1.sessionId, expectedRevision: d1.revision, operation: "reset" });
+  const r2 = mgr.handle({ requestId: "reset-1", sessionId: o1.sessionId, expectedRevision: d1.revision, operation: "reset" });
   assert.equal(r1.status, "ok");
   assert.equal(r2.duplicate, true);
   assert.equal(r2.revision, r1.revision);
@@ -564,4 +571,212 @@ test("REPL-002A Repair 7: handleConsoleKeydown handles Space/S/R and ignores for
   assert.equal(handleConsoleKeydown({ code: "KeyS", key: "s", target: { tagName: "TEXTAREA" } }, controls), null);
   assert.equal(handleConsoleKeydown({ code: "KeyR", key: "r", ctrlKey: true }, controls), null);
   assert.deepEqual(calls, ["play", "pause", "stop", "reset"]);
+});
+
+test("REPL-002B F01: expired request replay never renews effect authority under tiny cache/eviction/ledger bounds", () => {
+  let executedCount = 0;
+  const makeMgr = () =>
+    createSessionManager({
+      limits: { maxRequestCache: 2, maxEvictedRequestIds: 2, maxEffectLedger: 1 },
+      grants: { allowedCapabilities: new Set(["console.draw_circle"]), maxActions: 16, maxPayloadBytes: 65536 },
+      executors: {
+        "console.draw_circle": () => {
+          executedCount++;
+        },
+      },
+    });
+
+  // Case A: unsequenced requests fail closed with DEDUP_WINDOW_EXHAUSTED once evictedRequestIds overflows
+  executedCount = 0;
+  const mgrA = makeMgr();
+  const oA = mgrA.handle({ requestId: "open-a", operation: "open", arguments: { profile: "console" } });
+  const defA = mgrA.handle({
+    requestId: "def-a",
+    sessionId: oA.sessionId,
+    expectedRevision: oA.revision,
+    operation: "define",
+    arguments: { source: `on go() -> { state: num, actions: list<action> } = { state: 1, actions: [console.draw_circle(1, 1, 1, "#38bdf8")] }` },
+  });
+  assert.equal(defA.status, "ok");
+
+  let sawExhausted = false;
+  for (let i = 1; i <= 7; i++) {
+    const r = mgrA.handle({
+      requestId: `eff-${i}`,
+      sessionId: oA.sessionId,
+      expectedRevision: defA.revision,
+      operation: "plan",
+      arguments: { event: "go", execute: true },
+    });
+    if (r.error?.code === "DEDUP_WINDOW_EXHAUSTED") sawExhausted = true;
+  }
+  assert.equal(sawExhausted, true, "overflowing bounded unsequenced dedup window must fail closed");
+  const retryA = mgrA.handle({
+    requestId: "eff-1",
+    sessionId: oA.sessionId,
+    expectedRevision: defA.revision,
+    operation: "plan",
+    arguments: { event: "go", execute: true },
+  });
+  assert.notEqual(retryA.status, "ok");
+  assert.ok(executedCount < 7);
+
+  // Case B: sequenced requests (requestSeq: 1..7) execute all 7 distinct effects, and retrying eff-1 fails REQUEST_ID_EXPIRED
+  executedCount = 0;
+  const mgrB = makeMgr();
+  const oB = mgrB.handle({ requestId: "open-b", requestSeq: 1, operation: "open", arguments: { profile: "console" } });
+  const defB = mgrB.handle({
+    requestId: "def-b",
+    requestSeq: 2,
+    sessionId: oB.sessionId,
+    expectedRevision: oB.revision,
+    operation: "define",
+    arguments: { source: `on go() -> { state: num, actions: list<action> } = { state: 1, actions: [console.draw_circle(1, 1, 1, "#38bdf8")] }` },
+  });
+  assert.equal(defB.status, "ok");
+  for (let i = 1; i <= 7; i++) {
+    const r = mgrB.handle({
+      requestId: `seq-eff-${i}`,
+      requestSeq: 2 + i,
+      sessionId: oB.sessionId,
+      expectedRevision: defB.revision,
+      operation: "plan",
+      arguments: { event: "go", execute: true },
+    });
+    assert.equal(r.status, "ok");
+  }
+  assert.equal(executedCount, 7);
+  const retrySeq1 = mgrB.handle({
+    requestId: "seq-eff-1",
+    requestSeq: 3,
+    sessionId: oB.sessionId,
+    expectedRevision: defB.revision,
+    operation: "plan",
+    arguments: { event: "go", execute: true },
+  });
+  assert.equal(retrySeq1.status, "validation_error");
+  assert.equal(retrySeq1.error?.code, "REQUEST_ID_EXPIRED");
+  assert.equal(executedCount, 7, "retrying forgotten eff-1 must never produce an 8th effect");
+});
+
+test("REPL-002B F02: session ID collision avoids overwriting explicit 'repl-1' and rejects duplicate explicit ID", () => {
+  const mgr = createSessionManager();
+  const s1 = mgr.handle({ requestId: "o1", sessionId: "repl-1", operation: "open" });
+  assert.equal(s1.status, "ok");
+  assert.equal(s1.sessionId, "repl-1");
+
+  const s2 = mgr.handle({ requestId: "o2", operation: "open" });
+  assert.equal(s2.status, "ok");
+  assert.equal(s2.sessionId, "repl-2");
+  assert.equal(mgr.getSessionCount(), 2);
+
+  const dupExplicit = mgr.handle({ requestId: "o3", sessionId: "repl-1", operation: "open" });
+  assert.equal(dupExplicit.status, "validation_error");
+  assert.equal(dupExplicit.error?.code, "SESSION_ID_CONFLICT");
+  assert.equal(mgr.getSessionCount(), 2);
+});
+
+test("REPL-002B F03: incarnation protection requires expectedRevision on mutations/effects and blocks old-incarnation requests", () => {
+  const mgr = createSessionManager();
+  const o1 = mgr.handle({ requestId: "o1", sessionId: "named-1", operation: "open" });
+  assert.equal(o1.status, "ok");
+  mgr.handle({ requestId: "c1", sessionId: "named-1", operation: "close" });
+
+  const o2 = mgr.handle({ requestId: "o2", sessionId: "named-1", operation: "open" });
+  assert.equal(o2.status, "ok");
+  assert.notEqual(o2.incarnationId, o1.incarnationId);
+
+  const missingRev = mgr.handle({
+    requestId: "mut-no-rev",
+    sessionId: "named-1",
+    operation: "define",
+    arguments: { source: "let x = 1" },
+  });
+  assert.equal(missingRev.status, "validation_error");
+  assert.equal(missingRev.error?.code, "MISSING_REVISION");
+
+  const staleInc = mgr.handle({
+    requestId: "mut-old-inc",
+    sessionId: "named-1",
+    expectedRevision: o2.revision,
+    expectedIncarnationId: o1.incarnationId,
+    operation: "define",
+    arguments: { source: "let x = 1" },
+  });
+  assert.equal(staleInc.status, "stale_revision");
+  assert.equal(staleInc.error?.code, "STALE_INCARNATION");
+});
+
+test("REPL-002B F04: live replacement queued beyond end of 2-beat piece clamps to beat 2 and swaps before finish", () => {
+  const scheduled: number[] = [];
+  const engine: LookaheadAudioEngine = {
+    scheduleNoteAt: (n) => scheduled.push(n.hz),
+    stopAll: () => {},
+  };
+  const twoBeatNotes: ScheduledNoteEvent[] = [
+    { hz: 220, onsetBeat: { n: 0, d: 1 }, durBeat: { n: 1, d: 1 }, gain: 0.2, waveform: "sine" },
+  ];
+  const nextNotes: ScheduledNoteEvent[] = [
+    { hz: 550, onsetBeat: { n: 0, d: 1 }, durBeat: { n: 1, d: 1 }, gain: 0.2, waveform: "triangle" },
+  ];
+
+  // 60 BPM => 1 beat/sec
+  const sched = createLookaheadScheduler({ bpm: 60, totalBeats: 2, notes: twoBeatNotes, lookaheadSec: 0.2, engine });
+  sched.play(0.0);
+  assert.equal(sched.queueReplacement(nextNotes, 4, 4), true);
+  assert.equal(sched.pendingBoundaryBeat(), 2, "4-beat boundary must clamp to finite piece end (2 beats)");
+
+  sched.tick(0.0);
+  // Tick at t=2.0s (beat 2.0): swaps cleanly to nextNotes instead of entering finished state
+  const swapTick = sched.tick(2.0);
+  assert.equal(swapTick.finished, false);
+  assert.equal(sched.state(), "playing");
+  assert.ok(scheduled.includes(550));
+});
+
+test("REPL-002B F05: sustained note started before queueReplacement is truncated via Graphics R5 scoped cancelAfter", () => {
+  const calls: { readonly boundarySec: number; readonly sessionId?: string; readonly genBelow?: number; readonly truncateActive?: boolean }[] = [];
+  const engine: LookaheadAudioEngine = {
+    scheduleNoteAt: () => {},
+    cancelAfter: (boundarySec, opts) => {
+      calls.push({ boundarySec, ...opts });
+      return 1;
+    },
+    stopAll: () => {},
+  };
+  const sustained: ScheduledNoteEvent[] = [
+    { hz: 220, onsetBeat: { n: 0, d: 1 }, durBeat: { n: 8, d: 1 }, gain: 0.2, waveform: "sine" },
+  ];
+  const nextNotes: ScheduledNoteEvent[] = [
+    { hz: 440, onsetBeat: { n: 0, d: 1 }, durBeat: { n: 1, d: 1 }, gain: 0.2, waveform: "sine" },
+  ];
+
+  // 60 BPM => 1 beat/sec
+  const sched = createLookaheadScheduler({
+    bpm: 60,
+    totalBeats: 8,
+    notes: sustained,
+    lookaheadSec: 0.2,
+    transitionPolicy: "truncate",
+    sessionId: "sess-a",
+    engine,
+  });
+  sched.play(0.0);
+  sched.tick(0.0); // starts 8-beat note at t=0.0 BEFORE replacement is queued
+
+  // At t=1.5s (beat 1.5), queue replacement at 4-beat boundary => exact boundarySec = 4.0s
+  sched.tick(1.5);
+  assert.equal(sched.queueReplacement(nextNotes, 4, 4), true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]?.boundarySec, 4.0);
+  assert.equal(calls[0]?.sessionId, "sess-a");
+  assert.equal(calls[0]?.genBelow, 2);
+  assert.equal(calls[0]?.truncateActive, true);
+
+  // Late tick at t=4.08s (0.08s overshoot): swaps generation, calls scoped cancelAfter(4.0), and preserves 0.08s overshoot
+  const late = sched.tick(4.08);
+  assert.equal(late.finished, false);
+  assert.equal(sched.generation(), 2);
+  assert.ok(Math.abs(sched.currentBeat() - 0.08) < 1e-6);
+  assert.equal(calls[1]?.boundarySec, 4.0);
 });

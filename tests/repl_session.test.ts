@@ -20,14 +20,14 @@ test("REPL session semantics: independent sessions, CRUD, stale revisions, undo/
   assert.equal(mgr.getSessionCount(), 2);
 
   // Define, reference earlier definition, evaluate
-  const d1 = mgr.handle({ requestId: "3", sessionId: o1.sessionId, operation: "define", arguments: { source: "let base = 10" } });
+  const d1 = mgr.handle({ requestId: "3", sessionId: o1.sessionId, expectedRevision: o1.revision, operation: "define", arguments: { source: "let base = 10" } });
   assert.equal(d1.status, "ok");
   assert.equal(d1.committed, true);
 
   // fn-to-fn reference and let-binding in eval both work cleanly
-  const d3 = mgr.handle({ requestId: "5", sessionId: o1.sessionId, operation: "define", arguments: { source: "fn inc(x: num) -> num = x + 1" } });
+  const d3 = mgr.handle({ requestId: "5", sessionId: o1.sessionId, expectedRevision: d1.revision, operation: "define", arguments: { source: "fn inc(x: num) -> num = x + 1" } });
   assert.equal(d3.status, "ok");
-  const d4 = mgr.handle({ requestId: "6", sessionId: o1.sessionId, operation: "define", arguments: { source: "fn inc2(x: num) -> num = inc(inc(x))" } });
+  const d4 = mgr.handle({ requestId: "6", sessionId: o1.sessionId, expectedRevision: d3.revision, operation: "define", arguments: { source: "fn inc2(x: num) -> num = inc(inc(x))" } });
   assert.equal(d4.status, "ok");
 
   const ev1 = mgr.handle({ requestId: "7", sessionId: o1.sessionId, operation: "eval", arguments: { expr: "inc2(base)" } });
@@ -40,12 +40,12 @@ test("REPL session semantics: independent sessions, CRUD, stale revisions, undo/
   assert.equal(ev2.status, "validation_error");
 
   // Reject duplicate definition
-  const dup = mgr.handle({ requestId: "9", sessionId: o1.sessionId, operation: "define", arguments: { source: "fn inc(x: num) -> num = x + 2" } });
+  const dup = mgr.handle({ requestId: "9", sessionId: o1.sessionId, expectedRevision: d4.revision, operation: "define", arguments: { source: "fn inc(x: num) -> num = x + 2" } });
   assert.equal(dup.status, "validation_error");
   assert.equal(dup.error?.code, "DUPLICATE_DEFINITION");
 
   // Replace definition
-  const rep = mgr.handle({ requestId: "10", sessionId: o1.sessionId, operation: "replace", arguments: { source: "fn inc(x: num) -> num = x + 10" } });
+  const rep = mgr.handle({ requestId: "10", sessionId: o1.sessionId, expectedRevision: d4.revision, operation: "replace", arguments: { source: "fn inc(x: num) -> num = x + 10" } });
   assert.equal(rep.status, "ok");
   const ev3 = mgr.handle({ requestId: "11", sessionId: o1.sessionId, operation: "eval", arguments: { expr: "inc2(base)" } });
   assert.equal(ev3.value, 30);
@@ -72,26 +72,26 @@ test("REPL session semantics: independent sessions, CRUD, stale revisions, undo/
   assert.equal(badDef.revision, rep.revision);
 
   // Undo / redo and divergent edit truncating redo
-  const u1 = mgr.handle({ requestId: "14", sessionId: o1.sessionId, operation: "undo" });
+  const u1 = mgr.handle({ requestId: "14", sessionId: o1.sessionId, expectedRevision: rep.revision, operation: "undo" });
   assert.equal(u1.status, "ok");
   assert.equal(u1.canRedo, true);
   assert.equal(mgr.handle({ requestId: "15", sessionId: o1.sessionId, operation: "eval", arguments: { expr: "inc2(base)" } }).value, 12);
 
-  const r1 = mgr.handle({ requestId: "16", sessionId: o1.sessionId, operation: "redo" });
+  const r1 = mgr.handle({ requestId: "16", sessionId: o1.sessionId, expectedRevision: u1.revision, operation: "redo" });
   assert.equal(r1.status, "ok");
   assert.equal(mgr.handle({ requestId: "17", sessionId: o1.sessionId, operation: "eval", arguments: { expr: "inc2(base)" } }).value, 30);
 
-  mgr.handle({ requestId: "18", sessionId: o1.sessionId, operation: "undo" });
-  const div = mgr.handle({ requestId: "19", sessionId: o1.sessionId, operation: "define", arguments: { source: "let y = 5" } });
+  const u2 = mgr.handle({ requestId: "18", sessionId: o1.sessionId, expectedRevision: r1.revision, operation: "undo" });
+  const div = mgr.handle({ requestId: "19", sessionId: o1.sessionId, expectedRevision: u2.revision, operation: "define", arguments: { source: "let y = 5" } });
   assert.equal(div.canRedo, false);
 
   // Delete removes binding cleanly
-  const del = mgr.handle({ requestId: "20", sessionId: o1.sessionId, operation: "delete", arguments: { name: "y" } });
+  const del = mgr.handle({ requestId: "20", sessionId: o1.sessionId, expectedRevision: div.revision, operation: "delete", arguments: { name: "y" } });
   assert.equal(del.status, "ok");
   assert.equal(mgr.handle({ requestId: "21", sessionId: o1.sessionId, operation: "eval", arguments: { expr: "y" } }).status, "validation_error");
 
   // Reset & Close
-  const rst = mgr.handle({ requestId: "22", sessionId: o1.sessionId, operation: "reset" });
+  const rst = mgr.handle({ requestId: "22", sessionId: o1.sessionId, expectedRevision: del.revision, operation: "reset" });
   assert.equal(rst.status, "ok");
   assert.equal(rst.definitions?.length, 0);
   const cls = mgr.handle({ requestId: "23", sessionId: o1.sessionId, operation: "close" });
@@ -101,9 +101,10 @@ test("REPL session semantics: independent sessions, CRUD, stale revisions, undo/
 
 test("REPL reproducibility: exported source checks & plans identically via ordinary Simon", () => {
   const mgr = createSessionManager();
-  const sid = mgr.handle({ requestId: "1", operation: "open" }).sessionId;
-  mgr.handle({ requestId: "2", sessionId: sid, operation: "define", arguments: { source: "fn sq(x: num) -> num = x * x" } });
-  mgr.handle({ requestId: "3", sessionId: sid, operation: "define", arguments: { source: "on go() -> { state: num, actions: list<action> } = { state: sq(7), actions: [] }" } });
+  const o = mgr.handle({ requestId: "1", operation: "open" });
+  const sid = o.sessionId;
+  const d1 = mgr.handle({ requestId: "2", sessionId: sid, expectedRevision: o.revision, operation: "define", arguments: { source: "fn sq(x: num) -> num = x * x" } });
+  mgr.handle({ requestId: "3", sessionId: sid, expectedRevision: d1.revision, operation: "define", arguments: { source: "on go() -> { state: num, actions: list<action> } = { state: sq(7), actions: [] }" } });
 
   const exp = mgr.handle({ requestId: "4", sessionId: sid, operation: "export" });
   assert.equal(exp.status, "ok");
@@ -136,10 +137,12 @@ test("REPL effects: pure eval/check/undo execute zero host effects; host failure
       },
     },
   });
-  const sid = mgr.handle({ requestId: "1", operation: "open" }).sessionId;
+  const o = mgr.handle({ requestId: "1", operation: "open" });
+  const sid = o.sessionId;
   const def = mgr.handle({
     requestId: "2",
     sessionId: sid,
+    expectedRevision: o.revision,
     operation: "define",
     arguments: { source: "on draw() -> list<action> = [turtle.forward(25)]" },
   });
@@ -153,13 +156,13 @@ test("REPL effects: pure eval/check/undo execute zero host effects; host failure
   assert.equal(executed.length, 0);
 
   // Executing failing host action reports host_effect_error while source revision stays committed
-  const runFail = mgr.handle({ requestId: "4", sessionId: sid, operation: "plan", arguments: { event: "draw", execute: true } });
+  const runFail = mgr.handle({ requestId: "4", sessionId: sid, expectedRevision: def.revision, operation: "plan", arguments: { event: "draw", execute: true } });
   assert.equal(runFail.status, "host_effect_error");
   assert.equal(runFail.revision, def.revision);
   assert.equal(executed.length, 1);
 
   // Undo does NOT replay effects
-  mgr.handle({ requestId: "5", sessionId: sid, operation: "undo" });
+  mgr.handle({ requestId: "5", sessionId: sid, expectedRevision: def.revision, operation: "undo" });
   assert.equal(executed.length, 1);
 });
 
@@ -167,10 +170,12 @@ test("REPL resource & concurrency safety: bounds, interruption, and repeated-edi
   const mgr = createSessionManager({
     limits: { maxSourceBytes: 512, maxHistory: 5, maxRetainedResultBytes: 256 },
   });
-  const sid = mgr.handle({ requestId: "1", operation: "open" }).sessionId;
+  const o = mgr.handle({ requestId: "1", operation: "open" });
+  const sid = o.sessionId;
+  let curRev = o.revision;
 
   // Oversized source rejected before parsing
-  const tooBig = mgr.handle({ requestId: "2", sessionId: sid, operation: "define", arguments: { source: `let s = "${"a".repeat(600)}"` } });
+  const tooBig = mgr.handle({ requestId: "2", sessionId: sid, expectedRevision: curRev, operation: "define", arguments: { source: `let s = "${"a".repeat(600)}"` } });
   assert.equal(tooBig.status, "resource_exhausted");
   assert.equal(tooBig.error?.code, "SOURCE_TOO_LARGE");
 
@@ -185,17 +190,21 @@ test("REPL resource & concurrency safety: bounds, interruption, and repeated-edi
 
   // Interrupt & late cancelled request rejected
   mgr.handle({ requestId: "5", sessionId: sid, operation: "interrupt", arguments: { targetRequestId: "late-1" } });
-  const late = mgr.handle({ requestId: "late-1", sessionId: sid, operation: "define", arguments: { source: "let stale = 1" } });
+  const late = mgr.handle({ requestId: "late-1", sessionId: sid, expectedRevision: curRev, operation: "define", arguments: { source: "let stale = 1" } });
   assert.equal(late.status, "cancelled");
 
   // Repeated editing (100 iterations) stays bounded by maxHistory=5
   for (let i = 0; i < 100; i++) {
     const op = i === 0 ? "define" : "replace";
-    const r = mgr.handle({ requestId: `loop-${i}`, sessionId: sid, operation: op, arguments: { source: `fn f() -> num = ${i}` } });
+    const r = mgr.handle({ requestId: `loop-${i}`, sessionId: sid, expectedRevision: curRev, operation: op, arguments: { source: `fn f() -> num = ${i}` } });
     assert.equal(r.status, "ok");
+    curRev = r.revision;
   }
   let undoCount = 0;
-  while (mgr.handle({ requestId: `u-${undoCount}`, sessionId: sid, operation: "undo" }).status === "ok") {
+  while (true) {
+    const u = mgr.handle({ requestId: `u-${undoCount}`, sessionId: sid, expectedRevision: curRev, operation: "undo" });
+    if (u.status !== "ok") break;
+    curRev = u.revision;
     undoCount++;
   }
   assert.ok(undoCount <= 4, `History exceeded maxHistory=5 (undid ${undoCount} times)`);
@@ -272,14 +281,14 @@ test("REPL human & AI equivalence: Terminal REPL, Browser Worker, and Programmat
 
   // 2. Browser Worker boundary
   const wOpen = handleReplWorkerRequest({ requestId: "w1", operation: "open", arguments: { profile: "reference", withStdlib: true } });
-  const wDef = handleReplWorkerRequest({ requestId: "w2", sessionId: wOpen.sessionId, operation: "define", arguments: { source: script[0]! } });
+  const wDef = handleReplWorkerRequest({ requestId: "w2", sessionId: wOpen.sessionId, expectedRevision: wOpen.revision, operation: "define", arguments: { source: script[0]! } });
   const wEval = handleReplWorkerRequest({ requestId: "w3", sessionId: wOpen.sessionId, operation: "eval", arguments: { expr: script[1]! } });
   const wExp = handleReplWorkerRequest({ requestId: "w4", sessionId: wOpen.sessionId, operation: "export" });
 
   // 3. Direct Programmatic Session API
   const mgr = createSessionManager();
   const aOpen = mgr.handle({ requestId: "a1", operation: "open", arguments: { profile: "reference", withStdlib: true } });
-  const aDef = mgr.handle({ requestId: "a2", sessionId: aOpen.sessionId, operation: "define", arguments: { source: script[0]! } });
+  const aDef = mgr.handle({ requestId: "a2", sessionId: aOpen.sessionId, expectedRevision: aOpen.revision, operation: "define", arguments: { source: script[0]! } });
   const aEval = mgr.handle({ requestId: "a3", sessionId: aOpen.sessionId, operation: "eval", arguments: { expr: script[1]! } });
   const aExp = mgr.handle({ requestId: "a4", sessionId: aOpen.sessionId, operation: "export" });
 

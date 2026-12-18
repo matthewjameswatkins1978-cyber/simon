@@ -71,8 +71,10 @@ export interface SessionDefinition {
 
 export interface SessionRequest {
   readonly requestId: string;
+  readonly requestSeq?: number;
   readonly sessionId?: string;
   readonly expectedRevision?: string;
+  readonly expectedIncarnationId?: string;
   readonly operation: SessionOperation;
   readonly arguments?: Readonly<Record<string, unknown>>;
 }
@@ -91,6 +93,7 @@ export interface SessionResponse {
   readonly hostEffectStatus?: "none" | "planned" | "ok" | "denied" | "failed" | "partial_failure";
   readonly duplicate?: boolean;
   readonly effectsAdded?: number;
+  readonly highWaterSeq?: number;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly value?: unknown;

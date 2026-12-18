@@ -7206,12 +7206,18 @@ function createSessionManager(opts = {}) {
   let nextSessionNum = 1;
   let nextIncarnationNum = 1;
   function recordEvicted(set, id, maxEntries) {
-    if (maxEntries <= 0) return;
+    if (maxEntries <= 0) return true;
+    let overflowed = false;
     if (set.size >= maxEntries) {
+      overflowed = true;
       const oldest = set.values().next().value;
       if (oldest !== void 0) set.delete(oldest);
     }
     set.add(id);
+    return overflowed;
+  }
+  function isMutatingOperation(op) {
+    return op === "define" || op === "replace" || op === "delete" || op === "reset" || op === "undo" || op === "redo" || op === "restore";
   }
   function recordCancelled(s, id) {
     if (limits.maxCancelledRequests <= 0) return;
@@ -7257,13 +7263,22 @@ function createSessionManager(opts = {}) {
     return snap;
   }
   function cacheResponse(s, req, res) {
-    const withInc = res.incarnationId ? res : { ...res, incarnationId: s.incarnationId };
+    if (req.requestSeq !== void 0 && req.requestSeq > s.highWaterSeq) {
+      s.highWaterSeq = req.requestSeq;
+    }
+    const withInc = {
+      ...res,
+      incarnationId: res.incarnationId ?? s.incarnationId,
+      highWaterSeq: s.highWaterSeq
+    };
     if (req.operation === "interrupt") return withInc;
     if (s.requestCache.size >= limits.maxRequestCache) {
       const oldest = s.requestCache.keys().next().value;
       if (oldest !== void 0) {
         s.requestCache.delete(oldest);
-        recordEvicted(s.evictedRequestIds, oldest, limits.maxEvictedRequestIds);
+        if (recordEvicted(s.evictedRequestIds, oldest, limits.maxEvictedRequestIds)) {
+          s.dedupOverflowed = true;
+        }
       }
     }
     s.requestCache.set(req.requestId, { fingerprint: canonicalRequestFingerprint(req), response: withInc });
@@ -7301,7 +7316,24 @@ function createSessionManager(opts = {}) {
         if (sessions.size >= limits.maxSessions) {
           return errResp(req, req.sessionId ?? "", "rev:0:none", "resource_exhausted", "SESSION_LIMIT", `Active sessions (${sessions.size}) reached maxSessions (${limits.maxSessions})`);
         }
-        const sessionId = req.sessionId && !sessions.has(req.sessionId) ? req.sessionId : `repl-${nextSessionNum++}`;
+        if (req.sessionId !== void 0 && req.sessionId.length > 0 && sessions.has(req.sessionId)) {
+          return errResp(
+            req,
+            req.sessionId,
+            "rev:0:none",
+            "validation_error",
+            "SESSION_ID_CONFLICT",
+            `Session '${req.sessionId}' already exists`
+          );
+        }
+        let sessionId = req.sessionId;
+        if (!sessionId) {
+          while (sessions.has(`repl-${nextSessionNum}`)) nextSessionNum++;
+          sessionId = `repl-${nextSessionNum++}`;
+        }
+        if (req.requestSeq !== void 0 && (!Number.isSafeInteger(req.requestSeq) || req.requestSeq <= 0)) {
+          return errResp(req, sessionId, "rev:0:none", "validation_error", "INVALID_REQUEST_SEQ", "requestSeq must be a positive safe integer");
+        }
         const incarnationId = `${managerNonce}-${nextIncarnationNum++}`;
         const args = req.arguments ?? {};
         const profile = args.profile ?? "reference";
@@ -7338,6 +7370,8 @@ function createSessionManager(opts = {}) {
           cancelledRequests: /* @__PURE__ */ new Set(),
           requestCache: /* @__PURE__ */ new Map(),
           evictedRequestIds: /* @__PURE__ */ new Set(),
+          dedupOverflowed: false,
+          highWaterSeq: req.requestSeq ?? 0,
           effectLedger: [],
           closed: false
         };
@@ -7383,16 +7417,47 @@ function createSessionManager(opts = {}) {
         }
         return { ...cached.response, duplicate: true, effectsAdded: 0 };
       }
-      if (req.operation !== "interrupt" && (s.evictedRequestIds.has(req.requestId) || s.effectLedger.some((e) => e.requestId === req.requestId))) {
-        return errResp(
-          req,
-          sid,
-          current.revision,
-          "validation_error",
-          "REQUEST_ID_EXPIRED",
-          `RequestId '${req.requestId}' is outside the bounded deduplication window and cannot be safely retried`,
-          s
-        );
+      if (req.operation !== "interrupt") {
+        if (req.requestSeq !== void 0) {
+          if (!Number.isSafeInteger(req.requestSeq) || req.requestSeq <= 0) {
+            return errResp(req, sid, current.revision, "validation_error", "INVALID_REQUEST_SEQ", "requestSeq must be a positive safe integer", s);
+          }
+          if (req.requestSeq <= s.highWaterSeq) {
+            return errResp(
+              req,
+              sid,
+              current.revision,
+              "validation_error",
+              "REQUEST_ID_EXPIRED",
+              `Request sequence ${req.requestSeq} <= highWaterSeq ${s.highWaterSeq}`,
+              s
+            );
+          }
+        } else {
+          if (s.evictedRequestIds.has(req.requestId) || s.effectLedger.some((e) => e.requestId === req.requestId)) {
+            return errResp(
+              req,
+              sid,
+              current.revision,
+              "validation_error",
+              "REQUEST_ID_EXPIRED",
+              `RequestId '${req.requestId}' is outside the bounded deduplication window and cannot be safely retried`,
+              s
+            );
+          }
+          const isEffectExec = req.operation === "plan" && Boolean(req.arguments?.execute);
+          if (s.dedupOverflowed && (isMutatingOperation(req.operation) || isEffectExec)) {
+            return errResp(
+              req,
+              sid,
+              current.revision,
+              "validation_error",
+              "DEDUP_WINDOW_EXHAUSTED",
+              "Bounded deduplication window overflowed; supply monotonic requestSeq > highWaterSeq or open a new session incarnation",
+              s
+            );
+          }
+        }
       }
       if (req.operation === "interrupt") {
         const targetId = req.arguments?.targetRequestId ?? s.pendingRequestId;
@@ -7412,6 +7477,29 @@ function createSessionManager(opts = {}) {
       }
       if (s.cancelledRequests.has(req.requestId)) {
         return errResp(req, sid, current.revision, "cancelled", "REQUEST_CANCELLED", "Request was cancelled", s);
+      }
+      if (req.expectedIncarnationId !== void 0 && req.expectedIncarnationId !== s.incarnationId) {
+        return errResp(
+          req,
+          sid,
+          current.revision,
+          "stale_revision",
+          "STALE_INCARNATION",
+          `Expected incarnation ${req.expectedIncarnationId}, current is ${s.incarnationId}`,
+          s
+        );
+      }
+      const requiresRevision = isMutatingOperation(req.operation) || req.operation === "plan" && Boolean(req.arguments?.execute);
+      if (requiresRevision && req.expectedRevision === void 0) {
+        return errResp(
+          req,
+          sid,
+          current.revision,
+          "validation_error",
+          "MISSING_REVISION",
+          `Operation '${req.operation}' requires expectedRevision for incarnation/revision protection`,
+          s
+        );
       }
       if (req.expectedRevision !== void 0 && req.expectedRevision !== current.revision) {
         return errResp(
@@ -8276,7 +8364,9 @@ function createLookaheadScheduler(opts) {
   const maxNotesPerTick = Math.max(1, opts.maxNotesPerTick ?? 32);
   const maxSessionNotes = Math.max(1, opts.maxSessionNotes ?? 512);
   const transitionPolicy = opts.transitionPolicy ?? "truncate";
+  const sessionId = opts.sessionId ?? "default";
   let st = "ready";
+  let gen = 1;
   let anchorAudioSec = 0;
   let anchorBeat = 0;
   let cursorBeat = 0;
@@ -8291,6 +8381,7 @@ function createLookaheadScheduler(opts) {
   return {
     state: () => st,
     bpm: () => currentBpm,
+    generation: () => gen,
     currentBeat: () => anchorBeat,
     totalBeats: () => total,
     scheduledCount: () => scheduledCount,
@@ -8305,15 +8396,23 @@ function createLookaheadScheduler(opts) {
       if (!Number.isFinite(totalBeats) || totalBeats <= 0 || !Number.isFinite(boundaryBeats) || boundaryBeats <= 0) {
         return false;
       }
+      if (st === "finished" || st === "cancelled" || anchorBeat >= total) {
+        return false;
+      }
       let nextBoundary = Math.ceil(Math.max(cursorBeat, anchorBeat) / boundaryBeats) * boundaryBeats;
       if (nextBoundary <= anchorBeat) {
         nextBoundary += boundaryBeats;
       }
+      const effectiveBoundary = Math.min(nextBoundary, total);
       pendingReplacement = {
         notes: notes.slice(),
         totalBeats,
-        boundaryBeat: nextBoundary
+        boundaryBeat: effectiveBoundary
       };
+      if (st === "playing" && transitionPolicy === "truncate" && opts.engine.cancelAfter) {
+        const boundarySec = anchorAudioSec + beatToSeconds(Math.max(0, effectiveBoundary - anchorBeat), currentBpm);
+        opts.engine.cancelAfter(boundarySec, { sessionId, genBelow: gen + 1, truncateActive: true });
+      }
       return true;
     },
     setTempo(nextBpm, audioNowSec) {
@@ -8369,24 +8468,29 @@ function createLookaheadScheduler(opts) {
       if (st !== "playing") {
         return { beat: anchorBeat, finished: st === "finished", scheduledThisTick: 0, deferredThisTick: 0, limitExhausted: null };
       }
+      const prevAnchorBeat = anchorBeat;
+      const prevAnchorAudioSec = anchorAudioSec;
       let nowBeat = beatAt(audioNowSec);
       anchorBeat = nowBeat;
       anchorAudioSec = audioNowSec;
       if (pendingReplacement && nowBeat >= pendingReplacement.boundaryBeat) {
+        const boundarySec = prevAnchorAudioSec + beatToSeconds(Math.max(0, pendingReplacement.boundaryBeat - prevAnchorBeat), currentBpm);
+        gen += 1;
         if (transitionPolicy === "truncate") {
           if (opts.engine.cancelAfter) {
-            opts.engine.cancelAfter(audioNowSec);
+            opts.engine.cancelAfter(boundarySec, { sessionId, genBelow: gen, truncateActive: true });
           } else {
             opts.engine.stopAll();
           }
         }
+        const overshootBeats = Math.max(0, nowBeat - pendingReplacement.boundaryBeat);
         activeNotes = pendingReplacement.notes.slice();
         total = Math.max(0.25, pendingReplacement.totalBeats);
         scheduledNotes.clear();
-        anchorBeat = 0;
+        anchorBeat = overshootBeats;
         anchorAudioSec = audioNowSec;
         cursorBeat = 0;
-        nowBeat = 0;
+        nowBeat = overshootBeats;
         pendingReplacement = null;
       }
       const baseEndBeat = Math.min(total, nowBeat + secondsToBeat(lookaheadSec, currentBpm));
@@ -8431,13 +8535,15 @@ function createLookaheadScheduler(opts) {
           atSec: audioNowSec + delaySec,
           durSec,
           gain: note.gain,
-          waveform: note.waveform
+          waveform: note.waveform,
+          sessionId,
+          gen
         });
         scheduledThisTick++;
         scheduledCount++;
       }
       cursorBeat = limitExhausted === "max_notes_per_tick" ? Math.min(windowEndBeat, earliestDeferredOnset) : windowEndBeat;
-      if (nowBeat >= total) {
+      if (nowBeat >= total && !pendingReplacement) {
         st = "finished";
         return { beat: total, finished: true, scheduledThisTick, deferredThisTick, limitExhausted };
       }
@@ -8873,10 +8979,13 @@ function createWebAudioEngine(getCtx) {
       if (!ctx || ctx.state !== "running") return;
       const start = Math.max(ctx.currentTime, note.atSec);
       const dur = Math.max(0.02, Math.min(4, note.durSec));
+      const endSec = start + dur;
+      const sessionId = note.sessionId ?? "default";
+      const gen = note.gen ?? 1;
       const gainNode = ctx.createGain();
       gainNode.gain.setValueAtTime(1e-4, start);
       gainNode.gain.linearRampToValueAtTime(note.gain, start + 0.01);
-      gainNode.gain.exponentialRampToValueAtTime(1e-4, start + dur);
+      gainNode.gain.exponentialRampToValueAtTime(1e-4, endSec);
       gainNode.connect(ctx.destination);
       if (note.waveform === "noise") {
         const bufferSize = Math.max(1, Math.floor(ctx.sampleRate * Math.min(dur, 0.25)));
@@ -8888,40 +8997,56 @@ function createWebAudioEngine(getCtx) {
         const src = ctx.createBufferSource();
         src.buffer = buffer;
         src.connect(gainNode);
-        const entry2 = { node: src, startSec: start, gainNode };
+        const entry2 = { node: src, startSec: start, endSec, gainNode, sessionId, gen };
         activeNodes.add(entry2);
         src.onended = () => {
           activeNodes.delete(entry2);
           gainNode.disconnect();
         };
         src.start(start);
-        src.stop(start + dur);
+        src.stop(endSec);
         return;
       }
       const osc = ctx.createOscillator();
       osc.type = note.waveform;
       osc.frequency.setValueAtTime(note.hz, start);
       osc.connect(gainNode);
-      const entry = { node: osc, startSec: start, gainNode };
+      const entry = { node: osc, startSec: start, endSec, gainNode, sessionId, gen };
       activeNodes.add(entry);
       osc.onended = () => {
         activeNodes.delete(entry);
         gainNode.disconnect();
       };
       osc.start(start);
-      osc.stop(start + dur);
+      osc.stop(endSec);
     },
-    cancelAfter(atSec) {
+    cancelAfter(boundarySec, opts) {
+      const ctx = getCtx();
+      const nowSec = ctx ? ctx.currentTime : boundarySec;
+      const stopAt = Math.max(nowSec, boundarySec);
+      let cancelled = 0;
       for (const entry of Array.from(activeNodes)) {
-        if (entry.startSec >= atSec) {
+        if (opts?.sessionId !== void 0 && entry.sessionId !== opts.sessionId) continue;
+        if (opts?.genBelow !== void 0 && entry.gen >= opts.genBelow) continue;
+        if (entry.startSec >= boundarySec) {
           try {
-            entry.node.stop();
+            entry.node.stop(stopAt);
           } catch {
           }
           entry.gainNode.disconnect();
           activeNodes.delete(entry);
+          cancelled++;
+        } else if (opts?.truncateActive && entry.endSec > boundarySec) {
+          try {
+            entry.gainNode.gain.cancelScheduledValues(stopAt);
+            entry.gainNode.gain.setValueAtTime(1e-4, stopAt);
+            entry.node.stop(stopAt);
+          } catch {
+          }
+          cancelled++;
         }
       }
+      return cancelled;
     },
     stopAll() {
       for (const entry of activeNodes) {
@@ -9201,13 +9326,13 @@ function mountCreativeConsole(root) {
     const trimmed = raw.trim();
     if (!trimmed) return;
     if (trimmed === ":undo") {
-      const r2 = await sendReq("undo");
+      const r2 = await sendReq("undo", void 0, revision);
       showDiag(r2);
       outEl.textContent = JSON.stringify(r2, null, 2);
       return;
     }
     if (trimmed === ":redo") {
-      const r2 = await sendReq("redo");
+      const r2 = await sendReq("redo", void 0, revision);
       showDiag(r2);
       outEl.textContent = JSON.stringify(r2, null, 2);
       return;
@@ -9220,7 +9345,7 @@ function mountCreativeConsole(root) {
     }
     if (trimmed === ":reset") {
       accumulatedScene = [];
-      const r2 = await sendReq("reset");
+      const r2 = await sendReq("reset", void 0, revision);
       showDiag(r2);
       canvasBox.textContent = "";
       outEl.textContent = "Session reset.";
@@ -9287,7 +9412,7 @@ function mountCreativeConsole(root) {
     void (async () => {
       const openRes = await sendReq("open", { profile: "console", withStdlib: true });
       if (openRes.status === "ok" && savedDefs.length > 0) {
-        const rest = await sendReq("restore", { definitions: savedDefs });
+        const rest = await sendReq("restore", { definitions: savedDefs }, openRes.revision);
         showDiag(rest);
         statusEl.textContent = `Recovered (${rest.revision})`;
       } else if (openRes.status === "ok") {

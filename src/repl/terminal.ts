@@ -74,7 +74,13 @@ export function createTerminalCommandHandler(opts: TerminalReplOptions = {}) {
     },
   });
   const sessionId = openRes.sessionId;
+  let currentRevision = openRes.revision;
   let closed = false;
+
+  const track = (res: SessionResponse): SessionResponse => {
+    if (res.committed && res.revision) currentRevision = res.revision;
+    return res;
+  };
 
   const nextId = () => `term-${reqCounter++}`;
 
@@ -93,11 +99,11 @@ export function createTerminalCommandHandler(opts: TerminalReplOptions = {}) {
       }
 
       if (line === ":undo") {
-        const res = manager.handle({ requestId: nextId(), sessionId, operation: "undo" });
+        const res = track(manager.handle({ requestId: nextId(), sessionId, expectedRevision: currentRevision, operation: "undo" }));
         return { input: line, response: res, text: formatTerminalResponse(res) };
       }
       if (line === ":redo") {
-        const res = manager.handle({ requestId: nextId(), sessionId, operation: "redo" });
+        const res = track(manager.handle({ requestId: nextId(), sessionId, expectedRevision: currentRevision, operation: "redo" }));
         return { input: line, response: res, text: formatTerminalResponse(res) };
       }
       if (line === ":export") {
@@ -105,7 +111,7 @@ export function createTerminalCommandHandler(opts: TerminalReplOptions = {}) {
         return { input: line, response: res, text: formatTerminalResponse(res) };
       }
       if (line === ":reset") {
-        const res = manager.handle({ requestId: nextId(), sessionId, operation: "reset" });
+        const res = track(manager.handle({ requestId: nextId(), sessionId, expectedRevision: currentRevision, operation: "reset" }));
         return { input: line, response: res, text: formatTerminalResponse(res) };
       }
       if (line === ":inspect") {
@@ -114,7 +120,7 @@ export function createTerminalCommandHandler(opts: TerminalReplOptions = {}) {
       }
       if (line.startsWith(":delete ")) {
         const name = line.slice(8).trim();
-        const res = manager.handle({ requestId: nextId(), sessionId, operation: "delete", arguments: { name } });
+        const res = track(manager.handle({ requestId: nextId(), sessionId, expectedRevision: currentRevision, operation: "delete", arguments: { name } }));
         return { input: line, response: res, text: formatTerminalResponse(res) };
       }
       if (line.startsWith(":type ")) {
@@ -143,9 +149,9 @@ export function createTerminalCommandHandler(opts: TerminalReplOptions = {}) {
       }
 
       if (/^(let|fn|type|on)\b/.test(line)) {
-        let res = manager.handle({ requestId: nextId(), sessionId, operation: "define", arguments: { source: line } });
+        let res = track(manager.handle({ requestId: nextId(), sessionId, expectedRevision: currentRevision, operation: "define", arguments: { source: line } }));
         if (res.status === "validation_error" && res.error?.code === "DUPLICATE_DEFINITION") {
-          res = manager.handle({ requestId: nextId(), sessionId, operation: "replace", arguments: { source: line } });
+          res = track(manager.handle({ requestId: nextId(), sessionId, expectedRevision: currentRevision, operation: "replace", arguments: { source: line } }));
         }
         return { input: line, response: res, text: formatTerminalResponse(res) };
       }

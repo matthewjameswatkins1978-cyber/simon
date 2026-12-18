@@ -314,17 +314,27 @@ function extractSceneFromValueAndActions(
 }
 
 function createWebAudioEngine(getCtx: () => AudioContext | null): LookaheadAudioEngine {
-  const activeNodes = new Set<{ readonly node: AudioScheduledSourceNode; readonly startSec: number; readonly gainNode: GainNode }>();
+  const activeNodes = new Set<{
+    readonly node: AudioScheduledSourceNode;
+    readonly startSec: number;
+    readonly endSec: number;
+    readonly gainNode: GainNode;
+    readonly sessionId: string;
+    readonly gen: number;
+  }>();
   return {
     scheduleNoteAt(note) {
       const ctx = getCtx();
       if (!ctx || ctx.state !== "running") return;
       const start = Math.max(ctx.currentTime, note.atSec);
       const dur = Math.max(0.02, Math.min(4, note.durSec));
+      const endSec = start + dur;
+      const sessionId = note.sessionId ?? "default";
+      const gen = note.gen ?? 1;
       const gainNode = ctx.createGain();
       gainNode.gain.setValueAtTime(0.0001, start);
       gainNode.gain.linearRampToValueAtTime(note.gain, start + 0.01);
-      gainNode.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      gainNode.gain.exponentialRampToValueAtTime(0.0001, endSec);
       gainNode.connect(ctx.destination);
 
       if (note.waveform === "noise") {
@@ -337,14 +347,14 @@ function createWebAudioEngine(getCtx: () => AudioContext | null): LookaheadAudio
         const src = ctx.createBufferSource();
         src.buffer = buffer;
         src.connect(gainNode);
-        const entry = { node: src, startSec: start, gainNode };
+        const entry = { node: src, startSec: start, endSec, gainNode, sessionId, gen };
         activeNodes.add(entry);
         src.onended = () => {
           activeNodes.delete(entry);
           gainNode.disconnect();
         };
         src.start(start);
-        src.stop(start + dur);
+        src.stop(endSec);
         return;
       }
 
@@ -352,27 +362,44 @@ function createWebAudioEngine(getCtx: () => AudioContext | null): LookaheadAudio
       osc.type = note.waveform;
       osc.frequency.setValueAtTime(note.hz, start);
       osc.connect(gainNode);
-      const entry = { node: osc, startSec: start, gainNode };
+      const entry = { node: osc, startSec: start, endSec, gainNode, sessionId, gen };
       activeNodes.add(entry);
       osc.onended = () => {
         activeNodes.delete(entry);
         gainNode.disconnect();
       };
       osc.start(start);
-      osc.stop(start + dur);
+      osc.stop(endSec);
     },
-    cancelAfter(atSec: number) {
+    cancelAfter(boundarySec, opts) {
+      const ctx = getCtx();
+      const nowSec = ctx ? ctx.currentTime : boundarySec;
+      const stopAt = Math.max(nowSec, boundarySec);
+      let cancelled = 0;
       for (const entry of Array.from(activeNodes)) {
-        if (entry.startSec >= atSec) {
+        if (opts?.sessionId !== undefined && entry.sessionId !== opts.sessionId) continue;
+        if (opts?.genBelow !== undefined && entry.gen >= opts.genBelow) continue;
+        if (entry.startSec >= boundarySec) {
           try {
-            entry.node.stop();
+            entry.node.stop(stopAt);
           } catch {
             // ignore already stopped
           }
           entry.gainNode.disconnect();
           activeNodes.delete(entry);
+          cancelled++;
+        } else if (opts?.truncateActive && entry.endSec > boundarySec) {
+          try {
+            entry.gainNode.gain.cancelScheduledValues(stopAt);
+            entry.gainNode.gain.setValueAtTime(0.0001, stopAt);
+            entry.node.stop(stopAt);
+          } catch {
+            // ignore already stopped
+          }
+          cancelled++;
         }
       }
+      return cancelled;
     },
     stopAll() {
       for (const entry of activeNodes) {
@@ -681,13 +708,13 @@ export function mountCreativeConsole(root: HTMLElement): { readonly dispose: () 
     const trimmed = raw.trim();
     if (!trimmed) return;
     if (trimmed === ":undo") {
-      const r = await sendReq("undo");
+      const r = await sendReq("undo", undefined, revision);
       showDiag(r);
       outEl.textContent = JSON.stringify(r, null, 2);
       return;
     }
     if (trimmed === ":redo") {
-      const r = await sendReq("redo");
+      const r = await sendReq("redo", undefined, revision);
       showDiag(r);
       outEl.textContent = JSON.stringify(r, null, 2);
       return;
@@ -700,7 +727,7 @@ export function mountCreativeConsole(root: HTMLElement): { readonly dispose: () 
     }
     if (trimmed === ":reset") {
       accumulatedScene = [];
-      const r = await sendReq("reset");
+      const r = await sendReq("reset", undefined, revision);
       showDiag(r);
       canvasBox.textContent = "";
       outEl.textContent = "Session reset.";
@@ -773,7 +800,7 @@ export function mountCreativeConsole(root: HTMLElement): { readonly dispose: () 
     void (async () => {
       const openRes = await sendReq("open", { profile: "console", withStdlib: true });
       if (openRes.status === "ok" && savedDefs.length > 0) {
-        const rest = await sendReq("restore", { definitions: savedDefs });
+        const rest = await sendReq("restore", { definitions: savedDefs }, openRes.revision);
         showDiag(rest);
         statusEl.textContent = `Recovered (${rest.revision})`;
       } else if (openRes.status === "ok") {

@@ -102,10 +102,20 @@ function mountReplPanel(prefix: "a" | "b", label: string): void {
       });
       if (openOut.ok) state.sessionId = openOut.value.sessionId;
     }
+    const needsRev =
+      operation === "define" ||
+      operation === "replace" ||
+      operation === "delete" ||
+      operation === "undo" ||
+      operation === "redo" ||
+      operation === "reset" ||
+      operation === "restore" ||
+      (operation === "plan" && Boolean(args?.execute));
     const payload: SessionRequest = {
       requestId: `${prefix}-${state.reqSeq++}`,
       operation,
       ...(operation === "open" ? { sessionId: `repl-${prefix}` } : state.sessionId ? { sessionId: state.sessionId } : {}),
+      ...(needsRev ? { expectedRevision: state.revision } : {}),
       ...(args ? { arguments: args } : {}),
     };
     const r = await state.runner.run(payload);

@@ -7291,12 +7291,18 @@ function createSessionManager(opts = {}) {
   let nextSessionNum = 1;
   let nextIncarnationNum = 1;
   function recordEvicted(set, id, maxEntries) {
-    if (maxEntries <= 0) return;
+    if (maxEntries <= 0) return true;
+    let overflowed = false;
     if (set.size >= maxEntries) {
+      overflowed = true;
       const oldest = set.values().next().value;
       if (oldest !== void 0) set.delete(oldest);
     }
     set.add(id);
+    return overflowed;
+  }
+  function isMutatingOperation(op) {
+    return op === "define" || op === "replace" || op === "delete" || op === "reset" || op === "undo" || op === "redo" || op === "restore";
   }
   function recordCancelled(s, id) {
     if (limits.maxCancelledRequests <= 0) return;
@@ -7342,13 +7348,22 @@ function createSessionManager(opts = {}) {
     return snap;
   }
   function cacheResponse(s, req, res) {
-    const withInc = res.incarnationId ? res : { ...res, incarnationId: s.incarnationId };
+    if (req.requestSeq !== void 0 && req.requestSeq > s.highWaterSeq) {
+      s.highWaterSeq = req.requestSeq;
+    }
+    const withInc = {
+      ...res,
+      incarnationId: res.incarnationId ?? s.incarnationId,
+      highWaterSeq: s.highWaterSeq
+    };
     if (req.operation === "interrupt") return withInc;
     if (s.requestCache.size >= limits.maxRequestCache) {
       const oldest = s.requestCache.keys().next().value;
       if (oldest !== void 0) {
         s.requestCache.delete(oldest);
-        recordEvicted(s.evictedRequestIds, oldest, limits.maxEvictedRequestIds);
+        if (recordEvicted(s.evictedRequestIds, oldest, limits.maxEvictedRequestIds)) {
+          s.dedupOverflowed = true;
+        }
       }
     }
     s.requestCache.set(req.requestId, { fingerprint: canonicalRequestFingerprint(req), response: withInc });
@@ -7386,7 +7401,24 @@ function createSessionManager(opts = {}) {
         if (sessions.size >= limits.maxSessions) {
           return errResp(req, req.sessionId ?? "", "rev:0:none", "resource_exhausted", "SESSION_LIMIT", `Active sessions (${sessions.size}) reached maxSessions (${limits.maxSessions})`);
         }
-        const sessionId = req.sessionId && !sessions.has(req.sessionId) ? req.sessionId : `repl-${nextSessionNum++}`;
+        if (req.sessionId !== void 0 && req.sessionId.length > 0 && sessions.has(req.sessionId)) {
+          return errResp(
+            req,
+            req.sessionId,
+            "rev:0:none",
+            "validation_error",
+            "SESSION_ID_CONFLICT",
+            `Session '${req.sessionId}' already exists`
+          );
+        }
+        let sessionId = req.sessionId;
+        if (!sessionId) {
+          while (sessions.has(`repl-${nextSessionNum}`)) nextSessionNum++;
+          sessionId = `repl-${nextSessionNum++}`;
+        }
+        if (req.requestSeq !== void 0 && (!Number.isSafeInteger(req.requestSeq) || req.requestSeq <= 0)) {
+          return errResp(req, sessionId, "rev:0:none", "validation_error", "INVALID_REQUEST_SEQ", "requestSeq must be a positive safe integer");
+        }
         const incarnationId = `${managerNonce}-${nextIncarnationNum++}`;
         const args = req.arguments ?? {};
         const profile = args.profile ?? "reference";
@@ -7423,6 +7455,8 @@ function createSessionManager(opts = {}) {
           cancelledRequests: /* @__PURE__ */ new Set(),
           requestCache: /* @__PURE__ */ new Map(),
           evictedRequestIds: /* @__PURE__ */ new Set(),
+          dedupOverflowed: false,
+          highWaterSeq: req.requestSeq ?? 0,
           effectLedger: [],
           closed: false
         };
@@ -7468,16 +7502,47 @@ function createSessionManager(opts = {}) {
         }
         return { ...cached.response, duplicate: true, effectsAdded: 0 };
       }
-      if (req.operation !== "interrupt" && (s.evictedRequestIds.has(req.requestId) || s.effectLedger.some((e) => e.requestId === req.requestId))) {
-        return errResp(
-          req,
-          sid,
-          current.revision,
-          "validation_error",
-          "REQUEST_ID_EXPIRED",
-          `RequestId '${req.requestId}' is outside the bounded deduplication window and cannot be safely retried`,
-          s
-        );
+      if (req.operation !== "interrupt") {
+        if (req.requestSeq !== void 0) {
+          if (!Number.isSafeInteger(req.requestSeq) || req.requestSeq <= 0) {
+            return errResp(req, sid, current.revision, "validation_error", "INVALID_REQUEST_SEQ", "requestSeq must be a positive safe integer", s);
+          }
+          if (req.requestSeq <= s.highWaterSeq) {
+            return errResp(
+              req,
+              sid,
+              current.revision,
+              "validation_error",
+              "REQUEST_ID_EXPIRED",
+              `Request sequence ${req.requestSeq} <= highWaterSeq ${s.highWaterSeq}`,
+              s
+            );
+          }
+        } else {
+          if (s.evictedRequestIds.has(req.requestId) || s.effectLedger.some((e) => e.requestId === req.requestId)) {
+            return errResp(
+              req,
+              sid,
+              current.revision,
+              "validation_error",
+              "REQUEST_ID_EXPIRED",
+              `RequestId '${req.requestId}' is outside the bounded deduplication window and cannot be safely retried`,
+              s
+            );
+          }
+          const isEffectExec = req.operation === "plan" && Boolean(req.arguments?.execute);
+          if (s.dedupOverflowed && (isMutatingOperation(req.operation) || isEffectExec)) {
+            return errResp(
+              req,
+              sid,
+              current.revision,
+              "validation_error",
+              "DEDUP_WINDOW_EXHAUSTED",
+              "Bounded deduplication window overflowed; supply monotonic requestSeq > highWaterSeq or open a new session incarnation",
+              s
+            );
+          }
+        }
       }
       if (req.operation === "interrupt") {
         const targetId = req.arguments?.targetRequestId ?? s.pendingRequestId;
@@ -7497,6 +7562,29 @@ function createSessionManager(opts = {}) {
       }
       if (s.cancelledRequests.has(req.requestId)) {
         return errResp(req, sid, current.revision, "cancelled", "REQUEST_CANCELLED", "Request was cancelled", s);
+      }
+      if (req.expectedIncarnationId !== void 0 && req.expectedIncarnationId !== s.incarnationId) {
+        return errResp(
+          req,
+          sid,
+          current.revision,
+          "stale_revision",
+          "STALE_INCARNATION",
+          `Expected incarnation ${req.expectedIncarnationId}, current is ${s.incarnationId}`,
+          s
+        );
+      }
+      const requiresRevision = isMutatingOperation(req.operation) || req.operation === "plan" && Boolean(req.arguments?.execute);
+      if (requiresRevision && req.expectedRevision === void 0) {
+        return errResp(
+          req,
+          sid,
+          current.revision,
+          "validation_error",
+          "MISSING_REVISION",
+          `Operation '${req.operation}' requires expectedRevision for incarnation/revision protection`,
+          s
+        );
       }
       if (req.expectedRevision !== void 0 && req.expectedRevision !== current.revision) {
         return errResp(
@@ -8131,10 +8219,12 @@ function mountReplPanel(prefix, label) {
       });
       if (openOut.ok) state.sessionId = openOut.value.sessionId;
     }
+    const needsRev = operation === "define" || operation === "replace" || operation === "delete" || operation === "undo" || operation === "redo" || operation === "reset" || operation === "restore" || operation === "plan" && Boolean(args?.execute);
     const payload = {
       requestId: `${prefix}-${state.reqSeq++}`,
       operation,
       ...operation === "open" ? { sessionId: `repl-${prefix}` } : state.sessionId ? { sessionId: state.sessionId } : {},
+      ...needsRev ? { expectedRevision: state.revision } : {},
       ...args ? { arguments: args } : {}
     };
     const r = await state.runner.run(payload);
