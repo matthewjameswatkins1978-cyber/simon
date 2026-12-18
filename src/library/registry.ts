@@ -531,14 +531,14 @@ export const CURATED_CONTRACT_OVERLAYS: Readonly<Record<string, ContractOverlay>
       style: "VoicingStyle record from voicing.default_style or voicing.style",
     },
     guarantees: [
-      "Returns Outcome<VoicingSolution>: Ok(solution) is globally optimal over all feasible candidates within ceilings (<=6 voices, <=32 chords, <=256 candidates/chord, <=25,000 transitions), or Err('[CODE] ...') with actionable diagnostic",
-      "Deterministic lexicographical tie-breaking; never truncates a search and claims optimality",
+      "Returns Outcome<VoicingSolution>: Ok(solution) is globally optimal over all feasible candidates within ceilings (<=6 voices, <=32 chords, <=256 candidates/chord, <=8192 candidate work/chord, <=25,000 transitions, <=100,000 trie work), or Err('[CODE] ...') with actionable diagnostic",
+      "Whole-path lexicographical tie-breaking; enforces all-pairs unison when allow_unison=false, adjacent-identity spacing, and sounding-interval parallel checks under crossing; rejects arithmetic/cost overflow with NUMERIC_OVERFLOW",
     ],
     invariants: [
       "Pure, deterministic, no host effects",
-      "Meters candidate generation, trie nodes, transitions, and output allocations against caller fuel/allocation budgets",
+      "Meters pitch/prefix work, trie nodes, DP arrays, transitions, and output allocations against caller fuel/allocation budgets before work/allocation",
     ],
-    failureCodes: ["FUEL_EXHAUSTED", "ALLOCATION_LIMIT"],
+    failureCodes: ["FUEL_EXHAUSTED", "ALLOCATION_LIMIT", "NUMERIC_OVERFLOW"],
     cost: {
       kind: "bounded_host",
       fuelFormula: "O(sum_t candidates[t] + transitions_tested * voices)",
@@ -578,8 +578,8 @@ export const CURATED_CONTRACT_OVERLAYS: Readonly<Record<string, ContractOverlay>
   "voicing.validate": {
     domains: ["music", "voicing", "harmony"],
     roles: ["validator"],
-    guarantees: ["Checks a candidate steps_list against all voice, spacing, leap, and parallel-interval constraints and computes exact cost"],
-    failureCodes: ["FUEL_EXHAUSTED", "ALLOCATION_LIMIT"],
+    guarantees: ["Checks a candidate steps_list against all voice, all-pairs unison, spacing, leap, and sounding-interval parallel constraints and computes exact finite cost"],
+    failureCodes: ["FUEL_EXHAUSTED", "ALLOCATION_LIMIT", "NUMERIC_OVERFLOW"],
     cost: {
       kind: "linear",
       fuelFormula: "1 + len(steps_list)",

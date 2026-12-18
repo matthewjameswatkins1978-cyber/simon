@@ -16,7 +16,9 @@ export const VOICING_LIMITS = Object.freeze({
   maxVoices: 6,
   maxChords: 32,
   maxCandidatesPerChord: 256,
+  maxCandidateWorkPerChord: 8_192,
   maxTransitions: 25_000,
+  maxTrieWork: 100_000,
   maxCustomEdo: 1200,
 });
 
@@ -152,7 +154,8 @@ export type VoicingErrorCode =
   | "CANDIDATE_LIMIT"
   | "TRANSITION_LIMIT"
   | "INFEASIBLE"
-  | "INVALID_STEPS";
+  | "INVALID_STEPS"
+  | "NUMERIC_OVERFLOW";
 
 const BUILTIN_TUNINGS = new Map<string, number>([
   ["12-edo", 12],
@@ -164,6 +167,9 @@ const NOOP_METER: VoicingMeter = {
   burnFuel: () => {},
   alloc: () => {},
 };
+
+const MAX_SAFE_BIG = BigInt(Number.MAX_SAFE_INTEGER);
+const MIN_SAFE_BIG = BigInt(Number.MIN_SAFE_INTEGER);
 
 function isInt(x: unknown): x is number {
   return typeof x === "number" && Number.isSafeInteger(x);
@@ -181,7 +187,48 @@ function fail(code: VoicingErrorCode, message: string): VoicingFailureResult {
   return { ok: false, code, message };
 }
 
-export function normalizeTuning(tuning: ExplicitTuningInput): { readonly ok: true; readonly value: NormalizedTuning } | VoicingFailureResult {
+function floorDivBig(a: bigint, b: bigint): bigint {
+  return a >= 0n ? a / b : -((-a + b - 1n) / b);
+}
+
+function ceilDivBig(a: bigint, b: bigint): bigint {
+  return a >= 0n ? (a + b - 1n) / b : -((-a) / b);
+}
+
+function safeAbsDiffInt(a: number, b: number): number | undefined {
+  const d = BigInt(a) - BigInt(b);
+  const abs = d < 0n ? -d : d;
+  if (abs > MAX_SAFE_BIG) return undefined;
+  return Number(abs);
+}
+
+function safeSubInt(a: number, b: number): number | undefined {
+  const d = BigInt(a) - BigInt(b);
+  if (d < MIN_SAFE_BIG || d > MAX_SAFE_BIG) return undefined;
+  return normZero(Number(d));
+}
+
+function safeAddInt(a: number, b: number): number | undefined {
+  const s = BigInt(a) + BigInt(b);
+  if (s < MIN_SAFE_BIG || s > MAX_SAFE_BIG) return undefined;
+  return normZero(Number(s));
+}
+
+function safeMulFinite(w: number, x: number): number | undefined {
+  const p = w * x;
+  if (!Number.isFinite(p)) return undefined;
+  return normZero(p);
+}
+
+function safeAddFinite(a: number, b: number): number | undefined {
+  const s = a + b;
+  if (!Number.isFinite(s)) return undefined;
+  return normZero(s);
+}
+
+export function normalizeTuning(
+  tuning: ExplicitTuningInput
+): { readonly ok: true; readonly value: NormalizedTuning } | VoicingFailureResult {
   if (typeof tuning === "string") {
     const builtin = BUILTIN_TUNINGS.get(tuning);
     if (builtin !== undefined) {
@@ -443,6 +490,14 @@ function normalizeGuitar(
   if (!isInt(guitar.maxSpan) || guitar.maxSpan < 0) {
     return fail("INVALID_GUITAR", "guitar max_span must be a non-negative integer");
   }
+  for (let i = 0; i < guitar.openSteps.length; i++) {
+    if (BigInt(guitar.openSteps[i]!) + BigInt(guitar.maxFret) > MAX_SAFE_BIG) {
+      return fail(
+        "NUMERIC_OVERFLOW",
+        `guitar open_steps[${i}] (${guitar.openSteps[i]}) + max_fret (${guitar.maxFret}) exceeds safe integer range`
+      );
+    }
+  }
   if (!allowCrossing) {
     for (let i = 1; i < guitar.openSteps.length; i++) {
       if (guitar.openSteps[i]! < guitar.openSteps[i - 1]!) {
@@ -460,37 +515,41 @@ function normalizeGuitar(
   };
 }
 
-function voiceOptions(
-  voiceIdx: number,
-  voice: NormVoice,
+function countPitchOptionsInRange(lo: bigint, hi: bigint, pcs: readonly number[], octaveSteps: bigint): bigint {
+  if (lo > hi) return 0n;
+  let total = 0n;
+  for (let i = 0; i < pcs.length; i++) {
+    const pc = BigInt(pcs[i]!);
+    const firstOct = ceilDivBig(lo - pc, octaveSteps);
+    const lastOct = floorDivBig(hi - pc, octaveSteps);
+    if (lastOct >= firstOct) {
+      total += lastOct - firstOct + 1n;
+    }
+  }
+  return total;
+}
+
+function forEachPitchInRange(
+  lo: bigint,
+  hi: bigint,
   pcs: readonly number[],
-  tuning: NormalizedTuning,
-  guitar: NormGuitar | undefined
-): { readonly step: number; readonly fret: number }[] {
-  const out: { step: number; fret: number }[] = [];
-  if (guitar) {
-    const open = guitar.openSteps[voiceIdx]!;
-    for (let fret = 0; fret <= guitar.maxFret; fret++) {
-      const step = open + fret;
-      if (step < voice.min || step > voice.max) continue;
-      if (pcs.includes(posMod(step, tuning.octaveSteps))) {
-        out.push({ step: normZero(step), fret });
-      }
-    }
-    return out;
-  }
-  const firstOct = Math.ceil(voice.min / tuning.octaveSteps);
-  const lastOct = Math.floor(voice.max / tuning.octaveSteps);
-  for (let oct = firstOct; oct <= lastOct; oct++) {
-    for (const pc of pcs) {
-      const step = oct * tuning.octaveSteps + pc;
-      if (step >= voice.min && step <= voice.max) {
-        out.push({ step: normZero(step), fret: 0 });
-      }
+  octaveSteps: bigint,
+  guitarOpen: bigint | undefined,
+  visitOpt: (step: number, fret: number) => boolean
+): void {
+  if (lo > hi) return;
+  const startOct = floorDivBig(lo, octaveSteps);
+  const endOct = floorDivBig(hi, octaveSteps);
+  for (let oct = startOct; oct <= endOct; oct++) {
+    const base = oct * octaveSteps;
+    for (let pi = 0; pi < pcs.length; pi++) {
+      const stepBig = base + BigInt(pcs[pi]!);
+      if (stepBig < lo) continue;
+      if (stepBig > hi) return;
+      const fret = guitarOpen !== undefined ? Number(stepBig - guitarOpen) : 0;
+      if (!visitOpt(normZero(Number(stepBig)), fret)) return;
     }
   }
-  out.sort((a, b) => a.step - b.step);
-  return out;
 }
 
 function enumerateChordCandidates(
@@ -502,29 +561,85 @@ function enumerateChordCandidates(
   guitar: NormGuitar | undefined,
   meter: VoicingMeter
 ): { readonly ok: true; readonly candidates: readonly Candidate[] } | VoicingFailureResult {
-  const perVoice: { readonly step: number; readonly fret: number }[][] = [];
-  for (let i = 0; i < voices.length; i++) {
-    const opts = voiceOptions(i, voices[i]!, chord.pcs, tuning, guitar);
-    if (opts.length === 0) {
+  const S = BigInt(tuning.octaveSteps);
+  const V = voices.length;
+  const loBounds = new Array<bigint>(V);
+  const hiBounds = new Array<bigint>(V);
+
+  for (let i = 0; i < V; i++) {
+    let lo = BigInt(voices[i]!.min);
+    let hi = BigInt(voices[i]!.max);
+    if (guitar) {
+      const open = BigInt(guitar.openSteps[i]!);
+      const maxStep = open + BigInt(guitar.maxFret);
+      if (open > lo) lo = open;
+      if (maxStep < hi) hi = maxStep;
+    }
+    if (lo > hi || countPitchOptionsInRange(lo, hi, chord.pcs, S) === 0n) {
       return fail(
         "EMPTY_CANDIDATE_SET",
         `No pitch options for voice '${voices[i]!.id}' in chord ${chordIndex} ('${chord.name}') within [${voices[i]!.min}, ${voices[i]!.max}] under ${tuning.name}`
       );
     }
-    perVoice.push(opts);
+    loBounds[i] = lo;
+    hiBounds[i] = hi;
+  }
+
+  // Sound interval tightening across voices before lazy enumeration
+  const maxSp = style.maxSpacing !== undefined ? BigInt(style.maxSpacing) : undefined;
+  if (!style.allowCrossing) {
+    const minGap = style.allowUnison ? 0n : 1n;
+    for (let i = 1; i < V; i++) {
+      const prevLo = loBounds[i - 1]! + minGap;
+      if (prevLo > loBounds[i]!) loBounds[i] = prevLo;
+      if (maxSp !== undefined) {
+        const prevHi = hiBounds[i - 1]! + maxSp;
+        if (prevHi < hiBounds[i]!) hiBounds[i] = prevHi;
+      }
+    }
+    for (let i = V - 2; i >= 0; i--) {
+      const nextHi = hiBounds[i + 1]! - minGap;
+      if (nextHi < hiBounds[i]!) hiBounds[i] = nextHi;
+      if (maxSp !== undefined) {
+        const nextLo = loBounds[i + 1]! - maxSp;
+        if (nextLo > loBounds[i]!) loBounds[i] = nextLo;
+      }
+    }
+  } else if (maxSp !== undefined) {
+    for (let i = 1; i < V; i++) {
+      const pLo = loBounds[i - 1]! - maxSp;
+      const pHi = hiBounds[i - 1]! + maxSp;
+      if (pLo > loBounds[i]!) loBounds[i] = pLo;
+      if (pHi < hiBounds[i]!) hiBounds[i] = pHi;
+    }
+    for (let i = V - 2; i >= 0; i--) {
+      const nLo = loBounds[i + 1]! - maxSp;
+      const nHi = hiBounds[i + 1]! + maxSp;
+      if (nLo > loBounds[i]!) loBounds[i] = nLo;
+      if (nHi < hiBounds[i]!) hiBounds[i] = nHi;
+    }
+  }
+
+  for (let i = 0; i < V; i++) {
+    if (loBounds[i]! > hiBounds[i]! || countPitchOptionsInRange(loBounds[i]!, hiBounds[i]!, chord.pcs, S) === 0n) {
+      return fail(
+        "EMPTY_CANDIDATE_SET",
+        `No valid voicings survived spacing/crossing/fret-span constraints at chord ${chordIndex} ('${chord.name}')`
+      );
+    }
   }
 
   const candidates: Candidate[] = [];
-  const steps = new Array<number>(voices.length);
-  const frets = new Array<number>(voices.length);
+  const steps = new Array<number>(V);
+  const frets = new Array<number>(V);
   let examined = 0;
+  let candidateWork = 0;
   let failure: VoicingFailureResult | undefined;
 
   const visit = (idx: number, prevStep: number): void => {
     if (failure) return;
-    if (idx === voices.length) {
+    if (idx === V) {
       examined++;
-      meter.burnFuel(1);
       if (examined > VOICING_LIMITS.maxCandidatesPerChord) {
         failure = fail(
           "CANDIDATE_LIMIT",
@@ -541,18 +656,33 @@ function enumerateChordCandidates(
         let sumF = 0;
         for (let k = 0; k < frets.length; k++) {
           const f = frets[k]!;
-          sumF += f;
+          const nextSum = safeAddInt(sumF, f);
+          if (nextSum === undefined) {
+            failure = fail("NUMERIC_OVERFLOW", `Guitar fret sum overflow at chord ${chordIndex}`);
+            return;
+          }
+          sumF = nextSum;
           if (f > 0) {
             if (f < minF) minF = f;
             if (f > maxF) maxF = f;
           }
         }
         if (minF !== Infinity) {
-          span = maxF - minF;
+          const sp = safeSubInt(maxF, minF);
+          if (sp === undefined) {
+            failure = fail("NUMERIC_OVERFLOW", `Guitar fret span overflow at chord ${chordIndex}`);
+            return;
+          }
+          span = sp;
           position = minF;
           if (span > guitar.maxSpan) return;
         }
-        rawStatic = span + sumF;
+        const rs = safeAddInt(span, sumF);
+        if (rs === undefined) {
+          failure = fail("NUMERIC_OVERFLOW", `Guitar static cost overflow at chord ${chordIndex}`);
+          return;
+        }
+        rawStatic = rs;
       }
       meter.alloc(1);
       candidates.push({
@@ -565,22 +695,44 @@ function enumerateChordCandidates(
       return;
     }
 
-    for (const opt of perVoice[idx]!) {
-      if (idx > 0) {
-        if (!style.allowCrossing) {
-          if (style.allowUnison ? opt.step < prevStep : opt.step <= prevStep) continue;
-        } else if (!style.allowUnison && opt.step === prevStep) {
-          continue;
-        }
-        if (style.maxSpacing !== undefined && Math.abs(opt.step - prevStep) > style.maxSpacing) {
-          continue;
+    let effLo = loBounds[idx]!;
+    let effHi = hiBounds[idx]!;
+    if (idx > 0) {
+      const prevBig = BigInt(prevStep);
+      if (!style.allowCrossing) {
+        const minNext = prevBig + (style.allowUnison ? 0n : 1n);
+        if (minNext > effLo) effLo = minNext;
+      }
+      if (maxSp !== undefined) {
+        const spLo = prevBig - maxSp;
+        const spHi = prevBig + maxSp;
+        if (spLo > effLo) effLo = spLo;
+        if (spHi < effHi) effHi = spHi;
+      }
+    }
+    if (effLo > effHi) return;
+
+    const guitarOpen = guitar ? BigInt(guitar.openSteps[idx]!) : undefined;
+    forEachPitchInRange(effLo, effHi, chord.pcs, S, guitarOpen, (step, fret) => {
+      candidateWork++;
+      meter.burnFuel(1);
+      if (candidateWork > VOICING_LIMITS.maxCandidateWorkPerChord) {
+        failure = fail(
+          "CANDIDATE_LIMIT",
+          `Candidate search work exceeded ceiling (${VOICING_LIMITS.maxCandidateWorkPerChord}) at chord ${chordIndex} ('${chord.name}'); narrow voice registers or guitar fret range`
+        );
+        return false;
+      }
+      if (!style.allowUnison) {
+        for (let p = 0; p < idx; p++) {
+          if (steps[p] === step) return true;
         }
       }
-      steps[idx] = opt.step;
-      frets[idx] = opt.fret;
-      visit(idx + 1, opt.step);
-      if (failure) return;
-    }
+      steps[idx] = step;
+      frets[idx] = fret;
+      visit(idx + 1, step);
+      return !failure;
+    });
   };
 
   visit(0, 0);
@@ -595,6 +747,7 @@ function enumerateChordCandidates(
 }
 
 function buildCandidateTrie(candidates: readonly Candidate[], voiceCount: number, meter: VoicingMeter): TrieNode {
+  meter.alloc(1);
   const root: TrieNode = { step: 0, candidateIndex: -1, children: [] };
   for (let cIdx = 0; cIdx < candidates.length; cIdx++) {
     const steps = candidates[cIdx]!.steps;
@@ -607,6 +760,7 @@ function buildCandidateTrie(candidates: readonly Candidate[], voiceCount: number
         node = last;
       } else {
         meter.burnFuel(1);
+        meter.alloc(1);
         const child: TrieNode = {
           step: s,
           candidateIndex: k === voiceCount - 1 ? cIdx : -1,
@@ -625,19 +779,27 @@ function hasForbiddenParallel(
   bSteps: readonly number[],
   forbidParallel: readonly number[],
   octaveSteps: number
-): boolean {
-  if (forbidParallel.length === 0) return false;
+): { readonly ok: true; readonly forbidden: boolean } | VoicingFailureResult {
+  if (forbidParallel.length === 0) return { ok: true, forbidden: false };
   for (let i = 0; i < aSteps.length; i++) {
     for (let j = i + 1; j < aSteps.length; j++) {
-      const da = bSteps[i]! - aSteps[i]!;
-      const db = bSteps[j]! - aSteps[j]!;
+      const da = safeSubInt(bSteps[i]!, aSteps[i]!);
+      const db = safeSubInt(bSteps[j]!, aSteps[j]!);
+      if (da === undefined || db === undefined) {
+        return fail("NUMERIC_OVERFLOW", "Voice motion step difference exceeds safe integer range");
+      }
       if (da === 0 || db === 0 || Math.sign(da) !== Math.sign(db)) continue;
-      const ia = posMod(aSteps[j]! - aSteps[i]!, octaveSteps);
-      const ib = posMod(bSteps[j]! - bSteps[i]!, octaveSteps);
-      if (ia === ib && forbidParallel.includes(ia)) return true;
+      const spanA = safeAbsDiffInt(aSteps[j]!, aSteps[i]!);
+      const spanB = safeAbsDiffInt(bSteps[j]!, bSteps[i]!);
+      if (spanA === undefined || spanB === undefined) {
+        return fail("NUMERIC_OVERFLOW", "Harmonic interval span exceeds safe integer range");
+      }
+      const ia = posMod(spanA, octaveSteps);
+      const ib = posMod(spanB, octaveSteps);
+      if (ia === ib && forbidParallel.includes(ia)) return { ok: true, forbidden: true };
     }
   }
-  return false;
+  return { ok: true, forbidden: false };
 }
 
 function computeTransitionComponents(
@@ -645,18 +807,43 @@ function computeTransitionComponents(
   b: Candidate,
   style: NormStyle,
   hasGuitar: boolean
-): { readonly motion: number; readonly hand: number; readonly staticCost: number; readonly cost: number } {
+):
+  | { readonly ok: true; readonly motion: number; readonly hand: number; readonly staticCost: number; readonly cost: number }
+  | VoicingFailureResult {
   let motion = 0;
   for (let k = 0; k < a.steps.length; k++) {
-    motion += Math.abs(b.steps[k]! - a.steps[k]!);
+    const diff = safeAbsDiffInt(b.steps[k]!, a.steps[k]!);
+    if (diff === undefined) {
+      return fail("NUMERIC_OVERFLOW", `Motion step difference overflow on voice ${k}`);
+    }
+    const nextMotion = safeAddInt(motion, diff);
+    if (nextMotion === undefined) {
+      return fail("NUMERIC_OVERFLOW", "Total transition motion exceeds safe integer range");
+    }
+    motion = nextMotion;
   }
-  const hand = hasGuitar ? Math.abs(b.position - a.position) : 0;
+  let hand = 0;
+  if (hasGuitar) {
+    const h = safeAbsDiffInt(b.position, a.position);
+    if (h === undefined) {
+      return fail("NUMERIC_OVERFLOW", "Guitar hand position shift exceeds safe integer range");
+    }
+    hand = h;
+  }
   const staticCost = b.rawStatic;
-  const cost =
-    style.motionWeight * motion +
-    style.handWeight * hand +
-    style.staticWeight * staticCost;
+  const wMotion = safeMulFinite(style.motionWeight, motion);
+  const wHand = safeMulFinite(style.handWeight, hand);
+  const wStatic = safeMulFinite(style.staticWeight, staticCost);
+  if (wMotion === undefined || wHand === undefined || wStatic === undefined) {
+    return fail("NUMERIC_OVERFLOW", "Weighted transition cost overflows finite number range");
+  }
+  const s1 = safeAddFinite(wMotion, wHand);
+  const cost = s1 === undefined ? undefined : safeAddFinite(s1, wStatic);
+  if (cost === undefined) {
+    return fail("NUMERIC_OVERFLOW", "Transition cost sum overflows finite number range");
+  }
   return {
+    ok: true,
     motion: normZero(motion),
     hand: normZero(hand),
     staticCost: normZero(staticCost),
@@ -688,6 +875,9 @@ export function solveGlobalVoicing(req: VoicingRequest, meter: VoicingMeter = NO
   if (!chordsRes.ok) return chordsRes;
   const chords = chordsRes.value;
 
+  meter.burnFuel(voices.length + chords.length);
+  meter.alloc(1);
+
   const candidateLists: (readonly Candidate[])[] = [];
   for (let t = 0; t < chords.length; t++) {
     const enumRes = enumerateChordCandidates(chords[t]!, t, voices, tuning, style, guitar, meter);
@@ -695,76 +885,104 @@ export function solveGlobalVoicing(req: VoicingRequest, meter: VoicingMeter = NO
     candidateLists.push(enumRes.candidates);
   }
 
-  const list0 = candidateLists[0]!;
-  let dp = list0.map((c) => normZero(style.staticWeight * c.rawStatic));
-  const back: number[][] = [];
+  const T = candidateLists.length;
+  const lastList = candidateLists[T - 1]!;
+  meter.alloc(1);
+  let dp = new Array<number>(lastList.length).fill(0);
+  const nextChoice: number[][] = new Array<number[]>(Math.max(0, T - 1));
 
-  let statesEvaluated = list0.length;
+  let statesEvaluated = lastList.length;
   let transitionsTested = 0;
   let transitionsPruned = 0;
   let transitionsAccepted = 0;
   let parallelRejected = 0;
-  let limitFailure: VoicingFailureResult | undefined;
+  let trieWork = 0;
+  let runtimeFailure: VoicingFailureResult | undefined;
 
-  for (let t = 1; t < candidateLists.length; t++) {
-    const prevList = candidateLists[t - 1]!;
+  for (let t = T - 2; t >= 0; t--) {
     const curList = candidateLists[t]!;
-    const nextDp = new Array<number>(curList.length).fill(Infinity);
-    const parent = new Array<number>(curList.length).fill(-1);
+    const nextList = candidateLists[t + 1]!;
+    meter.alloc(2);
+    const curDp = new Array<number>(curList.length).fill(Infinity);
+    const curNext = new Array<number>(curList.length).fill(-1);
     statesEvaluated += curList.length;
 
-    const trie = buildCandidateTrie(curList, voices.length, meter);
+    const trie = buildCandidateTrie(nextList, voices.length, meter);
     let stepAccepted = 0;
     let stepParallelRejected = 0;
 
-    for (let i = 0; i < prevList.length; i++) {
-      const prevCost = dp[i]!;
-      if (!Number.isFinite(prevCost)) continue;
+    for (let i = 0; i < curList.length; i++) {
       meter.burnFuel(1);
-      const prev = prevList[i]!;
+      const cur = curList[i]!;
+      let bestCost = Infinity;
+      let bestNext = -1;
 
       const walkTrie = (node: TrieNode, depth: number): void => {
-        if (limitFailure) return;
+        if (runtimeFailure) return;
+        trieWork++;
+        if (trieWork > VOICING_LIMITS.maxTrieWork) {
+          runtimeFailure = fail(
+            "TRANSITION_LIMIT",
+            `Trie traversal work exceeded ceiling (${VOICING_LIMITS.maxTrieWork}) at chord ${t}; tighten max_leap or narrow voice registers`
+          );
+          return;
+        }
         if (depth === voices.length) {
+          const j = node.candidateIndex;
+          const suffixCost = dp[j]!;
+          if (!Number.isFinite(suffixCost)) return;
           transitionsTested++;
           meter.burnFuel(1);
           if (transitionsTested > VOICING_LIMITS.maxTransitions) {
-            limitFailure = fail(
+            runtimeFailure = fail(
               "TRANSITION_LIMIT",
               `Transition budget exceeded ceiling (${VOICING_LIMITS.maxTransitions}) at chord ${t}; tighten max_leap or narrow voice registers`
             );
             return;
           }
-          const j = node.candidateIndex;
-          const cur = curList[j]!;
-          if (hasForbiddenParallel(prev.steps, cur.steps, style.forbidParallel, tuning.octaveSteps)) {
+          const nxt = nextList[j]!;
+          const parRes = hasForbiddenParallel(cur.steps, nxt.steps, style.forbidParallel, tuning.octaveSteps);
+          if (!parRes.ok) {
+            runtimeFailure = parRes;
+            return;
+          }
+          if (parRes.forbidden) {
             parallelRejected++;
             stepParallelRejected++;
             return;
           }
+          const comp = computeTransitionComponents(cur, nxt, style, guitar !== undefined);
+          if (!comp.ok) {
+            runtimeFailure = comp;
+            return;
+          }
+          const total = safeAddFinite(comp.cost, suffixCost);
+          if (total === undefined) {
+            runtimeFailure = fail("NUMERIC_OVERFLOW", `Accumulated progression cost overflow at chord ${t}`);
+            return;
+          }
           transitionsAccepted++;
           stepAccepted++;
-          const comp = computeTransitionComponents(prev, cur, style, guitar !== undefined);
-          const total = prevCost + comp.cost;
-          if (total < nextDp[j]!) {
-            nextDp[j] = total;
-            parent[j] = i;
+          if (total < bestCost) {
+            bestCost = total;
+            bestNext = j;
           }
           return;
         }
+
         const maxLeap = voices[depth]!.maxLeap;
-        const prevStep = prev.steps[depth]!;
+        const curStep = cur.steps[depth]!;
         const children = node.children;
         let startIdx = 0;
         let endIdx = children.length;
         if (maxLeap !== undefined) {
-          const lo = prevStep - maxLeap;
-          const hi = prevStep + maxLeap;
+          const lo = BigInt(curStep) - BigInt(maxLeap);
+          const hi = BigInt(curStep) + BigInt(maxLeap);
           let l = 0;
           let r = children.length;
           while (l < r) {
             const mid = (l + r) >> 1;
-            if (children[mid]!.step < lo) l = mid + 1;
+            if (BigInt(children[mid]!.step) < lo) l = mid + 1;
             else r = mid;
           }
           startIdx = l;
@@ -772,7 +990,7 @@ export function solveGlobalVoicing(req: VoicingRequest, meter: VoicingMeter = NO
           r = children.length;
           while (l < r) {
             const mid = (l + r) >> 1;
-            if (children[mid]!.step <= hi) l = mid + 1;
+            if (BigInt(children[mid]!.step) <= hi) l = mid + 1;
             else r = mid;
           }
           endIdx = l;
@@ -780,12 +998,14 @@ export function solveGlobalVoicing(req: VoicingRequest, meter: VoicingMeter = NO
         }
         for (let ci = startIdx; ci < endIdx; ci++) {
           walkTrie(children[ci]!, depth + 1);
-          if (limitFailure) return;
+          if (runtimeFailure) return;
         }
       };
 
       walkTrie(trie, 0);
-      if (limitFailure) return limitFailure;
+      if (runtimeFailure) return runtimeFailure;
+      curDp[i] = bestCost;
+      curNext[i] = bestNext;
     }
 
     if (stepAccepted === 0) {
@@ -795,28 +1015,44 @@ export function solveGlobalVoicing(req: VoicingRequest, meter: VoicingMeter = NO
           : "no transition satisfied per-voice max_leap bounds; increase max_leap or widen voice registers";
       return fail(
         "INFEASIBLE",
-        `No feasible transition from chord ${t - 1} ('${chords[t - 1]!.name}') to chord ${t} ('${chords[t]!.name}'): ${hint} (parallel_rejected=${stepParallelRejected})`
+        `No feasible transition from chord ${t} ('${chords[t]!.name}') to chord ${t + 1} ('${chords[t + 1]!.name}'): ${hint} (parallel_rejected=${stepParallelRejected})`
       );
     }
 
-    dp = nextDp;
-    back.push(parent);
+    dp = curDp;
+    nextChoice[t] = curNext;
   }
 
-  let bestEnd = 0;
-  for (let j = 1; j < dp.length; j++) {
-    if (dp[j]! < dp[bestEnd]!) bestEnd = j;
+  let bestStart = -1;
+  let bestTotalCost = Infinity;
+  const list0 = candidateLists[0]!;
+  for (let i = 0; i < list0.length; i++) {
+    const suffix = dp[i]!;
+    if (!Number.isFinite(suffix)) continue;
+    const initStatic = safeMulFinite(style.staticWeight, list0[i]!.rawStatic);
+    if (initStatic === undefined) {
+      return fail("NUMERIC_OVERFLOW", "Initial chord static cost overflows finite number range");
+    }
+    const tot = safeAddFinite(initStatic, suffix);
+    if (tot === undefined) {
+      return fail("NUMERIC_OVERFLOW", "Total progression cost overflows finite number range");
+    }
+    if (tot < bestTotalCost) {
+      bestTotalCost = tot;
+      bestStart = i;
+    }
   }
-  if (!Number.isFinite(dp[bestEnd]!)) {
+
+  if (bestStart < 0 || !Number.isFinite(bestTotalCost)) {
     return fail("INFEASIBLE", "No feasible global progression across all chords");
   }
 
-  const chosenIdx = new Array<number>(candidateLists.length);
-  chosenIdx[candidateLists.length - 1] = bestEnd;
-  for (let t = candidateLists.length - 1; t > 0; t--) {
-    const p = back[t - 1]![chosenIdx[t]!]!;
-    if (p < 0) return fail("INFEASIBLE", `Broken DP backpointer at chord ${t}`);
-    chosenIdx[t - 1] = p;
+  const chosenIdx = new Array<number>(T);
+  chosenIdx[0] = bestStart;
+  for (let t = 0; t < T - 1; t++) {
+    const nxt = nextChoice[t]![chosenIdx[t]!]!;
+    if (nxt < 0) return fail("INFEASIBLE", `Broken DP backpointer at chord ${t}`);
+    chosenIdx[t + 1] = nxt;
   }
 
   meter.alloc(chords.length * 3 + 4);
@@ -831,13 +1067,24 @@ export function solveGlobalVoicing(req: VoicingRequest, meter: VoicingMeter = NO
   for (let t = 0; t < chosenIdx.length; t++) {
     const cur = candidateLists[t]![chosenIdx[t]!]!;
     if (t === 0) {
-      staticCost += cur.rawStatic;
+      staticCost = cur.rawStatic;
     } else {
       const prev = candidateLists[t - 1]![chosenIdx[t - 1]!]!;
       const comp = computeTransitionComponents(prev, cur, style, guitar !== undefined);
-      motionCost += comp.motion;
-      handCost += comp.hand;
-      staticCost += comp.staticCost;
+      if (!comp.ok) return comp;
+      const mSum = safeAddInt(motionCost, comp.motion);
+      const hSum = safeAddInt(handCost, comp.hand);
+      const sSum = safeAddInt(staticCost, comp.staticCost);
+      if (mSum === undefined || hSum === undefined || sSum === undefined) {
+        return fail("NUMERIC_OVERFLOW", "Summary cost component overflows safe integer range");
+      }
+      motionCost = mSum;
+      handCost = hSum;
+      staticCost = sSum;
+    }
+    const detailStatic = safeMulFinite(style.staticWeight, cur.rawStatic);
+    if (detailStatic === undefined) {
+      return fail("NUMERIC_OVERFLOW", `Chord ${t} static cost overflows finite number range`);
     }
     stepsOut.push(cur.steps);
     fretsOut.push(cur.frets);
@@ -848,14 +1095,14 @@ export function solveGlobalVoicing(req: VoicingRequest, meter: VoicingMeter = NO
       frets: cur.frets,
       span: cur.span,
       position: cur.position,
-      staticCost: normZero(style.staticWeight * cur.rawStatic),
+      staticCost: detailStatic,
     });
   }
 
   return {
     ok: true,
     tuning,
-    cost: normZero(dp[bestEnd]!),
+    cost: normZero(bestTotalCost),
     motionCost: normZero(motionCost),
     handCost: normZero(handCost),
     staticCost: normZero(staticCost),
@@ -941,33 +1188,42 @@ export function validateVoicingProgression(
       }
       if (i > 0) {
         const prevS = cleanRow[i - 1]!;
-        if (!style.allowCrossing) {
-          if (style.allowUnison ? s < prevS : s <= prevS) {
+        if (!style.allowCrossing && (style.allowUnison ? s < prevS : s <= prevS)) {
+          violations.push({
+            kind: "order",
+            chordIndex: t,
+            voiceIndex: i,
+            otherVoiceIndex: i - 1,
+            detail: `voice '${v.id}' (${s}) violates ordering relative to '${voices[i - 1]!.id}' (${prevS})`,
+          });
+        }
+        if (style.maxSpacing !== undefined) {
+          const spacing = safeAbsDiffInt(s, prevS);
+          if (spacing === undefined) {
+            return fail("NUMERIC_OVERFLOW", `Adjacent voice spacing overflow at chord ${t}`);
+          }
+          if (spacing > style.maxSpacing) {
             violations.push({
-              kind: "order",
+              kind: "spacing",
               chordIndex: t,
               voiceIndex: i,
               otherVoiceIndex: i - 1,
-              detail: `voice '${v.id}' (${s}) violates ordering relative to '${voices[i - 1]!.id}' (${prevS})`,
+              detail: `spacing ${spacing} exceeds max_spacing ${style.maxSpacing}`,
             });
           }
-        } else if (!style.allowUnison && s === prevS) {
-          violations.push({
-            kind: "unison",
-            chordIndex: t,
-            voiceIndex: i,
-            otherVoiceIndex: i - 1,
-            detail: `voice '${v.id}' (${s}) duplicates '${voices[i - 1]!.id}'`,
-          });
         }
-        if (style.maxSpacing !== undefined && Math.abs(s - prevS) > style.maxSpacing) {
-          violations.push({
-            kind: "spacing",
-            chordIndex: t,
-            voiceIndex: i,
-            otherVoiceIndex: i - 1,
-            detail: `spacing ${Math.abs(s - prevS)} exceeds max_spacing ${style.maxSpacing}`,
-          });
+      }
+      if (!style.allowUnison) {
+        for (let p = 0; p < i; p++) {
+          if (s === cleanRow[p]!) {
+            violations.push({
+              kind: "unison",
+              chordIndex: t,
+              voiceIndex: i,
+              otherVoiceIndex: p,
+              detail: `voice '${v.id}' (${s}) duplicates '${voices[p]!.id}'`,
+            });
+          }
         }
       }
     }
@@ -977,12 +1233,16 @@ export function validateVoicingProgression(
     let position = 0;
     let rawStatic = 0;
     if (guitar) {
-      frets = cleanRow.map((s, i) => s - guitar.openSteps[i]!);
+      frets = new Array<number>(cleanRow.length);
       let minF = Infinity;
       let maxF = -Infinity;
       let sumF = 0;
-      for (let i = 0; i < frets.length; i++) {
-        const f = frets[i]!;
+      for (let i = 0; i < cleanRow.length; i++) {
+        const f = safeSubInt(cleanRow[i]!, guitar.openSteps[i]!);
+        if (f === undefined) {
+          return fail("NUMERIC_OVERFLOW", `Guitar fret computation overflow at chord ${t}, voice ${i}`);
+        }
+        frets[i] = f;
         if (f < 0 || f > guitar.maxFret) {
           violations.push({
             kind: "fret_range",
@@ -992,14 +1252,22 @@ export function validateVoicingProgression(
             detail: `fret ${f} outside [0, ${guitar.maxFret}]`,
           });
         }
-        sumF += f;
+        const nextSum = safeAddInt(sumF, f);
+        if (nextSum === undefined) {
+          return fail("NUMERIC_OVERFLOW", `Guitar fret sum overflow at chord ${t}`);
+        }
+        sumF = nextSum;
         if (f > 0) {
           if (f < minF) minF = f;
           if (f > maxF) maxF = f;
         }
       }
       if (minF !== Infinity) {
-        span = maxF - minF;
+        const sp = safeSubInt(maxF, minF);
+        if (sp === undefined) {
+          return fail("NUMERIC_OVERFLOW", `Guitar fret span overflow at chord ${t}`);
+        }
+        span = sp;
         position = minF;
         if (span > guitar.maxSpan) {
           violations.push({
@@ -1011,7 +1279,11 @@ export function validateVoicingProgression(
           });
         }
       }
-      rawStatic = span + sumF;
+      const rs = safeAddInt(span, sumF);
+      if (rs === undefined) {
+        return fail("NUMERIC_OVERFLOW", `Guitar static cost overflow at chord ${t}`);
+      }
+      rawStatic = rs;
     }
 
     candidates.push({ steps: cleanRow, frets, span, position, rawStatic });
@@ -1022,7 +1294,10 @@ export function validateVoicingProgression(
       for (let i = 0; i < voices.length; i++) {
         const maxLeap = voices[i]!.maxLeap;
         if (maxLeap !== undefined) {
-          const delta = Math.abs(cur.steps[i]! - prev.steps[i]!);
+          const delta = safeAbsDiffInt(cur.steps[i]!, prev.steps[i]!);
+          if (delta === undefined) {
+            return fail("NUMERIC_OVERFLOW", `Voice leap difference overflow at chord ${t}, voice ${i}`);
+          }
           if (delta > maxLeap) {
             violations.push({
               kind: "leap",
@@ -1037,11 +1312,19 @@ export function validateVoicingProgression(
       if (style.forbidParallel.length > 0) {
         for (let i = 0; i < voices.length; i++) {
           for (let j = i + 1; j < voices.length; j++) {
-            const da = cur.steps[i]! - prev.steps[i]!;
-            const db = cur.steps[j]! - prev.steps[j]!;
+            const da = safeSubInt(cur.steps[i]!, prev.steps[i]!);
+            const db = safeSubInt(cur.steps[j]!, prev.steps[j]!);
+            if (da === undefined || db === undefined) {
+              return fail("NUMERIC_OVERFLOW", `Voice motion difference overflow at chord ${t}`);
+            }
             if (da === 0 || db === 0 || Math.sign(da) !== Math.sign(db)) continue;
-            const ia = posMod(prev.steps[j]! - prev.steps[i]!, tuning.octaveSteps);
-            const ib = posMod(cur.steps[j]! - cur.steps[i]!, tuning.octaveSteps);
+            const spanA = safeAbsDiffInt(prev.steps[j]!, prev.steps[i]!);
+            const spanB = safeAbsDiffInt(cur.steps[j]!, cur.steps[i]!);
+            if (spanA === undefined || spanB === undefined) {
+              return fail("NUMERIC_OVERFLOW", `Harmonic interval span overflow at chord ${t}`);
+            }
+            const ia = posMod(spanA, tuning.octaveSteps);
+            const ib = posMod(spanB, tuning.octaveSteps);
             if (ia === ib && style.forbidParallel.includes(ia)) {
               violations.push({
                 kind: "parallel",
@@ -1057,16 +1340,27 @@ export function validateVoicingProgression(
     }
   }
 
-  let totalCost = normZero(style.staticWeight * candidates[0]!.rawStatic);
+  let totalCost = safeMulFinite(style.staticWeight, candidates[0]!.rawStatic);
+  if (totalCost === undefined) {
+    return fail("NUMERIC_OVERFLOW", "Initial chord static cost overflows finite number range");
+  }
   let motionCost = 0;
   let handCost = 0;
   let staticCost = candidates[0]!.rawStatic;
   for (let t = 1; t < candidates.length; t++) {
     const comp = computeTransitionComponents(candidates[t - 1]!, candidates[t]!, style, guitar !== undefined);
-    totalCost += comp.cost;
-    motionCost += comp.motion;
-    handCost += comp.hand;
-    staticCost += comp.staticCost;
+    if (!comp.ok) return comp;
+    const nextTotal = safeAddFinite(totalCost, comp.cost);
+    const mSum = safeAddInt(motionCost, comp.motion);
+    const hSum = safeAddInt(handCost, comp.hand);
+    const sSum = safeAddInt(staticCost, comp.staticCost);
+    if (nextTotal === undefined || mSum === undefined || hSum === undefined || sSum === undefined) {
+      return fail("NUMERIC_OVERFLOW", `Validated cost accumulation overflows at chord ${t}`);
+    }
+    totalCost = nextTotal;
+    motionCost = mSum;
+    handCost = hSum;
+    staticCost = sSum;
   }
 
   return {

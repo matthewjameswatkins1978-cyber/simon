@@ -94,12 +94,18 @@ function oracleCandidates(req: VoicingRequest, chord: readonly number[] | { pcs:
     }
     for (const o of perVoice[idx]!) {
       if (idx > 0) {
-        if (!allowCross) {
-          if (allowUnison ? o.step < prev : o.step <= prev) continue;
-        } else if (!allowUnison && o.step === prev) {
-          continue;
-        }
+        if (!allowCross && (allowUnison ? o.step < prev : o.step <= prev)) continue;
         if (maxSpacing !== undefined && maxSpacing >= 0 && Math.abs(o.step - prev) > maxSpacing) continue;
+      }
+      if (!allowUnison) {
+        let dup = false;
+        for (let p = 0; p < idx; p++) {
+          if (chosenSteps[p] === o.step) {
+            dup = true;
+            break;
+          }
+        }
+        if (dup) continue;
       }
       chosenSteps[idx] = o.step;
       chosenFrets[idx] = o.fret;
@@ -123,8 +129,8 @@ function oracleViolations(a: OracleCand, b: OracleCand, req: VoicingRequest): nu
       const da = b.steps[i]! - a.steps[i]!;
       const db = b.steps[j]! - a.steps[j]!;
       if (da * db <= 0) continue;
-      const ia = modPos(a.steps[j]! - a.steps[i]!, S);
-      const ib = modPos(b.steps[j]! - b.steps[i]!, S);
+      const ia = modPos(Math.abs(a.steps[j]! - a.steps[i]!), S);
+      const ib = modPos(Math.abs(b.steps[j]! - b.steps[i]!), S);
       if (ia === ib && forb.includes(ia)) count++;
     }
   }
@@ -404,7 +410,7 @@ test("seeded adversarial corpora and fail-closed resource/domain boundary checks
     const degs = [0, pick(), pick(), 0];
     const kbReq: VoicingRequest = {
       ...R6_KEYBOARD_12,
-      voices: R6_KEYBOARD_12.voices.map((v) => ({ ...v, maxLeap: 9 })),
+      voices: R6_KEYBOARD_12.voices.map((v) => ({ ...v, maxLeap: 7 })),
       chords: degs.map((d) => triad(MAJOR_12, 12, d)),
     };
     const r = solveGlobalVoicing(kbReq);
@@ -422,7 +428,7 @@ test("seeded adversarial corpora and fail-closed resource/domain boundary checks
 
     const mReq: VoicingRequest = {
       ...R6_MICRO_19,
-      voices: R6_MICRO_19.voices.map((v) => ({ ...v, maxLeap: 14 })),
+      voices: R6_MICRO_19.voices.map((v) => ({ ...v, maxLeap: 11 })),
       chords: degs.map((d) => triad(MAJOR_19, 19, d)),
     };
     const mr = solveGlobalVoicing(mReq);
@@ -447,10 +453,20 @@ test("seeded adversarial corpora and fail-closed resource/domain boundary checks
     }) as { code: string }).code,
     "INVALID_CHORDS"
   );
+  // Previously erroneous 19-EDO fixture [-19, 0], [1, 19], chord [5] is actually feasible: [-14, 5]
+  const feasible19 = solveGlobalVoicing({
+    tuning: "19-edo",
+    voices: [{ id: "low", min: -19, max: 0 }, { id: "high", min: 1, max: 19 }],
+    chords: [[5]],
+  });
+  assert.equal(feasible19.ok, true);
+  if (feasible19.ok) assert.deepEqual(feasible19.steps, [[-14, 5]]);
+
+  // Genuinely empty candidate set in 19-EDO
   assert.equal(
     (solveGlobalVoicing({
       tuning: "19-edo",
-      voices: [{ id: "low", min: -19, max: 0 }, { id: "high", min: 1, max: 19 }],
+      voices: [{ id: "low", min: 0, max: 2 }, { id: "high", min: 3, max: 4 }],
       chords: [[5]],
     }) as { code: string }).code,
     "EMPTY_CANDIDATE_SET"
@@ -621,4 +637,189 @@ test("AI-first discovery, semantic contracts, packaging isolation, and BPE token
   const manualCl100k = encodeCl100k(manualDpSrc).length;
   assert.ok(simonO200k < manualO200k);
   assert.ok(simonCl100k < manualCl100k);
+});
+
+test("F01: complete pitch enumeration across partial octaves, negative/single-note registers, and boundaries", () => {
+  // Lucy's exact F01 repro: single-note register in leading partial octave
+  const repro: VoicingRequest = {
+    tuning: "12-edo",
+    voices: [{ id: "a", min: 1, max: 1 }],
+    chords: [[1]],
+  };
+  const r = solveGlobalVoicing(repro);
+  assert.equal(r.ok, true);
+  if (r.ok) {
+    assert.deepEqual(r.steps, [[1]]);
+    assert.equal(r.cost, 0);
+  }
+  const v = validateVoicingProgression(repro, [[1]]);
+  assert.equal(v.ok, true);
+  if (v.ok) {
+    assert.equal(v.valid, true);
+    assert.equal(v.cost, 0);
+  }
+
+  // Negative partial octaves, octave boundaries, 19-EDO and 31-EDO vs exhaustive brute-force oracle
+  const partialCases: VoicingRequest[] = [
+    { tuning: "12-edo", voices: [{ id: "a", min: -5, max: -1 }], chords: [[7], [11]] },
+    { tuning: "12-edo", voices: [{ id: "a", min: -12, max: -12 }, { id: "b", min: 0, max: 0 }], chords: [[0]] },
+    { tuning: "19-edo", voices: [{ id: "a", min: -5, max: 3 }, { id: "b", min: 4, max: 18 }], chords: [[14, 17, 1]] },
+    { tuning: "31-edo", voices: [{ id: "a", min: -10, max: -1 }, { id: "b", min: 1, max: 10 }], chords: [[21, 5]] },
+  ];
+  for (const req of partialCases) {
+    const sol = solveGlobalVoicing(req);
+    const brute = oracleBrute(req);
+    assert.equal(sol.ok, true);
+    assert.equal(brute.feasible, true);
+    if (sol.ok) {
+      assert.equal(sol.cost, brute.cost);
+      assert.deepEqual(sol.steps, brute.steps);
+    }
+  }
+});
+
+test("F02: all-pairs unison check, crossed parallel intervals, and whole-path lexicographic tie-breaking", () => {
+  // Lucy's exact F02 repro: non-adjacent unison with allowCrossing=true, allowUnison=false
+  const unisonRepro: VoicingRequest = {
+    tuning: "12-edo",
+    voices: [
+      { id: "a", min: 0, max: 0 },
+      { id: "b", min: 12, max: 12 },
+      { id: "c", min: 0, max: 0 },
+    ],
+    chords: [[0]],
+    style: { allowCrossing: true, allowUnison: false },
+  };
+  const s = solveGlobalVoicing(unisonRepro);
+  assert.equal(s.ok, false);
+  if (!s.ok) assert.equal(s.code, "EMPTY_CANDIDATE_SET");
+
+  const val = validateVoicingProgression(unisonRepro, [[0, 12, 0]]);
+  assert.equal(val.ok, true);
+  if (val.ok) {
+    assert.equal(val.valid, false);
+    assert.ok(val.violations.some((viol) => viol.kind === "unison" && viol.voiceIndex === 2 && viol.otherVoiceIndex === 0));
+  }
+
+  // Crossed parallel fifths (both upward and downward)
+  const crossParReq: VoicingRequest = {
+    tuning: "12-edo",
+    voices: [
+      { id: "v0", min: 5, max: 9 },
+      { id: "v1", min: 0, max: 2 },
+    ],
+    chords: [[0, 7], [2, 9]],
+    style: { allowCrossing: true, forbidParallelIntervals: [7] },
+  };
+  const cpSol = solveGlobalVoicing(crossParReq);
+  const cpBrute = oracleBrute(crossParReq);
+  assert.equal(cpSol.ok, cpBrute.feasible);
+  if (cpSol.ok) {
+    assert.equal(cpSol.cost, cpBrute.cost);
+    assert.deepEqual(cpSol.steps, cpBrute.steps);
+  }
+
+  // Whole-path lexicographic tie-breaking vs exhaustive oracleBrute
+  const tieReq: VoicingRequest = {
+    tuning: "12-edo",
+    voices: [
+      { id: "v0", min: 0, max: 1 },
+      { id: "v1", min: 12, max: 13 },
+    ],
+    chords: [[0, 1], [0, 1], [0, 1]],
+    style: { motionWeight: 1, staticWeight: 0, handWeight: 0 },
+  };
+  const tieSol = solveGlobalVoicing(tieReq);
+  const tieBrute = oracleBrute(tieReq);
+  assert.equal(tieSol.ok, true);
+  if (tieSol.ok) {
+    assert.equal(tieSol.cost, tieBrute.cost);
+    assert.deepEqual(tieSol.steps, tieBrute.steps);
+    assert.deepEqual(tieSol.steps, [[0, 12], [0, 12], [0, 12]]);
+  }
+});
+
+test("F03: metered candidate enumeration, hard ceilings without meter, and wide-register tightening", () => {
+  // Lucy's exact F03 repro: wide register [0, 1_200_000] must not materialize 100,001 options
+  let fuelBurned = 0;
+  let allocCount = 0;
+  const meter = {
+    burnFuel: (n = 1) => {
+      fuelBurned += n;
+    },
+    alloc: (n = 1) => {
+      allocCount += n;
+    },
+  };
+  const wideSingle: VoicingRequest = {
+    tuning: "12-edo",
+    voices: [{ id: "a", min: 0, max: 1_200_000 }],
+    chords: [[0]],
+  };
+  const r = solveGlobalVoicing(wideSingle, meter);
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.equal(r.code, "CANDIDATE_LIMIT");
+  assert.ok(fuelBurned >= 257 && fuelBurned < 1000, `Expected bounded metered fuel, got ${fuelBurned}`);
+  assert.ok(allocCount <= 260, `Expected bounded allocations, got ${allocCount}`);
+
+  // Enormous guitar maxFret with NOOP_METER enforces hard cap cleanly
+  const hugeGuitar = solveGlobalVoicing({
+    tuning: "12-edo",
+    voices: [{ id: "d", min: -10, max: 1_000_000_000 }],
+    guitar: { openSteps: [-10], maxFret: 1_000_000_000, maxSpan: 4 },
+    chords: [[0]],
+  });
+  assert.equal(hugeGuitar.ok, false);
+  if (!hugeGuitar.ok) assert.equal(hugeGuitar.code, "CANDIDATE_LIMIT");
+
+  // Wide register with tight neighbor succeeds via interval tightening without discarding feasible options
+  const tightened = solveGlobalVoicing({
+    tuning: "12-edo",
+    voices: [
+      { id: "v0", min: 0, max: 1_200_000 },
+      { id: "v1", min: 12, max: 12 },
+    ],
+    chords: [[0]],
+  });
+  assert.equal(tightened.ok, true);
+  if (tightened.ok) assert.deepEqual(tightened.steps, [[0, 12]]);
+});
+
+test("F04: numerical overflow returns NUMERIC_OVERFLOW instead of INFEASIBLE or Infinity", () => {
+  // Lucy's exact F04 repro
+  const overflowReq: VoicingRequest = {
+    tuning: "12-edo",
+    voices: [{ id: "a", min: 0, max: 12 }],
+    chords: [[0], [7]],
+    style: { motionWeight: Number.MAX_VALUE },
+  };
+  const s = solveGlobalVoicing(overflowReq);
+  assert.equal(s.ok, false);
+  if (!s.ok) assert.equal(s.code, "NUMERIC_OVERFLOW");
+
+  const v = validateVoicingProgression(overflowReq, [[0], [7]]);
+  assert.equal(v.ok, false);
+  if (!v.ok) assert.equal(v.code, "NUMERIC_OVERFLOW");
+
+  // Safe-integer step difference overflow
+  const stepOverflow = validateVoicingProgression(
+    {
+      tuning: "12-edo",
+      voices: [{ id: "a", min: -Number.MAX_SAFE_INTEGER, max: Number.MAX_SAFE_INTEGER }],
+      chords: [[0], [0]],
+    },
+    [[-Number.MAX_SAFE_INTEGER], [Number.MAX_SAFE_INTEGER]]
+  );
+  assert.equal(stepOverflow.ok, false);
+  if (!stepOverflow.ok) assert.equal(stepOverflow.code, "NUMERIC_OVERFLOW");
+
+  // Guitar open + maxFret safe-integer overflow
+  const fretOverflow = solveGlobalVoicing({
+    tuning: "12-edo",
+    voices: [{ id: "a", min: 0, max: 12 }],
+    guitar: { openSteps: [Number.MAX_SAFE_INTEGER - 2], maxFret: 10, maxSpan: 4 },
+    chords: [[0]],
+  });
+  assert.equal(fretOverflow.ok, false);
+  if (!fretOverflow.ok) assert.equal(fretOverflow.code, "NUMERIC_OVERFLOW");
 });
