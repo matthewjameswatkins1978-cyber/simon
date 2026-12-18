@@ -420,6 +420,7 @@ export function mountCreativeConsole(root: HTMLElement): { readonly dispose: () 
   let sessionId: string | null = null;
   let revision = "rev:0:none";
   let reqSeq = 1;
+  let incarnationSeq = 1;
   let lastCommittedDefs: SessionDefinition[] = [];
   let activeDemo: DemoSpec = CONSOLE_DEMOS[0]!;
   let activeState: unknown = activeDemo.initialState ?? null;
@@ -521,8 +522,13 @@ export function mountCreativeConsole(root: HTMLElement): { readonly dispose: () 
       };
     }
 
+    if (operation === "open") {
+      incarnationSeq = 1;
+    }
+    const seq = incarnationSeq++;
     const req: SessionRequest = {
       requestId: `cc-${reqSeq++}`,
+      requestSeq: seq,
       operation,
       ...(sessionId ? { sessionId } : {}),
       ...(expectedRevision !== undefined ? { expectedRevision } : {}),
@@ -535,8 +541,10 @@ export function mountCreativeConsole(root: HTMLElement): { readonly dispose: () 
       runner.dispose();
       runner = makeWorkerRunner();
       if (runner && lastCommittedDefs.length > 0 && operation !== "open") {
+        incarnationSeq = 1;
         const reopen = await runner.run({
           requestId: `cc-${reqSeq++}`,
+          requestSeq: incarnationSeq++,
           operation: "open",
           arguments: { profile: "console", withStdlib: true },
         });
@@ -544,7 +552,9 @@ export function mountCreativeConsole(root: HTMLElement): { readonly dispose: () 
           sessionId = reopen.value.sessionId;
           const restored = await runner.run({
             requestId: `cc-${reqSeq++}`,
+            requestSeq: incarnationSeq++,
             sessionId,
+            expectedRevision: reopen.value.revision,
             operation: "restore",
             arguments: { definitions: lastCommittedDefs },
           });

@@ -7089,6 +7089,7 @@ function isValidRequestId(id) {
 function canonicalRequestFingerprint(req) {
   return JSON.stringify({
     op: req.operation,
+    seq: req.requestSeq ?? null,
     sid: req.sessionId ?? "",
     exp: req.expectedRevision ?? null,
     args: req.arguments ?? null
@@ -7557,12 +7558,36 @@ function createSessionManager(opts = {}) {
         for (const item of rawDefs) {
           if (!item || typeof item !== "object") return errResp(req, sid, current.revision, "validation_error", "INVALID_RESTORE", "Invalid definition entry", s);
           const parsed = parseDefinitionHeader(String(item.source ?? ""));
-          if (!parsed.ok) return errResp(req, sid, current.revision, "validation_error", "INVALID_RESTORE", parsed.message, s);
+          if (!parsed.ok) return cacheResponse(s, req, errResp(req, sid, current.revision, "validation_error", "INVALID_RESTORE", parsed.message, s));
           restoredDefs.push({ name: parsed.name, kind: parsed.kind, source: parsed.source });
+        }
+        const totalBytes = utf8ByteLength(buildModuleSource(restoredDefs));
+        if (totalBytes > limits.maxSourceBytes) {
+          return cacheResponse(
+            s,
+            req,
+            errResp(req, sid, current.revision, "resource_exhausted", "SOURCE_TOO_LARGE", `Restored source (${totalBytes} B) exceeds maxSourceBytes (${limits.maxSourceBytes})`, s)
+          );
         }
         const checked = checkCandidate(restoredDefs, s);
         if (checked.status !== "valid") {
-          return errResp(req, sid, current.revision, "validation_error", "INVALID_RESTORE", "Restored definitions failed check()", s);
+          const idx = makeIndex(s);
+          return cacheResponse(s, req, {
+            requestId: req.requestId,
+            sessionId: sid,
+            operation: "restore",
+            status: "validation_error",
+            revision: current.revision,
+            committed: false,
+            canUndo: s.historyIndex > 0,
+            canRedo: s.historyIndex < s.history.length - 1,
+            diagnostics: checked.diagnostics.slice(0, limits.maxDiagnostics),
+            guidance: checked.diagnostics.slice(0, limits.maxDiagnostics).map((d) => idx.diagnoseWithContract(d, void 0, current.revision)),
+            error: {
+              code: checked.status === "incomplete" ? "CHECK_INCOMPLETE" : "INVALID_RESTORE",
+              message: "Restored definitions failed check()"
+            }
+          });
         }
         const snap = pushSnapshot(s, restoredDefs);
         return cacheResponse(s, req, {

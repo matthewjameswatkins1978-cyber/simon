@@ -10,6 +10,7 @@ import {
   resolvePresentation,
   splitTopLevelDefinitions,
 } from "../src/repl/index.js";
+import { createTerminalCommandHandler } from "../src/repl/terminal.js";
 import { check, plan } from "../src/core/index.js";
 import { CONSOLE_MANIFEST, createConsoleHost, run } from "../src/host/index.js";
 import { ALL_STD_LIBRARIES } from "../src/stdlib/index.js";
@@ -779,4 +780,198 @@ test("REPL-002B F05: sustained note started before queueReplacement is truncated
   assert.equal(sched.generation(), 2);
   assert.ok(Math.abs(sched.currentBeat() - 0.08) < 1e-6);
   assert.equal(calls[1]?.boundarySec, 4.0);
+});
+
+test("REPL-002C long-session sequencing (>660 ops > 128+512) avoids DEDUP_WINDOW_EXHAUSTED and rejects evicted retries", () => {
+  // 1. Terminal REPL extended interactive session (>660 commands)
+  const term = createTerminalCommandHandler({ profile: "pure", withStdlib: false });
+  for (let i = 1; i <= 665; i++) {
+    const out = term.executeLine(`let v_term = ${i}`);
+    assert.ok(out !== null);
+    assert.equal(out.response.status, "ok", `Terminal failed at step ${i}: ${JSON.stringify(out.response.error)}`);
+    assert.ok((out.response.highWaterSeq ?? 0) >= i + 1); // open was seq 1; replace after duplicate consumes 2 seqs
+  }
+
+  // 2. Direct SessionManager extended session with default limits (128 cache + 512 evicted = 640)
+  let effects = 0;
+  const mgr = createSessionManager({
+    grants: { allowedCapabilities: new Set(["console.draw_circle"]), maxActions: 8, maxPayloadBytes: 65536 },
+    executors: {
+      "console.draw_circle": () => {
+        effects++;
+      },
+    },
+  });
+  const o = mgr.handle({ requestId: "long-open", requestSeq: 1, operation: "open", arguments: { profile: "console" } });
+  let rev = o.revision;
+  const def = mgr.handle({
+    requestId: "long-def",
+    requestSeq: 2,
+    sessionId: o.sessionId,
+    expectedRevision: rev,
+    operation: "define",
+    arguments: { source: `on go() -> { state: num, actions: list<action> } = { state: 1, actions: [console.draw_circle(1, 1, 1, "#38bdf8")] }` },
+  });
+  assert.equal(def.status, "ok");
+  rev = def.revision;
+
+  let seq = 3;
+  for (let i = 0; i < 660; i++) {
+    const r = mgr.handle({
+      requestId: `long-plan-${i}`,
+      requestSeq: seq++,
+      sessionId: o.sessionId,
+      expectedRevision: rev,
+      operation: "plan",
+      arguments: { event: "go", execute: true },
+    });
+    assert.equal(r.status, "ok", `Failed at i=${i}: ${JSON.stringify(r.error)}`);
+  }
+  assert.equal(effects, 660);
+
+  // Latest cached (requestId, requestSeq) retry is idempotent (0 new effects)
+  const latestRetry = mgr.handle({
+    requestId: "long-plan-659",
+    requestSeq: seq - 1,
+    sessionId: o.sessionId,
+    expectedRevision: rev,
+    operation: "plan",
+    arguments: { event: "go", execute: true },
+  });
+  assert.equal(latestRetry.status, "ok");
+  assert.equal(latestRetry.duplicate, true);
+  assert.equal(latestRetry.effectsAdded, 0);
+  assert.equal(effects, 660);
+
+  // Evicted old requestSeq <= highWaterSeq fails safely with REQUEST_ID_EXPIRED
+  const evictedRetry = mgr.handle({
+    requestId: "long-plan-0",
+    requestSeq: 3,
+    sessionId: o.sessionId,
+    expectedRevision: rev,
+    operation: "plan",
+    arguments: { event: "go", execute: true },
+  });
+  assert.equal(evictedRetry.status, "validation_error");
+  assert.equal(evictedRetry.error?.code, "REQUEST_ID_EXPIRED");
+  assert.equal(effects, 660);
+
+  // Fresh incarnation (worker recovery) resets requestSeq cleanly to 1 and rejects prior-incarnation revision
+  const oRec = mgr.handle({ requestId: "rec-open", requestSeq: 1, operation: "open", arguments: { profile: "console" } });
+  assert.equal(oRec.status, "ok");
+  assert.notEqual(oRec.incarnationId, o.incarnationId);
+  const crossInc = mgr.handle({
+    requestId: "rec-stale",
+    requestSeq: 2,
+    sessionId: oRec.sessionId,
+    expectedRevision: rev,
+    operation: "define",
+    arguments: { source: "let x = 1" },
+  });
+  assert.equal(crossInc.status, "stale_revision");
+});
+
+test("REPL-002C direct production Logic R5 equivalence on SessionManager", () => {
+  let execCount = 0;
+  const mgr = createSessionManager({
+    grants: {
+      allowedCapabilities: new Set(["console.draw_circle"]),
+      maxActions: 8,
+      maxPayloadBytes: 65536,
+    },
+    executors: {
+      "console.draw_circle": () => {
+        execCount++;
+        if (execCount === 2) throw new Error("fault\x1b[31m\u202Emsg");
+      },
+    },
+  });
+
+  const o = mgr.handle({ requestId: "eq-open", requestSeq: 1, operation: "open", arguments: { profile: "console" } });
+  const d1 = mgr.handle({
+    requestId: "eq-d1",
+    requestSeq: 2,
+    sessionId: o.sessionId,
+    expectedRevision: o.revision,
+    operation: "define",
+    arguments: { source: `on go() -> { state: num, actions: list<action> } = { state: 1, actions: [console.draw_circle(1, 1, 1, "#38bdf8"), console.draw_circle(2, 2, 2, "#38bdf8")] }` },
+  });
+  assert.equal(d1.status, "ok");
+
+  // 1. Atomic failed edit leaves revision, definitions, and effects untouched
+  const bad = mgr.handle({
+    requestId: "eq-bad",
+    requestSeq: 3,
+    sessionId: o.sessionId,
+    expectedRevision: d1.revision,
+    operation: "define",
+    arguments: { source: "fn broken() -> num = 1 + \"x\"" },
+  });
+  assert.equal(bad.status, "validation_error");
+  assert.equal(bad.committed, false);
+  assert.equal(bad.revision, d1.revision);
+
+  // 2. Host partial failure leaves source committed, zero rollback, and duplicate/undo/export never replay
+  const runPartial = mgr.handle({
+    requestId: "eq-run",
+    requestSeq: 4,
+    sessionId: o.sessionId,
+    expectedRevision: d1.revision,
+    operation: "plan",
+    arguments: { event: "go", execute: true },
+  });
+  assert.equal(runPartial.status, "host_effect_error");
+  assert.equal(runPartial.hostEffectStatus, "partial_failure");
+  assert.equal(runPartial.effectOutcome?.executedCount, 1);
+
+  const dupRun = mgr.handle({
+    requestId: "eq-run",
+    requestSeq: 4,
+    sessionId: o.sessionId,
+    expectedRevision: d1.revision,
+    operation: "plan",
+    arguments: { event: "go", execute: true },
+  });
+  assert.equal(dupRun.duplicate, true);
+  assert.equal(dupRun.effectsAdded, 0);
+  assert.equal(execCount, 2);
+
+  // 3. Authority non-escalation: ungranted capability (console.draw_rect) denied with 0 effects
+  const d2 = mgr.handle({
+    requestId: "eq-d2",
+    requestSeq: 5,
+    sessionId: o.sessionId,
+    expectedRevision: d1.revision,
+    operation: "replace",
+    arguments: { source: `on go() -> { state: num, actions: list<action> } = { state: 1, actions: [console.draw_rect(0, 0, 5, 5, "#38bdf8")] }` },
+  });
+  assert.equal(d2.status, "ok");
+  const denied = mgr.handle({
+    requestId: "eq-denied",
+    requestSeq: 6,
+    sessionId: o.sessionId,
+    expectedRevision: d2.revision,
+    operation: "plan",
+    arguments: { event: "go", execute: true },
+  });
+  assert.equal(denied.status, "host_effect_error");
+  assert.equal(denied.hostEffectStatus, "denied");
+  assert.equal(denied.effectsAdded, 0);
+  assert.equal(execCount, 2);
+
+  // 4. Canonical export equivalence across divergent edit histories & safe presentation escaping
+  const exp1 = mgr.handle({ requestId: "eq-exp1", sessionId: o.sessionId, operation: "export" }).exportedSource;
+  const oAlt = mgr.handle({ requestId: "alt-open", requestSeq: 1, operation: "open", arguments: { profile: "console" } });
+  mgr.handle({
+    requestId: "alt-d1",
+    requestSeq: 2,
+    sessionId: oAlt.sessionId,
+    expectedRevision: oAlt.revision,
+    operation: "define",
+    arguments: { source: `on go() -> { state: num, actions: list<action> } = { state: 1, actions: [console.draw_rect(0, 0, 5, 5, "#38bdf8")] }` },
+  });
+  const exp2 = mgr.handle({ requestId: "alt-exp", sessionId: oAlt.sessionId, operation: "export" }).exportedSource;
+  assert.equal(exp1, exp2);
+  const safe = escapeUnsafeText("err\x1b[31m\u202E");
+  assert.ok(!safe.includes("\x1b") && !safe.includes("\u202E"));
 });

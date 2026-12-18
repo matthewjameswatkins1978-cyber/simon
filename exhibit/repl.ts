@@ -94,14 +94,22 @@ function mountReplPanel(prefix: "a" | "b", label: string): void {
     if (!state.runner) state.runner = makeRunner();
     if (!state.runner) return;
     if (!state.sessionId && operation !== "open") {
+      state.reqSeq = 1;
+      const openSeq = state.reqSeq++;
       const openOut = await state.runner.run({
-        requestId: `${prefix}-${state.reqSeq++}`,
+        requestId: `${prefix}-${openSeq}`,
+        requestSeq: openSeq,
         sessionId: `repl-${prefix}`,
         operation: "open",
         arguments: { profile: "reference", withStdlib: true },
       });
-      if (openOut.ok) state.sessionId = openOut.value.sessionId;
+      if (openOut.ok) {
+        state.sessionId = openOut.value.sessionId;
+        state.revision = openOut.value.revision;
+      }
     }
+    if (operation === "open") state.reqSeq = 1;
+    const seq = state.reqSeq++;
     const needsRev =
       operation === "define" ||
       operation === "replace" ||
@@ -112,7 +120,8 @@ function mountReplPanel(prefix: "a" | "b", label: string): void {
       operation === "restore" ||
       (operation === "plan" && Boolean(args?.execute));
     const payload: SessionRequest = {
-      requestId: `${prefix}-${state.reqSeq++}`,
+      requestId: `${prefix}-${seq}`,
+      requestSeq: seq,
       operation,
       ...(operation === "open" ? { sessionId: `repl-${prefix}` } : state.sessionId ? { sessionId: state.sessionId } : {}),
       ...(needsRev ? { expectedRevision: state.revision } : {}),

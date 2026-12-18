@@ -65,8 +65,11 @@ export function formatTerminalResponse(res: SessionResponse): string {
 export function createTerminalCommandHandler(opts: TerminalReplOptions = {}) {
   const manager = opts.manager ?? createSessionManager();
   let reqCounter = 1;
+  let requestSeq = 1;
+  const openSeq = requestSeq++;
   const openRes = manager.handle({
     requestId: `term-${reqCounter++}`,
+    requestSeq: openSeq,
     operation: "open",
     arguments: {
       profile: opts.profile ?? "reference",
@@ -83,6 +86,7 @@ export function createTerminalCommandHandler(opts: TerminalReplOptions = {}) {
   };
 
   const nextId = () => `term-${reqCounter++}`;
+  const nextSeq = () => requestSeq++;
 
   return {
     sessionId,
@@ -93,51 +97,52 @@ export function createTerminalCommandHandler(opts: TerminalReplOptions = {}) {
       if (line.length === 0) return null;
 
       if (line === ":quit" || line === ":q" || line === ":exit") {
-        const res = manager.handle({ requestId: nextId(), sessionId, operation: "close" });
+        const res = manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, operation: "close" });
         closed = true;
         return { input: line, response: res, text: "Session closed." };
       }
 
       if (line === ":undo") {
-        const res = track(manager.handle({ requestId: nextId(), sessionId, expectedRevision: currentRevision, operation: "undo" }));
+        const res = track(manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, expectedRevision: currentRevision, operation: "undo" }));
         return { input: line, response: res, text: formatTerminalResponse(res) };
       }
       if (line === ":redo") {
-        const res = track(manager.handle({ requestId: nextId(), sessionId, expectedRevision: currentRevision, operation: "redo" }));
+        const res = track(manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, expectedRevision: currentRevision, operation: "redo" }));
         return { input: line, response: res, text: formatTerminalResponse(res) };
       }
       if (line === ":export") {
-        const res = manager.handle({ requestId: nextId(), sessionId, operation: "export" });
+        const res = manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, operation: "export" });
         return { input: line, response: res, text: formatTerminalResponse(res) };
       }
       if (line === ":reset") {
-        const res = track(manager.handle({ requestId: nextId(), sessionId, expectedRevision: currentRevision, operation: "reset" }));
+        const res = track(manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, expectedRevision: currentRevision, operation: "reset" }));
         return { input: line, response: res, text: formatTerminalResponse(res) };
       }
       if (line === ":inspect") {
-        const res = manager.handle({ requestId: nextId(), sessionId, operation: "inspect" });
+        const res = manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, operation: "inspect" });
         return { input: line, response: res, text: formatTerminalResponse(res) };
       }
       if (line.startsWith(":delete ")) {
         const name = line.slice(8).trim();
-        const res = track(manager.handle({ requestId: nextId(), sessionId, expectedRevision: currentRevision, operation: "delete", arguments: { name } }));
+        const res = track(manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, expectedRevision: currentRevision, operation: "delete", arguments: { name } }));
         return { input: line, response: res, text: formatTerminalResponse(res) };
       }
       if (line.startsWith(":type ")) {
         const expr = line.slice(6).trim();
-        const res = manager.handle({ requestId: nextId(), sessionId, operation: "eval", arguments: { expr } });
+        const res = manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, operation: "eval", arguments: { expr } });
         const text = res.status === "ok" ? (res.typeString ?? "unknown") : formatTerminalResponse(res);
         return { input: line, response: res, text };
       }
       if (line.startsWith(":find ")) {
         const query = line.slice(6).trim();
-        const res = manager.handle({ requestId: nextId(), sessionId, operation: "describe", arguments: { query } });
+        const res = manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, operation: "describe", arguments: { query } });
         return { input: line, response: res, text: formatTerminalResponse(res) };
       }
       if (line === ":help" || line.startsWith(":help ")) {
         const sym = line.slice(5).trim();
         const res = manager.handle({
           requestId: nextId(),
+          requestSeq: nextSeq(),
           sessionId,
           operation: "describe",
           arguments: sym ? { symbol: sym } : {},
@@ -149,14 +154,14 @@ export function createTerminalCommandHandler(opts: TerminalReplOptions = {}) {
       }
 
       if (/^(let|fn|type|on)\b/.test(line)) {
-        let res = track(manager.handle({ requestId: nextId(), sessionId, expectedRevision: currentRevision, operation: "define", arguments: { source: line } }));
+        let res = track(manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, expectedRevision: currentRevision, operation: "define", arguments: { source: line } }));
         if (res.status === "validation_error" && res.error?.code === "DUPLICATE_DEFINITION") {
-          res = track(manager.handle({ requestId: nextId(), sessionId, expectedRevision: currentRevision, operation: "replace", arguments: { source: line } }));
+          res = track(manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, expectedRevision: currentRevision, operation: "replace", arguments: { source: line } }));
         }
         return { input: line, response: res, text: formatTerminalResponse(res) };
       }
 
-      const res = manager.handle({ requestId: nextId(), sessionId, operation: "eval", arguments: { expr: line } });
+      const res = manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, operation: "eval", arguments: { expr: line } });
       return { input: line, response: res, text: formatTerminalResponse(res) };
     },
   };

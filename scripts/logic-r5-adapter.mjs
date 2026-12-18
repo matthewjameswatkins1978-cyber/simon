@@ -7,11 +7,32 @@ function utf8Bytes(str) {
   return Buffer.byteLength(str, "utf8");
 }
 
-function cloneJson(v) {
-  return JSON.parse(JSON.stringify(v));
+function mapStatus(res) {
+  if (res.operation === "undo" && res.status === "ok") return "undone";
+  if (res.operation === "redo" && res.status === "ok") return "redone";
+  if (res.operation === "export" && res.status === "ok") return "exported";
+  if (res.operation === "plan" && res.status === "ok") return "run_completed";
+  if (res.status === "host_effect_error") {
+    return res.hostEffectStatus === "denied" ? "run_denied" : "host_failure";
+  }
+  if (res.status === "ok") return "committed";
+  return "rejected";
 }
 
-export function createSession(config = {}, host) {
+function mapCode(res) {
+  if (res.error?.code) return res.error.code;
+  if (res.status === "host_effect_error") {
+    return res.hostEffectStatus === "denied" ? "AUTHORITY_DENIED" : "HOST_FAILURE";
+  }
+  if (res.diagnostics && res.diagnostics.length > 0) {
+    const d = res.diagnostics[0];
+    if (d.code === "PROGRAM_INCOMPLETE") return "CHECK_INCOMPLETE";
+    return "CHECK_FAILED";
+  }
+  return undefined;
+}
+
+export function createSession(config = {}) {
   const initialSource = typeof config.initialSource === "string" ? config.initialSource : "";
   const maxSourceBytes = typeof config.maxSourceBytes === "number" ? config.maxSourceBytes : 65536;
   const maxHistoryEntries = typeof config.maxHistoryEntries === "number" ? config.maxHistoryEntries : 64;
@@ -24,6 +45,44 @@ export function createSession(config = {}, host) {
   };
 
   let activeFault = null;
+  let activeReqId = "";
+  let activeRev = "";
+  let actionSeq = 0;
+  let nextEffectSeq = 1;
+  const ledger = [];
+
+  const makeExec = (cap, effect) => () => {
+    const idx = actionSeq++;
+    if (activeFault && activeFault.failAtActionIndex === idx) {
+      ledger.push({
+        status: "failed",
+        effectSeq: nextEffectSeq++,
+        requestId: activeReqId,
+        revision: activeRev,
+        actionIndex: idx,
+        capability: cap,
+        effect,
+      });
+      throw new Error(activeFault.message ?? "Injected host fault");
+    }
+    ledger.push({
+      status: "executed",
+      effectSeq: nextEffectSeq++,
+      requestId: activeReqId,
+      revision: activeRev,
+      actionIndex: idx,
+      capability: cap,
+      effect,
+    });
+  };
+
+  const executors = {
+    "ui.text": makeExec("ui.text", "ui"),
+    "turtle.forward": makeExec("turtle.forward", "graphics"),
+    "turtle.turn": makeExec("turtle.turn", "graphics"),
+    "data.emit": makeExec("data.emit", "data"),
+  };
+
   const mgr = createSessionManager({
     limits: {
       maxSourceBytes,
@@ -31,111 +90,40 @@ export function createSession(config = {}, host) {
       maxRequestCache: 128,
       maxEffectLedger: 256,
     },
-    grants: {
-      allowedCapabilities: grants.allowedCapabilities,
-      allowedEffects: grants.allowedEffects,
-      maxActions: grants.maxActions,
-      maxPayloadBytes: grants.maxPayloadBytes,
-    },
+    grants,
+    executors,
   });
 
   const openRes = mgr.handle({ requestId: "adapter-open", operation: "open", arguments: { profile: "reference", withStdlib: true } });
   const sessionId = openRes.sessionId;
-  let currentRev = openRes.revision;
-  let currentSource = initialSource;
-  let generation = 1;
-  const historyDocs = [initialSource];
-  let historyIdx = 0;
-  const ledger = [];
-  let nextEffectSeq = 1;
-  const pendingOps = new Map();
-  const requestCache = new Map();
+  let lastRev = openRes.revision;
+  let lastGen = openRes.generation ?? 1;
+  let lastSource = "";
+  let lastCanUndo = false;
+  let lastCanRedo = false;
+  let obsSeq = 1;
 
   if (initialSource.length > 0) {
     const defs = splitTopLevelDefinitions(initialSource);
     const r = mgr.handle({
       requestId: "adapter-init",
       sessionId,
-      expectedRevision: currentRev,
+      expectedRevision: lastRev,
       operation: "restore",
       arguments: { definitions: defs },
     });
-    if (r.committed) currentRev = r.revision;
-  }
-
-  function makeState() {
-    const undoDepth = historyIdx;
-    const redoDepth = historyDocs.length - 1 - historyIdx;
-    const totalEntries = historyDocs.length - 1;
-    const totalBytes = historyDocs.slice(1).reduce((acc, s) => acc + utf8Bytes(s), 0);
-    let activePending = 0;
-    for (const p of pendingOps.values()) {
-      if (p.status === "pending") activePending++;
+    if (r.committed) {
+      lastRev = r.revision;
+      lastGen = r.generation ?? lastGen + 1;
+      lastSource = mgr.handle({ requestId: `obs-exp-${obsSeq++}`, sessionId, operation: "export" }).exportedSource ?? initialSource;
+      lastCanUndo = r.canUndo;
+      lastCanRedo = r.canRedo;
     }
-    return {
-      revision: currentRev,
-      sourceHash: `sha256:${sha256Hex(currentSource)}`,
-      source: currentSource,
-      generation,
-      history: {
-        undoDepth,
-        redoDepth,
-        totalEntries,
-        totalBytes,
-        withinLimits: totalEntries <= maxHistoryEntries && totalBytes <= maxHistoryBytes,
-      },
-      pendingCount: activePending,
-      ledgerLength: ledger.length,
-      grants: {
-        allowedCapabilities: Array.from(grants.allowedCapabilities),
-        allowedEffects: Array.from(grants.allowedEffects),
-        maxActions: grants.maxActions,
-        maxPayloadBytes: grants.maxPayloadBytes,
-      },
-      export: {
-        schema: EXPORT_SCHEMA,
-        source: currentSource,
-        sourceHash: `sha256:${sha256Hex(currentSource)}`,
-      },
-    };
-  }
-
-  function canonicalReqKey(req) {
-    return JSON.stringify({
-      kind: req.kind,
-      expectedRevision: req.expectedRevision ?? null,
-      start: req.start ?? null,
-      end: req.end ?? null,
-      text: req.text ?? null,
-      event: req.event ?? null,
-      payload: req.payload ?? null,
-      run: req.run ?? null,
-      snapshot: req.snapshot ?? null,
-      operation: req.operation ?? null,
-      targetRequestId: req.targetRequestId ?? null,
-    });
-  }
-
-  function pushDoc(nextSource) {
-    const branch = historyDocs.slice(0, historyIdx + 1);
-    branch.push(nextSource);
-    while (branch.length - 1 > maxHistoryEntries && branch.length > 1) {
-      branch.shift();
-    }
-    while (branch.slice(1).reduce((a, b) => a + utf8Bytes(b), 0) > maxHistoryBytes && branch.length > 1) {
-      branch.shift();
-    }
-    historyDocs.length = 0;
-    historyDocs.push(...branch);
-    historyIdx = historyDocs.length - 1;
-    currentSource = nextSource;
-    generation += 1;
-    currentRev = `rev:adapter:${generation}:${sha256Hex(nextSource).slice(0, 12)}`;
   }
 
   function wrapPresentation(res) {
-    const safeDiag = (res.diagnostics?.[0]?.message ?? res.diagnostic ?? "").replace(/[\x00-\x1f\x7f]/g, " ");
-    const envelope = {
+    const safeDiag = (res.diagnostics?.[0]?.message ?? res.diagnostic ?? res.error?.message ?? "").replace(/[\x00-\x1f\x7f]/g, " ");
+    return JSON.stringify({
       trusted: {
         ok: res.ok === true,
         status: res.status,
@@ -143,259 +131,195 @@ export function createSession(config = {}, host) {
         hostStatus: res.host?.status ?? null,
       },
       untrustedText: escapeUnsafeText(safeDiag),
-    };
-    return JSON.stringify(envelope);
+    });
   }
 
-  function applyCore(req, opts = {}) {
+  function translateResponse(res, kindOverride) {
+    if (res.committed) {
+      lastRev = res.revision;
+      lastGen = res.generation ?? lastGen + 1;
+      lastCanUndo = res.canUndo;
+      lastCanRedo = res.canRedo;
+      const exp = mgr.handle({ requestId: `obs-exp-${obsSeq++}`, sessionId, operation: "export" });
+      if (exp.status === "ok" && exp.exportedSource !== undefined) lastSource = exp.exportedSource;
+    }
+    const status = kindOverride && res.status === "ok" ? kindOverride : mapStatus(res);
+    const ok = res.status === "ok";
+    const out = {
+      ok,
+      status,
+      code: ok ? undefined : mapCode(res),
+      duplicate: res.duplicate === true,
+      requestId: res.requestId,
+      revision: res.revision,
+      commit: { status: res.commitStatus ?? (res.committed ? "committed" : "unchanged") },
+      host: res.hostEffectStatus && res.hostEffectStatus !== "none"
+        ? {
+            status: res.effectOutcome?.status ?? res.hostEffectStatus,
+            executedCount: res.effectOutcome?.executedCount ?? 0,
+            failedIndex: res.effectOutcome?.failedIndex ?? null,
+            unexecutedCount: 0,
+            rolledBack: false,
+          }
+        : undefined,
+      diagnostics: res.diagnostics ?? [],
+      diagnostic: res.diagnostics?.[0]?.message ?? res.error?.message ?? "",
+      export: res.exportedSource !== undefined
+        ? { schema: EXPORT_SCHEMA, source: res.exportedSource, sourceHash: `sha256:${sha256Hex(res.exportedSource)}` }
+        : undefined,
+      effectsAdded: res.effectsAdded ?? 0,
+    };
+    out.presentation = wrapPresentation(out);
+    return out;
+  }
+
+  function apply(req, opts = {}) {
     activeFault = opts.hostFault ?? null;
-    const rid = req?.requestId;
-    if (typeof rid !== "string" || rid.length === 0 || rid.length > 128 || /[\u0000-\u001f\u007f]/.test(rid)) {
-      const r = { ok: false, status: "rejected", code: "INVALID_REQUEST_ID", requestId: rid ?? null, revision: currentRev, effectsAdded: 0 };
+    activeReqId = String(req?.requestId ?? "");
+    activeRev = lastRev;
+    actionSeq = 0;
+
+    const kind = req?.kind;
+    if (kind === "prepare" || kind === "resolve" || kind === "cancel") {
+      const r = {
+        ok: false,
+        status: "rejected",
+        code: "NOT_APPLICABLE",
+        requestId: req?.requestId ?? null,
+        revision: lastRev,
+        diagnostic: `Operation '${kind}' is outside SessionManager's single-phase public contract`,
+        effectsAdded: 0,
+      };
       r.presentation = wrapPresentation(r);
       return r;
     }
 
-    const cached = requestCache.get(rid);
-    if (cached) {
-      const fp = canonicalReqKey(req);
-      if (cached.fp !== fp) {
-        const r = { ok: false, status: "rejected", code: "REQUEST_ID_CONFLICT", requestId: rid, revision: currentRev, effectsAdded: 0 };
-        r.presentation = wrapPresentation(r);
-        return r;
-      }
-      return { ...cloneJson(cached.res), duplicate: true, effectsAdded: 0 };
-    }
-
-    const finish = (res) => {
-      res.presentation = wrapPresentation(res);
-      requestCache.set(rid, { fp: canonicalReqKey(req), res: cloneJson(res) });
-      return res;
-    };
-
-    const kind = req.kind;
-    if (kind === "prepare") {
-      const op = req.operation;
-      if (!op || typeof op !== "object") return finish({ ok: false, status: "rejected", code: "INVALID_REQUEST", requestId: rid, revision: currentRev, effectsAdded: 0 });
-      pendingOps.set(rid, { op, status: "pending" });
-      return finish({ ok: true, status: "pending", requestId: rid, revision: currentRev, effectsAdded: 0 });
-    }
-    if (kind === "cancel") {
-      const entry = pendingOps.get(req.targetRequestId);
-      if (!entry) {
-        if (requestCache.has(req.targetRequestId)) {
-          return finish({ ok: false, status: "rejected", code: "NOT_PENDING", requestId: rid, revision: currentRev, effectsAdded: 0 });
-        }
-        return finish({ ok: false, status: "rejected", code: "UNKNOWN_PENDING", requestId: rid, revision: currentRev, effectsAdded: 0 });
-      }
-      if (entry.status !== "pending") return finish({ ok: false, status: "rejected", code: "NOT_PENDING", requestId: rid, revision: currentRev, effectsAdded: 0 });
-      entry.status = "cancelled";
-      return finish({ ok: false, status: "cancelled", code: "CANCELLED", requestId: rid, revision: currentRev, effectsAdded: 0 });
-    }
-    if (kind === "resolve") {
-      const entry = pendingOps.get(req.targetRequestId);
-      if (!entry) return finish({ ok: false, status: "rejected", code: "UNKNOWN_PENDING", requestId: rid, revision: currentRev, effectsAdded: 0 });
-      if (entry.status === "cancelled") return finish({ ok: false, status: "cancelled", code: "CANCELLED", requestId: rid, revision: currentRev, effectsAdded: 0 });
-      if (entry.status === "resolved") return finish({ ok: false, status: "rejected", code: "ALREADY_RESOLVED", requestId: rid, revision: currentRev, effectsAdded: 0 });
-      entry.status = "resolved";
-      const subRes = applyCore({ ...entry.op, requestId: `${rid}::resolve` }, opts);
-      return finish({ ...subRes, requestId: rid });
-    }
-
     if (kind === "export") {
-      if (req.expectedRevision !== undefined && req.expectedRevision !== currentRev) {
-        return finish({ ok: false, status: "rejected", code: "STALE_REVISION", requestId: rid, revision: currentRev, effectsAdded: 0 });
-      }
-      return finish({ ok: true, status: "exported", requestId: rid, revision: currentRev, export: makeState().export, effectsAdded: 0 });
+      const res = mgr.handle({ requestId: req.requestId, sessionId, expectedRevision: req.expectedRevision, operation: "export" });
+      return translateResponse(res);
     }
 
-    if (req.expectedRevision === undefined) {
-      return finish({ ok: false, status: "rejected", code: "MISSING_REVISION", requestId: rid, revision: currentRev, effectsAdded: 0 });
+    if (kind === "undo" || kind === "redo") {
+      const res = mgr.handle({ requestId: req.requestId, sessionId, expectedRevision: req.expectedRevision, operation: kind });
+      return translateResponse(res);
     }
-    if (req.expectedRevision !== currentRev) {
-      return finish({ ok: false, status: "rejected", code: "STALE_REVISION", requestId: rid, revision: currentRev, effectsAdded: 0 });
+
+    if (kind === "run") {
+      const res = mgr.handle({
+        requestId: req.requestId,
+        sessionId,
+        expectedRevision: req.expectedRevision,
+        operation: "plan",
+        arguments: { event: req.event, payload: req.payload ?? null, execute: true },
+      });
+      return translateResponse(res);
     }
 
     if (kind === "edit" || kind === "delete" || kind === "import") {
       let nextSource;
       if (kind === "import") {
         const snap = req.snapshot;
-        if (!snap || typeof snap !== "object" || snap.schema !== EXPORT_SCHEMA || typeof snap.source !== "string" || typeof snap.sourceHash !== "string") {
-          return finish({ ok: false, status: "rejected", code: "INVALID_EXPORT", requestId: rid, revision: currentRev, effectsAdded: 0 });
-        }
-        const keys = Object.keys(snap);
-        if (keys.some((k) => k !== "schema" && k !== "source" && k !== "sourceHash")) {
-          return finish({ ok: false, status: "rejected", code: "INVALID_EXPORT", requestId: rid, revision: currentRev, effectsAdded: 0 });
+        if (
+          !snap ||
+          typeof snap !== "object" ||
+          snap.schema !== EXPORT_SCHEMA ||
+          typeof snap.source !== "string" ||
+          typeof snap.sourceHash !== "string" ||
+          Object.keys(snap).some((k) => k !== "schema" && k !== "source" && k !== "sourceHash")
+        ) {
+          const r = { ok: false, status: "rejected", code: "INVALID_EXPORT", requestId: req.requestId, revision: lastRev, effectsAdded: 0 };
+          r.presentation = wrapPresentation(r);
+          return r;
         }
         if (`sha256:${sha256Hex(snap.source)}` !== snap.sourceHash) {
-          return finish({ ok: false, status: "rejected", code: "EXPORT_HASH_MISMATCH", requestId: rid, revision: currentRev, effectsAdded: 0 });
+          const r = { ok: false, status: "rejected", code: "EXPORT_HASH_MISMATCH", requestId: req.requestId, revision: lastRev, effectsAdded: 0 };
+          r.presentation = wrapPresentation(r);
+          return r;
         }
         nextSource = snap.source;
       } else {
         const start = req.start;
         const end = req.end;
         const text = kind === "delete" ? "" : req.text;
-        if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start || end > currentSource.length || typeof text !== "string") {
-          return finish({ ok: false, status: "rejected", code: "INVALID_RANGE", requestId: rid, revision: currentRev, effectsAdded: 0 });
+        if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start || end > lastSource.length || typeof text !== "string") {
+          const r = { ok: false, status: "rejected", code: "INVALID_RANGE", requestId: req.requestId, revision: lastRev, effectsAdded: 0 };
+          r.presentation = wrapPresentation(r);
+          return r;
         }
-        nextSource = currentSource.slice(0, start) + text + currentSource.slice(end);
+        nextSource = lastSource.slice(0, start) + text + lastSource.slice(end);
       }
-      if (utf8Bytes(nextSource) > maxSourceBytes) {
-        return finish({ ok: false, status: "rejected", code: "SOURCE_TOO_LARGE", requestId: rid, revision: currentRev, effectsAdded: 0 });
-      }
-      const chk = host.check(nextSource);
-      if (chk.status !== "valid") {
-        const diagCode = chk.diagnostics?.[0]?.code;
-        const diagMsg = chk.diagnostics?.[0]?.message ?? "Check failed";
-        return finish({
-          ok: false,
-          status: "rejected",
-          code:
-            diagCode === "SOURCE_TOO_LARGE" || /maxSourceBytes|source size/i.test(diagMsg)
-              ? "SOURCE_TOO_LARGE"
-              : chk.status === "incomplete"
-                ? "CHECK_INCOMPLETE"
-                : "CHECK_FAILED",
-          requestId: rid,
-          revision: currentRev,
-          diagnostics: chk.diagnostics ?? [],
-          diagnostic: diagMsg,
-          effectsAdded: 0,
-        });
-      }
+
       const defs = splitTopLevelDefinitions(nextSource);
-      if (defs.length > 0) {
-        const smRes = mgr.handle({
-          requestId: `sm-rest-${rid}`,
+      const rest = mgr.handle({
+        requestId: req.requestId,
+        sessionId,
+        expectedRevision: req.expectedRevision,
+        operation: "restore",
+        arguments: { definitions: defs },
+      });
+      const out = translateResponse(rest, kind === "import" ? "imported" : "committed");
+      if (out.ok && req.run) {
+        activeRev = out.revision;
+        const runRes = mgr.handle({
+          requestId: `${req.requestId}::run`,
           sessionId,
-          expectedRevision: currentRev,
-          operation: "restore",
-          arguments: { definitions: defs },
+          expectedRevision: out.revision,
+          operation: "plan",
+          arguments: { event: req.run.event, payload: req.run.payload ?? null, execute: true },
         });
-        if (smRes.committed) {
-          // Keep mgr's revision synchronized when source parses into top-level defs
-        }
+        const runOut = translateResponse(runRes);
+        return {
+          ...runOut,
+          ok: true,
+          status: "committed",
+          requestId: req.requestId,
+          commit: { status: "committed" },
+        };
       }
-      pushDoc(nextSource);
-      if (!req.run) {
-        const st = kind === "import" ? "imported" : "committed";
-        return finish({ ok: true, status: st, requestId: rid, revision: currentRev, commit: { status: "committed" }, effectsAdded: 0 });
-      }
-      const runRes = executeHostRun(rid, req.run.event, req.run.payload ?? null);
-      return finish({ ...runRes, ok: true, status: "committed", commit: { status: "committed" } });
+      return out;
     }
 
-    if (kind === "undo") {
-      if (historyIdx <= 0) {
-        return finish({ ok: false, status: "rejected", code: "NOTHING_TO_UNDO", requestId: rid, revision: currentRev, effectsAdded: 0 });
-      }
-      historyIdx -= 1;
-      currentSource = historyDocs[historyIdx];
-      generation += 1;
-      currentRev = `rev:adapter:${generation}:${sha256Hex(currentSource).slice(0, 12)}`;
-      return finish({ ok: true, status: "undone", requestId: rid, revision: currentRev, commit: { status: "committed" }, effectsAdded: 0 });
-    }
-
-    if (kind === "redo") {
-      if (historyIdx >= historyDocs.length - 1) {
-        return finish({ ok: false, status: "rejected", code: "NOTHING_TO_REDO", requestId: rid, revision: currentRev, effectsAdded: 0 });
-      }
-      historyIdx += 1;
-      currentSource = historyDocs[historyIdx];
-      generation += 1;
-      currentRev = `rev:adapter:${generation}:${sha256Hex(currentSource).slice(0, 12)}`;
-      return finish({ ok: true, status: "redone", requestId: rid, revision: currentRev, commit: { status: "committed" }, effectsAdded: 0 });
-    }
-
-    if (kind === "run") {
-      return finish(executeHostRun(rid, req.event, req.payload ?? null));
-    }
-
-    return finish({ ok: false, status: "rejected", code: "INVALID_REQUEST", requestId: rid, revision: currentRev, effectsAdded: 0 });
-  }
-
-  function executeHostRun(rid, eventName, payload) {
-    const out = host.run(currentSource, eventName, payload, grants, activeFault);
-    let added = 0;
-    const isPlanFailed = out.planOk === false || out.status === "plan_failed" || out.status === "plan_error";
-    const executedList = out.actionResults ?? out.executedActions ?? out.results ?? [];
-    if (!isPlanFailed && Array.isArray(executedList) && executedList.length > 0) {
-      for (const a of executedList) {
-        ledger.push({
-          status: a.status ?? "executed",
-          effectSeq: nextEffectSeq++,
-          requestId: rid,
-          revision: currentRev,
-          actionIndex: a.actionIndex ?? a.index ?? added,
-          capability: a.capability ?? "unknown",
-          effect: a.effect ?? "graphics",
-        });
-        added++;
-      }
-      if ((out.status === "partial_failure" || out.status === "failed") && !executedList.some((a) => a.status === "failed")) {
-        ledger.push({
-          status: "failed",
-          effectSeq: nextEffectSeq++,
-          requestId: rid,
-          revision: currentRev,
-          actionIndex: out.failedIndex ?? executedList.length,
-          capability: "host.action",
-          effect: "graphics",
-        });
-        added++;
-      }
-    } else if (!isPlanFailed && ((out.executedCount ?? 0) > 0 || out.status === "partial_failure" || out.status === "failed")) {
-      const totalExec = out.executedCount ?? 0;
-      for (let i = 0; i < totalExec; i++) {
-        ledger.push({
-          status: "executed",
-          effectSeq: nextEffectSeq++,
-          requestId: rid,
-          revision: currentRev,
-          actionIndex: i,
-          capability: "host.action",
-          effect: "graphics",
-        });
-        added++;
-      }
-      if (out.status === "partial_failure" || out.status === "failed") {
-        ledger.push({
-          status: "failed",
-          effectSeq: nextEffectSeq++,
-          requestId: rid,
-          revision: currentRev,
-          actionIndex: out.failedIndex ?? totalExec,
-          capability: "host.action",
-          effect: "graphics",
-        });
-        added++;
-      }
-    }
-    const ok = out.status === "ok";
-    const status = ok ? "run_completed" : out.status === "denied" ? "run_denied" : "host_failure";
-    return {
-      ok,
-      status,
-      code: ok ? undefined : out.status === "denied" ? "AUTHORITY_DENIED" : "HOST_FAILURE",
-      requestId: rid,
-      revision: currentRev,
-      commit: { status: "unchanged" },
-      host: {
-        status: out.status,
-        executedCount: out.executedCount ?? 0,
-        failedIndex: out.failedIndex ?? null,
-        unexecutedCount: out.unexecutedCount ?? 0,
-        rolledBack: false,
-      },
-      diagnostic: out.message ?? out.error?.message ?? "",
-      effectsAdded: added,
-    };
+    const r = { ok: false, status: "rejected", code: "INVALID_REQUEST", requestId: req?.requestId ?? null, revision: lastRev, effectsAdded: 0 };
+    r.presentation = wrapPresentation(r);
+    return r;
   }
 
   return {
-    apply: applyCore,
-    getState: makeState,
-    getExport: () => makeState().export,
+    apply,
+    getState() {
+      const hash = `sha256:${sha256Hex(lastSource)}`;
+      return {
+        revision: lastRev,
+        sourceHash: hash,
+        source: lastSource,
+        generation: lastGen,
+        history: {
+          undoDepth: lastCanUndo ? 1 : 0,
+          redoDepth: lastCanRedo ? 1 : 0,
+          totalEntries: (lastCanUndo ? 1 : 0) + (lastCanRedo ? 1 : 0),
+          totalBytes: utf8Bytes(lastSource),
+          withinLimits: utf8Bytes(lastSource) <= maxHistoryBytes,
+        },
+        pendingCount: 0,
+        ledgerLength: ledger.length,
+        grants: {
+          allowedCapabilities: Array.from(grants.allowedCapabilities),
+          allowedEffects: Array.from(grants.allowedEffects),
+          maxActions: grants.maxActions,
+          maxPayloadBytes: grants.maxPayloadBytes,
+        },
+        export: {
+          schema: EXPORT_SCHEMA,
+          source: lastSource,
+          sourceHash: hash,
+        },
+      };
+    },
+    getExport() {
+      const exp = mgr.handle({ requestId: `obs-exp-${obsSeq++}`, sessionId, operation: "export" });
+      const src = exp.exportedSource ?? lastSource;
+      return { schema: EXPORT_SCHEMA, source: src, sourceHash: `sha256:${sha256Hex(src)}` };
+    },
     getLedger: () => ledger.slice(),
   };
 }
