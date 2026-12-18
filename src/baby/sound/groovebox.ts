@@ -181,6 +181,53 @@ export function buildScore(p: BabyPattern, tuning: string, tempoBpm: RatValue): 
   return Object.freeze({ id: p.id, tempoBpm, tuning, pattern: p, events: Object.freeze(events), totalBeats });
 }
 
+/**
+ * Groove templates: structured per-16th microtiming/velocity shapes.
+ * Offsets are exact rational beats (multiples of 1/96 beat = 1/4 of a 16th at
+ * subdivision 1/4). Amount scales offsets linearly and is kept rational via
+ * an integer numerator over 1000, so expansion remains exact and MIDI-exact
+ * whenever the unscaled template is.
+ */
+export interface GrooveTemplate {
+  readonly id: string;
+  readonly label: string;
+  readonly offsets96: readonly number[]; // length 16, units of 1/96 beat
+  readonly velocityCurve: readonly number[]; // length 16, multipliers 0.6..1.15
+}
+
+export const GROOVE_TEMPLATES: readonly GrooveTemplate[] = Object.freeze([
+  Object.freeze({ id: "house_push", label: "House Push", offsets96: Object.freeze([2, 0, 3, 0, 2, 0, 3, 1, 2, 0, 3, 0, 2, 1, 4, 0]), velocityCurve: Object.freeze([1.1, 0.75, 1.0, 0.8, 1.12, 0.75, 1.0, 0.82, 1.1, 0.76, 1.02, 0.8, 1.12, 0.78, 1.05, 0.8]) }),
+  Object.freeze({ id: "laid_back", label: "Laid Back", offsets96: Object.freeze([4, 6, 5, 7, 4, 6, 5, 8, 4, 6, 5, 7, 5, 6, 5, 7]), velocityCurve: Object.freeze([1.05, 0.8, 0.95, 0.78, 1.06, 0.8, 0.95, 0.8, 1.05, 0.8, 0.96, 0.78, 1.04, 0.8, 0.95, 0.8]) }),
+  Object.freeze({ id: "broken_neutral", label: "Broken (Neutral)", offsets96: Object.freeze([0, 3, -2, 0, 0, 4, -3, 1, 0, 2, -2, 0, 1, 3, -1, 0]), velocityCurve: Object.freeze([1.08, 0.72, 0.98, 0.85, 1.1, 0.7, 0.95, 0.84, 1.06, 0.74, 0.97, 0.85, 1.09, 0.73, 0.96, 0.83]) }),
+]);
+
+export function getGrooveTemplate(id: string): GrooveTemplate {
+  const t = GROOVE_TEMPLATES.find((x) => x.id === id);
+  if (!t) bad("UNKNOWN_GROOVE", `unknown groove template '${id}'`);
+  return t as GrooveTemplate;
+}
+
+/** Return a new pattern with template microtiming/velocity applied per absolute step index. Inputs are never mutated. */
+export function applyGroove(p: BabyPattern, templateId: string, amount: number): BabyPattern {
+  if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0 || amount > 1) bad("INVALID_GROOVE", "amount must be finite in [0, 1]");
+  const t = getGrooveTemplate(templateId);
+  validatePattern(p);
+  const amtN = Math.round(amount * 1000);
+  const tracks = p.tracks.map((track) => {
+    const steps = track.steps.map((st, i) => {
+      const idx = i % 16;
+      const off96 = t.offsets96[idx]!;
+      const offRat = makeRat(off96 * amtN, 96 * 1000, undefined, "DIVISION_BY_ZERO");
+      const micro = st.microtiming ? addRat(st.microtiming, offRat, undefined) : offRat;
+      const velBase = st.velocity ?? 0.8;
+      const velocity = Math.min(1, Math.max(0, velBase * (1 + (t.velocityCurve[idx]! - 1) * amount)));
+      return Object.freeze({ ...st, microtiming: micro, velocity });
+    });
+    return Object.freeze({ ...track, steps: Object.freeze(steps) });
+  });
+  return Object.freeze({ ...p, tracks: Object.freeze(tracks) });
+}
+
 // ---- Structural Artificial Ears ----
 export function analyseScore(score: BabyScore): AnalysisReport {
   const ev = score.events;

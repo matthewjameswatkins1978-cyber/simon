@@ -184,6 +184,28 @@ test("Baby Sound: sampler time-stretch / granular / stutter are bounded and dete
   void sr;
 });
 
+test("Baby Sound: groove templates apply exact microtiming without mutating the pattern", async () => {
+  const { applyGroove, GROOVE_TEMPLATES } = await import("../src/baby/sound/groovebox.js");
+  assert.equal(GROOVE_TEMPLATES.length, 3);
+  const pattern: BabyPattern = {
+    id: "g", bars: 1, stepsPerBar: 4, subdivisionBeats: rat(1, 4), swing: 0, seed: 1,
+    tracks: [{ id: "k", presetId: "drum_kick", kind: "drums", lengthSteps: 4, steps: [{ on: true, velocity: 0.8 }, { on: true }, { on: false }, { on: true, microtiming: rat(1, 96) }] }],
+  };
+  const grooved = applyGroove(pattern, "house_push", 1);
+  assert.equal(pattern.tracks[0]!.steps[0]!.microtiming, undefined); // input untouched
+  const ev = expandPattern(grooved);
+  // step 0: house_push offset +2/96 beat
+  assert.deepEqual([ev[0]!.onset.n, ev[0]!.onset.d], [1, 48]);
+  // step 3: 3/4 beat + 1/96 existing + 0 offset = 73/96
+  const step3 = ev.find((e) => e.onset.n * 96 >= 70 * e.onset.d);
+  assert.ok(step3);
+  const halfway = applyGroove(pattern, "house_push", 0.5);
+  const evHalf = expandPattern(halfway);
+  assert.deepEqual([evHalf[0]!.onset.n, evHalf[0]!.onset.d], [1, 96]);
+  assert.throws(() => applyGroove(pattern, "nope", 0.5), /unknown groove/);
+  assert.throws(() => applyGroove(pattern, "house_push", 2), /amount/);
+});
+
 test("Baby Sound: committed Simon example parses against baby.sound library", () => {
   const src = readFileSync(new URL("../../examples/baby/sound/four_bar_sounds.simon", import.meta.url), "utf8");
   const lib = BABY_SOUND_CONTRIBUTION.pureLibraries[0]!;
