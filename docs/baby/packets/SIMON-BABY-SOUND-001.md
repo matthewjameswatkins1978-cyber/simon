@@ -32,7 +32,7 @@ Build **Simon Baby Sound** (`baby.sound`), a compact, AI-first, human-friendly g
 ## SHARED INTERFACE OBLIGATIONS
 
 - Conform to `CreativeComponentContract`, `PortSpec`, `SemanticControlMapping`, `Timebase`, `ModulationRoute`, and `AnalysisReport` in `docs/baby/ARCHITECTURE.md`.
-- Register all symbols in `src/library/` (Layer A/B + Layer C `ExecutableExample`s verified by `simon doctor`).
+- Register local contracts via an exported `BabyFrameworkContribution` (`pureLibraries`, optional `capabilities`, `overlays`, `docs`, `examples`) conforming to `src/baby/shared/contracts.ts`; Antigravity exclusively wires central `src/library/` registration and `package.json` exports.
 - Expose `audio_ref` handles (`{ kind: "handle", domain: "audio", id, sampleRate, channels, frames }`) rather than passing sample arrays through Simon.
 - Never execute the Simon interpreter inside audio callbacks; offline rendering only.
 
@@ -68,3 +68,10 @@ A standalone groovebox composition + render pipeline that can:
 ## ATTENTION
 
 Escalate on GitHub issue `#4` if `PortSpec` / `Timebase` lacks a required musical unit or if host WAV/sampler memory bounds conflict with Stage B demo requirements.
+
+## COLLABORATION
+
+Per [`docs/baby/REUSE_AND_OWNERSHIP.md`](../REUSE_AND_OWNERSHIP.md) §2.1, collaborate directly and economically with peers (Switchboard if operational, GitHub issue `#4` for durable record) while respecting write boundaries:
+- **Maths ↔ Sound:** oscillators, modulation, and DSP.
+- **Sound ↔ Graphics:** audiovisual expression and timing triggers.
+- **Connect ↔ Sound:** `PortSpec`, adapters, and patchbay interoperability.

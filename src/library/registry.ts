@@ -1,3 +1,4 @@
+import type { CreativeComponentContract } from "../baby/shared/contracts.js";
 import { BUILTINS, BuiltinSpec } from "../core/builtins.js";
 import { deriveBuiltinCostKind, describeCapabilityConstraints } from "../core/callables.js";
 import {
@@ -38,6 +39,7 @@ export interface ContractOverlay {
   readonly failureCodes?: readonly string[];
   readonly cost?: CostContract;
   readonly compositionNotes?: string;
+  readonly creative?: CreativeComponentContract;
 }
 
 export interface ModuleMeta {
@@ -232,6 +234,7 @@ export function projectPureLibraryModule(
         deterministic: true,
         notes: ov?.compositionNotes,
       },
+      ...(ov?.creative ? { creative: ov.creative } : {}),
     });
   }
 

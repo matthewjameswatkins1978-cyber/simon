@@ -41,7 +41,7 @@ Build **Simon Baby Connect** (`baby.connect`), the typed digital patchbay, share
 ## SHARED INTERFACE OBLIGATIONS
 
 - Implement the exact patchbay, `Timebase`, `ModulationRoute`, and `AnalysisReport` contracts defined in `docs/baby/ARCHITECTURE.md` §§3–5.
-- Register all symbols in `src/library/` (Layer A/B + Layer C `ExecutableExample`s verified by `simon doctor`).
+- Register local contracts via an exported `BabyFrameworkContribution` (`pureLibraries`, optional `capabilities`, `overlays`, `docs`, `examples`) conforming to `src/baby/shared/contracts.ts`; Antigravity exclusively wires central `src/library/` registration and `package.json` exports.
 - Never silently coerce units/rates or grant capabilities.
 
 ## DEPENDENCIES
@@ -75,3 +75,8 @@ A standalone patchbay & time/modulation engine that can:
 ## ATTENTION
 
 Escalate on GitHub issue `#4` if any adapter signature or `Timebase` field in `src/baby/shared/contracts.ts` needs adjustment during integration.
+
+## COLLABORATION
+
+Per [`docs/baby/REUSE_AND_OWNERSHIP.md`](../REUSE_AND_OWNERSHIP.md) §2.1, collaborate directly and economically with peers (Switchboard if operational, GitHub issue `#4` for durable record) while respecting write boundaries:
+- **Connect ↔ Maths, Sound, Graphics:** continuous interoperability, typed sockets, adapters, and shared timing.

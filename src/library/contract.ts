@@ -1,3 +1,4 @@
+import type { CreativeComponentContract } from "../baby/shared/contracts.js";
 import { sha256Hex } from "../core/hash.js";
 import { SimonType, typeToString } from "../core/types.js";
 
@@ -84,6 +85,7 @@ export interface SemanticContract {
   readonly cost: CostContract;
   readonly composition: CompositionProfile;
   readonly provenance?: SemanticProvenance;
+  readonly creative?: CreativeComponentContract;
 }
 
 export interface ExecutableExample {

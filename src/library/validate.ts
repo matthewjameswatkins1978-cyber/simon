@@ -1,3 +1,4 @@
+import { validateCreativeComponentContract } from "../baby/shared/contracts.js";
 import { BUILTIN_MAP } from "../core/builtins.js";
 import { check } from "../core/checker.js";
 import { plan } from "../core/eval.js";
@@ -15,7 +16,8 @@ export interface ValidationIssue {
     | "SIGNATURE_DRIFT"
     | "EXAMPLE_CHECK_FAILED"
     | "EXAMPLE_PLAN_FAILED"
-    | "ORPHAN_DOC";
+    | "ORPHAN_DOC"
+    | "INVALID_CREATIVE_CONTRACT";
   readonly severity: "error" | "warning";
   readonly targetId: string;
   readonly message: string;
@@ -77,6 +79,16 @@ export function validateLibraryEcosystem(
 
     if (!contract.cost || !contract.cost.fuelFormula || !contract.cost.allocationsFormula) {
       issues.push({ code: "MISSING_COST", severity: "error", targetId: entry.symbolId, message: `Incomplete CostContract for '${entry.symbolId}'` });
+    }
+    if (contract.creative) {
+      for (const err of validateCreativeComponentContract(contract.creative)) {
+        issues.push({
+          code: "INVALID_CREATIVE_CONTRACT",
+          severity: "error",
+          targetId: entry.symbolId,
+          message: `CreativeComponentContract error on '${entry.symbolId}': ${err}`,
+        });
+      }
     }
 
     if ((entry.moduleKind === "host_pure" || entry.moduleKind === "core_builtin") && entry.authority.kind !== "pure") {

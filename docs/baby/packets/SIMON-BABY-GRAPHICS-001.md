@@ -37,7 +37,7 @@ Build **Simon Baby Graphics** (`baby.graphics`), a compact, AI-first, human-frie
 ## SHARED INTERFACE OBLIGATIONS
 
 - Conform to `CreativeComponentContract`, `PortSpec`, `SemanticControlMapping` (e.g., `weight`, `roughness`, `density`, `contrast`, `movement`), `Timebase`, and `AnalysisReport` in `docs/baby/ARCHITECTURE.md`.
-- Register all symbols in `src/library/` (Layer A/B + Layer C `ExecutableExample`s verified by `simon doctor`).
+- Register local contracts via an exported `BabyFrameworkContribution` (`pureLibraries`, optional `capabilities`, `overlays`, `docs`, `examples`) conforming to `src/baby/shared/contracts.ts`; Antigravity exclusively wires central `src/library/` registration and `package.json` exports.
 - Keep scenes as editable `graphic_scene` / `vector_geom` records; large raster buffers use opaque `raster_ref` host handles.
 
 ## DEPENDENCIES
@@ -71,3 +71,10 @@ A standalone artistic workshop module that can:
 ## ATTENTION
 
 Escalate on GitHub issue `#4` if font-metric approximation in pure JS requires a shared host capability contract or if `PortSpec` needs additional graphic/color metadata.
+
+## COLLABORATION
+
+Per [`docs/baby/REUSE_AND_OWNERSHIP.md`](../REUSE_AND_OWNERSHIP.md) §2.1, collaborate directly and economically with peers (Switchboard if operational, GitHub issue `#4` for durable record) while respecting write boundaries:
+- **Maths ↔ Graphics:** geometry, fields, and procedural art.
+- **Sound ↔ Graphics:** audiovisual expression and event triggers.
+- **Connect ↔ Graphics:** `PortSpec`, adapters, and patchbay interoperability.

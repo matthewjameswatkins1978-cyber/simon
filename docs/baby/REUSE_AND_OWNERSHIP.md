@@ -85,6 +85,19 @@ All dispositions follow Simon's core invariants: zero runtime dependencies, brow
 
 **Shared Interface Change Protocol:** `simon.baby.v1` is versioned. If a specialist agent discovers a genuine gap in `src/baby/shared/` or `docs/baby/ARCHITECTURE.md`, it must post the proposed delta on GitHub issue `#4` for Antigravity review rather than silently editing shared files or another framework's directory.
 
+### 2.1 Specialist Collaboration Protocol
+
+The four Pi specialists collaborate directly, proactively, and economically throughout implementation:
+
+- **Share & Assist:** Share useful algorithms, research, prototypes, and discoveries; ask other specialists for domain expertise when encountering problems; offer assistance when another specialist hits a blocker.
+- **Cross-Review & Reuse:** Review proposed interfaces from the perspective of each specialist's own library, test each other's components in practical cross-library examples, and eliminate duplicated mechanisms.
+- **Key Pairings:**
+  - **Maths ↔ Sound:** oscillators, modulation, and DSP.
+  - **Maths ↔ Graphics:** geometry, fields, and procedural art.
+  - **Sound ↔ Graphics:** audiovisual expression.
+  - **Connect ↔ All Three:** continuous interoperability, typed sockets, adapters, and shared timing.
+- **Channels & Boundaries:** Use Switchboard where operational, with GitHub issue `#4` as the durable record. Respect individual write boundaries—collaboration never grants permission to unilaterally modify another specialist's code. Report shared architectural issues to Antigravity; Antigravity coordinates integration rather than bottlenecking every peer conversation.
+
 ---
 
 ## 3. Verified Communication Mechanism

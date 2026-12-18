@@ -69,6 +69,7 @@ export interface PortSpec {
   readonly simonType: SimonType; // Uses src/core/types.ts directly
   readonly signalKind: SignalKind;
   readonly rate: SignalRate;
+  readonly numericRateHz?: number;
   readonly unit: SignalUnit;
   readonly range?: { readonly min: number; readonly max: number; readonly clamp?: boolean };
   readonly cardinality: "single" | "list" | "stream_ref";
@@ -92,6 +93,8 @@ export interface SemanticControlMapping {
 
 export interface CreativeComponentContract {
   readonly componentId: string; // e.g. "baby.sound.subtractive_bass"
+  readonly version: string;
+  readonly implementationDigest: string; // sha256:...
   readonly framework: BabyFramework;
   readonly purpose: string;
   readonly status: ComponentStatus;
@@ -142,7 +145,7 @@ Connections are as intuitive as plugging cables into a mixer, while remaining st
 
 ### 3.1 Signal Categories and Representation
 
-Every signal carried over a wire is an ordinary immutable Simon value, or—for large media—an opaque **host-owned handle record** (`{ kind: "handle", domain, id, meta }`) so raw audio sample arrays and large raster buffers never cross the Simon interpreter:
+Every signal carried over a wire is an ordinary immutable Simon value, or—for large media—an opaque **host-owned handle record** (`{ kind: "handle", domain, id, sessionId, readOnly: true, bytes, meta }`) verified against a trusted host `MediaHandleRegistry` (never trusting caller-supplied taint or forged handles, and never persisted in cartridges) so raw audio sample arrays and large raster buffers never cross the Simon interpreter:
 
 | Category | `signalKind` | Simon Representation | Notes |
 |---|---|---|---|
@@ -157,11 +160,11 @@ Every signal carried over a wire is an ordinary immutable Simon value, or—for 
 
 A wire `srcNode.srcPort -> dstNode.dstPort` is valid if and only if all five checks pass:
 
-1. **Type Assignability**: `isAssignable(srcPort.simonType, dstPort.simonType)` using [`src/core/types.ts`](../../src/core/types.ts).
-2. **Signal Kind**: `srcPort.signalKind === dstPort.signalKind`, OR an explicit adapter node is inserted (e.g., `event -> trigger`, `audio_ref -> control` via envelope follower).
-3. **Unit Compatibility**: `srcPort.unit === dstPort.unit`, OR one is `"none"` where explicitly permitted, OR an explicit unit-conversion adapter is inserted (`midi <-> hz`, `beat <-> sec`, `deg <-> rad`, `norm <-> range`). **Silent unit coercion is forbidden.**
-4. **Rate Compatibility**: `srcPort.rate === dstPort.rate`, OR `"static"` feeding any rate, OR an explicit rate adapter is inserted (`sample_and_hold`, `linear_interp`, `quantize_to_frame`, `trigger_to_gate`).
-5. **Authority & Taint**: Pure outputs may feed any compatible port. Untrusted external inputs (Stage C connectors) carry `tainted: true` and are refused at privileged capability sinks unless passed through an explicit validation/sanitization adapter.
+1. **Type Assignability**: Reject holes/unresolved types (`UNRESOLVED_TYPE`), then check `isAssignable(srcPort.simonType, dstPort.simonType)` using [`src/core/types.ts`](../../src/core/types.ts).
+2. **Signal Kind & Cardinality**: `srcPort.signalKind === dstPort.signalKind` and `srcPort.cardinality === dstPort.cardinality`, OR an explicit adapter node is inserted (e.g., `event -> trigger`, `audio_ref -> control` via envelope follower).
+3. **Unit & Range Compatibility**: `srcPort.unit === dstPort.unit` (or `"none"` wildcard) and `srcPort.range` is contained in `dstPort.range` (unless `dstPort.range.clamp` or an explicit range adapter is inserted). **Silent unit coercion is forbidden.**
+4. **Rate Compatibility**: `srcPort.rate === dstPort.rate` (and matching `numericRateHz` when both specify one), OR `"static"` feeding any rate, OR an explicit rate adapter is inserted (`sample_and_hold`, `linear_interp`, `quantize_to_frame`, `trigger_to_envelope`).
+5. **Authority & Taint**: Pure outputs may feed any compatible port. Trusted host metadata (`MediaHandleRegistry` + `HostGrants`) governs privileged sinks—never caller-supplied taint flags or unverified handle IDs.
 
 When a direct connection fails checks 2–4, `baby.connect` MUST refuse the bare wire with a diagnostic (`SIGNAL_MISMATCH`, `UNIT_MISMATCH`, `RATE_MISMATCH`) and return a machine-readable `suggestedAdapters[]` list.
 
@@ -173,7 +176,7 @@ When a direct connection fails checks 2–4, `baby.connect` MUST refuse the bare
   - `connect.mix_scalar` (weighted sum with explicit `clamp` / `gain`),
   - `connect.mix_audio` (host-side summing with headroom/clipping report),
   - `connect.compose_scene` (explicit z-order / layer composition).
-- **Cycles & Feedback**: Static topological sort (Kahn/DFS) rejects combinational cycles with `CYCLE_WITHOUT_DELAY`. Feedback is allowed **only** across an explicit `connect.delay` or `connect.state` node declaring:
+- **Cycles & Feedback**: Static topological sort (Kahn/DFS) over **both** wire edges and `ModulationRoute` edges rejects combinational cycles with `CYCLE_WITHOUT_DELAY`. Feedback is allowed **only** across an explicit `connect.delay` or `connect.state` node declaring:
   - `delaySteps >= 1` (or `delaySamples >= 1` / `delayFrames >= 1`),
   - `initialValue`,
   - finite feedback bound (`maxGain` or `clampRange`).
@@ -192,8 +195,12 @@ All time-aware operations share one explicit `Timebase` record anchored on exact
 
 ```ts
 export interface Timebase {
-  readonly tempoBpm: number; // positive finite, default 120
-  readonly meter: { readonly num: number; readonly den: number }; // default { num: 4, den: 4 }
+  readonly tempoBpm: RatValue; // canonical positive rational, e.g. { n: 120, d: 1 }
+  readonly meter: {
+    readonly num: number;
+    readonly den: number;
+    readonly beatUnit: "quarter" | "meter_denominator";
+  }; // e.g. 4/4 quarter or 6/8 meter_denominator
   readonly ppq: number; // safe integer >= 1, default 960
   readonly sampleRate: number; // safe integer in [8000, 96000], default 48000
   readonly fps: number; // safe integer in [1, 120], default 24
@@ -207,7 +214,7 @@ export interface Timebase {
 |---|---|---|
 | `bars:beats` -> `beats` | `(bar - 1) * (meter.num * 4 / meter.den) + (beat - 1)` | Exact rational |
 | `beats` -> `seconds` | `beats * (60 / tempoBpm)` | Exact rational when `tempoBpm` rational; finite float otherwise |
-| `beats` -> `ticks` | `time.to_ticks(tRat, ppq)` | Exact integer; rejects inexact (`INEXACT_TICKS`) |
+| `beats` -> `ticks` | `time.to_ticks(tRat, ppq)` | Exact integer; rejects inexact (`INEXACT_TICK_CONVERSION`) |
 | `seconds` -> `audio sample` | `Math.floor(sec * sampleRate)` (default `floor`; `round` opt-in) | Integer sample frame index `>= 0` |
 | `seconds` -> `animation frame` | `Math.floor(sec * fps)` | Matches `SharedClock` (`exhibit/lib/shared-clock.ts`) |
 | `seconds` -> `simulation step` | `Math.floor(sec * stepRateHz)` | Bounded by `maxSubsteps` per frame/window |
@@ -216,7 +223,7 @@ export interface Timebase {
 
 ### 4.3 Offline Rendering vs. Host-Managed Real-Time
 
-- **Primary Model (Stage B)**: Deterministic offline rendering over a bounded `[start, end)` window. Given identical `(patch, seed, timebase, quality)`, outputs are bit-for-bit reproducible.
+- **Primary Model (Stage B)**: Deterministic offline rendering over a bounded `[start, end)` window. Given identical `(patch, seed, timebase, quality)`, outputs are bit-for-bit reproducible within a JS engine (cross-engine transcendental float differences are qualified with measured tolerances rather than assumed bitwise-identical).
 - **Extensible Host-Managed Real-Time**: Hosts may drive interactive playback using `SharedClock` (`exhibit/lib/shared-clock.ts`) and `LookaheadScheduler` (`exhibit/lib/lookahead-scheduler.ts`), pre-planning bounded lookahead windows off the audio/render thread. **The Simon interpreter never executes inside an audio callback.** No unverified hard-real-time latency guarantees are claimed; real-time admitted workloads must be measured per host.
 
 ### 4.4 Universal Modulation
@@ -283,7 +290,7 @@ export interface AnalysisReport {
   - *Visual/Raster*: OKLCH palette distribution, WCAG/APCA contrast ratios, text legibility/min-size, edge density, negative-space ratio, quadrant visual-weight balance, symmetry score, low-cost SVG/thumbnail preview.
   - *Epistemic rule*: Do not optimize every work toward generic symmetry or even balance; controlled dissonance is valid, and human visual review governs artistic taste.
 - **Baby Maths (Numerical Rigour & Explanation)**:
-  - Distinguishes `exact` (e.g., rational arithmetic, exact rotation trace) vs `approximate` (IEEE-754 float64) vs `estimated` (Monte Carlo / iterative fit); reports residuals, condition/convergence status, refusal reasons, and `explain()` method summaries.
+  - Distinguishes `exact` (e.g., rational arithmetic) vs `approximate` (IEEE-754 float64, including floating-point rotation/spiral cells with measured drift) vs `estimated` (Monte Carlo / iterative fit); reports residuals, condition/convergence status, refusal reasons, and `explain()` method summaries.
 - **Baby Connect (Routing & Execution Transparency)**:
   - Reports node/wire topology, active adapters, cycle/delay inventory, queue depth/overflow counters, and fuel/memory/time budget breakdown.
 
@@ -310,7 +317,7 @@ Creative projects save and reopen using `SIMON-CARTRIDGE-001` (`src/cartridge/` 
 - `libraries`: required pure library IDs (e.g. `["std.math", "std.music_voicing", "baby.maths"]`).
 - `capabilities`: `{ required, optional }` — **requests only; host grants decide**.
 - `seed`: deterministic non-negative safe integer.
-- `initialState`: JSON-safe (`<= 32,768 B`) serialized patch graph, parameters, modulation routes, named variations, and `Timebase` / render settings.
+- `initialState`: JSON-safe (`<= 32,768 B`) serialized patch graph, parameters, modulation routes, `babyPins` (pinned `componentId`, `version`, `creativeDigest`, `implementationDigest`), named variations, and `Timebase` / render settings. Transient `MediaHandleRef` IDs are forbidden in cartridge state (`TRANSIENT_HANDLE_IN_CARTRIDGE`).
 - `assets`: non-executable, `sha256`-verified, path-confined assets with provenance/license metadata.
 - `resources`: clamped with `Math.min(hostLimit, requestedLimit)`.
 
@@ -407,7 +414,7 @@ let g1 = connect.graph({ tempoBpm: 120, sampleRate: 48000, fps: 24 })
 ## 8. First Integrated Audiovisual Demonstration Specification (Stage B Vertical Slice)
 
 **Title:** *Harmonic Engraving*  
-**Timebase:** `tempoBpm: 120`, `meter: 4/4`, `ppq: 960`, `sampleRate: 48000`, `fps: 24`, duration `4 bars` (`8.0 s`, `384,000` audio frames, `193` video frames `[0..192]`).  
+**Timebase:** `tempoBpm: { n: 120, d: 1 }`, `meter: 4/4 (quarter)`, `ppq: 960`, `sampleRate: 48000`, `fps: 24`, duration `4 bars` (`8.0 s`, `384,000` audio frames, `192` video frames `[0..191]` on `[0, 8)`; any optional end-state frame at `t = 8.0 s` is labelled separately).  
 **Seed:** `42` (deterministic across Node and Browser).
 
 1. **Baby Maths**: Computes a coupled damped harmonic trajectory (`osc_exact_bake`), an R² low-discrepancy sample set (`N = 64`), and a 19-op SDF field with `field-fit/1` / dual-number gradient, emitting an `AnalysisReport` (`exact` vs `approximate` tags, residual bounds, `explain()` summary).

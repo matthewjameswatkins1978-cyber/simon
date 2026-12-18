@@ -32,7 +32,7 @@ Build **Simon Baby Maths** (`baby.maths`), a playful yet numerically rigorous ma
 ## SHARED INTERFACE OBLIGATIONS
 
 - Conform to `CreativeComponentContract`, `PortSpec` (`scalar`, `vector`, `field`, `control`), `Timebase`, and `AnalysisReport` in `docs/baby/ARCHITECTURE.md`.
-- Register all symbols in `src/library/` (Layer A/B + Layer C `ExecutableExample`s verified by `simon doctor`).
+- Register local contracts via an exported `BabyFrameworkContribution` (`pureLibraries`, optional `capabilities`, `overlays`, `docs`, `examples`) conforming to `src/baby/shared/contracts.ts`; Antigravity exclusively wires central `src/library/` registration and `package.json` exports.
 - Expose `sample_control`, `to_series`, and `field_eval` ports so `baby.graphics` and `baby.sound` can consume mathematical outputs directly through `baby.connect`.
 
 ## DEPENDENCIES
@@ -66,3 +66,10 @@ A standalone numerical & dynamical playground that can:
 ## ATTENTION
 
 Escalate on GitHub issue `#4` if `FieldExpr` record representation needs a shared type alias in `src/baby/shared/contracts.ts` for `baby.graphics` interoperability.
+
+## COLLABORATION
+
+Per [`docs/baby/REUSE_AND_OWNERSHIP.md`](../REUSE_AND_OWNERSHIP.md) §2.1, collaborate directly and economically with peers (Switchboard if operational, GitHub issue `#4` for durable record) while respecting write boundaries:
+- **Maths ↔ Sound:** oscillators, modulation, and DSP.
+- **Maths ↔ Graphics:** geometry, fields, and procedural art.
+- **Connect ↔ Maths:** `PortSpec`, adapters, and patchbay interoperability.

@@ -116,6 +116,10 @@
     "./cartridge": {
       "types": "./dist/src/cartridge/index.d.ts",
       "import": "./dist/src/cartridge/index.js"
+    },
+    "./baby/shared": {
+      "types": "./dist/src/baby/shared/index.d.ts",
+      "import": "./dist/src/baby/shared/index.js"
     }
   },
   "scripts": {
