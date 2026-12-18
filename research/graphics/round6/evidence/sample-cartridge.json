@@ -1,0 +1,78 @@
+{
+  "format": "simon-cartridge",
+  "version": "0.1",
+  "meta": {
+    "id": "simon/exhibit-cross-media",
+    "title": "SIMON-004 cross-media exhibit"
+  },
+  "entries": {
+    "main.simon": {
+      "encoding": "utf8",
+      "data": "// SIMON-004 Integrated Cross-Media Exhibit:\n// One Euclidean pulse pattern transformed by rotate_k, reverse_pat, and invert_pitch\n// drives (1) a 2D turtle motif, (2) a tuned musical phrase with explicit onset/rest\n// policy on an exact rational beat clock, and (3) synchronized finite animation keyframes.\n\ntype Config = {\n  hits: num,\n  steps: num,\n  rotate_k: num,\n  reverse_pat: bool,\n  invert_pitch: bool,\n  tuning: text,\n  seed: num\n}\n\ntype PulseCtx = {\n  pat: list<bool>,\n  steps: num,\n  invert_pitch: bool,\n  tuning: text,\n  hue_base: num\n}\n\nfn pulse_to_cmd(active: bool, idx: num) -> { kind: text, val: num } {\n  if active { { kind: \"fwd\", val: 26 + (idx % 3) * 8 } } else { { kind: \"turn\", val: 45 } }\n}\n\nfn pulse_pair(active: bool, idx: num) -> list<{ kind: text, val: num }> {\n  let step_cmd = pulse_to_cmd(active, idx)\n  let turn_cmd = { kind: \"turn\", val: if active { 135 } else { 30 } }\n  [step_cmd, turn_cmd]\n}\n\nfn idx_to_cmd(idx: num, pat: list<bool>) -> list<{ kind: text, val: num }> {\n  let active = at_or(pat, idx, false)\n  pulse_pair(active, idx)\n}\n\nfn seg_to_action(seg: { x1: num, y1: num, x2: num, y2: num }, color: text) -> action {\n  gfx.segment(seg.x1, seg.y1, seg.x2, seg.y2, color, 2.2)\n}\n\nfn step_event(idx: num, ctx: PulseCtx) -> list<action> {\n  let active = at_or(ctx.pat, idx, false)\n  let beat_dur = time.rat(1, 2)\n  let t_start = time.mul(time.rat(idx, 1), beat_dur)\n  let deg = idx * 2 - 2\n  let base_step = music.scale_degree(0, [0, 2, 4, 7, 9], deg)\n  let pitch_step = if ctx.invert_pitch { music.invert(base_step, 4) } else { base_step }\n  let hz = music.step_to_hz(pitch_step, ctx.tuning)\n  let angle = idx * (360 / ctx.steps)\n  let rad = angle * math.pi() / 180\n  let radius = if active { 56 } else { 22 }\n  let kx = cos(rad) * radius\n  let ky = sin(rad) * radius\n  let scale = if active { 1.35 + (idx % 3) * 0.2 } else { 0.55 }\n  let rot = if active { angle + 45 } else { angle }\n  let color = if active {\n    gfx.hsl_hex(math.mod(ctx.hue_base + idx * 28, 360), 0.85, 0.64)\n  } else {\n    gfx.hsl_hex(math.mod(ctx.hue_base + 180, 360), 0.25, 0.36)\n  }\n  let kf = anim.keyframe(t_start.n, t_start.d, kx, ky, scale, rot, color)\n  if active {\n    [\n      music.tone(hz, t_start.n, t_start.d, beat_dur.n, beat_dur.d, 0.82, pitch_step, ctx.tuning),\n      kf\n    ]\n  } else {\n    [kf]\n  }\n}\n\non compose(e: Config) -> list<action> {\n  let base_pat = euclid(e.hits, e.steps)\n  let rot_pat = base_pat |> rotate(e.rotate_k)\n  let pat = if e.reverse_pat { rot_pat |> reverse() } else { rot_pat }\n  let indices = range(0, e.steps)\n  let cmds = if e.hits > 0 { indices |> map_ctx(pat, idx_to_cmd) |> flatten() } else { [] }\n  let segs = gfx.turtle_path(cmds, gfx.mat_id())\n  let r0 = rand.next(e.seed)\n  let hue_base = floor(r0.value * 360)\n  let motif_color = gfx.hsl_hex(hue_base, 0.8, 0.64)\n  let gfx_actions = segs |> map_ctx(motif_color, seg_to_action)\n  let pctx = {\n    pat,\n    steps: e.steps,\n    invert_pitch: e.invert_pitch,\n    tuning: e.tuning,\n    hue_base\n  }\n  let media_actions = indices |> map_ctx(pctx, step_event) |> flatten()\n  concat(gfx_actions, media_actions)\n}\n",
+      "bytes": 3118,
+      "sha256": "03a561c8da67f2ed139353feb7cf3e3b27362ec5d533623d5251ea46d7f2a324"
+    },
+    "lib/util.simon": {
+      "encoding": "utf8",
+      "data": "fn clamp(x: num, lo: num, hi: num) -> num { if x < lo { lo } else { if x > hi { hi } else { x } } }\n",
+      "bytes": 100,
+      "sha256": "a100d6a18cd3b5daa743808ca78855be3fc662ba7c1c14439ed0897062f5269c"
+    },
+    "assets/scene.svg": {
+      "encoding": "utf8",
+      "data": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"#101418\"/></svg>\n",
+      "bytes": 116,
+      "sha256": "7ebbe8323cbb99f54e9b4206ea37668bec629806ae16655c8c1c023ebe448cf3"
+    }
+  },
+  "source": {
+    "entry": "main.simon"
+  },
+  "modules": [
+    {
+      "path": "lib/util.simon",
+      "version": "0.1",
+      "sha256": "a100d6a18cd3b5daa743808ca78855be3fc662ba7c1c14439ed0897062f5269c"
+    }
+  ],
+  "state": {
+    "hits": 5,
+    "steps": 8,
+    "rotate_k": 0
+  },
+  "seed": 42,
+  "assets": [
+    {
+      "path": "assets/scene.svg",
+      "kind": "svg",
+      "bytes": 116
+    }
+  ],
+  "presentation": {
+    "title": "Cross-media exhibit",
+    "description": "One Euclidean pulse pattern driving motif, notes and animation.",
+    "aspect": "1:1",
+    "theme": "dark",
+    "interactive": true,
+    "autoplay": false
+  },
+  "author": "SIMON-004 exhibit (genuine source, a470c61 blob f9ec8808)",
+  "license": "MIT",
+  "capabilities": {
+    "requests": [
+      "gfx.segment",
+      "music.tone",
+      "anim.keyframe"
+    ],
+    "notes": "genuine SIMON-004 action set"
+  },
+  "resources": {
+    "maxFuel": 200000,
+    "maxNotes": 256,
+    "maxFrames": 240,
+    "maxSegments": 512
+  },
+  "integrity": {
+    "digest": "f54d6d1eccf619c3604af8d718feca147744599f8af0389f692c4d03d34331c8"
+  }
+}

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SIMON-GRAPHICS-006 cartridge embed measurements</title>
+<script>
+window.addEventListener("error", (e) => {
+  document.getElementById("results").textContent = "SCRIPT_ERROR: " + (e.error && e.error.stack ? e.error.stack : e.message);
+});
+</script>
+</head>
+<body>
+<h1>SIMON-GRAPHICS-006 — portable cartridge + safe embed (cross-implementation integrity)</h1>
+<p>No production Simon code runs here: this measures the research prototypes
+   (format + trust boundary). SUT claims are made only where directly tested.</p>
+<pre id="results">MEASUREMENTS_RUNNING</pre>
+<img src="/slow?ms=6000" alt="" width="1" height="1">
+<script type="module">
+  import { packCartridge, verifyCartridge } from '../lib/cartridge.js';
+  import { openForEmbed } from '../lib/embed-boundary.js';
+
+  const results = { harness: 'SIMON-GRAPHICS-006', ua: navigator.userAgent };
+
+  // INDEPENDENT hash implementation: crypto.subtle (node:crypto computed the
+  // committed digest in emit-artifacts.mjs — the two must agree)
+  const subtle = {
+    sha256Hex: async (text) => {
+      const bytes = new TextEncoder().encode(text);
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    },
+  };
+
+  // the committed sample cartridge (packed under node:crypto)
+  const committed = await fetch('../../evidence/sample-cartridge.json').then((r) => r.json());
+  const facts = await fetch('../../evidence/cartridge-facts.json').then((r) => r.json());
+
+  // 1. cross-implementation verification: crypto.subtle vs node:crypto
+  const t0 = performance.now();
+  const verified = await verifyCartridge(committed, subtle);
+  const verifyMs = performance.now() - t0;
+  results.crossImplementation = {
+    nodeDigest: facts.digest,
+    subtleDigest: verified.ok ? verified.report.digest : null,
+    agree: verified.ok && verified.report.digest === facts.digest,
+    verifyMs,
+  };
+
+  // 2. repack the same spec in-browser and compare digests (portability)
+  const simonSource = await fetch('../../../round3/prototypes/fixtures/exhibit-cross-media.simon').then((r) => r.text());
+  const utilSource = 'fn clamp(x: num, lo: num, hi: num) -> num { if x < lo { lo } else { if x > hi { hi } else { x } } }\n';
+  const sceneSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#101418"/></svg>\n';
+  const spec = {
+    meta: { id: 'simon/exhibit-cross-media', title: 'SIMON-004 cross-media exhibit' },
+    files: { 'main.simon': simonSource, 'lib/util.simon': utilSource, 'assets/scene.svg': sceneSvg },
+    sourceEntry: 'main.simon',
+    modules: [{ path: 'lib/util.simon', version: '0.1', sha256: await subtle.sha256Hex(utilSource) }],
+    state: { hits: 5, steps: 8, rotate_k: 0 },
+    seed: 42,
+    assets: [{ path: 'assets/scene.svg', kind: 'svg' }],
+    presentation: { title: 'Cross-media exhibit', description: 'One Euclidean pulse pattern driving motif, notes and animation.', aspect: '1:1', theme: 'dark', interactive: true, autoplay: false },
+    author: 'SIMON-004 exhibit (genuine source, a470c61 blob f9ec8808)',
+    license: 'MIT',
+    capabilities: { requests: ['gfx.segment', 'music.tone', 'anim.keyframe'], notes: 'genuine SIMON-004 action set' },
+    resources: { maxFuel: 200000, maxNotes: 256, maxFrames: 240, maxSegments: 512 },
+  };
+  const t1 = performance.now();
+  const repacked = await packCartridge(spec, subtle);
+  const packMs = performance.now() - t1;
+  results.repack = {
+    ok: repacked.ok,
+    packMs,
+    sameDigestAsNode: repacked.ok && repacked.cartridge.integrity.digest === facts.digest,
+  };
+
+  // 3. embed boundary: clamp + deny under a strict minimal host
+  const hostPolicy = { allowedCapabilities: ['gfx.segment'], limits: { maxFuel: 100000, maxNotes: 128 }, strict: false };
+  const embed = openForEmbed(verified, hostPolicy);
+  results.embed = {
+    ok: embed.ok,
+    granted: embed.ok ? embed.plan.capabilities.granted : null,
+    denied: embed.ok ? embed.plan.capabilities.denied : null,
+    clampedResources: embed.ok ? embed.plan.resources : null,
+    planBytes: embed.ok ? JSON.stringify(embed.plan).length : 0,
+    strictRefusal: openForEmbed(verified, { allowedCapabilities: ['gfx.segment'], limits: {}, strict: true }).error?.code || null,
+    zeroAuthority: openForEmbed(verified, { allowedCapabilities: [], limits: { maxFuel: 1000 }, strict: false }).plan.capabilities.granted.length === 0,
+  };
+
+  // 4. tamper probe: flip one source byte → verification must refuse
+  const tampered = JSON.parse(JSON.stringify(committed));
+  tampered.entries['main.simon'].data = tampered.entries['main.simon'].data.replace('Euclidean', 'Xuclidean');
+  const tamperRes = await verifyCartridge(tampered, subtle);
+  results.tamper = { refused: !tamperRes.ok, code: tamperRes.ok ? null : tamperRes.error.code };
+
+  results.size = {
+    rawBytes: facts.rawBytes,
+    cartridgeBytes: facts.cartridgeBytes,
+    overheadPercent: Math.round(((facts.cartridgeBytes - facts.rawBytes) / facts.rawBytes) * 100),
+  };
+
+  document.getElementById('results').textContent = JSON.stringify(results, null, 2);
+  document.title = 'MEASUREMENTS_DONE';
+</script>
+</body>
+</html>

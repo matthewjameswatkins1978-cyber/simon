@@ -1,0 +1,11 @@
+{
+  "format": "simon-cartridge/0.1",
+  "source": "genuine SIMON-004 exhibit source (round-3 fixture; blob f9ec8808 == a470c61:examples/exhibit_cross_media.simon)",
+  "digest": "f54d6d1eccf619c3604af8d718feca147744599f8af0389f692c4d03d34331c8",
+  "naiveOracleDigest": "f54d6d1eccf619c3604af8d718feca147744599f8af0389f692c4d03d34331c8",
+  "oracleAgreement": true,
+  "entries": 3,
+  "rawBytes": 3334,
+  "cartridgeBytes": 5255,
+  "note": "digest computed with node:crypto; the browser measurement recomputes with crypto.subtle (independent implementation)"
+}

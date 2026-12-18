@@ -1,0 +1,41 @@
+{
+  "harness": "SIMON-GRAPHICS-006",
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.0.0 Safari/537.36 Edg/160.0.0.0",
+  "crossImplementation": {
+    "nodeDigest": "f54d6d1eccf619c3604af8d718feca147744599f8af0389f692c4d03d34331c8",
+    "subtleDigest": "f54d6d1eccf619c3604af8d718feca147744599f8af0389f692c4d03d34331c8",
+    "agree": true,
+    "verifyMs": 1.5
+  },
+  "repack": {
+    "ok": true,
+    "packMs": 0.6999999992549419,
+    "sameDigestAsNode": true
+  },
+  "embed": {
+    "ok": true,
+    "granted": [
+      "gfx.segment"
+    ],
+    "denied": [
+      "music.tone",
+      "anim.keyframe"
+    ],
+    "clampedResources": {
+      "maxFuel": 100000,
+      "maxNotes": 128
+    },
+    "planBytes": 4099,
+    "strictRefusal": "EMBED_CAPABILITY_DENIED:music.tone,anim.keyframe",
+    "zeroAuthority": true
+  },
+  "tamper": {
+    "refused": true,
+    "code": "HASH_MISMATCH:main.simon"
+  },
+  "size": {
+    "rawBytes": 3334,
+    "cartridgeBytes": 5255,
+    "overheadPercent": 58
+  }
+}
