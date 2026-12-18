@@ -291,7 +291,16 @@ function checkSingleModule(params: {
   const nodeMap = new Map<number, NodeMeta>();
   const resolvedCtors = new Map<number, ResolvedCtorMeta>();
   const resolvedCalls = new Map<number, ResolvedCallPlan>();
-  let inDefaultExpr: boolean = false;
+  const fnDirectCaps = new Map<string, Set<string>>();
+  type DefaultEffectCheck = {
+    readonly fnName: string;
+    readonly paramName: string;
+    readonly span: Span;
+    readonly directCaps: Set<string>;
+    readonly calledLocalFns: Set<string>;
+  };
+  const defaultChecks: DefaultEffectCheck[] = [];
+  let activeDefault: DefaultEffectCheck | null = null;
   const capSpans = new Map<string, { effect: string; spans: Span[]; seen: Set<string> }>();
   let totalCapSpans = 0;
   let provenanceLimitReported = false;
@@ -631,7 +640,21 @@ function checkSingleModule(params: {
     if (!fn.exported) privateFnNames.add(fn.name);
     if (moduleId !== undefined) fnBindings.set(fn.name, { moduleId, fnName: fn.name });
     callEdges.set(fn.name, new Set());
+    fnDirectCaps.set(fn.name, new Set());
   }
+
+  const recordFnCallEffects = (calleeSig: CheckedFnSig) => {
+    if (calleeSig.moduleId !== undefined && calleeSig.moduleId !== moduleId) {
+      const depCaps = linkedDeps.get(calleeSig.moduleId)?.interface.exportedFunctions.get(calleeSig.name)?.requiredCapabilities ?? [];
+      for (const c of depCaps) {
+        if (currentFnName) fnDirectCaps.get(currentFnName)?.add(c);
+        if (activeDefault) activeDefault.directCaps.add(c);
+      }
+    } else if (functions.has(calleeSig.name)) {
+      if (currentFnName) callEdges.get(currentFnName)?.add(calleeSig.name);
+      if (activeDefault) activeDefault.calledLocalFns.add(calleeSig.name);
+    }
+  };
 
   const handlers = new Map<string, CheckedHandlerSig>();
   for (const h of ast.handlers) {
@@ -1051,6 +1074,7 @@ function checkSingleModule(params: {
           err("FN_ARITY_MISMATCH", `Function '${qual}' expects ${res.sig.params.length} parameters, combinator requires ${expectedArity}`, arg.span);
           return null;
         }
+        recordFnCallEffects(res.sig);
         recordNode(arg.id, "FnRef", arg.span, res.sig.returnType, scope);
         return res.sig;
       }
@@ -1066,7 +1090,7 @@ function checkSingleModule(params: {
       });
       return null;
     }
-    if (currentFnName && functions.has(arg.name)) callEdges.get(currentFnName)?.add(arg.name);
+    recordFnCallEffects(sig);
     if (sig.params.length !== expectedArity) {
       err("FN_ARITY_MISMATCH", `Function '${arg.name}' expects ${sig.params.length} parameters, combinator requires ${expectedArity}`, arg.span);
       return null;
@@ -1256,7 +1280,7 @@ function checkSingleModule(params: {
       case "unwrap_or": {
         const vT = checkArg(0);
         let payloadT: SimonType | undefined;
-        if (vT.kind === "variant" && (vT.name.startsWith("Option<") || vT.name.startsWith("Outcome<"))) {
+        if (vT.kind === "variant" && (vT.name === "Option" || vT.name.startsWith("Option<") || vT.name === "Outcome" || vT.name.startsWith("Outcome<"))) {
           payloadT = vT.constructors[0]?.fields[0]?.type;
         } else if (vT.kind !== "hole") {
           err("TYPE_MISMATCH", `unwrap_or expects Option<T> or Outcome<T>, found '${typeToString(vT)}'`, argSpan(0), {
@@ -1270,7 +1294,7 @@ function checkSingleModule(params: {
       case "ok_or": {
         const vT = checkArg(0);
         let payloadT: SimonType = TYPE_HOLE;
-        if (vT.kind === "variant" && vT.name.startsWith("Option<")) {
+        if (vT.kind === "variant" && (vT.name === "Option" || vT.name.startsWith("Option<"))) {
           payloadT = vT.constructors[0]?.fields[0]?.type ?? TYPE_HOLE;
         } else if (vT.kind !== "hole") {
           err("TYPE_MISMATCH", `ok_or expects Option<T>, found '${typeToString(vT)}'`, argSpan(0), {
@@ -1583,7 +1607,7 @@ function checkSingleModule(params: {
               for (const a of expr.target.args) checkExpr(a, scope, undefined, depth + 1);
               for (const na of expr.target.namedArgs ?? []) checkExpr(na.value, scope, undefined, depth + 1);
             } else {
-              if (currentFnName && functions.has(expr.target.callee)) callEdges.get(currentFnName)?.add(expr.target.callee);
+              recordFnCallEffects(fnSig);
               resolveCallArgs(
                 expr.target.id,
                 expr.target.callee,
@@ -1603,6 +1627,7 @@ function checkSingleModule(params: {
           const qualRes = resolveQualifiedFn(expr.target.capability, expr.target.span);
           if (qualRes.status === "found") {
             const fnSig = qualRes.sig;
+            recordFnCallEffects(fnSig);
             resolveCallArgs(
               expr.target.id,
               expr.target.capability,
@@ -1817,7 +1842,7 @@ function checkSingleModule(params: {
             for (const a of expr.args) checkExpr(a, scope, undefined, depth + 1);
             for (const na of expr.namedArgs ?? []) checkExpr(na.value, scope, undefined, depth + 1);
           } else {
-            if (currentFnName && functions.has(expr.callee)) callEdges.get(currentFnName)?.add(expr.callee);
+            recordFnCallEffects(fnSig);
             resolveCallArgs(expr.id, expr.callee, fnSig.params, expr.args, expr.namedArgs, undefined, expr.span, scope, depth);
             resultType = fnSig.returnType;
           }
@@ -1828,6 +1853,7 @@ function checkSingleModule(params: {
         const qualRes = resolveQualifiedFn(expr.capability, expr.span);
         if (qualRes.status === "found") {
           const fnSig = qualRes.sig;
+          recordFnCallEffects(fnSig);
           resolveCallArgs(expr.id, expr.capability, fnSig.params, expr.args, expr.namedArgs, undefined, expr.span, scope, depth);
           resultType = fnSig.returnType;
           recordNode(expr.id, "ModuleCall", expr.span, resultType, scope);
@@ -1866,14 +1892,8 @@ function checkSingleModule(params: {
           resultType = TYPE_ACTION;
           break;
         }
-        if (inDefaultExpr) {
-          err(
-            "DEFAULT_VALUE_EFFECT_FORBIDDEN",
-            `Default parameter value cannot call host capability '${contract.name}'`,
-            expr.span,
-            { suggestions: ["Use a pure expression as the default value"] }
-          );
-        }
+        if (currentFnName) fnDirectCaps.get(currentFnName)?.add(contract.name);
+        if (activeDefault) activeDefault.directCaps.add(contract.name);
         if (expr.namedArgs && expr.namedArgs.length > 0) {
           err(
             "NAMED_ARGS_UNSUPPORTED",
@@ -2139,10 +2159,18 @@ function checkSingleModule(params: {
     currentFnName = sig.name;
     for (const p of sig.params) {
       if (p.defaultValue) {
-        const prevInDefault: boolean = inDefaultExpr;
-        inDefaultExpr = true;
+        const dc: DefaultEffectCheck = {
+          fnName: sig.name,
+          paramName: p.name,
+          span: p.defaultValue.span,
+          directCaps: new Set(),
+          calledLocalFns: new Set(),
+        };
+        defaultChecks.push(dc);
+        const prevDefault: DefaultEffectCheck | null = activeDefault;
+        activeDefault = dc;
         const defT = checkExpr(p.defaultValue, new Map(), p.type);
-        inDefaultExpr = prevInDefault;
+        activeDefault = prevDefault;
         expectType(
           defT,
           p.type,
@@ -2174,6 +2202,37 @@ function checkSingleModule(params: {
   };
   for (const fnName of functions.keys()) {
     if ((color.get(fnName) ?? 0) === 0) dfsCycle(fnName, [fnName]);
+  }
+
+  const transitiveCapsCache = new Map<string, ReadonlySet<string>>();
+  const getTransitiveCaps = (fnName: string, visiting = new Set<string>()): ReadonlySet<string> => {
+    const cached = transitiveCapsCache.get(fnName);
+    if (cached) return cached;
+    if (visiting.has(fnName)) return new Set();
+    visiting.add(fnName);
+    const out = new Set<string>(fnDirectCaps.get(fnName) ?? []);
+    for (const next of callEdges.get(fnName) ?? []) {
+      for (const c of getTransitiveCaps(next, visiting)) out.add(c);
+    }
+    visiting.delete(fnName);
+    transitiveCapsCache.set(fnName, out);
+    return out;
+  };
+
+  for (const dc of defaultChecks) {
+    const caps = new Set<string>(dc.directCaps);
+    for (const callee of dc.calledLocalFns) {
+      for (const c of getTransitiveCaps(callee)) caps.add(c);
+    }
+    if (caps.size > 0) {
+      const sortedCaps = Array.from(caps).sort();
+      err(
+        "DEFAULT_VALUE_EFFECT_FORBIDDEN",
+        `Default value for parameter '${dc.paramName}' of '${dc.fnName}' cannot construct host capability actions (uses: ${sortedCaps.join(", ")})`,
+        dc.span,
+        { suggestions: ["Use a pure expression as the default value"] }
+      );
+    }
   }
 
   for (const h of handlers.values()) {
@@ -2231,7 +2290,7 @@ function checkSingleModule(params: {
             ...(p.defaultValue ? { defaultSource: formatExpr(p.defaultValue) } : {}),
           })),
           returnType: sig.returnType,
-          requiredCapabilities: reqCapNames,
+          requiredCapabilities: Object.freeze(Array.from(getTransitiveCaps(sig.name)).sort()),
           span: tagSpan(sig.decl.span),
         });
       }

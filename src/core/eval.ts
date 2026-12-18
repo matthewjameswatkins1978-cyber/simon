@@ -122,10 +122,9 @@ function valuesEqual(a: SimonValue, b: SimonValue, tracker: Tracker, depth = 0):
     }
     if (isVariantValue(a) || isVariantValue(b)) {
       if (!isVariantValue(a) || !isVariantValue(b)) return false;
-      const sameFam =
-        a.type === b.type ||
-        (a.type.startsWith("Option<") && b.type.startsWith("Option<")) ||
-        (a.type.startsWith("Outcome<") && b.type.startsWith("Outcome<"));
+      const isOpt = (s: string) => s === "Option" || s.startsWith("Option<");
+      const isOut = (s: string) => s === "Outcome" || s.startsWith("Outcome<");
+      const sameFam = a.type === b.type || (isOpt(a.type) && isOpt(b.type)) || (isOut(a.type) && isOut(b.type));
       return sameFam && a.tag === b.tag && valuesEqual(a.fields, b.fields, tracker, depth + 1);
     }
     const ak = Object.keys(a);
