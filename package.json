@@ -85,6 +85,10 @@
       "types": "./dist/src/stdlib/music.d.ts",
       "import": "./dist/src/stdlib/music.js"
     },
+    "./std/music-voicing": {
+      "types": "./dist/src/stdlib/music-voicing.d.ts",
+      "import": "./dist/src/stdlib/music-voicing.js"
+    },
     "./std/pattern": {
       "types": "./dist/src/stdlib/pattern.d.ts",
       "import": "./dist/src/stdlib/pattern.js"

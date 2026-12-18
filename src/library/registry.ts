@@ -16,6 +16,7 @@ import { CONSOLE_MANIFEST } from "../host/console-capabilities.js";
 import { EXHIBIT_MANIFEST } from "../host/exhibit-capabilities.js";
 import { REFERENCE_MANIFEST } from "../host/reference-capabilities.js";
 import { ALL_STD_LIBRARIES } from "../stdlib/index.js";
+import { STD_MUSIC_VOICING } from "../stdlib/music-voicing.js";
 import {
   CatalogueEntry,
   CatalogueModule,
@@ -470,6 +471,123 @@ export const CURATED_CONTRACT_OVERLAYS: Readonly<Record<string, ContractOverlay>
       "CANCELLED",
     ],
   },
+  "voicing.voice": {
+    domains: ["music", "voicing", "harmony"],
+    roles: ["constructor", "voice_spec"],
+    paramMeanings: {
+      id: "Unique non-empty voice identifier",
+      min: "Minimum inclusive pitch step",
+      max: "Maximum inclusive pitch step",
+      max_leap: "Maximum per-transition step leap (>= 0), or -1 for unbounded",
+    },
+    failureCodes: ["INVALID_ARGUMENT", "ALLOCATION_LIMIT"],
+  },
+  "voicing.default_style": {
+    domains: ["music", "voicing", "harmony"],
+    roles: ["constructor", "style_spec"],
+    paramMeanings: {
+      forbid_parallel: "Pitch-class intervals (e.g. [7, 0] for fifths/octaves in 12-EDO) forbidden in parallel motion",
+      max_spacing: "Maximum adjacent-voice step distance (>= 0), or -1 for unbounded",
+    },
+    failureCodes: ["INVALID_ARGUMENT", "ALLOCATION_LIMIT"],
+  },
+  "voicing.style": {
+    domains: ["music", "voicing", "harmony"],
+    roles: ["constructor", "style_spec"],
+    paramMeanings: {
+      forbid_parallel: "Pitch-class intervals forbidden in parallel motion",
+      max_spacing: "Maximum adjacent-voice step distance (>= 0), or -1 for unbounded",
+      allow_unison: "Allow adjacent voices to share the same step",
+      allow_crossing: "Allow voices to cross register order",
+      motion_weight: "Weight applied to L1 voice motion cost (default 10)",
+      hand_weight: "Weight applied to guitar hand-position shift cost (default 2)",
+      static_weight: "Weight applied to static chord span/fret cost (default 1)",
+    },
+    failureCodes: ["INVALID_ARGUMENT", "ALLOCATION_LIMIT"],
+  },
+  "voicing.guitar": {
+    domains: ["music", "voicing", "guitar"],
+    roles: ["constructor", "guitar_spec"],
+    paramMeanings: {
+      open_steps: "Open string steps ordered low-to-high matching voice count",
+      max_fret: "Maximum inclusive fret number (>= 0)",
+      max_span: "Maximum inclusive fret span across fretted notes (>= 0)",
+    },
+    failureCodes: ["INVALID_ARGUMENT", "ALLOCATION_LIMIT"],
+  },
+  "voicing.tuning_steps": {
+    domains: ["music", "voicing", "tuning"],
+    roles: ["tuning_resolver"],
+    guarantees: ["Returns Ok(octave_steps) for '12-edo', '19-edo', '31-edo', or 'edo:<N>' (2..1200), else Err('[INVALID_TUNING] ...')"],
+    failureCodes: ["FUEL_EXHAUSTED"],
+  },
+  "voicing.solve": {
+    domains: ["music", "voicing", "harmony", "microtonal"],
+    roles: ["global_optimizer", "dynamic_programming"],
+    paramMeanings: {
+      chords: "Progression of 1..32 chords, each a non-empty list of integer pitch classes",
+      voices: "1..6 explicit VoiceSpec records ordered low-to-high (when allow_crossing is false)",
+      tuning: "Explicit tuning: '12-edo', '19-edo', '31-edo', or 'edo:<N>'",
+      style: "VoicingStyle record from voicing.default_style or voicing.style",
+    },
+    guarantees: [
+      "Returns Outcome<VoicingSolution>: Ok(solution) is globally optimal over all feasible candidates within ceilings (<=6 voices, <=32 chords, <=256 candidates/chord, <=25,000 transitions), or Err('[CODE] ...') with actionable diagnostic",
+      "Deterministic lexicographical tie-breaking; never truncates a search and claims optimality",
+    ],
+    invariants: [
+      "Pure, deterministic, no host effects",
+      "Meters candidate generation, trie nodes, transitions, and output allocations against caller fuel/allocation budgets",
+    ],
+    failureCodes: ["FUEL_EXHAUSTED", "ALLOCATION_LIMIT"],
+    cost: {
+      kind: "bounded_host",
+      fuelFormula: "O(sum_t candidates[t] + transitions_tested * voices)",
+      allocationsFormula: "O(sum_t candidates[t] + chords * 3)",
+      outputBound: "chords <= 32, voices <= 6",
+      refusalConditions: ["FUEL_EXHAUSTED", "ALLOCATION_LIMIT", "PURE_LIB_OUTPUT_TOO_LARGE"],
+      measured: true,
+    },
+  },
+  "voicing.solve_guitar": {
+    domains: ["music", "voicing", "guitar", "harmony"],
+    roles: ["global_optimizer", "dynamic_programming"],
+    paramMeanings: {
+      chords: "Progression of 1..32 chords, each a non-empty list of integer pitch classes",
+      voices: "1..6 explicit VoiceSpec records matching guitar string count",
+      tuning: "Explicit tuning: '12-edo', '19-edo', '31-edo', or 'edo:<N>'",
+      style: "VoicingStyle record from voicing.default_style or voicing.style",
+      guitar: "GuitarSpec record from voicing.guitar",
+    },
+    guarantees: [
+      "Returns Outcome<VoicingSolution> with explicit frets, span, and hand-position costs; globally optimal within ceilings or Err('[CODE] ...')",
+    ],
+    invariants: [
+      "Pure, deterministic, no host effects",
+      "Meters candidate generation, trie nodes, transitions, and output allocations against caller fuel/allocation budgets",
+    ],
+    failureCodes: ["FUEL_EXHAUSTED", "ALLOCATION_LIMIT"],
+    cost: {
+      kind: "bounded_host",
+      fuelFormula: "O(sum_t candidates[t] + transitions_tested * voices)",
+      allocationsFormula: "O(sum_t candidates[t] + chords * 3)",
+      outputBound: "chords <= 32, voices <= 6",
+      refusalConditions: ["FUEL_EXHAUSTED", "ALLOCATION_LIMIT", "PURE_LIB_OUTPUT_TOO_LARGE"],
+      measured: true,
+    },
+  },
+  "voicing.validate": {
+    domains: ["music", "voicing", "harmony"],
+    roles: ["validator"],
+    guarantees: ["Checks a candidate steps_list against all voice, spacing, leap, and parallel-interval constraints and computes exact cost"],
+    failureCodes: ["FUEL_EXHAUSTED", "ALLOCATION_LIMIT"],
+    cost: {
+      kind: "linear",
+      fuelFormula: "1 + len(steps_list)",
+      allocationsFormula: "1 + len(violations)",
+      refusalConditions: ["FUEL_EXHAUSTED", "ALLOCATION_LIMIT"],
+      measured: true,
+    },
+  },
 };
 
 const STDLIB_META: Readonly<Record<string, ModuleMeta>> = {
@@ -481,6 +599,7 @@ const STDLIB_META: Readonly<Record<string, ModuleMeta>> = {
   "std.music": { domains: ["music", "tuning"], summary: "Integer pitch steps, explicit EDO/just tunings, scale degrees, chords, and voice leading" },
   "std.pattern": { domains: ["pattern", "music", "rhythm"], summary: "Exact-rational timed Segment/TimedEvent algebra, Euclidean rhythms, chords, tracks, and canons" },
   "std.scene": { domains: ["graphics", "scene", "geometry"], summary: "Immutable retained scene constructors, styling, transforms, and composition" },
+  "std.music_voicing": { domains: ["music", "voicing", "harmony", "guitar", "microtonal"], summary: "Optional bounded global constrained DP voice leading for 12/19/31-EDO, custom EDO, and guitar fretboards" },
 };
 
 const UNMEASURED_NATIVE_COST: CostContract = {
@@ -733,7 +852,7 @@ export function buildEcosystemFromSources(opts: {
 export function createDefaultEcosystem(): LibraryEcosystem {
   return buildEcosystemFromSources({
     includeBuiltins: true,
-    pureLibraries: ALL_STD_LIBRARIES,
+    pureLibraries: [...ALL_STD_LIBRARIES, STD_MUSIC_VOICING],
     capabilityModules: [
       {
         moduleId: "cap.reference",

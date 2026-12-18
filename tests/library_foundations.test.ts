@@ -7,6 +7,7 @@ import { CONSOLE_MANIFEST } from "../src/host/console-capabilities.js";
 import { EXHIBIT_MANIFEST } from "../src/host/exhibit-capabilities.js";
 import { REFERENCE_MANIFEST } from "../src/host/reference-capabilities.js";
 import { ALL_STD_LIBRARIES, STD_MATH, STD_PATTERN } from "../src/stdlib/index.js";
+import { STD_MUSIC_VOICING } from "../src/stdlib/music-voicing.js";
 import {
   computeModuleDigest,
   createDefaultEcosystem,
@@ -26,7 +27,7 @@ test("library: stable semantic identities, deterministic digests, and live valid
   );
 
   const report = validateLibraryEcosystem(eco1, {
-    pureLibraries: ALL_STD_LIBRARIES,
+    pureLibraries: [...ALL_STD_LIBRARIES, STD_MUSIC_VOICING],
     manifests: [
       { moduleId: "cap.reference", manifest: REFERENCE_MANIFEST },
       { moduleId: "cap.exhibit", manifest: EXHIBIT_MANIFEST },

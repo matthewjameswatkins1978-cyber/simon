@@ -219,6 +219,36 @@ const DOCS: readonly ExtendedDoc[] = [
       },
     ],
   },
+  {
+    symbolId: "std.music_voicing#voicing.solve",
+    explanation: "Solves global constrained dynamic-programming voice leading across a chord progression with explicit tuning, voice registers, leap bounds, spacing, and parallel-interval rules.",
+    compositionNotes: "Returns Outcome<VoicingSolution>; pattern-match Ok(sol) / Err(msg) to handle infeasible or out-of-bounds inputs explicitly.",
+    diagnosticsHints: ["[INFEASIBLE] reports the failing chord transition and rejection counts; [CANDIDATE_LIMIT]/[TRANSITION_LIMIT] indicate search ceiling exceeded."],
+    examples: [
+      {
+        title: "Two-chord 12-EDO SATB cadence",
+        source: 'on go() -> { state: num, actions: list<action> } {\n  let voices = [voicing.voice("bass", -24, 0, 7), voicing.voice("tenor", -12, 12, 7), voicing.voice("soprano", 0, 24, 7)]\n  let style = voicing.default_style([7, 0], 12)\n  let res = voicing.solve([[7, 11, 2], [0, 4, 7]], voices, "12-edo", style)\n  let cost = match res {\n    Ok(sol) => sol.cost,\n    Err(_) => -1\n  }\n  { state: cost, actions: [] }\n}',
+        libraries: ["std.music_voicing"],
+        capabilities: [],
+        event: "go",
+        expectedStatus: "valid",
+      },
+    ],
+  },
+  {
+    symbolId: "std.music_voicing#voicing.solve_guitar",
+    explanation: "Solves global constrained voice leading with explicit guitar fretboard feasibility (open string steps, max fret, max finger span, and hand-shift cost).",
+    examples: [
+      {
+        title: "Two-chord guitar cadence",
+        source: 'on go() -> { state: num, actions: list<action> } {\n  let voices = [voicing.voice("d", -10, 14, 8), voicing.voice("g", -5, 19, 8), voicing.voice("b", -1, 23, 8)]\n  let style = voicing.default_style([7, 0], -1)\n  let gtr = voicing.guitar([-10, -5, -1], 12, 4)\n  let res = voicing.solve_guitar([[5, 9, 0], [0, 4, 7]], voices, "12-edo", style, gtr)\n  let cost = match res {\n    Ok(sol) => sol.cost,\n    Err(_) => -1\n  }\n  { state: cost, actions: [] }\n}',
+        libraries: ["std.music_voicing"],
+        capabilities: [],
+        event: "go",
+        expectedStatus: "valid",
+      },
+    ],
+  },
 ];
 
 export const DEFAULT_EXTENDED_DOCS: ExtendedDocsRegistry = new Map(DOCS.map((d) => [d.symbolId, d]));

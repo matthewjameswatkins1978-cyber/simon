@@ -10,6 +10,7 @@ import { REFERENCE_MANIFEST } from "./host/reference-capabilities.js";
 import { createDefaultEcosystem, validateLibraryEcosystem } from "./library/index.js";
 import { startTerminalRepl } from "./repl/terminal.js";
 import { ALL_STD_LIBRARIES } from "./stdlib/index.js";
+import { STD_MUSIC_VOICING } from "./stdlib/music-voicing.js";
 import { formatTestReportHuman, formatTestReportJson, runTestSuite, TestSuiteSpec } from "./testing/index.js";
 
 function flag(name: string): string | undefined {
@@ -98,7 +99,7 @@ const moduleResolver = createOfflineCliModuleResolver(flags("--module-dir"), fla
 if (cmd === "doctor") {
   const eco = createDefaultEcosystem();
   const report = validateLibraryEcosystem(eco, {
-    pureLibraries: ALL_STD_LIBRARIES,
+    pureLibraries: [...ALL_STD_LIBRARIES, STD_MUSIC_VOICING],
     manifests: [{ moduleId: "cap.reference", manifest: REFERENCE_MANIFEST }],
     ...(moduleResolver ? { moduleResolver } : {}),
   });
