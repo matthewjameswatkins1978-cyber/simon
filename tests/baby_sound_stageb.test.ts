@@ -299,6 +299,33 @@ test("Baby Sound: 19-EDO score renders with explicit tuning end-to-end", async (
   assert.ok(a.peak > 0.02);
 });
 
+test("Baby Sound: Connect-shaped modulation patch validates against sound contract ports", async () => {
+  // Mirrors baby.connect-001's model (shared contracts only): an LFO component
+  // modulating baby.sound.synth_voice.brightness, topology checked by the
+  // shared validator Connect builds on. No Connect code is imported/copied.
+  const { validatePatchGraphTopology } = await import("../src/baby/shared/contracts.js");
+  const synth = BABY_SOUND_CREATIVE_CONTRACTS.find((c) => c.componentId === "baby.sound.synth_voice")!;
+  const brightness = synth.inputs.find((p) => p.name === "brightness")!;
+  assert.equal(brightness.modulatable, true);
+  assert.equal(brightness.unit, "norm");
+  const nodes = [{ id: "lfo" }, { id: "synth" }];
+  const modulations = [{
+    id: "m1",
+    source: { nodeId: "lfo", port: "out" },
+    target: { nodeId: "synth", port: "brightness" },
+    mode: "bipolar_scale" as const, depth: 0.4,
+    outRange: { min: 0, max: 1 }, clamp: true as const,
+  }];
+  const ok = validatePatchGraphTopology(nodes, [], modulations);
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  // feedback from synth audio back into modulation would be a cycle without delay:
+  const cyclic = validatePatchGraphTopology(nodes, [], [
+    ...modulations,
+    { id: "m2", source: { nodeId: "synth", port: "audio" }, target: { nodeId: "lfo", port: "in" }, mode: "add" as const, depth: 0.5, outRange: { min: 0, max: 1 }, clamp: true as const },
+  ]);
+  assert.equal(cyclic.ok, false, JSON.stringify(cyclic));
+});
+
 test("Baby Sound: committed Simon example parses against baby.sound library", () => {
   const src = readFileSync(new URL("../../examples/baby/sound/four_bar_sounds.simon", import.meta.url), "utf8");
   const lib = BABY_SOUND_CONTRIBUTION.pureLibraries[0]!;
