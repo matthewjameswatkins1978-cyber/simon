@@ -243,6 +243,7 @@ export interface Limits {
   readonly maxModuleDepth: number;
   readonly maxTotalSourceBytes: number;
   readonly maxTotalAstNodes: number;
+  readonly maxPatternWork: number;
 }
 
 export const DEFAULT_LIMITS: Limits = Object.freeze({
@@ -263,6 +264,7 @@ export const DEFAULT_LIMITS: Limits = Object.freeze({
   maxModuleDepth: 8,
   maxTotalSourceBytes: 131_072,
   maxTotalAstNodes: 8_000,
+  maxPatternWork: 16_384,
 });
 
 export interface CapabilityParam {

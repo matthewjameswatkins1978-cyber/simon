@@ -368,7 +368,8 @@ export function createLibraryIndex(ecosystem: LibraryEcosystem, view?: RuntimeAu
               diagnostic.code === "MISSING_TYPE_CONTEXT" ||
               diagnostic.code === "AMBIGUOUS_CONSTRUCTOR" ||
               diagnostic.code === "UNKNOWN_CONSTRUCTOR" ||
-              diagnostic.code === "PATTERN_TYPE_MISMATCH"
+              diagnostic.code === "PATTERN_TYPE_MISMATCH" ||
+              diagnostic.code === "MATCH_ANALYSIS_LIMIT"
             ? "type_valid"
             : "contract_validated";
 
@@ -379,6 +380,7 @@ export function createLibraryIndex(ecosystem: LibraryEcosystem, view?: RuntimeAu
         AMBIGUOUS_CONSTRUCTOR: "Multiple visible variant types declare the same constructor tag.",
         MISSING_TYPE_CONTEXT: "Generic built-in constructors like None or Err need an expected Option<T> or Outcome<T> type.",
         PATTERN_TYPE_MISMATCH: "The pattern shape or literal type does not match the scrutinee type.",
+        MATCH_ANALYSIS_LIMIT: "Pattern-matrix analysis exceeded the bounded work/cell budget and failed closed to preserve soundness.",
       };
 
       return {

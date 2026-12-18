@@ -1,6 +1,14 @@
 import { BUILTIN_MAP } from "./builtins.js";
 import { validateScalarConstraint, utf8ByteLength } from "./data.js";
-import { findMissingWitness, formatWitness, isPatternUseful, PatCell, WILD_CELL } from "./exhaustiveness.js";
+import {
+  createExhaustivenessBudget,
+  ExhaustivenessBudget,
+  findMissingWitness,
+  formatWitness,
+  isPatternUseful,
+  PatCell,
+  WILD_CELL,
+} from "./exhaustiveness.js";
 import { sha256Hex } from "./hash.js";
 import {
   ExportedFnInfo,
@@ -270,8 +278,10 @@ function checkSingleModule(params: {
   readonly linkedDeps: ReadonlyMap<string, LinkedModule>;
   readonly depInfos: readonly ModuleDependencyInfo[];
   readonly buildLinkedModule: boolean;
+  readonly patternBudget?: ExhaustivenessBudget;
 }): SingleModuleCheckResult {
   const { ast, source, sourceDigest, context, limits, pureFunctions, moduleId, linkedDeps, depInfos, buildLinkedModule } = params;
+  const patternBudget = params.patternBudget ?? createExhaustivenessBudget(limits.maxPatternWork);
   const diagnostics: Diagnostic[] = [];
   const holes: HoleInfo[] = [];
   const nodeMap = new Map<number, NodeMeta>();
@@ -1864,10 +1874,26 @@ function checkSingleModule(params: {
           const armScope = new Map(scope);
           const boundNames = new Set<string>();
           const cell = checkPattern(arm.pattern, scrutT, armScope, boundNames, depth + 1);
-          if (scrutT.kind !== "hole" && !isPatternUseful(patMatrix, [scrutT], [cell], 0, limits.maxNesting)) {
-            err("UNREACHABLE_MATCH_CASE", "Match arm is unreachable (covered by earlier arms)", arm.pattern.span, {
-              suggestions: ["Remove or reorder this match arm"],
-            });
+          if (scrutT.kind !== "hole" && !patternBudget.exhausted) {
+            const useRes = isPatternUseful(patMatrix, [scrutT], [cell], patternBudget);
+            if (useRes.kind === "unreachable") {
+              err("UNREACHABLE_MATCH_CASE", "Match arm is unreachable (covered by earlier arms)", arm.pattern.span, {
+                suggestions: ["Remove or reorder this match arm"],
+              });
+            } else if (useRes.kind === "budget_exhausted") {
+              err(
+                "MATCH_ANALYSIS_LIMIT",
+                `Pattern match usefulness analysis exceeded maxPatternWork (${limits.maxPatternWork}); ${useRes.reason}`,
+                arm.pattern.span,
+                {
+                  suggestions: [
+                    "Simplify nested or wide pattern combinations",
+                    "Add an explicit wildcard '_' catch-all arm",
+                    "Increase limits.maxPatternWork if this matrix is intentional",
+                  ],
+                }
+              );
+            }
           }
           patMatrix.push([cell]);
           const armT = checkBlock(arm.body, armScope, branchType, depth + 1);
@@ -1885,13 +1911,26 @@ function checkSingleModule(params: {
             }
           }
         }
-        if (scrutT.kind !== "hole") {
-          const witness = findMissingWitness(patMatrix, [scrutT], 0, limits.maxNesting);
-          if (witness) {
-            const wStr = formatWitness(witness[0]!);
+        if (scrutT.kind !== "hole" && !patternBudget.exhausted) {
+          const exhRes = findMissingWitness(patMatrix, [scrutT], patternBudget);
+          if (exhRes.kind === "missing") {
+            const wStr = formatWitness(exhRes.witness[0]!);
             err("NON_EXHAUSTIVE_MATCH", `Non-exhaustive match on '${typeToString(scrutT)}'; missing case '${wStr}'`, expr.span, {
               suggestions: [`Add match arm '${wStr} => ...'`],
             });
+          } else if (exhRes.kind === "budget_exhausted") {
+            err(
+              "MATCH_ANALYSIS_LIMIT",
+              `Pattern match exhaustiveness analysis exceeded maxPatternWork (${limits.maxPatternWork}); ${exhRes.reason}`,
+              expr.span,
+              {
+                suggestions: [
+                  "Simplify nested or wide pattern combinations",
+                  "Add an explicit wildcard '_' catch-all arm",
+                  "Increase limits.maxPatternWork if this matrix is intentional",
+                ],
+              }
+            );
           }
         }
         resultType = branchType ?? TYPE_HOLE;
@@ -2066,6 +2105,7 @@ export function checkAst(
   }
 
   const pureReg = registerPureLibraries(context, limits);
+  const patternBudget = createExhaustivenessBudget(limits.maxPatternWork);
   const hasModules = Boolean((ast.imports && ast.imports.length > 0) || ast.moduleDecl);
 
   if (!hasModules) {
@@ -2079,6 +2119,7 @@ export function checkAst(
       linkedDeps: new Map(),
       depInfos: [],
       buildLinkedModule: false,
+      patternBudget,
     });
     const allDiags = [...pureReg.diagnostics, ...res.diagnostics].slice(0, limits.maxDiagnostics);
     const status = allDiags.length > 0 ? "invalid" : res.holes.length > 0 ? "incomplete" : "valid";
@@ -2391,6 +2432,7 @@ export function checkAst(
       linkedDeps: depDeps,
       depInfos,
       buildLinkedModule: true,
+      patternBudget,
     });
     for (const d of depCheck.diagnostics) {
       if (graphDiagnostics.length < limits.maxDiagnostics) graphDiagnostics.push(d);
@@ -2432,6 +2474,7 @@ export function checkAst(
     linkedDeps: rootDeps,
     depInfos: rootDepInfos,
     buildLinkedModule: true,
+    patternBudget,
   });
 
   if (rootRes.linkedModule) {
