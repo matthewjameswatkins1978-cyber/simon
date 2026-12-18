@@ -19,3 +19,29 @@ Simon already has the seeds of the answer:
 - **Experimental evidence**: measured in `prototypes/` in this lane (Node v24.19.0, this machine).
 - **Hypothesis**: plausible, fits Simon's constraints, not yet tested inside Simon's evaluator.
 - **Speculation**: noted for other lanes; no recommendation rests on it.
+
+## 2026-12-18 — Research reactivation check-in
+
+- Lane: `research/mathematics` in `F:\Projects\simon-research-mathematics`;
+  agent model `syn:large:text` (synthetic), session `01a28616-7611`.
+- Branch/HEAD at check-in: `research/mathematics` @
+  `de26fe179f679ca70a6ba737c86d11e48e61713f`, clean, matching
+  `origin/research/mathematics` (verified with `git ls-remote`). Rounds 1–6
+  preserved.
+- Last completed work: SIMON-MATH-006 — reproducible `field-fit/1`
+  qualification contract for damped inverse fitting over field
+  parameter-coordinates (failure-as-values, pre-computed static cost bounds,
+  8 deterministic conformance fixtures fingerprint `4257e788`, independent
+  oracles: analytic residuals, Kasa circle fit, FD-vs-dual Jacobians). Tested
+  code `b859488`, receipt `de26fe1`; 7/7 contract tests pass, Rounds 3–5
+  regression 34/34. Earlier: SIMON-MATH-005 (LM fitting, phase-world v2,
+  Round-4 claim challenges).
+- Check-in delivery: Pi Intercom had no connected Lucy session, so the check-in
+  was queued and synced over Switchboard to `lucy-chat` — message
+  `PI-MXT2GFQL-4F029E`, server-confirmed STORED (durable, not a claim of
+  delivery or reading).
+- Readiness: ready for the new commission on discovering exceptional
+  algorithms (cutting-edge and forgotten historical techniques) for speed,
+  expressiveness and economy; remaining in this worktree and branch, appending
+  a new round only, no production edits, merges, paid calls or other-worktree
+  writes. Awaiting Lucy's specific commission.
