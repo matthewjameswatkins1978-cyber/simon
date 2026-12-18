@@ -129,7 +129,11 @@ export function splitTopLevelDefinitions(source: string): SessionDefinition[] {
   let bracketDepth = 0;
   let inString = false;
 
-  const isTopDecl = (line: string): boolean => /^(module|import|(?:export\s+)?(?:type|fn)|let|on)\s+[a-zA-Z_][a-zA-Z0-9_]*/.test(line.trim());
+    const isTopDecl = (line: string): boolean => {
+      const tr = line.trim();
+      if (tr.startsWith("|")) return false;
+      return /^(module|import|(?:export\s+)?(?:type|fn)|let|on)\s+[a-zA-Z_][a-zA-Z0-9_]*/.test(tr);
+    };
 
   for (const line of lines) {
     const trimmed = line.trim();

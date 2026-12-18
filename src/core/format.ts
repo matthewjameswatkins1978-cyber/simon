@@ -1,4 +1,4 @@
-import { BlockExpr, Expr, Program, TypeExpr } from "./types.js";
+import { BlockExpr, Expr, Pattern, Program, TypeExpr } from "./types.js";
 
 function fmtType(t: TypeExpr): string {
   switch (t.kind) {
@@ -6,8 +6,42 @@ function fmtType(t: TypeExpr): string {
       return t.name;
     case "ListType":
       return `list<${fmtType(t.item)}>`;
+    case "GenericType":
+      return `${t.name}<${t.args.map(fmtType).join(", ")}>`;
     case "RecordType":
       return `{ ${t.fields.map((f) => `${f.name}: ${fmtType(f.typeExpr)}`).join(", ")} }`;
+  }
+}
+
+function fmtPattern(p: Pattern): string {
+  switch (p.kind) {
+    case "WildcardPat":
+      return "_";
+    case "IdentPat":
+      return p.name;
+    case "LitPat":
+      return typeof p.value === "string" ? formatTextLit(p.value) : String(p.value);
+    case "RecordPat":
+      if (p.fields.length === 0) return "{}";
+      return `{ ${p.fields
+        .map((f) =>
+          f.shorthand || (f.pattern.kind === "IdentPat" && f.pattern.name === f.name)
+            ? f.name
+            : `${f.name}: ${fmtPattern(f.pattern)}`
+        )
+        .join(", ")} }`;
+    case "VariantPat": {
+      const head = p.qualifier ? `${p.qualifier}.${p.tag}` : p.tag;
+      if (p.positional) return `${head}(${fmtPattern(p.positional)})`;
+      if (p.fields.length === 0) return head;
+      return `${head} { ${p.fields
+        .map((f) =>
+          f.shorthand || (f.pattern.kind === "IdentPat" && f.pattern.name === f.name)
+            ? f.name
+            : `${f.name}: ${fmtPattern(f.pattern)}`
+        )
+        .join(", ")} }`;
+    }
   }
 }
 
@@ -116,6 +150,23 @@ function fmtExpr(e: Expr, indent: number): string {
       return `${e.callee}(${e.args.map((a) => fmtExpr(a, indent)).join(", ")})`;
     case "CapCallExpr":
       return `${e.capability}(${e.args.map((a) => fmtExpr(a, indent)).join(", ")})`;
+    case "VariantCtorExpr": {
+      const head = e.qualifier ? `${e.qualifier}.${e.tag}` : e.tag;
+      if (e.fields.length === 0) return `${head} {}`;
+      return `${head} { ${e.fields
+        .map((f) => (f.shorthand || (f.value.kind === "Ident" && f.value.name === f.name) ? f.name : `${f.name}: ${fmtExpr(f.value, indent)}`))
+        .join(", ")} }`;
+    }
+    case "MatchExpr": {
+      const pad = "  ".repeat(indent + 1);
+      const closePad = "  ".repeat(indent);
+      const scrut = wrapIf(e.scrutinee, indent, e.scrutinee.kind === "VariantCtorExpr");
+      const arms = e.arms.map((a) => {
+        const bodyStr = a.exprBody && a.body.lets.length === 0 ? fmtExpr(a.body.result, indent + 1) : fmtBlock(a.body, indent + 1);
+        return `${pad}${fmtPattern(a.pattern)} => ${bodyStr}`;
+      });
+      return `match ${scrut} {\n${arms.join("\n")}\n${closePad}}`;
+    }
   }
 }
 
@@ -124,7 +175,8 @@ function fmtBlock(b: BlockExpr, indent: number): string {
   const closePad = "  ".repeat(indent);
   const lines: string[] = ["{"];
   for (const l of b.lets) {
-    lines.push(`${pad}let ${l.name} = ${fmtExpr(l.value, indent + 1)}`);
+    const lhs = l.pattern ? fmtPattern(l.pattern) : l.name;
+    lines.push(`${pad}let ${lhs} = ${fmtExpr(l.value, indent + 1)}`);
   }
   lines.push(`${pad}${fmtExpr(b.result, indent + 1)}`);
   lines.push(`${closePad}}`);
@@ -155,6 +207,13 @@ export function format(program: Program): string {
   for (const ta of program.typeAliases) {
     const exp = ta.exported ? "export " : "";
     parts.push(`${exp}type ${ta.name} = ${fmtType(ta.typeExpr)}`);
+  }
+  for (const vd of program.variants ?? []) {
+    const exp = vd.exported ? "export " : "";
+    const ctors = vd.constructors
+      .map((c) => (c.fields.length === 0 ? c.tag : `${c.tag} { ${c.fields.map((f) => `${f.name}: ${fmtType(f.typeExpr)}`).join(", ")} }`))
+      .join(" | ");
+    parts.push(`${exp}type ${vd.name} = ${ctors}`);
   }
   for (const fn of program.functions) {
     const exp = fn.exported ? "export " : "";

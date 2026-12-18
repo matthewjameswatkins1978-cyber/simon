@@ -8,6 +8,7 @@ export type TokenKind =
   | "KW_LET"
   | "KW_IF"
   | "KW_ELSE"
+  | "KW_MATCH"
   | "BOOL"
   | "IDENT"
   | "HOLE"
@@ -16,7 +17,9 @@ export type TokenKind =
   | "TEXT"
   | "AT"
   | "ARROW"
+  | "FAT_ARROW"
   | "PIPE"
+  | "BAR"
   | "DOTDOT"
   | "CONCAT"
   | "EQ"
@@ -59,12 +62,14 @@ const KEYWORDS: Readonly<Record<string, TokenKind>> = {
   let: "KW_LET",
   if: "KW_IF",
   else: "KW_ELSE",
+  match: "KW_MATCH",
   true: "BOOL",
   false: "BOOL",
 };
 
 const TWO_CHAR_OPS: Readonly<Record<string, TokenKind>> = {
   "->": "ARROW",
+  "=>": "FAT_ARROW",
   "|>": "PIPE",
   "..": "DOTDOT",
   "++": "CONCAT",
@@ -96,6 +101,7 @@ const ONE_CHAR_OPS: Readonly<Record<string, TokenKind>> = {
   ":": "COLON",
   ".": "DOT",
   "@": "AT",
+  "|": "BAR",
 };
 
 function isIdentStart(ch: string): boolean {

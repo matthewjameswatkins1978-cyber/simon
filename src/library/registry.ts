@@ -454,24 +454,32 @@ export function projectNativeSimonModule(
     const symbolId = makeSymbolId(moduleId, expType.name);
     const ov = overlays[expType.name] ?? overlays[symbolId];
     const domains = ov?.domains ?? Array.from(domainSet);
+    const isVariant = expType.kind === "variant" && expType.type.kind === "variant";
+    const typeSig = isVariant
+      ? `type ${expType.name} = ${expType.type.constructors.map((c) => (c.fields.length === 0 ? c.tag : `${c.tag} { ${c.fields.map((f) => `${f.name}: ${typeToString(f.type)}`).join(", ")} }`)).join(" | ")}`
+      : `type ${expType.name} = ${typeToString(expType.type)}`;
     const entry: CatalogueEntry = {
       symbolId,
       moduleId,
       moduleKind: "native_simon",
       name: expType.name,
       symbolKind: "type",
-      signature: `type ${expType.name} = ${typeToString(expType.type)}`,
+      signature: typeSig,
       returnType: expType.type,
       domains,
-      roles: ov?.roles ?? ["type"],
+      roles: ov?.roles ?? (isVariant ? ["type", "variant"] : ["type"]),
       authority: { kind: "pure", requiresGrant: false },
     };
     entries.push(entry);
     contracts.set(symbolId, {
       symbolId,
       params: [],
-      guarantees: ov?.guarantees ?? [`Exported structural type ${expType.name} from native module ${moduleId}`],
-      invariants: ov?.invariants ?? ["Closed structural type; no runtime side effects"],
+      guarantees: ov?.guarantees ?? [
+        isVariant
+          ? `Exported closed variant type ${expType.name} from native module ${moduleId}`
+          : `Exported structural type ${expType.name} from native module ${moduleId}`,
+      ],
+      invariants: ov?.invariants ?? ["Closed immutable type; no runtime side effects"],
       failureCodes: ov?.failureCodes ?? [],
       cost: ov?.cost ?? {
         kind: "constant",
@@ -483,6 +491,50 @@ export function projectNativeSimonModule(
       composition: { pure: true, pipeFriendly: false, deterministic: true, notes: ov?.compositionNotes },
       provenance: { signature: "mechanically_derived", constraints: "mechanically_derived" },
     });
+
+    if (isVariant && expType.type.kind === "variant") {
+      for (const ctor of expType.type.constructors) {
+        const ctorSymId = makeSymbolId(moduleId, `${expType.name}.${ctor.tag}`);
+        const ctorSig =
+          ctor.fields.length === 0
+            ? `${ctor.tag} -> ${expType.name}`
+            : `${ctor.tag} { ${ctor.fields.map((f) => `${f.name}: ${typeToString(f.type)}`).join(", ")} } -> ${expType.name}`;
+        entries.push({
+          symbolId: ctorSymId,
+          moduleId,
+          moduleKind: "native_simon",
+          name: ctor.tag,
+          symbolKind: "function",
+          signature: ctorSig,
+          paramTypes: ctor.fields.map((f) => f.type),
+          returnType: expType.type,
+          domains,
+          roles: ["constructor", "variant"],
+          authority: { kind: "pure", requiresGrant: false },
+        });
+        contracts.set(ctorSymId, {
+          symbolId: ctorSymId,
+          params: ctor.fields.map((f) => ({
+            name: f.name,
+            type: typeToString(f.type),
+            meaning: `${f.name} payload field`,
+            constraints: [],
+          })),
+          guarantees: [`Constructs immutable ${expType.name} value with tag '${ctor.tag}'`],
+          invariants: ["Pure constructor; statically checked fields; no side effects"],
+          failureCodes: ["MISSING_CONSTRUCTOR_FIELD", "UNKNOWN_FIELD", "TYPE_MISMATCH"],
+          cost: {
+            kind: "constant",
+            fuelFormula: "1",
+            allocationsFormula: "1",
+            refusalConditions: ["FUEL_EXHAUSTED", "ALLOCATION_LIMIT"],
+            measured: true,
+          },
+          composition: { pure: true, pipeFriendly: false, deterministic: true },
+          provenance: { signature: "mechanically_derived", constraints: "mechanically_derived" },
+        });
+      }
+    }
   }
 
   for (const expFn of linked.interface.exportedFunctions.values()) {

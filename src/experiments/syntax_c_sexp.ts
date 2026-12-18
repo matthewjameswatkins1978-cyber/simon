@@ -359,6 +359,7 @@ export function checkSexp(source: string, context: Context): CheckedProgram {
 function fmtType(t: TypeExpr): string {
   if (t.kind === "NamedType") return t.name;
   if (t.kind === "ListType") return `(list ${fmtType(t.item)})`;
+  if (t.kind === "GenericType") return `(${t.name} ${t.args.map(fmtType).join(" ")})`;
   return `(rec ${t.fields.map((f) => `(${f.name} ${fmtType(f.typeExpr)})`).join(" ")})`;
 }
 
@@ -383,6 +384,11 @@ function fmtExpr(e: Expr): string {
     case "IfExpr": return `(if ${fmtExpr(e.cond)} ${fmtExpr(e.thenBranch.result)} ${fmtExpr(e.elseBranch.result)})`;
     case "CallExpr": return `(${e.callee}${e.args.length ? " " + e.args.map(fmtExpr).join(" ") : ""})`;
     case "CapCallExpr": return `(${e.capability}${e.args.length ? " " + e.args.map(fmtExpr).join(" ") : ""})`;
+    case "VariantCtorExpr": {
+      const head = e.qualifier ? `${e.qualifier}.${e.tag}` : e.tag;
+      return `(${head} ${e.fields.map((f) => `(${f.name} ${fmtExpr(f.value)})`).join(" ")})`;
+    }
+    case "MatchExpr": return `(match ${fmtExpr(e.scrutinee)} ...)`;
   }
 }
 

@@ -496,6 +496,7 @@ export function checkCompact(source: string, context: Context): CheckedProgram {
 function fmtType(t: TypeExpr): string {
   if (t.kind === "NamedType") return t.name;
   if (t.kind === "ListType") return `list<${fmtType(t.item)}>`;
+  if (t.kind === "GenericType") return `${t.name}<${t.args.map(fmtType).join(", ")}>`;
   return `{ ${t.fields.map((f) => `${f.name}: ${fmtType(f.typeExpr)}`).join(", ")} }`;
 }
 
@@ -524,6 +525,11 @@ function fmtExpr(e: Expr, indent: number): string {
       return `if ${fmtExpr(e.cond, indent)}:\n${fmtBlock(e.thenBranch, indent + 1)}\n${"  ".repeat(indent)}else:\n${fmtBlock(e.elseBranch, indent + 1)}`;
     case "CallExpr": return `${e.callee}(${e.args.map((a) => fmtExpr(a, indent)).join(", ")})`;
     case "CapCallExpr": return `${e.capability}(${e.args.map((a) => fmtExpr(a, indent)).join(", ")})`;
+    case "VariantCtorExpr": {
+      const head = e.qualifier ? `${e.qualifier}.${e.tag}` : e.tag;
+      return e.fields.length === 0 ? head : `${head} { ${e.fields.map((f) => `${f.name}: ${fmtExpr(f.value, indent)}`).join(", ")} }`;
+    }
+    case "MatchExpr": return `match ${fmtExpr(e.scrutinee, indent)} { ... }`;
   }
 }
 

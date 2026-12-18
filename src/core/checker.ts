@@ -1,6 +1,6 @@
 import { BUILTIN_MAP } from "./builtins.js";
-import { validateScalarConstraint } from "./data.js";
-import { utf8ByteLength } from "./data.js";
+import { validateScalarConstraint, utf8ByteLength } from "./data.js";
+import { findMissingWitness, formatWitness, isPatternUseful, PatCell, WILD_CELL } from "./exhaustiveness.js";
 import { sha256Hex } from "./hash.js";
 import {
   ExportedFnInfo,
@@ -27,9 +27,11 @@ import {
   isAssignable,
   Limits,
   NodeMeta,
+  Pattern,
   Program,
   PureFnContract,
   RequiredCapability,
+  ResolvedCtorMeta,
   ScopeBinding,
   SimonType,
   Span,
@@ -44,7 +46,10 @@ import {
   typeList,
   typeRecord,
   typeToString,
+  typeVariant,
   unifyTypes,
+  VariantCtorSig,
+  VariantDecl,
 } from "./types.js";
 
 const VALID_CHECKED_PROGRAMS = new WeakSet<CheckedProgram>();
@@ -83,6 +88,32 @@ const PRIMITIVE_TYPES: Readonly<Record<string, SimonType>> = {
   unit: TYPE_UNIT,
   action: TYPE_ACTION,
 };
+
+type VariantSimonType = Extract<SimonType, { kind: "variant" }>;
+
+function makeOptionType(item: SimonType): VariantSimonType {
+  return typeVariant(
+    "<builtin>",
+    "Option",
+    [
+      { tag: "Some", fields: [{ name: "value", type: item }] },
+      { tag: "None", fields: [] },
+    ],
+    [item]
+  ) as VariantSimonType;
+}
+
+function makeOutcomeType(item: SimonType): VariantSimonType {
+  return typeVariant(
+    "<builtin>",
+    "Outcome",
+    [
+      { tag: "Ok", fields: [{ name: "value", type: item }] },
+      { tag: "Err", fields: [{ name: "message", type: TYPE_TEXT }] },
+    ],
+    [item]
+  ) as VariantSimonType;
+}
 
 function makeInvalidResult(
   revision: string,
@@ -187,6 +218,7 @@ interface SingleModuleCheckResult {
   readonly handlers: Map<string, CheckedHandlerSig>;
   readonly requiredCapabilities: RequiredCapability[];
   readonly nodeMap: Map<number, NodeMeta>;
+  readonly resolvedCtors: Map<number, ResolvedCtorMeta>;
   readonly linkedModule?: LinkedModule;
 }
 
@@ -243,6 +275,7 @@ function checkSingleModule(params: {
   const diagnostics: Diagnostic[] = [];
   const holes: HoleInfo[] = [];
   const nodeMap = new Map<number, NodeMeta>();
+  const resolvedCtors = new Map<number, ResolvedCtorMeta>();
   const capSpans = new Map<string, { effect: string; spans: Span[]; seen: Set<string> }>();
   let totalCapSpans = 0;
   let provenanceLimitReported = false;
@@ -358,15 +391,16 @@ function checkSingleModule(params: {
     }
   }
 
-  // 1. Resolve type aliases (with cycle and depth guards)
+  // 1. Resolve type aliases and variant declarations (with cycle and depth guards)
   const aliasDecls = new Map<string, TypeExpr>();
+  const variantDecls = new Map<string, VariantDecl>();
   const exportedTypeNames = new Set<string>();
   const privateTypeNames = new Set<string>();
   for (const ta of ast.typeAliases) {
-    if (ta.name in PRIMITIVE_TYPES || ta.name === "list" || FORBIDDEN_KEYS.has(ta.name)) {
+    if (ta.name in PRIMITIVE_TYPES || ta.name === "list" || ta.name === "Option" || ta.name === "Outcome" || FORBIDDEN_KEYS.has(ta.name)) {
       err("RESERVED_TYPE_NAME", `Cannot redefine type '${ta.name}'`, ta.span);
-    } else if (aliasDecls.has(ta.name)) {
-      err("DUPLICATE_TYPE", `Duplicate type alias '${ta.name}'`, ta.span);
+    } else if (aliasDecls.has(ta.name) || variantDecls.has(ta.name)) {
+      err("DUPLICATE_TYPE", `Duplicate type '${ta.name}'`, ta.span);
     } else if (importedTypes.has(ta.name)) {
       err("IMPORT_SYMBOL_COLLISION", `Type alias '${ta.name}' collides with imported type`, ta.span);
     } else {
@@ -375,9 +409,59 @@ function checkSingleModule(params: {
       else privateTypeNames.add(ta.name);
     }
   }
+  for (const vd of ast.variants ?? []) {
+    if (vd.name in PRIMITIVE_TYPES || vd.name === "list" || vd.name === "Option" || vd.name === "Outcome" || FORBIDDEN_KEYS.has(vd.name)) {
+      err("RESERVED_TYPE_NAME", `Cannot redefine type '${vd.name}'`, vd.span);
+    } else if (aliasDecls.has(vd.name) || variantDecls.has(vd.name)) {
+      err("DUPLICATE_TYPE", `Duplicate type '${vd.name}'`, vd.span);
+    } else if (importedTypes.has(vd.name)) {
+      err("IMPORT_SYMBOL_COLLISION", `Variant type '${vd.name}' collides with imported type`, vd.span);
+    } else {
+      variantDecls.set(vd.name, vd);
+      if (vd.exported) exportedTypeNames.add(vd.name);
+      else privateTypeNames.add(vd.name);
+    }
+  }
 
   const resolvedAliases = new Map<string, SimonType>();
+  const resolvedVariants = new Map<string, VariantSimonType>();
   const resolving = new Set<string>();
+  const visibleVariants: VariantSimonType[] = [];
+
+  for (const it of importedTypes.values()) {
+    if (it.type.kind === "variant") visibleVariants.push(it.type);
+  }
+  for (const dep of linkedDeps.values()) {
+    for (const exp of dep.interface.exportedTypes.values()) {
+      const expT = exp.type;
+      if (exp.kind === "variant" && expT.kind === "variant") {
+        if (!visibleVariants.some((v) => v.moduleId === expT.moduleId && v.name === expT.name)) {
+          visibleVariants.push(expT);
+        }
+      }
+    }
+  }
+
+  const resolveVariantDecl = (vd: VariantDecl, depth = 0): VariantSimonType => {
+    const cached = resolvedVariants.get(vd.name);
+    if (cached) return cached;
+    if (resolving.has(vd.name)) {
+      err("RECURSIVE_VARIANT_TYPE", `Recursive variant type '${vd.name}' is not supported`, vd.span, {
+        suggestions: ["Use list<T> or non-recursive record/variant structures"],
+      });
+      return typeVariant(moduleId ?? "<main>", vd.name, []) as VariantSimonType;
+    }
+    resolving.add(vd.name);
+    const ctors: VariantCtorSig[] = vd.constructors.map((c) => ({
+      tag: c.tag,
+      fields: c.fields.map((f) => ({ name: f.name, type: resolveType(f.typeExpr, depth + 1) })),
+    }));
+    resolving.delete(vd.name);
+    const vt = typeVariant(moduleId ?? "<main>", vd.name, ctors) as VariantSimonType;
+    resolvedVariants.set(vd.name, vt);
+    visibleVariants.push(vt);
+    return vt;
+  };
 
   const resolveType = (te: TypeExpr, depth = 0): SimonType => {
     if (depth > limits.maxNesting) {
@@ -409,12 +493,21 @@ function checkSingleModule(params: {
           return TYPE_HOLE;
         }
         if (te.name in PRIMITIVE_TYPES) return PRIMITIVE_TYPES[te.name]!;
+        if (te.name === "Option" || te.name === "Outcome") {
+          err("TYPE_ARITY_MISMATCH", `Built-in type '${te.name}' requires 1 type argument, e.g. ${te.name}<num>`, te.span, {
+            suggestions: [`Write ${te.name}<T>`],
+          });
+          return TYPE_HOLE;
+        }
         if (importedTypes.has(te.name)) return importedTypes.get(te.name)!.type;
         if (resolvedAliases.has(te.name)) return resolvedAliases.get(te.name)!;
+        if (resolvedVariants.has(te.name)) return resolvedVariants.get(te.name)!;
+        const vdecl = variantDecls.get(te.name);
+        if (vdecl) return resolveVariantDecl(vdecl, depth + 1);
         const decl = aliasDecls.get(te.name);
         if (!decl) {
           err("UNKNOWN_TYPE", `Unknown type '${te.name}'`, te.span, {
-            suggestions: closestNames(te.name, [...Object.keys(PRIMITIVE_TYPES), ...aliasDecls.keys(), ...importedTypes.keys()]),
+            suggestions: closestNames(te.name, [...Object.keys(PRIMITIVE_TYPES), "Option", "Outcome", ...aliasDecls.keys(), ...variantDecls.keys(), ...importedTypes.keys()]),
           });
           return TYPE_HOLE;
         }
@@ -430,6 +523,26 @@ function checkSingleModule(params: {
       }
       case "ListType":
         return typeList(resolveType(te.item, depth + 1));
+      case "GenericType": {
+        if (te.name === "Option") {
+          if (te.args.length !== 1) {
+            err("TYPE_ARITY_MISMATCH", `Option expects 1 type argument, got ${te.args.length}`, te.span);
+            return TYPE_HOLE;
+          }
+          return makeOptionType(resolveType(te.args[0]!, depth + 1));
+        }
+        if (te.name === "Outcome") {
+          if (te.args.length !== 1) {
+            err("TYPE_ARITY_MISMATCH", `Outcome expects 1 type argument, got ${te.args.length}`, te.span);
+            return TYPE_HOLE;
+          }
+          return makeOutcomeType(resolveType(te.args[0]!, depth + 1));
+        }
+        err("USER_GENERICS_UNSUPPORTED", `Generic type '${te.name}<...>' is not supported; use Option<T>, Outcome<T>, or list<T>`, te.span, {
+          suggestions: ["Use Option<T>, Outcome<T>, or a concrete variant type"],
+        });
+        return TYPE_HOLE;
+      }
       case "RecordType": {
         const fields: Record<string, SimonType> = Object.create(null);
         for (const f of te.fields) fields[f.name] = resolveType(f.typeExpr, depth + 1);
@@ -438,6 +551,11 @@ function checkSingleModule(params: {
     }
   };
 
+  for (const vd of ast.variants ?? []) {
+    if (!resolvedVariants.has(vd.name) && variantDecls.has(vd.name)) {
+      resolveVariantDecl(vd);
+    }
+  }
   for (const ta of ast.typeAliases) {
     if (!resolvedAliases.has(ta.name) && aliasDecls.has(ta.name)) {
       resolvedAliases.set(ta.name, resolveType(ta.typeExpr));
@@ -603,6 +721,249 @@ function checkSingleModule(params: {
     return null;
   };
 
+  const bindPatternVar = (
+    name: string,
+    type: SimonType,
+    span: Span,
+    patScope: Map<string, SimonType>,
+    boundNames: Set<string>
+  ): void => {
+    if (BUILTIN_MAP.has(name) || functions.has(name) || importedFns.has(name) || FORBIDDEN_KEYS.has(name)) {
+      err("RESERVED_NAME", `Cannot bind reserved or function name '${name}'`, span);
+      return;
+    }
+    if (boundNames.has(name)) {
+      err("DUPLICATE_PATTERN_BINDING", `Duplicate binding '${name}' in pattern`, span, {
+        suggestions: ["Use distinct variable names in a single pattern"],
+      });
+      return;
+    }
+    boundNames.add(name);
+    patScope.set(name, type);
+  };
+
+  type CtorResolveResult =
+    | { readonly kind: "found"; readonly variantType: VariantSimonType; readonly ctor: VariantCtorSig }
+    | { readonly kind: "builtin_some" }
+    | { readonly kind: "builtin_ok" }
+    | { readonly kind: "error" }
+    | { readonly kind: "not_ctor" };
+
+  const resolveVariantCtor = (
+    qualifier: string | undefined,
+    tag: string,
+    span: Span,
+    expected?: SimonType,
+    allowUnmatchedAsNotCtor = false
+  ): CtorResolveResult => {
+    if (!qualifier) {
+      if (tag === "Some") {
+        if (expected?.kind === "variant" && expected.moduleId === "<builtin>" && expected.name === "Option") {
+          return { kind: "found", variantType: expected, ctor: expected.constructors[0]! };
+        }
+        return { kind: "builtin_some" };
+      }
+      if (tag === "None") {
+        if (expected?.kind === "variant" && expected.moduleId === "<builtin>" && expected.name === "Option") {
+          return { kind: "found", variantType: expected, ctor: expected.constructors[1]! };
+        }
+        err("MISSING_TYPE_CONTEXT", `Constructor 'None' requires an Option<T> type annotation or expected context`, span, {
+          suggestions: ["Add a type annotation such as '-> Option<num>' or match expected type"],
+        });
+        return { kind: "error" };
+      }
+      if (tag === "Ok") {
+        if (expected?.kind === "variant" && expected.moduleId === "<builtin>" && expected.name === "Outcome") {
+          return { kind: "found", variantType: expected, ctor: expected.constructors[0]! };
+        }
+        return { kind: "builtin_ok" };
+      }
+      if (tag === "Err") {
+        if (expected?.kind === "variant" && expected.moduleId === "<builtin>" && expected.name === "Outcome") {
+          return { kind: "found", variantType: expected, ctor: expected.constructors[1]! };
+        }
+        err("MISSING_TYPE_CONTEXT", `Constructor 'Err' requires an Outcome<T> type annotation or expected context`, span, {
+          suggestions: ["Add a type annotation such as '-> Outcome<num>'"],
+        });
+        return { kind: "error" };
+      }
+      if (expected?.kind === "variant") {
+        const hit = expected.constructors.find((c) => c.tag === tag);
+        if (hit) return { kind: "found", variantType: expected, ctor: hit };
+      }
+      const matches: { variantType: VariantSimonType; ctor: VariantCtorSig }[] = [];
+      for (const vt of visibleVariants) {
+        const c = vt.constructors.find((x) => x.tag === tag);
+        if (c) matches.push({ variantType: vt, ctor: c });
+      }
+      if (matches.length === 1) {
+        return { kind: "found", variantType: matches[0]!.variantType, ctor: matches[0]!.ctor };
+      }
+      if (matches.length > 1) {
+        err("AMBIGUOUS_CONSTRUCTOR", `Constructor '${tag}' matches multiple variant types`, span, {
+          suggestions: matches.map((m) => `Qualify as ${m.variantType.name}.${tag}`),
+        });
+        return { kind: "error" };
+      }
+      if (allowUnmatchedAsNotCtor) return { kind: "not_ctor" };
+      err("UNKNOWN_CONSTRUCTOR", `Unknown variant constructor '${tag}'`, span, {
+        suggestions: closestNames(tag, visibleVariants.flatMap((v) => v.constructors.map((c) => c.tag))),
+      });
+      return { kind: "error" };
+    }
+
+    // Qualified: ns.Tag or VariantType.Tag
+    const dep = importedNamespaces.get(qualifier);
+    if (dep) {
+      const matches: { variantType: VariantSimonType; ctor: VariantCtorSig }[] = [];
+      for (const exp of dep.interface.exportedTypes.values()) {
+        if (exp.kind === "variant" && exp.type.kind === "variant") {
+          const c = exp.type.constructors.find((x) => x.tag === tag);
+          if (c) matches.push({ variantType: exp.type as VariantSimonType, ctor: c });
+        }
+      }
+      if (matches.length === 1) {
+        return { kind: "found", variantType: matches[0]!.variantType, ctor: matches[0]!.ctor };
+      }
+      if (matches.length > 1) {
+        err("AMBIGUOUS_CONSTRUCTOR", `Constructor '${qualifier}.${tag}' matches multiple exported variants`, span);
+        return { kind: "error" };
+      }
+      if (allowUnmatchedAsNotCtor) return { kind: "not_ctor" };
+      err("UNKNOWN_CONSTRUCTOR", `Module '${dep.moduleId}' has no exported constructor '${tag}'`, span);
+      return { kind: "error" };
+    }
+
+    const localVar = resolvedVariants.get(qualifier) ?? (importedTypes.get(qualifier)?.type.kind === "variant" ? (importedTypes.get(qualifier)!.type as VariantSimonType) : undefined);
+    if (localVar) {
+      const c = localVar.constructors.find((x) => x.tag === tag);
+      if (c) return { kind: "found", variantType: localVar, ctor: c };
+      err("UNKNOWN_CONSTRUCTOR", `Variant '${qualifier}' has no constructor '${tag}'`, span, {
+        suggestions: closestNames(tag, localVar.constructors.map((x) => x.tag)),
+      });
+      return { kind: "error" };
+    }
+
+    if (allowUnmatchedAsNotCtor) return { kind: "not_ctor" };
+    err("UNKNOWN_NAMESPACE", `Unknown module or variant qualifier '${qualifier}'`, span);
+    return { kind: "error" };
+  };
+
+  const checkRecordPatFields = (
+    patFields: readonly { readonly name: string; readonly pattern: Pattern; readonly span: Span }[],
+    expectedFields: Readonly<Record<string, SimonType>>,
+    patScope: Map<string, SimonType>,
+    boundNames: Set<string>,
+    depth: number,
+    ownerLabel: string
+  ): Record<string, PatCell> => {
+    const out: Record<string, PatCell> = Object.create(null);
+    for (const pf of patFields) {
+      if (!(pf.name in expectedFields)) {
+        err("UNKNOWN_FIELD", `${ownerLabel} has no field '${pf.name}'`, pf.span, {
+          suggestions: closestNames(pf.name, Object.keys(expectedFields)),
+        });
+        checkPattern(pf.pattern, TYPE_HOLE, patScope, boundNames, depth + 1);
+      } else {
+        out[pf.name] = checkPattern(pf.pattern, expectedFields[pf.name]!, patScope, boundNames, depth + 1);
+      }
+    }
+    return out;
+  };
+
+  const checkPattern = (
+    pat: Pattern,
+    expectedT: SimonType,
+    patScope: Map<string, SimonType>,
+    boundNames: Set<string>,
+    depth = 0
+  ): PatCell => {
+    if (depth > limits.maxNesting) {
+      err("NESTING_TOO_DEEP", `Pattern nesting exceeds maxNesting (${limits.maxNesting})`, pat.span);
+      return WILD_CELL;
+    }
+    switch (pat.kind) {
+      case "WildcardPat":
+        recordNode(pat.id, "WildcardPat", pat.span, expectedT, patScope);
+        return WILD_CELL;
+      case "IdentPat":
+        bindPatternVar(pat.name, expectedT, pat.span, patScope, boundNames);
+        recordNode(pat.id, "IdentPat", pat.span, expectedT, patScope);
+        return WILD_CELL;
+      case "LitPat": {
+        const litT = typeof pat.value === "number" ? TYPE_NUM : typeof pat.value === "boolean" ? TYPE_BOOL : TYPE_TEXT;
+        if (!isAssignable(litT, expectedT)) {
+          err("PATTERN_TYPE_MISMATCH", `Literal pattern of type '${typeToString(litT)}' cannot match '${typeToString(expectedT)}'`, pat.span, {
+            expected: typeToString(expectedT),
+            found: typeToString(litT),
+          });
+        }
+        recordNode(pat.id, "LitPat", pat.span, litT, patScope);
+        return { p: "lit", value: pat.value };
+      }
+      case "RecordPat": {
+        if (expectedT.kind === "hole") {
+          for (const f of pat.fields) checkPattern(f.pattern, TYPE_HOLE, patScope, boundNames, depth + 1);
+          return WILD_CELL;
+        }
+        if (expectedT.kind !== "record") {
+          err("NOT_A_RECORD", `Record pattern cannot match non-record type '${typeToString(expectedT)}'`, pat.span, {
+            found: typeToString(expectedT),
+          });
+          for (const f of pat.fields) checkPattern(f.pattern, TYPE_HOLE, patScope, boundNames, depth + 1);
+          return WILD_CELL;
+        }
+        const cells = checkRecordPatFields(pat.fields, expectedT.fields, patScope, boundNames, depth, "Record");
+        recordNode(pat.id, "RecordPat", pat.span, expectedT, patScope);
+        return { p: "record", fields: cells };
+      }
+      case "VariantPat": {
+        if (expectedT.kind !== "variant" && expectedT.kind !== "hole") {
+          err("MATCH_NOT_VARIANT", `Constructor pattern '${pat.tag}' cannot match non-variant type '${typeToString(expectedT)}'`, pat.span, {
+            expected: "variant type",
+            found: typeToString(expectedT),
+          });
+          return WILD_CELL;
+        }
+        const res = resolveVariantCtor(pat.qualifier, pat.tag, pat.span, expectedT.kind === "variant" ? expectedT : undefined);
+        if (res.kind !== "found") {
+          if (res.kind === "builtin_some" || res.kind === "builtin_ok") {
+            err("MISSING_TYPE_CONTEXT", `Pattern '${pat.tag}' requires an explicit Option<T> or Outcome<T> scrutinee type`, pat.span);
+          }
+          return WILD_CELL;
+        }
+        if (expectedT.kind === "variant" && !isAssignable(res.variantType, expectedT)) {
+          err("TYPE_MISMATCH", `Constructor '${pat.tag}' belongs to '${typeToString(res.variantType)}', expected '${typeToString(expectedT)}'`, pat.span, {
+            expected: typeToString(expectedT),
+            found: typeToString(res.variantType),
+          });
+          return WILD_CELL;
+        }
+        const ctor = res.ctor;
+        const ctorFieldMap: Record<string, SimonType> = Object.create(null);
+        for (const f of ctor.fields) ctorFieldMap[f.name] = f.type;
+
+        if (pat.positional) {
+          if (ctor.fields.length !== 1) {
+            err("ARITY_MISMATCH", `Constructor '${ctor.tag}' has ${ctor.fields.length} fields; positional pattern requires exactly 1`, pat.span);
+            checkPattern(pat.positional, TYPE_HOLE, patScope, boundNames, depth + 1);
+            return WILD_CELL;
+          }
+          const f = ctor.fields[0]!;
+          const cell = checkPattern(pat.positional, f.type, patScope, boundNames, depth + 1);
+          resolvedCtors.set(pat.id, { typeName: res.variantType.name, tag: ctor.tag, singleField: f.name });
+          recordNode(pat.id, "VariantPat", pat.span, res.variantType, patScope);
+          return { p: "ctor", tag: ctor.tag, fields: { [f.name]: cell } };
+        }
+
+        const cells = checkRecordPatFields(pat.fields, ctorFieldMap, patScope, boundNames, depth, `Constructor '${ctor.tag}'`);
+        resolvedCtors.set(pat.id, { typeName: res.variantType.name, tag: ctor.tag });
+        recordNode(pat.id, "VariantPat", pat.span, res.variantType, patScope);
+        return { p: "ctor", tag: ctor.tag, fields: cells };
+      }
+    }
+  };
+
   const checkBlock = (block: BlockExpr, parentScope: ReadonlyMap<string, SimonType>, expected?: SimonType, depth = 0): SimonType => {
     if (depth > limits.maxNesting) {
       err("NESTING_TOO_DEEP", `Block nesting exceeds maxNesting (${limits.maxNesting})`, block.span);
@@ -610,12 +971,19 @@ function checkSingleModule(params: {
     }
     const scope = new Map(parentScope);
     for (const l of block.lets) {
-      if (BUILTIN_MAP.has(l.name) || functions.has(l.name) || importedFns.has(l.name) || FORBIDDEN_KEYS.has(l.name)) {
-        err("RESERVED_NAME", `Cannot bind reserved or function name '${l.name}'`, l.span);
+      if (l.pattern) {
+        const valType = checkExpr(l.value, scope, undefined, depth + 1);
+        const bound = new Set<string>();
+        checkPattern(l.pattern, valType, scope, bound, depth + 1);
+        recordNode(l.id, "LetStmt", l.span, valType, scope);
+      } else {
+        if (BUILTIN_MAP.has(l.name) || functions.has(l.name) || importedFns.has(l.name) || FORBIDDEN_KEYS.has(l.name)) {
+          err("RESERVED_NAME", `Cannot bind reserved or function name '${l.name}'`, l.span);
+        }
+        const valType = checkExpr(l.value, scope, undefined, depth + 1);
+        scope.set(l.name, valType);
+        recordNode(l.id, "LetStmt", l.span, valType, scope);
       }
-      const valType = checkExpr(l.value, scope, undefined, depth + 1);
-      scope.set(l.name, valType);
-      recordNode(l.id, "LetStmt", l.span, valType, scope);
     }
     const resType = checkExpr(block.result, scope, expected, depth + 1);
     recordNode(block.id, "BlockExpr", block.span, resType, scope);
@@ -974,6 +1342,27 @@ function checkSingleModule(params: {
       case "Ident": {
         const t = scope.get(expr.name);
         if (!t) {
+          if (expr.name.length > 0 && expr.name[0]! >= "A" && expr.name[0]! <= "Z") {
+            const res = resolveVariantCtor(undefined, expr.name, expr.span, expected, true);
+            if (res.kind === "found") {
+              if (res.ctor.fields.length > 0) {
+                err("MISSING_CONSTRUCTOR_FIELD", `Constructor '${expr.name}' requires fields { ${res.ctor.fields.map((f) => f.name).join(", ")} }`, expr.span);
+              } else {
+                resolvedCtors.set(expr.id, { typeName: res.variantType.name, tag: res.ctor.tag });
+              }
+              resultType = res.variantType;
+              break;
+            }
+            if (res.kind === "builtin_some" || res.kind === "builtin_ok") {
+              err("MISSING_CONSTRUCTOR_FIELD", `Constructor '${expr.name}' requires payload field 'value'`, expr.span);
+              resultType = TYPE_HOLE;
+              break;
+            }
+            if (res.kind === "error") {
+              resultType = TYPE_HOLE;
+              break;
+            }
+          }
           err("UNDEFINED_IDENTIFIER", `Undefined identifier '${expr.name}'`, expr.span, {
             scope: snapshotScope(scope),
             suggestions: closestNames(expr.name, scope.keys()),
@@ -1172,6 +1561,28 @@ function checkSingleModule(params: {
         break;
       }
       case "FieldAccess": {
+        if (
+          expr.target.kind === "Ident" &&
+          !scope.has(expr.target.name) &&
+          expr.field.length > 0 &&
+          expr.field[0]! >= "A" &&
+          expr.field[0]! <= "Z"
+        ) {
+          const res = resolveVariantCtor(expr.target.name, expr.field, expr.span, expected, true);
+          if (res.kind === "found") {
+            if (res.ctor.fields.length > 0) {
+              err("MISSING_CONSTRUCTOR_FIELD", `Constructor '${expr.target.name}.${expr.field}' requires fields { ${res.ctor.fields.map((f) => f.name).join(", ")} }`, expr.span);
+            } else {
+              resolvedCtors.set(expr.id, { typeName: res.variantType.name, tag: res.ctor.tag });
+            }
+            resultType = res.variantType;
+            break;
+          }
+          if (res.kind === "error") {
+            resultType = TYPE_HOLE;
+            break;
+          }
+        }
         const targetT = checkExpr(expr.target, scope, undefined, depth + 1);
         if (targetT.kind === "hole") resultType = TYPE_HOLE;
         else if (targetT.kind !== "record") {
@@ -1257,6 +1668,46 @@ function checkSingleModule(params: {
         } else {
           const fnSig = lookupFnSig(expr.callee);
           if (!fnSig) {
+            if (expr.callee.length > 0 && expr.callee[0]! >= "A" && expr.callee[0]! <= "Z") {
+              const res = resolveVariantCtor(undefined, expr.callee, expr.span, expected, true);
+              if (res.kind === "builtin_some" || res.kind === "builtin_ok") {
+                if (expr.args.length !== 1) {
+                  err("ARITY_MISMATCH", `Constructor '${expr.callee}' expects 1 argument, got ${expr.args.length}`, expr.span);
+                  for (const a of expr.args) checkExpr(a, scope, undefined, depth + 1);
+                  resultType = TYPE_HOLE;
+                } else {
+                  const valT = checkExpr(expr.args[0]!, scope, undefined, depth + 1);
+                  if (containsTypeKind(valT, "action")) {
+                    err("NESTED_ACTION_FORBIDDEN", "Variant payload cannot contain action values", expr.args[0]!.span);
+                  }
+                  const vt = res.kind === "builtin_some" ? makeOptionType(valT) : makeOutcomeType(valT);
+                  resolvedCtors.set(expr.id, { typeName: vt.name, tag: expr.callee, singleField: "value" });
+                  resultType = vt;
+                }
+                break;
+              }
+              if (res.kind === "found") {
+                if (res.ctor.fields.length !== 1) {
+                  err("ARITY_MISMATCH", `Constructor '${res.ctor.tag}' has ${res.ctor.fields.length} fields; use '${res.ctor.tag} { ... }'`, expr.span);
+                  for (const a of expr.args) checkExpr(a, scope, undefined, depth + 1);
+                } else if (expr.args.length !== 1) {
+                  err("ARITY_MISMATCH", `Constructor '${res.ctor.tag}' expects 1 argument, got ${expr.args.length}`, expr.span);
+                  for (const a of expr.args) checkExpr(a, scope, undefined, depth + 1);
+                } else {
+                  const f = res.ctor.fields[0]!;
+                  const argT = checkExpr(expr.args[0]!, scope, f.type, depth + 1);
+                  expectType(argT, f.type, expr.args[0]!.span, scope);
+                  resolvedCtors.set(expr.id, { typeName: res.variantType.name, tag: res.ctor.tag, singleField: f.name });
+                }
+                resultType = res.variantType;
+                break;
+              }
+              if (res.kind === "error") {
+                for (const a of expr.args) checkExpr(a, scope, undefined, depth + 1);
+                resultType = TYPE_HOLE;
+                break;
+              }
+            }
             err("UNKNOWN_FUNCTION", `Unknown function '${expr.callee}'`, expr.span, {
               suggestions: closestNames(expr.callee, [...BUILTIN_MAP.keys(), ...functions.keys(), ...importedFns.keys()]),
             });
@@ -1352,6 +1803,100 @@ function checkSingleModule(params: {
         resultType = TYPE_ACTION;
         break;
       }
+      case "VariantCtorExpr": {
+        const res = resolveVariantCtor(expr.qualifier, expr.tag, expr.span, expected);
+        if (res.kind === "builtin_some" || res.kind === "builtin_ok") {
+          const valField = expr.fields.find((f) => f.name === "value");
+          if (expr.fields.length !== 1 || !valField) {
+            err("MISSING_CONSTRUCTOR_FIELD", `Constructor '${expr.tag}' requires exactly field 'value'`, expr.span);
+            for (const f of expr.fields) checkExpr(f.value, scope, undefined, depth + 1);
+            resultType = TYPE_HOLE;
+            break;
+          }
+          const valT = checkExpr(valField.value, scope, undefined, depth + 1);
+          if (containsTypeKind(valT, "action")) {
+            err("NESTED_ACTION_FORBIDDEN", "Variant payload cannot contain action values", valField.value.span);
+          }
+          const vt = res.kind === "builtin_some" ? makeOptionType(valT) : makeOutcomeType(valT);
+          resolvedCtors.set(expr.id, { typeName: vt.name, tag: expr.tag });
+          resultType = vt;
+          break;
+        }
+        if (res.kind !== "found") {
+          for (const f of expr.fields) checkExpr(f.value, scope, undefined, depth + 1);
+          resultType = TYPE_HOLE;
+          break;
+        }
+        const ctor = res.ctor;
+        const expectedMap = new Map(ctor.fields.map((f) => [f.name, f.type]));
+        const provided = new Set<string>();
+        for (const f of expr.fields) {
+          provided.add(f.name);
+          const ft = expectedMap.get(f.name);
+          if (!ft) {
+            err("UNKNOWN_FIELD", `Constructor '${ctor.tag}' has no field '${f.name}'`, f.span, {
+              suggestions: closestNames(f.name, ctor.fields.map((cf) => cf.name)),
+            });
+            checkExpr(f.value, scope, undefined, depth + 1);
+          } else {
+            const valT = checkExpr(f.value, scope, ft, depth + 1);
+            if (containsTypeKind(valT, "action")) {
+              err("NESTED_ACTION_FORBIDDEN", "Variant payload cannot contain action values", f.value.span);
+            } else {
+              expectType(valT, ft, f.value.span, scope);
+            }
+          }
+        }
+        for (const cf of ctor.fields) {
+          if (!provided.has(cf.name)) {
+            err("MISSING_CONSTRUCTOR_FIELD", `Constructor '${ctor.tag}' missing required field '${cf.name}: ${typeToString(cf.type)}'`, expr.span);
+          }
+        }
+        resolvedCtors.set(expr.id, { typeName: res.variantType.name, tag: ctor.tag });
+        resultType = res.variantType;
+        break;
+      }
+      case "MatchExpr": {
+        const scrutT = checkExpr(expr.scrutinee, scope, undefined, depth + 1);
+        const patMatrix: PatCell[][] = [];
+        let branchType: SimonType | undefined = expected;
+        for (const arm of expr.arms) {
+          const armScope = new Map(scope);
+          const boundNames = new Set<string>();
+          const cell = checkPattern(arm.pattern, scrutT, armScope, boundNames, depth + 1);
+          if (scrutT.kind !== "hole" && !isPatternUseful(patMatrix, [scrutT], [cell], 0, limits.maxNesting)) {
+            err("UNREACHABLE_MATCH_CASE", "Match arm is unreachable (covered by earlier arms)", arm.pattern.span, {
+              suggestions: ["Remove or reorder this match arm"],
+            });
+          }
+          patMatrix.push([cell]);
+          const armT = checkBlock(arm.body, armScope, branchType, depth + 1);
+          if (!branchType) {
+            branchType = armT;
+          } else {
+            const u = unifyTypes(branchType, armT);
+            if (!u) {
+              err("BRANCH_TYPE_MISMATCH", `Match arm returns '${typeToString(armT)}', expected '${typeToString(branchType)}'`, arm.body.result.span, {
+                expected: typeToString(branchType),
+                found: typeToString(armT),
+              });
+            } else {
+              branchType = u;
+            }
+          }
+        }
+        if (scrutT.kind !== "hole") {
+          const witness = findMissingWitness(patMatrix, [scrutT], 0, limits.maxNesting);
+          if (witness) {
+            const wStr = formatWitness(witness[0]!);
+            err("NON_EXHAUSTIVE_MATCH", `Non-exhaustive match on '${typeToString(scrutT)}'; missing case '${wStr}'`, expr.span, {
+              suggestions: [`Add match arm '${wStr} => ...'`],
+            });
+          }
+        }
+        resultType = branchType ?? TYPE_HOLE;
+        break;
+      }
     }
     recordNode(expr.id, expr.kind, expr.span, resultType, scope);
     return resultType;
@@ -1415,6 +1960,16 @@ function checkSingleModule(params: {
         });
       }
     }
+    for (const vd of ast.variants ?? []) {
+      if (exportedTypeNames.has(vd.name) && resolvedVariants.has(vd.name)) {
+        exportedTypes.set(vd.name, {
+          name: vd.name,
+          kind: "variant",
+          type: resolvedVariants.get(vd.name)!,
+          span: tagSpan(vd.span),
+        });
+      }
+    }
     const exportedFunctions = new Map<string, ExportedFnInfo>();
     const reqCapNames = Object.freeze(requiredCapabilities.map((c) => c.name).sort());
     for (const sig of functions.values()) {
@@ -1465,6 +2020,7 @@ function checkSingleModule(params: {
       privateFnNames,
       privateTypeNames,
       fnBindings,
+      resolvedCtors,
       requiredCapabilities: Object.freeze(requiredCapabilities),
     });
   }
@@ -1476,6 +2032,7 @@ function checkSingleModule(params: {
     handlers,
     requiredCapabilities,
     nodeMap,
+    resolvedCtors,
     linkedModule,
   };
 }
@@ -1541,6 +2098,7 @@ export function checkAst(
       pureFunctions: pureReg.pureFunctions,
       libraryIds: Object.freeze(pureReg.libraryIds),
       limits,
+      resolvedCtors: res.resolvedCtors,
     });
     VALID_CHECKED_PROGRAMS.add(cp);
     return cp;
@@ -1923,6 +2481,7 @@ export function checkAst(
     linkedModules: checkedModules,
     moduleOrder: Object.freeze(moduleOrder),
     moduleGraphMetrics: metrics,
+    resolvedCtors: rootRes.resolvedCtors,
   });
   VALID_CHECKED_PROGRAMS.add(cp);
   return cp;

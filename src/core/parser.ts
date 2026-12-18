@@ -11,12 +11,16 @@ import {
   ImportItem,
   LetStmt,
   Limits,
+  MatchArm,
   ModuleDecl,
   Param,
+  Pattern,
   Program,
   Span,
   TypeAliasDecl,
   TypeExpr,
+  VariantCtorDecl,
+  VariantDecl,
 } from "./types.js";
 import { lex, Token, TokenKind } from "./lexer.js";
 
@@ -275,6 +279,7 @@ class Parser {
     let moduleDecl: ModuleDecl | undefined;
     const imports: ImportDecl[] = [];
     const typeAliases: TypeAliasDecl[] = [];
+    const variants: VariantDecl[] = [];
     const functions: FnDecl[] = [];
     const handlers: HandlerDecl[] = [];
     let seenDecl = false;
@@ -304,7 +309,9 @@ class Parser {
           const expKw = this.advance();
           const next = this.peek();
           if (next.kind === "KW_TYPE") {
-            typeAliases.push(this.parseTypeAlias(true));
+            const td = this.parseTypeOrVariant(true);
+            if (td.kind === "variant") variants.push(td.decl);
+            else typeAliases.push(td.decl);
           } else if (next.kind === "KW_FN") {
             functions.push(this.parseFnDecl(true));
           } else if (next.kind === "KW_ON") {
@@ -316,7 +323,9 @@ class Parser {
           }
         } else if (t.kind === "KW_TYPE") {
           seenDecl = true;
-          typeAliases.push(this.parseTypeAlias(false));
+          const td = this.parseTypeOrVariant(false);
+          if (td.kind === "variant") variants.push(td.decl);
+          else typeAliases.push(td.decl);
         } else if (t.kind === "KW_FN") {
           seenDecl = true;
           functions.push(this.parseFnDecl(false));
@@ -332,6 +341,7 @@ class Parser {
         ...(moduleDecl ? { moduleDecl } : {}),
         ...(imports.length > 0 ? { imports } : {}),
         typeAliases,
+        ...(variants.length > 0 ? { variants } : {}),
         functions,
         handlers,
         nodeCount: this.nextId - 1,
@@ -342,17 +352,120 @@ class Parser {
     }
   }
 
-  private parseTypeAlias(exported = false): TypeAliasDecl {
+  private looksLikeVariantRhs(): boolean {
+    const t = this.peek();
+    if (t.kind === "BAR") return true;
+    if (t.kind === "IDENT") {
+      let p = this.pos + 1;
+      while (this.tokens[p]?.kind === "NEWLINE") p++;
+      const next = this.tokens[p]?.kind;
+      return next === "LBRACE" || next === "BAR";
+    }
+    return false;
+  }
+
+  private parseTypeOrVariant(
+    exported = false
+  ): { readonly kind: "alias"; readonly decl: TypeAliasDecl } | { readonly kind: "variant"; readonly decl: VariantDecl } {
     const kw = this.expect("KW_TYPE", "'type'");
     const nameTok = this.expect("IDENT", "type name");
+    if (this.peek().kind === "LT") {
+      const lt = this.advance();
+      this.delimiterDepth++;
+      while (this.peek().kind !== "GT" && this.peek().kind !== "EOF") {
+        this.advance();
+      }
+      this.delimiterDepth--;
+      const gt = this.expect("GT", "'>'");
+      this.error(
+        "USER_GENERICS_UNSUPPORTED",
+        `User-defined generic type '${nameTok.value}<...>' is not supported`,
+        this.spanFrom(lt.span, gt.span),
+        ["Use built-in Option<T>, Outcome<T>, list<T>, or a concrete variant/record type"]
+      );
+    }
     this.expect("ASSIGN", "'='");
+    this.skipNewlines();
+    if (this.looksLikeVariantRhs()) {
+      const constructors: VariantCtorDecl[] = [];
+      if (this.peek().kind === "BAR") this.advance();
+      const seenTags = new Set<string>();
+      let lastSpan = nameTok.span;
+      while (true) {
+        this.skipNewlines();
+        const tagTok = this.expect("IDENT", "variant constructor tag");
+        if (FORBIDDEN_KEYS.has(tagTok.value)) {
+          this.error("FORBIDDEN_KEY", `Constructor tag '${tagTok.value}' is reserved`, tagTok.span);
+        }
+        if (seenTags.has(tagTok.value)) {
+          this.error("DUPLICATE_CONSTRUCTOR", `Duplicate constructor '${tagTok.value}' in variant '${nameTok.value}'`, tagTok.span);
+        }
+        seenTags.add(tagTok.value);
+        const fields: { name: string; typeExpr: TypeExpr; span: Span }[] = [];
+        let ctorEnd = tagTok.span;
+        if (this.peek().kind === "LBRACE") {
+          const lb = this.advance();
+          this.delimiterDepth++;
+          const seenFields = new Set<string>();
+          this.skipNewlines();
+          while (this.peek().kind !== "RBRACE") {
+            const fname = this.expect("IDENT", "constructor field name");
+            if (FORBIDDEN_KEYS.has(fname.value)) {
+              this.error("FORBIDDEN_KEY", `Field name '${fname.value}' is reserved`, fname.span);
+            }
+            if (seenFields.has(fname.value)) {
+              this.error("DUPLICATE_FIELD", `Duplicate field '${fname.value}' in constructor '${tagTok.value}'`, fname.span);
+            }
+            seenFields.add(fname.value);
+            this.expect("COLON", "':'");
+            const ftype = this.parseTypeExpr();
+            fields.push({ name: fname.value, typeExpr: ftype, span: this.spanFrom(fname.span, ftype.span) });
+            if (fields.length > this.limits.maxRecordFields) {
+              this.error("RECORD_TOO_LARGE", `Constructor exceeds maxRecordFields (${this.limits.maxRecordFields})`, lb.span);
+            }
+            this.skipNewlines();
+            if (this.peek().kind === "COMMA") {
+              this.advance();
+              this.skipNewlines();
+            } else {
+              break;
+            }
+          }
+          this.delimiterDepth--;
+          const rb = this.expect("RBRACE", "'}'");
+          ctorEnd = rb.span;
+        }
+        const ctorSpan = this.spanFrom(tagTok.span, ctorEnd);
+        constructors.push({ id: this.allocId(tagTok.span), tag: tagTok.value, fields, span: ctorSpan });
+        lastSpan = ctorEnd;
+        if (this.peekSkippingNewlines().kind === "BAR") {
+          this.skipNewlines();
+          this.advance();
+          continue;
+        }
+        break;
+      }
+      return {
+        kind: "variant",
+        decl: {
+          id: this.allocId(kw.span),
+          name: nameTok.value,
+          constructors,
+          ...(exported ? { exported: true } : {}),
+          span: this.spanFrom(kw.span, lastSpan),
+        },
+      };
+    }
     const typeExpr = this.parseTypeExpr();
     return {
-      id: this.allocId(kw.span),
-      name: nameTok.value,
-      typeExpr,
-      ...(exported ? { exported: true } : {}),
-      span: this.spanFrom(kw.span, typeExpr.span),
+      kind: "alias",
+      decl: {
+        id: this.allocId(kw.span),
+        name: nameTok.value,
+        typeExpr,
+        ...(exported ? { exported: true } : {}),
+        span: this.spanFrom(kw.span, typeExpr.span),
+      },
     };
   }
 
@@ -506,6 +619,27 @@ class Parser {
         const gt = this.expect("GT", "'>'");
         return { id: this.allocId(ident.span), kind: "ListType", item, span: this.spanFrom(ident.span, gt.span) };
       }
+      if (this.peek().kind === "LT") {
+        this.advance();
+        this.delimiterDepth++;
+        const args: TypeExpr[] = [];
+        this.skipNewlines();
+        if (this.peek().kind !== "GT") {
+          while (true) {
+            args.push(this.parseTypeExpr());
+            this.skipNewlines();
+            if (this.peek().kind === "COMMA") {
+              this.advance();
+              this.skipNewlines();
+            } else {
+              break;
+            }
+          }
+        }
+        this.delimiterDepth--;
+        const gt = this.expect("GT", "'>'");
+        return { id: this.allocId(ident.span), kind: "GenericType", name: ident.value, args, span: this.spanFrom(ident.span, gt.span) };
+      }
       if (this.peek().kind === "DOT") {
         this.advance();
         const member = this.expect("IDENT", "qualified type name");
@@ -533,15 +667,28 @@ class Parser {
         this.skipNewlines();
         if (this.peek().kind !== "KW_LET") break;
         const letKw = this.advance();
-        const nameTok = this.expect("IDENT", "variable name");
-        this.expect("ASSIGN", "'='");
-        const value = this.parseExpr(0);
-        lets.push({
-          id: this.allocId(letKw.span),
-          name: nameTok.value,
-          value,
-          span: this.spanFrom(letKw.span, value.span),
-        });
+        if (this.peek().kind === "LBRACE") {
+          const pat = this.parseRecordPattern();
+          this.expect("ASSIGN", "'='");
+          const value = this.parseExpr(0);
+          lets.push({
+            id: this.allocId(letKw.span),
+            name: "",
+            pattern: pat,
+            value,
+            span: this.spanFrom(letKw.span, value.span),
+          });
+        } else {
+          const nameTok = this.expect("IDENT", "variable name");
+          this.expect("ASSIGN", "'='");
+          const value = this.parseExpr(0);
+          lets.push({
+            id: this.allocId(letKw.span),
+            name: nameTok.value,
+            value,
+            span: this.spanFrom(letKw.span, value.span),
+          });
+        }
       }
       this.skipNewlines();
       if (this.peek().kind === "RBRACE") {
@@ -558,9 +705,9 @@ class Parser {
     }
   }
 
-  private parseExpr(minPrec: number): Expr {
+  private parseExpr(minPrec: number, allowStructLit = true): Expr {
     if (this.delimiterDepth > 0) this.skipNewlines();
-    let left = this.parseUnary();
+    let left = this.parseUnary(allowStructLit);
 
     while (true) {
       if (this.delimiterDepth > 0) this.skipNewlines();
@@ -571,7 +718,7 @@ class Parser {
       if (next.kind === "PIPE" && minPrec <= 0) {
         this.advance();
         this.skipNewlines();
-        const right = this.parseExpr(1);
+        const right = this.parseExpr(1, allowStructLit);
         left = {
           id: this.allocId(left.span),
           kind: "PipeExpr",
@@ -599,7 +746,7 @@ class Parser {
           this.error("MALFORMED_TIMED", "Expected duration expression after '@'", atTok.span);
           throw new ParseAbort();
         }
-        const duration = this.parseExpr(6);
+        const duration = this.parseExpr(6, allowStructLit);
         if (this.peek().kind === "AT") {
           this.error("CHAINED_TIMING", "Timed '@' operator is non-associative and cannot be chained", this.peek().span);
           throw new ParseAbort();
@@ -631,7 +778,7 @@ class Parser {
           this.error("MALFORMED_RANGE", "Expected upper bound expression after '..'", dotTok.span);
           throw new ParseAbort();
         }
-        const end = this.parseExpr(7);
+        const end = this.parseExpr(7, allowStructLit);
         if (this.peek().kind === "DOTDOT") {
           this.error("CHAINED_RANGE", "Range '..' operator is non-associative and cannot be chained", this.peek().span);
           throw new ParseAbort();
@@ -649,7 +796,7 @@ class Parser {
       if (!info || info.prec < minPrec) break;
       this.advance();
       this.skipNewlines();
-      const right = this.parseExpr(info.prec + 1);
+      const right = this.parseExpr(info.prec + 1, allowStructLit);
       left = {
         id: this.allocId(left.span),
         kind: "BinaryExpr",
@@ -663,13 +810,13 @@ class Parser {
     return left;
   }
 
-  private parseUnary(): Expr {
+  private parseUnary(allowStructLit = true): Expr {
     const t = this.peek();
     if (t.kind === "MINUS" || t.kind === "BANG") {
       this.advance();
       this.enterNesting(t.span);
       try {
-        const operand = this.parseUnary();
+        const operand = this.parseUnary(allowStructLit);
         if (t.kind === "MINUS" && operand.kind === "RatLit") {
           this.error(
             "UNARY_RATIONAL_UNSUPPORTED",
@@ -690,11 +837,11 @@ class Parser {
         this.leaveNesting();
       }
     }
-    return this.parsePostfix();
+    return this.parsePostfix(allowStructLit);
   }
 
-  private parsePostfix(): Expr {
-    let expr = this.parsePrimary();
+  private parsePostfix(allowStructLit = true): Expr {
+    let expr = this.parsePrimary(allowStructLit);
     while (true) {
       if (this.peek().kind === "DOT") {
         this.advance();
@@ -706,6 +853,23 @@ class Parser {
             kind: "CapCallExpr",
             capability: `${expr.name}.${field.value}`,
             args,
+            span: this.spanFrom(expr.span, endSpan),
+          };
+        } else if (
+          allowStructLit &&
+          expr.kind === "Ident" &&
+          field.value.length > 0 &&
+          field.value[0]! >= "A" &&
+          field.value[0]! <= "Z" &&
+          this.peek().kind === "LBRACE"
+        ) {
+          const { fields, endSpan } = this.parseFieldInitList();
+          expr = {
+            id: this.allocId(expr.span),
+            kind: "VariantCtorExpr",
+            qualifier: expr.name,
+            tag: field.value,
+            fields,
             span: this.spanFrom(expr.span, endSpan),
           };
         } else {
@@ -757,7 +921,183 @@ class Parser {
     return { args, endSpan: rp.span };
   }
 
-  private parsePrimary(): Expr {
+  private parseFieldInitList(): {
+    fields: { name: string; value: Expr; shorthand?: boolean; span: Span }[];
+    endSpan: Span;
+  } {
+    const lb = this.expect("LBRACE", "'{'");
+    this.delimiterDepth++;
+    this.skipNewlines();
+    const fields: { name: string; value: Expr; shorthand?: boolean; span: Span }[] = [];
+    const seen = new Set<string>();
+    while (this.peek().kind !== "RBRACE") {
+      const fname = this.expect("IDENT", "field name");
+      if (FORBIDDEN_KEYS.has(fname.value)) {
+        this.error("FORBIDDEN_KEY", `Field name '${fname.value}' is reserved`, fname.span);
+      }
+      if (seen.has(fname.value)) {
+        this.error("DUPLICATE_FIELD", `Duplicate field '${fname.value}'`, fname.span);
+      }
+      seen.add(fname.value);
+      this.skipNewlines();
+      if (this.peek().kind === "COLON") {
+        this.advance();
+        const value = this.parseExpr(0);
+        fields.push({ name: fname.value, value, shorthand: false, span: this.spanFrom(fname.span, value.span) });
+      } else {
+        const value: Expr = { id: this.allocId(fname.span), kind: "Ident", name: fname.value, span: fname.span };
+        fields.push({ name: fname.value, value, shorthand: true, span: fname.span });
+      }
+      if (fields.length > this.limits.maxRecordFields) {
+        this.error("RECORD_TOO_LARGE", `Field count exceeds maxRecordFields (${this.limits.maxRecordFields})`, lb.span);
+      }
+      this.skipNewlines();
+      if (this.peek().kind === "COMMA") {
+        this.advance();
+        this.skipNewlines();
+      } else {
+        break;
+      }
+    }
+    this.delimiterDepth--;
+    const rb = this.expect("RBRACE", "'}'");
+    return { fields, endSpan: rb.span };
+  }
+
+  private parseRecordPattern(): Extract<Pattern, { kind: "RecordPat" }> {
+    const lb = this.expect("LBRACE", "'{'");
+    this.enterNesting(lb.span);
+    this.delimiterDepth++;
+    try {
+      const fields: { name: string; pattern: Pattern; shorthand?: boolean; span: Span }[] = [];
+      const seen = new Set<string>();
+      this.skipNewlines();
+      while (this.peek().kind !== "RBRACE") {
+        const fname = this.expect("IDENT", "pattern field name");
+        if (FORBIDDEN_KEYS.has(fname.value)) {
+          this.error("FORBIDDEN_KEY", `Field name '${fname.value}' is reserved`, fname.span);
+        }
+        if (seen.has(fname.value)) {
+          this.error("DUPLICATE_PATTERN_FIELD", `Duplicate field '${fname.value}' in pattern`, fname.span);
+        }
+        seen.add(fname.value);
+        this.skipNewlines();
+        if (this.peek().kind === "COLON") {
+          this.advance();
+          this.skipNewlines();
+          const pat = this.parsePattern();
+          fields.push({ name: fname.value, pattern: pat, shorthand: false, span: this.spanFrom(fname.span, pat.span) });
+        } else {
+          const pat: Pattern = { id: this.allocId(fname.span), kind: "IdentPat", name: fname.value, span: fname.span };
+          fields.push({ name: fname.value, pattern: pat, shorthand: true, span: fname.span });
+        }
+        if (fields.length > this.limits.maxRecordFields) {
+          this.error("RECORD_TOO_LARGE", `Pattern exceeds maxRecordFields (${this.limits.maxRecordFields})`, lb.span);
+        }
+        this.skipNewlines();
+        if (this.peek().kind === "COMMA") {
+          this.advance();
+          this.skipNewlines();
+        } else {
+          break;
+        }
+      }
+      const rb = this.expect("RBRACE", "'}'");
+      return { id: this.allocId(lb.span), kind: "RecordPat", fields, span: this.spanFrom(lb.span, rb.span) };
+    } finally {
+      this.delimiterDepth--;
+      this.leaveNesting();
+    }
+  }
+
+  private parsePattern(): Pattern {
+    const t = this.peek();
+    this.enterNesting(t.span);
+    try {
+      if (t.kind === "LBRACE") {
+        return this.parseRecordPattern();
+      }
+      if (t.kind === "NUM") {
+        this.advance();
+        const v = Number(t.value);
+        return { id: this.allocId(t.span), kind: "LitPat", value: v === 0 ? 0 : v, span: t.span };
+      }
+      if (t.kind === "MINUS") {
+        const m = this.advance();
+        const numTok = this.expect("NUM", "number in negative literal pattern");
+        const v = -Number(numTok.value);
+        return { id: this.allocId(m.span), kind: "LitPat", value: v === 0 ? 0 : v, span: this.spanFrom(m.span, numTok.span) };
+      }
+      if (t.kind === "BOOL") {
+        this.advance();
+        return { id: this.allocId(t.span), kind: "LitPat", value: t.value === "true", span: t.span };
+      }
+      if (t.kind === "TEXT") {
+        this.advance();
+        return { id: this.allocId(t.span), kind: "LitPat", value: t.value, span: t.span };
+      }
+      if (t.kind === "IDENT") {
+        this.advance();
+        if (t.value === "_") {
+          return { id: this.allocId(t.span), kind: "WildcardPat", span: t.span };
+        }
+        let qualifier: string | undefined;
+        let tagTok = t;
+        if (this.peek().kind === "DOT") {
+          this.advance();
+          tagTok = this.expect("IDENT", "qualified constructor name");
+          qualifier = t.value;
+        }
+        const isUpper = tagTok.value.length > 0 && tagTok.value[0]! >= "A" && tagTok.value[0]! <= "Z";
+        if (qualifier !== undefined || isUpper) {
+          if (this.peek().kind === "LBRACE") {
+            const rec = this.parseRecordPattern();
+            return {
+              id: this.allocId(t.span),
+              kind: "VariantPat",
+              ...(qualifier !== undefined ? { qualifier } : {}),
+              tag: tagTok.value,
+              fields: rec.fields,
+              span: this.spanFrom(t.span, rec.span),
+            };
+          }
+          if (this.peek().kind === "LPAREN") {
+            this.advance();
+            this.delimiterDepth++;
+            this.skipNewlines();
+            const inner = this.parsePattern();
+            this.skipNewlines();
+            this.delimiterDepth--;
+            const rp = this.expect("RPAREN", "')'");
+            return {
+              id: this.allocId(t.span),
+              kind: "VariantPat",
+              ...(qualifier !== undefined ? { qualifier } : {}),
+              tag: tagTok.value,
+              fields: [],
+              positional: inner,
+              span: this.spanFrom(t.span, rp.span),
+            };
+          }
+          return {
+            id: this.allocId(t.span),
+            kind: "VariantPat",
+            ...(qualifier !== undefined ? { qualifier } : {}),
+            tag: tagTok.value,
+            fields: [],
+            span: this.spanFrom(t.span, tagTok.span),
+          };
+        }
+        return { id: this.allocId(t.span), kind: "IdentPat", name: t.value, span: t.span };
+      }
+      this.error("EXPECTED_PATTERN", `Expected pattern, found '${t.value || t.kind}'`, t.span);
+      throw new ParseAbort();
+    } finally {
+      this.leaveNesting();
+    }
+  }
+
+  private parsePrimary(allowStructLit = true): Expr {
     const t = this.peek();
     this.enterNesting(t.span);
     try {
@@ -787,11 +1127,27 @@ class Parser {
       }
       if (t.kind === "IDENT") {
         this.advance();
+        if (
+          allowStructLit &&
+          t.value.length > 0 &&
+          t.value[0]! >= "A" &&
+          t.value[0]! <= "Z" &&
+          this.peek().kind === "LBRACE"
+        ) {
+          const { fields, endSpan } = this.parseFieldInitList();
+          return {
+            id: this.allocId(t.span),
+            kind: "VariantCtorExpr",
+            tag: t.value,
+            fields,
+            span: this.spanFrom(t.span, endSpan),
+          };
+        }
         return { id: this.allocId(t.span), kind: "Ident", name: t.value, span: t.span };
       }
       if (t.kind === "KW_IF") {
         const kw = this.advance();
-        const cond = this.parseExpr(0);
+        const cond = this.parseExpr(0, false);
         this.skipNewlines();
         const thenBranch = this.parseBlock();
         this.skipNewlines();
@@ -805,6 +1161,58 @@ class Parser {
           thenBranch,
           elseBranch,
           span: this.spanFrom(kw.span, elseBranch.span),
+        };
+      }
+      if (t.kind === "KW_MATCH") {
+        const kw = this.advance();
+        const scrutinee = this.parseExpr(0, false);
+        this.skipNewlines();
+        this.expect("LBRACE", "'{'");
+        const savedDelim = this.delimiterDepth;
+        this.delimiterDepth = 0;
+        const arms: MatchArm[] = [];
+        try {
+          this.skipNewlines();
+          while (this.peek().kind !== "RBRACE") {
+            const pat = this.parsePattern();
+            this.skipNewlines();
+            this.expect("FAT_ARROW", "'=>'");
+            this.skipNewlines();
+            let body: BlockExpr;
+            let exprBody = false;
+            if (this.peek().kind === "LBRACE") {
+              body = this.parseBlock();
+            } else {
+              const armExpr = this.parseExpr(0);
+              body = { id: this.allocId(armExpr.span), lets: [], result: armExpr, span: armExpr.span };
+              exprBody = true;
+            }
+            arms.push({
+              id: this.allocId(pat.span),
+              pattern: pat,
+              body,
+              ...(exprBody ? { exprBody: true } : {}),
+              span: this.spanFrom(pat.span, body.span),
+            });
+            this.skipNewlines();
+            if (this.peek().kind === "COMMA") {
+              this.advance();
+              this.skipNewlines();
+            }
+          }
+        } finally {
+          this.delimiterDepth = savedDelim;
+        }
+        const rb = this.expect("RBRACE", "'}'");
+        if (arms.length === 0) {
+          this.error("EMPTY_MATCH", "Match expression must have at least one arm", this.spanFrom(kw.span, rb.span));
+        }
+        return {
+          id: this.allocId(kw.span),
+          kind: "MatchExpr",
+          scrutinee,
+          arms,
+          span: this.spanFrom(kw.span, rb.span),
         };
       }
       if (t.kind === "LPAREN") {

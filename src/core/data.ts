@@ -245,6 +245,62 @@ export function snapshotPlainValue(
       }
       return opts.freeze ? Object.freeze(rec) : rec;
     }
+    case "variant": {
+      if (!isPlainObject(raw)) {
+        throw new DataBoundaryError("INVALID_INPUT", `${path} expected variant object`);
+      }
+      if (seen.has(raw)) {
+        throw new DataBoundaryError("CYCLIC_INPUT", `${path}: cyclic object reference forbidden`);
+      }
+      const marker = readOwnDataProperty(raw, "__simon", path);
+      if (marker !== "variant") {
+        throw new DataBoundaryError("INVALID_INPUT", `${path} expected __simon='variant'`);
+      }
+      const typeName = readOwnDataProperty(raw, "type", path);
+      if (typeName !== expected.name) {
+        throw new DataBoundaryError("INVALID_INPUT", `${path} expected variant type '${expected.name}', got '${String(typeName)}'`);
+      }
+      const tag = readOwnDataProperty(raw, "tag", path);
+      const ctor = typeof tag === "string" ? expected.constructors.find((c) => c.tag === tag) : undefined;
+      if (!ctor) {
+        throw new DataBoundaryError("INVALID_INPUT", `${path} has unknown constructor tag '${String(tag)}' for '${expected.name}'`);
+      }
+      const rawFields = readOwnDataProperty(raw, "fields", path);
+      if (!isPlainObject(rawFields) || seen.has(rawFields)) {
+        throw new DataBoundaryError("INVALID_INPUT", `${path}.fields must be a non-cyclic plain object`);
+      }
+      const fKeys = Object.keys(rawFields);
+      if (fKeys.length !== ctor.fields.length) {
+        throw new DataBoundaryError("INVALID_INPUT", `${path}.fields count mismatch for '${ctor.tag}'`);
+      }
+      for (const k of fKeys) {
+        if (FORBIDDEN_KEYS.has(k)) {
+          throw new DataBoundaryError("FORBIDDEN_KEY", `Forbidden key '${k}' in ${path}.fields`);
+        }
+      }
+      seen.add(raw);
+      seen.add(rawFields);
+      addBytes(budget, 40 + jsonStringBytes(expected.name) + jsonStringBytes(ctor.tag), path);
+      opts.onAlloc?.();
+      const fields: Record<string, SimonValue> = Object.create(null);
+      try {
+        for (const f of ctor.fields) {
+          const val = readOwnDataProperty(rawFields, f.name, `${path}.fields`);
+          addBytes(budget, jsonStringBytes(f.name) + 2, path);
+          fields[f.name] = snapshotPlainValue(val, f.type, budget, `${path}.fields.${f.name}`, opts, seen, depth + 1);
+        }
+      } finally {
+        seen.delete(rawFields);
+        seen.delete(raw);
+      }
+      const out = Object.assign(Object.create(null), {
+        __simon: "variant" as const,
+        type: expected.name,
+        tag: ctor.tag,
+        fields: opts.freeze ? Object.freeze(fields) : fields,
+      });
+      return opts.freeze ? Object.freeze(out) : out;
+    }
     default:
       throw new DataBoundaryError("INVALID_INPUT", `${path} has unsupported type '${typeToString(expected)}'`);
   }

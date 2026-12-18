@@ -36,10 +36,22 @@ export interface Span {
   readonly moduleId?: string;
 }
 
+export interface VariantCtorSig {
+  readonly tag: string;
+  readonly fields: readonly { readonly name: string; readonly type: SimonType }[];
+}
+
 export type SimonType =
   | { readonly kind: "num" | "bool" | "text" | "unit" | "action" | "never" | "hole" }
   | { readonly kind: "list"; readonly item: SimonType }
-  | { readonly kind: "record"; readonly fields: Readonly<Record<string, SimonType>> };
+  | { readonly kind: "record"; readonly fields: Readonly<Record<string, SimonType>> }
+  | {
+      readonly kind: "variant";
+      readonly moduleId: string;
+      readonly name: string;
+      readonly typeArgs?: readonly SimonType[];
+      readonly constructors: readonly VariantCtorSig[];
+    };
 
 export const TYPE_NUM: SimonType = { kind: "num" };
 export const TYPE_BOOL: SimonType = { kind: "bool" };
@@ -57,6 +69,15 @@ export function typeRecord(fields: Readonly<Record<string, SimonType>>): SimonTy
   return { kind: "record", fields };
 }
 
+export function typeVariant(
+  moduleId: string,
+  name: string,
+  constructors: readonly VariantCtorSig[],
+  typeArgs?: readonly SimonType[]
+): SimonType {
+  return { kind: "variant", moduleId, name, ...(typeArgs && typeArgs.length > 0 ? { typeArgs } : {}), constructors };
+}
+
 export function typeToString(t: SimonType): string {
   switch (t.kind) {
     case "list":
@@ -67,6 +88,10 @@ export function typeToString(t: SimonType): string {
         .map((k) => `${k}: ${typeToString(t.fields[k]!)}`);
       return `{ ${entries.join(", ")} }`;
     }
+    case "variant":
+      return t.typeArgs && t.typeArgs.length > 0
+        ? `${t.name}<${t.typeArgs.map(typeToString).join(", ")}>`
+        : t.name;
     default:
       return t.kind;
   }
@@ -77,6 +102,10 @@ export function containsTypeKind(t: SimonType, kind: SimonType["kind"]): boolean
   if (t.kind === "list") return containsTypeKind(t.item, kind);
   if (t.kind === "record") {
     return Object.values(t.fields).some((f) => containsTypeKind(f, kind));
+  }
+  if (t.kind === "variant") {
+    if (t.typeArgs?.some((a) => containsTypeKind(a, kind))) return true;
+    return t.constructors.some((c) => c.fields.some((f) => containsTypeKind(f.type, kind)));
   }
   return false;
 }
@@ -92,6 +121,13 @@ export function isAssignable(from: SimonType, to: SimonType): boolean {
     const toKeys = Object.keys(to.fields);
     if (fromKeys.length !== toKeys.length) return false;
     return toKeys.every((k) => k in from.fields && isAssignable(from.fields[k]!, to.fields[k]!));
+  }
+  if (from.kind === "variant" && to.kind === "variant") {
+    if (from.moduleId !== to.moduleId || from.name !== to.name) return false;
+    const fa = from.typeArgs ?? [];
+    const ta = to.typeArgs ?? [];
+    if (fa.length !== ta.length) return false;
+    return fa.every((a, i) => isAssignable(a, ta[i]!));
   }
   return true;
 }
@@ -119,6 +155,27 @@ export function unifyTypes(a: SimonType, b: SimonType): SimonType | null {
     }
     return typeRecord(merged);
   }
+  if (a.kind === "variant" && b.kind === "variant") {
+    if (a.moduleId !== b.moduleId || a.name !== b.name) return null;
+    const aa = a.typeArgs ?? [];
+    const ba = b.typeArgs ?? [];
+    if (aa.length !== ba.length) return null;
+    if (aa.length === 0) return a;
+    const unifiedArgs: SimonType[] = [];
+    for (let i = 0; i < aa.length; i++) {
+      const u = unifyTypes(aa[i]!, ba[i]!);
+      if (!u) return null;
+      unifiedArgs.push(u);
+    }
+    const ctors = a.constructors.map((c, ci) => ({
+      tag: c.tag,
+      fields: c.fields.map((f, fi) => ({
+        name: f.name,
+        type: unifyTypes(f.type, ba.length > 0 ? b.constructors[ci]!.fields[fi]!.type : f.type) ?? f.type,
+      })),
+    }));
+    return typeVariant(a.moduleId, a.name, ctors, unifiedArgs);
+  }
   return a;
 }
 
@@ -137,17 +194,29 @@ export interface ActionValue {
   readonly sourceSpan?: Span;
 }
 
+export interface VariantValue {
+  readonly __simon: "variant";
+  readonly type: string;
+  readonly tag: string;
+  readonly fields: Readonly<Record<string, SimonValue>>;
+}
+
 export type SimonValue =
   | number
   | boolean
   | string
   | UnitValue
+  | VariantValue
   | readonly SimonValue[]
   | { readonly [key: string]: SimonValue }
   | ActionValue;
 
 export function isUnitValue(v: unknown): v is UnitValue {
   return typeof v === "object" && v !== null && (v as UnitValue).__simon === "unit";
+}
+
+export function isVariantValue(v: unknown): v is VariantValue {
+  return typeof v === "object" && v !== null && (v as VariantValue).__simon === "variant";
 }
 
 export function isActionValue(v: unknown): v is ActionValue {
@@ -254,12 +323,56 @@ export interface Context {
 export type TypeExpr =
   | { readonly id: number; readonly kind: "NamedType"; readonly name: string; readonly span: Span }
   | { readonly id: number; readonly kind: "ListType"; readonly item: TypeExpr; readonly span: Span }
+  | { readonly id: number; readonly kind: "GenericType"; readonly name: string; readonly args: readonly TypeExpr[]; readonly span: Span }
   | {
       readonly id: number;
       readonly kind: "RecordType";
       readonly fields: readonly { readonly name: string; readonly typeExpr: TypeExpr; readonly span: Span }[];
       readonly span: Span;
     };
+
+export type Pattern =
+  | { readonly id: number; readonly kind: "WildcardPat"; readonly span: Span }
+  | { readonly id: number; readonly kind: "IdentPat"; readonly name: string; readonly span: Span }
+  | { readonly id: number; readonly kind: "LitPat"; readonly value: number | boolean | string; readonly span: Span }
+  | {
+      readonly id: number;
+      readonly kind: "RecordPat";
+      readonly fields: readonly { readonly name: string; readonly pattern: Pattern; readonly shorthand?: boolean; readonly span: Span }[];
+      readonly span: Span;
+    }
+  | {
+      readonly id: number;
+      readonly kind: "VariantPat";
+      readonly qualifier?: string;
+      readonly tag: string;
+      readonly fields: readonly { readonly name: string; readonly pattern: Pattern; readonly shorthand?: boolean; readonly span: Span }[];
+      readonly positional?: Pattern;
+      readonly span: Span;
+    };
+
+export interface MatchArm {
+  readonly id: number;
+  readonly pattern: Pattern;
+  readonly body: BlockExpr;
+  readonly exprBody?: boolean;
+  readonly span: Span;
+}
+
+export interface VariantCtorDecl {
+  readonly id: number;
+  readonly tag: string;
+  readonly fields: readonly { readonly name: string; readonly typeExpr: TypeExpr; readonly span: Span }[];
+  readonly span: Span;
+}
+
+export interface VariantDecl {
+  readonly id: number;
+  readonly name: string;
+  readonly constructors: readonly VariantCtorDecl[];
+  readonly exported?: boolean;
+  readonly span: Span;
+}
 
 export interface Param {
   readonly id: number;
@@ -271,6 +384,7 @@ export interface Param {
 export interface LetStmt {
   readonly id: number;
   readonly name: string;
+  readonly pattern?: Extract<Pattern, { kind: "RecordPat" }>;
   readonly value: Expr;
   readonly span: Span;
 }
@@ -355,6 +469,21 @@ export type Expr =
       readonly capability: string;
       readonly args: readonly Expr[];
       readonly span: Span;
+    }
+  | {
+      readonly id: number;
+      readonly kind: "VariantCtorExpr";
+      readonly qualifier?: string;
+      readonly tag: string;
+      readonly fields: readonly { readonly name: string; readonly value: Expr; readonly shorthand?: boolean; readonly span: Span }[];
+      readonly span: Span;
+    }
+  | {
+      readonly id: number;
+      readonly kind: "MatchExpr";
+      readonly scrutinee: Expr;
+      readonly arms: readonly MatchArm[];
+      readonly span: Span;
     };
 
 export interface ModuleDecl {
@@ -413,6 +542,7 @@ export interface Program {
   readonly moduleDecl?: ModuleDecl;
   readonly imports?: readonly ImportDecl[];
   readonly typeAliases: readonly TypeAliasDecl[];
+  readonly variants?: readonly VariantDecl[];
   readonly functions: readonly FnDecl[];
   readonly handlers: readonly HandlerDecl[];
   readonly nodeCount: number;
@@ -477,6 +607,12 @@ export interface RequiredCapability {
   readonly spans: readonly Span[];
 }
 
+export interface ResolvedCtorMeta {
+  readonly typeName: string;
+  readonly tag: string;
+  readonly singleField?: string;
+}
+
 export interface CheckedProgram {
   readonly status: "valid" | "incomplete" | "invalid";
   readonly revision: string;
@@ -497,6 +633,7 @@ export interface CheckedProgram {
   readonly linkedModules?: ReadonlyMap<string, LinkedModule>;
   readonly moduleOrder?: readonly string[];
   readonly moduleGraphMetrics?: ModuleGraphMetrics;
+  readonly resolvedCtors?: ReadonlyMap<number, ResolvedCtorMeta>;
 }
 
 // --- Planning & Resource Metrics ---

@@ -62,7 +62,16 @@ export function inspect(checked: CheckedProgram, query: InspectQuery): unknown {
             dependencies: m.interface.dependencies,
             exportedTypes: Array.from(m.interface.exportedTypes.values()).map((t) => ({
               name: t.name,
+              kind: t.kind,
               type: typeToString(t.type),
+              ...(t.kind === "variant" && t.type.kind === "variant"
+                ? {
+                    constructors: t.type.constructors.map((c) => ({
+                      tag: c.tag,
+                      fields: c.fields.map((f) => ({ name: f.name, type: typeToString(f.type) })),
+                    })),
+                  }
+                : {}),
             })),
             exportedFunctions: Array.from(m.interface.exportedFunctions.values()).map((f) => ({
               name: f.name,

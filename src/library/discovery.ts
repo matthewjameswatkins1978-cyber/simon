@@ -361,9 +361,25 @@ export function createLibraryIndex(ecosystem: LibraryEcosystem, view?: RuntimeAu
       const repairConfidence: RepairKind =
         diagnostic.code === "UNEXPECTED_TOKEN" || diagnostic.code === "MALFORMED_RATIONAL" || diagnostic.code === "MALFORMED_TIMED"
           ? "syntactic"
-          : diagnostic.code === "TYPE_MISMATCH" || diagnostic.code === "NUM_DURATION"
+          : diagnostic.code === "TYPE_MISMATCH" ||
+              diagnostic.code === "NUM_DURATION" ||
+              diagnostic.code === "NON_EXHAUSTIVE_MATCH" ||
+              diagnostic.code === "UNREACHABLE_MATCH_CASE" ||
+              diagnostic.code === "MISSING_TYPE_CONTEXT" ||
+              diagnostic.code === "AMBIGUOUS_CONSTRUCTOR" ||
+              diagnostic.code === "UNKNOWN_CONSTRUCTOR" ||
+              diagnostic.code === "PATTERN_TYPE_MISMATCH"
             ? "type_valid"
             : "contract_validated";
+
+      const whyByCode: Record<string, string> = {
+        NON_EXHAUSTIVE_MATCH: "All constructors or alternatives of the matched type must be handled.",
+        UNREACHABLE_MATCH_CASE: "An earlier pattern already covers every value matched by this arm.",
+        UNKNOWN_CONSTRUCTOR: "The constructor tag is not declared on the target variant type or is private.",
+        AMBIGUOUS_CONSTRUCTOR: "Multiple visible variant types declare the same constructor tag.",
+        MISSING_TYPE_CONTEXT: "Generic built-in constructors like None or Err need an expected Option<T> or Outcome<T> type.",
+        PATTERN_TYPE_MISMATCH: "The pattern shape or literal type does not match the scrutinee type.",
+      };
 
       return {
         code: diagnostic.code,
@@ -375,7 +391,7 @@ export function createLibraryIndex(ecosystem: LibraryEcosystem, view?: RuntimeAu
           start: diagnostic.span.start,
           end: diagnostic.span.end,
         },
-        why: related[0]?.invariants[0] ?? diagnostic.message,
+        why: related[0]?.invariants[0] ?? whyByCode[diagnostic.code] ?? diagnostic.message,
         expected: diagnostic.expected,
         found: diagnostic.found,
         relatedSymbolIds: related.map((r) => r.symbolId),

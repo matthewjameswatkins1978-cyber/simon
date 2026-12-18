@@ -41,12 +41,13 @@ export function formatTerminalResponse(res: SessionResponse): string {
       return res.diagnostics
         .map((d, i) => {
           const g = res.guidance?.[i];
-          const hint = g?.suggestedNextSteps?.[0] ? ` | Hint: ${g.suggestedNextSteps[0]}` : "";
-          return `[${d.code}] L${d.span.line}:${d.span.col} ${d.message}${hint}`;
+          const hint = g?.suggestedNextSteps?.[0] ? ` | Next: ${g.suggestedNextSteps[0]}` : "";
+          const loc = d.moduleId ? `${d.moduleId}:L${d.span.line}:${d.span.col}` : `L${d.span.line}:${d.span.col}`;
+          return `Simon Says: [${d.code}] ${loc} ${d.message}${hint}`;
         })
         .join("\n");
     }
-    return `[${res.error?.code ?? res.status}] ${res.error?.message ?? res.status}`;
+    return `Simon Says: [${res.error?.code ?? res.status}] ${res.error?.message ?? res.status}`;
   }
 
   if (res.discovery) return res.discovery.compact;

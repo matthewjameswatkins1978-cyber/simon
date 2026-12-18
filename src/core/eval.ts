@@ -19,13 +19,17 @@ import {
   Expr,
   isActionValue,
   isUnitValue,
+  isVariantValue,
   Limits,
+  Pattern,
   PlannedAction,
   PlanResult,
+  ResolvedCtorMeta,
   ResourceMetrics,
   SimonValue,
   Span,
   UNIT_VALUE,
+  VariantValue,
 } from "./types.js";
 
 class EvalError extends Error {
@@ -113,6 +117,10 @@ function valuesEqual(a: SimonValue, b: SimonValue, tracker: Tracker, depth = 0):
     if (isActionValue(a) || isActionValue(b)) {
       if (!isActionValue(a) || !isActionValue(b)) return false;
       return a.capability === b.capability && a.version === b.version && valuesEqual(a.args, b.args, tracker, depth + 1);
+    }
+    if (isVariantValue(a) || isVariantValue(b)) {
+      if (!isVariantValue(a) || !isVariantValue(b)) return false;
+      return a.type === b.type && a.tag === b.tag && valuesEqual(a.fields, b.fields, tracker, depth + 1);
     }
     const ak = Object.keys(a);
     const bk = Object.keys(b);
@@ -297,10 +305,64 @@ export function plan(
       }
     };
 
+    const getResolvedCtor = (nodeId: number, moduleId?: string): ResolvedCtorMeta | undefined => {
+      if (moduleId && checked.linkedModules) {
+        return checked.linkedModules.get(moduleId)?.resolvedCtors?.get(nodeId);
+      }
+      return checked.resolvedCtors?.get(nodeId);
+    };
+
+    const matchPattern = (
+      pat: Pattern,
+      val: SimonValue,
+      bindings: Map<string, SimonValue>,
+      span: Span
+    ): boolean => {
+      tracker.burnFuel(1, span);
+      switch (pat.kind) {
+        case "WildcardPat":
+          return true;
+        case "IdentPat":
+          bindings.set(pat.name, val);
+          return true;
+        case "LitPat":
+          return valuesEqual(val, pat.value, tracker);
+        case "RecordPat": {
+          if (typeof val !== "object" || val === null || Array.isArray(val) || isUnitValue(val) || isActionValue(val) || isVariantValue(val)) {
+            return false;
+          }
+          const rec = val as Record<string, SimonValue>;
+          for (const f of pat.fields) {
+            if (!(f.name in rec)) return false;
+            if (!matchPattern(f.pattern, rec[f.name]!, bindings, f.span)) return false;
+          }
+          return true;
+        }
+        case "VariantPat": {
+          if (!isVariantValue(val) || val.tag !== pat.tag) return false;
+          if (pat.positional) {
+            const keys = Object.keys(val.fields);
+            if (keys.length !== 1) return false;
+            return matchPattern(pat.positional, val.fields[keys[0]!]!, bindings, pat.span);
+          }
+          for (const f of pat.fields) {
+            if (!(f.name in val.fields)) return false;
+            if (!matchPattern(f.pattern, val.fields[f.name]!, bindings, f.span)) return false;
+          }
+          return true;
+        }
+      }
+    };
+
     const evalBlock = (block: BlockExpr, env: Map<string, SimonValue>, moduleId?: string): SimonValue => {
       const local = new Map(env);
       for (const l of block.lets) {
-        local.set(l.name, evalExpr(l.value, local, moduleId));
+        const val = evalExpr(l.value, local, moduleId);
+        if (l.pattern) {
+          matchPattern(l.pattern, val, local, l.span);
+        } else {
+          local.set(l.name, val);
+        }
       }
       return evalExpr(block.result, local, moduleId);
     };
@@ -645,7 +707,20 @@ export function plan(
         case "BoolLit": return expr.value;
         case "TextLit": return expr.value;
         case "UnitLit": return UNIT_VALUE;
-        case "Ident": return env.get(expr.name)!;
+        case "Ident": {
+          const ctorMeta = getResolvedCtor(expr.id, moduleId);
+          if (ctorMeta) {
+            tracker.alloc(1, expr.span);
+            const vv: VariantValue = Object.freeze({
+              __simon: "variant",
+              type: ctorMeta.typeName,
+              tag: ctorMeta.tag,
+              fields: Object.freeze(Object.create(null)),
+            });
+            return vv;
+          }
+          return env.get(expr.name)!;
+        }
         case "HoleExpr":
           throw new EvalError("UNRESOLVED_HOLE", `Cannot evaluate hole ?${expr.name}`, expr.span);
         case "ListLit": {
@@ -694,8 +769,20 @@ export function plan(
           const rest = capTarget.args.map((a) => evalExpr(a, env, moduleId));
           return invokePureLibFn(pureFn, [lhs, ...rest], capTarget.span);
         }
-        case "FieldAccess":
+        case "FieldAccess": {
+          const ctorMeta = getResolvedCtor(expr.id, moduleId);
+          if (ctorMeta) {
+            tracker.alloc(1, expr.span);
+            const vv: VariantValue = Object.freeze({
+              __simon: "variant",
+              type: ctorMeta.typeName,
+              tag: ctorMeta.tag,
+              fields: Object.freeze(Object.create(null)),
+            });
+            return vv;
+          }
           return (evalExpr(expr.target, env, moduleId) as Record<string, SimonValue>)[expr.field]!;
+        }
         case "UnaryExpr": {
           const v = evalExpr(expr.operand, env, moduleId);
           return expr.op === "-" ? normNum(-(v as number)) : !(v as boolean);
@@ -737,10 +824,51 @@ export function plan(
             ? evalBlock(expr.thenBranch, env, moduleId)
             : evalBlock(expr.elseBranch, env, moduleId);
         case "CallExpr": {
+          const ctorMeta = getResolvedCtor(expr.id, moduleId);
+          if (ctorMeta && ctorMeta.singleField) {
+            const val = evalExpr(expr.args[0]!, env, moduleId);
+            const fields: Record<string, SimonValue> = Object.create(null);
+            fields[ctorMeta.singleField] = val;
+            tracker.alloc(1, expr.span);
+            const vv: VariantValue = Object.freeze({
+              __simon: "variant",
+              type: ctorMeta.typeName,
+              tag: ctorMeta.tag,
+              fields: Object.freeze(fields),
+            });
+            return vv;
+          }
           const fnSig = resolveUserFn(expr.callee, moduleId);
           if (!fnSig) return evalBuiltin(expr.callee, expr.args, env, expr.span, moduleId);
           const args = expr.args.map((a) => evalExpr(a, env, moduleId));
           return invokeUserFn(fnSig, args, expr.span);
+        }
+        case "VariantCtorExpr": {
+          const ctorMeta = getResolvedCtor(expr.id, moduleId)!;
+          const fields: Record<string, SimonValue> = Object.create(null);
+          for (const f of expr.fields) {
+            fields[f.name] = evalExpr(f.value, env, moduleId);
+          }
+          tracker.alloc(1, expr.span);
+          const vv: VariantValue = Object.freeze({
+            __simon: "variant",
+            type: ctorMeta.typeName,
+            tag: ctorMeta.tag,
+            fields: Object.freeze(fields),
+          });
+          return vv;
+        }
+        case "MatchExpr": {
+          const scrutVal = evalExpr(expr.scrutinee, env, moduleId);
+          for (const arm of expr.arms) {
+            const bindings = new Map<string, SimonValue>();
+            if (matchPattern(arm.pattern, scrutVal, bindings, arm.pattern.span)) {
+              const armEnv = new Map(env);
+              for (const [k, v] of bindings) armEnv.set(k, v);
+              return evalBlock(arm.body, armEnv, moduleId);
+            }
+          }
+          throw new EvalError("NON_EXHAUSTIVE_MATCH", "No match arm matched value at runtime", expr.span);
         }
         case "CapCallExpr": {
           const modFnSig = resolveUserFn(expr.capability, moduleId);

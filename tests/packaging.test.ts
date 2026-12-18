@@ -41,8 +41,8 @@ test("minimal Runtime browser bundle is < 20 KB gzip, Core+Host delta is bounded
     write: false,
   });
   const runtimeGz = zlib.gzipSync(runtimeRes.outputFiles[0]!.contents, { level: 9 }).byteLength;
-  // SIMON-LIBRARY-002: native module parser + offline DAG linker + cross-module evaluator add ~4.9 KB gzip over 21,731 B baseline.
-  assert.ok(runtimeGz < 28_672, `Expected Runtime gzip < 28672 B, got ${runtimeGz} B`);
+  // SIMON-LANGUAGE-001: closed variants + Option/Outcome + pattern-matrix exhaustiveness + record destructuring (34,518 B gzip).
+  assert.ok(runtimeGz < 38_000, `Expected Runtime gzip < 38000 B, got ${runtimeGz} B`);
 
   const coreHostRes = await esbuild({
     entryPoints: ["src/core-host.ts"],
@@ -53,8 +53,8 @@ test("minimal Runtime browser bundle is < 20 KB gzip, Core+Host delta is bounded
     write: false,
   });
   const gz = zlib.gzipSync(coreHostRes.outputFiles[0]!.contents, { level: 9 }).byteLength;
-  // SIMON-LIBRARY-002: core-host includes native module linking + describe/GBNF/format/inspect.
-  assert.ok(gz < 34_816, `Expected Core+Host gzip < 34816 B, got ${gz} B`);
+  // SIMON-LANGUAGE-001: core-host includes variants + match + exhaustiveness + describe/GBNF/format/inspect (40,849 B gzip).
+  assert.ok(gz < 44_000, `Expected Core+Host gzip < 44000 B, got ${gz} B`);
 
   const treeRes = await esbuild({
     stdin: {
