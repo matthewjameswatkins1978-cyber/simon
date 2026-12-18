@@ -206,6 +206,33 @@ test("Baby Sound: groove templates apply exact microtiming without mutating the 
   assert.throws(() => applyGroove(pattern, "house_push", 2), /amount/);
 });
 
+test("Baby Sound: arrangement chaining, fill bars and track variation are exact and non-mutating", async () => {
+  const { chainSections, makeFillBar, varyTrack } = await import("../src/baby/sound/groovebox.js");
+  const mk = (id: string, step: number): BabyPattern => ({
+    id, bars: 1, stepsPerBar: 4, subdivisionBeats: rat(1, 4), swing: 0, seed: 1,
+    tracks: [{ id: "lead", presetId: "lead_glass_fm", kind: "synth", lengthSteps: 4, steps: [{ on: true, step, velocity: 0.7 }, { on: false }, { on: true, step: step + 4 }, { on: false }] }],
+  });
+  const chained = chainSections([mk("A", 0), mk("B", 12)], "12-edo", rat(120, 1));
+  assert.deepEqual([chained.totalBeats.n, chained.totalBeats.d], [2, 1]);
+  assert.equal(chained.events.length, 4);
+  assert.deepEqual([chained.events[2]!.onset.n, chained.events[2]!.onset.d], [1, 1]);
+  assert.throws(() => chainSections([mk("A", 0), { ...mk("B", 0), stepsPerBar: 8 }], "12-edo", rat(120, 1)), /grid differs/);
+
+  const fill = makeFillBar("snare", "drum_snare", 16);
+  const fillEvents = expandPattern(fill);
+  assert.ok(fillEvents.length >= 6);
+  assert.equal(fillEvents[fillEvents.length - 1]!.accent, true);
+  assert.ok(fillEvents[fillEvents.length - 1]!.velocity > fillEvents[0]!.velocity);
+
+  const base = mk("A", 0);
+  const varied = varyTrack(base, "lead", { rotate: 2, shiftSteps: 12, velocityScale: 0.5 });
+  assert.equal(base.tracks[0]!.steps[0]!.step, 0);
+  const vEvents = expandPattern(varied);
+  assert.equal(vEvents[0]!.step, 16); // rotated original step2 (4) + octave shift 12
+  assert.equal(vEvents[0]!.velocity, 0.4); // 0.8 default? steps[2] has no velocity -> default 0.8 * 0.5
+  assert.throws(() => varyTrack(base, "nope", {}), /unknown track/);
+});
+
 test("Baby Sound: committed Simon example parses against baby.sound library", () => {
   const src = readFileSync(new URL("../../examples/baby/sound/four_bar_sounds.simon", import.meta.url), "utf8");
   const lib = BABY_SOUND_CONTRIBUTION.pureLibraries[0]!;

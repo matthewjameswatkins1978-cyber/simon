@@ -228,6 +228,91 @@ export function applyGroove(p: BabyPattern, templateId: string, amount: number):
   return Object.freeze({ ...p, tracks: Object.freeze(tracks) });
 }
 
+/**
+ * Arrangement helpers: section chaining, generated fill bars, track variation.
+ * All pure and non-mutating; onsets stay exact rational throughout.
+ */
+export interface ChainedScore {
+  readonly id: string;
+  readonly tempoBpm: RatValue;
+  readonly tuning: string;
+  readonly events: readonly BabyEvent[];
+  readonly totalBeats: RatValue;
+  readonly sections: readonly string[];
+}
+
+/** Chain patterns sequentially (AABA form etc.). Sections must share stepsPerBar/subdivisionBeats. */
+export function chainSections(sections: readonly BabyPattern[], tuning: string, tempoBpm: RatValue): ChainedScore {
+  if (!Array.isArray(sections) || sections.length === 0 || sections.length > 64) bad("INVALID_CHAIN", "sections must be 1..64 patterns");
+  if (!tuning) bad("INVALID_TUNING", "explicit tuning required");
+  for (const s of sections) validatePattern(s);
+  const first = sections[0]!;
+  for (const s of sections) {
+    if (s.stepsPerBar !== first.stepsPerBar || s.subdivisionBeats.n !== first.subdivisionBeats.n || s.subdivisionBeats.d !== first.subdivisionBeats.d) {
+      bad("INVALID_CHAIN", `section '${s.id}' grid differs from first section '${first.id}'`);
+    }
+  }
+  const events: BabyEvent[] = [];
+  let offset: RatValue = makeRat(0, 1, undefined, "DIVISION_BY_ZERO");
+  for (const s of sections) {
+    for (const e of expandPattern(s)) {
+      events.push(Object.freeze({ ...e, onset: addRat(offset, e.onset, undefined) }));
+    }
+    offset = addRat(offset, makeRat(s.bars * s.stepsPerBar * s.subdivisionBeats.n, s.subdivisionBeats.d, undefined, "DIVISION_BY_ZERO"), undefined);
+  }
+  if (events.length > BABY_SOUND_LIMITS.maxEvents) bad("CHAIN_LIMIT", "chained events exceed bound");
+  events.sort((a, b) => {
+    const c = a.onset.n * b.onset.d - b.onset.n * a.onset.d;
+    if (c !== 0) return c < 0 ? -1 : 1;
+    return a.trackId < b.trackId ? -1 : a.trackId > b.trackId ? 1 : 0;
+  });
+  return Object.freeze({ id: sections.map((s) => s.id).join("+"), tempoBpm, tuning, events: Object.freeze(events), totalBeats: offset, sections: Object.freeze(sections.map((s) => s.id)) });
+}
+
+/** Generate a one-bar fill pattern for a drum preset: accelerating hits, accented landing. */
+export function makeFillBar(fillTrackId: string, presetId: string, stepsPerBar = 16, subdivisionBeats: RatValue = makeRat(1, 4, undefined, "DIVISION_BY_ZERO"), seed = 1): BabyPattern {
+  if (!isInt(stepsPerBar) || stepsPerBar < 4 || stepsPerBar > 64) bad("INVALID_FILL", "stepsPerBar must be integer in [4, 64]");
+  const steps: BabyStep[] = [];
+  for (let i = 0; i < stepsPerBar; i++) {
+    const frac = i / stepsPerBar;
+    const onStep = (i >= stepsPerBar / 2 && i % 2 === 0) || i >= stepsPerBar * 0.75;
+    steps.push(onStep ? Object.freeze({ on: true, velocity: 0.45 + frac * 0.5, accent: i === stepsPerBar - 1 }) : Object.freeze({ on: false }));
+  }
+  return Object.freeze({
+    id: `${fillTrackId}_fill`, bars: 1, stepsPerBar, subdivisionBeats, swing: 0, seed,
+    tracks: Object.freeze([Object.freeze({ id: fillTrackId, presetId, kind: "drums" as const, lengthSteps: stepsPerBar, steps: Object.freeze(steps), channel: 9 })]),
+  });
+}
+
+/**
+ * Vary one melodic track: rotate steps, shift explicit steps by `shiftSteps`
+ * (e.g. one octave in the score tuning), scale velocities. Returns a new pattern.
+ */
+export function varyTrack(p: BabyPattern, trackId: string, opts: { readonly rotate?: number; readonly shiftSteps?: number; readonly velocityScale?: number } = {}): BabyPattern {
+  validatePattern(p);
+  const rotate = opts.rotate ?? 0;
+  const shift = opts.shiftSteps ?? 0;
+  const vScale = opts.velocityScale ?? 1;
+  if (!isInt(rotate) || !isInt(shift)) bad("INVALID_VARIATION", "rotate/shiftSteps must be safe integers");
+  if (typeof vScale !== "number" || !Number.isFinite(vScale) || vScale <= 0 || vScale > 2) bad("INVALID_VARIATION", "velocityScale must be finite in (0, 2]");
+  let found = false;
+  const tracks = p.tracks.map((t) => {
+    if (t.id !== trackId) return t;
+    found = true;
+    const n = t.steps.length;
+    const r = ((rotate % n) + n) % n;
+    const rotated = t.steps.map((_, i) => t.steps[(i + r) % n]!);
+    const steps = rotated.map((st) => Object.freeze({
+      ...st,
+      step: st.step === undefined ? undefined : st.step + shift,
+      velocity: Math.min(1, Math.max(0, (st.velocity ?? 0.8) * vScale)),
+    }));
+    return Object.freeze({ ...t, steps: Object.freeze(steps) });
+  });
+  if (!found) bad("UNKNOWN_TRACK", `unknown track '${trackId}'`);
+  return Object.freeze({ ...p, tracks: Object.freeze(tracks) });
+}
+
 // ---- Structural Artificial Ears ----
 export function analyseScore(score: BabyScore): AnalysisReport {
   const ev = score.events;
