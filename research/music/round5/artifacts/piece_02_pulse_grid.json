@@ -1,0 +1,753 @@
+{
+  "format": "simon-music-round5-piece-trace-v1",
+  "id": "piece_02_pulse_grid",
+  "sutHead": null,
+  "payload": {
+    "tuning": "12-edo"
+  },
+  "metrics": {
+    "fuelUsed": 9524,
+    "fuelLimit": 50000,
+    "allocationsUsed": 1165,
+    "allocationsLimit": 10000,
+    "maxCallDepthReached": 5,
+    "actionCount": 0
+  },
+  "presentation": {
+    "auto": {
+      "role": "musical_pattern",
+      "valid": true,
+      "renderPermitted": false,
+      "mechanisms": [
+        "text"
+      ],
+      "refusalReason": "Presentation role 'musical_pattern' requires capability 'music.tone'",
+      "textFallback": "[musical_pattern tempo=128 tuning=12-edo tracks=4]"
+    },
+    "explicitWithConsoleGrants": {
+      "role": "musical_pattern",
+      "valid": true,
+      "renderPermitted": false,
+      "mechanisms": [
+        "text"
+      ],
+      "refusalReason": "Presentation role 'musical_pattern' requires capability 'music.tone'",
+      "textFallback": "[musical_pattern tempo=128 tuning=12-edo tracks=4]"
+    },
+    "explicitWithExhibitGrants": {
+      "role": "musical_pattern",
+      "valid": true,
+      "renderPermitted": true,
+      "mechanisms": [
+        "text",
+        "timeline_ribbon",
+        "audio_gate"
+      ],
+      "refusalReason": null,
+      "textFallback": "[musical_pattern tempo=128 tuning=12-edo tracks=4]"
+    },
+    "consoleGrantCapabilities": [
+      "console.clear",
+      "console.draw_circle",
+      "console.draw_line",
+      "console.draw_rect",
+      "console.play_tone"
+    ]
+  },
+  "oracleDiffs": [],
+  "state": {
+    "kind": "musical_pattern",
+    "tempo": 128,
+    "tuning": "12-edo",
+    "tracks": [
+      {
+        "name": "lead",
+        "instrument": "square",
+        "tuning": "12-edo",
+        "events": [
+          {
+            "onset": {
+              "n": 0,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 3
+            },
+            "value": {
+              "kind": "note",
+              "step": 72,
+              "value": 0.7137
+            }
+          },
+          {
+            "onset": {
+              "n": 1,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 3
+            },
+            "value": {
+              "kind": "note",
+              "step": 76,
+              "value": 0.6413765625
+            }
+          },
+          {
+            "onset": {
+              "n": 1,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 3
+            },
+            "value": {
+              "kind": "note",
+              "step": 79,
+              "value": 0.70434375
+            }
+          },
+          {
+            "onset": {
+              "n": 3,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 3
+            },
+            "value": {
+              "kind": "note",
+              "step": 76,
+              "value": 0.7157390625
+            }
+          },
+          {
+            "onset": {
+              "n": 2,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 3
+            },
+            "value": {
+              "kind": "note",
+              "step": 74,
+              "value": 0.8178749999999999
+            }
+          },
+          {
+            "onset": {
+              "n": 5,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 3
+            },
+            "value": {
+              "kind": "note",
+              "step": 72,
+              "value": 0.7653140624999999
+            }
+          },
+          {
+            "onset": {
+              "n": 3,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 3
+            },
+            "value": {
+              "kind": "note",
+              "step": 74,
+              "value": 0.80679375
+            }
+          },
+          {
+            "onset": {
+              "n": 7,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 3
+            },
+            "value": {
+              "kind": "note",
+              "step": 79,
+              "value": 0.7901015624999999
+            }
+          }
+        ]
+      },
+      {
+        "name": "bass",
+        "instrument": "triangle",
+        "tuning": "12-edo",
+        "events": [
+          {
+            "onset": {
+              "n": 0,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": -24,
+              "value": 0.9184
+            }
+          },
+          {
+            "onset": {
+              "n": 2,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": -17,
+              "value": 0.8729846153846152
+            }
+          },
+          {
+            "onset": {
+              "n": 4,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": -15,
+              "value": 0.9184
+            }
+          },
+          {
+            "onset": {
+              "n": 6,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": -19,
+              "value": 0.8729846153846152
+            }
+          }
+        ]
+      },
+      {
+        "name": "arp",
+        "instrument": "sawtooth",
+        "tuning": "12-edo",
+        "events": [
+          {
+            "onset": {
+              "n": 0,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": -12,
+              "value": 0.649
+            }
+          },
+          {
+            "onset": {
+              "n": 1,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": -8,
+              "value": 0.5576153846153846
+            }
+          },
+          {
+            "onset": {
+              "n": 1,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": -5,
+              "value": 0.5728461538461539
+            }
+          },
+          {
+            "onset": {
+              "n": 3,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": -8,
+              "value": 0.5576153846153846
+            }
+          },
+          {
+            "onset": {
+              "n": 2,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": -3,
+              "value": 0.6033076923076923
+            }
+          },
+          {
+            "onset": {
+              "n": 5,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": 0,
+              "value": 0.5576153846153846
+            }
+          },
+          {
+            "onset": {
+              "n": 3,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": 4,
+              "value": 0.5728461538461539
+            }
+          },
+          {
+            "onset": {
+              "n": 7,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": 0,
+              "value": 0.5576153846153846
+            }
+          },
+          {
+            "onset": {
+              "n": 4,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": -7,
+              "value": 0.649
+            }
+          },
+          {
+            "onset": {
+              "n": 9,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": -3,
+              "value": 0.5576153846153846
+            }
+          },
+          {
+            "onset": {
+              "n": 5,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": 0,
+              "value": 0.5728461538461539
+            }
+          },
+          {
+            "onset": {
+              "n": 11,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": -3,
+              "value": 0.5576153846153846
+            }
+          },
+          {
+            "onset": {
+              "n": 6,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": -5,
+              "value": 0.6033076923076923
+            }
+          },
+          {
+            "onset": {
+              "n": 13,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": -1,
+              "value": 0.5576153846153846
+            }
+          },
+          {
+            "onset": {
+              "n": 7,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": 2,
+              "value": 0.5728461538461539
+            }
+          },
+          {
+            "onset": {
+              "n": 15,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": -1,
+              "value": 0.5576153846153846
+            }
+          }
+        ]
+      },
+      {
+        "name": "perc",
+        "instrument": "noise",
+        "tuning": "12-edo",
+        "events": [
+          {
+            "onset": {
+              "n": 0,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 2
+            },
+            "value": {
+              "kind": "rest",
+              "step": 0,
+              "value": 0
+            }
+          },
+          {
+            "onset": {
+              "n": 1,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": 60,
+              "value": 1
+            }
+          },
+          {
+            "onset": {
+              "n": 1,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 2
+            },
+            "value": {
+              "kind": "rest",
+              "step": 0,
+              "value": 0
+            }
+          },
+          {
+            "onset": {
+              "n": 3,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": 62,
+              "value": 1
+            }
+          },
+          {
+            "onset": {
+              "n": 2,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": 64,
+              "value": 1
+            }
+          },
+          {
+            "onset": {
+              "n": 5,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 2
+            },
+            "value": {
+              "kind": "rest",
+              "step": 0,
+              "value": 0
+            }
+          },
+          {
+            "onset": {
+              "n": 3,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": 62,
+              "value": 1
+            }
+          },
+          {
+            "onset": {
+              "n": 7,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": 60,
+              "value": 1
+            }
+          },
+          {
+            "onset": {
+              "n": 4,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 2
+            },
+            "value": {
+              "kind": "rest",
+              "step": 0,
+              "value": 0
+            }
+          },
+          {
+            "onset": {
+              "n": 9,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": 62,
+              "value": 1
+            }
+          },
+          {
+            "onset": {
+              "n": 5,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": 64,
+              "value": 1
+            }
+          },
+          {
+            "onset": {
+              "n": 11,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": 64,
+              "value": 1
+            }
+          },
+          {
+            "onset": {
+              "n": 6,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 2
+            },
+            "value": {
+              "kind": "rest",
+              "step": 0,
+              "value": 0
+            }
+          },
+          {
+            "onset": {
+              "n": 13,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": 60,
+              "value": 1
+            }
+          },
+          {
+            "onset": {
+              "n": 7,
+              "d": 1
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": 62,
+              "value": 1
+            }
+          },
+          {
+            "onset": {
+              "n": 15,
+              "d": 2
+            },
+            "duration": {
+              "n": 1,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": 64,
+              "value": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

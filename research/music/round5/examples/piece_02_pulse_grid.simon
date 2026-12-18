@@ -1,0 +1,67 @@
+// SIMON-MUSIC-005 dogfood piece 2 — Pulse Grid (12-EDO, four tracks, two bars).
+// Native vocabulary composes four-track score material: accented/arched/
+// articulated lead, register-bounded octave-nearest bass progression, chord
+// arpeggio from arbitrary-shape scale chords, and two Euclid noise bars.
+
+fn major_iv() -> list<num> = [0, 2, 4, 5, 7, 9, 11]
+
+fn bar_meter() -> Meter = {
+  ppq: 4,
+  bar_ticks: 16,
+  levels: [
+    { grid_ticks: 16, weight: 3.0 },
+    { grid_ticks: 8, weight: 2.0 },
+    { grid_ticks: 4, weight: 1.0 },
+    { grid_ticks: 2, weight: 0.5 }
+  ]
+}
+
+fn lead_events() -> list<TimedEvent> {
+  let steps = [72, 76, 79, 76, 74, 72, 74, 79]
+  let segs = note_grid(steps, 1/2r, 0.78)
+  let evs = pattern.onsets(segs, 0/1r)
+  let acc = metric_accents(evs, bar_meter(), 0.22)
+  let arch = shape_arch(acc, 0/1r, 8/1r, 0.25)
+  articulate(arch, 2/3r)
+}
+
+fn bass_events() -> list<TimedEvent> {
+  let roots = [-24, -17, -15, -19]
+  let evs = pattern.onsets(note_grid(roots, 2/1r, 0.82), 0/1r)
+  let acc = metric_accents(evs, bar_meter(), 0.12)
+  articulate(acc, 7/8r)
+}
+
+fn arp_events() -> list<TimedEvent> {
+  let iv = major_iv()
+  let c1 = scale_chord_shape(-12, iv, 12, 0, [0, 2, 4])
+  let c2 = scale_chord_shape(-12, iv, 12, 5, [0, 2, 4])
+  let c3 = scale_chord_shape(-12, iv, 12, 3, [0, 2, 4])
+  let c4 = scale_chord_shape(-12, iv, 12, 4, [0, 2, 4])
+  let arp1 = note_grid([at(c1, 0), at(c1, 1), at(c1, 2), at(c1, 1)], 1/2r, 0.55)
+  let arp2 = note_grid([at(c2, 0), at(c2, 1), at(c2, 2), at(c2, 1)], 1/2r, 0.55)
+  let arp3 = note_grid([at(c3, 0), at(c3, 1), at(c3, 2), at(c3, 1)], 1/2r, 0.55)
+  let arp4 = note_grid([at(c4, 0), at(c4, 1), at(c4, 2), at(c4, 1)], 1/2r, 0.55)
+  let evs = pattern.onsets(flatten([arp1, arp2, arp3, arp4]), 0/1r)
+  let acc = metric_accents(evs, bar_meter(), 0.18)
+  articulate(acc, 1/2r)
+}
+
+fn perc_events() -> list<TimedEvent> {
+  let b1 = pattern.euclid(5, 8, 4/1r, [60, 62, 64, 62, 60])
+  let b2 = pattern.euclid(6, 8, 4/1r, [62, 64, 64, 60, 62, 64])
+  let segs = concat(b1, b2)
+  let evs = pattern.onsets(segs, 0/1r)
+  articulate(evs, 1/2r)
+}
+
+fn piece_tempo() -> num = 128
+
+on render(e: { tuning: text }) -> { state: Score, actions: list<action> } {
+  let lead = pattern.track("lead", "square", e.tuning, lead_events())
+  let bass = pattern.track("bass", "triangle", e.tuning, bass_events())
+  let arp = pattern.track("arp", "sawtooth", e.tuning, arp_events())
+  let perc = pattern.track("perc", "noise", e.tuning, perc_events())
+  let score = pattern.arrange(piece_tempo(), [lead, bass, arp, perc])
+  { state: score, actions: [] }
+}

@@ -1,0 +1,675 @@
+{
+  "format": "simon-music-round5-dogfood-v1",
+  "sut": {
+    "root": "C:\\Users\\Matmus\\AppData\\Local\\Temp\\simon-music5-sut-641045c",
+    "head": "641045cc3490e73ce25e8943ee4b017360be93cf",
+    "source": "clean git archive 641045c snapshot built with tsc",
+    "clean": true,
+    "dirtyPaths": [],
+    "distChecks": {
+      "hasPatternArrange": true,
+      "hasPatternChord": true,
+      "hasMusicScaleChord": true,
+      "hasMusicVoiceLead": true
+    },
+    "distProvenance": {
+      "hasPrebuiltModulesJs": false,
+      "coreCheckerJsSha256": "c2813b77dcda61d2b98ad9df5490f2c76b459a2d4f910d1806de66da0afcbf75",
+      "patternJsSha256": "d60b49e89eb631c4a5612975c83c21eeea001e145c5f29daa1687d95d0a8a6ac",
+      "musicJsSha256": "80513f6118f735b7aa8d9bb913c1e86760a7d6c8346aa6b76dd358098d50570d",
+      "replSessionJsSha256": "50d696dc30681cef8f9a385baf0851aa8fc8db8498b380a95a052142d6c8f626"
+    }
+  },
+  "sourceStats": {
+    "prelude": {
+      "bytes": 7984,
+      "chars": 7984,
+      "lines": 190,
+      "sha256": "bef6893ed494c2ee4b97b1d2cb29373c6558587ad4e62c47b877ed6ec8fe4bed"
+    },
+    "preludeDefs": {
+      "total": 45,
+      "types": 19,
+      "fns": 26
+    },
+    "selftest": {
+      "bytes": 2760,
+      "chars": 2760,
+      "lines": 79,
+      "sha256": "39f37243fb7e21bc4beb523207cc0e2a2b36fd2ea17becd7e3dc14884d0071b1"
+    }
+  },
+  "selftest": {
+    "checkedStatus": "valid",
+    "planOk": true,
+    "oracleDiffs": [],
+    "deterministic": true,
+    "metrics": {
+      "fuelUsed": 3192,
+      "fuelLimit": 50000,
+      "allocationsUsed": 254,
+      "allocationsLimit": 10000,
+      "maxCallDepthReached": 4,
+      "actionCount": 0
+    },
+    "state": {
+      "chord4": [
+        0,
+        4,
+        7,
+        11
+      ],
+      "nearest": [
+        57,
+        0,
+        0,
+        0
+      ],
+      "vl_oct": {
+        "cost": 10,
+        "steps": [
+          57,
+          60,
+          64
+        ]
+      },
+      "vl_bound": {
+        "cost": 10,
+        "steps": [
+          57,
+          60,
+          64
+        ]
+      },
+      "vl_19": {
+        "cost": 16,
+        "steps": [
+          -5,
+          0,
+          6
+        ]
+      },
+      "vl_plain": {
+        "cost": 154,
+        "steps": [
+          9,
+          12,
+          16
+        ]
+      },
+      "accent": [
+        1,
+        0.8153846153846154,
+        0.8461538461538463,
+        0.8153846153846154
+      ],
+      "arch": [
+        0.8,
+        0.7236538461538462,
+        0.803846153846154,
+        0.8051923076923078
+      ],
+      "artic": [
+        {
+          "n": 1,
+          "d": 4
+        },
+        {
+          "n": 1,
+          "d": 4
+        },
+        {
+          "n": 1,
+          "d": 4
+        },
+        {
+          "n": 1,
+          "d": 4
+        }
+      ],
+      "diatonic": [
+        2,
+        5,
+        9
+      ],
+      "grid_steps": [
+        60,
+        64,
+        67
+      ],
+      "grid_onsets": [
+        {
+          "n": 0,
+          "d": 1
+        },
+        {
+          "n": 1,
+          "d": 4
+        },
+        {
+          "n": 1,
+          "d": 2
+        }
+      ]
+    }
+  },
+  "pieces": [
+    {
+      "id": "piece_01_metric_survey",
+      "file": "piece_01_metric_survey.simon",
+      "payload": {
+        "tuning": "12-edo"
+      },
+      "source": {
+        "bytes": 2614,
+        "chars": 2612,
+        "lines": 70,
+        "sha256": "3013277354686dd98eddfe6e1e67f58a500a2529f503aff148b7e65e0d5d44fb"
+      },
+      "assembledBytes": 10600,
+      "checkedStatus": "valid",
+      "planOk": true,
+      "error": null,
+      "oracleDiffs": [],
+      "deterministic": true,
+      "metrics": {
+        "fuelUsed": 6384,
+        "fuelLimit": 50000,
+        "allocationsUsed": 606,
+        "allocationsLimit": 10000,
+        "maxCallDepthReached": 5,
+        "actionCount": 0
+      },
+      "actions": 0,
+      "trackCount": 4,
+      "eventCount": 18,
+      "trackSummary": [
+        {
+          "name": "lead",
+          "instrument": "sawtooth",
+          "tuning": "12-edo",
+          "events": 6
+        },
+        {
+          "name": "bass",
+          "instrument": "triangle",
+          "tuning": "12-edo",
+          "events": 4
+        },
+        {
+          "name": "alto",
+          "instrument": "square",
+          "tuning": "12-edo",
+          "events": 4
+        },
+        {
+          "name": "soprano",
+          "instrument": "sine",
+          "tuning": "12-edo",
+          "events": 4
+        }
+      ],
+      "presentation": {
+        "auto": {
+          "role": "musical_pattern",
+          "valid": true,
+          "renderPermitted": false,
+          "mechanisms": [
+            "text"
+          ],
+          "refusalReason": "Presentation role 'musical_pattern' requires capability 'music.tone'",
+          "textFallback": "[musical_pattern tempo=104 tuning=12-edo tracks=4]"
+        },
+        "explicitWithConsoleGrants": {
+          "role": "musical_pattern",
+          "valid": true,
+          "renderPermitted": false,
+          "mechanisms": [
+            "text"
+          ],
+          "refusalReason": "Presentation role 'musical_pattern' requires capability 'music.tone'",
+          "textFallback": "[musical_pattern tempo=104 tuning=12-edo tracks=4]"
+        },
+        "explicitWithExhibitGrants": {
+          "role": "musical_pattern",
+          "valid": true,
+          "renderPermitted": true,
+          "mechanisms": [
+            "text",
+            "timeline_ribbon",
+            "audio_gate"
+          ],
+          "refusalReason": null,
+          "textFallback": "[musical_pattern tempo=104 tuning=12-edo tracks=4]"
+        },
+        "consoleGrantCapabilities": [
+          "console.clear",
+          "console.draw_circle",
+          "console.draw_line",
+          "console.draw_rect",
+          "console.play_tone"
+        ]
+      },
+      "session": {
+        "openStatus": "ok",
+        "restoreStatus": "ok",
+        "defsCount": 52,
+        "restoreRevision": "rev:mxsaqshi-9pza0d-1:2:4a4f0be35655",
+        "restoreContentHash": "sha256:4a4f0be3565564c33de1e1e4c81ca77102b624f957bb0d3888b2fd0abf305bfa",
+        "planStatus": "ok",
+        "planMatchesDirectState": true,
+        "planMetrics": {
+          "fuelUsed": 6384,
+          "fuelLimit": 50000,
+          "allocationsUsed": 606,
+          "allocationsLimit": 10000,
+          "maxCallDepthReached": 5,
+          "actionCount": 0
+        },
+        "effectsAdded": 0,
+        "hostEffectStatus": "none",
+        "planRevision": "rev:mxsaqshi-9pza0d-1:2:4a4f0be35655"
+      }
+    },
+    {
+      "id": "piece_02_pulse_grid",
+      "file": "piece_02_pulse_grid.simon",
+      "payload": {
+        "tuning": "12-edo"
+      },
+      "source": {
+        "bytes": 2590,
+        "chars": 2588,
+        "lines": 68,
+        "sha256": "cf6738e7ea8ed0f31d1a91b62ea530a9b76fdc7009b23db05c891923cc17c9f5"
+      },
+      "assembledBytes": 10576,
+      "checkedStatus": "valid",
+      "planOk": true,
+      "error": null,
+      "oracleDiffs": [],
+      "deterministic": true,
+      "metrics": {
+        "fuelUsed": 9524,
+        "fuelLimit": 50000,
+        "allocationsUsed": 1165,
+        "allocationsLimit": 10000,
+        "maxCallDepthReached": 5,
+        "actionCount": 0
+      },
+      "actions": 0,
+      "trackCount": 4,
+      "eventCount": 44,
+      "trackSummary": [
+        {
+          "name": "lead",
+          "instrument": "square",
+          "tuning": "12-edo",
+          "events": 8
+        },
+        {
+          "name": "bass",
+          "instrument": "triangle",
+          "tuning": "12-edo",
+          "events": 4
+        },
+        {
+          "name": "arp",
+          "instrument": "sawtooth",
+          "tuning": "12-edo",
+          "events": 16
+        },
+        {
+          "name": "perc",
+          "instrument": "noise",
+          "tuning": "12-edo",
+          "events": 16
+        }
+      ],
+      "presentation": {
+        "auto": {
+          "role": "musical_pattern",
+          "valid": true,
+          "renderPermitted": false,
+          "mechanisms": [
+            "text"
+          ],
+          "refusalReason": "Presentation role 'musical_pattern' requires capability 'music.tone'",
+          "textFallback": "[musical_pattern tempo=128 tuning=12-edo tracks=4]"
+        },
+        "explicitWithConsoleGrants": {
+          "role": "musical_pattern",
+          "valid": true,
+          "renderPermitted": false,
+          "mechanisms": [
+            "text"
+          ],
+          "refusalReason": "Presentation role 'musical_pattern' requires capability 'music.tone'",
+          "textFallback": "[musical_pattern tempo=128 tuning=12-edo tracks=4]"
+        },
+        "explicitWithExhibitGrants": {
+          "role": "musical_pattern",
+          "valid": true,
+          "renderPermitted": true,
+          "mechanisms": [
+            "text",
+            "timeline_ribbon",
+            "audio_gate"
+          ],
+          "refusalReason": null,
+          "textFallback": "[musical_pattern tempo=128 tuning=12-edo tracks=4]"
+        },
+        "consoleGrantCapabilities": [
+          "console.clear",
+          "console.draw_circle",
+          "console.draw_line",
+          "console.draw_rect",
+          "console.play_tone"
+        ]
+      },
+      "session": {
+        "openStatus": "ok",
+        "restoreStatus": "ok",
+        "defsCount": 53,
+        "restoreRevision": "rev:mxsaqsiz-3bdfb1-1:2:2c12d93fb4a0",
+        "restoreContentHash": "sha256:2c12d93fb4a060ab1ef293d5ff30f4982476b83efae871e93f21b2c5d4daf20f",
+        "planStatus": "ok",
+        "planMatchesDirectState": true,
+        "planMetrics": {
+          "fuelUsed": 9524,
+          "fuelLimit": 50000,
+          "allocationsUsed": 1165,
+          "allocationsLimit": 10000,
+          "maxCallDepthReached": 5,
+          "actionCount": 0
+        },
+        "effectsAdded": 0,
+        "hostEffectStatus": "none",
+        "planRevision": "rev:mxsaqsiz-3bdfb1-1:2:2c12d93fb4a0"
+      }
+    },
+    {
+      "id": "piece_03_nineteen_bells",
+      "file": "piece_03_nineteen_bells.simon",
+      "payload": {
+        "tuning": "19-edo"
+      },
+      "source": {
+        "bytes": 2717,
+        "chars": 2715,
+        "lines": 76,
+        "sha256": "729f9a281ca7985b73f022401e192dc468ed2dbb7011cbf74deca781b0d7d3bf"
+      },
+      "assembledBytes": 10703,
+      "checkedStatus": "valid",
+      "planOk": true,
+      "error": null,
+      "oracleDiffs": [],
+      "deterministic": true,
+      "metrics": {
+        "fuelUsed": 7300,
+        "fuelLimit": 50000,
+        "allocationsUsed": 651,
+        "allocationsLimit": 10000,
+        "maxCallDepthReached": 5,
+        "actionCount": 0
+      },
+      "actions": 0,
+      "trackCount": 4,
+      "eventCount": 20,
+      "trackSummary": [
+        {
+          "name": "lead",
+          "instrument": "sine",
+          "tuning": "19-edo",
+          "events": 8
+        },
+        {
+          "name": "bass",
+          "instrument": "triangle",
+          "tuning": "19-edo",
+          "events": 4
+        },
+        {
+          "name": "alto",
+          "instrument": "square",
+          "tuning": "19-edo",
+          "events": 4
+        },
+        {
+          "name": "soprano",
+          "instrument": "sawtooth",
+          "tuning": "19-edo",
+          "events": 4
+        }
+      ],
+      "presentation": {
+        "auto": {
+          "role": "musical_pattern",
+          "valid": true,
+          "renderPermitted": false,
+          "mechanisms": [
+            "text"
+          ],
+          "refusalReason": "Presentation role 'musical_pattern' requires capability 'music.tone'",
+          "textFallback": "[musical_pattern tempo=76 tuning=19-edo tracks=4]"
+        },
+        "explicitWithConsoleGrants": {
+          "role": "musical_pattern",
+          "valid": true,
+          "renderPermitted": false,
+          "mechanisms": [
+            "text"
+          ],
+          "refusalReason": "Presentation role 'musical_pattern' requires capability 'music.tone'",
+          "textFallback": "[musical_pattern tempo=76 tuning=19-edo tracks=4]"
+        },
+        "explicitWithExhibitGrants": {
+          "role": "musical_pattern",
+          "valid": true,
+          "renderPermitted": true,
+          "mechanisms": [
+            "text",
+            "timeline_ribbon",
+            "audio_gate"
+          ],
+          "refusalReason": null,
+          "textFallback": "[musical_pattern tempo=76 tuning=19-edo tracks=4]"
+        },
+        "consoleGrantCapabilities": [
+          "console.clear",
+          "console.draw_circle",
+          "console.draw_line",
+          "console.draw_rect",
+          "console.play_tone"
+        ]
+      },
+      "session": {
+        "openStatus": "ok",
+        "restoreStatus": "ok",
+        "defsCount": 54,
+        "restoreRevision": "rev:mxsaqskg-msj3kw-1:2:842133fe651f",
+        "restoreContentHash": "sha256:842133fe651fc84d40e614a53007fc4aed9ebf8236f28f5b720488db1568df30",
+        "planStatus": "ok",
+        "planMatchesDirectState": true,
+        "planMetrics": {
+          "fuelUsed": 7300,
+          "fuelLimit": 50000,
+          "allocationsUsed": 651,
+          "allocationsLimit": 10000,
+          "maxCallDepthReached": 5,
+          "actionCount": 0
+        },
+        "effectsAdded": 0,
+        "hostEffectStatus": "none",
+        "planRevision": "rev:mxsaqskg-msj3kw-1:2:842133fe651f"
+      }
+    }
+  ],
+  "editDogfood": {
+    "openStatus": "ok",
+    "restoreStatus": "ok",
+    "restoreRevision": "rev:mxsaqsl4-gq7h0l-1:2:4a4f0be35655",
+    "planA": {
+      "status": "ok",
+      "tempo": 104,
+      "metrics": {
+        "fuelUsed": 6384,
+        "fuelLimit": 50000,
+        "allocationsUsed": 606,
+        "allocationsLimit": 10000,
+        "maxCallDepthReached": 5,
+        "actionCount": 0
+      },
+      "effectsAdded": 0
+    },
+    "replace": {
+      "status": "ok",
+      "revision": "rev:mxsaqsl4-gq7h0l-1:3:47e230039dab",
+      "committed": true,
+      "error": null
+    },
+    "planB": {
+      "status": "ok",
+      "tempo": 112,
+      "metrics": {
+        "fuelUsed": 6384,
+        "fuelLimit": 50000,
+        "allocationsUsed": 606,
+        "allocationsLimit": 10000,
+        "maxCallDepthReached": 5,
+        "actionCount": 0
+      }
+    },
+    "stale": {
+      "status": "stale_revision",
+      "code": "STALE_REVISION",
+      "revision": "rev:mxsaqsl4-gq7h0l-1:3:47e230039dab"
+    },
+    "invalid": {
+      "status": "validation_error",
+      "revision": "rev:mxsaqsl4-gq7h0l-1:3:47e230039dab",
+      "diagnostics": 1
+    },
+    "undo": {
+      "status": "ok",
+      "revision": "rev:mxsaqsl4-gq7h0l-1:4:4a4f0be35655"
+    },
+    "planC": {
+      "status": "ok",
+      "tempo": 104,
+      "metrics": {
+        "fuelUsed": 6384,
+        "fuelLimit": 50000,
+        "allocationsUsed": 606,
+        "allocationsLimit": 10000,
+        "maxCallDepthReached": 5,
+        "actionCount": 0
+      }
+    },
+    "redo": {
+      "status": "ok",
+      "revision": "rev:mxsaqsl4-gq7h0l-1:5:47e230039dab"
+    },
+    "planD": {
+      "status": "ok",
+      "tempo": 112,
+      "metrics": {
+        "fuelUsed": 6384,
+        "fuelLimit": 50000,
+        "allocationsUsed": 606,
+        "allocationsLimit": 10000,
+        "maxCallDepthReached": 5,
+        "actionCount": 0
+      }
+    },
+    "export": {
+      "exportedBytes": 10145,
+      "exportedSha256": "47e230039dab297cb27a54bc72f25defc140e270d41b4aaf44eb8cd370be34e9",
+      "planOk": true,
+      "tempo": 112,
+      "stateMatchesRedisPlan": true,
+      "metrics": {
+        "fuelUsed": 6384,
+        "fuelLimit": 50000,
+        "allocationsUsed": 606,
+        "allocationsLimit": 10000,
+        "maxCallDepthReached": 5,
+        "actionCount": 0
+      }
+    },
+    "tempoValues": [
+      104,
+      112,
+      104,
+      112
+    ],
+    "invalidKeptRevision": true
+  },
+  "negativeResults": [
+    {
+      "id": "inexact_metric_ticks",
+      "checkedStatus": "valid",
+      "planOk": false,
+      "errorCode": "INEXACT_TICK_CONVERSION",
+      "errorMessage": "1/3 at ppq=4 is not an exact integer tick"
+    },
+    {
+      "id": "infeasible_bounded_register",
+      "checkedStatus": "valid",
+      "planOk": false,
+      "errorCode": "INVALID_RANGE",
+      "errorMessage": "clamp min 0 > max -1"
+    },
+    {
+      "id": "too_many_tracks",
+      "checkedStatus": "valid",
+      "planOk": false,
+      "errorCode": "INVALID_ARGUMENT",
+      "errorMessage": "pattern.arrange requires 1..4 tracks, got 5"
+    },
+    {
+      "id": "chord_velocity_out_of_range",
+      "checkedStatus": "valid",
+      "planOk": false,
+      "errorCode": "INVALID_ARGUMENT",
+      "errorMessage": "pattern.chord velocity must be in [0, 1], got 1.2"
+    }
+  ],
+  "baselineModes": [
+    {
+      "file": "demo_02_first_sounds.simon",
+      "available": true,
+      "checkedStatus": "valid",
+      "planOk": true,
+      "metrics": {
+        "fuelUsed": 422,
+        "fuelLimit": 50000,
+        "allocationsUsed": 124,
+        "allocationsLimit": 10000,
+        "maxCallDepthReached": 1,
+        "actionCount": 0
+      },
+      "error": null,
+      "trackCount": 2,
+      "eventCount": 6
+    },
+    {
+      "file": "demo_03_four_voices.simon",
+      "available": true,
+      "checkedStatus": "valid",
+      "planOk": true,
+      "metrics": {
+        "fuelUsed": 1800,
+        "fuelLimit": 50000,
+        "allocationsUsed": 527,
+        "allocationsLimit": 10000,
+        "maxCallDepthReached": 2,
+        "actionCount": 0
+      },
+      "error": null,
+      "trackCount": 4,
+      "eventCount": 24
+    }
+  ]
+}

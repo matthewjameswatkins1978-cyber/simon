@@ -1,0 +1,363 @@
+{
+  "format": "simon-music-round5-piece-trace-v1",
+  "id": "piece_01_metric_survey",
+  "sutHead": null,
+  "payload": {
+    "tuning": "12-edo"
+  },
+  "metrics": {
+    "fuelUsed": 6384,
+    "fuelLimit": 50000,
+    "allocationsUsed": 606,
+    "allocationsLimit": 10000,
+    "maxCallDepthReached": 5,
+    "actionCount": 0
+  },
+  "presentation": {
+    "auto": {
+      "role": "musical_pattern",
+      "valid": true,
+      "renderPermitted": false,
+      "mechanisms": [
+        "text"
+      ],
+      "refusalReason": "Presentation role 'musical_pattern' requires capability 'music.tone'",
+      "textFallback": "[musical_pattern tempo=104 tuning=12-edo tracks=4]"
+    },
+    "explicitWithConsoleGrants": {
+      "role": "musical_pattern",
+      "valid": true,
+      "renderPermitted": false,
+      "mechanisms": [
+        "text"
+      ],
+      "refusalReason": "Presentation role 'musical_pattern' requires capability 'music.tone'",
+      "textFallback": "[musical_pattern tempo=104 tuning=12-edo tracks=4]"
+    },
+    "explicitWithExhibitGrants": {
+      "role": "musical_pattern",
+      "valid": true,
+      "renderPermitted": true,
+      "mechanisms": [
+        "text",
+        "timeline_ribbon",
+        "audio_gate"
+      ],
+      "refusalReason": null,
+      "textFallback": "[musical_pattern tempo=104 tuning=12-edo tracks=4]"
+    },
+    "consoleGrantCapabilities": [
+      "console.clear",
+      "console.draw_circle",
+      "console.draw_line",
+      "console.draw_rect",
+      "console.play_tone"
+    ]
+  },
+  "oracleDiffs": [],
+  "state": {
+    "kind": "musical_pattern",
+    "tempo": 104,
+    "tuning": "12-edo",
+    "tracks": [
+      {
+        "name": "lead",
+        "instrument": "sawtooth",
+        "tuning": "12-edo",
+        "events": [
+          {
+            "onset": {
+              "n": 0,
+              "d": 1
+            },
+            "duration": {
+              "n": 3,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 72,
+              "value": 0.8
+            }
+          },
+          {
+            "onset": {
+              "n": 1,
+              "d": 2
+            },
+            "duration": {
+              "n": 3,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 76,
+              "value": 0.7236538461538462
+            }
+          },
+          {
+            "onset": {
+              "n": 1,
+              "d": 1
+            },
+            "duration": {
+              "n": 3,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 79,
+              "value": 0.803846153846154
+            }
+          },
+          {
+            "onset": {
+              "n": 3,
+              "d": 2
+            },
+            "duration": {
+              "n": 3,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 76,
+              "value": 0.8051923076923078
+            }
+          },
+          {
+            "onset": {
+              "n": 2,
+              "d": 1
+            },
+            "duration": {
+              "n": 3,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": 74,
+              "value": 0.9644230769230768
+            }
+          },
+          {
+            "onset": {
+              "n": 3,
+              "d": 1
+            },
+            "duration": {
+              "n": 3,
+              "d": 4
+            },
+            "value": {
+              "kind": "note",
+              "step": 72,
+              "value": 0.8540865384615386
+            }
+          }
+        ]
+      },
+      {
+        "name": "bass",
+        "instrument": "triangle",
+        "tuning": "12-edo",
+        "events": [
+          {
+            "onset": {
+              "n": 0,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": -12,
+              "value": 0.784
+            }
+          },
+          {
+            "onset": {
+              "n": 1,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": -15,
+              "value": 0.784
+            }
+          },
+          {
+            "onset": {
+              "n": 2,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": -19,
+              "value": 0.784
+            }
+          },
+          {
+            "onset": {
+              "n": 3,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": -17,
+              "value": 0.784
+            }
+          }
+        ]
+      },
+      {
+        "name": "alto",
+        "instrument": "square",
+        "tuning": "12-edo",
+        "events": [
+          {
+            "onset": {
+              "n": 0,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": -8,
+              "value": 0.77
+            }
+          },
+          {
+            "onset": {
+              "n": 1,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": -12,
+              "value": 0.77
+            }
+          },
+          {
+            "onset": {
+              "n": 2,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": -15,
+              "value": 0.77
+            }
+          },
+          {
+            "onset": {
+              "n": 3,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": -13,
+              "value": 0.77
+            }
+          }
+        ]
+      },
+      {
+        "name": "soprano",
+        "instrument": "sine",
+        "tuning": "12-edo",
+        "events": [
+          {
+            "onset": {
+              "n": 0,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": -5,
+              "value": 0.756
+            }
+          },
+          {
+            "onset": {
+              "n": 1,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": -8,
+              "value": 0.756
+            }
+          },
+          {
+            "onset": {
+              "n": 2,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 0,
+              "value": 0.756
+            }
+          },
+          {
+            "onset": {
+              "n": 3,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 2,
+              "value": 0.756
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

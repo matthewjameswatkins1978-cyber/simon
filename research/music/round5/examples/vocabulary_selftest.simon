@@ -1,0 +1,78 @@
+// SIMON-MUSIC-005 native vocabulary self-test program.
+// Handler returns concrete outputs of every native vocabulary primitive for
+// differential checking against an independent JS reference oracle.
+
+type VoiceLeadCheck = { cost: num, steps: list<num> }
+
+type SelfTest = {
+  chord4: list<num>,
+  nearest: list<num>,
+  vl_oct: VoiceLeadCheck,
+  vl_bound: VoiceLeadCheck,
+  vl_19: VoiceLeadCheck,
+  vl_plain: VoiceLeadCheck,
+  accent: list<num>,
+  arch: list<num>,
+  artic: list<Rat>,
+  diatonic: list<num>,
+  grid_steps: list<num>,
+  grid_onsets: list<Rat>
+}
+
+fn ev_velocity(ev: TimedEvent) -> num = ev.value.value
+fn ev_step(ev: TimedEvent) -> num = ev.value.step
+fn ev_duration(ev: TimedEvent) -> Rat = ev.duration
+fn ev_onset(ev: TimedEvent) -> Rat = ev.onset
+
+on selftest() -> { state: SelfTest, actions: list<action> } {
+  let iv = [0, 2, 4, 5, 7, 9, 11]
+  let iv19 = [0, 3, 6, 8, 11, 14, 17]
+  let chord4 = scale_chord_shape(0, iv, 12, 0, [0, 2, 4, 6])
+  let nearest = [
+    nearest_octave_step(60, 69, 12),
+    nearest_octave_step(6, 0, 12),
+    nearest_octave_step(7, 0, 19),
+    nearest_octave_step(-3, 19, 19)
+  ]
+  let target = scale_chord_shape(0, iv, 12, 5, [0, 2, 4])
+  let vl_oct = voice_lead_octave([60, 64, 67], target, 12)
+  let vl_bound = voice_lead_bounded([60, 64, 67], target, 12, [55, 56, 64], [60, 66, 68], [3, 4, 3])
+  let target19 = scale_chord_shape(0, iv19, 19, 5, [0, 2, 4])
+  let vl_19 = voice_lead_bounded([0, 6, 11], target19, 19, [-12, -8, 0], [4, 8, 12], [7, 7, 7])
+  let vl_plain = music.voice_lead([60, 64, 67], target)
+  let segs = note_grid([72, 76, 79, 76], 1/2r, 0.8)
+  let evs = pattern.onsets(segs, 0/1r)
+  let meter = {
+    ppq: 4,
+    bar_ticks: 16,
+    levels: [
+      { grid_ticks: 16, weight: 3.0 },
+      { grid_ticks: 8, weight: 2.0 },
+      { grid_ticks: 4, weight: 1.0 },
+      { grid_ticks: 2, weight: 0.5 }
+    ]
+  }
+  let acc = metric_accents(evs, meter, 0.25)
+  let arch = shape_arch(acc, 0/1r, 4/1r, 0.2)
+  let artic = articulate(evs, 1/2r)
+  let motif = motif_diatonic(note_grid([0, 4, 7], 1/1r, 0.8), 0, iv, 12, 1)
+  let motif_ev = pattern.onsets(motif, 0/1r)
+  let grid_ev = pattern.onsets(note_grid([60, 64, 67], 1/4r, 0.9), 0/1r)
+  {
+    state: {
+      chord4: chord4,
+      nearest: nearest,
+      vl_oct: { cost: vl_oct.cost, steps: vl_oct.steps },
+      vl_bound: { cost: vl_bound.cost, steps: vl_bound.steps },
+      vl_19: { cost: vl_19.cost, steps: vl_19.steps },
+      vl_plain: { cost: vl_plain.cost, steps: vl_plain.steps },
+      accent: map(acc, ev_velocity),
+      arch: map(arch, ev_velocity),
+      artic: map(artic, ev_duration),
+      diatonic: map(motif_ev, ev_step),
+      grid_steps: map(grid_ev, ev_step),
+      grid_onsets: map(grid_ev, ev_onset)
+    },
+    actions: []
+  }
+}

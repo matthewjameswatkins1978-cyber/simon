@@ -1,0 +1,113 @@
+{
+  "format": "simon-music-round5-selftest-v1",
+  "sutHead": null,
+  "metrics": {
+    "fuelUsed": 3192,
+    "fuelLimit": 50000,
+    "allocationsUsed": 254,
+    "allocationsLimit": 10000,
+    "maxCallDepthReached": 4,
+    "actionCount": 0
+  },
+  "oracleDiffs": [],
+  "state": {
+    "chord4": [
+      0,
+      4,
+      7,
+      11
+    ],
+    "nearest": [
+      57,
+      0,
+      0,
+      0
+    ],
+    "vl_oct": {
+      "cost": 10,
+      "steps": [
+        57,
+        60,
+        64
+      ]
+    },
+    "vl_bound": {
+      "cost": 10,
+      "steps": [
+        57,
+        60,
+        64
+      ]
+    },
+    "vl_19": {
+      "cost": 16,
+      "steps": [
+        -5,
+        0,
+        6
+      ]
+    },
+    "vl_plain": {
+      "cost": 154,
+      "steps": [
+        9,
+        12,
+        16
+      ]
+    },
+    "accent": [
+      1,
+      0.8153846153846154,
+      0.8461538461538463,
+      0.8153846153846154
+    ],
+    "arch": [
+      0.8,
+      0.7236538461538462,
+      0.803846153846154,
+      0.8051923076923078
+    ],
+    "artic": [
+      {
+        "n": 1,
+        "d": 4
+      },
+      {
+        "n": 1,
+        "d": 4
+      },
+      {
+        "n": 1,
+        "d": 4
+      },
+      {
+        "n": 1,
+        "d": 4
+      }
+    ],
+    "diatonic": [
+      2,
+      5,
+      9
+    ],
+    "grid_steps": [
+      60,
+      64,
+      67
+    ],
+    "grid_onsets": [
+      {
+        "n": 0,
+        "d": 1
+      },
+      {
+        "n": 1,
+        "d": 4
+      },
+      {
+        "n": 1,
+        "d": 2
+      }
+    ]
+  }
+}

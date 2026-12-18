@@ -1,0 +1,189 @@
+// SIMON-MUSIC-005 native creative vocabulary pack (pre-LIBRARY-002 source pack).
+// Pure Simon source: no new syntax, no new core builtins, zero host effects.
+// Designed to be prepended to a piece before native import/module syntax lands,
+// or shipped later as an optional std.music/native module. Uses production
+// beat units (4/4 bar = 4/1r) and explicit tuning strings; exact rational
+// timing comes from std.pattern / std.time, floats only for velocity shaping.
+
+type Rat = { n: num, d: num }
+type EventVal = { kind: text, step: num, value: num }
+type Segment = { value: EventVal, duration: Rat }
+type TimedEvent = { onset: Rat, duration: Rat, value: EventVal }
+type Track = { name: text, instrument: text, tuning: text, events: list<TimedEvent> }
+type Score = { kind: text, tempo: num, tuning: text, tracks: list<Track> }
+type VoiceLead = { cost: num, steps: list<num> }
+
+fn add_num(acc: num, x: num) -> num = acc + x
+fn abs_motion(a: num, b: num) -> num = abs(a - b)
+
+// --- arbitrary-shape scale chords (extends fixed triad music.scale_chord) ---
+type ChordCtx = { root: num, intervals: list<num>, octave_steps: num, degree: num }
+
+fn chord_tone(offset: num, c: ChordCtx) -> num =
+  music.scale_degree_edo(c.root, c.intervals, c.octave_steps, c.degree + offset)
+
+fn scale_chord_shape(root: num, intervals: list<num>, octave_steps: num, degree: num, shape: list<num>) -> list<num> =
+  shape |> map_ctx({ root: root, intervals: intervals, octave_steps: octave_steps, degree: degree }, chord_tone)
+
+// --- octave-nearest + register/leap-bounded per-voice assignment ---
+type GridPair = { prev: num, target: num }
+type OctCtx = { octave_steps: num }
+
+fn pair_step(a: num, b: num) -> GridPair = { prev: a, target: b }
+
+fn nearest_octave_step(prev: num, target: num, octave_steps: num) -> num {
+  let pc = music.wrap_step(target, octave_steps).pc
+  let q = floor((prev - pc) / octave_steps)
+  let lo = pc + q * octave_steps
+  let hi = lo + octave_steps
+  if abs(prev - lo) <= abs(prev - hi) { lo } else { hi }
+}
+
+fn pair_octave(p: GridPair, c: OctCtx) -> num =
+  nearest_octave_step(p.prev, p.target, c.octave_steps)
+
+fn voice_lead_octave(prev_steps: list<num>, target_steps: list<num>, octave_steps: num) -> VoiceLead {
+  let steps = zip_with(prev_steps, target_steps, pair_step) |> map_ctx({ octave_steps: octave_steps }, pair_octave)
+  let cost = zip_with(prev_steps, steps, abs_motion) |> fold(0, add_num)
+  { cost: cost, steps: steps }
+}
+
+fn bounded_octave_step(prev: num, target: num, octave_steps: num, lo: num, hi: num, max_leap: num) -> num {
+  let pc = music.wrap_step(target, octave_steps).pc
+  let low_limit = max(lo, prev - max_leap)
+  let high_limit = min(hi, prev + max_leap)
+  let q_min = ceil((low_limit - pc) / octave_steps)
+  let q_max = floor((high_limit - pc) / octave_steps)
+  let q0 = floor((prev - pc) / octave_steps)
+  let lo_c = pc + q0 * octave_steps
+  let hi_c = lo_c + octave_steps
+  let q_near = if abs(prev - lo_c) <= abs(prev - hi_c) { q0 } else { q0 + 1 }
+  // If the bounded candidate set is empty (q_min > q_max), clamp raises
+  // INVALID_RANGE: fail-closed rather than silently returning out-of-range.
+  pc + clamp(q_near, q_min, q_max) * octave_steps
+}
+
+type BoundVoiceCtx = {
+  prev: list<num>, target: list<num>, octave_steps: num,
+  mins: list<num>, maxs: list<num>, leaps: list<num>
+}
+
+fn bounded_voice_step(i: num, c: BoundVoiceCtx) -> num =
+  bounded_octave_step(
+    at(c.prev, i), at(c.target, i), c.octave_steps,
+    at(c.mins, i), at(c.maxs, i), at(c.leaps, i)
+  )
+
+fn voice_lead_bounded(
+  prev_steps: list<num>, target_steps: list<num>, octave_steps: num,
+  mins: list<num>, maxs: list<num>, max_leaps: list<num>
+) -> VoiceLead {
+  let c = {
+    prev: prev_steps, target: target_steps, octave_steps: octave_steps,
+    mins: mins, maxs: maxs, leaps: max_leaps
+  }
+  let steps = range(0, len(prev_steps)) |> map_ctx(c, bounded_voice_step)
+  let cost = zip_with(prev_steps, steps, abs_motion) |> fold(0, add_num)
+  { cost: cost, steps: steps }
+}
+
+// --- compact pitch grids -> Segment patterns -> TimedEvents ---
+type GridCtx = { duration: Rat, velocity: num }
+
+fn grid_segment(step: num, c: GridCtx) -> Segment =
+  pattern.note(step, clamp(c.velocity, 0.0, 1.0), c.duration)
+
+fn note_grid(steps: list<num>, duration: Rat, velocity: num) -> list<Segment> =
+  steps |> map_ctx({ duration: duration, velocity: velocity }, grid_segment)
+
+// --- scale-aware motif development over Segment patterns ---
+type DiatonicCtx = { root: num, intervals: list<num>, octave_steps: num, shift: num }
+
+fn diatonic_segment(seg: Segment, c: DiatonicCtx) -> Segment =
+  if seg.value.kind == "note" {
+    let degree = music.degree_of_step(c.root, c.intervals, c.octave_steps, seg.value.step)
+    let step = music.scale_degree_edo(c.root, c.intervals, c.octave_steps, degree + c.shift)
+    let old_value = seg.value
+    let next_value = { ..old_value, step: step }
+    { ..seg, value: next_value }
+  } else {
+    seg
+  }
+
+fn motif_diatonic(
+  segs: list<Segment>, root: num, intervals: list<num>, octave_steps: num, shift: num
+) -> list<Segment> =
+  segs |> map_ctx({ root: root, intervals: intervals, octave_steps: octave_steps, shift: shift }, diatonic_segment)
+
+fn motif_repeat(segs: list<Segment>, times: num) -> list<Segment> =
+  cycle(segs, len(segs) * times)
+
+// --- exact-tick metric accents over TimedEvents (timing/duration untouched) ---
+type MeterLevel = { grid_ticks: num, weight: num }
+type Meter = { ppq: num, bar_ticks: num, levels: list<MeterLevel> }
+type LevelCtx = { tick: num }
+type AccentCtx = { meter: Meter, gain: num, ceiling: num }
+
+fn level_weight(lv: MeterLevel, c: LevelCtx) -> num =
+  if c.tick % lv.grid_ticks == 0 { lv.weight } else { 0.0 }
+
+fn level_only_weight(lv: MeterLevel) -> num = lv.weight
+
+fn meter_weight(tick: num, meter: Meter) -> num {
+  let rel = ((tick % meter.bar_ticks) + meter.bar_ticks) % meter.bar_ticks
+  meter.levels |> map_ctx({ tick: rel }, level_weight) |> fold(0.0, add_num)
+}
+
+fn meter_ceiling(meter: Meter) -> num =
+  meter.levels |> map(level_only_weight) |> fold(0.0, add_num)
+
+fn accent_event(ev: TimedEvent, c: AccentCtx) -> TimedEvent =
+  if ev.value.kind == "note" {
+    let tick = time.to_ticks(ev.onset, c.meter.ppq)
+    let w = meter_weight(tick, c.meter)
+    let factor = if c.ceiling > 0.0 { 1.0 + c.gain * (w / c.ceiling) } else { 1.0 }
+    let v = clamp(ev.value.value * factor, 0.0, 1.0)
+    let old_value = ev.value
+    let next_value = { ..old_value, value: v }
+    { ..ev, value: next_value }
+  } else {
+    ev
+  }
+
+fn metric_accents(events: list<TimedEvent>, meter: Meter, gain: num) -> list<TimedEvent> =
+  events |> map_ctx({ meter: meter, gain: gain, ceiling: meter_ceiling(meter) }, accent_event)
+
+// --- phrase arch dynamics over TimedEvents (timing/duration untouched) ---
+type ArchCtx = { start: Rat, end: Rat, depth: num }
+
+fn arch_event(ev: TimedEvent, c: ArchCtx) -> TimedEvent =
+  if ev.value.kind == "note" {
+    let t = ev.onset.n / ev.onset.d
+    let s = c.start.n / c.start.d
+    let e = c.end.n / c.end.d
+    let p = if e > s { clamp((t - s) / (e - s), 0.0, 1.0) } else { 0.0 }
+    let bump = 1.0 - (2.0 * p - 1.0) * (2.0 * p - 1.0)
+    let factor = (1.0 - c.depth) + c.depth * bump
+    let v = clamp(ev.value.value * factor, 0.0, 1.0)
+    let old_value = ev.value
+    let next_value = { ..old_value, value: v }
+    { ..ev, value: next_value }
+  } else {
+    ev
+  }
+
+fn shape_arch(events: list<TimedEvent>, start: Rat, end: Rat, depth: num) -> list<TimedEvent> =
+  events |> map_ctx({ start: start, end: end, depth: clamp(depth, 0.0, 1.0) }, arch_event)
+
+// --- articulation: shorten note duration by exact rational gate ratio ---
+type GateCtx = { gate: Rat }
+
+fn articulate_event(ev: TimedEvent, c: GateCtx) -> TimedEvent =
+  if ev.value.kind == "note" {
+    { ..ev, duration: time.mul(ev.duration, c.gate) }
+  } else {
+    ev
+  }
+
+fn articulate(events: list<TimedEvent>, gate: Rat) -> list<TimedEvent> =
+  events |> map_ctx({ gate: gate }, articulate_event)

@@ -1,0 +1,69 @@
+// SIMON-MUSIC-005 dogfood piece 1 — Metric Survey (12-EDO, four tracks, one bar).
+// Composes native vocabulary with production std.pattern/std.music:
+//   metric accents + phrase arch + exact gate articulation on lead;
+//   arbitrary-shape triads and register/leap-bounded octave-nearest voice leading
+//   for bass/alto/soprano with explicit voice identities and ranges.
+
+fn major_iv() -> list<num> = [0, 2, 4, 5, 7, 9, 11]
+
+fn bar_meter() -> Meter = {
+  ppq: 4,
+  bar_ticks: 16,
+  levels: [
+    { grid_ticks: 16, weight: 3.0 },
+    { grid_ticks: 8, weight: 2.0 },
+    { grid_ticks: 4, weight: 1.0 },
+    { grid_ticks: 2, weight: 0.5 }
+  ]
+}
+
+fn beat_meter() -> Meter = {
+  ppq: 4,
+  bar_ticks: 4,
+  levels: [
+    { grid_ticks: 4, weight: 2.0 },
+    { grid_ticks: 2, weight: 1.0 },
+    { grid_ticks: 1, weight: 0.25 }
+  ]
+}
+
+fn lead_events() -> list<TimedEvent> {
+  let motif = concat(note_grid([72, 76, 79, 76], 1/2r, 0.8), note_grid([74, 72], 1/1r, 0.85))
+  let evs = pattern.onsets(motif, 0/1r)
+  let acc = metric_accents(evs, bar_meter(), 0.25)
+  let arch = shape_arch(acc, 0/1r, 4/1r, 0.2)
+  articulate(arch, 3/4r)
+}
+
+fn voice_events(steps: list<num>, gain: num) -> list<TimedEvent> {
+  let evs = pattern.onsets(note_grid(steps, 1/1r, 0.7), 0/1r)
+  let acc = metric_accents(evs, beat_meter(), gain)
+  articulate(acc, 7/8r)
+}
+
+fn piece_tempo() -> num = 104
+
+on render(e: { tuning: text }) -> { state: Score, actions: list<action> } {
+  let iv = major_iv()
+  let c1 = scale_chord_shape(-12, iv, 12, 0, [0, 2, 4])
+  let c2 = scale_chord_shape(-12, iv, 12, 5, [0, 2, 4])
+  let c3 = scale_chord_shape(-12, iv, 12, 3, [0, 2, 4])
+  let c4 = scale_chord_shape(-12, iv, 12, 4, [0, 2, 4])
+  let mins = [-24, -16, -8]
+  let maxs = [0, 0, 4]
+  let leaps = [12, 12, 12]
+  let v1 = voice_lead_bounded(c1, c2, 12, mins, maxs, leaps).steps
+  let v2 = voice_lead_bounded(v1, c3, 12, mins, maxs, leaps).steps
+  let v3 = voice_lead_bounded(v2, c4, 12, mins, maxs, leaps).steps
+
+  let bass_steps = [at(c1, 0), at(v1, 0), at(v2, 0), at(v3, 0)]
+  let alto_steps = [at(c1, 1), at(v1, 1), at(v2, 1), at(v3, 1)]
+  let soprano_steps = [at(c1, 2), at(v1, 2), at(v2, 2), at(v3, 2)]
+
+  let lead = pattern.track("lead", "sawtooth", e.tuning, lead_events())
+  let bass = pattern.track("bass", "triangle", e.tuning, voice_events(bass_steps, 0.12))
+  let alto = pattern.track("alto", "square", e.tuning, voice_events(alto_steps, 0.1))
+  let soprano = pattern.track("soprano", "sine", e.tuning, voice_events(soprano_steps, 0.08))
+  let score = pattern.arrange(piece_tempo(), [lead, bass, alto, soprano])
+  { state: score, actions: [] }
+}

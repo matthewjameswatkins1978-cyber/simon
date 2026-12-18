@@ -1,0 +1,393 @@
+{
+  "format": "simon-music-round5-piece-trace-v1",
+  "id": "piece_03_nineteen_bells",
+  "sutHead": null,
+  "payload": {
+    "tuning": "19-edo"
+  },
+  "metrics": {
+    "fuelUsed": 7300,
+    "fuelLimit": 50000,
+    "allocationsUsed": 651,
+    "allocationsLimit": 10000,
+    "maxCallDepthReached": 5,
+    "actionCount": 0
+  },
+  "presentation": {
+    "auto": {
+      "role": "musical_pattern",
+      "valid": true,
+      "renderPermitted": false,
+      "mechanisms": [
+        "text"
+      ],
+      "refusalReason": "Presentation role 'musical_pattern' requires capability 'music.tone'",
+      "textFallback": "[musical_pattern tempo=76 tuning=19-edo tracks=4]"
+    },
+    "explicitWithConsoleGrants": {
+      "role": "musical_pattern",
+      "valid": true,
+      "renderPermitted": false,
+      "mechanisms": [
+        "text"
+      ],
+      "refusalReason": "Presentation role 'musical_pattern' requires capability 'music.tone'",
+      "textFallback": "[musical_pattern tempo=76 tuning=19-edo tracks=4]"
+    },
+    "explicitWithExhibitGrants": {
+      "role": "musical_pattern",
+      "valid": true,
+      "renderPermitted": true,
+      "mechanisms": [
+        "text",
+        "timeline_ribbon",
+        "audio_gate"
+      ],
+      "refusalReason": null,
+      "textFallback": "[musical_pattern tempo=76 tuning=19-edo tracks=4]"
+    },
+    "consoleGrantCapabilities": [
+      "console.clear",
+      "console.draw_circle",
+      "console.draw_line",
+      "console.draw_rect",
+      "console.play_tone"
+    ]
+  },
+  "oracleDiffs": [],
+  "state": {
+    "kind": "musical_pattern",
+    "tempo": 76,
+    "tuning": "19-edo",
+    "tracks": [
+      {
+        "name": "lead",
+        "instrument": "sine",
+        "tuning": "19-edo",
+        "events": [
+          {
+            "onset": {
+              "n": 0,
+              "d": 1
+            },
+            "duration": {
+              "n": 3,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 19,
+              "value": 0.742248
+            }
+          },
+          {
+            "onset": {
+              "n": 1,
+              "d": 2
+            },
+            "duration": {
+              "n": 3,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 25,
+              "value": 0.6950414999999999
+            }
+          },
+          {
+            "onset": {
+              "n": 1,
+              "d": 1
+            },
+            "duration": {
+              "n": 3,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 30,
+              "value": 0.774522
+            }
+          },
+          {
+            "onset": {
+              "n": 3,
+              "d": 2
+            },
+            "duration": {
+              "n": 3,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 27,
+              "value": 0.7822935
+            }
+          },
+          {
+            "onset": {
+              "n": 2,
+              "d": 1
+            },
+            "duration": {
+              "n": 3,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 14,
+              "value": 0.8724
+            }
+          },
+          {
+            "onset": {
+              "n": 5,
+              "d": 2
+            },
+            "duration": {
+              "n": 3,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 19,
+              "value": 0.7822935
+            }
+          },
+          {
+            "onset": {
+              "n": 3,
+              "d": 1
+            },
+            "duration": {
+              "n": 3,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 25,
+              "value": 0.774522
+            }
+          },
+          {
+            "onset": {
+              "n": 7,
+              "d": 2
+            },
+            "duration": {
+              "n": 3,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 22,
+              "value": 0.6950414999999999
+            }
+          }
+        ]
+      },
+      {
+        "name": "bass",
+        "instrument": "triangle",
+        "tuning": "19-edo",
+        "events": [
+          {
+            "onset": {
+              "n": 0,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 0,
+              "value": 0.7480000000000001
+            }
+          },
+          {
+            "onset": {
+              "n": 1,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": -5,
+              "value": 0.7480000000000001
+            }
+          },
+          {
+            "onset": {
+              "n": 2,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": -11,
+              "value": 0.7480000000000001
+            }
+          },
+          {
+            "onset": {
+              "n": 3,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": -8,
+              "value": 0.7480000000000001
+            }
+          }
+        ]
+      },
+      {
+        "name": "alto",
+        "instrument": "square",
+        "tuning": "19-edo",
+        "events": [
+          {
+            "onset": {
+              "n": 0,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 6,
+              "value": 0.7344
+            }
+          },
+          {
+            "onset": {
+              "n": 1,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 0,
+              "value": 0.7344
+            }
+          },
+          {
+            "onset": {
+              "n": 2,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": -5,
+              "value": 0.7344
+            }
+          },
+          {
+            "onset": {
+              "n": 3,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": -2,
+              "value": 0.7344
+            }
+          }
+        ]
+      },
+      {
+        "name": "soprano",
+        "instrument": "sawtooth",
+        "tuning": "19-edo",
+        "events": [
+          {
+            "onset": {
+              "n": 0,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 11,
+              "value": 0.7208000000000001
+            }
+          },
+          {
+            "onset": {
+              "n": 1,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 6,
+              "value": 0.7208000000000001
+            }
+          },
+          {
+            "onset": {
+              "n": 2,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 0,
+              "value": 0.7208000000000001
+            }
+          },
+          {
+            "onset": {
+              "n": 3,
+              "d": 1
+            },
+            "duration": {
+              "n": 7,
+              "d": 8
+            },
+            "value": {
+              "kind": "note",
+              "step": 3,
+              "value": 0.7208000000000001
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
