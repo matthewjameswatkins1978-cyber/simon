@@ -1,0 +1,13 @@
+{
+  "note": "tokens are chars/4 approximations (labeled), not a tokenizer count",
+  "modules": {
+    "flatten.js": {
+      "bytes": 8412,
+      "approxTokens": 2097
+    },
+    "sdf.js": {
+      "bytes": 4589,
+      "approxTokens": 1144
+    }
+  }
+}

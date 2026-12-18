@@ -1,0 +1,44 @@
+{
+  "algorithm": "FH2012 lower-envelope EDT (exact)",
+  "results": [
+    {
+      "size": "32x32",
+      "cells": 1024,
+      "exactEdtMs": 1.0159,
+      "memoryBytes": 8192,
+      "bruteForceMs": 9.4442,
+      "speedup": 9.296387439708633,
+      "exactnessDiffs": 0
+    },
+    {
+      "size": "64x64",
+      "cells": 4096,
+      "exactEdtMs": 1.1301,
+      "memoryBytes": 32768,
+      "bruteForceMs": 33.3311,
+      "speedup": 29.49393858950535,
+      "exactnessDiffs": 0
+    },
+    {
+      "size": "128x128",
+      "cells": 16384,
+      "exactEdtMs": 1.5206,
+      "memoryBytes": 131072,
+      "bruteForceMs": 556.8958,
+      "speedup": 366.2342496383007,
+      "exactnessDiffs": 0
+    },
+    {
+      "size": "192x192",
+      "cells": 36864,
+      "exactEdtMs": 2.5097,
+      "memoryBytes": 294912
+    },
+    {
+      "size": "256x256",
+      "cells": 65536,
+      "exactEdtMs": 4.6061,
+      "memoryBytes": 524288
+    }
+  ]
+}
