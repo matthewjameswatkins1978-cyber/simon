@@ -5,10 +5,14 @@
     {
       "id": "gfx_turtle_box",
       "name": "Turtle square draws 4 forward/turn pairs",
-      "source": "fn side(d: num) -> list<action> = [turtle.forward(d), turtle.turn(90)]\non init() -> list<action> = concat(side(40), side(40))",
+      "source": "fn side(d: num) -> list<action> = [turtle.forward(d), turtle.turn(90)]\non init() -> list<action> = concat(concat(side(40), side(40)), concat(side(40), side(40)))",
       "expect": {
         "kind": "actions",
         "actions": [
+          { "capability": "turtle.forward", "args": [40] },
+          { "capability": "turtle.turn", "args": [90] },
+          { "capability": "turtle.forward", "args": [40] },
+          { "capability": "turtle.turn", "args": [90] },
           { "capability": "turtle.forward", "args": [40] },
           { "capability": "turtle.turn", "args": [90] },
           { "capability": "turtle.forward", "args": [40] },
@@ -34,10 +38,10 @@
     {
       "id": "prop_abs_nonneg",
       "name": "abs(x) >= 0 for all sampled integers",
-      "source": "on init(e: { x: num }) -> list<action> = [turtle.forward(if abs(e.x) >= 0 { 1 } else { 0 })]",
+      "source": "on init(e: { x: num }) -> list<action> = [turtle.forward(abs(e.x))]",
       "generator": { "kind": "record", "fields": { "x": { "kind": "int", "min": -50, "max": 50 } } },
       "trials": 20,
-      "invariant": "no_error"
+      "invariant": "non_negative_num"
     }
   ],
   "stateMachines": [

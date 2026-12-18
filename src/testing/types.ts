@@ -7,6 +7,33 @@ export type OracleKind =
   | "verified_property"
   | "exhaustive_domain";
 
+export type TestStatus =
+  | "passed"
+  | "failed"
+  | "invalid_spec"
+  | "exhausted"
+  | "cancelled"
+  | "untested";
+
+export type DeclarativeInvariant =
+  | "no_error"
+  | "true"
+  | "false"
+  | "non_negative_num"
+  | "finite_num"
+  | "non_empty_text"
+  | "non_empty_list";
+
+export interface StateTraceEntry {
+  readonly stepIndex: number;
+  readonly event: string;
+  readonly ok: boolean;
+  readonly state?: unknown;
+  readonly actions?: readonly PlannedAction[];
+  readonly errorCode?: string;
+  readonly errorMessage?: string;
+}
+
 export interface TestBudgets {
   readonly maxTests: number;
   readonly maxTrialsPerProperty: number;
@@ -14,6 +41,8 @@ export interface TestBudgets {
   readonly maxGeneratedNodes: number;
   readonly maxDiagnosticsPerReport: number;
   readonly maxRetainedResults: number;
+  readonly maxExecutions: number;
+  readonly maxReportBytes: number;
 }
 
 export const DEFAULT_TEST_BUDGETS: TestBudgets = Object.freeze({
@@ -23,6 +52,8 @@ export const DEFAULT_TEST_BUDGETS: TestBudgets = Object.freeze({
   maxGeneratedNodes: 20_000,
   maxDiagnosticsPerReport: 50,
   maxRetainedResults: 256,
+  maxExecutions: 5_000,
+  maxReportBytes: 262_144,
 });
 
 export type ValueExpectation =
@@ -103,7 +134,7 @@ export interface TestCaseReport {
   readonly id: string;
   readonly name: string;
   readonly kind: "case" | "property" | "state_machine";
-  readonly status: "passed" | "failed" | "exhausted" | "cancelled";
+  readonly status: TestStatus;
   readonly oracleKind: OracleKind;
   readonly revision: string;
   readonly what: string;
@@ -121,18 +152,21 @@ export interface TestCaseReport {
   readonly reducedCounterexample?: unknown;
   readonly shrinkSteps?: number;
   readonly metrics?: ResourceMetrics;
+  readonly stepTrace?: readonly StateTraceEntry[];
   readonly elapsedMs: number;
 }
 
 export interface TestSuiteReport {
   readonly suiteName: string;
   readonly seed: number;
-  readonly status: "passed" | "failed" | "exhausted" | "cancelled";
+  readonly status: TestStatus;
   readonly total: number;
   readonly passed: number;
   readonly failed: number;
+  readonly invalidSpec: number;
   readonly exhausted: number;
   readonly cancelled: number;
+  readonly untested: number;
   readonly omittedResults: number;
   readonly results: readonly TestCaseReport[];
   readonly untestedNotice: string;

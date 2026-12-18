@@ -1,14 +1,24 @@
 import { ResourceBudget } from "../core/budget.js";
 import { check } from "../core/check_with_summary.js";
+import { utf8ByteLength } from "../core/data.js";
 import { plan } from "../core/eval.js";
 import { CheckedProgram, PlanResult, SimonValue } from "../core/types.js";
-import { enumerateFiniteDomain, generateValue, mulberry32, shrinkCandidates } from "./generators.js";
+import { SUPPORTED_DECLARATIVE_INVARIANTS, validateTestSuiteSpec } from "./describe.js";
+import {
+  enumerateFiniteDomain,
+  generateValue,
+  mulberry32,
+  shrinkCandidates,
+  validateGeneratorSpec,
+} from "./generators.js";
 import {
   DEFAULT_TEST_BUDGETS,
+  DeclarativeInvariant,
   OracleKind,
+  StateTraceEntry,
   TestBudgets,
   TestCaseReport,
-  TestCaseSpec,
+  TestStatus,
   TestSuiteReport,
   TestSuiteSpec,
   ValueExpectation,
@@ -150,16 +160,98 @@ function checkExpectation(
   }
 }
 
+export function compareExecutionTraces(
+  a: readonly StateTraceEntry[],
+  b: readonly StateTraceEntry[]
+): { readonly equal: boolean; readonly mismatchStep?: number; readonly reason?: string } {
+  if (a.length !== b.length) {
+    return {
+      equal: false,
+      mismatchStep: Math.min(a.length, b.length),
+      reason: `Trace length differs (${a.length} vs ${b.length}).`,
+    };
+  }
+  for (let i = 0; i < a.length; i++) {
+    const sa = a[i]!;
+    const sb = b[i]!;
+    if (sa.event !== sb.event) {
+      return { equal: false, mismatchStep: i, reason: `Step ${i} event differs ('${sa.event}' vs '${sb.event}').` };
+    }
+    if (sa.ok !== sb.ok) {
+      return { equal: false, mismatchStep: i, reason: `Step ${i} outcome status differs (${sa.ok} vs ${sb.ok}).` };
+    }
+    if (sa.errorCode !== sb.errorCode) {
+      return {
+        equal: false,
+        mismatchStep: i,
+        reason: `Step ${i} errorCode differs ('${String(sa.errorCode)}' vs '${String(sb.errorCode)}').`,
+      };
+    }
+    if (!deepEqual(sa.state, sb.state)) {
+      return {
+        equal: false,
+        mismatchStep: i,
+        reason: `Step ${i} state differs (${JSON.stringify(sa.state)} vs ${JSON.stringify(sb.state)}).`,
+      };
+    }
+    if (!deepEqual(sa.actions ?? [], sb.actions ?? [])) {
+      return {
+        equal: false,
+        mismatchStep: i,
+        reason: `Step ${i} planned actions differ (${JSON.stringify(sa.actions)} vs ${JSON.stringify(sb.actions)}).`,
+      };
+    }
+  }
+  return { equal: true };
+}
+
 export function runTestSuite(
   suite: TestSuiteSpec,
   options: { readonly signal?: AbortSignal } = {}
 ): TestSuiteReport {
   const tStart = Date.now();
+  const suiteIssues = validateTestSuiteSpec(suite);
+  const invalidBudgetIssue = suiteIssues.find((iss) => iss.path.startsWith("suite.budgets.") || iss.path === "suite.seed" || iss.path === "suite");
+  if (invalidBudgetIssue) {
+    return {
+      suiteName: typeof suite?.name === "string" ? suite.name : "<invalid>",
+      seed: typeof suite?.seed === "number" && Number.isSafeInteger(suite.seed) ? suite.seed : 1,
+      status: "invalid_spec",
+      total: 1,
+      passed: 0,
+      failed: 0,
+      invalidSpec: 1,
+      exhausted: 0,
+      cancelled: 0,
+      untested: 0,
+      omittedResults: 0,
+      results: [
+        {
+          id: "suite_spec",
+          name: "Suite specification validation",
+          kind: "case",
+          status: "invalid_spec",
+          oracleKind: "explicit_expected",
+          revision: "invalid_spec",
+          what: invalidBudgetIssue.what,
+          why: invalidBudgetIssue.why,
+          whatNext: invalidBudgetIssue.whatNext,
+          elapsedMs: Date.now() - tStart,
+        },
+      ],
+      untestedNotice:
+        "Tests inspect pure plans without executing host side effects. Suite specification was invalid.",
+      elapsedMs: Date.now() - tStart,
+    };
+  }
+
   const seed = suite.seed ?? 1;
   const budgets: TestBudgets = { ...DEFAULT_TEST_BUDGETS, ...suite.budgets };
   const suiteBudget = new ResourceBudget("testing_suite", {
     tests: budgets.maxTests,
     results: budgets.maxRetainedResults,
+    executions: budgets.maxExecutions,
+    reportBytes: budgets.maxReportBytes,
   });
   const genBudget = new ResourceBudget("testing_generator", {
     nodes: budgets.maxGeneratedNodes,
@@ -175,19 +267,38 @@ export function runTestSuite(
     return cp;
   };
 
+  type ExecOutcome =
+    | { readonly kind: "planned"; readonly planned: PlanResult }
+    | { readonly kind: "cancelled" }
+    | { readonly kind: "exhausted"; readonly reason: string };
+
+  const executePlan = (cp: CheckedProgram, event: string, payload: unknown, state: unknown): ExecOutcome => {
+    if (options.signal?.aborted) return { kind: "cancelled" };
+    const charge = suiteBudget.charge("executions", 1);
+    if (!charge.ok) {
+      return { kind: "exhausted", reason: charge.reason ?? `Execution budget (${budgets.maxExecutions}) exhausted.` };
+    }
+    return { kind: "planned", planned: plan(cp, event, payload, state) };
+  };
+
   const results: TestCaseReport[] = [];
   let passed = 0;
   let failed = 0;
+  let invalidSpec = 0;
   let exhausted = 0;
   let cancelled = 0;
+  let untested = 0;
   let omittedResults = 0;
 
   const record = (r: TestCaseReport) => {
     if (r.status === "passed") passed++;
     else if (r.status === "failed") failed++;
+    else if (r.status === "invalid_spec") invalidSpec++;
     else if (r.status === "exhausted") exhausted++;
-    else cancelled++;
-    if (suiteBudget.charge("results", 1).ok) {
+    else if (r.status === "cancelled") cancelled++;
+    else untested++;
+    const reportBytes = utf8ByteLength(JSON.stringify(r));
+    if (suiteBudget.charge("results", 1).ok && suiteBudget.charge("reportBytes", reportBytes).ok) {
       results.push(r);
     } else {
       omittedResults++;
@@ -244,10 +355,41 @@ export function runTestSuite(
       continue;
     }
     const cp = getChecked(src);
-    const planned =
-      cp.status === "valid" && tc.expect.kind !== "diagnostic"
-        ? plan(cp, tc.event ?? "init", tc.payload ?? {}, tc.state ?? null)
-        : null;
+    let planned: PlanResult | null = null;
+    if (cp.status === "valid" && tc.expect.kind !== "diagnostic") {
+      const exec = executePlan(cp, tc.event ?? "init", tc.payload ?? {}, tc.state ?? null);
+      if (exec.kind === "cancelled") {
+        record({
+          id: tc.id,
+          name: tc.name,
+          kind: "case",
+          status: "cancelled",
+          oracleKind: tc.expect.kind === "predicate" ? "independent_oracle" : tc.oracleKind ?? "explicit_expected",
+          revision: cp.revision,
+          what: `Test '${tc.name}' cancelled.`,
+          why: "AbortSignal was triggered.",
+          whatNext: ["Re-run without cancellation."],
+          elapsedMs: Date.now() - tcStart,
+        });
+        continue;
+      }
+      if (exec.kind === "exhausted") {
+        record({
+          id: tc.id,
+          name: tc.name,
+          kind: "case",
+          status: "exhausted",
+          oracleKind: tc.expect.kind === "predicate" ? "independent_oracle" : tc.oracleKind ?? "explicit_expected",
+          revision: cp.revision,
+          what: `Test '${tc.name}' skipped: execution budget exhausted.`,
+          why: exec.reason,
+          whatNext: ["Increase budgets.maxExecutions or split the suite."],
+          elapsedMs: Date.now() - tcStart,
+        });
+        continue;
+      }
+      planned = exec.planned;
+    }
     const verdict = checkExpectation(tc.expect, cp, planned);
     const firstDiag = cp.diagnostics[0];
     const whereSpan = planned && !planned.ok && planned.error.span ? planned.error.span : firstDiag?.span;
@@ -326,14 +468,150 @@ export function runTestSuite(
       continue;
     }
 
+    if (prop.trials !== undefined && (!Number.isSafeInteger(prop.trials) || prop.trials < 1)) {
+      record({
+        id: prop.id,
+        name: prop.name,
+        kind: "property",
+        status: "invalid_spec",
+        oracleKind: "verified_property",
+        revision: cp.revision,
+        what: `Property '${prop.name}' has invalid trial count (${String(prop.trials)}).`,
+        why: "Zero or negative trial counts do not verify a property; trials must be a safe integer >= 1.",
+        whatNext: ["Set trials to a positive safe integer (e.g. 50)."],
+        seed,
+        elapsedMs: Date.now() - pStart,
+      });
+      continue;
+    }
+
+    if (
+      typeof prop.invariant === "string" &&
+      !SUPPORTED_DECLARATIVE_INVARIANTS.includes(prop.invariant as DeclarativeInvariant)
+    ) {
+      record({
+        id: prop.id,
+        name: prop.name,
+        kind: "property",
+        status: "invalid_spec",
+        oracleKind: "verified_property",
+        revision: cp.revision,
+        what: `Property '${prop.name}' specifies unknown invariant '${prop.invariant}'.`,
+        why: `Unrecognized declarative invariant '${prop.invariant}'. Supported invariants: ${SUPPORTED_DECLARATIVE_INVARIANTS.join(", ")}.`,
+        whatNext: ["Use a supported declarative invariant or a trusted host callback."],
+        seed,
+        elapsedMs: Date.now() - pStart,
+      });
+      continue;
+    }
+
+    const genValid = validateGeneratorSpec(prop.generator);
+    if (!genValid.ok) {
+      record({
+        id: prop.id,
+        name: prop.name,
+        kind: "property",
+        status: "invalid_spec",
+        oracleKind: "verified_property",
+        revision: cp.revision,
+        what: `Property '${prop.name}' has invalid generator: ${genValid.what}`,
+        why: genValid.why,
+        whatNext: genValid.whatNext,
+        seed,
+        elapsedMs: Date.now() - pStart,
+      });
+      continue;
+    }
+
     const trialCap = Math.min(prop.trials ?? budgets.maxTrialsPerProperty, budgets.maxTrialsPerProperty);
-    const enumRes = prop.exhaustive ? enumerateFiniteDomain(prop.generator, trialCap) : { complete: false, values: [] };
-    const exhaustiveComplete = enumRes.complete;
+    if (trialCap < 1) {
+      record({
+        id: prop.id,
+        name: prop.name,
+        kind: "property",
+        status: "invalid_spec",
+        oracleKind: "verified_property",
+        revision: cp.revision,
+        what: `Property '${prop.name}' has effective trial cap ${trialCap} (< 1).`,
+        why: "maxTrialsPerProperty must be >= 1 to verify a property.",
+        whatNext: ["Increase budgets.maxTrialsPerProperty to at least 1."],
+        seed,
+        elapsedMs: Date.now() - pStart,
+      });
+      continue;
+    }
+
+    let enumValues: readonly SimonValue[] = [];
+    let exhaustiveComplete = false;
+    if (prop.exhaustive) {
+      const enumRes = enumerateFiniteDomain(prop.generator, trialCap, genBudget, options.signal);
+      if (enumRes.status === "cancelled") {
+        record({
+          id: prop.id,
+          name: prop.name,
+          kind: "property",
+          status: "cancelled",
+          oracleKind: "exhaustive_domain",
+          revision: cp.revision,
+          what: `Property '${prop.name}' cancelled during finite-domain enumeration.`,
+          why: enumRes.reason ?? "AbortSignal was triggered.",
+          whatNext: ["Re-run without cancellation."],
+          seed,
+          exhaustiveComplete: false,
+          elapsedMs: Date.now() - pStart,
+        });
+        continue;
+      }
+      if (enumRes.status === "invalid_spec" || enumRes.status === "not_finite") {
+        record({
+          id: prop.id,
+          name: prop.name,
+          kind: "property",
+          status: "invalid_spec",
+          oracleKind: "exhaustive_domain",
+          revision: cp.revision,
+          what: `Property '${prop.name}' requested exhaustive check on unsupported domain.`,
+          why: enumRes.reason ?? "Generator domain cannot be exhaustively enumerated.",
+          whatNext: ["Remove exhaustive: true or use a finite generator (bool, int, oneOf, finite record/variant)."],
+          seed,
+          exhaustiveComplete: false,
+          elapsedMs: Date.now() - pStart,
+        });
+        continue;
+      }
+      if (enumRes.status === "too_large" || enumRes.status === "exhausted") {
+        record({
+          id: prop.id,
+          name: prop.name,
+          kind: "property",
+          status: "exhausted",
+          oracleKind: "exhaustive_domain",
+          revision: cp.revision,
+          what: `Property '${prop.name}' exhaustive enumeration exceeded bounds.`,
+          why: enumRes.reason ?? "Domain size or resource budget exceeded.",
+          whatNext: ["Narrow generator bounds, increase trials/budgets, or use sampled property trials."],
+          seed,
+          exhaustiveComplete: false,
+          elapsedMs: Date.now() - pStart,
+        });
+        continue;
+      }
+      enumValues = enumRes.values;
+      exhaustiveComplete = true;
+    }
     const oracleKind: OracleKind = exhaustiveComplete ? "exhaustive_domain" : "verified_property";
     const rng = mulberry32(seed);
 
-    const evalPropInput = (val: SimonValue) => {
-      const planned = plan(cp, prop.event ?? "init", val, prop.state ?? null);
+    const evalPropInput = (
+      val: SimonValue
+    ):
+      | { readonly kind: "cancelled" }
+      | { readonly kind: "exhausted"; readonly reason: string }
+      | { readonly kind: "done"; readonly ok: boolean; readonly failMsg: string; readonly planned: PlanResult } => {
+      const exec = executePlan(cp, prop.event ?? "init", val, prop.state ?? null);
+      if (exec.kind === "cancelled") return { kind: "cancelled" };
+      if (exec.kind === "exhausted") return { kind: "exhausted", reason: exec.reason };
+      const planned = exec.planned;
       const outcome = planned.ok
         ? { ok: true, state: planned.state, actions: planned.actions }
         : { ok: false, errorCode: planned.error.code };
@@ -342,20 +620,43 @@ export function runTestSuite(
       if (typeof prop.invariant === "function") {
         const res = prop.invariant(val, outcome);
         ok = res === true;
-        if (typeof res === "string") failMsg = res;
+        if (!ok) failMsg = typeof res === "string" ? res : `Invariant '${prop.invariantDescription ?? prop.name}' returned false.`;
+      } else if (!planned.ok) {
+        ok = false;
+        failMsg = `${planned.error.code}: ${planned.error.message}`;
       } else {
-        if (!planned.ok) {
-          ok = false;
-          failMsg = `${planned.error.code}: ${planned.error.message}`;
-        } else if (prop.invariant === "true") {
-          const obs = extractObserved(planned);
-          ok = obs === true;
-          if (!ok) failMsg = `Expected true, got ${JSON.stringify(obs)}`;
-        } else {
-          ok = true;
+        const obs = extractObserved(planned);
+        switch (prop.invariant as DeclarativeInvariant) {
+          case "no_error":
+            ok = true;
+            break;
+          case "true":
+            ok = obs === true;
+            if (!ok) failMsg = `Expected true, got ${JSON.stringify(obs)}`;
+            break;
+          case "false":
+            ok = obs === false;
+            if (!ok) failMsg = `Expected false, got ${JSON.stringify(obs)}`;
+            break;
+          case "non_negative_num":
+            ok = typeof obs === "number" && Number.isFinite(obs) && obs >= 0;
+            if (!ok) failMsg = `Expected finite number >= 0, got ${JSON.stringify(obs)}`;
+            break;
+          case "finite_num":
+            ok = typeof obs === "number" && Number.isFinite(obs);
+            if (!ok) failMsg = `Expected finite number, got ${JSON.stringify(obs)}`;
+            break;
+          case "non_empty_text":
+            ok = typeof obs === "string" && obs.length > 0;
+            if (!ok) failMsg = `Expected non-empty text, got ${JSON.stringify(obs)}`;
+            break;
+          case "non_empty_list":
+            ok = Array.isArray(obs) && obs.length > 0;
+            if (!ok) failMsg = `Expected non-empty list, got ${JSON.stringify(obs)}`;
+            break;
         }
       }
-      return { ok, failMsg, planned };
+      return { kind: "done", ok, failMsg, planned };
     };
 
     let attempts = 0;
@@ -364,8 +665,9 @@ export function runTestSuite(
     let failPlan: PlanResult | null = null;
     let wasCancelled = false;
     let wasExhausted = false;
+    let exhaustedReason = "";
 
-    const totalIterations = exhaustiveComplete ? enumRes.values.length : trialCap;
+    const totalIterations = exhaustiveComplete ? enumValues.length : trialCap;
     for (let i = 0; i < totalIterations; i++) {
       if (options.signal?.aborted) {
         wasCancelled = true;
@@ -373,20 +675,31 @@ export function runTestSuite(
       }
       let cand: unknown;
       if (exhaustiveComplete) {
-        cand = enumRes.values[i]!;
+        cand = enumValues[i]!;
       } else {
         if (genBudget.isExhausted) {
           wasExhausted = true;
+          exhaustedReason = genBudget.reason ?? "Generator node budget exhausted.";
           break;
         }
         cand = generateValue(prop.generator, rng, genBudget);
         if (genBudget.isExhausted) {
           wasExhausted = true;
+          exhaustedReason = genBudget.reason ?? "Generator node budget exhausted.";
           break;
         }
       }
       attempts++;
       const res = evalPropInput(cand as SimonValue);
+      if (res.kind === "cancelled") {
+        wasCancelled = true;
+        break;
+      }
+      if (res.kind === "exhausted") {
+        wasExhausted = true;
+        exhaustedReason = res.reason;
+        break;
+      }
       if (!res.ok) {
         failedInput = cand;
         failReason = res.failMsg || `Property '${prop.invariantDescription ?? prop.name}' violated.`;
@@ -408,7 +721,7 @@ export function runTestSuite(
         whatNext: ["Re-run with the same seed to resume reproducibility."],
         seed,
         attempts,
-        exhaustiveComplete,
+        exhaustiveComplete: false,
         elapsedMs: Date.now() - pStart,
       });
       continue;
@@ -422,11 +735,30 @@ export function runTestSuite(
         status: "exhausted",
         oracleKind,
         revision: cp.revision,
-        what: `Property '${prop.name}' stopped after ${attempts} attempts: generator budget exhausted.`,
-        why: genBudget.reason ?? "Generator node budget exhausted.",
-        whatNext: ["Increase budgets.maxGeneratedNodes or narrow generator bounds."],
+        what: `Property '${prop.name}' stopped after ${attempts} attempts: budget exhausted.`,
+        why: exhaustedReason || genBudget.reason || "Resource budget exhausted.",
+        whatNext: ["Increase budgets.maxGeneratedNodes or budgets.maxExecutions or narrow generator bounds."],
         seed,
         attempts,
+        exhaustiveComplete: false,
+        elapsedMs: Date.now() - pStart,
+      });
+      continue;
+    }
+
+    if (attempts === 0 && failedInput === undefined) {
+      record({
+        id: prop.id,
+        name: prop.name,
+        kind: "property",
+        status: "invalid_spec",
+        oracleKind,
+        revision: cp.revision,
+        what: `Property '${prop.name}' executed 0 trials.`,
+        why: "A property cannot pass without executing at least 1 trial.",
+        whatNext: ["Ensure generator domain and trial count produce at least 1 trial."],
+        seed,
+        attempts: 0,
         exhaustiveComplete: false,
         elapsedMs: Date.now() - pStart,
       });
@@ -437,13 +769,14 @@ export function runTestSuite(
       // Bounded deterministic shrinking (reduced != mathematically minimal)
       let current: unknown = failedInput;
       let shrinkSteps = 0;
-      while (shrinkSteps < budgets.maxShrinkSteps && !options.signal?.aborted) {
-        const cands = shrinkCandidates(prop.generator, current, 16);
+      while (shrinkSteps < budgets.maxShrinkSteps && !options.signal?.aborted && !genBudget.isExhausted) {
+        const cands = shrinkCandidates(prop.generator, current, 16, genBudget, options.signal);
         let improved = false;
         for (const c of cands) {
-          if (shrinkSteps >= budgets.maxShrinkSteps) break;
+          if (shrinkSteps >= budgets.maxShrinkSteps || options.signal?.aborted) break;
           shrinkSteps++;
           const r = evalPropInput(c as SimonValue);
+          if (r.kind !== "done") break;
           if (!r.ok) {
             current = c;
             failReason = r.failMsg || failReason;
@@ -550,62 +883,112 @@ export function runTestSuite(
     }
 
     const runTrace = (): {
-      readonly ok: boolean;
+      readonly status: TestStatus;
       readonly finalState: unknown;
       readonly failStep?: number;
       readonly why: string;
       readonly whatNext: string[];
       readonly lastPlan?: PlanResult;
+      readonly trace: readonly StateTraceEntry[];
     } => {
       let curState = sm.initialState;
       let lastPlan: PlanResult | undefined;
+      const trace: StateTraceEntry[] = [];
       for (let i = 0; i < sm.steps.length; i++) {
+        if (options.signal?.aborted) {
+          return {
+            status: "cancelled",
+            finalState: curState,
+            failStep: i,
+            why: "AbortSignal was triggered during state-machine trace.",
+            whatNext: ["Re-run without cancellation."],
+            lastPlan,
+            trace,
+          };
+        }
         const st = sm.steps[i]!;
-        const p = plan(cp, st.event, st.payload, curState);
+        const exec = executePlan(cp, st.event, st.payload, curState);
+        if (exec.kind === "cancelled") {
+          return {
+            status: "cancelled",
+            finalState: curState,
+            failStep: i,
+            why: "AbortSignal was triggered during state-machine trace.",
+            whatNext: ["Re-run without cancellation."],
+            lastPlan,
+            trace,
+          };
+        }
+        if (exec.kind === "exhausted") {
+          return {
+            status: "exhausted",
+            finalState: curState,
+            failStep: i,
+            why: exec.reason,
+            whatNext: ["Increase budgets.maxExecutions."],
+            lastPlan,
+            trace,
+          };
+        }
+        const p = exec.planned;
         lastPlan = p;
+        trace.push({
+          stepIndex: i,
+          event: st.event,
+          ok: p.ok,
+          state: p.ok ? p.state : curState,
+          ...(p.ok ? { actions: p.actions } : { errorCode: p.error.code, errorMessage: p.error.message }),
+        });
         if (st.expect) {
           const v = checkExpectation(st.expect, cp, p);
           if (!v.ok) {
-            return { ok: false, finalState: curState, failStep: i, why: `Step ${i} (${st.event}): ${v.why}`, whatNext: v.whatNext, lastPlan: p };
+            return { status: "failed", finalState: curState, failStep: i, why: `Step ${i} (${st.event}): ${v.why}`, whatNext: v.whatNext, lastPlan: p, trace };
           }
           if (p.ok) curState = p.state;
-          continue;
+        } else {
+          if (!p.ok) {
+            return { status: "failed", finalState: curState, failStep: i, why: `Step ${i} (${st.event}) failed: ${p.error.code} - ${p.error.message}`, whatNext: ["Check handler transition preconditions."], lastPlan: p, trace };
+          }
+          curState = p.state;
         }
-        if (!p.ok) {
-          return { ok: false, finalState: curState, failStep: i, why: `Step ${i} (${st.event}) failed: ${p.error.code} - ${p.error.message}`, whatNext: ["Check handler transition preconditions."], lastPlan: p };
-        }
-        curState = p.state;
-        if (sm.invariant) {
+        if (p.ok && sm.invariant) {
           const inv = sm.invariant(curState, i, p.actions);
           if (inv !== true) {
             return {
-              ok: false,
+              status: "failed",
               finalState: curState,
               failStep: i,
               why: typeof inv === "string" ? inv : `State invariant violated at step ${i}.`,
               whatNext: ["Inspect state transition and invariant at the failing step."],
               lastPlan: p,
+              trace,
             };
           }
         }
       }
-      return { ok: true, finalState: curState, why: `All ${sm.steps.length} transitions satisfied contracts.`, whatNext: [], lastPlan };
+      return { status: "passed", finalState: curState, why: `All ${sm.steps.length} transitions satisfied contracts.`, whatNext: [], lastPlan, trace };
     };
 
     const run1 = runTrace();
-    if (!run1.ok) {
+    if (run1.status !== "passed") {
       record({
         id: sm.id,
         name: sm.name,
         kind: "state_machine",
-        status: "failed",
+        status: run1.status,
         oracleKind: "verified_property",
         revision: cp.revision,
-        what: `State machine '${sm.name}' failed at step ${run1.failStep}.`,
+        what:
+          run1.status === "cancelled"
+            ? `State machine '${sm.name}' cancelled at step ${run1.failStep ?? 0}.`
+            : run1.status === "exhausted"
+              ? `State machine '${sm.name}' exhausted budget at step ${run1.failStep ?? 0}.`
+              : `State machine '${sm.name}' failed at step ${run1.failStep}.`,
         why: run1.why,
         whatNext: run1.whatNext,
         actual: run1.finalState,
-        attempts: sm.steps.length,
+        attempts: (run1.failStep ?? 0) + 1,
+        stepTrace: run1.trace,
         elapsedMs: Date.now() - smStart,
       });
       continue;
@@ -613,7 +996,24 @@ export function runTestSuite(
 
     if (sm.verifyDeterministicReplay) {
       const run2 = runTrace();
-      if (!run2.ok || !deepEqual(run1.finalState, run2.finalState)) {
+      if (run2.status !== "passed") {
+        record({
+          id: sm.id,
+          name: sm.name,
+          kind: "state_machine",
+          status: run2.status,
+          oracleKind: "verified_property",
+          revision: cp.revision,
+          what: `State machine '${sm.name}' replay ${run2.status} at step ${run2.failStep ?? 0}.`,
+          why: run2.why,
+          whatNext: run2.whatNext,
+          stepTrace: run2.trace,
+          elapsedMs: Date.now() - smStart,
+        });
+        continue;
+      }
+      const cmp = compareExecutionTraces(run1.trace, run2.trace);
+      if (!cmp.equal) {
         record({
           id: sm.id,
           name: sm.name,
@@ -621,9 +1021,10 @@ export function runTestSuite(
           status: "failed",
           oracleKind: "verified_property",
           revision: cp.revision,
-          what: `State machine '${sm.name}' replay non-determinism detected.`,
-          why: `Replay state ${JSON.stringify(run2.finalState)} differs from initial run ${JSON.stringify(run1.finalState)}.`,
-          whatNext: ["Verify deterministic state transitions and pure inputs."],
+          what: `State machine '${sm.name}' replay non-determinism detected at step ${cmp.mismatchStep ?? 0}.`,
+          why: cmp.reason ?? "Replay trace differs from initial run.",
+          whatNext: ["Verify deterministic state transitions, action plans, and pure inputs."],
+          stepTrace: run2.trace,
           elapsedMs: Date.now() - smStart,
         });
         continue;
@@ -642,29 +1043,36 @@ export function runTestSuite(
       whatNext: [],
       actual: run1.finalState,
       attempts: sm.steps.length,
+      stepTrace: run1.trace,
       ...(run1.lastPlan ? { metrics: run1.lastPlan.metrics } : {}),
       elapsedMs: Date.now() - smStart,
     });
   }
 
-  const overallStatus =
+  const overallStatus: TestStatus =
     cancelled > 0
       ? "cancelled"
-      : failed > 0
-        ? "failed"
-        : exhausted > 0
-          ? "exhausted"
-          : "passed";
+      : invalidSpec > 0
+        ? "invalid_spec"
+        : failed > 0
+          ? "failed"
+          : exhausted > 0
+            ? "exhausted"
+            : untested > 0 && passed === 0
+              ? "untested"
+              : "passed";
 
   return {
     suiteName: suite.name,
     seed,
     status: overallStatus,
-    total: passed + failed + exhausted + cancelled,
+    total: passed + failed + invalidSpec + exhausted + cancelled + untested,
     passed,
     failed,
+    invalidSpec,
     exhausted,
     cancelled,
+    untested,
     omittedResults,
     results,
     untestedNotice:
