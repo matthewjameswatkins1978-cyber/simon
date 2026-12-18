@@ -13,7 +13,7 @@ import {
 } from "../src/baby/sound/index.js";
 import { BABY_SOUND_CREATIVE_CONTRACTS } from "../src/baby/sound/contracts.js";
 import { analyseSamples, renderBabyScore } from "../src/host/baby-sound-render.js";
-import { createSamplerBank, factoryDrumSamples, quantize12, renderSamplerVoices, sliceSlot } from "../src/host/baby-sound-sampler.js";
+import { createSamplerBank, factoryDrumSamples, quantize12, renderGranularCloud, renderSamplerVoices, renderStutter, sliceSlot, timeStretchSamples } from "../src/host/baby-sound-sampler.js";
 import type { HostGrants } from "../src/host/runner.js";
 import { STD_PATTERN } from "../src/stdlib/pattern.js";
 import { AUDIO_RENDER_MANIFEST } from "../src/host/audio-capabilities.js";
@@ -162,6 +162,26 @@ test("Baby Sound: new bank categories (orchestral/effects/experimental) render d
   assert.equal(a.sha256, b.sha256);
   assert.equal(a.clippedSamples, 0);
   assert.ok(a.peak > 0.02);
+});
+
+test("Baby Sound: sampler time-stretch / granular / stutter are bounded and deterministic", () => {
+  const sr = 22050;
+  const src = factoryDrumSamples(sr).get("factory_snare")!;
+  const long = new Float32Array(sr); // 1 s noise-ish buffer for stretch windows
+  let s = 99; for (let i = 0; i < long.length; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; long[i] = (s / 2147483648 - 1) * 0.5; }
+  const stretched = timeStretchSamples(long, 2);
+  assert.ok(Math.abs(stretched.length - long.length * 2) <= 1024, `len=${stretched.length}`);
+  assert.deepEqual(timeStretchSamples(long, 2), stretched);
+  assert.throws(() => timeStretchSamples(long, 9), /factor/);
+  const cloud = renderGranularCloud(src, { outFrames: 4096, seed: 5 });
+  assert.equal(cloud.length, 4096);
+  assert.deepEqual(renderGranularCloud(src, { outFrames: 4096, seed: 5 }), cloud);
+  assert.throws(() => renderGranularCloud(src, { outFrames: 4096, seed: 1.5 }), /seed/);
+  const st = renderStutter(src, { start: 100, end: 600 }, 4);
+  assert.equal(st.length, 2000);
+  assert.deepEqual(renderStutter(src, { start: 100, end: 600 }, 4), st);
+  assert.throws(() => renderStutter(src, { start: 0, end: 10 }, 0), /repeats/);
+  void sr;
 });
 
 test("Baby Sound: committed Simon example parses against baby.sound library", () => {

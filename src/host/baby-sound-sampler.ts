@@ -181,3 +181,80 @@ export function factoryDrumSamples(sampleRate: number): ReadonlyMap<string, Floa
   const clap = mk(0.3, (t) => { const burst = (t < 0.012 || (t > 0.025 && t < 0.037) || (t > 0.05 && t < 0.062)) ? 1 : 0.25; return noise() * burst * Math.exp(-t * 14) * 0.75 + Math.sin(2 * Math.PI * 320 * t) * Math.exp(-t * 40) * 0.15; });
   return new Map([["factory_kick", quantize12(kick)], ["factory_snare", quantize12(snare)], ["factory_hat", quantize12(hat)], ["factory_clap", quantize12(clap)]]);
 }
+
+// ---------------------------------------------------------------------------
+// Stage B continuation: time-stretch (OLA), granular cloud, stutter.
+// Texture-grade processing with explicit bounds; not transient-perfect warp.
+// ---------------------------------------------------------------------------
+
+const hann = (n: number, i: number) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / Math.max(1, n - 1));
+
+/**
+ * Overlap-add time stretch. factor > 1 = longer/slower (pitch preserved,
+ * texture-grade). Output length ≈ input * factor, bounded.
+ */
+export function timeStretchSamples(data: ArrayLike<number>, factor: number, window = 1024): Float32Array {
+  if (typeof factor !== "number" || !Number.isFinite(factor) || factor < 0.25 || factor > 4) bad("INVALID_STRETCH", "factor must be finite in [0.25, 4]");
+  if (!isInt(window) || window < 64 || window > 16384) bad("INVALID_STRETCH", "window must be integer in [64, 16384]");
+  if (data.length < window) bad("INVALID_STRETCH", "input shorter than window");
+  const outLen = Math.min(SAMPLER_LIMITS.maxFramesPerSlot, Math.floor(data.length * factor));
+  const out = new Float32Array(outLen);
+  const wsum = new Float64Array(outLen);
+  const hop = Math.floor(window / 4);
+  for (let g = 0; g * hop < outLen; g++) {
+    const outPos = g * hop;
+    const inPos = Math.floor(outPos / factor);
+    for (let i = 0; i < window && outPos + i < outLen; i++) {
+      const src = inPos + i;
+      if (src < 0 || src >= data.length) continue;
+      const w = hann(window, i);
+      out[outPos + i]! += data[src]! * w;
+      wsum[outPos + i]! += w;
+    }
+  }
+  for (let i = 0; i < outLen; i++) if (wsum[i]! > 1e-6) out[i] = out[i]! / wsum[i]!;
+  return out;
+}
+
+export interface GranularSpec {
+  readonly outFrames: number;
+  readonly grainFrames?: number; // default 2048
+  readonly seed: number; // explicit safe integer
+  readonly rate?: number; // grain playback rate [0.25, 4]
+}
+
+/** Granular cloud: seeded grains drawn across the whole buffer, Hann-windowed OLA. */
+export function renderGranularCloud(data: ArrayLike<number>, spec: GranularSpec): Float32Array {
+  if (!isInt(spec.outFrames) || spec.outFrames < 1 || spec.outFrames > SAMPLER_LIMITS.maxFramesPerSlot) bad("INVALID_GRANULAR", "outFrames out of bounds");
+  if (!isInt(spec.seed)) bad("INVALID_GRANULAR", "granular seed must be explicit safe integer");
+  const grain = spec.grainFrames ?? 2048;
+  if (!isInt(grain) || grain < 64 || grain > 16384) bad("INVALID_GRANULAR", "grainFrames must be integer in [64, 16384]");
+  const rate = spec.rate ?? 1;
+  if (typeof rate !== "number" || !Number.isFinite(rate) || rate < 0.25 || rate > 4) bad("INVALID_GRANULAR", "rate must be finite in [0.25, 4]");
+  if (data.length < 64) bad("INVALID_GRANULAR", "input too short for granular");
+  let a = spec.seed >>> 0;
+  const rnd = () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; };
+  const out = new Float32Array(spec.outFrames);
+  const hop = Math.max(64, Math.floor(grain / 4));
+  for (let pos = 0; pos < spec.outFrames; pos += hop) {
+    const srcPos = Math.floor(rnd() * Math.max(1, data.length - grain));
+    const srcRate = rate * (0.94 + rnd() * 0.12); // slight detune cloud
+    for (let i = 0; i < grain && pos + i < spec.outFrames; i++) {
+      const src = srcPos + Math.floor(i * srcRate);
+      if (src >= data.length) break;
+      out[pos + i]! += data[src]! * hann(grain, i) * 0.7;
+    }
+  }
+  return out;
+}
+
+/** Stutter: repeat a slice `repeats` times (hard edits are the point). */
+export function renderStutter(data: ArrayLike<number>, slice: SliceSpec, repeats: number): Float32Array {
+  if (!isInt(repeats) || repeats < 1 || repeats > 64) bad("INVALID_STUTTER", "repeats must be integer in [1, 64]");
+  if (slice.start < 0 || slice.end > data.length || slice.end <= slice.start) bad("INVALID_STUTTER", "slice out of range");
+  const len = slice.end - slice.start;
+  if (len * repeats > SAMPLER_LIMITS.maxFramesPerSlot) bad("SAMPLER_LIMIT", "stutter output exceeds bound");
+  const out = new Float32Array(len * repeats);
+  for (let r = 0; r < repeats; r++) for (let i = 0; i < len; i++) out[r * len + i] = data[slice.start + i]!;
+  return out;
+}
