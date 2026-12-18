@@ -1,0 +1,183 @@
+/**
+ * Simon Baby Sound — host-owned 12-bit multivoice sampler.
+ * Pure offline processing; raw sample arrays never cross the Simon interpreter.
+ * Browser + Node pure (zero node:*, eval, Function).
+ */
+import { BabySoundError } from "../baby/sound/presets.js";
+
+const bad = (code: string, msg: string): never => { throw new BabySoundError(code, msg); };
+const isInt = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x);
+
+export const SAMPLER_LIMITS = Object.freeze({
+  maxVoices: 8,
+  maxSlots: 32,
+  maxFramesPerSlot: 48_000 * 30,
+  maxTotalFrames: 48_000 * 60,
+  minSampleRate: 8_000,
+  maxSampleRate: 96_000,
+  bits: 12,
+  levels: 4096,
+});
+
+export interface SampleSlot {
+  readonly id: string;
+  readonly sampleRate: number;
+  readonly channels: 1;
+  readonly frames: number;
+  readonly data: Float32Array; // host-owned, 12-bit quantized, dequantized to float
+  readonly peak: number;
+}
+
+/** Quantize float samples to signed 12-bit levels (with optional dither off by default, deterministic). */
+export function quantize12(input: ArrayLike<number>): Float32Array {
+  const out = new Float32Array(input.length);
+  const maxLevel = 2047;
+  for (let i = 0; i < input.length; i++) {
+    const v = input[i]!;
+    if (!Number.isFinite(v)) bad("INVALID_SAMPLE", `sample ${i} must be finite, got ${String(v)}`);
+    const clamped = Math.max(-1, Math.min(1, v));
+    const q = Math.round(clamped * maxLevel) / maxLevel;
+    out[i] = q;
+  }
+  return out;
+}
+
+export interface SamplerBank {
+  readonly slots: ReadonlyMap<string, SampleSlot>;
+  readonly totalFrames: number;
+}
+
+export function createSamplerBank(): { bank: SamplerBank; addSlot: (s: Omit<SampleSlot, "data" | "frames" | "peak"> & { readonly samples: ArrayLike<number> }) => SampleSlot } {
+  const slots = new Map<string, SampleSlot>();
+  let total = 0;
+  return {
+    bank: { slots, get totalFrames() { return total; } } as SamplerBank,
+    addSlot(init) {
+      if (!init.id) bad("INVALID_SAMPLE", "slot id required");
+      if (slots.has(init.id)) bad("INVALID_SAMPLE", `duplicate slot '${init.id}'`);
+      if (slots.size >= SAMPLER_LIMITS.maxSlots) bad("SAMPLER_LIMIT", "slot limit exceeded");
+      if (!isInt(init.sampleRate) || init.sampleRate < SAMPLER_LIMITS.minSampleRate || init.sampleRate > SAMPLER_LIMITS.maxSampleRate) bad("INVALID_SAMPLE_RATE", `sampleRate must be integer in [8000, 96000]`);
+      if (init.channels !== 1) bad("INVALID_SAMPLE", "only mono slots in Stage B");
+      const len = init.samples.length;
+      if (!isInt(len) || len < 1 || len > SAMPLER_LIMITS.maxFramesPerSlot) bad("SAMPLER_LIMIT", `slot frames must be in [1, ${SAMPLER_LIMITS.maxFramesPerSlot}]`);
+      if (total + len > SAMPLER_LIMITS.maxTotalFrames) bad("SAMPLER_LIMIT", "total sampler memory bound exceeded");
+      const data = quantize12(init.samples);
+      let peak = 0; for (const v of data) peak = Math.max(peak, Math.abs(v));
+      const slot: SampleSlot = Object.freeze({ id: init.id, sampleRate: init.sampleRate, channels: 1, frames: len, data, peak });
+      slots.set(init.id, slot); total += len;
+      return slot;
+    },
+  };
+}
+
+export interface SliceSpec { readonly start: number; readonly end: number }
+
+export function sliceSlot(slot: SampleSlot, count: number): SliceSpec[] {
+  if (!isInt(count) || count < 1 || count > 64) bad("INVALID_SLICE", "slice count must be integer in [1, 64]");
+  const out: SliceSpec[] = [];
+  const per = Math.floor(slot.frames / count);
+  if (per < 1) bad("INVALID_SLICE", "slice count exceeds frames");
+  for (let i = 0; i < count; i++) out.push(Object.freeze({ start: i * per, end: i === count - 1 ? slot.frames : (i + 1) * per }));
+  return out;
+}
+
+export interface PlaybackSpec {
+  readonly slotId: string;
+  readonly startFrame: number; // output frame
+  readonly rate: number; // playback rate multiplier (pitch), finite in [0.125, 8]
+  readonly reverse?: boolean;
+  readonly loop?: { readonly start: number; readonly end: number }; // sample indices
+  readonly slice?: SliceSpec;
+  readonly gain?: number; // [0, 2]
+  readonly filterCoeff?: number; // one-pole lowpass coeff in [0,1]; 1 = bypass
+  readonly attackFrames?: number;
+  readonly releaseFrames?: number;
+}
+
+/** Render sampler voices into a mono mix buffer (bounded, deterministic). */
+export function renderSamplerVoices(
+  bank: SamplerBank,
+  voices: readonly PlaybackSpec[],
+  totalFrames: number,
+  maxVoices = SAMPLER_LIMITS.maxVoices,
+): { samples: Float64Array; clipped: number; peak: number } {
+  if (!isInt(totalFrames) || totalFrames < 1 || totalFrames > 48_000 * 30) bad("INVALID_TIMING", "totalFrames out of bounds");
+  if (!Array.isArray(voices) || voices.length > maxVoices) bad("POLYPHONY_LIMIT", `sampler voices exceed max ${maxVoices}`);
+  const mix = new Float64Array(totalFrames);
+  for (const v of voices) {
+    const slotGot = bank.slots.get(v.slotId);
+    if (slotGot === undefined) throw new BabySoundError("UNKNOWN_SLOT", `unknown sampler slot '${v.slotId}'`);
+    const slot: SampleSlot = slotGot;
+    if (typeof v.rate !== "number" || !Number.isFinite(v.rate) || v.rate < 0.125 || v.rate > 8) bad("INVALID_RATE", "rate must be finite in [0.125, 8]");
+    const gain = v.gain ?? 0.5;
+    if (typeof gain !== "number" || !Number.isFinite(gain) || gain < 0 || gain > 2) bad("INVALID_PARAMETER", "gain must be finite in [0,2]");
+    const coeff = v.filterCoeff ?? 1;
+    if (typeof coeff !== "number" || !Number.isFinite(coeff) || coeff < 0 || coeff > 1) bad("INVALID_PARAMETER", "filterCoeff must be finite in [0,1]");
+    const slice = v.slice ?? { start: 0, end: slot.frames };
+    if (slice.start < 0 || slice.end > slot.frames || slice.end <= slice.start) bad("INVALID_SLICE", "slice out of range");
+    const loop = v.loop;
+    if (loop && (loop.start < slice.start || loop.end > slice.end || loop.end <= loop.start)) bad("INVALID_LOOP", "loop must lie within slice");
+    // sample count bounded by output window / rate without overflow
+    let lp = 0;
+    const attack = v.attackFrames ?? 0, release = v.releaseFrames ?? 0;
+    if (!isInt(v.startFrame) || v.startFrame < 0 || v.startFrame >= totalFrames) bad("INVALID_TIMING", "startFrame out of range");
+    let pos = v.reverse ? slice.end - 1 : slice.start;
+    let dir = v.reverse ? -1 : 1;
+    for (let f = v.startFrame; f < totalFrames; f++) {
+      if (pos < slice.start || pos >= slice.end) {
+        if (loop) { pos = v.reverse ? loop.end - 1 : loop.start; }
+        else break;
+      }
+      const i0 = Math.floor(pos);
+      const frac = pos - i0;
+      const a = slot.data[Math.max(0, Math.min(slot.frames - 1, i0))]!;
+      const bIdx = v.reverse ? i0 - 1 : i0 + 1;
+      const b = slot.data[Math.max(slice.start, Math.min(slice.end - 1, bIdx))]!;
+      let s = (a + (b - a) * frac) * gain;
+      // one-pole lowpass
+      lp += coeff * (s - lp);
+      s = coeff === 1 ? s : lp;
+      // envelope ramps (linear, bounded)
+      const t = f - v.startFrame;
+      let env = 1;
+      if (attack > 0 && t < attack) env = t / attack;
+      // release applied by caller via gain window: last releaseFrames of slot playback fade if loop absent
+      if (!loop && release > 0) {
+        const remaining = Math.floor((slice.end - slice.start) / v.rate) - t;
+        if (remaining >= 0 && remaining < release) env *= Math.max(0, remaining / release);
+      }
+      mix[f]! += s * env;
+      void dir;
+      pos += dir * v.rate;
+      if (!loop && (pos < slice.start || pos >= slice.end)) {
+        // allow final interpolation sample then stop next iteration
+        if (pos < slice.start - v.rate || pos > slice.end + v.rate) break;
+      }
+    }
+  }
+  let clipped = 0, peak = 0;
+  for (let i = 0; i < mix.length; i++) {
+    const v = mix[i]!;
+    if (!Number.isFinite(v)) bad("NON_FINITE_SAMPLE", `non-finite sample at ${i}`);
+    peak = Math.max(peak, Math.abs(v));
+    if (v > 1) { mix[i] = 1; clipped++; } else if (v < -1) { mix[i] = -1; clipped++; }
+  }
+  return { samples: mix, clipped, peak };
+}
+
+/** Deterministic original factory drum samples (synthesized, 12-bit character). */
+export function factoryDrumSamples(sampleRate: number): ReadonlyMap<string, Float32Array> {
+  const mk = (secs: number, fn: (t: number, i: number) => number) => {
+    const n = Math.floor(secs * sampleRate);
+    const arr = new Float32Array(n);
+    for (let i = 0; i < n; i++) arr[i] = fn(i / sampleRate, i);
+    return arr;
+  };
+  let seed = 1234567;
+  const noise = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x3fffffff - 1; };
+  const kick = mk(0.28, (t) => Math.sin(2 * Math.PI * (55 * Math.exp(-t * 9) + 38) * t) * Math.exp(-t * 11) * 0.95);
+  const snare = mk(0.22, (t) => (noise() * 0.8 * Math.exp(-t * 22) + Math.sin(2 * Math.PI * 185 * t) * Math.exp(-t * 30) * 0.5));
+  const hat = mk(0.09, (t) => { seed = (seed * 1664525 + 1013904223) >>> 0; const n = seed / 2147483648 - 1; return n * Math.exp(-t * 65) * 0.6; });
+  const clap = mk(0.3, (t) => { const burst = (t < 0.012 || (t > 0.025 && t < 0.037) || (t > 0.05 && t < 0.062)) ? 1 : 0.25; return noise() * burst * Math.exp(-t * 14) * 0.75 + Math.sin(2 * Math.PI * 320 * t) * Math.exp(-t * 40) * 0.15; });
+  return new Map([["factory_kick", quantize12(kick)], ["factory_snare", quantize12(snare)], ["factory_hat", quantize12(hat)], ["factory_clap", quantize12(clap)]]);
+}

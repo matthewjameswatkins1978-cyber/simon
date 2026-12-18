@@ -1,0 +1,259 @@
+/**
+ * Simon Baby Sound — pure groovebox model: patterns, expansion to exact-rational
+ * events, structural Artificial Ears, and bounded SMF MIDI export.
+ * Browser + Node pure. This module never renders audio and never mutates inputs.
+ */
+import { makeRat, ratToTicks, subRat, addRat, type RatValue } from "../../core/rational.js";
+import type { AnalysisReport } from "../shared/contracts.js";
+import { BABY_SOUND_LIMITS, BabySoundError, clamp01, type BabySemanticControls } from "./presets.js";
+
+const bad = (code: string, msg: string): never => { throw new BabySoundError(code, msg); };
+const isInt = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x);
+const rat = (n: number, d = 1): RatValue => makeRat(n, d, undefined, "DIVISION_BY_ZERO");
+
+export interface BabyStep {
+  readonly on?: boolean;
+  readonly step?: number; // explicit tuning step (melodic); drums may omit -> 0
+  readonly velocity?: number; // [0,1]
+  readonly accent?: boolean;
+  readonly microtiming?: RatValue; // beats offset, exact rational
+  readonly ratchet?: number; // 1..8 repeats within step (reported; renderer may flam)
+  readonly probability?: number; // [0,1], evaluated with explicit seed
+  readonly gateBeats?: RatValue;
+  readonly paramLock?: { readonly brightness?: number; readonly decay?: number };
+}
+
+export interface BabyTrack {
+  readonly id: string;
+  readonly presetId: string;
+  readonly kind: "drums" | "synth" | "sampler";
+  readonly lengthSteps: number; // independent track length (polyrhythm)
+  readonly steps: readonly BabyStep[];
+  readonly chokeGroup?: string;
+  readonly channel?: number; // MIDI 0..15
+  readonly rootStep?: number;
+}
+
+export interface BabyPattern {
+  readonly id: string;
+  readonly bars: number;
+  readonly stepsPerBar: number; // e.g. 16
+  readonly subdivisionBeats: RatValue; // beats per step, e.g. 1/4 for 16ths in quarter meter
+  readonly swing: number; // [0, 0.75] delays odd steps by swing * stepBeats
+  readonly seed: number; // explicit seed for probability steps (safe integer)
+  readonly tracks: readonly BabyTrack[];
+}
+
+export interface BabyEvent {
+  readonly trackId: string;
+  readonly presetId: string;
+  readonly kind: "drums" | "synth" | "sampler";
+  readonly onset: RatValue; // quarter beats
+  readonly duration: RatValue;
+  readonly step: number;
+  readonly velocity: number;
+  readonly accent: boolean;
+  readonly ratchet: number;
+  readonly sem?: BabySemanticControls;
+  readonly channel: number;
+}
+
+export interface BabyScore {
+  readonly id: string;
+  readonly tempoBpm: RatValue;
+  readonly tuning: string;
+  readonly pattern: BabyPattern;
+  readonly events: readonly BabyEvent[];
+  readonly totalBeats: RatValue;
+}
+
+/** Deterministic mulberry32 — explicit seed, no Math.random. */
+export function seededRandom(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function validatePattern(p: BabyPattern): void {
+  if (!p || typeof p !== "object") bad("INVALID_PATTERN", "pattern object required");
+  if (typeof p.id !== "string" || !p.id) bad("INVALID_PATTERN", "pattern.id required");
+  if (!isInt(p.bars) || p.bars < 1 || p.bars > BABY_SOUND_LIMITS.maxBars) bad("INVALID_PATTERN", `bars must be integer in [1, ${BABY_SOUND_LIMITS.maxBars}]`);
+  if (!isInt(p.stepsPerBar) || p.stepsPerBar < 1 || p.stepsPerBar > BABY_SOUND_LIMITS.maxStepsPerPattern) bad("INVALID_PATTERN", `stepsPerBar must be integer in [1, 64]`);
+  if (!isInt(p.seed)) bad("INVALID_PATTERN", "seed must be a safe integer (explicit)");
+  if (typeof p.swing !== "number" || !Number.isFinite(p.swing) || p.swing < 0 || p.swing > 0.75) bad("INVALID_PATTERN", "swing must be finite in [0, 0.75]");
+  if (!p.subdivisionBeats || p.subdivisionBeats.n <= 0) bad("INVALID_PATTERN", "subdivisionBeats must be positive rational");
+  if (!Array.isArray(p.tracks) || p.tracks.length === 0 || p.tracks.length > BABY_SOUND_LIMITS.maxTracks) bad("INVALID_PATTERN", `tracks must be 1..${BABY_SOUND_LIMITS.maxTracks}`);
+  for (const t of p.tracks) {
+    if (!t.id || !t.presetId) bad("INVALID_PATTERN", "track id/presetId required");
+    if (!isInt(t.lengthSteps) || t.lengthSteps < 1 || t.lengthSteps > BABY_SOUND_LIMITS.maxStepsPerPattern) bad("INVALID_PATTERN", `track ${t.id}: lengthSteps must be integer in [1, 64]`);
+    if (!Array.isArray(t.steps) || t.steps.length !== t.lengthSteps) bad("INVALID_PATTERN", `track ${t.id}: steps.length must equal lengthSteps`);
+    if (t.channel !== undefined && (!isInt(t.channel) || t.channel < 0 || t.channel > 15)) bad("INVALID_PATTERN", `track ${t.id}: channel must be integer in [0,15]`);
+    for (const s of t.steps) {
+      if (s.velocity !== undefined && (typeof s.velocity !== "number" || !Number.isFinite(s.velocity) || s.velocity < 0 || s.velocity > 1)) bad("INVALID_PATTERN", `track ${t.id}: velocity must be finite in [0, 1]`);
+      if (s.probability !== undefined && (typeof s.probability !== "number" || !Number.isFinite(s.probability) || s.probability < 0 || s.probability > 1)) bad("INVALID_PATTERN", `track ${t.id}: probability must be finite in [0, 1]`);
+      if (s.ratchet !== undefined && (!isInt(s.ratchet) || s.ratchet < 1 || s.ratchet > 8)) bad("INVALID_PATTERN", `track ${t.id}: ratchet must be integer in [1,8]`);
+      if (s.step !== undefined && !isInt(s.step)) bad("INVALID_PATTERN", `track ${t.id}: step must be safe integer`);
+    }
+  }
+}
+
+/**
+ * Expand a pattern to exact-rational events. Track length repeats independently
+ * of bar grid (polyrhythm): step index = globalStep % lengthSteps.
+ * Swing delays odd steps by swing*subdivisionBeats (kept rational when swing is
+ * a dyadic-friendly decimal via makeRat of n/1000 approximation is avoided —
+ * swing must be expressed so swing*subdivision is rational-representable:
+ * we compute swingRat = makeRat(round(swing*1000),1000) exactly).
+ */
+export function expandPattern(p: BabyPattern): BabyEvent[] {
+  validatePattern(p);
+  const rand = seededRandom(p.seed);
+  const swingRat = makeRat(Math.round(p.swing * 1000), 1000, undefined, "DIVISION_BY_ZERO");
+  const events: BabyEvent[] = [];
+  const totalSteps = p.bars * p.stepsPerBar;
+  if (totalSteps > BABY_SOUND_LIMITS.maxEvents) bad("PATTERN_LIMIT", `total steps ${totalSteps} would exceed event bound context`);
+  for (const track of p.tracks) {
+    for (let g = 0; g < totalSteps; g++) {
+      const si = g % track.lengthSteps;
+      const st = track.steps[si]!;
+      if (st.on === false) continue;
+      const bar = Math.floor(g / p.stepsPerBar);
+      const posInBar = g % p.stepsPerBar;
+      void bar;
+      // onsetBeats = g * subdivision + (odd ? swing*subdivision : 0) + microtiming
+      let onset: RatValue = makeRat(g * p.subdivisionBeats.n, p.subdivisionBeats.d, undefined, "DIVISION_BY_ZERO");
+      if (posInBar % 2 === 1 && p.swing > 0) {
+        const sw = makeRat(swingRat.n * p.subdivisionBeats.n, swingRat.d * p.subdivisionBeats.d, undefined, "DIVISION_BY_ZERO");
+        onset = addRat(onset, sw, undefined);
+      }
+      if (st.microtiming) onset = addRat(onset, st.microtiming, undefined);
+      if (st.probability !== undefined && st.probability < 1) {
+        if (rand() >= st.probability) continue;
+      }
+      const velBase = st.velocity ?? 0.8;
+      const velocity = st.accent ? Math.min(1, velBase * 1.25) : velBase;
+      const duration = st.gateBeats ?? p.subdivisionBeats;
+      events.push(Object.freeze({
+        trackId: track.id, presetId: track.presetId, kind: track.kind,
+        onset, duration,
+        step: st.step ?? track.rootStep ?? 0,
+        velocity, accent: st.accent ?? false, ratchet: st.ratchet ?? 1,
+        channel: track.channel ?? 0,
+      }));
+    }
+  }
+  events.sort((a, b) => {
+    const c = a.onset.n * b.onset.d - b.onset.n * a.onset.d;
+    if (c !== 0) return c < 0 ? -1 : 1;
+    return a.trackId < b.trackId ? -1 : a.trackId > b.trackId ? 1 : 0;
+  });
+  // Choke: within a choke group, a later onset truncates an earlier event's duration.
+  const byGroup = new Map<string, BabyEvent[]>();
+  for (const e of events) {
+    const t = p.tracks.find((x) => x.id === e.trackId);
+    if (t?.chokeGroup) { const arr = byGroup.get(t.chokeGroup) ?? []; arr.push(e); byGroup.set(t.chokeGroup, arr); }
+  }
+  const truncated = new Map<BabyEvent, RatValue>();
+  for (const arr of byGroup.values()) {
+    for (let i = 0; i + 1 < arr.length; i++) {
+      const cur = arr[i]!, nxt = arr[i + 1]!;
+      const gap = subRat(nxt.onset, cur.onset, undefined);
+      if (gap.n > 0) truncated.set(cur, gap);
+    }
+  }
+  return events.map((e) => truncated.has(e) ? Object.freeze({ ...e, duration: truncated.get(e)! }) : e);
+}
+
+export function beatsToSeconds(beats: RatValue, tempoBpm: RatValue): RatValue {
+  // sec = beats * 60 / bpm
+  return makeRat(beats.n * 60 * tempoBpm.d, beats.d * tempoBpm.n, undefined, "DIVISION_BY_ZERO");
+}
+
+export function buildScore(p: BabyPattern, tuning: string, tempoBpm: RatValue): BabyScore {
+  validatePattern(p);
+  if (!tuning) bad("INVALID_TUNING", "explicit tuning required");
+  const events = expandPattern(p);
+  const totalBeats = makeRat(p.bars * p.stepsPerBar * p.subdivisionBeats.n, p.subdivisionBeats.d, undefined, "DIVISION_BY_ZERO");
+  return Object.freeze({ id: p.id, tempoBpm, tuning, pattern: p, events: Object.freeze(events), totalBeats });
+}
+
+// ---- Structural Artificial Ears ----
+export function analyseScore(score: BabyScore): AnalysisReport {
+  const ev = score.events;
+  const totalSec = Number(score.totalBeats.n * 60) / Number(score.totalBeats.d) / (Number(score.tempoBpm.n) / Number(score.tempoBpm.d));
+  const density = totalSec > 0 ? ev.length / totalSec : 0;
+  const stepsUsed = new Set(ev.map((e) => `${e.onset.n}/${e.onset.d}`));
+  const evenness = ev.length ? stepsUsed.size / Math.max(1, ev.length) : 1;
+  const stepsVals = ev.map((e) => e.step);
+  const pitchMin = stepsVals.length ? Math.min(...stepsVals) : 0;
+  const pitchMax = stepsVals.length ? Math.max(...stepsVals) : 0;
+  const avgVel = ev.length ? ev.reduce((s, e) => s + e.velocity, 0) / ev.length : 0;
+  const accents = ev.filter((e) => e.accent).length;
+  const ratchets = ev.filter((e) => e.ratchet > 1).length;
+  const warnings: string[] = [];
+  if (density > 40) warnings.push("high note density: check masking/clutter");
+  if (ev.length === 0) warnings.push("score is empty");
+  return {
+    subjectId: score.id, framework: "sound", kind: "structure",
+    metrics: {
+      eventCount: { value: ev.length, unit: "count", precision: "exact" },
+      densityPerSec: { value: density, unit: "count", precision: "approximate" },
+      distinctOnsets: { value: stepsUsed.size, unit: "count", precision: "exact" },
+      onsetEvenness: { value: evenness, unit: "norm", precision: "approximate" },
+      pitchMinStep: { value: pitchMin, unit: "step", precision: "exact" },
+      pitchMaxStep: { value: pitchMax, unit: "step", precision: "exact" },
+      averageVelocity: { value: avgVel, unit: "norm", precision: "approximate" },
+      accentCount: { value: accents, unit: "count", precision: "exact" },
+      ratchetCount: { value: ratchets, unit: "count", precision: "exact" },
+      durationSec: { value: totalSec, unit: "sec", precision: "exact" },
+    },
+    descriptors: [`tuning:${score.tuning}`, `tracks:${score.pattern.tracks.length}`, `tempo:${score.tempoBpm.n}/${score.tempoBpm.d}`],
+    warnings,
+    uncertainty: ["structural measurements only; not a perceptual judgement", "syncopation/harmonic tension are not scored here"],
+  };
+}
+
+// ---- Bounded SMF MIDI (format 0) ----
+function vlq(n: number): number[] {
+  if (!Number.isSafeInteger(n) || n < 0) bad("INVALID_MIDI", `VLQ requires nonnegative safe integer, got ${n}`);
+  const bytes: number[] = [n & 0x7f];
+  let v = n >> 7;
+  while (v > 0) { bytes.push((v & 0x7f) | 0x80); v >>= 7; }
+  return bytes.reverse();
+}
+
+export function encodeMidi(score: BabyScore, ppq = 480): Uint8Array {
+  if (!isInt(ppq) || ppq < 1 || ppq > 9600) bad("INVALID_MIDI", "ppq must be integer in [1, 9600]");
+  if (score.events.length > BABY_SOUND_LIMITS.maxEvents) bad("MIDI_LIMIT", "event count exceeds MIDI bound");
+  interface Msg { tick: number; bytes: number[]; ord: number }
+  const msgs: Msg[] = [];
+  let ord = 0;
+  const tempoUs = Math.round(60_000_000 * Number(score.tempoBpm.d) / Number(score.tempoBpm.n));
+  msgs.push({ tick: 0, bytes: [0xff, 0x51, 0x03, (tempoUs >> 16) & 0xff, (tempoUs >> 8) & 0xff, tempoUs & 0xff], ord: ord++ });
+  for (const e of score.events) {
+    const ch = e.channel & 0x0f;
+    const note = Math.max(0, Math.min(127, 60 + e.step));
+    const vel = Math.max(1, Math.min(127, Math.round(e.velocity * 127)));
+    const onTick = ratToTicks(e.onset, ppq);
+    const offTick = ratToTicks(addRat(e.onset, e.duration, undefined), ppq);
+    msgs.push({ tick: onTick, bytes: [0x90 | ch, note, vel], ord: ord++ });
+    msgs.push({ tick: offTick, bytes: [0x80 | ch, note, 0], ord: ord++ });
+  }
+  msgs.sort((a, b) => a.tick - b.tick || a.ord - b.ord);
+  const track: number[] = [];
+  let last = 0;
+  for (const m of msgs) { track.push(...vlq(m.tick - last), ...m.bytes); last = m.tick; }
+  track.push(0x00, 0xff, 0x2f, 0x00);
+  const out: number[] = [];
+  const pushStr = (s: string) => { for (const c of s) out.push(c.charCodeAt(0)); };
+  const push32 = (v: number) => out.push((v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255);
+  const push16 = (v: number) => out.push((v >>> 8) & 255, v & 255);
+  pushStr("MThd"); push32(6); push16(0); push16(1); push16(ppq);
+  pushStr("MTrk"); push32(track.length); out.push(...track);
+  if (out.length > 1_048_576) bad("MIDI_LIMIT", "MIDI output exceeds 1 MiB bound");
+  return Uint8Array.from(out);
+}

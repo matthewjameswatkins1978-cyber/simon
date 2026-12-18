@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { check } from "../src/core/checker.js";
+import { plan } from "../src/core/eval.js";
+import { makeRat } from "../src/core/rational.js";
+import { validateCreativeComponentContract } from "../src/baby/shared/contracts.js";
+import {
+  BABY_SOUND_CONTRIBUTION, FACTORY_PRESETS, buildFourBarDemo, encodeMidi,
+  expandPattern, analyseScore, getFactoryPreset, resolvePresetParams, seededRandom,
+  type BabyPattern,
+} from "../src/baby/sound/index.js";
+import { BABY_SOUND_CREATIVE_CONTRACTS } from "../src/baby/sound/contracts.js";
+import { analyseSamples, renderBabyScore } from "../src/host/baby-sound-render.js";
+import { createSamplerBank, factoryDrumSamples, quantize12, renderSamplerVoices, sliceSlot } from "../src/host/baby-sound-sampler.js";
+import type { HostGrants } from "../src/host/runner.js";
+import { STD_PATTERN } from "../src/stdlib/pattern.js";
+import { AUDIO_RENDER_MANIFEST } from "../src/host/audio-capabilities.js";
+
+const rat = (n: number, d = 1) => makeRat(n, d, undefined, "DIVISION_BY_ZERO");
+const granted = (): HostGrants => ({ allowedCapabilities: new Set(["audio.render_wav"]), maxActions: 10, maxPayloadBytes: 1_000_000 });
+const denied = (): HostGrants => ({ allowedCapabilities: new Set<string>(), maxActions: 10, maxPayloadBytes: 1_000_000 });
+
+test("Baby Sound: 12 curated presets across required categories with semantic defaults", () => {
+  assert.equal(FACTORY_PRESETS.length, 12);
+  const byCat = (c: string) => FACTORY_PRESETS.filter((p) => p.category === c).length;
+  assert.equal(byCat("bass"), 2); assert.equal(byCat("lead"), 2); assert.equal(byCat("keys"), 2);
+  assert.equal(byCat("pad"), 1); assert.equal(byCat("plucked"), 1); assert.equal(byCat("drums"), 4);
+  for (const p of FACTORY_PRESETS) {
+    for (const k of ["brightness", "body", "attack", "decay", "movement", "space"] as const) {
+      assert.ok(p.semantics[k] >= 0 && p.semantics[k] <= 1, `${p.id}.${k}`);
+    }
+    const r = resolvePresetParams(p);
+    assert.ok(r.cutoffHz > 0 && r.attackMs > 0);
+  }
+  assert.throws(() => getFactoryPreset("nope"), /UNKNOWN_PRESET|Unknown factory preset/);
+});
+
+test("Baby Sound: creative contracts validate; contribution wires pure library and examples", () => {
+  for (const c of BABY_SOUND_CREATIVE_CONTRACTS) assert.deepEqual(validateCreativeComponentContract(c), [], c.componentId);
+  assert.equal(BABY_SOUND_CONTRIBUTION.framework, "sound");
+  assert.equal(BABY_SOUND_CONTRIBUTION.pureLibraries[0]?.id, "baby.sound");
+  assert.ok(BABY_SOUND_CONTRIBUTION.examples.length >= 1);
+  assert.ok(BABY_SOUND_CONTRIBUTION.docs[0]?.examples.length === 2);
+});
+
+test("Baby Sound: pure Simon library functions execute under plan()", () => {
+  const lib = BABY_SOUND_CONTRIBUTION.pureLibraries[0]!;
+  const src = "on go() -> { state: num, actions: list<action> } = { state: sound.preset_count() + sound.semantic_cutoff(0.5), actions: [] }";
+  const checked = check(src, { manifest: AUDIO_RENDER_MANIFEST, libraries: [lib] });
+  assert.equal(checked.status, "valid", JSON.stringify(checked).slice(0, 600));
+  const planned = plan(checked, "go", null, null);
+  assert.equal(planned.ok, true, JSON.stringify(planned).slice(0, 400));
+});
+
+test("Baby Sound: groovebox expansion is exact-rational, swing/microtiming applied, seed deterministic", () => {
+  const pattern: BabyPattern = {
+    id: "t", bars: 1, stepsPerBar: 4, subdivisionBeats: rat(1, 4), swing: 0.5, seed: 7,
+    tracks: [{ id: "hat", presetId: "drum_hat", kind: "drums", lengthSteps: 4, steps: [
+      { on: true }, { on: true, microtiming: rat(1, 48) }, { on: true }, { on: true, probability: 0.5 },
+    ], channel: 9 }],
+  };
+  const a = expandPattern(pattern); const b = expandPattern(pattern);
+  assert.deepEqual(a, b);
+  // second step: 1/4 + swing(1/2 * 1/4)=1/8 + micro 1/48 = 12/48+6/48+1/48=19/48
+  assert.deepEqual([a[1]!.onset.n, a[1]!.onset.d], [19, 48]);
+  assert.deepEqual(seededRandom(1)(), seededRandom(1)());
+});
+
+test("Baby Sound: invalid patterns fail closed", () => {
+  const base: BabyPattern = { id: "x", bars: 1, stepsPerBar: 4, subdivisionBeats: rat(1, 4), swing: 0, seed: 1, tracks: [{ id: "k", presetId: "drum_kick", kind: "drums", lengthSteps: 65, steps: [] }] };
+  assert.throws(() => expandPattern(base), /lengthSteps|INVALID_PATTERN/);
+  assert.throws(() => expandPattern({ ...base, tracks: [{ id: "k", presetId: "drum_kick", kind: "drums", lengthSteps: 2, steps: [{ on: true }, { velocity: 2 }] }] }), /velocity/);
+});
+
+test("Baby Sound: four-bar demo uses accepted voicing, choke truncation, and polyrhythm", () => {
+  const { score, voicing } = buildFourBarDemo();
+  assert.equal(voicing.ok, true);
+  if (!voicing.ok) return;
+  assert.equal(voicing.stats.optimal, true);
+  assert.ok(score.events.length > 60, `events=${score.events.length}`);
+  assert.deepEqual([score.totalBeats.n, score.totalBeats.d], [16, 1]);
+  const tracks = new Set(score.events.map((e) => e.trackId));
+  for (const t of ["kick", "snare", "hat", "bass", "pad", "lead"]) assert.ok(tracks.has(t), t);
+  const report = analyseScore(score);
+  assert.equal(report.kind, "structure");
+  assert.ok((report.metrics.eventCount?.value as number) > 60);
+});
+
+test("Baby Sound: render permission refusal, then deterministic WAV with bounded polyphony", () => {
+  const { score } = buildFourBarDemo();
+  assert.throws(() => renderBabyScore(score, denied()), /UNAUTHORIZED_CAPABILITY|requires grant/);
+  const a = renderBabyScore(score, granted(), { sampleRate: 22050, maxSeconds: 20 });
+  const b = renderBabyScore(score, granted(), { sampleRate: 22050, maxSeconds: 20 });
+  assert.equal(a.sha256, b.sha256);
+  assert.equal(a.wavBytes, 44 + a.wav.length - 44);
+  assert.equal(new TextDecoder().decode(a.wav.subarray(0, 4)), "RIFF");
+  assert.ok(a.polyphonyPeak <= 16);
+  assert.ok(a.peak > 0.05 && a.peak <= 0.951 && a.rms > 0);
+  assert.equal(a.clippedSamples, 0);
+  const rep = analyseSamples(a.samples, a.sampleRate, a.clippedSamples);
+  assert.equal(rep.kind, "render");
+  assert.ok(typeof rep.metrics.loudnessLufsApprox?.value === "number");
+  assert.ok(rep.uncertainty.some((u) => u.includes("not hearing")));
+});
+
+test("Baby Sound: MIDI export is bounded SMF with exact ticks", () => {
+  const { score } = buildFourBarDemo();
+  const midi = encodeMidi(score);
+  assert.equal(new TextDecoder().decode(midi.subarray(0, 4)), "MThd");
+  assert.equal(new TextDecoder().decode(midi.subarray(14, 18)), "MTrk");
+  assert.ok(midi.length > 100);
+  assert.throws(() => encodeMidi(score, 0), /ppq/);
+});
+
+test("Baby Sound: 12-bit sampler quantisation, slicing, bounds and polyphony refusal", () => {
+  const q = quantize12([0.5, -0.5, 2, -2]);
+  assert.ok(Math.abs(q[0]! - 1024 / 2047) < 1e-6);
+  assert.equal(q[2], 1); assert.equal(q[3], -1);
+  assert.throws(() => quantize12([Number.NaN]), /finite/);
+  const sr = 22050;
+  const factory = factoryDrumSamples(sr);
+  const { bank, addSlot } = createSamplerBank();
+  for (const [id, data] of factory) addSlot({ id, sampleRate: sr, channels: 1, samples: data });
+  const slot = bank.slots.get("factory_snare")!;
+  const slices = sliceSlot(slot, 4);
+  assert.equal(slices.length, 4); assert.equal(slices[3]!.end, slot.frames);
+  const rendered = renderSamplerVoices(bank, [{ slotId: "factory_snare", startFrame: 100, rate: 1, gain: 0.4, slice: slices[1] }], sr);
+  assert.ok(rendered.peak > 0);
+  assert.throws(() => renderSamplerVoices(bank, Array.from({ length: 9 }, () => ({ slotId: "factory_hat", startFrame: 0, rate: 1 })), sr), /exceed max 8/);
+  assert.throws(() => renderSamplerVoices(bank, [{ slotId: "missing", startFrame: 0, rate: 1 }], sr), /unknown sampler slot/);
+  assert.throws(() => renderSamplerVoices(bank, [{ slotId: "factory_kick", startFrame: 0, rate: 99 }], sr), /rate/);
+});
+
+test("Baby Sound: sampler + synth combined render is deterministic", () => {
+  const { score } = buildFourBarDemo();
+  const sr = 22050;
+  const { bank, addSlot } = createSamplerBank();
+  addSlot({ id: "factory_snare", sampleRate: sr, channels: 1, samples: factoryDrumSamples(sr).get("factory_snare")! });
+  const voices = [{ slotId: "factory_snare", startFrame: 1000, rate: 1, gain: 0.3 }];
+  const a = renderBabyScore(score, granted(), { sampleRate: sr, maxSeconds: 20, samplerBank: bank, samplerVoices: voices });
+  const b = renderBabyScore(score, granted(), { sampleRate: sr, maxSeconds: 20, samplerBank: bank, samplerVoices: voices });
+  assert.equal(a.sha256, b.sha256);
+});
+
+test("Baby Sound: committed Simon example parses against baby.sound library", () => {
+  const src = readFileSync(new URL("../../examples/baby/sound/four_bar_sounds.simon", import.meta.url), "utf8");
+  const lib = BABY_SOUND_CONTRIBUTION.pureLibraries[0]!;
+  const checked = check(src, { manifest: AUDIO_RENDER_MANIFEST, libraries: [lib, STD_PATTERN] });
+  assert.equal(checked.status, "valid", JSON.stringify(checked).slice(0, 600));
+});
