@@ -20,7 +20,8 @@ export type SessionOperation =
   | "close"
   | "plan"
   | "diff"
-  | "restore";
+  | "restore"
+  | "refresh_dependencies";
 
 export type SessionStatus =
   | "ok"
@@ -107,6 +108,7 @@ export interface SessionResponse {
   readonly guidance?: readonly ContractDiagnosticGuidance[];
   readonly exportedSource?: string;
   readonly definitions?: readonly SessionDefinition[];
+  readonly dependencies?: readonly { readonly moduleId: string; readonly version: string; readonly sourceDigest: string }[];
   readonly diff?: { readonly added: readonly string[]; readonly removed: readonly string[]; readonly changed: readonly string[] };
   readonly discovery?: { readonly compact: string; readonly full?: unknown };
   readonly error?: { readonly code: string; readonly message: string };

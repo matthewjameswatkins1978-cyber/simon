@@ -1,4 +1,4 @@
-import { check } from "../core/checker.js";
+import { check, createMemoryModuleResolver } from "../core/index.js";
 import { utf8ByteLength } from "../core/data.js";
 import { plan } from "../core/eval.js";
 import { sha256Hex } from "../core/hash.js";
@@ -9,6 +9,7 @@ import {
   Diagnostic,
   LinkedModule,
   ModuleResolver,
+  ModuleSource,
   PureLibrary,
   SimonType,
   typeToString,
@@ -43,11 +44,32 @@ import {
   SessionStatus,
 } from "./protocol.js";
 
+interface DependencyDigestEntry {
+  readonly moduleId: string;
+  readonly version: string;
+  readonly sourceDigest: string;
+}
+
+interface ResolvedClosure {
+  readonly resolvedDependencies: ReadonlyMap<string, ModuleSource>;
+  readonly linkedModules: readonly LinkedModule[];
+  readonly dependencyDigests: readonly DependencyDigestEntry[];
+}
+
+const EMPTY_CLOSURE: ResolvedClosure = {
+  resolvedDependencies: new Map(),
+  linkedModules: [],
+  dependencyDigests: [],
+};
+
 interface RevisionSnapshot {
   readonly revision: string;
   readonly generation: number;
   readonly contentHash: string;
   readonly definitions: readonly SessionDefinition[];
+  readonly resolvedDependencies: ReadonlyMap<string, ModuleSource>;
+  readonly linkedModules: readonly LinkedModule[];
+  readonly dependencyDigests: readonly DependencyDigestEntry[];
   readonly lastEvaluatedSummary?: string;
 }
 
@@ -121,8 +143,25 @@ function buildModuleSource(defs: readonly SessionDefinition[], evalExpr?: string
   return parts.join("\n\n");
 }
 
-function buildExportSource(defs: readonly SessionDefinition[]): string {
-  const importDecls = defs.filter((d) => d.kind === "import").map((d) => d.source);
+function pinImportSource(src: string, depsById: ReadonlyMap<string, DependencyDigestEntry>): string {
+  const m = src.match(/^import\s+([a-zA-Z_][a-zA-Z0-9_.]*)(.*)$/);
+  if (!m) return src;
+  const modId = m[1]!;
+  const rest = m[2] ?? "";
+  if (rest.includes("@")) return src;
+  const dep = depsById.get(modId);
+  if (!dep) return src;
+  return `import ${modId} @ "${dep.sourceDigest}"${rest}`;
+}
+
+function buildExportSource(
+  defs: readonly SessionDefinition[],
+  deps: readonly DependencyDigestEntry[] = []
+): string {
+  const depsById = new Map(deps.map((d) => [d.moduleId, d]));
+  const importDecls = defs
+    .filter((d) => d.kind === "import")
+    .map((d) => (deps.length > 0 ? pinImportSource(d.source, depsById) : d.source));
   const topDecls = defs.filter((d) => d.kind !== "let" && d.kind !== "import").map((d) => d.source);
   const letDecls = defs.filter((d) => d.kind === "let").map((d) => d.source);
   if (letDecls.length === 0) {
@@ -135,8 +174,64 @@ function buildExportSource(defs: readonly SessionDefinition[]): string {
   return [...importDecls, ...topDecls, `on main() -> { state: unit, actions: list<action> } {\n  ${letDecls.join("\n  ")}\n  { state: (), actions: [] }\n}`].join("\n\n");
 }
 
-function computeSnapshotHash(defs: readonly SessionDefinition[]): string {
-  return `sha256:${sha256Hex(buildExportSource(defs))}`;
+function computeSnapshotHash(defs: readonly SessionDefinition[], deps: readonly DependencyDigestEntry[] = []): string {
+  const payload =
+    deps.length > 0
+      ? JSON.stringify({
+          source: buildExportSource(defs),
+          deps: deps.map((d) => [d.moduleId, d.version, d.sourceDigest]),
+        })
+      : buildExportSource(defs);
+  return `sha256:${sha256Hex(payload)}`;
+}
+
+function makeSnapshotResolver(pinned: ReadonlyMap<string, ModuleSource>): ModuleResolver | undefined {
+  if (pinned.size === 0) return undefined;
+  return createMemoryModuleResolver(Array.from(pinned.values()));
+}
+
+function makeLayeredResolver(
+  pinned: ReadonlyMap<string, ModuleSource>,
+  live?: ModuleResolver
+): ModuleResolver | undefined {
+  if (pinned.size === 0) return live;
+  if (!live) return makeSnapshotResolver(pinned);
+  return {
+    resolve(moduleId: string) {
+      return pinned.get(moduleId) ?? live.resolve(moduleId);
+    },
+  };
+}
+
+function extractResolvedClosure(checked: CheckedProgram): ResolvedClosure {
+  if (!checked.linkedModules || checked.linkedModules.size === 0) return EMPTY_CLOSURE;
+  const resolvedDependencies = new Map<string, ModuleSource>();
+  const linkedModules: LinkedModule[] = [];
+  const dependencyDigests: DependencyDigestEntry[] = [];
+  const ids = Array.from(checked.linkedModules.keys())
+    .filter((id) => id !== checked.moduleId)
+    .sort();
+  for (const id of ids) {
+    const m = checked.linkedModules.get(id)!;
+    linkedModules.push(m);
+    dependencyDigests.push({
+      moduleId: m.moduleId,
+      version: m.version,
+      sourceDigest: m.sourceDigest,
+    });
+    resolvedDependencies.set(
+      m.moduleId,
+      Object.freeze({
+        moduleId: m.moduleId,
+        source: m.source,
+        version: m.version,
+        expectedDigest: m.sourceDigest,
+        ...(m.summary !== undefined ? { summary: m.summary } : {}),
+        ...(m.domains !== undefined ? { domains: m.domains } : {}),
+      })
+    );
+  }
+  return { resolvedDependencies, linkedModules, dependencyDigests };
 }
 
 function makeRevisionToken(incarnationId: string, generation: number, contentHash: string): string {
@@ -270,7 +365,8 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
       op === "reset" ||
       op === "undo" ||
       op === "redo" ||
-      op === "restore"
+      op === "restore" ||
+      op === "refresh_dependencies"
     );
   }
 
@@ -289,9 +385,29 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
       .filter((d) => d.kind === "import")
       .map((d) => d.source.match(/^import\s+([a-zA-Z_][a-zA-Z0-9_.]*)/)?.[1])
       .filter((x): x is string => Boolean(x));
+
+    const eco = (() => {
+      const committedMods = current?.linkedModules ?? [];
+      if (committedMods.length === 0) return defaultEco;
+      const committedIds = new Set(committedMods.map((m) => m.moduleId));
+      const modules = defaultEco.modules.filter((m) => !committedIds.has(m.moduleId));
+      const entries = defaultEco.entries.filter((e) => !committedIds.has(e.moduleId));
+      const contracts = new Map(defaultEco.contracts);
+      for (const e of defaultEco.entries) {
+        if (committedIds.has(e.moduleId)) contracts.delete(e.symbolId);
+      }
+      for (const nm of committedMods) {
+        const p = projectNativeSimonModule(nm);
+        modules.push(p.module);
+        entries.push(...p.entries);
+        for (const [k, v] of p.contracts) contracts.set(k, v);
+      }
+      return { modules, entries, contracts };
+    })();
+
     return (
       opts.libraryIndex ??
-      createLibraryIndex(defaultEco, {
+      createLibraryIndex(eco, {
         loadedLibraries: s.libraries,
         loadedNativeModules,
         manifest: s.manifest,
@@ -323,11 +439,25 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
     };
   }
 
-  function pushSnapshot(s: SessionState, defs: readonly SessionDefinition[], summary?: string): RevisionSnapshot {
+  function pushSnapshot(
+    s: SessionState,
+    defs: readonly SessionDefinition[],
+    closure: ResolvedClosure = EMPTY_CLOSURE,
+    summary?: string
+  ): RevisionSnapshot {
     s.generation += 1;
-    const contentHash = computeSnapshotHash(defs);
+    const contentHash = computeSnapshotHash(defs, closure.dependencyDigests);
     const revision = makeRevisionToken(s.incarnationId, s.generation, contentHash);
-    const snap: RevisionSnapshot = { revision, generation: s.generation, contentHash, definitions: defs, lastEvaluatedSummary: summary };
+    const snap: RevisionSnapshot = {
+      revision,
+      generation: s.generation,
+      contentHash,
+      definitions: defs,
+      resolvedDependencies: closure.resolvedDependencies,
+      linkedModules: closure.linkedModules,
+      dependencyDigests: closure.dependencyDigests,
+      lastEvaluatedSummary: summary,
+    };
     // Truncate redo branch on divergent commit
     const nextHistory = s.history.slice(0, s.historyIndex + 1);
     nextHistory.push(snap);
@@ -362,12 +492,16 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
     return withInc;
   }
 
-  function checkCandidate(defs: readonly SessionDefinition[], s: SessionState): CheckedProgram {
+  function checkCandidate(
+    defs: readonly SessionDefinition[],
+    s: SessionState,
+    resolver: ModuleResolver | undefined
+  ): CheckedProgram {
     const src = buildModuleSource(defs);
     const ctx = {
       manifest: s.manifest,
       libraries: s.libraries,
-      ...(opts.moduleResolver ? { moduleResolver: opts.moduleResolver } : {}),
+      ...(resolver ? { moduleResolver: resolver } : {}),
     };
     if (src.trim().length === 0) {
       return check("on __repl_idle() -> { state: unit, actions: list<action> } { { state: (), actions: [] } }", ctx);
@@ -445,7 +579,15 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
 
         const initHash = computeSnapshotHash([]);
         const initRev = makeRevisionToken(incarnationId, 1, initHash);
-        const initSnap: RevisionSnapshot = { revision: initRev, generation: 1, contentHash: initHash, definitions: [] };
+        const initSnap: RevisionSnapshot = {
+          revision: initRev,
+          generation: 1,
+          contentHash: initHash,
+          definitions: [],
+          resolvedDependencies: EMPTY_CLOSURE.resolvedDependencies,
+          linkedModules: EMPTY_CLOSURE.linkedModules,
+          dependencyDigests: EMPTY_CLOSURE.dependencyDigests,
+        };
         const st: SessionState = {
           sessionId,
           incarnationId,
@@ -739,7 +881,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
             errResp(req, sid, current.revision, "resource_exhausted", "SOURCE_TOO_LARGE", `Restored source (${totalBytes} B) exceeds maxSourceBytes (${limits.maxSourceBytes})`, s)
           );
         }
-        const checked = checkCandidate(restoredDefs, s);
+        const checked = checkCandidate(restoredDefs, s, opts.moduleResolver);
         if (checked.status !== "valid") {
           const idx = makeIndex(s);
           return cacheResponse(s, req, {
@@ -759,7 +901,8 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
             },
           });
         }
-        const snap = pushSnapshot(s, restoredDefs);
+        const closure = extractResolvedClosure(checked);
+        const snap = pushSnapshot(s, restoredDefs, closure);
         return cacheResponse(s, req, {
           requestId: req.requestId,
           sessionId: sid,
@@ -775,11 +918,87 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
           canUndo: s.historyIndex > 0,
           canRedo: false,
           definitions: restoredDefs,
+          ...(snap.dependencyDigests.length > 0 ? { dependencies: snap.dependencyDigests } : {}),
+        });
+      }
+
+      if (req.operation === "refresh_dependencies") {
+        const checked = checkCandidate(current.definitions, s, opts.moduleResolver);
+        if (checked.status !== "valid") {
+          const idx = makeIndex(s);
+          return cacheResponse(s, req, {
+            requestId: req.requestId,
+            sessionId: sid,
+            operation: "refresh_dependencies",
+            status: "validation_error",
+            revision: current.revision,
+            committed: false,
+            canUndo: s.historyIndex > 0,
+            canRedo: s.historyIndex < s.history.length - 1,
+            diagnostics: checked.diagnostics.slice(0, limits.maxDiagnostics),
+            guidance: checked.diagnostics.slice(0, limits.maxDiagnostics).map((d) => idx.diagnoseWithContract(d, undefined, current.revision)),
+            error: {
+              code: "REFRESH_DEPENDENCIES_FAILED",
+              message: "Dependency refresh failed type/link check; previous committed revision preserved",
+            },
+          });
+        }
+        const nextClosure = extractResolvedClosure(checked);
+        const oldMap = new Map(current.dependencyDigests.map((d) => [d.moduleId, d.sourceDigest]));
+        const newMap = new Map(nextClosure.dependencyDigests.map((d) => [d.moduleId, d.sourceDigest]));
+        const added: string[] = [];
+        const removed: string[] = [];
+        const changed: string[] = [];
+        for (const [id, dig] of newMap) {
+          if (!oldMap.has(id)) added.push(id);
+          else if (oldMap.get(id) !== dig) changed.push(id);
+        }
+        for (const id of oldMap.keys()) {
+          if (!newMap.has(id)) removed.push(id);
+        }
+        if (added.length === 0 && removed.length === 0 && changed.length === 0) {
+          return cacheResponse(s, req, {
+            requestId: req.requestId,
+            sessionId: sid,
+            operation: "refresh_dependencies",
+            status: "ok",
+            revision: current.revision,
+            generation: current.generation,
+            contentHash: current.contentHash,
+            committed: false,
+            commitStatus: "unchanged",
+            hostEffectStatus: "none",
+            effectsAdded: 0,
+            canUndo: s.historyIndex > 0,
+            canRedo: s.historyIndex < s.history.length - 1,
+            definitions: current.definitions,
+            ...(current.dependencyDigests.length > 0 ? { dependencies: current.dependencyDigests } : {}),
+            diff: { added, removed, changed },
+          });
+        }
+        const snap = pushSnapshot(s, current.definitions, nextClosure);
+        return cacheResponse(s, req, {
+          requestId: req.requestId,
+          sessionId: sid,
+          operation: "refresh_dependencies",
+          status: "ok",
+          revision: snap.revision,
+          generation: snap.generation,
+          contentHash: snap.contentHash,
+          committed: true,
+          commitStatus: "committed",
+          hostEffectStatus: "none",
+          effectsAdded: 0,
+          canUndo: s.historyIndex > 0,
+          canRedo: false,
+          definitions: current.definitions,
+          ...(snap.dependencyDigests.length > 0 ? { dependencies: snap.dependencyDigests } : {}),
+          diff: { added, removed, changed },
         });
       }
 
       if (req.operation === "export") {
-        const exportedSource = buildExportSource(current.definitions);
+        const exportedSource = buildExportSource(current.definitions, current.dependencyDigests);
         if (utf8ByteLength(exportedSource) > limits.maxExportBytes) {
           return errResp(req, sid, current.revision, "resource_exhausted", "EXPORT_TOO_LARGE", "Exported source exceeds maxExportBytes", s);
         }
@@ -794,11 +1013,12 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
           canRedo: s.historyIndex < s.history.length - 1,
           exportedSource,
           definitions: current.definitions,
+          ...(current.dependencyDigests.length > 0 ? { dependencies: current.dependencyDigests } : {}),
         };
       }
 
       if (req.operation === "inspect") {
-        const checked = checkCandidate(current.definitions, s);
+        const checked = checkCandidate(current.definitions, s, makeSnapshotResolver(current.resolvedDependencies));
         const queryKind = (req.arguments?.kind as "summary" | "capabilities" | "holes" | undefined) ?? "summary";
         return {
           requestId: req.requestId,
@@ -873,7 +1093,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
             return errResp(req, sid, current.revision, "not_found", "DEFINITION_NOT_FOUND", `Definition '${name}' not found`, s);
           }
           const nextDefs = current.definitions.filter((d) => d.name !== name);
-          const checked = checkCandidate(nextDefs, s);
+          const checked = checkCandidate(nextDefs, s, makeSnapshotResolver(current.resolvedDependencies));
           if (checked.status !== "valid") {
             const idx = makeIndex(s);
             return {
@@ -889,7 +1109,8 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
               guidance: checked.diagnostics.map((d) => idx.diagnoseWithContract(d, undefined, current.revision)),
             };
           }
-          const snap = pushSnapshot(s, nextDefs);
+          const closure = extractResolvedClosure(checked);
+          const snap = pushSnapshot(s, nextDefs, closure);
           return cacheResponse(s, req, {
             requestId: req.requestId,
             sessionId: sid,
@@ -905,6 +1126,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
             canUndo: s.historyIndex > 0,
             canRedo: false,
             definitions: nextDefs,
+            ...(snap.dependencyDigests.length > 0 ? { dependencies: snap.dependencyDigests } : {}),
           });
         }
 
@@ -939,7 +1161,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
           return errResp(req, sid, current.revision, "resource_exhausted", "SOURCE_TOO_LARGE", `Session source (${totalBytes} B) exceeds maxSourceBytes (${limits.maxSourceBytes})`, s);
         }
 
-        const checked = checkCandidate(nextDefs, s);
+        const checked = checkCandidate(nextDefs, s, makeLayeredResolver(current.resolvedDependencies, opts.moduleResolver));
         if (checked.status !== "valid") {
           const idx = makeIndex(s);
           return {
@@ -956,7 +1178,8 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
           };
         }
 
-        const snap = pushSnapshot(s, nextDefs);
+        const closure = extractResolvedClosure(checked);
+        const snap = pushSnapshot(s, nextDefs, closure);
         return cacheResponse(s, req, {
           requestId: req.requestId,
           sessionId: sid,
@@ -972,6 +1195,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
           canUndo: s.historyIndex > 0,
           canRedo: false,
           definitions: nextDefs,
+          ...(snap.dependencyDigests.length > 0 ? { dependencies: snap.dependencyDigests } : {}),
         });
       }
 
@@ -980,12 +1204,13 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
         if (expr !== undefined && utf8ByteLength(expr) > limits.maxSourceBytes) {
           return errResp(req, sid, current.revision, "resource_exhausted", "SOURCE_TOO_LARGE", `Expression exceeds maxSourceBytes (${limits.maxSourceBytes})`, s);
         }
+        const pinnedResolver = makeSnapshotResolver(current.resolvedDependencies);
 
         if (req.operation === "check") {
           const checked =
             expr !== undefined
-              ? inferExprTypeAndCheck(current.definitions, expr, s.manifest, s.libraries, opts.moduleResolver).checked
-              : checkCandidate(current.definitions, s);
+              ? inferExprTypeAndCheck(current.definitions, expr, s.manifest, s.libraries, pinnedResolver).checked
+              : checkCandidate(current.definitions, s, pinnedResolver);
           const idx = makeIndex(s);
           return {
             requestId: req.requestId,
@@ -1006,7 +1231,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
           const payload = req.arguments?.payload ?? null;
           const state = req.arguments?.state ?? null;
           const execute = Boolean(req.arguments?.execute);
-          const checked = checkCandidate(current.definitions, s);
+          const checked = checkCandidate(current.definitions, s, pinnedResolver);
           if (checked.status !== "valid") {
             const idx = makeIndex(s);
             return {
@@ -1109,7 +1334,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
           expr,
           s.manifest,
           s.libraries,
-          opts.moduleResolver
+          pinnedResolver
         );
         if (checked.status !== "valid") {
           const idx = makeIndex(s);

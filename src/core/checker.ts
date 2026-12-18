@@ -115,8 +115,43 @@ function makeInvalidResult(
   return cp;
 }
 
+const MAX_CAPABILITY_PROVENANCE_SPANS = 1024;
+
+function spanKey(s: Span): string {
+  return `${s.moduleId ?? ""}:${s.start}:${s.end}:${s.line}:${s.col}`;
+}
+
+function compareSpans(a: Span, b: Span): number {
+  return (
+    (a.moduleId ?? "").localeCompare(b.moduleId ?? "") ||
+    a.start - b.start ||
+    a.end - b.end ||
+    a.line - b.line ||
+    a.col - b.col
+  );
+}
+
 export function check(source: string, context: Context): CheckedProgram {
   const limits = { ...DEFAULT_LIMITS, ...context.limits };
+  if (source.length > limits.maxSourceBytes * 3 || utf8ByteLength(source) > limits.maxSourceBytes) {
+    const byteLen = source.length > limits.maxSourceBytes * 3 ? source.length : utf8ByteLength(source);
+    return makeInvalidResult(
+      "sha256:oversized",
+      "",
+      "canonical",
+      [
+        {
+          code: "SOURCE_TOO_LARGE",
+          severity: "error",
+          message: `Source size (${byteLen} bytes) exceeds maxSourceBytes (${limits.maxSourceBytes})`,
+          span: { start: 0, end: Math.min(source.length, 1), line: 1, col: 1 },
+          suggestions: ["Reduce source size below limits.maxSourceBytes or split into smaller modules"],
+        },
+      ],
+      context,
+      limits
+    );
+  }
   const parsed = parse(source, limits);
   const revision = `sha256:${sha256Hex(source)}`;
   if (!parsed.ast || parsed.diagnostics.length > 0) {
@@ -208,7 +243,9 @@ function checkSingleModule(params: {
   const diagnostics: Diagnostic[] = [];
   const holes: HoleInfo[] = [];
   const nodeMap = new Map<number, NodeMeta>();
-  const capSpans = new Map<string, { effect: string; spans: Span[] }>();
+  const capSpans = new Map<string, { effect: string; spans: Span[]; seen: Set<string> }>();
+  let totalCapSpans = 0;
+  let provenanceLimitReported = false;
   const callEdges = new Map<string, Set<string>>();
   let currentFnName: string | null = null;
 
@@ -286,12 +323,38 @@ function checkSingleModule(params: {
     }
   }
 
-  // Propagate transitive required capabilities from imported modules
+  const recordCapSpan = (name: string, effect: string, span: Span): void => {
+    const tagged = span.moduleId ? span : tagSpan(span);
+    const key = spanKey(tagged);
+    let entry = capSpans.get(name);
+    if (!entry) {
+      entry = { effect, spans: [], seen: new Set<string>() };
+      capSpans.set(name, entry);
+    }
+    if (entry.seen.has(key)) return;
+    if (totalCapSpans >= MAX_CAPABILITY_PROVENANCE_SPANS) {
+      if (!provenanceLimitReported) {
+        provenanceLimitReported = true;
+        err(
+          "PROVENANCE_LIMIT_EXCEEDED",
+          `Capability provenance count exceeds bound (${MAX_CAPABILITY_PROVENANCE_SPANS})`,
+          tagged,
+          { suggestions: ["Consolidate repeated capability call sites into shared helper functions"] }
+        );
+      }
+      return;
+    }
+    entry.seen.add(key);
+    entry.spans.push(tagged);
+    totalCapSpans += 1;
+  };
+
+  // Propagate transitive required capabilities from imported modules (deduplicated & bounded)
   for (const dep of linkedDeps.values()) {
     for (const rc of dep.requiredCapabilities) {
-      const entry = capSpans.get(rc.name) ?? { effect: rc.effect, spans: [] };
-      for (const s of rc.spans) entry.spans.push(s);
-      capSpans.set(rc.name, entry);
+      for (const s of rc.spans) {
+        recordCapSpan(rc.name, rc.effect, s);
+      }
     }
   }
 
@@ -1257,9 +1320,7 @@ function checkSingleModule(params: {
           resultType = TYPE_ACTION;
           break;
         }
-        const entry = capSpans.get(contract.name) ?? { effect: contract.effect, spans: [] };
-        entry.spans.push(expr.span);
-        capSpans.set(contract.name, entry);
+        recordCapSpan(contract.name, contract.effect, expr.span);
 
         if (expr.args.length !== contract.parameters.length) {
           err("CAPABILITY_ARITY", `Capability '${contract.name}' expects ${contract.parameters.length} arguments, got ${expr.args.length}`, expr.span);
@@ -1333,11 +1394,13 @@ function checkSingleModule(params: {
     expectType(actualRet, h.returnType, h.decl.body.result.span, scope, `Handler '${h.event}' returns '${typeToString(actualRet)}', expected '${typeToString(h.returnType)}'`);
   }
 
-  const requiredCapabilities: RequiredCapability[] = Array.from(capSpans.entries()).map(([name, v]) => ({
-    name,
-    effect: v.effect,
-    spans: Object.freeze(v.spans),
-  }));
+  const requiredCapabilities: RequiredCapability[] = Array.from(capSpans.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, v]) => ({
+      name,
+      effect: v.effect,
+      spans: Object.freeze(v.spans.slice().sort(compareSpans)),
+    }));
 
   let linkedModule: LinkedModule | undefined;
   if (buildLinkedModule && moduleId !== undefined) {
@@ -1485,6 +1548,7 @@ export function checkAst(
 
   const rootId = ast.moduleDecl?.moduleId ?? "<main>";
   const checkedModules = new Map<string, LinkedModule>();
+  const moduleSubtreeHeight = new Map<string, number>();
   const moduleOrder: string[] = [];
   const visiting = new Set<string>();
   const stack: string[] = [rootId];
@@ -1494,7 +1558,13 @@ export function checkAst(
   let totalAstNodes = ast.nodeCount;
   let maxDepthReached = 0;
 
-  const pushGraphErr = (code: string, message: string, span: Span, modId?: string) => {
+  const pushGraphErr = (
+    code: string,
+    message: string,
+    span: Span,
+    modId?: string,
+    suggestions?: readonly string[]
+  ) => {
     if (graphDiagnostics.length < limits.maxDiagnostics) {
       const taggedSpan = modId && !span.moduleId ? { ...span, moduleId: modId } : span;
       graphDiagnostics.push({
@@ -1503,6 +1573,7 @@ export function checkAst(
         message,
         span: taggedSpan,
         ...(modId ? { moduleId: modId } : {}),
+        ...(suggestions ? { suggestions } : {}),
       });
     }
   };
@@ -1512,7 +1583,8 @@ export function checkAst(
       "TOTAL_SOURCE_TOO_LARGE",
       `Aggregate source size ${totalSourceBytes} exceeds maxTotalSourceBytes (${limits.maxTotalSourceBytes})`,
       { start: 0, end: Math.min(source.length, 1), line: 1, col: 1 },
-      rootId
+      rootId,
+      ["Reduce total module source size or split unused dependencies"]
     );
   }
 
@@ -1529,24 +1601,44 @@ export function checkAst(
         "MODULE_DEPTH_EXCEEDED",
         `Module dependency depth ${depth} exceeds maxModuleDepth (${limits.maxModuleDepth})`,
         importSpan,
-        requesterId
+        requesterId,
+        ["Flatten the module dependency chain or increase limits.maxModuleDepth"]
       );
       return null;
     }
     if (targetId === rootId || visiting.has(targetId)) {
       const idx = stack.indexOf(targetId);
       const cycle = [...(idx !== -1 ? stack.slice(idx) : stack), targetId].join(" -> ");
-      pushGraphErr("CYCLIC_MODULE_DEPENDENCY", `Cyclic module dependency detected: ${cycle}`, importSpan, requesterId);
+      pushGraphErr(
+        "CYCLIC_MODULE_DEPENDENCY",
+        `Cyclic module dependency detected: ${cycle}`,
+        importSpan,
+        requesterId,
+        ["Break the import cycle by extracting shared types/functions into a separate module"]
+      );
       return null;
     }
     const existing = checkedModules.get(targetId);
     if (existing) {
+      const effectiveDepth = depth + (moduleSubtreeHeight.get(targetId) ?? 0);
+      if (effectiveDepth > maxDepthReached) maxDepthReached = effectiveDepth;
+      if (effectiveDepth > limits.maxModuleDepth) {
+        pushGraphErr(
+          "MODULE_DEPTH_EXCEEDED",
+          `Module dependency depth ${effectiveDepth} (via '${targetId}') exceeds maxModuleDepth (${limits.maxModuleDepth})`,
+          importSpan,
+          requesterId,
+          ["Flatten the module dependency chain or increase limits.maxModuleDepth"]
+        );
+        return null;
+      }
       if (hashPin && hashPin !== existing.sourceDigest) {
         pushGraphErr(
           "MODULE_HASH_MISMATCH",
           `Module '${targetId}' digest '${existing.sourceDigest}' does not match pinned '${hashPin}'`,
           importSpan,
-          requesterId
+          requesterId,
+          [`Update the import digest pin to '${existing.sourceDigest}' or restore the expected module version`]
         );
       }
       return existing;
@@ -1556,7 +1648,8 @@ export function checkAst(
         "MODULE_LIMIT_EXCEEDED",
         `Module count exceeds maxModules (${limits.maxModules})`,
         importSpan,
-        requesterId
+        requesterId,
+        ["Reduce the number of imported modules or increase limits.maxModules"]
       );
       return null;
     }
@@ -1565,13 +1658,30 @@ export function checkAst(
         "MODULE_RESOLVER_MISSING",
         `Cannot resolve import '${targetId}': no offline moduleResolver provided`,
         importSpan,
-        requesterId
+        requesterId,
+        ["Provide an offline Context.moduleResolver (or --module-dir on the CLI)"]
       );
       return null;
     }
     const resolved = context.moduleResolver.resolve(targetId);
     if (!resolved) {
-      pushGraphErr("MODULE_NOT_FOUND", `Module '${targetId}' not found in offline resolver`, importSpan, requesterId);
+      pushGraphErr(
+        "MODULE_NOT_FOUND",
+        `Module '${targetId}' not found in offline resolver`,
+        importSpan,
+        requesterId,
+        ["Check the module ID spelling or register the module in the offline resolver"]
+      );
+      return null;
+    }
+    if (resolved.error) {
+      pushGraphErr(
+        resolved.error.code,
+        resolved.error.message,
+        importSpan,
+        requesterId,
+        ["Reduce module source size below limits.maxSourceBytes"]
+      );
       return null;
     }
     if (resolved.moduleId !== targetId) {
@@ -1579,10 +1689,46 @@ export function checkAst(
         "MODULE_ID_MISMATCH",
         `Resolver returned moduleId '${resolved.moduleId}' for requested '${targetId}'`,
         importSpan,
-        requesterId
+        requesterId,
+        [`Ensure the resolved module declares 'module ${targetId}'`]
       );
       return null;
     }
+
+    // Pre-hash and pre-parse size validation to avoid allocating/hashing/parsing oversized modules
+    if (resolved.source.length > limits.maxSourceBytes * 3) {
+      pushGraphErr(
+        "SOURCE_TOO_LARGE",
+        `Module '${targetId}' source length (${resolved.source.length} chars) exceeds maxSourceBytes (${limits.maxSourceBytes})`,
+        importSpan,
+        requesterId,
+        ["Reduce module source size below limits.maxSourceBytes"]
+      );
+      return null;
+    }
+    const depBytes = utf8ByteLength(resolved.source);
+    if (depBytes > limits.maxSourceBytes) {
+      pushGraphErr(
+        "SOURCE_TOO_LARGE",
+        `Module '${targetId}' size (${depBytes} bytes) exceeds maxSourceBytes (${limits.maxSourceBytes})`,
+        importSpan,
+        requesterId,
+        ["Reduce module source size below limits.maxSourceBytes"]
+      );
+      return null;
+    }
+    const nextBytes = totalSourceBytes + depBytes;
+    if (nextBytes > limits.maxTotalSourceBytes) {
+      pushGraphErr(
+        "TOTAL_SOURCE_TOO_LARGE",
+        `Aggregate module source size ${nextBytes} exceeds maxTotalSourceBytes (${limits.maxTotalSourceBytes})`,
+        importSpan,
+        requesterId,
+        ["Reduce total module source size or split unused dependencies"]
+      );
+      return null;
+    }
+    totalSourceBytes = nextBytes;
 
     const depSourceDigest = `sha256:${sha256Hex(resolved.source)}`;
     if (resolved.expectedDigest && resolved.expectedDigest !== depSourceDigest) {
@@ -1590,7 +1736,8 @@ export function checkAst(
         "MODULE_HASH_MISMATCH",
         `Module '${targetId}' digest '${depSourceDigest}' does not match expected '${resolved.expectedDigest}'`,
         importSpan,
-        requesterId
+        requesterId,
+        ["Refresh dependencies or verify the module source matches expectedDigest"]
       );
       return null;
     }
@@ -1599,22 +1746,11 @@ export function checkAst(
         "MODULE_HASH_MISMATCH",
         `Module '${targetId}' digest '${depSourceDigest}' does not match pinned '${hashPin}'`,
         importSpan,
-        requesterId
+        requesterId,
+        [`Update the import digest pin to '${depSourceDigest}' or restore the expected module version`]
       );
       return null;
     }
-
-    const nextBytes = totalSourceBytes + utf8ByteLength(resolved.source);
-    if (nextBytes > limits.maxTotalSourceBytes) {
-      pushGraphErr(
-        "TOTAL_SOURCE_TOO_LARGE",
-        `Aggregate module source size ${nextBytes} exceeds maxTotalSourceBytes (${limits.maxTotalSourceBytes})`,
-        importSpan,
-        requesterId
-      );
-      return null;
-    }
-    totalSourceBytes = nextBytes;
 
     const parsedDep = parse(resolved.source, limits, targetId);
     if (!parsedDep.ast || parsedDep.diagnostics.length > 0) {
@@ -1631,7 +1767,8 @@ export function checkAst(
         "TOTAL_AST_TOO_LARGE",
         `Aggregate AST node count ${nextNodes} exceeds maxTotalAstNodes (${limits.maxTotalAstNodes})`,
         importSpan,
-        requesterId
+        requesterId,
+        ["Reduce aggregate AST complexity or increase limits.maxTotalAstNodes"]
       );
       return null;
     }
@@ -1642,7 +1779,8 @@ export function checkAst(
         "MODULE_ID_MISMATCH",
         `Module file declares 'module ${depAst.moduleDecl.moduleId}', expected '${targetId}'`,
         depAst.moduleDecl.span,
-        targetId
+        targetId,
+        [`Rename the module header to 'module ${targetId}'`]
       );
       return null;
     }
@@ -1651,7 +1789,8 @@ export function checkAst(
         "HANDLER_IN_LIBRARY_FORBIDDEN",
         `Imported module '${targetId}' cannot declare event handlers ('on')`,
         depAst.handlers[0]!.span,
-        targetId
+        targetId,
+        ["Move event handlers to the root program and export pure functions from the library module"]
       );
     }
 
@@ -1659,10 +1798,13 @@ export function checkAst(
     stack.push(targetId);
     const depDeps = new Map<string, LinkedModule>();
     const depInfos: ModuleDependencyInfo[] = [];
+    let maxChildHeight = -1;
     for (const subImp of depAst.imports ?? []) {
       const subLinked = visitDep(subImp.moduleId, subImp.span, subImp.hashPin, depth + 1, targetId);
       if (subLinked) {
         depDeps.set(subImp.moduleId, subLinked);
+        const childH = moduleSubtreeHeight.get(subImp.moduleId) ?? 0;
+        if (childH > maxChildHeight) maxChildHeight = childH;
         depInfos.push({
           moduleId: subLinked.moduleId,
           version: subLinked.version,
@@ -1673,6 +1815,9 @@ export function checkAst(
     }
     stack.pop();
     visiting.delete(targetId);
+    const myHeight = maxChildHeight >= 0 ? maxChildHeight + 1 : 0;
+    moduleSubtreeHeight.set(targetId, myHeight);
+    if (depth + myHeight > maxDepthReached) maxDepthReached = depth + myHeight;
 
     const depCheck = checkSingleModule({
       ast: depAst,

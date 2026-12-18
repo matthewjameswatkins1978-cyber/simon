@@ -5,7 +5,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { check, format, inspect, isValidModuleId, ModuleResolver, patchNode, plan } from "./core/index.js";
+import { check, DEFAULT_LIMITS, format, inspect, isValidModuleId, ModuleResolver, patchNode, plan } from "./core/index.js";
 import { REFERENCE_MANIFEST } from "./host/reference-capabilities.js";
 import { createDefaultEcosystem, validateLibraryEcosystem } from "./library/index.js";
 import { startTerminalRepl } from "./repl/terminal.js";
@@ -45,7 +45,20 @@ function createOfflineCliModuleResolver(dirs: readonly string[], explicitPairs: 
       if (!isValidModuleId(moduleId)) return null;
       const expPath = explicit.get(moduleId);
       if (expPath && fs.existsSync(expPath)) {
-        return { moduleId, source: fs.readFileSync(expPath, "utf8") };
+        const st = fs.statSync(expPath);
+        if (st.isFile()) {
+          if (st.size > DEFAULT_LIMITS.maxSourceBytes) {
+            return {
+              moduleId,
+              source: "",
+              error: {
+                code: "SOURCE_TOO_LARGE",
+                message: `Module '${moduleId}' file size (${st.size} bytes) exceeds maxSourceBytes (${DEFAULT_LIMITS.maxSourceBytes})`,
+              },
+            };
+          }
+          return { moduleId, source: fs.readFileSync(expPath, "utf8") };
+        }
       }
       const relSlash = `${moduleId.split(".").join(path.sep)}.simon`;
       const relUnderscore = `${moduleId.split(".").join("_")}.simon`;
@@ -54,8 +67,21 @@ function createOfflineCliModuleResolver(dirs: readonly string[], explicitPairs: 
         for (const rel of [relSlash, relUnderscore, relDot]) {
           const candidate = path.resolve(dir, rel);
           if (!candidate.startsWith(dir + path.sep) && candidate !== dir) continue;
-          if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-            return { moduleId, source: fs.readFileSync(candidate, "utf8") };
+          if (fs.existsSync(candidate)) {
+            const st = fs.statSync(candidate);
+            if (st.isFile()) {
+              if (st.size > DEFAULT_LIMITS.maxSourceBytes) {
+                return {
+                  moduleId,
+                  source: "",
+                  error: {
+                    code: "SOURCE_TOO_LARGE",
+                    message: `Module '${moduleId}' file size (${st.size} bytes) exceeds maxSourceBytes (${DEFAULT_LIMITS.maxSourceBytes})`,
+                  },
+                };
+              }
+              return { moduleId, source: fs.readFileSync(candidate, "utf8") };
+            }
           }
         }
       }
@@ -88,6 +114,24 @@ if (cmd === "repl") {
     process.exit(1);
   }
 
+const rootStat = fs.statSync(filePath);
+if (rootStat.size > DEFAULT_LIMITS.maxSourceBytes) {
+  console.log(JSON.stringify({
+    status: "invalid",
+    revision: "sha256:oversized",
+    diagnostics: [
+      {
+        code: "SOURCE_TOO_LARGE",
+        severity: "error",
+        message: `File '${filePath}' size (${rootStat.size} bytes) exceeds maxSourceBytes (${DEFAULT_LIMITS.maxSourceBytes})`,
+        span: { start: 0, end: 0, line: 1, col: 1 },
+        suggestions: ["Reduce file size below maxSourceBytes or split into smaller modules"],
+      },
+    ],
+    holes: [],
+  }, null, 2));
+  process.exit(1);
+}
 const source = fs.readFileSync(filePath, "utf8");
 const useStd = process.argv.includes("--std");
 const checked = check(source, {

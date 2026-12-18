@@ -7,6 +7,7 @@ export interface ModuleSource {
   readonly expectedDigest?: string;
   readonly summary?: string;
   readonly domains?: readonly string[];
+  readonly error?: { readonly code: string; readonly message: string };
 }
 
 export interface ModuleResolver {

@@ -573,3 +573,264 @@ test("17. Structured IR round-trip for native modules", () => {
   const checked = checkAst(lowered.ast, geomSrc, "canonical", { manifest: EMPTY_MANIFEST, moduleResolver: resolver });
   assert.equal(checked.status, "valid", JSON.stringify(checked.diagnostics));
 });
+
+test("18. F01: module depth limit is import-order invariant with memoized diamond/shared subtrees", () => {
+  const resolver = createMemoryModuleResolver([
+    { moduleId: "leaf", source: `module leaf\nexport fn f(x: num) -> num = x + 1` },
+    { moduleId: "tail", source: `module tail\nimport leaf\nexport fn f(x: num) -> num = leaf.f(x)` },
+    { moduleId: "head", source: `module head\nimport tail\nexport fn f(x: num) -> num = tail.f(x)` },
+  ]);
+
+  const tailFirst = `import tail\nimport head\non go(x: num) -> { state: num, actions: list<action> } = { state: tail.f(x) + head.f(x), actions: [] }`;
+  const headFirst = `import head\nimport tail\non go(x: num) -> { state: num, actions: list<action> } = { state: tail.f(x) + head.f(x), actions: [] }`;
+
+  const r1 = check(tailFirst, { manifest: EMPTY_MANIFEST, moduleResolver: resolver, limits: { maxModuleDepth: 2 } });
+  const r2 = check(headFirst, { manifest: EMPTY_MANIFEST, moduleResolver: resolver, limits: { maxModuleDepth: 2 } });
+  assert.equal(r1.status, "invalid");
+  assert.equal(r2.status, "invalid");
+  assert.equal(r1.diagnostics[0]?.code, "MODULE_DEPTH_EXCEEDED");
+  assert.equal(r2.diagnostics[0]?.code, "MODULE_DEPTH_EXCEEDED");
+  assert.ok((r1.diagnostics[0]?.suggestions?.length ?? 0) > 0);
+  assert.equal(r1.moduleGraphMetrics?.maxDepthReached, 3);
+  assert.equal(r2.moduleGraphMetrics?.maxDepthReached, 3);
+
+  // When within maxModuleDepth, both orders succeed and report identical depth & memoized module count
+  const ok1 = check(tailFirst, { manifest: EMPTY_MANIFEST, moduleResolver: resolver, limits: { maxModuleDepth: 3 } });
+  const ok2 = check(headFirst, { manifest: EMPTY_MANIFEST, moduleResolver: resolver, limits: { maxModuleDepth: 3 } });
+  assert.equal(ok1.status, "valid", JSON.stringify(ok1.diagnostics));
+  assert.equal(ok2.status, "valid", JSON.stringify(ok2.diagnostics));
+  assert.equal(ok1.moduleGraphMetrics?.maxDepthReached, 3);
+  assert.equal(ok2.moduleGraphMetrics?.maxDepthReached, 3);
+  assert.equal(ok1.moduleGraphMetrics?.uniqueModulesChecked, 4);
+  assert.equal(ok2.moduleGraphMetrics?.uniqueModulesChecked, 4);
+
+  // All 6 permutations of importing {leaf, tail, head} fail consistently at maxModuleDepth=2
+  const perms = [
+    ["leaf", "tail", "head"],
+    ["leaf", "head", "tail"],
+    ["tail", "leaf", "head"],
+    ["tail", "head", "leaf"],
+    ["head", "leaf", "tail"],
+    ["head", "tail", "leaf"],
+  ];
+  for (const p of perms) {
+    const src = `${p.map((m) => `import ${m}`).join("\n")}\non go(x: num) -> { state: num, actions: list<action> } = { state: head.f(x), actions: [] }`;
+    const res = check(src, { manifest: EMPTY_MANIFEST, moduleResolver: resolver, limits: { maxModuleDepth: 2 } });
+    assert.equal(res.status, "invalid", `Permutation ${p.join(",")} must fail maxModuleDepth=2`);
+    assert.equal(res.diagnostics[0]?.code, "MODULE_DEPTH_EXCEEDED");
+    assert.equal(res.moduleGraphMetrics?.maxDepthReached, 3);
+  }
+});
+
+test("19. F02: REPL committed revision binds dependency closure; explicit refresh, undo/redo, export/restore", () => {
+  let depSource = `module dep version "1.0"\nexport fn f(x: num) -> num = x + 1`;
+  const mutableResolver = {
+    resolve(id: string) {
+      if (id === "dep") return { moduleId: "dep", source: depSource, version: "1.0" };
+      return null;
+    },
+  };
+
+  const mgr = createSessionManager({ moduleResolver: mutableResolver });
+  const open = mgr.handle({ requestId: "o1", requestSeq: 1, operation: "open", arguments: { profile: "reference", withStdlib: false } });
+  assert.equal(open.status, "ok");
+
+  const d1 = mgr.handle({
+    requestId: "d1",
+    requestSeq: 2,
+    sessionId: open.sessionId,
+    expectedRevision: open.revision,
+    operation: "define",
+    arguments: { source: "import dep" },
+  });
+  assert.equal(d1.status, "ok");
+  assert.equal(d1.dependencies?.length, 1);
+  const revV1 = d1.revision;
+  const digestV1 = d1.dependencies![0]!.sourceDigest;
+
+  const ev1 = mgr.handle({
+    requestId: "e1",
+    requestSeq: 3,
+    sessionId: open.sessionId,
+    operation: "eval",
+    arguments: { expr: "dep.f(1)" },
+  });
+  assert.equal(ev1.status, "ok");
+  assert.equal(ev1.value, 2);
+
+  // Mutate host resolver behind the session's back
+  depSource = `module dep version "2.0"\nexport fn f(x: num) -> num = x + 100`;
+
+  // Committed session MUST still evaluate to 2 with unchanged revision and describe v1
+  const evAfterMutate = mgr.handle({
+    requestId: "e2",
+    requestSeq: 4,
+    sessionId: open.sessionId,
+    operation: "eval",
+    arguments: { expr: "dep.f(1)" },
+  });
+  assert.equal(evAfterMutate.status, "ok");
+  assert.equal(evAfterMutate.value, 2);
+  assert.equal(evAfterMutate.revision, revV1);
+
+  const descV1 = mgr.handle({
+    requestId: "desc1",
+    requestSeq: 5,
+    sessionId: open.sessionId,
+    operation: "describe",
+    arguments: { symbol: "dep#f" },
+  });
+  assert.equal(descV1.status, "ok");
+  assert.ok(descV1.discovery?.compact.includes("dep#f"));
+
+  // Stale refresh_dependencies is rejected
+  const staleRefresh = mgr.handle({
+    requestId: "ref_stale",
+    requestSeq: 6,
+    sessionId: open.sessionId,
+    expectedRevision: open.revision,
+    operation: "refresh_dependencies",
+  });
+  assert.equal(staleRefresh.status, "stale_revision");
+
+  // Explicit refresh_dependencies with current revision commits new revision
+  const refreshOk = mgr.handle({
+    requestId: "ref_ok",
+    requestSeq: 7,
+    sessionId: open.sessionId,
+    expectedRevision: revV1,
+    operation: "refresh_dependencies",
+  });
+  assert.equal(refreshOk.status, "ok");
+  assert.equal(refreshOk.committed, true);
+  assert.notEqual(refreshOk.revision, revV1);
+  assert.deepEqual(refreshOk.diff, { added: [], removed: [], changed: ["dep"] });
+  const revV2 = refreshOk.revision;
+
+  const evV2 = mgr.handle({
+    requestId: "e3",
+    requestSeq: 8,
+    sessionId: open.sessionId,
+    operation: "eval",
+    arguments: { expr: "dep.f(1)" },
+  });
+  assert.equal(evV2.status, "ok");
+  assert.equal(evV2.value, 101);
+
+  // Undo restores v1 dependency closure (returns 2); Redo restores v2 (returns 101)
+  const undoRes = mgr.handle({
+    requestId: "u1",
+    requestSeq: 9,
+    sessionId: open.sessionId,
+    expectedRevision: revV2,
+    operation: "undo",
+  });
+  assert.equal(undoRes.status, "ok");
+  assert.equal(mgr.handle({ requestId: "e4", requestSeq: 10, sessionId: open.sessionId, operation: "eval", arguments: { expr: "dep.f(1)" } }).value, 2);
+
+  const redoRes = mgr.handle({
+    requestId: "r1",
+    requestSeq: 11,
+    sessionId: open.sessionId,
+    expectedRevision: undoRes.revision,
+    operation: "redo",
+  });
+  assert.equal(redoRes.status, "ok");
+  assert.equal(mgr.handle({ requestId: "e5", requestSeq: 12, sessionId: open.sessionId, operation: "eval", arguments: { expr: "dep.f(1)" } }).value, 101);
+
+  // Export pins digest; restoring v1-pinned definitions against v2 resolver fails MODULE_HASH_MISMATCH
+  const expRes = mgr.handle({ requestId: "exp1", requestSeq: 13, sessionId: open.sessionId, operation: "export" });
+  assert.equal(expRes.status, "ok");
+  assert.ok(expRes.exportedSource?.includes("@"));
+
+  const v1PinnedRestore = mgr.handle({
+    requestId: "rest_bad",
+    requestSeq: 14,
+    sessionId: open.sessionId,
+    expectedRevision: redoRes.revision,
+    operation: "restore",
+    arguments: { definitions: [{ source: `import dep @ "${digestV1}"` }] },
+  });
+  assert.equal(v1PinnedRestore.status, "validation_error");
+  assert.equal(v1PinnedRestore.diagnostics?.[0]?.code, "MODULE_HASH_MISMATCH");
+
+  // Failed refresh_dependencies preserves committed revision & closure
+  depSource = `module dep\nexport fn broken(x: num) -> num = x + "bad"`;
+  const refreshFail = mgr.handle({
+    requestId: "ref_fail",
+    requestSeq: 15,
+    sessionId: open.sessionId,
+    expectedRevision: redoRes.revision,
+    operation: "refresh_dependencies",
+  });
+  assert.equal(refreshFail.status, "validation_error");
+  assert.equal(refreshFail.committed, false);
+  assert.equal(refreshFail.revision, redoRes.revision);
+  assert.equal(mgr.handle({ requestId: "e6", requestSeq: 16, sessionId: open.sessionId, operation: "eval", arguments: { expr: "dep.f(1)" } }).value, 101);
+});
+
+test("20. F03: 26-module diamond graph deduplicates capability provenance to 1 entry and stays deterministic", () => {
+  const mods: { moduleId: string; source: string }[] = [
+    { moduleId: "d0", source: `module d0\nexport fn act() -> action = turtle.forward(10)` },
+  ];
+  for (let i = 1; i <= 12; i++) {
+    const prev = `d${i - 1}`;
+    mods.push({ moduleId: `a${i}`, source: `module a${i}\nimport ${prev}\nexport fn act() -> action = ${prev}.act()` });
+    mods.push({ moduleId: `b${i}`, source: `module b${i}\nimport ${prev}\nexport fn act() -> action = ${prev}.act()` });
+    mods.push({
+      moduleId: `d${i}`,
+      source: `module d${i}\nimport a${i}\nimport b${i}\nexport fn act() -> action = a${i}.act()`,
+    });
+  }
+  // 1 (d0) + 12*3 = 37 modules; slice to 25 deps + root = 26 modules (8 diamond layers: 1 + 8*3 = 25)
+  const mods25 = mods.slice(0, 25);
+  const resolver = createMemoryModuleResolver(mods25);
+  const checked = check(
+    `import d8\non go() -> list<action> = [d8.act()]`,
+    { manifest: REFERENCE_MANIFEST, moduleResolver: resolver, limits: { maxModuleDepth: 32, maxModules: 32 } }
+  );
+  assert.equal(checked.status, "valid", JSON.stringify(checked.diagnostics));
+  assert.equal(checked.moduleGraphMetrics?.uniqueModulesChecked, 26);
+  assert.equal(checked.requiredCapabilities.length, 1);
+  assert.equal(checked.requiredCapabilities[0]?.name, "turtle.forward");
+  assert.equal(checked.requiredCapabilities[0]?.spans.length, 1);
+  assert.equal(checked.requiredCapabilities[0]?.spans[0]?.moduleId, "d0");
+});
+
+test("21. Boundary guards: pre-hash SOURCE_TOO_LARGE, CLI oversized guard, and AI-first diagnostics", () => {
+  const huge = "x".repeat(50_000);
+  const rootHuge = check(huge, { manifest: EMPTY_MANIFEST, limits: { maxSourceBytes: 1024 } });
+  assert.equal(rootHuge.status, "invalid");
+  assert.equal(rootHuge.revision, "sha256:oversized");
+  assert.equal(rootHuge.diagnostics[0]?.code, "SOURCE_TOO_LARGE");
+  assert.ok((rootHuge.diagnostics[0]?.suggestions?.length ?? 0) > 0);
+
+  const resolverHuge = createMemoryModuleResolver([{ moduleId: "huge.mod", source: huge }]);
+  const depHuge = check(`import huge.mod\non go() -> list<action> = []`, {
+    manifest: EMPTY_MANIFEST,
+    moduleResolver: resolverHuge,
+    limits: { maxSourceBytes: 1024 },
+  });
+  assert.equal(depHuge.status, "invalid");
+  assert.equal(depHuge.diagnostics[0]?.code, "SOURCE_TOO_LARGE");
+  assert.ok((depHuge.diagnostics[0]?.suggestions?.length ?? 0) > 0);
+
+  // CLI oversized file guard (write temp file > 32KB, verify CLI rejects cleanly with SOURCE_TOO_LARGE)
+  const tmpFile = "dist/oversized_probe.simon";
+  fs.writeFileSync(tmpFile, "// " + "a".repeat(40_000), "utf8");
+  try {
+    let failed = false;
+    try {
+      execFileSync(process.execPath, ["dist/src/cli.js", "check", tmpFile], { encoding: "utf8" });
+    } catch (err: unknown) {
+      failed = true;
+      const e = err as { stdout?: string };
+      const parsedOut = JSON.parse(e.stdout ?? "{}") as { status: string; diagnostics: { code: string }[] };
+      assert.equal(parsedOut.status, "invalid");
+      assert.equal(parsedOut.diagnostics[0]?.code, "SOURCE_TOO_LARGE");
+    }
+    assert.equal(failed, true);
+  } finally {
+    if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+  }
+});

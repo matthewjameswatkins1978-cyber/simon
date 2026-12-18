@@ -120,6 +120,10 @@ export function createTerminalCommandHandler(opts: TerminalReplOptions = {}) {
         const res = track(manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, expectedRevision: currentRevision, operation: "reset" }));
         return { input: line, response: res, text: formatTerminalResponse(res) };
       }
+      if (line === ":refresh") {
+        const res = track(manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, expectedRevision: currentRevision, operation: "refresh_dependencies" }));
+        return { input: line, response: res, text: formatTerminalResponse(res) };
+      }
       if (line === ":inspect") {
         const res = manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, operation: "inspect" });
         return { input: line, response: res, text: formatTerminalResponse(res) };
@@ -151,7 +155,7 @@ export function createTerminalCommandHandler(opts: TerminalReplOptions = {}) {
         });
         const prefix = sym
           ? ""
-          : "Commands: :type <expr> | :find <q> | :help [sym] | :inspect | :delete <name> | :undo | :redo | :export | :reset | :quit\n";
+          : "Commands: :type <expr> | :find <q> | :help [sym] | :inspect | :refresh | :delete <name> | :undo | :redo | :export | :reset | :quit\n";
         return { input: line, response: res, text: prefix + formatTerminalResponse(res) };
       }
 
