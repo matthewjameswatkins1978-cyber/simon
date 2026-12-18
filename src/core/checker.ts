@@ -1,4 +1,6 @@
+import { ResourceBudget } from "./budget.js";
 import { BUILTIN_MAP } from "./builtins.js";
+import { computeFunctionSummaries } from "./summary.js";
 import { validateScalarConstraint, utf8ByteLength } from "./data.js";
 import {
   createExhaustivenessBudget,
@@ -23,13 +25,11 @@ import {
 import { parse } from "./parser.js";
 import {
   BlockExpr,
-  canonicalTypeId,
   CheckedFnSig,
   CheckedHandlerSig,
   CheckedProgram,
   containsTypeKind,
   Context,
-  CostBoundKind,
   DEFAULT_LIMITS,
   Diagnostic,
   Expr,
@@ -292,19 +292,18 @@ function checkSingleModule(params: {
   readonly depInfos: readonly ModuleDependencyInfo[];
   readonly buildLinkedModule: boolean;
   readonly patternBudget?: ExhaustivenessBudget;
+  readonly summaryBudget?: ResourceBudget;
+  readonly hasExternalErrors?: boolean;
 }): SingleModuleCheckResult {
   const { ast, source, sourceDigest, context, limits, pureFunctions, moduleId, linkedDeps, depInfos, buildLinkedModule } = params;
   const patternBudget = params.patternBudget ?? createExhaustivenessBudget(limits.maxPatternWork);
+  const summaryBudget = params.summaryBudget ?? new ResourceBudget("summary", { work: limits.maxSummaryWork, bytes: limits.maxSummaryBytes });
   const diagnostics: Diagnostic[] = [];
   const holes: HoleInfo[] = [];
   const nodeMap = new Map<number, NodeMeta>();
   const resolvedCtors = new Map<number, ResolvedCtorMeta>();
   const resolvedCalls = new Map<number, ResolvedCallPlan>();
   const fnDirectCaps = new Map<string, Set<string>>();
-  const fnDirectImportedCalls = new Map<string, Set<string>>();
-  const fnDirectFailures = new Map<string, Set<string>>();
-  const fnDynamicWork = new Set<string>();
-  const fnPureLibCalls = new Set<string>();
   type DefaultEffectCheck = {
     readonly fnName: string;
     readonly paramName: string;
@@ -654,15 +653,10 @@ function checkSingleModule(params: {
     if (moduleId !== undefined) fnBindings.set(fn.name, { moduleId, fnName: fn.name });
     callEdges.set(fn.name, new Set());
     fnDirectCaps.set(fn.name, new Set());
-    fnDirectImportedCalls.set(fn.name, new Set());
-    fnDirectFailures.set(fn.name, new Set());
   }
 
   const recordFnCallEffects = (calleeSig: CheckedFnSig) => {
     if (calleeSig.moduleId !== undefined && calleeSig.moduleId !== moduleId) {
-      if (currentFnName) {
-        fnDirectImportedCalls.get(currentFnName)?.add(`${calleeSig.moduleId}:${calleeSig.name}`);
-      }
       const depCaps = linkedDeps.get(calleeSig.moduleId)?.interface.exportedFunctions.get(calleeSig.name)?.requiredCapabilities ?? [];
       for (const c of depCaps) {
         if (currentFnName) fnDirectCaps.get(currentFnName)?.add(c);
@@ -1777,9 +1771,6 @@ function checkSingleModule(params: {
               expr.span
             );
           }
-          if (currentFnName && (expr.op === "/" || expr.op === "%")) {
-            fnDirectFailures.get(currentFnName)?.add("division_by_zero");
-          }
           expectType(checkExpr(expr.left, scope, TYPE_NUM, depth + 1), TYPE_NUM, expr.left.span, scope);
           expectType(checkExpr(expr.right, scope, TYPE_NUM, depth + 1), TYPE_NUM, expr.right.span, scope);
           resultType = expr.op === "<" || expr.op === "<=" || expr.op === ">" || expr.op === ">=" ? TYPE_BOOL : TYPE_NUM;
@@ -1801,44 +1792,6 @@ function checkSingleModule(params: {
       }
       case "CallExpr": {
         if (BUILTIN_MAP.has(expr.callee)) {
-          if (currentFnName) {
-            if (expr.callee === "at") fnDirectFailures.get(currentFnName)?.add("index_bounds");
-            else if (expr.callee === "parse_num") fnDirectFailures.get(currentFnName)?.add("parse_failure");
-            else if (
-              expr.callee === "div" ||
-              expr.callee === "mod" ||
-              expr.callee === "sqrt" ||
-              expr.callee === "acos" ||
-              expr.callee === "asin" ||
-              expr.callee === "log" ||
-              expr.callee === "ln" ||
-              expr.callee === "tan" ||
-              expr.callee === "atan2" ||
-              expr.callee === "pow"
-            ) {
-              fnDirectFailures.get(currentFnName)?.add("domain_arithmetic");
-            }
-            if (
-              expr.callee === "map" ||
-              expr.callee === "filter" ||
-              expr.callee === "fold" ||
-              expr.callee === "flat_map" ||
-              expr.callee === "zip" ||
-              expr.callee === "any" ||
-              expr.callee === "all" ||
-              expr.callee === "find" ||
-              expr.callee === "take" ||
-              expr.callee === "drop" ||
-              expr.callee === "range" ||
-              expr.callee === "concat" ||
-              expr.callee === "reverse" ||
-              expr.callee === "slice" ||
-              expr.callee === "sort" ||
-              expr.callee === "unique"
-            ) {
-              fnDynamicWork.add(currentFnName);
-            }
-          }
           if (expr.namedArgs && expr.namedArgs.length > 0) {
             err(
               "NAMED_ARGS_UNSUPPORTED",
@@ -1926,7 +1879,6 @@ function checkSingleModule(params: {
         }
         const pureFn = pureFunctions.get(expr.capability);
         if (pureFn) {
-          if (currentFnName) fnPureLibCalls.add(currentFnName);
           resolveCallArgs(
             expr.id,
             pureFn.name,
@@ -2295,153 +2247,21 @@ function checkSingleModule(params: {
     }
   }
 
-  const curModId = moduleId ?? "<main>";
-  const functionSummaries = new Map<string, FunctionSummary>();
-  const hasCycleFn = new Set<string>();
-  const summarizeFn = (fnName: string, visiting = new Set<string>()): FunctionSummary => {
-    const existing = functionSummaries.get(fnName);
-    if (existing) return existing;
-    const sig = functions.get(fnName)!;
-    const fnId = `${curModId}:${fnName}`;
-    if (visiting.has(fnName)) {
-      hasCycleFn.add(fnName);
-      const caps = Array.from(getTransitiveCaps(fnName)).sort();
-      const constructsActions =
-        caps.length > 0 ||
-        containsTypeKind(sig.returnType, "action") ||
-        sig.params.some((p) => containsTypeKind(p.type, "action"));
-      return Object.freeze({
-        id: fnId,
-        moduleId: curModId,
-        name: fnName,
-        exported: Boolean(sig.exported),
-        params: Object.freeze(
-          sig.params.map((p) =>
-            Object.freeze({
-              name: p.name,
-              typeId: canonicalTypeId(p.type),
-              hasDefault: Boolean(p.hasDefault),
-            })
-          )
-        ),
-        returnTypeId: canonicalTypeId(sig.returnType),
-        directDependencies: Object.freeze([]),
-        transitiveDependencies: Object.freeze([]),
-        capabilities: Object.freeze(caps),
-        pure: !constructsActions && caps.length === 0,
-        constructsActions,
-        mayFail: isOutcomeType(sig.returnType) || (fnDirectFailures.get(fnName)?.size ?? 0) > 0,
-        failureReasons: Object.freeze(Array.from(fnDirectFailures.get(fnName) ?? []).sort()),
-        costBound: "UNKNOWN" as CostBoundKind,
-        cacheEligible: false,
-        parallelEligible: false,
-        semanticDigest: `sha256:${sha256Hex(JSON.stringify({ id: fnId, cycle: true }))}`,
-      });
-    }
-    visiting.add(fnName);
-    const directSet = new Set<string>();
-    const transSet = new Set<string>();
-    const depDigests: string[] = [];
-    const depSummaries: FunctionSummary[] = [];
-    for (const localCallee of Array.from(callEdges.get(fnName) ?? []).sort()) {
-      const depId = `${curModId}:${localCallee}`;
-      directSet.add(depId);
-      transSet.add(depId);
-      const depSum = summarizeFn(localCallee, visiting);
-      depSummaries.push(depSum);
-      depDigests.push(depSum.semanticDigest);
-      for (const td of depSum.transitiveDependencies) transSet.add(td);
-    }
-    for (const impKey of Array.from(fnDirectImportedCalls.get(fnName) ?? []).sort()) {
-      directSet.add(impKey);
-      transSet.add(impKey);
-      const colonIdx = impKey.indexOf(":");
-      const impMod = impKey.slice(0, colonIdx);
-      const impFn = impKey.slice(colonIdx + 1);
-      const impSum = linkedDeps.get(impMod)?.functionSummaries?.get(impFn);
-      if (impSum) {
-        depSummaries.push(impSum);
-        depDigests.push(impSum.semanticDigest);
-        for (const td of impSum.transitiveDependencies) transSet.add(td);
-      } else {
-        depDigests.push(linkedDeps.get(impMod)?.interface.interfaceDigest ?? impKey);
-      }
-    }
-    visiting.delete(fnName);
-
-    const caps = Array.from(getTransitiveCaps(fnName)).sort();
-    const constructsActions =
-      caps.length > 0 ||
-      containsTypeKind(sig.returnType, "action") ||
-      sig.params.some((p) => containsTypeKind(p.type, "action"));
-    const pure = !constructsActions && caps.length === 0;
-
-    const reasons = new Set<string>(fnDirectFailures.get(fnName) ?? []);
-    if (isOutcomeType(sig.returnType)) reasons.add("outcome_return");
-    if (depSummaries.some((d) => d.mayFail)) reasons.add("dependency_failure");
-    const failureReasons = Array.from(reasons).sort();
-    const mayFail = failureReasons.length > 0;
-
-    let costBound: CostBoundKind = "EXACT";
-    if (hasCycleFn.has(fnName) || fnPureLibCalls.has(fnName) || depSummaries.some((d) => d.costBound === "UNKNOWN")) {
-      costBound = "UNKNOWN";
-    } else if (fnDynamicWork.has(fnName) || depSummaries.some((d) => d.costBound === "CONSERVATIVE")) {
-      costBound = "CONSERVATIVE";
-    }
-
-    const bodyCanon = {
-      lets: sig.decl.body.lets.map((s) => [s.name, formatExpr(s.value)]),
-      result: formatExpr(sig.decl.body.result),
-    };
-    const semanticDigest = `sha256:${sha256Hex(
-      JSON.stringify({
-        id: fnId,
-        params: sig.params.map((p) => [
-          p.name,
-          canonicalTypeId(p.type),
-          Boolean(p.hasDefault),
-          p.defaultValue ? formatExpr(p.defaultValue) : null,
-        ]),
-        returnType: canonicalTypeId(sig.returnType),
-        body: bodyCanon,
-        caps,
-        depDigests,
-      })
-    )}`;
-
-    const summary: FunctionSummary = Object.freeze({
-      id: fnId,
-      moduleId: curModId,
-      name: fnName,
-      exported: Boolean(sig.exported),
-      params: Object.freeze(
-        sig.params.map((p) =>
-          Object.freeze({
-            name: p.name,
-            typeId: canonicalTypeId(p.type),
-            hasDefault: Boolean(p.hasDefault),
-          })
-        )
-      ),
-      returnTypeId: canonicalTypeId(sig.returnType),
-      directDependencies: Object.freeze(Array.from(directSet).sort()),
-      transitiveDependencies: Object.freeze(Array.from(transSet).sort()),
-      capabilities: Object.freeze(caps),
-      pure,
-      constructsActions,
-      mayFail,
-      failureReasons: Object.freeze(failureReasons),
-      costBound,
-      cacheEligible: pure && !mayFail,
-      parallelEligible: pure && !constructsActions,
-      semanticDigest,
-    });
-    functionSummaries.set(fnName, summary);
-    return summary;
-  };
-  for (const fnName of functions.keys()) {
-    summarizeFn(fnName);
-  }
+  const functionSummaries = computeFunctionSummaries({
+    moduleId: moduleId ?? "<main>",
+    functions,
+    linkedDeps,
+    importedNamespaces,
+    importedFns,
+    pureFunctions,
+    manifest: context.manifest,
+    nodeMap,
+    resolvedCtors,
+    resolvedCalls,
+    programValid: diagnostics.length === 0 && holes.length === 0 && !params.hasExternalErrors,
+    limits,
+    budget: summaryBudget,
+  });
 
   for (const h of handlers.values()) {
     const scope = new Map<string, SimonType>();
@@ -2596,6 +2416,7 @@ export function checkAst(
 
   const pureReg = registerPureLibraries(context, limits);
   const patternBudget = createExhaustivenessBudget(limits.maxPatternWork);
+  const summaryBudget = new ResourceBudget("summary", { work: limits.maxSummaryWork, bytes: limits.maxSummaryBytes });
   const hasModules = Boolean((ast.imports && ast.imports.length > 0) || ast.moduleDecl);
 
   if (!hasModules) {
@@ -2610,6 +2431,8 @@ export function checkAst(
       depInfos: [],
       buildLinkedModule: false,
       patternBudget,
+      summaryBudget,
+      hasExternalErrors: pureReg.diagnostics.length > 0,
     });
     const allDiags = [...pureReg.diagnostics, ...res.diagnostics].slice(0, limits.maxDiagnostics);
     const status = allDiags.length > 0 ? "invalid" : res.holes.length > 0 ? "incomplete" : "valid";
@@ -2925,6 +2748,7 @@ export function checkAst(
       depInfos,
       buildLinkedModule: true,
       patternBudget,
+      summaryBudget,
     });
     for (const d of depCheck.diagnostics) {
       if (graphDiagnostics.length < limits.maxDiagnostics) graphDiagnostics.push(d);
@@ -2967,6 +2791,8 @@ export function checkAst(
     depInfos: rootDepInfos,
     buildLinkedModule: true,
     patternBudget,
+    summaryBudget,
+    hasExternalErrors: pureReg.diagnostics.length > 0 || graphDiagnostics.length > 0,
   });
 
   if (rootRes.linkedModule) {

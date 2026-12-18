@@ -290,6 +290,8 @@ export interface Limits {
   readonly maxTotalSourceBytes: number;
   readonly maxTotalAstNodes: number;
   readonly maxPatternWork: number;
+  readonly maxSummaryWork: number;
+  readonly maxSummaryBytes: number;
 }
 
 export const DEFAULT_LIMITS: Limits = Object.freeze({
@@ -311,6 +313,8 @@ export const DEFAULT_LIMITS: Limits = Object.freeze({
   maxTotalSourceBytes: 131_072,
   maxTotalAstNodes: 8_000,
   maxPatternWork: 16_384,
+  maxSummaryWork: 16_384,
+  maxSummaryBytes: 262_144,
 });
 
 export interface CapabilityParam {
@@ -690,6 +694,8 @@ export interface ResolvedCtorMeta {
 }
 
 export type CostBoundKind = "EXACT" | "CONSERVATIVE" | "UNKNOWN";
+export type FailureBehavior = "PROVEN_TOTAL" | "MAY_FAIL" | "UNKNOWN";
+export type SummaryStatus = "complete" | "invalid_program" | "budget_exhausted";
 
 export interface FunctionParamSummary {
   readonly name: string;
@@ -702,19 +708,26 @@ export interface FunctionSummary {
   readonly moduleId: string;
   readonly name: string;
   readonly exported: boolean;
+  readonly analysisStatus: SummaryStatus;
   readonly params: readonly FunctionParamSummary[];
   readonly returnTypeId: TypeId;
   readonly directDependencies: readonly string[];
   readonly transitiveDependencies: readonly string[];
+  readonly pureLibraryDependencies: readonly string[];
   readonly capabilities: readonly string[];
   readonly pure: boolean;
+  readonly deterministic: boolean;
   readonly constructsActions: boolean;
+  readonly failureBehavior: FailureBehavior;
   readonly mayFail: boolean;
   readonly failureReasons: readonly string[];
+  readonly resourceExhaustionPossible: boolean;
   readonly costBound: CostBoundKind;
+  readonly hasTrustworthyCostInfo: boolean;
+  readonly hasTrustworthyDependencyIdentity: boolean;
   readonly cacheEligible: boolean;
   readonly parallelEligible: boolean;
-  readonly semanticDigest: string;
+  readonly semanticDigest: string | null;
 }
 
 export interface CheckedProgram {

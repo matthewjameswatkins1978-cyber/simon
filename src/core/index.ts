@@ -1,3 +1,4 @@
+export { SIMON_SEMANTICS_VERSION } from "./summary.js";
 export { ResourceBudget } from "./budget.js";
 export type { BudgetOutcome, ProofOutcome } from "./budget.js";
 export { BUILTINS, BUILTIN_MAP } from "./builtins.js";
@@ -55,6 +56,7 @@ export type {
   CostBoundKind,
   Diagnostic,
   Expr,
+  FailureBehavior,
   FnBinding,
   FnDecl,
   FunctionParamSummary,
@@ -91,6 +93,7 @@ export type {
   SimonType,
   SimonValue,
   Span,
+  SummaryStatus,
   ExportedFnInfo,
   ExportedFnParamInfo,
   ExportedTypeInfo,

@@ -178,25 +178,36 @@ export fn safe_div(a: num, b: num) -> num = a / b`,
   ]);
   const baseSrc = `import lib.core as lc
 // comment does not change semanticDigest
+fn total_abs(x: num) -> num = abs(x)
 fn pure_fn(x: num) -> num = lc.add1(x)
 fn list_fn(xs: list<num>) -> list<num> = map(xs, pure_fn)
 fn div_fn(a: num, b: num) -> num = lc.safe_div(a, b)
 fn act_fn(d: num) -> action = turtle.forward(d)
-on init() -> list<action> = [act_fn(pure_fn(1))]`;
+on init() -> list<action> = [act_fn(total_abs(pure_fn(1)))]`;
 
   const c1 = check(baseSrc, { manifest: REFERENCE_MANIFEST, moduleResolver: resolver });
   assert.equal(c1.status, "valid");
   const s1 = c1.functionSummaries!;
+  const tSum = s1.get("total_abs")!;
+  assert.equal(tSum.pure, true);
+  assert.equal(tSum.failureBehavior, "PROVEN_TOTAL");
+  assert.equal(tSum.mayFail, false);
+  assert.equal(tSum.costBound, "CONSERVATIVE");
+  assert.equal(tSum.cacheEligible, true);
+  assert.equal(tSum.parallelEligible, true);
+
   const pSum = s1.get("pure_fn")!;
   assert.equal(pSum.pure, true);
   assert.equal(pSum.constructsActions, false);
-  assert.equal(pSum.costBound, "EXACT");
-  assert.equal(pSum.cacheEligible, true);
-  assert.equal(pSum.parallelEligible, true);
+  assert.equal(pSum.failureBehavior, "MAY_FAIL");
+  assert.equal(pSum.mayFail, true);
+  assert.equal(pSum.costBound, "CONSERVATIVE");
+  assert.equal(pSum.cacheEligible, false);
+  assert.equal(pSum.parallelEligible, false);
   assert.deepEqual(pSum.directDependencies, ["lib.core:add1"]);
 
   const lSum = s1.get("list_fn")!;
-  assert.equal(lSum.costBound, "CONSERVATIVE");
+  assert.equal(lSum.costBound, "UNKNOWN");
 
   const dSum = s1.get("div_fn")!;
   assert.equal(dSum.mayFail, true);
@@ -230,7 +241,7 @@ export fn safe_div(a: num, b: num) -> num = a / b`,
 
   // inspect(summary) exposes functionSummaries
   const summaryView = inspect(c1, { kind: "summary" }) as { functionSummaries?: unknown[] };
-  assert.ok(Array.isArray(summaryView.functionSummaries) && summaryView.functionSummaries.length === 4);
+  assert.ok(Array.isArray(summaryView.functionSummaries) && summaryView.functionSummaries.length === 5);
 });
 
 test("Stage 6: Seeded adversarial diamond graphs, provenance bounds, pattern budgets, and default capability restrictions", () => {

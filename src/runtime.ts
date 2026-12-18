@@ -3,6 +3,7 @@
  * Excludes AI-facing tooling (describe, inspect, patchNode, format, exportGbnf).
  */
 
+export { SIMON_SEMANTICS_VERSION } from "./core/summary.js";
 export { ResourceBudget } from "./core/budget.js";
 export type { BudgetOutcome, ProofOutcome } from "./core/budget.js";
 export { BUILTINS, BUILTIN_MAP } from "./core/builtins.js";
@@ -52,6 +53,7 @@ export type {
   CostBoundKind,
   Diagnostic,
   Expr,
+  FailureBehavior,
   ExportedFnInfo,
   ExportedFnParamInfo,
   ExportedTypeInfo,
@@ -91,6 +93,7 @@ export type {
   SimonType,
   SimonValue,
   Span,
+  SummaryStatus,
   TypeAliasDecl,
   TypeExpr,
   TypeId,
