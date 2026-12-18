@@ -8,25 +8,25 @@
       "metrics": [
         {
           "name": "elementCount",
-          "value": 816,
+          "value": 686,
           "unit": "count",
           "precision": "exact"
         },
         {
           "name": "bboxWidth",
-          "value": 800.1638979638888,
+          "value": 800.1115058832893,
           "unit": "px",
           "precision": "exact"
         },
         {
           "name": "bboxHeight",
-          "value": 940.1159434261041,
+          "value": 940.0901380609554,
           "unit": "px",
           "precision": "exact"
         },
         {
           "name": "uniqueColours",
-          "value": 9,
+          "value": 10,
           "unit": "count",
           "precision": "exact"
         },
@@ -68,43 +68,43 @@
         },
         {
           "name": "edgeDensity",
-          "value": 0.1061,
+          "value": 0.0539,
           "unit": "ratio",
           "precision": "approximate"
         },
         {
           "name": "overlapPairs",
-          "value": 14795,
+          "value": 3245,
           "unit": "count",
           "precision": "exact"
         },
         {
           "name": "symmetryScore",
-          "value": 0.963,
+          "value": 0.958,
           "unit": "ratio",
           "precision": "approximate"
         },
         {
           "name": "weightQ1",
-          "value": 0.407,
+          "value": 0.525,
           "unit": "ratio",
           "precision": "approximate"
         },
         {
           "name": "weightQ2",
-          "value": 0.035,
+          "value": 0.049,
           "unit": "ratio",
           "precision": "approximate"
         },
         {
           "name": "weightQ3",
-          "value": 0.275,
+          "value": 0.271,
           "unit": "ratio",
           "precision": "approximate"
         },
         {
           "name": "weightQ4",
-          "value": 0.283,
+          "value": 0.155,
           "unit": "ratio",
           "precision": "approximate"
         },
@@ -118,7 +118,8 @@
       "descriptors": [
         "dense",
         "text-legible",
-        "near-symmetric"
+        "near-symmetric",
+        "weight-concentrated"
       ],
       "warnings": [
         "bbox overlaps are numerous; check occlusion intent"

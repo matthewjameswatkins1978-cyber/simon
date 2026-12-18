@@ -82,3 +82,29 @@ wallpaper groups: published formalisms, no code copied). Zero runtime
 dependencies; no shared/core/other-framework files touched (write
 boundaries respected: `src/baby/graphics/`, `tests/baby_graphics*.test.ts`,
 `examples/baby/graphics/`).
+## Stage B hardening pass (composition + export validity + seed replay)
+
+Composition tuned from visual review (headline clear of stipple; body copy
+clear of botanicals; lighter single-layer engraved ground; paper colophon
+strip behind the footer). Re-rendered and re-inspected after each change.
+
+**Seed replay (full pipeline, two complete `generate.mjs` runs):**
+byte-identical. SHA-256 of the deterministic artifacts:
+
+| Artifact | SHA-256 (prefix) |
+|---|---|
+| editorial-illustration.svg | `E90C86E5AF36E268…` |
+| analysis.json | `CAB59779AAA687D2…` |
+| frame-00.svg | `97D84F25E0559075…` |
+| frame-01.svg | `1743AA578A83A4B3…` |
+| frame-02.svg | `47160E2076633C65…` |
+| frame-03.svg | `8E1DA53598341929…` |
+| frame-04.svg | `1743AA578A83A4B3…` |
+| frame-05.svg | `506C0BA4A0BFF937…` |
+
+Frames 01 and 04 are identical BY DESIGN: the animation is value-driven
+(the same external signal value maps to the same scene), not clock-driven.
+
+**Export validity:** structural well-formedness test added (balanced root and
+brackets, exact text escaping of <, >, &, quotes; stable data-el indices).
+Full suite after hardening: **284/284**.

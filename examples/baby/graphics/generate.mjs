@@ -43,13 +43,14 @@ const plant = call("gfx.vector_lsystem", ["X", [
 const place = (sc, s, tx, ty) =>
   call("gfx.transform_scene", [sc, { a: s, b: 0, c: 0, d: s, tx, ty }]);
 
-const figurePlant = place(plant, 0.5, 230, 780);
+const figurePlant = place(plant, 0.5, 430, 780); // clear of the body copy (visual review)
 const smallPlant = place(plant, 0.28, 610, 800);
 
 // hatched ground / hill
+// lighter ground: single tone layer, finer pen (visual review: the mass was too heavy)
 const groundHatch = call("gfx.ink_hatch", [
   [{ x: 0, y: 780 }, { x: 800, y: 745 }, { x: 800, y: 1000 }, { x: 0, y: 1000 }],
-  0.5, 18, 9, 1.4, 31337,
+  0.3, 18, 8, 1.0, 31337,
 ]);
 const hatchEls = groundHatch.elements;
 
@@ -60,8 +61,9 @@ const sunBlock = call("gfx.press_woodcut", [
 ]);
 
 // stipple atmosphere
+// atmosphere sits in the mid field only: the headline area stays clean (visual review)
 const air = call("gfx.ink_stipple", [
-  [{ x: 60, y: 80 }, { x: 740, y: 110 }, { x: 700, y: 420 }, { x: 120, y: 380 }],
+  [{ x: 60, y: 300 }, { x: 740, y: 280 }, { x: 700, y: 620 }, { x: 120, y: 640 }],
   0.18, 10, 4242,
 ]);
 
@@ -78,6 +80,7 @@ const type = {
     el({ shape: "text", x: 60, y: 120, size: 64, content: "The Printed Garden", fill: "#191410" }),
     el({ shape: "text", x: 62, y: 164, size: 22, content: "plates, seeds and presswork — a field guide", fill: "#4a3f33" }),
     el({ shape: "line", x1: 60, y1: 190, x2: 740, y2: 190, strokeWidth: 4, stroke: "#c23a22" }),
+    el({ shape: "rect", x: 40, y: 916, width: 470, height: 38, fill: "#f4efe4" }),
     el({ shape: "text", x: 60, y: 940, size: 16, content: "engraved from seed 20261218 · simon baby graphics", fill: "#6b5d4d" }),
     el({ shape: "rect", x: 60, y: 230, width: 12, height: 420, fill: "#c23a22", opacity: 0.9 }),
     el({ shape: "text", x: 92, y: 262, size: 18, content: "I. Seed", fill: "#191410" }),

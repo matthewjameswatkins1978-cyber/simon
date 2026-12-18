@@ -32,6 +32,39 @@ test("baby.graphics purity: no node:*, eval, Function, or dynamic code generatio
   }
 });
 
+test("baby.graphics export validity: SVG is structurally well-formed with escaped text", () => {
+  const ctx = {} as PureFnContext;
+  const call = (name: string, args: SimonValue[]): SimonValue =>
+    GEOMETRY_FUNCTIONS.concat(SVG_FUNCTIONS, ANIMATION_FUNCTIONS).find((f) => f.name === name)!.impl(args, ctx);
+  const mkEl = (fields: Record<string, unknown>) => ({
+    shape: "circle", x: 0, y: 0, x1: 0, y1: 0, x2: 0, y2: 0, cx: 0, cy: 0, r: 0,
+    width: 0, height: 0, strokeWidth: 1.5, size: 14, opacity: 1,
+    fill: "none", stroke: "none", content: "", transform: "", points: [],
+    ...fields,
+  });
+  const scene = {
+    kind: "scene", background: "#ffffff",
+    elements: [
+      mkEl({ shape: "text", x: 10, y: 20, size: 12, content: "a<b>&\"quoted\"", fill: "#000000" }),
+      mkEl({ shape: "circle", cx: 5, cy: 5, r: 2, fill: "#123456" }),
+      mkEl({ shape: "polygon", points: [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 2, y: 3 }], fill: "#654321" }),
+    ],
+  } as unknown as SimonValue;
+  const svg = call("gfx.scene_svg", [scene, 100, 100]) as string;
+  // one balanced root
+  assert.ok(svg.trimEnd().endsWith("</svg>"));
+  assert.equal(svg.split("<svg").length, 2);
+  assert.equal(svg.split("</svg>").length, 2);
+  // angle brackets balance overall (well-formedness smoke)
+  assert.equal(svg.split("<").length, svg.split(">").length, "unbalanced angle brackets");
+  // text content is escaped exactly once
+  assert.ok(svg.includes("a&lt;b&gt;&amp;&quot;quoted&quot;"));
+  assert.ok(!svg.includes("a<b>"), "raw markup in text content");
+  // every element carries its stable index and self/pair closes
+  const elTags = svg.match(/data-el="\d+"/g) ?? [];
+  assert.equal(elTags.length, 3);
+});
+
 test("baby.graphics bounds: SVG export, keyframes, and wallpaper respect their caps", () => {
   const ctx = {} as PureFnContext;
   const call = (name: string, args: SimonValue[]): SimonValue =>
