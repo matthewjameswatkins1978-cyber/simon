@@ -118,6 +118,6 @@ export type { BabyPreset, BabyPresetParams, BabySemanticControls, BabyPresetCate
 export { expandPattern, buildScore, analyseScore, encodeMidi, beatsToSeconds, validatePattern, seededRandom, GROOVE_TEMPLATES, getGrooveTemplate, applyGroove, chainSections, makeFillBar, varyTrack } from "./groovebox.js";
 export type { ChainedScore } from "./groovebox.js";
 export type { BabyPattern, BabyTrack, BabyStep, BabyEvent, BabyScore } from "./groovebox.js";
-export { buildFourBarDemo } from "./composition.js";
+export { buildFourBarDemo, buildChainedDemo } from "./composition.js";
 export type { DemoComposition } from "./composition.js";
 export { BABY_SOUND_CREATIVE_CONTRACTS } from "./contracts.js";

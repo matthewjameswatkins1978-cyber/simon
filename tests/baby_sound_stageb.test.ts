@@ -258,6 +258,19 @@ test("Baby Sound: modulation ports are contract-compatible and semantics fail cl
   assert.ok(p1.decayMs < p0.decayMs);
 });
 
+test("Baby Sound: chained arrangement demo renders deterministically end-to-end", async () => {
+  const { buildChainedDemo } = await import("../src/baby/sound/composition.js");
+  const chained = buildChainedDemo();
+  assert.deepEqual(chained.sections, ["baby_sound_four_bar_demo", "baby_sound_four_bar_demo", "snare_fill_fill", "baby_sound_four_bar_demo"]);
+  assert.deepEqual([chained.totalBeats.n, chained.totalBeats.d], [52, 1]); // 13 bars * 4 beats
+  assert.ok(chained.events.length > 400, `events=${chained.events.length}`);
+  const a = renderBabyScore(chained, granted(), { sampleRate: 22050, maxSeconds: 30 });
+  const b = renderBabyScore(chained, granted(), { sampleRate: 22050, maxSeconds: 30 });
+  assert.equal(a.sha256, b.sha256);
+  assert.equal(a.clippedSamples, 0);
+  assert.ok(a.peak <= 0.951);
+});
+
 test("Baby Sound: committed Simon example parses against baby.sound library", () => {
   const src = readFileSync(new URL("../../examples/baby/sound/four_bar_sounds.simon", import.meta.url), "utf8");
   const lib = BABY_SOUND_CONTRIBUTION.pureLibraries[0]!;

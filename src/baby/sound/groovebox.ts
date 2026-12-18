@@ -239,6 +239,7 @@ export interface ChainedScore {
   readonly events: readonly BabyEvent[];
   readonly totalBeats: RatValue;
   readonly sections: readonly string[];
+  readonly seed: number;
 }
 
 /** Chain patterns sequentially (AABA form etc.). Sections must share stepsPerBar/subdivisionBeats. */
@@ -266,7 +267,7 @@ export function chainSections(sections: readonly BabyPattern[], tuning: string, 
     if (c !== 0) return c < 0 ? -1 : 1;
     return a.trackId < b.trackId ? -1 : a.trackId > b.trackId ? 1 : 0;
   });
-  return Object.freeze({ id: sections.map((s) => s.id).join("+"), tempoBpm, tuning, events: Object.freeze(events), totalBeats: offset, sections: Object.freeze(sections.map((s) => s.id)) });
+  return Object.freeze({ id: sections.map((s) => s.id).join("+"), tempoBpm, tuning, events: Object.freeze(events), totalBeats: offset, sections: Object.freeze(sections.map((s) => s.id)), seed: first.seed });
 }
 
 /** Generate a one-bar fill pattern for a drum preset: accelerating hits, accented landing. */

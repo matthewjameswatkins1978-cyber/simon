@@ -6,7 +6,7 @@
  */
 import { makeRat, type RatValue } from "../../core/rational.js";
 import { solveGlobalVoicing, type VoicingSolveOutcome } from "../../stdlib/music-voicing.js";
-import { buildScore, type BabyPattern, type BabyScore, type BabyStep } from "./groovebox.js";
+import { applyGroove, buildScore, chainSections, makeFillBar, varyTrack, type BabyPattern, type BabyScore, type BabyStep, type ChainedScore } from "./groovebox.js";
 import { BabySoundError } from "./presets.js";
 
 const rat = (n: number, d = 1): RatValue => makeRat(n, d, undefined, "DIVISION_BY_ZERO");
@@ -73,4 +73,16 @@ export function buildFourBarDemo(): DemoComposition {
   };
   const score = buildScore(pattern, "12-edo", rat(112, 1));
   return { score, voicing, pattern };
+}
+
+/**
+ * End-to-end arrangement demo: A (four-bar demo) -> B (lead variation + laid-back
+ * groove) -> fill bar -> A. 13 bars total. Exercises chaining, variation,
+ * groove, fills and the renderer as one integration path.
+ */
+export function buildChainedDemo(): ChainedScore {
+  const { pattern } = buildFourBarDemo();
+  const bSection = applyGroove(varyTrack(pattern, "lead", { rotate: 3, shiftSteps: 12 }), "laid_back", 0.8);
+  const fill = makeFillBar("snare_fill", "drum_snare", 16, rat(1, 4), 42);
+  return chainSections([pattern, bSection, fill, pattern], "12-edo", rat(112, 1));
 }

@@ -56,7 +56,16 @@ function biquadCoeffs(cutoffHz: number, resonance: number, sr: number) {
   return { b0: ((1 - cosw) / 2) / a0, b1: (1 - cosw) / a0, b2: ((1 - cosw) / 2) / a0, a1: (-2 * cosw) / a0, a2: (1 - alpha) / a0 };
 }
 
-export function renderBabyScore(score: BabyScore, grants: HostGrants, options: BabyRenderOptions = {}): BabyRenderResult {
+export interface BabyRenderableScore {
+  readonly events: BabyScore["events"];
+  readonly totalBeats: BabyScore["totalBeats"];
+  readonly tempoBpm: BabyScore["tempoBpm"];
+  readonly tuning: string;
+  readonly pattern?: { readonly seed: number };
+  readonly seed?: number;
+}
+
+export function renderBabyScore(score: BabyRenderableScore, grants: HostGrants, options: BabyRenderOptions = {}): BabyRenderResult {
   if (!grants || !(grants.allowedCapabilities instanceof Set) || !grants.allowedCapabilities.has(BABY_RENDER_CAPABILITY)) {
     bad("UNAUTHORIZED_CAPABILITY", `render requires grant '${BABY_RENDER_CAPABILITY}'`);
   }
@@ -133,7 +142,7 @@ export function renderBabyScore(score: BabyScore, grants: HostGrants, options: B
       for (let n = 0; n < voiceFrames; n++) osc[n] = osc[n]! + sub[n]! * params.subOscGain;
     }
     // deterministic noise (per-event LCG)
-    let nseed = (0x9e3779b9 ^ (idx * 2654435761) ^ (score.pattern.seed >>> 0)) >>> 0;
+    let nseed = (0x9e3779b9 ^ (idx * 2654435761) ^ (((score.pattern?.seed ?? score.seed ?? 0) >>> 0))) >>> 0;
     const noiseAt = () => { nseed = (Math.imul(nseed, 1664525) + 1013904223) >>> 0; return (nseed / 2147483648) * 2 - 1; };
 
     const attackF = Math.max(1, Math.floor(params.attackMs / 1000 * sampleRate));
