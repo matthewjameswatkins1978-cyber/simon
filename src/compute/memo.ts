@@ -45,7 +45,10 @@ export interface ComputeMemoStats {
   readonly skippedTooLarge: number;
   readonly skippedGuardMismatch: number;
   readonly evictions: number;
+  /** UTF-8 encoded key + value payload bytes plus fixed entry metadata (not V8 JS heap footprint). */
   readonly retainedBytes: number;
+  /** Alias for retainedBytes emphasizing encoded payload accounting rather than heap size. */
+  readonly estimatedPayloadBytes: number;
   readonly entryCount: number;
   readonly lookupTimeMs: number;
 }
@@ -197,6 +200,38 @@ function freezeCloneSimonValue(value: SimonValue): SimonValue {
   return Object.freeze(out);
 }
 
+function isScalarSimonValue(value: SimonValue): boolean {
+  return (
+    (typeof value === "number" && Number.isFinite(value)) ||
+    typeof value === "boolean" ||
+    typeof value === "string" ||
+    isUnitValue(value)
+  );
+}
+
+function areLimitsValid(limits: Limits): boolean {
+  return (
+    Number.isSafeInteger(limits.maxFuel) &&
+    limits.maxFuel >= 0 &&
+    Number.isSafeInteger(limits.maxAllocations) &&
+    limits.maxAllocations >= 0 &&
+    Number.isSafeInteger(limits.maxCallDepth) &&
+    limits.maxCallDepth >= 0 &&
+    Number.isSafeInteger(limits.maxListLength) &&
+    limits.maxListLength >= 0 &&
+    Number.isSafeInteger(limits.maxRecordFields) &&
+    limits.maxRecordFields >= 0 &&
+    Number.isSafeInteger(limits.maxStringLength) &&
+    limits.maxStringLength >= 0 &&
+    Number.isSafeInteger(limits.maxNesting) &&
+    limits.maxNesting >= 0 &&
+    Number.isSafeInteger(limits.maxActionPayloadBytes) &&
+    limits.maxActionPayloadBytes >= 0 &&
+    Number.isSafeInteger(limits.maxStateBytes) &&
+    limits.maxStateBytes >= 0
+  );
+}
+
 function nowMs(): number {
   return typeof performance !== "undefined" && typeof performance.now === "function"
     ? performance.now()
@@ -253,6 +288,7 @@ export class ComputeMemoCache {
       skippedGuardMismatch: this.skippedGuardMismatch,
       evictions: this.evictions,
       retainedBytes: this.retainedBytes,
+      estimatedPayloadBytes: this.retainedBytes,
       entryCount: this.entries.size,
       lookupTimeMs: this.lookupTimeMs,
     });
@@ -274,7 +310,7 @@ export class ComputeMemoCache {
       this.skippedTooLarge++;
       return null;
     }
-    const guardTuple = `${limits.maxListLength},${limits.maxRecordFields},${limits.maxStringLength},${limits.maxNesting}`;
+    const guardTuple = `${limits.maxListLength},${limits.maxRecordFields},${limits.maxStringLength},${limits.maxNesting},${limits.maxActionPayloadBytes},${limits.maxStateBytes}`;
     return sha256Hex(
       `${SIMON_COMPUTE_SEMANTIC_VERSION}|${summary.semanticDigest}|${sig.moduleId}:${sig.name}|${guardTuple}|${ser.canonical}`
     );
@@ -305,8 +341,12 @@ export class ComputeMemoCache {
           this.skippedPolicy++;
           return null;
         }
-        if (!this.isSummaryEligible(summary)) {
+        if (!this.isSummaryEligible(summary) || !args.every(isScalarSimonValue)) {
           this.skippedIneligible++;
+          return null;
+        }
+        if (!areLimitsValid(limits)) {
+          this.skippedGuardMismatch++;
           return null;
         }
         if (this.policy === "auto" && summary.costBound === "EXACT" && this.trivialDigests.has(summary.semanticDigest!)) {
@@ -357,7 +397,12 @@ export class ComputeMemoCache {
         if (!authentic || this.policy === "off" || this.maxEntries === 0 || this.maxRetainedBytes === 0) {
           return;
         }
-        if (!this.isSummaryEligible(summary)) {
+        if (!this.isSummaryEligible(summary) || !args.every(isScalarSimonValue) || !isScalarSimonValue(result)) {
+          this.skippedIneligible++;
+          return;
+        }
+        if (!areLimitsValid(limits)) {
+          this.skippedGuardMismatch++;
           return;
         }
         if (this.policy === "auto" && delta.fuelUsed < this.autoMinFuel) {

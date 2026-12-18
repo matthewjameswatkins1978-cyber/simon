@@ -54,6 +54,8 @@ export { describeSlice } from "./slice.js";
 export type {
   DescribeSliceOptions,
   DescribeSliceResult,
+  SliceBudgetInfo,
+  SliceCallableContract,
   SliceCapabilityInfo,
   SliceDeclaration,
   SliceRepairContext,

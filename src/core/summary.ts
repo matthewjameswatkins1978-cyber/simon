@@ -747,7 +747,16 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
       hasTrustworthyCostInfo,
       hasTrustworthyDependencyIdentity,
       cacheEligible: pure && deterministic && failureBehavior === "PROVEN_TOTAL" && hasTrustworthyDependencyIdentity,
-      valueReuseEligible: pure && deterministic && hasTrustworthyDependencyIdentity && !constructsActions,
+      valueReuseEligible:
+        pure &&
+        deterministic &&
+        hasTrustworthyDependencyIdentity &&
+        !constructsActions &&
+        sig.params.every((p) => p.type.kind === "num" || p.type.kind === "bool" || p.type.kind === "text" || p.type.kind === "unit") &&
+        (sig.returnType.kind === "num" ||
+          sig.returnType.kind === "bool" ||
+          sig.returnType.kind === "text" ||
+          sig.returnType.kind === "unit"),
       parallelEligible: pure && deterministic && failureBehavior === "PROVEN_TOTAL" && !constructsActions,
       semanticDigest,
     });
