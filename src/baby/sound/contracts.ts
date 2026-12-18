@@ -45,7 +45,7 @@ export const BABY_SOUND_CREATIVE_CONTRACTS: readonly CreativeComponentContract[]
     version: "1.0.0",
     implementationDigest: digest("baby.sound.synth_voice@1:adaa2-lut-stage-b"),
     framework: "sound",
-    purpose: "Offline ADAA2-LUT phase/FM voice with biquad filter, ADSR envelope, LFO and feedback-delay space; 12 curated factory presets. Host-granted render only.",
+    purpose: "Offline ADAA2-LUT phase/FM voice with biquad filter, ADSR envelope, LFO and feedback-delay space; 48 curated factory presets. Host-granted render only.",
     status: "experimental",
     inputs: [ports.tuningIn, ports.brightnessIn, ports.decayIn],
     outputs: [ports.audioOut],

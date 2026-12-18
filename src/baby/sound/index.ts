@@ -20,7 +20,7 @@ export const STD_BABY_SOUND: PureLibrary = {
       version: "1",
       params: [],
       returnType: TYPE_NUM,
-      summary: "Number of curated factory synthesis presets (Stage B: 12)",
+      summary: "Number of curated factory synthesis presets (Stage B bank: 48)",
       impl: (_args, ctx) => { ctx.burnFuel(1); return FACTORY_PRESETS.length; },
     },
     {

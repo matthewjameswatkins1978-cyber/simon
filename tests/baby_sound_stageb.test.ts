@@ -22,11 +22,13 @@ const rat = (n: number, d = 1) => makeRat(n, d, undefined, "DIVISION_BY_ZERO");
 const granted = (): HostGrants => ({ allowedCapabilities: new Set(["audio.render_wav"]), maxActions: 10, maxPayloadBytes: 1_000_000 });
 const denied = (): HostGrants => ({ allowedCapabilities: new Set<string>(), maxActions: 10, maxPayloadBytes: 1_000_000 });
 
-test("Baby Sound: 12 curated presets across required categories with semantic defaults", () => {
-  assert.equal(FACTORY_PRESETS.length, 12);
+test("Baby Sound: 48-preset factory bank across required categories with semantic defaults", () => {
+  assert.equal(FACTORY_PRESETS.length, 48);
+  assert.equal(new Set(FACTORY_PRESETS.map((p) => p.id)).size, 48);
   const byCat = (c: string) => FACTORY_PRESETS.filter((p) => p.category === c).length;
-  assert.equal(byCat("bass"), 2); assert.equal(byCat("lead"), 2); assert.equal(byCat("keys"), 2);
-  assert.equal(byCat("pad"), 1); assert.equal(byCat("plucked"), 1); assert.equal(byCat("drums"), 4);
+  assert.equal(byCat("bass"), 5); assert.equal(byCat("lead"), 5); assert.equal(byCat("keys"), 5);
+  assert.equal(byCat("pad"), 5); assert.equal(byCat("plucked"), 4); assert.equal(byCat("drums"), 12);
+  assert.equal(byCat("orchestral"), 4); assert.equal(byCat("effects"), 4); assert.equal(byCat("experimental"), 4);
   for (const p of FACTORY_PRESETS) {
     for (const k of ["brightness", "body", "attack", "decay", "movement", "space"] as const) {
       assert.ok(p.semantics[k] >= 0 && p.semantics[k] <= 1, `${p.id}.${k}`);
@@ -142,6 +144,24 @@ test("Baby Sound: sampler + synth combined render is deterministic", () => {
   const a = renderBabyScore(score, granted(), { sampleRate: sr, maxSeconds: 20, samplerBank: bank, samplerVoices: voices });
   const b = renderBabyScore(score, granted(), { sampleRate: sr, maxSeconds: 20, samplerBank: bank, samplerVoices: voices });
   assert.equal(a.sha256, b.sha256);
+});
+
+test("Baby Sound: new bank categories (orchestral/effects/experimental) render deterministically", async () => {
+  const { buildScore } = await import("../src/baby/sound/groovebox.js");
+  const pattern: BabyPattern = {
+    id: "bank-smoke", bars: 1, stepsPerBar: 8, subdivisionBeats: rat(1, 2), swing: 0, seed: 3,
+    tracks: [
+      { id: "o", presetId: "orch_strings", kind: "synth", lengthSteps: 8, steps: Array.from({ length: 8 }, (_, i) => i % 4 === 0 ? { on: true, step: 12, velocity: 0.7 } : { on: false }) },
+      { id: "f", presetId: "fx_resonant_sweep", kind: "synth", lengthSteps: 8, steps: Array.from({ length: 8 }, (_, i) => i === 2 ? { on: true, step: 24, velocity: 0.6 } : { on: false }) },
+      { id: "x", presetId: "exp_cloud", kind: "synth", lengthSteps: 8, steps: Array.from({ length: 8 }, (_, i) => i === 5 ? { on: true, step: 0, velocity: 0.6 } : { on: false }) },
+    ],
+  };
+  const score = buildScore(pattern, "12-edo", rat(90, 1));
+  const a = renderBabyScore(score, granted(), { sampleRate: 22050, maxSeconds: 10 });
+  const b = renderBabyScore(score, granted(), { sampleRate: 22050, maxSeconds: 10 });
+  assert.equal(a.sha256, b.sha256);
+  assert.equal(a.clippedSamples, 0);
+  assert.ok(a.peak > 0.02);
 });
 
 test("Baby Sound: committed Simon example parses against baby.sound library", () => {

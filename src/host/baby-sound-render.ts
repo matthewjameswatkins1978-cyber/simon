@@ -108,7 +108,7 @@ export function renderBabyScore(score: BabyScore, grants: HostGrants, options: B
     const gateSec = ratToFloat(beatsToSeconds(e.duration, score.tempoBpm));
     const gateFrames = Math.max(1, Math.floor(gateSec * sampleRate));
     const releaseFrames = Math.floor(params.releaseMs / 1000 * sampleRate);
-    const voiceFrames = Math.min(totalFrames - startFrame, gateFrames + (preset.category === "drums" ? 0 : releaseFrames));
+    const voiceFrames = Math.min(totalFrames - startFrame, gateFrames + releaseFrames);
     if (voiceFrames <= 0 || startFrame >= totalFrames) continue;
     const freq = stepToHz(e.step, tuning);
     if (!(freq > 0) || freq >= sampleRate / 2) bad("INVALID_FREQUENCY", `event ${idx} frequency ${freq} out of range`);
