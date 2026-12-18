@@ -14,3 +14,7 @@
 - `npm run build` — compile TypeScript (`tsc`)
 - `npm test` — build and run all automated tests (`node --test dist/tests/*.test.js`)
 - `npm run bench` — build and run footprint, BPE token, and execution benchmarks
+
+## Current Creative Commission (18 December 2026)
+
+Read [SIMON-BABY-001](docs/SIMON-BABY-001.md) and [assignment #4](https://github.com/matthewjameswatkins1978-cyber/simon/issues/4) before creative-library changes. Audit reuse and propose gated work first; preserve the accepted CREATIVE-002B baseline and the invariants above. Baby Sound, Baby Graphics, Baby Maths and Baby Connect are optional composable façades, not a core-language rewrite. No implementation of advanced scope before design acceptance.
