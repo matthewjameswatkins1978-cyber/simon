@@ -1,0 +1,981 @@
+{
+  "lane": "SIMON-LOGIC-007",
+  "generatedAt": "2026-12-18T14:48:06.132Z",
+  "pinnedSha": "f8140aefcbdb75988b1be4dae252c891e129b612",
+  "sections": {
+    "productionProbes": {
+      "sha": "f8140aefcbdb75988b1be4dae252c891e129b612",
+      "summaryStatus": "valid",
+      "digestDeterminism": {
+        "ok": true,
+        "base": "sha256:15e0118340df14fca23455269fa1d88431fe33104627598e4aa6308cf124b28d",
+        "rerun": "sha256:15e0118340df14fca23455269fa1d88431fe33104627598e4aa6308cf124b28d"
+      },
+      "digestSensitivityToEdit": {
+        "ok": true,
+        "base": "sha256:15e0118340df14fca23455269fa1d88431fe33104627598e4aa6308cf124b28d",
+        "edited": "sha256:2aed63fc69dd9f3422a626c78718c1af1bcc80547e618871373fc2bc28cc442e"
+      },
+      "digestConeSemantics": {
+        "unrelatedUnchanged": true,
+        "dependentChanged": true,
+        "note": "editing double changes double and its dependent total (transitive content identity) but not the unrelated other function"
+      },
+      "digestFormatInvariance": {
+        "ok": true,
+        "formatted": "sha256:15e0118340df14fca23455269fa1d88431fe33104627598e4aa6308cf124b28d"
+      },
+      "rows": [
+        {
+          "label": "base",
+          "key": "double",
+          "name": "double",
+          "semanticDigest": "sha256:15e0118340df14fca23455269fa1d88431fe33104627598e4aa6308cf124b28d",
+          "cacheEligible": false,
+          "parallelEligible": false,
+          "deterministic": true,
+          "pure": true,
+          "costClass": "constant_shape",
+          "failureBehavior": "MAY_FAIL",
+          "deps": []
+        },
+        {
+          "label": "base",
+          "key": "total",
+          "name": "total",
+          "semanticDigest": "sha256:c108accb0b2d634f4fa3dc55ca93f6ee382843bed4bf028a02df0087cee82b7f",
+          "cacheEligible": false,
+          "parallelEligible": false,
+          "deterministic": true,
+          "pure": true,
+          "costClass": "constant_shape",
+          "failureBehavior": "MAY_FAIL",
+          "deps": [
+            "<main>:double"
+          ]
+        },
+        {
+          "label": "base",
+          "key": "other",
+          "name": "other",
+          "semanticDigest": "sha256:af0fba10f27787251150d7f451b418d8875587e6acd88df5ce2c41be1808b171",
+          "cacheEligible": false,
+          "parallelEligible": false,
+          "deterministic": true,
+          "pure": true,
+          "costClass": "constant_shape",
+          "failureBehavior": "MAY_FAIL",
+          "deps": []
+        },
+        {
+          "label": "edited-double",
+          "key": "double",
+          "name": "double",
+          "semanticDigest": "sha256:2aed63fc69dd9f3422a626c78718c1af1bcc80547e618871373fc2bc28cc442e",
+          "cacheEligible": false,
+          "parallelEligible": false,
+          "deterministic": true,
+          "pure": true,
+          "costClass": "constant_shape",
+          "failureBehavior": "MAY_FAIL",
+          "deps": []
+        },
+        {
+          "label": "edited-double",
+          "key": "total",
+          "name": "total",
+          "semanticDigest": "sha256:8229b9039e34d1d69eeef1af660bb4c54fb58f30115e79ac5b4ae32c7494a2ab",
+          "cacheEligible": false,
+          "parallelEligible": false,
+          "deterministic": true,
+          "pure": true,
+          "costClass": "constant_shape",
+          "failureBehavior": "MAY_FAIL",
+          "deps": [
+            "<main>:double"
+          ]
+        },
+        {
+          "label": "edited-double",
+          "key": "other",
+          "name": "other",
+          "semanticDigest": "sha256:af0fba10f27787251150d7f451b418d8875587e6acd88df5ce2c41be1808b171",
+          "cacheEligible": false,
+          "parallelEligible": false,
+          "deterministic": true,
+          "pure": true,
+          "costClass": "constant_shape",
+          "failureBehavior": "MAY_FAIL",
+          "deps": []
+        },
+        {
+          "label": "formatted",
+          "key": "double",
+          "name": "double",
+          "semanticDigest": "sha256:15e0118340df14fca23455269fa1d88431fe33104627598e4aa6308cf124b28d",
+          "cacheEligible": false,
+          "parallelEligible": false,
+          "deterministic": true,
+          "pure": true,
+          "costClass": "constant_shape",
+          "failureBehavior": "MAY_FAIL",
+          "deps": []
+        },
+        {
+          "label": "formatted",
+          "key": "total",
+          "name": "total",
+          "semanticDigest": "sha256:c108accb0b2d634f4fa3dc55ca93f6ee382843bed4bf028a02df0087cee82b7f",
+          "cacheEligible": false,
+          "parallelEligible": false,
+          "deterministic": true,
+          "pure": true,
+          "costClass": "constant_shape",
+          "failureBehavior": "MAY_FAIL",
+          "deps": [
+            "<main>:double"
+          ]
+        },
+        {
+          "label": "formatted",
+          "key": "other",
+          "name": "other",
+          "semanticDigest": "sha256:af0fba10f27787251150d7f451b418d8875587e6acd88df5ce2c41be1808b171",
+          "cacheEligible": false,
+          "parallelEligible": false,
+          "deterministic": true,
+          "pure": true,
+          "costClass": "constant_shape",
+          "failureBehavior": "MAY_FAIL",
+          "deps": []
+        }
+      ],
+      "describeChars": 4317,
+      "describeTokens": {
+        "o200k": 1452,
+        "cl100k": 1438
+      }
+    },
+    "serialEquivalence": {
+      "method": "30 seeded random DAGs x 20 input edits, content-addressed + dirty engines vs independent reference evaluator",
+      "runs": 600,
+      "cadEquivalent": 600,
+      "dirtyEquivalent": 600,
+      "nameMemoDivergences": 567,
+      "nameMemoRuns": 600,
+      "nameMemoVerdict": "DIVERGES (stale values) — negative result for name-keyed memoisation without invalidation",
+      "failures": []
+    },
+    "exhaustiveSmall": {
+      "sequencesChecked": 85,
+      "depth": 3,
+      "optionsPerStep": 4,
+      "failures": 0
+    },
+    "parallelDeterminism": {
+      "schedules": 50,
+      "workers": 4,
+      "mismatches": 0,
+      "verdict": "completion order cannot affect values or error order (canonical merge)"
+    },
+    "cancellationSafety": {
+      "cancelledWith": null,
+      "retryEqualsClean": true,
+      "note": "cache entries are immutable and content-addressed, so a cancelled run leaves no stale state"
+    },
+    "abaRevert": {
+      "cadWorkUnitsOnRevert": 6,
+      "cadCacheMissesOnRevert": 2,
+      "dirtyWorkUnitsOnRevert": 26,
+      "dirtyRecomputedOnRevert": 15,
+      "verdict": "content keys make reverts free; dirty-flag engines recompute the affected cone"
+    },
+    "boundedCache": {
+      "budgets": [
+        "Infinity",
+        "64",
+        "8",
+        "1"
+      ],
+      "resultsIdentical": true,
+      "runs": [
+        {
+          "maxEntries": "Infinity",
+          "hits": 62,
+          "misses": 142,
+          "evictions": 0,
+          "bytes": 455
+        },
+        {
+          "maxEntries": "64",
+          "hits": 56,
+          "misses": 148,
+          "evictions": 36,
+          "bytes": 303
+        },
+        {
+          "maxEntries": "8",
+          "hits": 2,
+          "misses": 202,
+          "evictions": 146,
+          "bytes": 46
+        },
+        {
+          "maxEntries": "1",
+          "hits": 0,
+          "misses": 204,
+          "evictions": 155,
+          "bytes": 4
+        }
+      ]
+    },
+    "crossover": {
+      "method": "median of 3 runs; incremental engines warm up untimed and only the post-edit evaluation is timed; the full baseline is one complete evaluation; work units are deterministic op costs",
+      "heavy": [
+        {
+          "nodes": 208,
+          "ops": "hashMix only",
+          "fullMs": 0.438,
+          "cadMs": 0.533,
+          "fullWork": 808,
+          "cadWork": 192,
+          "affectedFraction": 0.231
+        },
+        {
+          "nodes": 1018,
+          "ops": "hashMix only",
+          "fullMs": 2.226,
+          "cadMs": 3.931,
+          "fullWork": 4048,
+          "cadWork": 2869,
+          "affectedFraction": 0.705
+        }
+      ],
+      "costSweep": [
+        {
+          "mode": "light ops (add/mul/sort small)",
+          "nodes": 508,
+          "fullMs": 1.372,
+          "cadMs": 1.219,
+          "speedupFullOverCad": 1.126,
+          "fullWork": 182,
+          "cadWork": 131,
+          "affectedFraction": 0.136
+        },
+        {
+          "mode": "hashMix only",
+          "nodes": 508,
+          "fullMs": 1.097,
+          "cadMs": 2.094,
+          "speedupFullOverCad": 0.524,
+          "fullWork": 2008,
+          "cadWork": 1653,
+          "affectedFraction": 0.815
+        },
+        {
+          "mode": "heavySort (4000-elem sort)",
+          "nodes": 508,
+          "fullMs": 294.977,
+          "cadMs": 247.637,
+          "speedupFullOverCad": 1.191,
+          "fullWork": 100008,
+          "cadWork": 82601,
+          "affectedFraction": 0.815
+        }
+      ],
+      "hashOverheadMicro": {
+        "per10kHashMs": 9.88,
+        "per10kLightOpMs": 0.024,
+        "note": "content-key hashing cost explains why cheap-op workloads lose wall-clock despite fewer work units"
+      },
+      "rows": [
+        {
+          "nodes": 58,
+          "edit": "one-input",
+          "fullMs": 0.198,
+          "cadMs": 0.301,
+          "dirtyMs": 0.179,
+          "fullWork": 71,
+          "cadWork": 36,
+          "dirtyWork": 36,
+          "affectedFraction": 0.328,
+          "cadHitRate": 0.62,
+          "heapUsedApproxMB": 51.8
+        },
+        {
+          "nodes": 58,
+          "edit": "all-inputs (worst case)",
+          "fullMs": 0.191,
+          "cadMs": 0.312,
+          "dirtyMs": null,
+          "fullWork": 73,
+          "cadWork": null,
+          "dirtyWork": null,
+          "affectedFraction": 1
+        },
+        {
+          "nodes": 208,
+          "edit": "one-input",
+          "fullMs": 1.089,
+          "cadMs": 1.415,
+          "dirtyMs": 0.973,
+          "fullWork": 301,
+          "cadWork": 166,
+          "dirtyWork": 167,
+          "affectedFraction": 0.313,
+          "cadHitRate": 0.618,
+          "heapUsedApproxMB": 44.5
+        },
+        {
+          "nodes": 208,
+          "edit": "all-inputs (worst case)",
+          "fullMs": 1.093,
+          "cadMs": 1.464,
+          "dirtyMs": null,
+          "fullWork": 301,
+          "cadWork": null,
+          "dirtyWork": null,
+          "affectedFraction": 1
+        },
+        {
+          "nodes": 1008,
+          "edit": "one-input",
+          "fullMs": 3.866,
+          "cadMs": 2.816,
+          "dirtyMs": 3.49,
+          "fullWork": 351,
+          "cadWork": 182,
+          "dirtyWork": 183,
+          "affectedFraction": 0.078,
+          "cadHitRate": 0.586,
+          "heapUsedApproxMB": 41.2
+        },
+        {
+          "nodes": 1008,
+          "edit": "all-inputs (worst case)",
+          "fullMs": 3.759,
+          "cadMs": 2.799,
+          "dirtyMs": null,
+          "fullWork": 351,
+          "cadWork": null,
+          "dirtyWork": null,
+          "affectedFraction": 1
+        },
+        {
+          "nodes": 4008,
+          "edit": "one-input",
+          "fullMs": 52.176,
+          "cadMs": 27.187,
+          "dirtyMs": 42.309,
+          "fullWork": 407,
+          "cadWork": 248,
+          "dirtyWork": 253,
+          "affectedFraction": 0.031,
+          "cadHitRate": 0.479,
+          "heapUsedApproxMB": 53.2
+        },
+        {
+          "nodes": 4008,
+          "edit": "all-inputs (worst case)",
+          "fullMs": 48.579,
+          "cadMs": 28.567,
+          "dirtyMs": null,
+          "fullWork": 407,
+          "cadWork": null,
+          "dirtyWork": null,
+          "affectedFraction": 1
+        }
+      ],
+      "reading": "content-addressed engine wins when the edited cone is small; it loses when nearly everything is affected (hash overhead on top of full work)"
+    },
+    "tokenEconomy_fault_0": {
+      "fullPromptTokens": 18511,
+      "fullTotalTokens": 18511,
+      "ctxPromptTokens": 1419,
+      "ctxTotalTokens": 1419,
+      "repairTokens": 0,
+      "attempts": 12,
+      "promptRatioFullOverCtx": 13.045,
+      "totalRatioFullOverCtx": 13.045
+    },
+    "tokenEconomy_fault_0.1": {
+      "fullPromptTokens": 18511,
+      "fullTotalTokens": 18543,
+      "ctxPromptTokens": 1419,
+      "ctxTotalTokens": 1451,
+      "repairTokens": 32,
+      "attempts": 13,
+      "promptRatioFullOverCtx": 13.045,
+      "totalRatioFullOverCtx": 12.779
+    },
+    "tokenEconomy_fault_0.3": {
+      "fullPromptTokens": 18511,
+      "fullTotalTokens": 18639,
+      "ctxPromptTokens": 1419,
+      "ctxTotalTokens": 1547,
+      "repairTokens": 128,
+      "attempts": 16,
+      "promptRatioFullOverCtx": 13.045,
+      "totalRatioFullOverCtx": 12.048
+    },
+    "tokenEconomy": {
+      "corpusTasks": 12,
+      "corpusOracle": {
+        "verified": 12,
+        "total": 12,
+        "failures": []
+      },
+      "sliceCompleteness": {
+        "ok": true,
+        "checks": [
+          {
+            "taskId": "T01",
+            "sliceSize": 2,
+            "required": 2,
+            "missing": [],
+            "ok": true
+          },
+          {
+            "taskId": "T02",
+            "sliceSize": 2,
+            "required": 2,
+            "missing": [],
+            "ok": true
+          },
+          {
+            "taskId": "T03",
+            "sliceSize": 3,
+            "required": 2,
+            "missing": [],
+            "ok": true
+          },
+          {
+            "taskId": "T04",
+            "sliceSize": 2,
+            "required": 2,
+            "missing": [],
+            "ok": true
+          },
+          {
+            "taskId": "T05",
+            "sliceSize": 2,
+            "required": 2,
+            "missing": [],
+            "ok": true
+          },
+          {
+            "taskId": "T06",
+            "sliceSize": 2,
+            "required": 2,
+            "missing": [],
+            "ok": true
+          },
+          {
+            "taskId": "T07",
+            "sliceSize": 3,
+            "required": 3,
+            "missing": [],
+            "ok": true
+          },
+          {
+            "taskId": "T08",
+            "sliceSize": 4,
+            "required": 3,
+            "missing": [],
+            "ok": true
+          },
+          {
+            "taskId": "T09",
+            "sliceSize": 5,
+            "required": 4,
+            "missing": [],
+            "ok": true
+          },
+          {
+            "taskId": "T10",
+            "sliceSize": 4,
+            "required": 4,
+            "missing": [],
+            "ok": true
+          },
+          {
+            "taskId": "T11",
+            "sliceSize": 4,
+            "required": 3,
+            "missing": [],
+            "ok": true
+          },
+          {
+            "taskId": "T12",
+            "sliceSize": 5,
+            "required": 4,
+            "missing": [],
+            "ok": true
+          }
+        ]
+      },
+      "rows": [
+        {
+          "faultRate": 0,
+          "taskId": "T01",
+          "fullPromptO200k": 1481,
+          "ctxPromptO200k": 86,
+          "fullPromptCl100k": 1467,
+          "ctxPromptCl100k": 84,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0,
+          "taskId": "T02",
+          "fullPromptO200k": 1489,
+          "ctxPromptO200k": 69,
+          "fullPromptCl100k": 1475,
+          "ctxPromptCl100k": 68,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0,
+          "taskId": "T03",
+          "fullPromptO200k": 1500,
+          "ctxPromptO200k": 110,
+          "fullPromptCl100k": 1487,
+          "ctxPromptCl100k": 108,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0,
+          "taskId": "T04",
+          "fullPromptO200k": 1508,
+          "ctxPromptO200k": 84,
+          "fullPromptCl100k": 1496,
+          "ctxPromptCl100k": 83,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0,
+          "taskId": "T05",
+          "fullPromptO200k": 1520,
+          "ctxPromptO200k": 86,
+          "fullPromptCl100k": 1509,
+          "ctxPromptCl100k": 85,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0,
+          "taskId": "T06",
+          "fullPromptO200k": 1530,
+          "ctxPromptO200k": 79,
+          "fullPromptCl100k": 1520,
+          "ctxPromptCl100k": 77,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0,
+          "taskId": "T07",
+          "fullPromptO200k": 1552,
+          "ctxPromptO200k": 120,
+          "fullPromptCl100k": 1543,
+          "ctxPromptCl100k": 117,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0,
+          "taskId": "T08",
+          "fullPromptO200k": 1563,
+          "ctxPromptO200k": 143,
+          "fullPromptCl100k": 1555,
+          "ctxPromptCl100k": 141,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0,
+          "taskId": "T09",
+          "fullPromptO200k": 1572,
+          "ctxPromptO200k": 165,
+          "fullPromptCl100k": 1565,
+          "ctxPromptCl100k": 163,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0,
+          "taskId": "T10",
+          "fullPromptO200k": 1586,
+          "ctxPromptO200k": 147,
+          "fullPromptCl100k": 1580,
+          "ctxPromptCl100k": 146,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0,
+          "taskId": "T11",
+          "fullPromptO200k": 1600,
+          "ctxPromptO200k": 149,
+          "fullPromptCl100k": 1595,
+          "ctxPromptCl100k": 147,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0,
+          "taskId": "T12",
+          "fullPromptO200k": 1610,
+          "ctxPromptO200k": 181,
+          "fullPromptCl100k": 1606,
+          "ctxPromptCl100k": 178,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.1,
+          "taskId": "T01",
+          "fullPromptO200k": 1481,
+          "ctxPromptO200k": 86,
+          "fullPromptCl100k": 1467,
+          "ctxPromptCl100k": 84,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.1,
+          "taskId": "T02",
+          "fullPromptO200k": 1489,
+          "ctxPromptO200k": 69,
+          "fullPromptCl100k": 1475,
+          "ctxPromptCl100k": 68,
+          "repairO200k": 32,
+          "attempts": 2,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.1,
+          "taskId": "T03",
+          "fullPromptO200k": 1500,
+          "ctxPromptO200k": 110,
+          "fullPromptCl100k": 1487,
+          "ctxPromptCl100k": 108,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.1,
+          "taskId": "T04",
+          "fullPromptO200k": 1508,
+          "ctxPromptO200k": 84,
+          "fullPromptCl100k": 1496,
+          "ctxPromptCl100k": 83,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.1,
+          "taskId": "T05",
+          "fullPromptO200k": 1520,
+          "ctxPromptO200k": 86,
+          "fullPromptCl100k": 1509,
+          "ctxPromptCl100k": 85,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.1,
+          "taskId": "T06",
+          "fullPromptO200k": 1530,
+          "ctxPromptO200k": 79,
+          "fullPromptCl100k": 1520,
+          "ctxPromptCl100k": 77,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.1,
+          "taskId": "T07",
+          "fullPromptO200k": 1552,
+          "ctxPromptO200k": 120,
+          "fullPromptCl100k": 1543,
+          "ctxPromptCl100k": 117,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.1,
+          "taskId": "T08",
+          "fullPromptO200k": 1563,
+          "ctxPromptO200k": 143,
+          "fullPromptCl100k": 1555,
+          "ctxPromptCl100k": 141,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.1,
+          "taskId": "T09",
+          "fullPromptO200k": 1572,
+          "ctxPromptO200k": 165,
+          "fullPromptCl100k": 1565,
+          "ctxPromptCl100k": 163,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.1,
+          "taskId": "T10",
+          "fullPromptO200k": 1586,
+          "ctxPromptO200k": 147,
+          "fullPromptCl100k": 1580,
+          "ctxPromptCl100k": 146,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.1,
+          "taskId": "T11",
+          "fullPromptO200k": 1600,
+          "ctxPromptO200k": 149,
+          "fullPromptCl100k": 1595,
+          "ctxPromptCl100k": 147,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.1,
+          "taskId": "T12",
+          "fullPromptO200k": 1610,
+          "ctxPromptO200k": 181,
+          "fullPromptCl100k": 1606,
+          "ctxPromptCl100k": 178,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.3,
+          "taskId": "T01",
+          "fullPromptO200k": 1481,
+          "ctxPromptO200k": 86,
+          "fullPromptCl100k": 1467,
+          "ctxPromptCl100k": 84,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.3,
+          "taskId": "T02",
+          "fullPromptO200k": 1489,
+          "ctxPromptO200k": 69,
+          "fullPromptCl100k": 1475,
+          "ctxPromptCl100k": 68,
+          "repairO200k": 64,
+          "attempts": 3,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.3,
+          "taskId": "T03",
+          "fullPromptO200k": 1500,
+          "ctxPromptO200k": 110,
+          "fullPromptCl100k": 1487,
+          "ctxPromptCl100k": 108,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.3,
+          "taskId": "T04",
+          "fullPromptO200k": 1508,
+          "ctxPromptO200k": 84,
+          "fullPromptCl100k": 1496,
+          "ctxPromptCl100k": 83,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.3,
+          "taskId": "T05",
+          "fullPromptO200k": 1520,
+          "ctxPromptO200k": 86,
+          "fullPromptCl100k": 1509,
+          "ctxPromptCl100k": 85,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.3,
+          "taskId": "T06",
+          "fullPromptO200k": 1530,
+          "ctxPromptO200k": 79,
+          "fullPromptCl100k": 1520,
+          "ctxPromptCl100k": 77,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.3,
+          "taskId": "T07",
+          "fullPromptO200k": 1552,
+          "ctxPromptO200k": 120,
+          "fullPromptCl100k": 1543,
+          "ctxPromptCl100k": 117,
+          "repairO200k": 64,
+          "attempts": 3,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.3,
+          "taskId": "T08",
+          "fullPromptO200k": 1563,
+          "ctxPromptO200k": 143,
+          "fullPromptCl100k": 1555,
+          "ctxPromptCl100k": 141,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.3,
+          "taskId": "T09",
+          "fullPromptO200k": 1572,
+          "ctxPromptO200k": 165,
+          "fullPromptCl100k": 1565,
+          "ctxPromptCl100k": 163,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.3,
+          "taskId": "T10",
+          "fullPromptO200k": 1586,
+          "ctxPromptO200k": 147,
+          "fullPromptCl100k": 1580,
+          "ctxPromptCl100k": 146,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.3,
+          "taskId": "T11",
+          "fullPromptO200k": 1600,
+          "ctxPromptO200k": 149,
+          "fullPromptCl100k": 1595,
+          "ctxPromptCl100k": 147,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        },
+        {
+          "faultRate": 0.3,
+          "taskId": "T12",
+          "fullPromptO200k": 1610,
+          "ctxPromptO200k": 181,
+          "fullPromptCl100k": 1606,
+          "ctxPromptCl100k": 178,
+          "repairO200k": 0,
+          "attempts": 1,
+          "resolvedByFaultModel": true
+        }
+      ],
+      "successRate": "NOT_MEASURED (no model calls; fault model is declared + seeded)",
+      "modelAccuracy": "NOT_MEASURED"
+    },
+    "prototypeCost": {
+      "note": "code/token cost of the research prototype itself (gpt-tokenizer local package; no install)",
+      "files": {
+        "lib/incremental.mjs": {
+          "chars": 17432,
+          "lines": 439,
+          "tokens": {
+            "o200k": 4936,
+            "cl100k": 4898
+          }
+        },
+        "lib/corpus.mjs": {
+          "chars": 9830,
+          "lines": 190,
+          "tokens": {
+            "o200k": 2965,
+            "cl100k": 2970
+          }
+        },
+        "run.mjs": {
+          "chars": 24541,
+          "lines": 470,
+          "tokens": {
+            "o200k": 6666,
+            "cl100k": 6699
+          }
+        }
+      },
+      "totalLines": 1099,
+      "totalTokensO200k": 14567
+    }
+  },
+  "runtimeMs": 5662.8,
+  "summary": {
+    "productionProbes": {
+      "digestDeterminism": true,
+      "digestSensitivityToEdit": true,
+      "digestConeUnrelatedUnchanged": true,
+      "digestFormatInvariance": true,
+      "describeTokens": {
+        "o200k": 1452,
+        "cl100k": 1438
+      }
+    },
+    "serialEquivalence": {
+      "runs": 600,
+      "cadEquivalent": 600,
+      "dirtyEquivalent": 600,
+      "nameMemoDivergences": 567,
+      "exhaustiveFailures": 0
+    },
+    "parallelDeterminismMismatches": 0,
+    "cancellationRetryEqualsClean": true,
+    "boundedCacheResultsIdentical": true,
+    "tokenEconomy": {
+      "tasks": 12,
+      "oracleVerified": 12,
+      "promptRatioAtFault0": 13.045,
+      "successRate": "NOT_MEASURED"
+    },
+    "harnessErrors": 0,
+    "modelAccuracy": "NOT_MEASURED (no model calls)"
+  }
+}

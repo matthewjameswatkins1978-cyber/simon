@@ -1,0 +1,360 @@
+{
+  "lane": "SIMON-LOGIC-007",
+  "note": "Portable fixtures: seeded DAG workload specs, edit schedules, token-economy tasks and declared fault model.",
+  "propertySeed": 20261218,
+  "tasks": [
+    {
+      "id": "T01",
+      "description": "Clamp a temperature reading into [-40, 60] and return its absolute distance from zero.",
+      "deps": [
+        "num.clamp",
+        "num.abs"
+      ],
+      "expected": [
+        25,
+        40,
+        60
+      ],
+      "inputsList": [
+        {
+          "t": 25
+        },
+        {
+          "t": -100
+        },
+        {
+          "t": 90
+        }
+      ]
+    },
+    {
+      "id": "T02",
+      "description": "Compute the mean of a list of scores, using sum and length.",
+      "deps": [
+        "num.mean",
+        "num.sum"
+      ],
+      "expected": [
+        2,
+        10
+      ],
+      "inputsList": [
+        {
+          "xs": [
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "xs": [
+            10,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T03",
+      "description": "Map scores to clamped scores in [0, 100].",
+      "deps": [
+        "list.map",
+        "num.clamp"
+      ],
+      "expected": [
+        [
+          50,
+          0,
+          100
+        ],
+        [
+          0,
+          100
+        ]
+      ],
+      "inputsList": [
+        {
+          "xs": [
+            50,
+            -3,
+            250
+          ]
+        },
+        {
+          "xs": [
+            -1,
+            1000
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T04",
+      "description": "Filter out non-positive values then sort ascending.",
+      "deps": [
+        "list.filter",
+        "list.sort"
+      ],
+      "expected": [
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          1
+        ]
+      ],
+      "inputsList": [
+        {
+          "xs": [
+            3,
+            -1,
+            2,
+            0,
+            1
+          ]
+        },
+        {
+          "xs": [
+            -5,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T05",
+      "description": "Join non-empty text fragments with a comma.",
+      "deps": [
+        "text.join",
+        "list.filter"
+      ],
+      "expected": [
+        "a,b",
+        "x"
+      ],
+      "inputsList": [
+        {
+          "xs": [
+            "a",
+            "",
+            "b"
+          ]
+        },
+        {
+          "xs": [
+            "x"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T06",
+      "description": "GCD of two positive integers.",
+      "deps": [
+        "num.gcd",
+        "num.abs"
+      ],
+      "expected": [
+        6,
+        5
+      ],
+      "inputsList": [
+        {
+          "a": 54,
+          "b": 24
+        },
+        {
+          "a": 5,
+          "b": 10
+        }
+      ]
+    },
+    {
+      "id": "T07",
+      "description": "Repeat a 1/8 note pattern four times, offset each by one beat.",
+      "deps": [
+        "pattern.every",
+        "pattern.offset",
+        "music.note"
+      ],
+      "expected": [
+        [
+          "C4@0",
+          "C4@1",
+          "C4@2",
+          "C4@3"
+        ],
+        [
+          "A4@0",
+          "A4@1",
+          "A4@2",
+          "A4@3"
+        ]
+      ],
+      "inputsList": [
+        {
+          "pitch": "C4"
+        },
+        {
+          "pitch": "A4"
+        }
+      ]
+    },
+    {
+      "id": "T08",
+      "description": "Build a chord from pitches and place it at exact time 1/4.",
+      "deps": [
+        "music.chord",
+        "music.note",
+        "time.at"
+      ],
+      "expected": [
+        {
+          "n": 3,
+          "at": 0.25
+        }
+      ],
+      "inputsList": [
+        {
+          "pitches": [
+            "C4",
+            "E4",
+            "G4"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T09",
+      "description": "Fill three circles with a color and group them into a scene.",
+      "deps": [
+        "gfx.circle",
+        "gfx.fill",
+        "scene.group",
+        "num.clamp"
+      ],
+      "expected": [
+        {
+          "shapes": 3,
+          "color": "#f00"
+        }
+      ],
+      "inputsList": [
+        {
+          "color": "#f00"
+        }
+      ]
+    },
+    {
+      "id": "T10",
+      "description": "Split text on commas, filter empty, sort, and join with spaces.",
+      "deps": [
+        "text.split",
+        "text.join",
+        "list.filter",
+        "list.sort"
+      ],
+      "expected": [
+        "a b",
+        "only"
+      ],
+      "inputsList": [
+        {
+          "s": "b,a,,"
+        },
+        {
+          "s": "only"
+        }
+      ]
+    },
+    {
+      "id": "T11",
+      "description": "Emit a timeline of two notes at exact times 0 and 1/2.",
+      "deps": [
+        "session.emit",
+        "time.at",
+        "music.note"
+      ],
+      "expected": [
+        {
+          "events": 2,
+          "last": 0.5,
+          "id": "m1"
+        }
+      ],
+      "inputsList": [
+        {
+          "id": "m1"
+        }
+      ]
+    },
+    {
+      "id": "T12",
+      "description": "Rectangles' total area after clamping widths and heights to non-negative.",
+      "deps": [
+        "gfx.rect",
+        "num.clamp",
+        "num.sum",
+        "list.map"
+      ],
+      "expected": [
+        12,
+        0
+      ],
+      "inputsList": [
+        {
+          "rects": [
+            {
+              "w": 3,
+              "h": 2
+            },
+            {
+              "w": 2,
+              "h": 3
+            }
+          ]
+        },
+        {
+          "rects": [
+            {
+              "w": -1,
+              "h": 5
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "graphSpecs": [
+    {
+      "seed": 1050,
+      "layers": 2,
+      "width": 25,
+      "inputCount": 8,
+      "nodes": 58
+    },
+    {
+      "seed": 1200,
+      "layers": 2,
+      "width": 100,
+      "inputCount": 8,
+      "nodes": 208
+    },
+    {
+      "seed": 2000,
+      "layers": 10,
+      "width": 100,
+      "inputCount": 8,
+      "nodes": 1008
+    },
+    {
+      "seed": 5000,
+      "layers": 40,
+      "width": 100,
+      "inputCount": 8,
+      "nodes": 4008
+    }
+  ]
+}
