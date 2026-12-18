@@ -736,3 +736,105 @@ test("F03 regression: invalid host limits fail closed, preflight checks reject b
   assert.equal(host.artifacts.size, 1);
   assert.equal(okReplace.retainedArtifactBytes, 19244);
 });
+
+// --- 7. CREATIVE-001B Closures (F04 & F05) ---
+
+test("F04 regression: sine skips LUT allocation and mixed-wave scores enforce exact maxWorkBytes boundaries", () => {
+  // Exact Lucy repro: tableSize=65536 sine-only with maxWorkBytes=100000 succeeds with zero LUT allocation
+  const sineOnly = renderAudioEvents(
+    { mode: "adaa2-lut", tuning: "12-edo", sampleRate: 48000, totalFrames: 4800, tableSize: 65536 },
+    [{ track: "t", wave: { kind: "sine" }, freq: 440, startFrame: 0, endFrame: 4800 }],
+    { maxWorkBytes: 100_000 }
+  );
+  assert.equal(sineOnly.lutCount, 0);
+  assert.equal(sineOnly.lutBytes, 0);
+  assert.ok(sineOnly.estimatedWorkBytes <= 100_000);
+
+  // Exact boundary check: estimatedWorkBytes succeeds, estimatedWorkBytes - 1 refuses
+  assert.throws(
+    () =>
+      renderAudioEvents(
+        { mode: "adaa2-lut", tuning: "12-edo", sampleRate: 48000, totalFrames: 4800, tableSize: 65536 },
+        [{ track: "t", wave: { kind: "sine" }, freq: 440, startFrame: 0, endFrame: 4800 }],
+        { maxWorkBytes: sineOnly.estimatedWorkBytes - 1 }
+      ),
+    (e: unknown) => (e as { code?: string }).code === "RENDER_MEMORY_LIMIT"
+  );
+
+  // Mixed-wave (sine + pd) at tableSize=65536 must refuse maxWorkBytes=100000 BEFORE building LUT
+  assert.throws(
+    () =>
+      renderAudioEvents(
+        { mode: "adaa2-lut", tuning: "12-edo", sampleRate: 48000, totalFrames: 4800, tableSize: 65536 },
+        [
+          { track: "t1", wave: { kind: "sine" }, freq: 440, startFrame: 0, endFrame: 4800 },
+          { track: "t2", wave: { kind: "pd", break: 0.25 }, freq: 220, startFrame: 0, endFrame: 4800 },
+        ],
+        { maxWorkBytes: 100_000 }
+      ),
+    (e: unknown) => (e as { code?: string }).code === "RENDER_MEMORY_LIMIT"
+  );
+
+  // Mixed-wave with sufficient budget allocates LUT only for non-sine wave
+  const mixed = renderAudioEvents(
+    { mode: "adaa2-lut", tuning: "12-edo", sampleRate: 48000, totalFrames: 4800, tableSize: 65536 },
+    [
+      { track: "t1", wave: { kind: "sine" }, freq: 440, startFrame: 0, endFrame: 4800 },
+      { track: "t2", wave: { kind: "pd", break: 0.25 }, freq: 220, startFrame: 0, endFrame: 4800 },
+    ]
+  );
+  assert.equal(mixed.lutCount, 1);
+  assert.equal(mixed.lutBytes, 65536 * 16);
+});
+
+test("F05 regression: extreme FM(32,32) and PD(0.01/0.99) match 512-point triangular ADAA2 oracle across crossover", () => {
+  const oracleTri = (w: Parameters<typeof waveValue>[0], d: number, n: number): number => {
+    let s = 0;
+    for (let k = 0; k < 512; k++) {
+      const u = (k + 0.5) / 256 - 1;
+      s += (1 - Math.abs(u)) * waveValue(w, (n - 1) * d + u * d);
+    }
+    return s / 256;
+  };
+
+  const sr = 48_000;
+  const fmExtreme = { kind: "fm" as const, index: 32, ratio: 32 };
+  const fmLut = buildAdaa2Lut(fmExtreme, 4096);
+
+  // Undersized table for extreme FM must fail closed
+  assert.throws(
+    () => buildAdaa2Lut(fmExtreme, 256),
+    (e: unknown) => (e as { code?: string }).code === "INVALID_TABLE_SIZE"
+  );
+
+  for (const freq of [1, 5, 20, 23, 24, 100, 180, 190, 440, 4186.01, 18000]) {
+    const y = renderAdaa2LutOscillator(fmLut, freq, sr, 1024);
+    const d = freq / sr;
+    let e2 = 0;
+    for (let n = 0; n < 1024; n++) {
+      const err = y[n]! - oracleTri(fmExtreme, d, n);
+      e2 += err * err;
+    }
+    const rms = Math.sqrt(e2 / 1024);
+    assert.ok(rms < 3e-3, `FM(32,32) @ ${freq}Hz RMS=${rms} exceeded 3e-3`);
+    if (freq >= 100) {
+      assert.ok(rms < 2e-4, `FM(32,32) @ ${freq}Hz RMS=${rms} exceeded 2e-4`);
+    }
+  }
+
+  for (const brk of [0.01, 0.99]) {
+    const pdExt = { kind: "pd" as const, break: brk };
+    const pdLut = buildAdaa2Lut(pdExt, 4096);
+    for (const freq of [1, 20, 23, 24, 100, 440, 4186.01]) {
+      const y = renderAdaa2LutOscillator(pdLut, freq, sr, 1024);
+      const d = freq / sr;
+      let e2 = 0;
+      for (let n = 0; n < 1024; n++) {
+        const err = y[n]! - oracleTri(pdExt, d, n);
+        e2 += err * err;
+      }
+      const rms = Math.sqrt(e2 / 1024);
+      assert.ok(rms < 5e-4, `PD(${brk}) @ ${freq}Hz RMS=${rms} exceeded 5e-4`);
+    }
+  }
+});

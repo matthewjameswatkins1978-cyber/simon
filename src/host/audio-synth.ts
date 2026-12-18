@@ -247,6 +247,12 @@ export function waveKey(wave: AudioWaveSpec): string {
   return `fm:r${w.ratio}:i${w.index}`;
 }
 
+export function waveMaxPhaseSlope(wave: AudioWaveSpec): number {
+  if (wave.kind === "sine") return 1;
+  if (wave.kind === "pd") return Math.max(1 / (2 * wave.break), 1 / (2 * (1 - wave.break)));
+  return 1 + wave.ratio * wave.index;
+}
+
 export function waveValue(wave: AudioWaveSpec, phase: number): number {
   const u = phase - Math.floor(phase);
   if (wave.kind === "sine") return Math.sin(2 * Math.PI * u);
@@ -282,6 +288,15 @@ export function buildAdaa2Lut(wave: AudioWaveSpec, tableSize: number = AUDIO_SYN
       "INVALID_TABLE_SIZE",
       `tableSize must be integer in [${AUDIO_SYNTH_LIMITS.minTableSize}, ${AUDIO_SYNTH_LIMITS.maxTableSize}]`
     );
+  }
+  if (w.kind !== "sine") {
+    const minRequired = Math.max(AUDIO_SYNTH_LIMITS.minTableSize, Math.ceil(3.5 * waveMaxPhaseSlope(w)));
+    if (tableSize < minRequired) {
+      throw new SynthError(
+        "INVALID_TABLE_SIZE",
+        `tableSize (${tableSize}) is insufficient to resolve wave '${waveKey(w)}' bandwidth (requires >= ${minRequired})`
+      );
+    }
   }
   const h = 1 / tableSize;
   const f = new Float64Array(tableSize);
@@ -390,6 +405,27 @@ export function renderNaiveOscillator(
   return out;
 }
 
+export function renderAnalyticSineOscillator(
+  freq: number,
+  sampleRate: number,
+  frames: number,
+  startPhase = 0
+): Float64Array {
+  validateSampleRate(sampleRate);
+  validateFrames(frames, sampleRate, AUDIO_SYNTH_LIMITS.maxSeconds);
+  validateFreq(freq, sampleRate);
+  if (typeof startPhase !== "number" || !Number.isFinite(startPhase)) {
+    throw new SynthError("INVALID_CONFIG", `startPhase must be finite, got ${String(startPhase)}`);
+  }
+  const out = new Float64Array(frames);
+  const d = freq / sampleRate;
+  const twoPi = 2 * Math.PI;
+  for (let n = 0; n < frames; n++) {
+    out[n] = Math.sin(twoPi * (startPhase + (n - 1) * d));
+  }
+  return out;
+}
+
 export function renderAdaa2LutOscillator(
   lut: Adaa2Lut,
   freq: number,
@@ -399,6 +435,9 @@ export function renderAdaa2LutOscillator(
 ): Float64Array {
   if (!lut || lut.order !== 2 || !(lut.F instanceof Float64Array) || !(lut.F1 instanceof Float64Array)) {
     throw new SynthError("INVALID_LUT", "renderAdaa2LutOscillator requires a cubic-Hermite ADAA2-LUT");
+  }
+  if (lut.wave.kind === "sine") {
+    return renderAnalyticSineOscillator(freq, sampleRate, frames, startPhase);
   }
   validateSampleRate(sampleRate);
   validateFrames(frames, sampleRate, AUDIO_SYNTH_LIMITS.maxSeconds);
@@ -410,21 +449,20 @@ export function renderAdaa2LutOscillator(
   const out = new Float64Array(frames);
   const d = freq / sampleRate;
 
-  // Sine is strictly bandlimited below Nyquist: evaluate analytic 1-sample-delayed sine directly.
-  if (lut.wave.kind === "sine") {
-    const twoPi = 2 * Math.PI;
+  // At small phase increments relative to a table cell (d < 2/K), use waveform-aware
+  // composite midpoint quadrature over the normalized triangular ADAA2 kernel.
+  if (d < 2 / lut.tableSize) {
+    const slope = waveMaxPhaseSlope(lut.wave);
+    const halfSteps = Math.min(32, Math.max(2, Math.ceil(16 * slope * d)));
+    const totalSteps = 2 * halfSteps;
     for (let n = 0; n < frames; n++) {
-      out[n] = Math.sin(twoPi * (startPhase + (n - 1) * d));
-    }
-    return out;
-  }
-
-  // At small phase increments relative to a table cell, direct 3-point ADAA2 triangular
-  // quadrature avoids divided-difference rounding amplification while matching ADAA2 delay.
-  if (d <= 16 / lut.tableSize) {
-    for (let n = 0; n < frames; n++) {
-      const x = startPhase + n * d;
-      out[n] = (waveValue(lut.wave, x - 1.5 * d) + waveValue(lut.wave, x - d) + waveValue(lut.wave, x - 0.5 * d)) / 3;
+      let sum = 0;
+      const center = startPhase + (n - 1) * d;
+      for (let k = 0; k < totalSteps; k++) {
+        const u = (k + 0.5) / halfSteps - 1;
+        sum += (1 - Math.abs(u)) * waveValue(lut.wave, center + u * d);
+      }
+      out[n] = sum / halfSteps;
     }
     return out;
   }
@@ -708,10 +746,12 @@ export function renderAudioEvents(
   const lutBuildBytesEst = mode === "adaa2-lut" && nonSineWaves.size > 0
     ? nonSineWaves.size * tableSize * 8 * 2 + tableSize * 8 * 3
     : 0;
+  const firBytesEst = fir ? fir.bytes : 0;
   const maxDurFrames = normalized.reduce((m, e) => Math.max(m, e.durationFrames), 0);
-  const oversampleScratchBytesEst = mode === "oversample" ? (maxDurFrames * oversample + taps) * 8 + maxDurFrames * 8 : maxDurFrames * 8;
+  const oscScratchBytesEst = mode === "oversample" ? (maxDurFrames * oversample + taps) * 8 + maxDurFrames * 8 : maxDurFrames * 8;
   const hashScratchBytes = 352;
-  const estimatedWorkBytes = config.totalFrames * 8 + wavBytesEst + lutBuildBytesEst + oversampleScratchBytesEst + hashScratchBytes;
+  const estimatedWorkBytes =
+    config.totalFrames * 8 + wavBytesEst + firBytesEst + lutBuildBytesEst + oscScratchBytesEst + hashScratchBytes;
   if (estimatedWorkBytes > maxWorkBytes) {
     throw new SynthError(
       "RENDER_MEMORY_LIMIT",
@@ -719,12 +759,12 @@ export function renderAudioEvents(
     );
   }
 
-  // Allocate & render
+  // Allocate & render (analytic sine skips LUT construction entirely)
   const mix = new Float64Array(config.totalFrames);
   const luts = new Map<string, Adaa2Lut>();
   if (mode === "adaa2-lut") {
     for (const ev of normalized) {
-      if (!luts.has(ev.waveKey)) {
+      if (ev.wave.kind !== "sine" && !luts.has(ev.waveKey)) {
         luts.set(ev.waveKey, buildAdaa2Lut(ev.wave, tableSize));
       }
     }
@@ -738,7 +778,10 @@ export function renderAudioEvents(
     const frames = ev.durationFrames;
     let osc: Float64Array;
     if (mode === "adaa2-lut") {
-      osc = renderAdaa2LutOscillator(luts.get(ev.waveKey)!, ev.freq, sampleRate, frames);
+      osc =
+        ev.wave.kind === "sine"
+          ? renderAnalyticSineOscillator(ev.freq, sampleRate, frames)
+          : renderAdaa2LutOscillator(luts.get(ev.waveKey)!, ev.freq, sampleRate, frames);
     } else if (mode === "oversample") {
       oversampleBufferBytes += (frames * oversample + taps) * 8;
       osc = renderOversampledOscillator(ev.wave, ev.freq, sampleRate, frames, { oversample, taps, cutoffRatio });
