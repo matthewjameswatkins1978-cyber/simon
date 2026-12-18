@@ -1,0 +1,139 @@
+// SIMON-BABY-MATHS-001 tests: the examples/baby/maths demo pipeline, replayed
+// from src so the artifacts' claims are regression-checked. Deterministic:
+// no golden fingerprint (refactors would break it); instead every claim is
+// recomputed and re-verified independently.
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  validateField,
+  evalFieldTree,
+  fieldGradient,
+  runOscillator,
+  sampleFieldLowDisc,
+  sampleUniform,
+  fitField,
+  fftReal,
+  summarize,
+  explainFit,
+  explainGradient,
+  explainTrajectory,
+  canonical,
+  fingerprint,
+  type FieldNode,
+  type FieldFitSpec,
+} from "../src/baby/maths/index.js";
+
+// the demo's field: f(x, y) = 0.5*x^2 + sin(y)
+const field: FieldNode = { op: "add", args: [
+  { op: "mul", args: [{ op: "const", args: [0.5] }, { op: "mul", args: [{ op: "coord", args: [0] }, { op: "coord", args: [0] }] }] },
+  { op: "sin", args: [{ op: "coord", args: [1] }] },
+] };
+
+test("D1: demo field value and gradient match analytic oracles", () => {
+  validateField(field, 2);
+  const value = evalFieldTree(field, [2, 1], 2);
+  assert.ok(typeof value === "number");
+  const oracle = 0.5 * 4 + Math.sin(1);
+  assert.ok(Math.abs(value - oracle) <= 1e-15, `value ${value} vs ${oracle}`);
+  assert.ok(Math.abs(value - 2.8414709848078967) <= 1e-12, "demo narration value");
+
+  const grad = fieldGradient(field, [2, 1], 2);
+  assert.ok(Math.abs(grad[0]! - 2) <= 1e-12, "d/dx 0.5x^2 = x = 2");
+  assert.ok(Math.abs(grad[1]! - Math.cos(1)) <= 1e-12, "d/dy sin(y) = cos(1) = 0.540302...");
+});
+
+test("D2: demo oscillator and its honest drift report", () => {
+  const dt = 1 / 128;
+  const traj = runOscillator({ omega0: 2.5, gamma: 0.35, dt, x0: 1, v0: 0 }, 256);
+  assert.equal(traj.xs.length, 257);
+  assert.ok(Math.abs(traj.xs[0]! - 1) <= 1e-12, "starts at x0");
+  // rotation cell: radius drift stays at rounding level for this run
+  assert.ok(traj.radiusDrift <= 1e-9, `radius drift tiny: ${traj.radiusDrift}`);
+  // analytic envelope: r0 * e^{-gamma*t}, r0 the phase-plane start radius
+  const r0 = Math.hypot(traj.xs[0]!, traj.ys[0]!);
+  assert.ok(Math.abs(traj.envelopeFinal - r0 * Math.exp(-0.35 * 2)) <= 1e-12, `envelope ${traj.envelopeFinal} vs ${r0 * Math.exp(-0.35 * 2)}`);
+  const rep = explainTrajectory(traj);
+  assert.ok(rep.caveats.some((s) => s.includes("rotation") || s.includes("drift")));
+});
+
+test("D3: demo coverage, jitter and the field-fit/1 recovery", () => {
+  const lds = sampleFieldLowDisc(field, 2, { count: 64, domain: { lo: [0, 0], hi: [2, 2] } });
+  assert.equal(lds.points.length, 64);
+
+  const jitter = sampleUniform(42, 16, -1, 1);
+  assert.equal(jitter.values.length, 16);
+  assert.ok(jitter.values.every((v) => v >= -1 && v < 1));
+
+  const fitExpr: FieldNode = { op: "sub", args: [
+    { op: "add", args: [
+      { op: "mul", args: [{ op: "coord", args: [2] }, { op: "coord", args: [0] }] },
+      { op: "coord", args: [3] },
+    ] },
+    { op: "coord", args: [1] },
+  ] };
+  const targets = [-3, -2.25, -1.5, -0.75, 0, 0.75, 1.5, 2.25, 3].map((x) => [x, 2 * x + 1]);
+  const spec: FieldFitSpec = { field: fitExpr, pointDim: 2, paramDim: 2, targets, init: [0, 0] };
+  const fit = fitField(spec);
+  assert.equal(fit.status, "CONVERGED");
+  assert.ok(Math.abs(fit.params![0]! - 2) <= 1e-6, `slope ${fit.params![0]}`);
+  assert.ok(Math.abs(fit.params![1]! - 1) <= 1e-6, `intercept ${fit.params![1]}`);
+  const rep = explainFit(fit);
+  assert.equal(rep.precision, "rounding-level", "converged fits are rounding-level");
+  assert.ok(rep.caveats.some(() => true) && rep.caveats.length > 0);
+});
+
+test("D4: demo spectrum and the control-signal carrier", () => {
+  const traj = runOscillator({ omega0: 2.5, gamma: 0.35, dt: 1 / 128, x0: 1, v0: 0 }, 256);
+  const spectrum = fftReal(traj.xs.slice(0, 256));
+  assert.equal(spectrum.length, 256);
+
+  // independent oracle: the DC bin is the plain sum of the (real) window
+  const sum = traj.xs.slice(0, 256).reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(spectrum[0]!.re - sum) <= 1e-9, `DC ${spectrum[0]!.re} vs sum ${sum}`);
+
+  // dominant non-DC bin -> carrier frequency (independently recomputed)
+  let domBin = 1;
+  let domMag = -1;
+  for (let k = 1; k < 256; k++) {
+    const z = spectrum[k]!;
+    const mag = Math.hypot(z.re, z.im);
+    if (mag > domMag) { domMag = mag; domBin = k; }
+  }
+  const carrierHz = (domBin * 128) / 256;
+  assert.ok(Math.abs(carrierHz - 0.5) < 1e-12, `demo carrier 0.5 Hz, recomputed ${carrierHz}`);
+  assert.ok(domMag > 128 * 0.02, "dominant bin carries a real share of the window energy");
+});
+
+test("D5: demo evidence bundle is canonical, fingerprinted and replayable", () => {
+  // exactly the bundle the demo writes; recomputed from scratch
+  const traj = runOscillator({ omega0: 2.5, gamma: 0.35, dt: 1 / 128, x0: 1, v0: 0 }, 256);
+  const evidence = {
+    kind: "baby.maths.lab-run.v1",
+    trajectory: { gamma: traj.gamma, steps: traj.steps, radiusDrift: traj.radiusDrift },
+    gradient: fieldGradient(field, [2, 1], 2),
+  };
+  const json = canonical(evidence);
+  // deterministic replay: two runs produce identical canonical bytes
+  const traj2 = runOscillator({ omega0: 2.5, gamma: 0.35, dt: 1 / 128, x0: 1, v0: 0 }, 256);
+  assert.deepEqual(
+    canonical({ kind: "baby.maths.lab-run.v1", trajectory: { gamma: traj2.gamma, steps: traj2.steps, radiusDrift: traj2.radiusDrift }, gradient: fieldGradient(field, [2, 1], 2) }),
+    json,
+    "canonical replay byte-equal"
+  );
+  // fingerprint stability: same bytes, same fingerprint
+  assert.equal(fingerprint(evidence), fingerprint(JSON.parse(json)));
+  // the explain() surface used by the narration is frozen
+  const rep = explainGradient(field, [2, 1], fieldGradient(field, [2, 1], 2), 2);
+  assert.ok(Object.isFrozen(rep));
+  assert.deepEqual(JSON.parse(JSON.stringify(rep)), rep);
+});
+
+test("D6: demo summary numbers stay honest", () => {
+  const traj = runOscillator({ omega0: 2.5, gamma: 0.35, dt: 1 / 128, x0: 1, v0: 0 }, 256);
+  const s = summarize(traj.xs);
+  assert.equal(s.count, 257);
+  // damped cos starts at 1 and stays <= 1 in magnitude; mean must be within the range
+  assert.ok(s.min <= s.mean && s.mean <= s.max, "mean inside [min, max]");
+  assert.ok(s.max <= 1 + 1e-12, "no amplitude invention");
+});
