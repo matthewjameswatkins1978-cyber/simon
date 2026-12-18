@@ -168,6 +168,7 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
       hasTrustworthyCostInfo: false,
       hasTrustworthyDependencyIdentity: false,
       cacheEligible: false,
+      valueReuseEligible: false,
       parallelEligible: false,
       semanticDigest: null,
     });
@@ -746,6 +747,7 @@ export function computeFunctionSummaries(input: SummaryComputationInput): Map<st
       hasTrustworthyCostInfo,
       hasTrustworthyDependencyIdentity,
       cacheEligible: pure && deterministic && failureBehavior === "PROVEN_TOTAL" && hasTrustworthyDependencyIdentity,
+      valueReuseEligible: pure && deterministic && hasTrustworthyDependencyIdentity && !constructsActions,
       parallelEligible: pure && deterministic && failureBehavior === "PROVEN_TOTAL" && !constructsActions,
       semanticDigest,
     });
@@ -803,6 +805,7 @@ export function analyzeProgramSummaries(checked: CheckedProgram): ReadonlyMap<st
           hasTrustworthyCostInfo: false,
           hasTrustworthyDependencyIdentity: false,
           cacheEligible: false,
+          valueReuseEligible: false,
           parallelEligible: false,
           semanticDigest: null,
         })

@@ -728,6 +728,7 @@ export interface FunctionSummary {
   readonly hasTrustworthyCostInfo: boolean;
   readonly hasTrustworthyDependencyIdentity: boolean;
   readonly cacheEligible: boolean;
+  readonly valueReuseEligible: boolean;
   readonly parallelEligible: boolean;
   readonly semanticDigest: string | null;
 }
@@ -792,3 +793,46 @@ export type PlanResult =
       readonly error: { readonly code: string; readonly message: string; readonly span?: Span };
       readonly metrics: ResourceMetrics;
     };
+
+export interface PlanCallMetricsSnapshot {
+  readonly fuelUsed: number;
+  readonly allocationsUsed: number;
+  readonly maxCallDepthReached: number;
+}
+
+export interface PlanCallHeadroom {
+  readonly fuelRemaining: number;
+  readonly allocationsRemaining: number;
+  readonly callDepthRemaining: number;
+}
+
+export interface PlanComputeBeforeResult {
+  readonly hit: boolean;
+  readonly value?: SimonValue;
+  readonly fuelUsed?: number;
+  readonly allocationsUsed?: number;
+  readonly maxCallDepthReached?: number;
+}
+
+export interface PlanComputeHook {
+  beforeCall(
+    sig: CheckedFnSig,
+    args: readonly SimonValue[],
+    summary: FunctionSummary | undefined,
+    limits: Limits,
+    headroom: PlanCallHeadroom
+  ): PlanComputeBeforeResult | null | undefined;
+  afterCall(
+    sig: CheckedFnSig,
+    args: readonly SimonValue[],
+    summary: FunctionSummary | undefined,
+    limits: Limits,
+    result: SimonValue,
+    delta: PlanCallMetricsSnapshot
+  ): void;
+}
+
+export interface PlanOptions {
+  readonly signal?: AbortSignal;
+  readonly computeHook?: PlanComputeHook;
+}

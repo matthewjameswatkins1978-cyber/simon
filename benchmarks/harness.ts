@@ -326,6 +326,7 @@ export async function collectAllBenchmarks() {
     runtime: await measureBundleSize("src/runtime.ts"),
     runtimeHost: await measureBundleSize("src/runtime-host.ts"),
     summaryTooling: await measureBundleSize("src/core/summary.ts"),
+    computeTooling: await measureBundleSize("src/compute/index.ts"),
     testingTooling: await measureBundleSize("src/testing/index.ts"),
     core: await measureBundleSize("src/core/index.ts"),
     coreHost: await measureBundleSize("src/core-host.ts"),

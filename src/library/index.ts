@@ -50,5 +50,14 @@ export type {
   SymbolSearchHit,
   SymbolSearchQuery,
 } from "./discovery.js";
+export { describeSlice } from "./slice.js";
+export type {
+  DescribeSliceOptions,
+  DescribeSliceResult,
+  SliceCapabilityInfo,
+  SliceDeclaration,
+  SliceRepairContext,
+  SliceTruncationInfo,
+} from "./slice.js";
 export { validateLibraryEcosystem } from "./validate.js";
 export type { ValidationIssue, ValidationReport } from "./validate.js";

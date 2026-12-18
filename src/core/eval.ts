@@ -25,6 +25,7 @@ import {
   Limits,
   NamedArg,
   Pattern,
+  PlanOptions,
   PlannedAction,
   PlanResult,
   ResolvedCallPlan,
@@ -55,11 +56,17 @@ class Tracker {
   maxCallDepthReached = 0;
   actionCount = 0;
 
-  constructor(readonly limits: Limits) {
+  constructor(readonly limits: Limits, readonly signal?: AbortSignal) {
     this.budget = new ResourceBudget("eval", {
       fuel: limits.maxFuel,
       allocations: limits.maxAllocations,
     });
+  }
+
+  checkCancelled(span?: Span): void {
+    if (this.signal?.aborted) {
+      throw new EvalError("CANCELLED", "Evaluation cancelled by AbortSignal", span);
+    }
   }
 
   get fuelUsed(): number {
@@ -71,6 +78,7 @@ class Tracker {
   }
 
   burnFuel(amount = 1, span?: Span): void {
+    this.checkCancelled(span);
     if (!Number.isInteger(amount) || amount < 0) {
       throw new EvalError("INVALID_METERING", `Invalid fuel increment (${String(amount)})`, span);
     }
@@ -91,6 +99,7 @@ class Tracker {
   }
 
   enterCall(span?: Span): void {
+    this.checkCancelled(span);
     this.callDepth++;
     if (this.callDepth > this.maxCallDepthReached) this.maxCallDepthReached = this.callDepth;
     if (this.callDepth > this.limits.maxCallDepth) {
@@ -191,10 +200,12 @@ export function plan(
   eventName: string,
   eventPayload: unknown = null,
   state: unknown = null,
-  overrideLimits?: Partial<Limits>
+  overrideLimits?: Partial<Limits>,
+  options?: PlanOptions
 ): PlanResult {
   const limits: Limits = { ...checked.limits, ...overrideLimits };
-  const tracker = new Tracker(limits);
+  const tracker = new Tracker(limits, options?.signal);
+  const computeHook = options?.computeHook;
 
   if (!isCheckedProgramAuthentic(checked)) {
     return {
@@ -225,6 +236,7 @@ export function plan(
   }
 
   try {
+    tracker.checkCancelled();
     const scope = new Map<string, SimonValue>();
     let inputStatePlain: unknown = null;
 
@@ -273,14 +285,74 @@ export function plan(
     };
 
     const invokeUserFn = (sig: CheckedFnSig, args: readonly SimonValue[], span?: Span): SimonValue => {
+      tracker.checkCancelled(span);
+      const fnSummary = computeHook
+        ? sig.moduleId !== undefined && checked.linkedModules?.has(sig.moduleId)
+          ? checked.linkedModules.get(sig.moduleId)?.functionSummaries?.get(sig.name)
+          : checked.functionSummaries?.get(sig.name)
+        : undefined;
+      if (computeHook) {
+        const headroom = {
+          fuelRemaining: Math.max(0, limits.maxFuel - tracker.fuelUsed),
+          allocationsRemaining: Math.max(0, limits.maxAllocations - tracker.allocationsUsed),
+          callDepthRemaining: Math.max(0, limits.maxCallDepth - tracker.callDepth),
+        };
+        const pre = computeHook.beforeCall(sig, args, fnSummary, limits, headroom);
+        if (
+          pre &&
+          pre.hit &&
+          pre.value !== undefined &&
+          typeof pre.fuelUsed === "number" &&
+          Number.isSafeInteger(pre.fuelUsed) &&
+          pre.fuelUsed >= 0 &&
+          typeof pre.allocationsUsed === "number" &&
+          Number.isSafeInteger(pre.allocationsUsed) &&
+          pre.allocationsUsed >= 0 &&
+          typeof pre.maxCallDepthReached === "number" &&
+          Number.isSafeInteger(pre.maxCallDepthReached) &&
+          pre.maxCallDepthReached >= 1 &&
+          tracker.fuelUsed + pre.fuelUsed <= limits.maxFuel &&
+          tracker.allocationsUsed + pre.allocationsUsed <= limits.maxAllocations &&
+          tracker.callDepth + pre.maxCallDepthReached <= limits.maxCallDepth
+        ) {
+          tracker.burnFuel(pre.fuelUsed, span);
+          tracker.alloc(pre.allocationsUsed, span);
+          const reached = tracker.callDepth + pre.maxCallDepthReached;
+          if (reached > tracker.maxCallDepthReached) {
+            tracker.maxCallDepthReached = reached;
+          }
+          return pre.value;
+        }
+      }
+
+      const fuelBefore = tracker.fuelUsed;
+      const allocBefore = tracker.allocationsUsed;
+      const entryDepth = tracker.callDepth;
+      const savedMaxDepth = tracker.maxCallDepthReached;
+      if (computeHook) {
+        tracker.maxCallDepthReached = entryDepth;
+      }
+
       tracker.enterCall(span);
       try {
         const fnScope = new Map<string, SimonValue>();
         for (let i = 0; i < sig.params.length; i++) {
           fnScope.set(sig.params[i]!.name, args[i]!);
         }
-        return evalBlock(sig.decl.body, fnScope, sig.moduleId);
+        const result = evalBlock(sig.decl.body, fnScope, sig.moduleId);
+        if (computeHook) {
+          const subtreeMaxDepth = Math.max(1, tracker.maxCallDepthReached - entryDepth);
+          computeHook.afterCall(sig, args, fnSummary, limits, result, {
+            fuelUsed: tracker.fuelUsed - fuelBefore,
+            allocationsUsed: tracker.allocationsUsed - allocBefore,
+            maxCallDepthReached: subtreeMaxDepth,
+          });
+        }
+        return result;
       } finally {
+        if (computeHook && savedMaxDepth > tracker.maxCallDepthReached) {
+          tracker.maxCallDepthReached = savedMaxDepth;
+        }
         tracker.leaveCall();
       }
     };

@@ -41,6 +41,10 @@
       "types": "./dist/src/core/summary.d.ts",
       "import": "./dist/src/core/summary.js"
     },
+    "./compute": {
+      "types": "./dist/src/compute/index.d.ts",
+      "import": "./dist/src/compute/index.js"
+    },
     "./capabilities": {
       "types": "./dist/src/host/reference-capabilities.d.ts",
       "import": "./dist/src/host/reference-capabilities.js"
