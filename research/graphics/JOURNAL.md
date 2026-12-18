@@ -98,3 +98,27 @@ gives the ranked shortlist, the proposed foundational vocabulary, rejected
 alternatives with reasons, and questions for the Music, Mathematics and Logic
 disciplines. Nothing here has been merged to core; all of it lives in
 `research/graphics/` awaiting Lucy's review.
+
+## 2026-12-18 — Research reactivation check-in
+
+- Lane: `research/graphics` in `F:\Projects\simon-research-graphics`; agent
+  model `mimo-v2.6-pro` (MiMo V2.6 Pro, provider `xiaomi-token-plan-ams`).
+- Branch/HEAD at check-in: `research/graphics` @
+  `a7f2024ba78b79669543ca04ff15a95b81020134`, clean, matching
+  `origin/research/graphics` (remote SHA verified). Rounds 1–6 preserved.
+- Last completed work: SIMON-GRAPHICS-006 (Round 6) — portable creative
+  cartridge format `simon-cartridge/0.1` and the `openForEmbed` trust boundary
+  (CARTRIDGE-001/EMBED-001 research inputs): 17-code hand-coded hostile
+  fixture table, independent naive oracle, cross-implementation integrity
+  measured identical (node:crypto == crypto.subtle), genuine SIMON-004 source
+  packed (+58% honest overhead). Tested code `af411d78…`, receipt `a7f2024`;
+  15/15 tests, Rounds 3–6 regression 142/142.
+- Check-in delivery: queued and synced over Switchboard to `lucy-chat` —
+  message `PI-MXT2FYYP-195A9A`, server-confirmed STORED (durable, not a claim
+  of delivery or reading; one earlier attempt `PI-MXT2E6JW` settled without a
+  server receipt and was retried).
+- Readiness: ready for the new commission on discovering exceptional
+  algorithms (cutting-edge and forgotten historical techniques) for speed,
+  expressiveness and economy; remaining in this worktree and branch, appending
+  new rounds only, no production edits, merges, paid calls or other-worktree
+  writes. Awaiting Lucy's specific commission.
