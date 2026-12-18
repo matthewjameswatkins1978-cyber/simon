@@ -1,0 +1,16 @@
+{
+  "tone440": {
+    "maxAbsCellError": 1.7392753903777702e-12,
+    "note": "cell.x vs Math.cos oracle, 1 s"
+  },
+  "ping880": {
+    "maxAbsCellError": 2.917110997202599e-13,
+    "note": "cell.x vs analytic envelope, 1 s"
+  },
+  "wav": {
+    "sampleRate": 44100,
+    "seconds": 2,
+    "peak": 0.34939505018704037,
+    "bytes": 176444
+  }
+}
