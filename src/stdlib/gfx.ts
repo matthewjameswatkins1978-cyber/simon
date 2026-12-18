@@ -5,6 +5,76 @@ const TYPE_PT = typeRecord({ x: TYPE_NUM, y: TYPE_NUM });
 const TYPE_MAT2D = typeRecord({ a: TYPE_NUM, b: TYPE_NUM, c: TYPE_NUM, d: TYPE_NUM, tx: TYPE_NUM, ty: TYPE_NUM });
 const TYPE_SEG = typeRecord({ x1: TYPE_NUM, y1: TYPE_NUM, x2: TYPE_NUM, y2: TYPE_NUM });
 const TYPE_CMD = typeRecord({ kind: TYPE_TEXT, val: TYPE_NUM });
+const TYPE_EDT_GRID = typeRecord({
+  width: TYPE_NUM,
+  height: TYPE_NUM,
+  dist2: typeList(typeList(TYPE_NUM)),
+});
+
+const MAX_BEZIER_COORD = 1e7;
+const MIN_BEZIER_TOL = 1e-4;
+const MAX_BEZIER_TOL = 1e6;
+const EMBEDDED_MAX_BEZIER_SEGMENTS = 2048;
+const MAX_BEZIER_DEPTH = 24;
+const EMBEDDED_MAX_EDT_CELLS = 16384; // Conservative embedded cap (e.g. 128x128)
+
+function assertBezierPt(pRaw: unknown, label: string): { x: number; y: number } {
+  const p = pRaw as { x: number; y: number };
+  const x = assertFinite(p.x, `${label}.x`);
+  const y = assertFinite(p.y, `${label}.y`);
+  if (Math.abs(x) > MAX_BEZIER_COORD || Math.abs(y) > MAX_BEZIER_COORD) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `${label} coordinates exceed ${MAX_BEZIER_COORD}`);
+  }
+  return { x, y };
+}
+
+function distPointToSeg(p: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  if (len2 === 0) return Math.hypot(p.x - a.x, p.y - a.y);
+  let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2;
+  if (t < 0) t = 0;
+  else if (t > 1) t = 1;
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+function dt1d(f: Float64Array, n: number, out: Float64Array): void {
+  const INF = Number.POSITIVE_INFINITY;
+  const v = new Int32Array(n);
+  const z = new Float64Array(n + 1);
+  let k = 0;
+  v[0] = 0;
+  z[0] = -INF;
+  z[1] = INF;
+  for (let q = 1; q < n; q++) {
+    let s = 0;
+    for (;;) {
+      const p = v[k]!;
+      s = (f[q]! + q * q - (f[p]! + p * p)) / (2 * q - 2 * p);
+      if (s <= z[k]!) {
+        k -= 1;
+        if (k < 0) {
+          k = 0;
+          break;
+        }
+        continue;
+      }
+      break;
+    }
+    k += 1;
+    v[k] = q;
+    z[k] = s;
+    z[k + 1] = INF;
+  }
+  k = 0;
+  for (let q = 0; q < n; q++) {
+    while (z[k + 1]! < q) k += 1;
+    const p = v[k]!;
+    const dq = q - p;
+    out[q] = dq * dq + f[p]!;
+  }
+}
 
 function assertFinite(v: number, label: string): number {
   if (!Number.isFinite(v)) {
@@ -304,6 +374,203 @@ export const STD_GFX: PureLibrary = {
         return assertFinite(b * (1 - h) + a * h - k * h * (1 - h), "gfx.smin");
       },
     },
+    {
+      name: "gfx.bezier_path",
+      library: "std.gfx",
+      version: "1",
+      params: [
+        { name: "p0", type: TYPE_PT },
+        { name: "p1", type: TYPE_PT },
+        { name: "p2", type: TYPE_PT },
+        { name: "p3", type: TYPE_PT },
+        { name: "tol", type: TYPE_NUM },
+      ],
+      returnType: typeList(TYPE_PT),
+      summary: "Adaptive tolerance-controlled cubic Bezier flattening via strict convex-hull segment bound",
+      impl: ([p0r, p1r, p2r, p3r, tolRaw], ctx) => {
+        const p0 = assertBezierPt(p0r, "gfx.bezier_path.p0");
+        const p1 = assertBezierPt(p1r, "gfx.bezier_path.p1");
+        const p2 = assertBezierPt(p2r, "gfx.bezier_path.p2");
+        const p3 = assertBezierPt(p3r, "gfx.bezier_path.p3");
+        const tol = assertFinite(tolRaw as number, "gfx.bezier_path.tol");
+        if (tol < MIN_BEZIER_TOL || tol > MAX_BEZIER_TOL) {
+          throw new DataBoundaryError(
+            "INVALID_ARGUMENT",
+            `gfx.bezier_path tolerance must be in [${MIN_BEZIER_TOL}, ${MAX_BEZIER_TOL}], got ${tol}`
+          );
+        }
+        const maxSegs = Math.min(EMBEDDED_MAX_BEZIER_SEGMENTS, Math.max(1, ctx.limits.maxListLength - 1));
+        ctx.alloc(1);
+        const pts: ReturnType<typeof mkPt>[] = [mkPt(p0.x, p0.y)];
+
+        const recurse = (
+          a: { x: number; y: number },
+          b: { x: number; y: number },
+          c: { x: number; y: number },
+          d: { x: number; y: number },
+          depth: number
+        ): void => {
+          ctx.burnFuel(1);
+          const d1 = distPointToSeg(b, a, d);
+          const d2 = distPointToSeg(c, a, d);
+          const bound = Math.max(d1, d2);
+          if (bound <= tol) {
+            if (pts.length > maxSegs) {
+              throw new DataBoundaryError(
+                "SEGMENT_BUDGET",
+                `gfx.bezier_path exceeded segment cap (${maxSegs})`
+              );
+            }
+            ctx.alloc(1);
+            pts.push(mkPt(d.x, d.y));
+            return;
+          }
+          if (depth >= MAX_BEZIER_DEPTH) {
+            throw new DataBoundaryError(
+              "SEGMENT_BUDGET",
+              `gfx.bezier_path exceeded max subdivision depth (${MAX_BEZIER_DEPTH}) before meeting tolerance ${tol}`
+            );
+          }
+          const q0 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+          const q1 = { x: (b.x + c.x) / 2, y: (b.y + c.y) / 2 };
+          const q2 = { x: (c.x + d.x) / 2, y: (c.y + d.y) / 2 };
+          const r0 = { x: (q0.x + q1.x) / 2, y: (q0.y + q1.y) / 2 };
+          const r1 = { x: (q1.x + q2.x) / 2, y: (q1.y + q2.y) / 2 };
+          const s = { x: (r0.x + r1.x) / 2, y: (r0.y + r1.y) / 2 };
+          recurse(a, q0, r0, s, depth + 1);
+          recurse(s, r1, q2, d, depth + 1);
+        };
+
+        recurse(p0, p1, p2, p3, 0);
+        return Object.freeze(pts);
+      },
+    },
+    {
+      name: "gfx.edt_mask",
+      library: "std.gfx",
+      version: "1",
+      params: [{ name: "rows", type: typeList(typeList(TYPE_BOOL)) }],
+      returnType: TYPE_EDT_GRID,
+      summary: "Exact unsigned squared Euclidean distance transform over a bounded 2D boolean seed mask (NOT signed SDF)",
+      impl: ([rowsRaw], ctx) => {
+        const rows = rowsRaw as readonly (readonly boolean[])[];
+        const height = rows.length;
+        if (height < 1) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.edt_mask requires at least 1 row");
+        }
+        const width = rows[0]!.length;
+        if (width < 1) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.edt_mask requires at least 1 column");
+        }
+        if (width > ctx.limits.maxListLength || height > ctx.limits.maxListLength) {
+          throw new DataBoundaryError("LIST_TOO_LONG", "gfx.edt_mask dimensions exceed maxListLength");
+        }
+        const cells = width * height;
+        if (cells > EMBEDDED_MAX_EDT_CELLS) {
+          throw new DataBoundaryError(
+            "GRID_TOO_LARGE",
+            `gfx.edt_mask cell count (${cells}) exceeds embedded cap (${EMBEDDED_MAX_EDT_CELLS}); use host edt-atlas for larger grids`
+          );
+        }
+        for (let y = 0; y < height; y++) {
+          if (rows[y]!.length !== width) {
+            throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.edt_mask requires rectangular rows (row ${y} length ${rows[y]!.length} != ${width})`);
+          }
+        }
+        ctx.alloc(cells + height + 1);
+        ctx.burnFuel(cells);
+
+        const INF = (width + height) * (width + height) + 1;
+        const f = new Float64Array(cells);
+        let anySeed = false;
+        for (let y = 0; y < height; y++) {
+          const row = rows[y]!;
+          for (let x = 0; x < width; x++) {
+            const cell = row[x];
+            if (cell === true) {
+              anySeed = true;
+              f[y * width + x] = 0;
+            } else if (cell === false) {
+              f[y * width + x] = INF;
+            } else {
+              throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.edt_mask requires boolean mask cells");
+            }
+          }
+        }
+        if (!anySeed) {
+          throw new DataBoundaryError("GRID_EMPTY", "gfx.edt_mask requires at least one true seed cell");
+        }
+
+        const col = new Float64Array(Math.max(width, height));
+        const out = new Float64Array(Math.max(width, height));
+        for (let x = 0; x < width; x++) {
+          for (let y = 0; y < height; y++) col[y] = f[y * width + x]!;
+          dt1d(col, height, out);
+          for (let y = 0; y < height; y++) f[y * width + x] = out[y]!;
+        }
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) col[x] = f[y * width + x]!;
+          dt1d(col, width, out);
+          for (let x = 0; x < width; x++) f[y * width + x] = out[x]!;
+        }
+
+        const dist2Rows: readonly number[][] = [];
+        const mutableRows: (readonly number[])[] = [];
+        for (let y = 0; y < height; y++) {
+          const row: number[] = [];
+          for (let x = 0; x < width; x++) {
+            const v = f[y * width + x]!;
+            row.push(v === 0 ? 0 : v);
+          }
+          mutableRows.push(Object.freeze(row));
+        }
+        void dist2Rows;
+        return Object.freeze(
+          Object.assign(Object.create(null), {
+            width,
+            height,
+            dist2: Object.freeze(mutableRows),
+          })
+        );
+      },
+    },
+    {
+      name: "gfx.edt_sample",
+      library: "std.gfx",
+      version: "1",
+      params: [
+        { name: "grid", type: TYPE_EDT_GRID },
+        { name: "x", type: TYPE_NUM },
+        { name: "y", type: TYPE_NUM },
+      ],
+      returnType: TYPE_NUM,
+      summary: "Sample exact unsigned squared Euclidean distance at integer (x, y) in an EDT grid",
+      impl: ([gridRaw, xRaw, yRaw], ctx) => {
+        const g = gridRaw as { width: number; height: number; dist2: readonly (readonly number[])[] };
+        const width = g.width;
+        const height = g.height;
+        const x = xRaw as number;
+        const y = yRaw as number;
+        if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1 || g.dist2.length !== height) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.edt_sample received invalid EDT grid");
+        }
+        if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.edt_sample requires integer coordinates");
+        }
+        if (x < 0 || x >= width || y < 0 || y >= height) {
+          throw new DataBoundaryError("INDEX_OUT_OF_BOUNDS", `gfx.edt_sample (${x}, ${y}) out of bounds for ${width}x${height}`);
+        }
+        const row = g.dist2[y]!;
+        if (row.length !== width) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.edt_sample received non-rectangular EDT grid");
+        }
+        ctx.burnFuel(1);
+        const v = assertFinite(row[x]!, "gfx.edt_sample");
+        if (v < 0) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.edt_sample encountered negative distance");
+        }
+        return v;
+      },
+    },
   ],
 };
-void TYPE_BOOL;

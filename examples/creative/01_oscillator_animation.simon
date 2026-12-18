@@ -1,0 +1,23 @@
+// 01: Stable closed-form oscillator animation driving turtle geometry
+// Demonstrates math.osc_bake, math.osc_step, math.osc_velocity, math.osc_renorm, math.sum_compensated
+
+fn step_n(st: { x: num, y: num, a: num, b: num, wd: num, gamma: num, r0: num }, k: num) -> { x: num, y: num, a: num, b: num, wd: num, gamma: num, r0: num } {
+  if k == 0 { st } else { math.osc_step(st) }
+}
+
+on animate(cycles: num) -> list<action> {
+  let undamped = math.osc_bake(4, 0, 0.05, 80, 0)
+  let s1 = math.osc_step(undamped)
+  let s2 = math.osc_step(s1)
+  let s3 = math.osc_renorm(math.osc_step(s2))
+  let v3 = math.osc_velocity(s3)
+  let damped = math.osc_bake(5, 0.35, 0.05, 60, 0)
+  let d1 = math.osc_step(damped)
+  let energy_proxy = math.sum_compensated([s1.x, s2.x, s3.x, d1.x, cycles * 0.001])
+  [
+    turtle.pen(true),
+    turtle.color("blue"),
+    turtle.move(clamp(s3.x, -500, 500), clamp(v3 * 0.25, -500, 500)),
+    turtle.forward(clamp(abs(energy_proxy), 1, 200))
+  ]
+}

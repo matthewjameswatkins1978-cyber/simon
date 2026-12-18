@@ -49,6 +49,14 @@
       "types": "./dist/src/host/reference-capabilities.d.ts",
       "import": "./dist/src/host/reference-capabilities.js"
     },
+    "./edt-atlas": {
+      "types": "./dist/src/host/edt-atlas.d.ts",
+      "import": "./dist/src/host/edt-atlas.js"
+    },
+    "./audio": {
+      "types": "./dist/src/host/audio-capabilities.d.ts",
+      "import": "./dist/src/host/audio-capabilities.js"
+    },
     "./std": {
       "types": "./dist/src/stdlib/index.d.ts",
       "import": "./dist/src/stdlib/index.js"

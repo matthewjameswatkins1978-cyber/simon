@@ -1,0 +1,18 @@
+// 03: Sprite geometry & unsigned squared Euclidean distance field preparation
+// Note: dist2 values are unsigned squared Euclidean distances, NOT signed SDF.
+
+on prepare_sprite(pt: { x: num, y: num }) -> list<action> {
+  let mask = [
+    [false, false, false, false, false],
+    [false, true,  true,  false, false],
+    [false, true,  true,  false, false],
+    [false, false, false, false, false],
+    [false, false, false, false, false]
+  ]
+  let edt = gfx.edt_mask(mask)
+  let d2 = gfx.edt_sample(edt, clamp(round(pt.x), 0, 4), clamp(round(pt.y), 0, 4))
+  [
+    turtle.pen(true),
+    turtle.forward(clamp(sqrt(d2) * 20, 0, 200))
+  ]
+}

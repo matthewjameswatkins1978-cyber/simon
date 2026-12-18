@@ -1,0 +1,25 @@
+// 05: Cross-media composition driven by one shared closed-form spiral oscillator
+// Drives both adaptive Bezier visual geometry and polyphonic audio synthesis.
+
+fn pt_move(p: { x: num, y: num }) -> action = turtle.move(clamp(p.x, -400, 400), clamp(p.y, -400, 400))
+
+on compose(omega: num) -> list<action> {
+  let s0 = math.osc_bake(clamp(omega, 1, 20), 0.4, 0.15, 120, 0)
+  let s1 = math.osc_step(s0)
+  let s2 = math.osc_step(s1)
+  let s3 = math.osc_step(s2)
+  let curve = gfx.bezier_path(
+    { x: s0.x, y: 0 },
+    { x: s1.x, y: math.osc_velocity(s1) * 0.2 },
+    { x: s2.x, y: math.osc_velocity(s2) * 0.2 },
+    { x: s3.x, y: math.osc_velocity(s3) * 0.2 },
+    0.5
+  )
+  let visual = concat([turtle.color("rust"), turtle.pen(true)], map(curve, pt_move))
+  let events = [
+    { track: "osc_a", wave: "pd", param: 0.25, ratio: 1, step: round(s0.x / 10), startSec: 0.0, durSec: 0.45, gain: 0.18 },
+    { track: "osc_b", wave: "fm", param: 1.5,  ratio: 2, step: round(s1.x / 10), startSec: 0.2, durSec: 0.45, gain: 0.16 },
+    { track: "osc_c", wave: "sine", param: 0,  ratio: 1, step: round(s2.x / 10), startSec: 0.4, durSec: 0.50, gain: 0.14 }
+  ]
+  concat(visual, [audio.render_wav("cross_media", "adaa2-lut", "12-edo", 48000, 1.0, events)])
+}

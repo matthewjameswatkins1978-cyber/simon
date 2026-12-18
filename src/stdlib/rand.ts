@@ -2,6 +2,28 @@ import { DataBoundaryError } from "../core/data.js";
 import { PureLibrary, TYPE_NUM, typeRecord } from "../core/types.js";
 
 const TYPE_RAND_RES = typeRecord({ value: TYPE_NUM, seed: TYPE_NUM });
+const TYPE_PT_2D = typeRecord({ x: TYPE_NUM, y: TYPE_NUM });
+
+const GOLDEN = (Math.sqrt(5) - 1) / 2;
+const PLASTIC = Math.cbrt(0.5 + Math.sqrt(23 / 108)) + Math.cbrt(0.5 - Math.sqrt(23 / 108));
+const R2_A1 = 1 / PLASTIC;
+const R2_A2 = 1 / (PLASTIC * PLASTIC);
+const MAX_LOWDISC_INDEX = 1_000_000_000;
+
+function frac(x: number): number {
+  const r = x - Math.floor(x);
+  return r === 0 ? 0 : r;
+}
+
+function assertLowDiscIndex(idxRaw: number, label: string): number {
+  if (!Number.isSafeInteger(idxRaw) || idxRaw < 0 || idxRaw > MAX_LOWDISC_INDEX) {
+    throw new DataBoundaryError(
+      "INVALID_ARGUMENT",
+      `${label} requires integer index in [0, ${MAX_LOWDISC_INDEX}], got ${String(idxRaw)}`
+    );
+  }
+  return idxRaw;
+}
 
 function mulberryStep(seedRaw: number): { value: number; seed: number } {
   if (!Number.isSafeInteger(seedRaw)) {
@@ -67,6 +89,38 @@ export const STD_RAND: PureLibrary = {
         h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
         h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
         return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+      },
+    },
+    {
+      name: "rand.lowdisc_1d",
+      library: "std.rand",
+      version: "1",
+      params: [{ name: "index", type: TYPE_NUM }],
+      returnType: TYPE_NUM,
+      summary: "Deterministic golden-ratio 1D low-discrepancy sample in [0,1) for coverage/integration (not noise)",
+      impl: ([idxRaw], ctx) => {
+        const idx = assertLowDiscIndex(idxRaw as number, "rand.lowdisc_1d");
+        ctx.burnFuel(1);
+        return frac((idx + 1) * GOLDEN);
+      },
+    },
+    {
+      name: "rand.lowdisc_2d",
+      library: "std.rand",
+      version: "1",
+      params: [{ name: "index", type: TYPE_NUM }],
+      returnType: TYPE_PT_2D,
+      summary: "Deterministic Roberts R2 2D low-discrepancy point in [0,1)^2 for coverage/supersampling (not noise)",
+      impl: ([idxRaw], ctx) => {
+        const idx = assertLowDiscIndex(idxRaw as number, "rand.lowdisc_2d");
+        ctx.burnFuel(1);
+        ctx.alloc(1);
+        return Object.freeze(
+          Object.assign(Object.create(null), {
+            x: frac((idx + 1) * R2_A1),
+            y: frac((idx + 1) * R2_A2),
+          })
+        );
       },
     },
   ],

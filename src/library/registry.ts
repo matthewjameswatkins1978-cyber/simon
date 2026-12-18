@@ -11,6 +11,7 @@ import {
   TYPE_ACTION,
   typeToString,
 } from "../core/types.js";
+import { AUDIO_RENDER_MANIFEST } from "../host/audio-capabilities.js";
 import { CONSOLE_MANIFEST } from "../host/console-capabilities.js";
 import { EXHIBIT_MANIFEST } from "../host/exhibit-capabilities.js";
 import { REFERENCE_MANIFEST } from "../host/reference-capabilities.js";
@@ -393,6 +394,82 @@ export const CURATED_CONTRACT_OVERLAYS: Readonly<Record<string, ContractOverlay>
     roles: ["turtle_draw", "action_emitter"],
     failureCodes: ["CAPABILITY_NOT_GRANTED", "EFFECT_NOT_GRANTED", "VALUE_OUT_OF_RANGE", "ACTION_LIMIT_EXCEEDED"],
   },
+  "math.osc_bake": {
+    domains: ["math", "physics", "animation", "audio"],
+    roles: ["oscillator", "state_initializer"],
+    guarantees: ["Exact closed-form rotation/spiral coefficients for 0 <= gamma < omega0"],
+    failureCodes: ["INVALID_ARGUMENT", "ANGLE_OUT_OF_DOMAIN", "NON_FINITE_NUMBER"],
+  },
+  "math.osc_step": {
+    domains: ["math", "physics", "animation", "audio"],
+    roles: ["oscillator", "state_transition"],
+    guarantees: ["Zero-trig closed-form state advance; pure and deterministic"],
+    failureCodes: ["INVALID_ARGUMENT", "NON_FINITE_NUMBER"],
+  },
+  "math.osc_velocity": {
+    domains: ["math", "physics", "animation"],
+    roles: ["oscillator", "observer"],
+    failureCodes: ["INVALID_ARGUMENT", "NON_FINITE_NUMBER"],
+  },
+  "math.osc_renorm": {
+    domains: ["math", "physics", "animation"],
+    roles: ["oscillator", "stabilizer"],
+    guarantees: ["Applies only to undamped oscillators (gamma == 0)"],
+    failureCodes: ["INVALID_ARGUMENT", "NON_FINITE_NUMBER"],
+  },
+  "math.sum_compensated": {
+    domains: ["math", "numeric"],
+    roles: ["reduction", "precision"],
+    guarantees: ["Neumaier (1974) compensated summation preserving low-order rounding terms"],
+    failureCodes: ["NON_FINITE_NUMBER", "FUEL_EXHAUSTED"],
+  },
+  "rand.lowdisc_1d": {
+    domains: ["rand", "sampling", "math"],
+    roles: ["quasi_monte_carlo", "coverage"],
+    guarantees: ["Deterministic golden-ratio coverage sequence in [0,1); not general-purpose noise"],
+    failureCodes: ["INVALID_ARGUMENT"],
+  },
+  "rand.lowdisc_2d": {
+    domains: ["rand", "sampling", "graphics"],
+    roles: ["quasi_monte_carlo", "supersampling"],
+    guarantees: ["Deterministic Roberts R2 2D coverage point in [0,1)^2; not general-purpose noise"],
+    failureCodes: ["INVALID_ARGUMENT"],
+  },
+  "gfx.bezier_path": {
+    domains: ["graphics", "geometry", "curves"],
+    roles: ["tessellation", "adaptive_curve"],
+    guarantees: ["Strict convex-hull segment distance <= tol; fails closed on SEGMENT_BUDGET"],
+    failureCodes: ["INVALID_ARGUMENT", "NON_FINITE_NUMBER", "SEGMENT_BUDGET"],
+  },
+  "gfx.edt_mask": {
+    domains: ["graphics", "geometry", "sprites"],
+    roles: ["distance_transform", "grid"],
+    guarantees: ["Exact unsigned squared Euclidean distance transform (NOT signed SDF); embedded cap 16,384 cells"],
+    failureCodes: ["INVALID_ARGUMENT", "GRID_TOO_LARGE", "GRID_EMPTY", "LIST_TOO_LONG"],
+  },
+  "gfx.edt_sample": {
+    domains: ["graphics", "geometry", "sprites"],
+    roles: ["distance_transform", "sampler"],
+    failureCodes: ["INVALID_ARGUMENT", "INDEX_OUT_OF_BOUNDS"],
+  },
+  "audio.render_wav": {
+    domains: ["audio", "music", "capabilities"],
+    roles: ["offline_synthesis", "action_emitter"],
+    guarantees: ["Host-owned offline PCM16 WAV artifact; default ADAA2-LUT4096 or 4x oversampled FIR; validates limits before allocation"],
+    failureCodes: [
+      "CAPABILITY_NOT_GRANTED",
+      "EFFECT_NOT_GRANTED",
+      "INVALID_WAVE",
+      "NON_PERIODIC_FM_RATIO",
+      "INVALID_FREQUENCY",
+      "INVALID_TIMING",
+      "POLYPHONY_LIMIT",
+      "DURATION_LIMIT",
+      "WAV_SIZE_LIMIT",
+      "RENDER_MEMORY_LIMIT",
+      "CANCELLED",
+    ],
+  },
 };
 
 const STDLIB_META: Readonly<Record<string, ModuleMeta>> = {
@@ -675,6 +752,12 @@ export function createDefaultEcosystem(): LibraryEcosystem {
         version: "1",
         manifest: CONSOLE_MANIFEST,
         meta: { domains: ["graphics", "audio", "console", "capabilities"], summary: "Creative console drawing and tone capabilities" },
+      },
+      {
+        moduleId: "cap.audio_render",
+        version: "1",
+        manifest: AUDIO_RENDER_MANIFEST,
+        meta: { domains: ["audio", "music", "capabilities"], summary: "Offline anti-aliased WAV synthesis capability (audio.render_wav)" },
       },
     ],
   });

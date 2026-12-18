@@ -1,0 +1,20 @@
+// 04: Polyphonic offline synthesis rendered through host-granted audio.render_wav
+// Uses ADAA2-LUT4096 (default) or 4x oversampling with FIR filtering
+
+fn note_ev(track: text, wave: text, param: num, ratio: num, step: num, startSec: num, durSec: num, gain: num) -> {
+  track: text, wave: text, param: num, ratio: num, step: num, startSec: num, durSec: num, gain: num
+} = { track, wave, param, ratio, step, startSec, durSec, gain }
+
+on render_piece(mode: text) -> list<action> {
+  let events = [
+    note_ev("bass", "pd", 0.25, 1, -12, 0.0, 0.9, 0.20),
+    note_ev("bass", "pd", 0.25, 1, -5,  1.0, 0.9, 0.20),
+    note_ev("lead", "fm", 1.8,  2, 0,   0.0, 0.45, 0.16),
+    note_ev("lead", "fm", 1.8,  2, 4,   0.5, 0.45, 0.16),
+    note_ev("lead", "fm", 1.8,  2, 7,   1.0, 0.45, 0.16),
+    note_ev("lead", "fm", 1.8,  2, 12,  1.5, 0.45, 0.16),
+    note_ev("pad",  "sine", 0,  1, 7,   0.25, 1.5, 0.12),
+    note_ev("pad",  "sine", 0,  1, 11,  0.25, 1.5, 0.12)
+  ]
+  [audio.render_wav("polyphonic_demo", mode, "12-edo", 48000, 2.0, events)]
+}
