@@ -20,8 +20,11 @@ import {
 import { assertFinite, freezeRec } from "./color.js";
 import { assertCount } from "./noise.js";
 import { TYPE_SCENE, mkScene } from "./element.js";
+import { assertCanonicalRat, assertPositiveRat, RatValue } from "../../core/rational.js";
+import { quarterBeatsToSeconds, TYPE_RAT } from "../shared/contracts.js";
 
 export const TYPE_KEY = typeRecord({ frame: TYPE_NUM, value: TYPE_NUM, ease: TYPE_TEXT });
+export const TYPE_BEAT_KEY = typeRecord({ beat: TYPE_RAT, value: TYPE_NUM, ease: TYPE_TEXT });
 export const TYPE_MAT2D = typeRecord({ a: TYPE_NUM, b: TYPE_NUM, c: TYPE_NUM, d: TYPE_NUM, tx: TYPE_NUM, ty: TYPE_NUM });
 
 const MAX_KEYS = 256;
@@ -44,6 +47,22 @@ function evalTrack(keys: readonly KeyRec[], frame: number): number {
     }
   }
   return last.value;
+}
+
+function beatToFrame(beatRaw: unknown, tempoRaw: unknown, fpsRaw: unknown, label: string): number {
+  const beat = assertCanonicalRat(beatRaw);
+  if (beat.n < 0) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `${label}: beat must be non-negative`);
+  }
+  const tempo = assertPositiveRat(tempoRaw);
+  const fps = assertFinite(fpsRaw, `${label}.fps`);
+  if (fps <= 0 || fps > 240) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `${label}: fps must be in (0,240], got ${fps}`);
+  }
+  // exact rational beat -> seconds (shared Timebase arithmetic), then
+  // deterministic IEEE division to a fractional frame
+  const sec = quarterBeatsToSeconds(beat, tempo);
+  return (sec.n * fps) / sec.d;
 }
 
 export const ANIMATION_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
@@ -166,6 +185,79 @@ export const ANIMATION_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
         };
       });
       return evalTrack(keys, fps * tSec);
+    },
+  },
+  {
+    name: "gfx.beat_to_frame",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "beat", type: TYPE_RAT },
+      { name: "tempoBpm", type: TYPE_RAT },
+      { name: "fps", type: TYPE_NUM },
+    ],
+    returnType: TYPE_NUM,
+    summary:
+      "Exact rational beat position (quarter-beats at tempoBpm) to fractional frame at fps; the conversion chain uses shared Timebase rational arithmetic",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      return beatToFrame(args[0], args[1], args[2], "gfx.beat_to_frame");
+    },
+  },
+  {
+    name: "gfx.beat_keyframe_value",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "keys", type: typeList(TYPE_BEAT_KEY) },
+      { name: "tempoBpm", type: TYPE_RAT },
+      { name: "fps", type: TYPE_NUM },
+      { name: "beat", type: TYPE_RAT },
+    ],
+    returnType: TYPE_NUM,
+    summary:
+      "Evaluate a beat-domain keyframe track at a beat position: rhythm-driven animation for baby.sound/baby.connect signals; ease linear|hold|cosine; at most 256 keys",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const raw = args[0];
+      if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_KEYS) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.beat_keyframe_value.keys must be 1..${MAX_KEYS} keys`);
+      }
+      const keys = raw.map((kRaw, i) => {
+        const k = kRaw as { beat: RatValue; value: number; ease: string };
+        const frame = beatToFrame(k.beat, args[1], args[2], `gfx.beat_keyframe_value.keys[${i}].beat`);
+        const value = assertFinite(k.value, `gfx.beat_keyframe_value.keys[${i}].value`);
+        if (k.ease !== "linear" && k.ease !== "hold" && k.ease !== "cosine") {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.beat_keyframe_value.keys[${i}].ease must be linear|hold|cosine`);
+        }
+        return { frame, value, ease: k.ease };
+      });
+      const queryFrame = beatToFrame(args[3], args[1], args[2], "gfx.beat_keyframe_value.beat");
+      return evalTrack(keys, queryFrame);
+    },
+  },
+  {
+    name: "gfx.frames_for_beats",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "beats", type: TYPE_RAT },
+      { name: "tempoBpm", type: TYPE_RAT },
+      { name: "fps", type: TYPE_NUM },
+    ],
+    returnType: TYPE_NUM,
+    summary:
+      "Whole frames covering a positive beat span at constant tempo (half-open render window, rounded up); bounded scheduling for hosts",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const span = assertCanonicalRat(args[0]);
+      if (span.n <= 0) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.frames_for_beats.beats must be positive");
+      }
+      const tempo = assertPositiveRat(args[1]);
+      const fps = assertFinite(args[2], "gfx.frames_for_beats.fps");
+      if (fps <= 0 || fps > 240) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.frames_for_beats.fps must be in (0,240], got ${fps}`);
+      }
+      const sec = quarterBeatsToSeconds(span, tempo);
+      return Math.ceil((sec.n * fps) / sec.d);
     },
   },
 ]);

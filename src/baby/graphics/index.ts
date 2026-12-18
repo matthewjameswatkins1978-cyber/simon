@@ -341,6 +341,16 @@ export const BABY_GRAPHICS_EXAMPLES: readonly ExecutableExample[] = Object.freez
     capabilities: [],
     expectedStatus: "valid",
   },
+  {
+    title: "Rhythm-driven animation: beat keyframes at 120 bpm",
+    source: `on go() -> { state: num, actions: list<action> } {
+  let v = gfx.beat_keyframe_value([{beat: {n: 0, d: 1}, value: 0, ease: "linear"}, {beat: {n: 4, d: 1}, value: 1, ease: "cosine"}], {n: 120, d: 1}, 24, {n: 2, d: 1})
+  { state: v, actions: [] }
+}`,
+    libraries: ["baby.graphics"],
+    capabilities: [],
+    expectedStatus: "valid",
+  },
 ]);
 
 export const BABY_GRAPHICS_DOCS: readonly ExtendedDoc[] = Object.freeze([
