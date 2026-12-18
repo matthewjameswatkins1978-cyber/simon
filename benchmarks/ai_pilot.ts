@@ -110,6 +110,7 @@ function killProcessTree(pid: number | undefined): void {
       timeout: 1500,
     });
   } else {
+    // POSIX: killing the direct PID only; descendant termination is not guaranteed without a process-group/cgroup.
     try {
       process.kill(pid, "SIGKILL");
     } catch {
@@ -119,8 +120,8 @@ function killProcessTree(pid: number | undefined): void {
 }
 
 /**
- * Bounded async child-process runner that enforces stdout/stderr byte limits
- * incrementally DURING execution and kills the process tree immediately on overflow or timeout.
+ * Bounded async child-process runner that enforces per-stream stdout/stderr byte limits
+ * incrementally DURING execution and kills the target process on overflow or timeout.
  */
 function runBoundedChildProcess(
   exe: string,
@@ -799,7 +800,10 @@ export async function verifyAllPilotReferences(): Promise<{
 export interface PilotConditionSummary {
   readonly condition: PilotCondition;
   readonly language: PilotLanguage;
+  readonly decodingConstraint: "prompt_only" | "none";
   readonly sampleSize: number;
+  readonly attemptedEvaluations: number;
+  readonly unavailableEvaluations: number;
   readonly firstAttemptSyntaxValid: number;
   readonly firstAttemptBehaviouralPass: number;
   readonly repairSuccess: number;
@@ -860,6 +864,8 @@ export async function runAiPilot(
       let firstAttemptBehaviouralPass = 0;
       let repairSuccess = 0;
       let eventualPass = 0;
+      let attemptedEvaluations = 0;
+      let unavailableEvaluations = 0;
       let totalRepairAttempts = 0;
       let inputTokens = 0;
       let outputTokens = 0;
@@ -881,6 +887,11 @@ export async function runAiPilot(
           trust: "untrusted_generated",
           isolationBackend: options.isolationBackend,
         });
+        if (out.errorKind === "isolation_unavailable") {
+          unavailableEvaluations++;
+        } else {
+          attemptedEvaluations++;
+        }
         if (out.errorKind !== "syntax" && out.errorKind !== "isolation_unavailable") {
           firstAttemptSyntaxValid++;
         }
@@ -938,7 +949,10 @@ export async function runAiPilot(
       summaries.push({
         condition,
         language,
+        decodingConstraint: condition === "D_constrained_gbnf" ? "prompt_only" : "none",
         sampleSize: AI_PILOT_TASKS.length,
+        attemptedEvaluations,
+        unavailableEvaluations,
         firstAttemptSyntaxValid,
         firstAttemptBehaviouralPass,
         repairSuccess,
@@ -948,7 +962,7 @@ export async function runAiPilot(
         outputTokens,
         elapsedMs,
         capabilityViolations,
-        wilson95Eventual: wilsonInterval(eventualPass, AI_PILOT_TASKS.length),
+        wilson95Eventual: wilsonInterval(eventualPass, attemptedEvaluations),
         failureCategories,
       });
     }

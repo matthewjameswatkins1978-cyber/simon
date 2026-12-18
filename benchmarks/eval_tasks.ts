@@ -4,7 +4,6 @@
  * plus fair JS baselines, deterministic Mulberry32 shuffling, and Wilson 95% intervals.
  */
 
-import vm from "node:vm";
 import { check, plan } from "../src/core/index.js";
 import { desugarLispSpike } from "../src/experiments/lisp_spike.js";
 import { checkIr } from "../src/experiments/structured_ir.js";
@@ -230,74 +229,20 @@ function verifyCheckedProgram(taskId: string, checked: import("../src/core/types
   return { ok: true, kind: "ok" };
 }
 
-function verifyJsInSandbox(taskId: string, jsSource: string): { ok: boolean; kind: "syntax" | "semantic" | "runtime" | "ok"; reason?: string } {
-  const cleaned = jsSource.replace(/^\s*export\s+/gm, "");
-  let fn: (...args: unknown[]) => unknown;
-  try {
-    const ctx = vm.createContext(Object.create(null));
-    const script = new vm.Script(`"use strict";\n${cleaned}\n;({ draw: typeof draw === 'function' ? draw : null, render: typeof render === 'function' ? render : null, click: typeof click === 'function' ? click : null, simulate: typeof simulate === 'function' ? simulate : null, summarize: typeof summarize === 'function' ? summarize : null })`);
-    const exportsObj = script.runInContext(ctx, { timeout: 200 }) as Record<string, ((...a: unknown[]) => unknown) | null>;
-    const key = taskId === "G-W1" ? "draw" : taskId === "G-W2" ? "render" : taskId === "G-W3" || taskId === "M1" ? "click" : taskId === "G-W4" ? "simulate" : "summarize";
-    const found = exportsObj[key];
-    if (!found) return { ok: false, kind: "semantic", reason: `Missing function '${key}'` };
-    fn = found;
-  } catch (e) {
-    return { ok: false, kind: "syntax", reason: e instanceof Error ? e.message : String(e) };
-  }
-
-  try {
-    if (taskId === "G-W1") {
-      const got = fn({ steps: W1_STEPS });
-      return JSON.stringify(got) === JSON.stringify(oracleW1(W1_STEPS).actions) ? { ok: true, kind: "ok" } : { ok: false, kind: "runtime", reason: "W1 JS mismatch" };
-    }
-    if (taskId === "G-W2") {
-      const got = fn(W2_INPUT);
-      return JSON.stringify(got) === JSON.stringify(oracleW2(W2_INPUT).actions) ? { ok: true, kind: "ok" } : { ok: false, kind: "runtime", reason: "W2 JS mismatch" };
-    }
-    if (taskId === "G-W3" || taskId === "M1") {
-      let s = W3_INITIAL_STATE;
-      let o = W3_INITIAL_STATE;
-      for (const ev of W3_EVENTS) {
-        const res = fn(s, ev) as { state: typeof W3_INITIAL_STATE; actions: unknown[] };
-        const exp = oracleW3Step(o, ev);
-        if (JSON.stringify(res.state) !== JSON.stringify(exp.state)) return { ok: false, kind: "runtime", reason: "W3 JS mismatch" };
-        s = res.state;
-        o = exp.state;
-      }
-      if (taskId === "M1") {
-        const resD = fn({ count: 4, min: -2, max: 10 }, { op: "double", delta: 0 }) as { state: { count: number } };
-        if (resD.state.count !== 8) return { ok: false, kind: "runtime", reason: "M1 JS mismatch" };
-      }
-      return { ok: true, kind: "ok" };
-    }
-    if (taskId === "G-W4") {
-      const res = fn(W4_INITIAL_STATE, W4_EVENT) as { state: { pos: number; vel: number } };
-      const exp = oracleW4(W4_INITIAL_STATE, W4_EVENT).state;
-      return Math.abs(res.state.pos - exp.pos) < 1e-12 && Math.abs(res.state.vel - exp.vel) < 1e-12
-        ? { ok: true, kind: "ok" }
-        : { ok: false, kind: "runtime", reason: "W4 JS mismatch" };
-    }
-    if (taskId === "G-W5" || taskId === "M2") {
-      const res = fn(W5_EVENT) as { state: { count: number } };
-      if (taskId === "G-W5") {
-        return JSON.stringify(res.state) === JSON.stringify(oracleW5(W5_EVENT).state) ? { ok: true, kind: "ok" } : { ok: false, kind: "runtime", reason: "W5 JS mismatch" };
-      }
-      return res.state.count === 4 ? { ok: true, kind: "ok" } : { ok: false, kind: "runtime", reason: "M2 JS mismatch" };
-    }
-    return { ok: true, kind: "ok" };
-  } catch (e) {
-    return { ok: false, kind: "runtime", reason: e instanceof Error ? e.message : String(e) };
-  }
-}
-
 export function verifyTaskForRepresentation(
   taskId: string,
   repr: EvalRepresentation,
   candidateOutput: string
-): { ok: boolean; kind: "syntax" | "semantic" | "runtime" | "ok"; reason?: string; diagnostics?: unknown } {
+): { ok: boolean; kind: "syntax" | "semantic" | "runtime" | "isolation_unavailable" | "ok"; reason?: string; diagnostics?: unknown } {
   const ctx = { manifest: REFERENCE_MANIFEST };
   if (repr === "js-untyped" || repr === "js-validated") {
-    return verifyJsInSandbox(taskId, candidateOutput);
+    void taskId;
+    void candidateOutput;
+    return {
+      ok: false,
+      kind: "isolation_unavailable",
+      reason: "Fail-closed: untrusted JS execution is disabled until a qualified external isolation backend is configured (node:vm removed).",
+    };
   }
   if (repr === "simon-ir") {
     let parsed: unknown;

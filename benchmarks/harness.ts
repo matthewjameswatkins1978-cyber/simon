@@ -39,6 +39,8 @@ export interface EvalSuiteOptions {
 export interface RepresentationMetrics {
   readonly representation: EvalRepresentation;
   readonly sampleSize: number;
+  readonly attemptedEvaluations: number;
+  readonly unavailableEvaluations: number;
   readonly firstAttemptCorrect: number;
   readonly eventualCorrect: number;
   readonly failedAttempts: number;
@@ -114,6 +116,8 @@ export async function runEvalSuite(
     let modTotal = 0;
     let elapsedMs = 0;
     let sampleSize = 0;
+    let attemptedEvaluations = 0;
+    let unavailableEvaluations = 0;
 
     for (let trial = 0; trial < trials; trial++) {
       const ordered = shuffleSeeded(SIMON_003_TASKS, seed + trial * 101);
@@ -133,6 +137,7 @@ export async function runEvalSuite(
         }
 
         if (task.verifyText) {
+          attemptedEvaluations++;
           const ok = task.verifyText(res.text);
           if (ok) {
             firstAttemptCorrect++;
@@ -145,6 +150,11 @@ export async function runEvalSuite(
         }
 
         let verdict = verifyTaskForRepresentation(task.id, repr, res.text);
+        if (verdict.kind === "isolation_unavailable") {
+          unavailableEvaluations++;
+          continue;
+        }
+        attemptedEvaluations++;
         if (verdict.ok) {
           firstAttemptCorrect++;
           eventualCorrect++;
@@ -190,10 +200,12 @@ export async function runEvalSuite(
     byRepresentation.push({
       representation: repr,
       sampleSize,
+      attemptedEvaluations,
+      unavailableEvaluations,
       firstAttemptCorrect,
       eventualCorrect,
       failedAttempts,
-      wilson95Eventual: wilsonInterval(eventualCorrect, sampleSize),
+      wilson95Eventual: wilsonInterval(eventualCorrect, attemptedEvaluations),
       inputTokens,
       outputTokens,
       referenceOverheadTokens: refTokens,

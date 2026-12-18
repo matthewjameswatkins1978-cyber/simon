@@ -29,7 +29,7 @@ test("shuffleSeeded is deterministic for fixed seed and wilsonInterval bounds ar
   assert.ok(w.low > 0.4 && w.high < 1.0 && w.low < w.high);
 });
 
-test("verifyTaskForRepresentation verifies Simon IR and sandboxed JS accurately", () => {
+test("verifyTaskForRepresentation verifies Simon IR and fails closed on untrusted JS", () => {
   const c1 = check(fs.readFileSync("examples/w1_turtle_star.simon", "utf8"), { manifest: REFERENCE_MANIFEST });
   const irStr = JSON.stringify(astToIr(c1.ast!));
   assert.equal(verifyTaskForRepresentation("G-W1", "simon-ir", irStr).ok, true);
@@ -41,8 +41,9 @@ test("verifyTaskForRepresentation verifies Simon IR and sandboxed JS accurately"
     ).ok,
     true
   );
-  assert.equal(verifyTaskForRepresentation("G-W1", "js-untyped", JS_W1).ok, true);
-  assert.equal(verifyTaskForRepresentation("G-W1", "js-untyped", "function draw() { return []; }").ok, false);
+  const jsRes = verifyTaskForRepresentation("G-W1", "js-untyped", JS_W1);
+  assert.equal(jsRes.ok, false);
+  assert.equal(jsRes.kind, "isolation_unavailable");
 });
 
 test("discoverModelAccess never exposes secret values", () => {
@@ -73,5 +74,7 @@ test("runEvalSuite records multi-representation metrics and Wilson bounds with m
   assert.equal(report.status, "COMPLETED");
   assert.equal(report.byRepresentation.length, 2);
   assert.equal(report.byRepresentation[0]!.reasoningTokensAvailable, false);
-  assert.equal(report.byRepresentation[1]!.firstAttemptCorrect >= 5, true);
+  assert.equal(report.byRepresentation[1]!.attemptedEvaluations, 4);
+  assert.equal(report.byRepresentation[1]!.unavailableEvaluations, report.byRepresentation[1]!.sampleSize - 4);
+  assert.equal(report.byRepresentation[1]!.eventualCorrect, 4);
 });

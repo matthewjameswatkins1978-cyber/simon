@@ -164,9 +164,14 @@ test("runAiPilot(null) reports PENDING_MODEL_ACCESS, and mockAdapter refuses unt
   });
   assert.equal(report.status, "COMPLETED");
   for (const s of report.summaries) {
+    assert.equal(s.decodingConstraint, s.condition === "D_constrained_gbnf" ? "prompt_only" : "none");
     if (s.language === "simon") {
+      assert.equal(s.attemptedEvaluations, 10);
+      assert.equal(s.unavailableEvaluations, 0);
       assert.equal(s.eventualPass, 10);
     } else {
+      assert.equal(s.attemptedEvaluations, 0);
+      assert.equal(s.unavailableEvaluations, 10);
       assert.equal(s.eventualPass, 0);
       assert.equal(s.failureCategories.isolation_unavailable, 10);
     }
