@@ -1,0 +1,193 @@
+/*
+ * Simon Baby Graphics — PRESS personality: woodcut, linocut, screenprint,
+ * risograph.
+ *
+ * Two curated recipes:
+ *   gfx.press_woodcut — block-print contrast: posterised tone bands cut across
+ *                       the region at an angle; band weights carry the tone,
+ *                       with gouge irregularity along band edges.
+ *   gfx.press_riso    — multi-plate screenprint/riso: takes per-plate scene
+ *                       layers, applies seeded printing misregistration and
+ *                       uneven ink opacity (paper absorption), plus optional
+ *                       paper-grain overlay dots.
+ *
+ * Adjustable procedural processes; pure and deterministic from seeds.
+ * Clean-room MIT.
+ */
+import { DataBoundaryError } from "../../core/data.js";
+import {
+  PureFnContract,
+  SimonValue,
+  TYPE_NUM,
+  TYPE_TEXT,
+  typeList,
+  typeRecord,
+} from "../../core/types.js";
+import { assertHex, assertFinite, freezeRec } from "./color.js";
+import { hash2, mulberry32, assertSeed, assertCount } from "./noise.js";
+import {
+  TYPE_PT,
+  TYPE_SCENE,
+  hatchPolygon,
+  mkEl,
+  mkScene,
+  assertElementCount,
+  ptsFrom,
+} from "./element.js";
+
+export const TYPE_RISO_LAYER = typeRecord({
+  scene: TYPE_SCENE,
+  hex: TYPE_TEXT,
+});
+
+function clamp01(x: number): number {
+  return x < 0 ? 0 : x > 1 ? 1 : x;
+}
+
+function assertPos(v: unknown, label: string, max: number): number {
+  const n = assertFinite(v, label);
+  if (n <= 0 || n > max) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `${label} must be in (0,${max}], got ${n}`);
+  }
+  return n;
+}
+
+interface SceneRec {
+  kind: string;
+  background: string;
+  elements: ReadonlyArray<Record<string, unknown>>;
+}
+
+export const PRESS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
+  {
+    name: "gfx.press_woodcut",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "tone", type: TYPE_NUM },
+      { name: "bands", type: TYPE_NUM },
+      { name: "angleDeg", type: TYPE_NUM },
+      { name: "weight", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Woodcut/linocut block contrast: tone bands across the polygon, stroke weight rising with darkness; seeded gouge irregularity on every band",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.press_woodcut.region", 3);
+      const tone = clamp01(assertFinite(args[1], "gfx.press_woodcut.tone"));
+      const bands = assertCount(args[2], "gfx.press_woodcut.bands", 24);
+      const angleDeg = assertFinite(args[3], "gfx.press_woodcut.angleDeg");
+      const weight = assertPos(args[4], "gfx.press_woodcut.weight", 100);
+      const seed = assertSeed(args[5], "gfx.press_woodcut.seed");
+      if (bands < 2) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.press_woodcut.bands must be in [2,24], got ${bands}`);
+      }
+
+      // derive region height to get band spacing; bands stack across tone
+      let minY = Infinity, maxY = -Infinity;
+      const rad = (-angleDeg * Math.PI) / 180;
+      const cos = Math.cos(rad), sin = Math.sin(rad);
+      for (const p of poly) {
+        const y = p.x * sin + p.y * cos;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+      const spacing = Math.max(1e-3, (maxY - minY) / bands);
+
+      // dark tones carve fewer (thicker) bands; light tones keep thin bands
+      const segs = hatchPolygon(poly, spacing, angleDeg);
+      assertElementCount(segs.length, "gfx.press_woodcut");
+      const rng = mulberry32(seed);
+      const elements = segs.map((s, i) => {
+        const bandTone = clamp01(tone * (0.7 + hash2(i, 3, seed) * 0.6));
+        const w = Math.max(0.01, weight * (0.15 + bandTone * 1.6));
+        const j = weight * 0.18 * (1 - bandTone); // gouge: light bands wobble more
+        return mkEl({
+          shape: "line",
+          x1: s[0].x + (rng() - 0.5) * j,
+          y1: s[0].y + (rng() - 0.5) * j,
+          x2: s[1].x + (rng() - 0.5) * j,
+          y2: s[1].y + (rng() - 0.5) * j,
+          strokeWidth: w,
+          stroke: "#20140c",
+          opacity: 1,
+        });
+      });
+      return mkScene("#e8dcc2", elements);
+    },
+  },
+  {
+    name: "gfx.press_riso",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "plates", type: typeList(TYPE_RISO_LAYER) },
+      { name: "spread", type: TYPE_NUM },
+      { name: "grain", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Screenprint/riso multi-plate print: seeded misregistration offsets per plate, uneven ink opacity from paper absorption, and optional paper-grain dots (grain in [0,1]); plate 0 stays registered",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const raw = args[0];
+      if (!Array.isArray(raw) || raw.length < 2 || raw.length > 8) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.press_riso.plates must be a list of 2..8 layers");
+      }
+      const spread = assertFinite(args[1], "gfx.press_riso.spread");
+      const grain = clamp01(assertFinite(args[2], "gfx.press_riso.grain"));
+      const seed = assertSeed(args[3], "gfx.press_riso.seed");
+      if (spread < 0 || spread > 100) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.press_riso.spread must be in [0,100], got ${spread}`);
+      }
+
+      const elements: unknown[] = [];
+      const rng = mulberry32(seed);
+      for (let i = 0; i < raw.length; i++) {
+        const layer = raw[i] as { scene: SceneRec; hex: string };
+        const hex = assertHex(layer.hex, `gfx.press_riso.plates[${i}].hex`);
+        const scene = layer.scene;
+        if (!scene || scene.kind !== "scene" || !Array.isArray(scene.elements)) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.press_riso.plates[${i}].scene must be a graphic_scene`);
+        }
+        // plate 0 anchored; later plates misregister like real multi-pass printing
+        const dx = i === 0 ? 0 : (hash2(i, 1, seed) - 0.5) * 2 * spread;
+        const dy = i === 0 ? 0 : (hash2(i, 2, seed) - 0.5) * 2 * spread;
+        for (const el of scene.elements) {
+          const e = el as Record<string, unknown>;
+          // uneven absorption: per-element ink opacity wobble
+          const absorb = 0.82 + rng() * 0.18;
+          elements.push(freezeRec({
+            ...e,
+            x1: (e.x1 as number) + dx, y1: (e.y1 as number) + dy,
+            x2: (e.x2 as number) + dx, y2: (e.y2 as number) + dy,
+            x: (e.x as number) + dx, y: (e.y as number) + dy,
+            cx: (e.cx as number) + dx, cy: (e.cy as number) + dy,
+            fill: e.fill !== "none" ? hex : "none",
+            stroke: e.stroke !== "none" ? hex : "none",
+            opacity: clamp01((e.opacity as number) * absorb),
+            points: Object.freeze((e.points as ReadonlyArray<{ x: number; y: number }>).map((p) =>
+              freezeRec({ x: p.x + dx, y: p.y + dy }))),
+          }));
+        }
+      }
+      assertElementCount(elements.length, "gfx.press_riso");
+
+      // paper grain: sparse translucent fibre dots on top, bounded to 96
+      const grainDots = Math.round(grain * 96);
+      for (let g = 0; g < grainDots; g++) {
+        elements.push(mkEl({
+          shape: "circle",
+          cx: hash2(g, 41, seed) * 400 - 200,
+          cy: hash2(g, 43, seed) * 300 - 150,
+          r: 0.4 + hash2(g, 47, seed) * 1.2,
+          fill: "#000000",
+          opacity: 0.03 + hash2(g, 53, seed) * 0.05,
+        }));
+      }
+      return mkScene("#f4efe4", elements);
+    },
+  },
+]);

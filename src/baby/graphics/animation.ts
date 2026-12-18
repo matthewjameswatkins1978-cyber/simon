@@ -1,0 +1,171 @@
+/*
+ * Simon Baby Graphics — keyframe/timeline animation helpers.
+ *
+ * Pure keyframe evaluation over bounded tracks (aligned with the shared
+ * Timebase: hosts drive frames; the interpreter never runs in a callback).
+ * Frame-driven scene transforms bake affine matrices into scene geometry so
+ * every frame remains an editable graphic_scene.
+ *
+ * Clean-room MIT; deterministic; bounded.
+ */
+import { DataBoundaryError } from "../../core/data.js";
+import {
+  PureFnContract,
+  SimonValue,
+  TYPE_NUM,
+  TYPE_TEXT,
+  typeList,
+  typeRecord,
+} from "../../core/types.js";
+import { assertFinite, freezeRec } from "./color.js";
+import { assertCount } from "./noise.js";
+import { TYPE_SCENE, mkScene } from "./element.js";
+
+export const TYPE_KEY = typeRecord({ frame: TYPE_NUM, value: TYPE_NUM, ease: TYPE_TEXT });
+export const TYPE_MAT2D = typeRecord({ a: TYPE_NUM, b: TYPE_NUM, c: TYPE_NUM, d: TYPE_NUM, tx: TYPE_NUM, ty: TYPE_NUM });
+
+const MAX_KEYS = 256;
+
+interface KeyRec { frame: number; value: number; ease: string }
+
+function evalTrack(keys: readonly KeyRec[], frame: number): number {
+  const sorted = keys.slice().sort((p, q) => p.frame - q.frame);
+  if (frame <= sorted[0]!.frame) return sorted[0]!.value;
+  const last = sorted[sorted.length - 1]!;
+  if (frame >= last.frame) return last.value;
+  for (let i = 0; i + 1 < sorted.length; i++) {
+    const a = sorted[i]!, b = sorted[i + 1]!;
+    if (frame >= a.frame && frame <= b.frame) {
+      const span = b.frame - a.frame;
+      const t = span === 0 ? 0 : (frame - a.frame) / span;
+      const e = a.ease;
+      const w = e === "hold" ? 0 : e === "cosine" ? (1 - Math.cos(t * Math.PI)) / 2 : t;
+      return a.value + (b.value - a.value) * w;
+    }
+  }
+  return last.value;
+}
+
+export const ANIMATION_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
+  {
+    name: "gfx.keyframe_value",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "keys", type: typeList(TYPE_KEY) },
+      { name: "frame", type: TYPE_NUM },
+    ],
+    returnType: TYPE_NUM,
+    summary:
+      "Evaluate a keyframe track at a frame: ease 'linear'|'hold'|'cosine'; clamps outside the key range; at most 256 keys",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const raw = args[0];
+      if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_KEYS) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.keyframe_value.keys must be 1..${MAX_KEYS} keys`);
+      }
+      const keys: KeyRec[] = raw.map((kRaw, i) => {
+        const k = kRaw as KeyRec;
+        const frame = assertFinite(k.frame, `gfx.keyframe_value.keys[${i}].frame`);
+        const value = assertFinite(k.value, `gfx.keyframe_value.keys[${i}].value`);
+        if (k.ease !== "linear" && k.ease !== "hold" && k.ease !== "cosine") {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.keyframe_value.keys[${i}].ease must be linear|hold|cosine`);
+        }
+        return { frame, value, ease: k.ease };
+      });
+      const frame = assertFinite(args[1], "gfx.keyframe_value.frame");
+      return evalTrack(keys, frame);
+    },
+  },
+  {
+    name: "gfx.transform_scene",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "scene", type: TYPE_SCENE },
+      { name: "m", type: TYPE_MAT2D },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Bake an affine transform into scene geometry (text keeps its x/y translation); every frame stays an editable graphic_scene",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const scene = args[0] as unknown as {
+        kind: string; background: string;
+        elements: ReadonlyArray<Record<string, unknown>>;
+      };
+      if (!scene || scene.kind !== "scene" || !Array.isArray(scene.elements)) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.transform_scene.scene must be a graphic_scene");
+      }
+      const m = args[1] as unknown as { a: number; b: number; c: number; d: number; tx: number; ty: number };
+      for (const k of ["a", "b", "c", "d", "tx", "ty"] as const) {
+        assertFinite(m[k], `gfx.transform_scene.m.${k}`);
+      }
+      const tp = (x: number, y: number): { x: number; y: number } => ({
+        x: m.a * x + m.c * y + m.tx,
+        y: m.b * x + m.d * y + m.ty,
+      });
+      const elements = scene.elements.map((elRaw) => {
+        const e = elRaw as Record<string, unknown>;
+        const shape = e.shape as string;
+        if (shape === "text") {
+          const p = tp(e.x as number, e.y as number);
+          return freezeRec({ ...e, x: p.x, y: p.y });
+        }
+        if (shape === "line") {
+          const p1 = tp(e.x1 as number, e.y1 as number);
+          const p2 = tp(e.x2 as number, e.y2 as number);
+          return freezeRec({ ...e, x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y });
+        }
+        if (shape === "circle") {
+          const p = tp(e.cx as number, e.cy as number);
+          return freezeRec({ ...e, cx: p.x, cy: p.y, r: (e.r as number) * Math.abs(m.a || 1) });
+        }
+        if (shape === "polygon" || shape === "polyline") {
+          const pts = (e.points as ReadonlyArray<{ x: number; y: number }>).map((pt) => freezeRec(tp(pt.x, pt.y)));
+          return freezeRec({ ...e, points: Object.freeze(pts) });
+        }
+        // rect: transform corner; width/height scale without rotation support
+        const p = tp(e.x as number, e.y as number);
+        return freezeRec({
+          ...e,
+          x: p.x,
+          y: p.y,
+          width: (e.width as number) * Math.abs(m.a || 1),
+          height: (e.height as number) * Math.abs(m.d || 1),
+        });
+      });
+      return mkScene(scene.background, elements);
+    },
+  },
+  {
+    name: "gfx.track_sample",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "keys", type: typeList(TYPE_KEY) },
+      { name: "fps", type: TYPE_NUM },
+      { name: "tSec", type: TYPE_NUM },
+    ],
+    returnType: TYPE_NUM,
+    summary: "Evaluate a keyframe track at a wall time (frame = fps * tSec), for external-signal-driven animation",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const raw = args[0];
+      if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_KEYS) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.track_sample.keys must be 1..${MAX_KEYS} keys`);
+      }
+      const fps = assertFinite(args[1], "gfx.track_sample.fps");
+      if (fps <= 0 || fps > 240) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.track_sample.fps must be in (0,240], got ${fps}`);
+      }
+      const tSec = assertFinite(args[2], "gfx.track_sample.tSec");
+      const keys: KeyRec[] = raw.map((kRaw, i) => {
+        const k = kRaw as KeyRec;
+        return {
+          frame: assertFinite(k.frame, `gfx.track_sample.keys[${i}].frame`),
+          value: assertFinite(k.value, `gfx.track_sample.keys[${i}].value`),
+          ease: k.ease,
+        };
+      });
+      return evalTrack(keys, fps * tSec);
+    },
+  },
+]);
