@@ -1,0 +1,458 @@
+{
+  "round": "SIMON-MUSIC-006",
+  "method": "4-term Blackman-Harris window; harmonic bins within +/-4 bins of k*f0; alias-to-harmonic power ratio in dB; frequencies are exact non-Nyquist-divisor FFT bins",
+  "sampleRate": 48000,
+  "fftSize": 8192,
+  "frequenciesHz": [
+    357.422,
+    626.953,
+    1013.672,
+    1470.703,
+    2244.141,
+    2982.422,
+    3521.484,
+    4353.516
+  ],
+  "cases": [
+    {
+      "wave": "sine",
+      "bin": 61,
+      "freqHz": 357.422,
+      "aliasDb": {
+        "naive": -133.43,
+        "adaa1_lut4096": -104.03,
+        "adaa2_lut4096": -71.42,
+        "oversample4_fir63": -133.4
+      }
+    },
+    {
+      "wave": "sine",
+      "bin": 107,
+      "freqHz": 626.953,
+      "aliasDb": {
+        "naive": -133.33,
+        "adaa1_lut4096": -108.9,
+        "adaa2_lut4096": -81.19,
+        "oversample4_fir63": -133.3
+      }
+    },
+    {
+      "wave": "sine",
+      "bin": 173,
+      "freqHz": 1013.672,
+      "aliasDb": {
+        "naive": -133.3,
+        "adaa1_lut4096": -113.06,
+        "adaa2_lut4096": -89.55,
+        "oversample4_fir63": -133.27
+      }
+    },
+    {
+      "wave": "sine",
+      "bin": 251,
+      "freqHz": 1470.703,
+      "aliasDb": {
+        "naive": -133.29,
+        "adaa1_lut4096": -116.26,
+        "adaa2_lut4096": -96.04,
+        "oversample4_fir63": -133.27
+      }
+    },
+    {
+      "wave": "sine",
+      "bin": 383,
+      "freqHz": 2244.141,
+      "aliasDb": {
+        "naive": -133.28,
+        "adaa1_lut4096": -119.85,
+        "adaa2_lut4096": -103.45,
+        "oversample4_fir63": -133.28
+      }
+    },
+    {
+      "wave": "sine",
+      "bin": 509,
+      "freqHz": 2982.422,
+      "aliasDb": {
+        "naive": -133.28,
+        "adaa1_lut4096": -122.22,
+        "adaa2_lut4096": -108.48,
+        "oversample4_fir63": -133.28
+      }
+    },
+    {
+      "wave": "sine",
+      "bin": 601,
+      "freqHz": 3521.484,
+      "aliasDb": {
+        "naive": -133.28,
+        "adaa1_lut4096": -123.57,
+        "adaa2_lut4096": -111.44,
+        "oversample4_fir63": -133.28
+      }
+    },
+    {
+      "wave": "sine",
+      "bin": 743,
+      "freqHz": 4353.516,
+      "aliasDb": {
+        "naive": -133.28,
+        "adaa1_lut4096": -125.24,
+        "adaa2_lut4096": -115.25,
+        "oversample4_fir63": -133.28
+      }
+    },
+    {
+      "wave": "pd_b0.10",
+      "bin": 61,
+      "freqHz": 357.422,
+      "aliasDb": {
+        "naive": -50.13,
+        "adaa1_lut4096": -56.88,
+        "adaa2_lut4096": -61.61,
+        "oversample4_fir63": -67.5
+      }
+    },
+    {
+      "wave": "pd_b0.10",
+      "bin": 107,
+      "freqHz": 626.953,
+      "aliasDb": {
+        "naive": -42.58,
+        "adaa1_lut4096": -49.15,
+        "adaa2_lut4096": -54.21,
+        "oversample4_fir63": -59.46
+      }
+    },
+    {
+      "wave": "pd_b0.10",
+      "bin": 173,
+      "freqHz": 1013.672,
+      "aliasDb": {
+        "naive": -37.35,
+        "adaa1_lut4096": -45.27,
+        "adaa2_lut4096": -51.53,
+        "oversample4_fir63": -60.58
+      }
+    },
+    {
+      "wave": "pd_b0.10",
+      "bin": 251,
+      "freqHz": 1470.703,
+      "aliasDb": {
+        "naive": -30.92,
+        "adaa1_lut4096": -37.6,
+        "adaa2_lut4096": -43.11,
+        "oversample4_fir63": -51.8
+      }
+    },
+    {
+      "wave": "pd_b0.10",
+      "bin": 383,
+      "freqHz": 2244.141,
+      "aliasDb": {
+        "naive": -24.29,
+        "adaa1_lut4096": -29.82,
+        "adaa2_lut4096": -34.31,
+        "oversample4_fir63": -39.05
+      }
+    },
+    {
+      "wave": "pd_b0.10",
+      "bin": 509,
+      "freqHz": 2982.422,
+      "aliasDb": {
+        "naive": -19.15,
+        "adaa1_lut4096": -25.43,
+        "adaa2_lut4096": -31.03,
+        "oversample4_fir63": -43.8
+      }
+    },
+    {
+      "wave": "pd_b0.10",
+      "bin": 601,
+      "freqHz": 3521.484,
+      "aliasDb": {
+        "naive": -14.92,
+        "adaa1_lut4096": -20.69,
+        "adaa2_lut4096": -25.57,
+        "oversample4_fir63": -30.78
+      }
+    },
+    {
+      "wave": "pd_b0.10",
+      "bin": 743,
+      "freqHz": 4353.516,
+      "aliasDb": {
+        "naive": -13.1,
+        "adaa1_lut4096": -20.1,
+        "adaa2_lut4096": -25.58,
+        "oversample4_fir63": -35.47
+      }
+    },
+    {
+      "wave": "pd_b0.25",
+      "bin": 61,
+      "freqHz": 357.422,
+      "aliasDb": {
+        "naive": -63.02,
+        "adaa1_lut4096": -69.94,
+        "adaa2_lut4096": -69.92,
+        "oversample4_fir63": -81.02
+      }
+    },
+    {
+      "wave": "pd_b0.25",
+      "bin": 107,
+      "freqHz": 626.953,
+      "aliasDb": {
+        "naive": -55.62,
+        "adaa1_lut4096": -62.51,
+        "adaa2_lut4096": -67.62,
+        "oversample4_fir63": -73.78
+      }
+    },
+    {
+      "wave": "pd_b0.25",
+      "bin": 173,
+      "freqHz": 1013.672,
+      "aliasDb": {
+        "naive": -49.03,
+        "adaa1_lut4096": -55.58,
+        "adaa2_lut4096": -60.63,
+        "oversample4_fir63": -65.02
+      }
+    },
+    {
+      "wave": "pd_b0.25",
+      "bin": 251,
+      "freqHz": 1470.703,
+      "aliasDb": {
+        "naive": -45.01,
+        "adaa1_lut4096": -52.41,
+        "adaa2_lut4096": -58.06,
+        "oversample4_fir63": -64.69
+      }
+    },
+    {
+      "wave": "pd_b0.25",
+      "bin": 383,
+      "freqHz": 2244.141,
+      "aliasDb": {
+        "naive": -38.15,
+        "adaa1_lut4096": -44.5,
+        "adaa2_lut4096": -49.55,
+        "oversample4_fir63": -55.65
+      }
+    },
+    {
+      "wave": "pd_b0.25",
+      "bin": 509,
+      "freqHz": 2982.422,
+      "aliasDb": {
+        "naive": -36.32,
+        "adaa1_lut4096": -44.33,
+        "adaa2_lut4096": -50.25,
+        "oversample4_fir63": -60.5
+      }
+    },
+    {
+      "wave": "pd_b0.25",
+      "bin": 601,
+      "freqHz": 3521.484,
+      "aliasDb": {
+        "naive": -31.32,
+        "adaa1_lut4096": -37.27,
+        "adaa2_lut4096": -42.15,
+        "oversample4_fir63": -47.57
+      }
+    },
+    {
+      "wave": "pd_b0.25",
+      "bin": 743,
+      "freqHz": 4353.516,
+      "aliasDb": {
+        "naive": -31.31,
+        "adaa1_lut4096": -40.5,
+        "adaa2_lut4096": -48.19,
+        "oversample4_fir63": -58.4
+      }
+    },
+    {
+      "wave": "fm_r3_i1.6",
+      "bin": 61,
+      "freqHz": 357.422,
+      "aliasDb": {
+        "naive": -133.13,
+        "adaa1_lut4096": -93.12,
+        "adaa2_lut4096": -71.45,
+        "oversample4_fir63": -133.12
+      }
+    },
+    {
+      "wave": "fm_r3_i1.6",
+      "bin": 107,
+      "freqHz": 626.953,
+      "aliasDb": {
+        "naive": -133.23,
+        "adaa1_lut4096": -98.12,
+        "adaa2_lut4096": -81.29,
+        "oversample4_fir63": -133.23
+      }
+    },
+    {
+      "wave": "fm_r3_i1.6",
+      "bin": 173,
+      "freqHz": 1013.672,
+      "aliasDb": {
+        "naive": -108.15,
+        "adaa1_lut4096": -102.17,
+        "adaa2_lut4096": -89.81,
+        "oversample4_fir63": -122.25
+      }
+    },
+    {
+      "wave": "fm_r3_i1.6",
+      "bin": 251,
+      "freqHz": 1470.703,
+      "aliasDb": {
+        "naive": -66.51,
+        "adaa1_lut4096": -71.24,
+        "adaa2_lut4096": -75.84,
+        "oversample4_fir63": -82.44
+      }
+    },
+    {
+      "wave": "fm_r3_i1.6",
+      "bin": 383,
+      "freqHz": 2244.141,
+      "aliasDb": {
+        "naive": -33.35,
+        "adaa1_lut4096": -38.09,
+        "adaa2_lut4096": -42.61,
+        "oversample4_fir63": -48.18
+      }
+    },
+    {
+      "wave": "fm_r3_i1.6",
+      "bin": 509,
+      "freqHz": 2982.422,
+      "aliasDb": {
+        "naive": -22.4,
+        "adaa1_lut4096": -28.43,
+        "adaa2_lut4096": -34.43,
+        "oversample4_fir63": -71.82
+      }
+    },
+    {
+      "wave": "fm_r3_i1.6",
+      "bin": 601,
+      "freqHz": 3521.484,
+      "aliasDb": {
+        "naive": -10.79,
+        "adaa1_lut4096": -14.61,
+        "adaa2_lut4096": -18.31,
+        "oversample4_fir63": -23.02
+      }
+    },
+    {
+      "wave": "fm_r3_i1.6",
+      "bin": 743,
+      "freqHz": 4353.516,
+      "aliasDb": {
+        "naive": -10.79,
+        "adaa1_lut4096": -17.05,
+        "adaa2_lut4096": -23.12,
+        "oversample4_fir63": -70.16
+      }
+    },
+    {
+      "wave": "fm_r3_i2.5",
+      "bin": 61,
+      "freqHz": 357.422,
+      "aliasDb": {
+        "naive": -133.44,
+        "adaa1_lut4096": -89.5,
+        "adaa2_lut4096": -71.5,
+        "oversample4_fir63": -133.44
+      }
+    },
+    {
+      "wave": "fm_r3_i2.5",
+      "bin": 107,
+      "freqHz": 626.953,
+      "aliasDb": {
+        "naive": -133.33,
+        "adaa1_lut4096": -94.6,
+        "adaa2_lut4096": -81.45,
+        "oversample4_fir63": -133.33
+      }
+    },
+    {
+      "wave": "fm_r3_i2.5",
+      "bin": 173,
+      "freqHz": 1013.672,
+      "aliasDb": {
+        "naive": -77.95,
+        "adaa1_lut4096": -82.15,
+        "adaa2_lut4096": -84.96,
+        "oversample4_fir63": -92.48
+      }
+    },
+    {
+      "wave": "fm_r3_i2.5",
+      "bin": 251,
+      "freqHz": 1470.703,
+      "aliasDb": {
+        "naive": -44.33,
+        "adaa1_lut4096": -48.87,
+        "adaa2_lut4096": -53.34,
+        "oversample4_fir63": -60.34
+      }
+    },
+    {
+      "wave": "fm_r3_i2.5",
+      "bin": 383,
+      "freqHz": 2244.141,
+      "aliasDb": {
+        "naive": -19.27,
+        "adaa1_lut4096": -23.66,
+        "adaa2_lut4096": -27.85,
+        "oversample4_fir63": -34.14
+      }
+    },
+    {
+      "wave": "fm_r3_i2.5",
+      "bin": 509,
+      "freqHz": 2982.422,
+      "aliasDb": {
+        "naive": -12.06,
+        "adaa1_lut4096": -17.78,
+        "adaa2_lut4096": -23.37,
+        "oversample4_fir63": -61.58
+      }
+    },
+    {
+      "wave": "fm_r3_i2.5",
+      "bin": 601,
+      "freqHz": 3521.484,
+      "aliasDb": {
+        "naive": -3.59,
+        "adaa1_lut4096": -7.6,
+        "adaa2_lut4096": -11.14,
+        "oversample4_fir63": -16.94
+      }
+    },
+    {
+      "wave": "fm_r3_i2.5",
+      "bin": 743,
+      "freqHz": 4353.516,
+      "aliasDb": {
+        "naive": -3.59,
+        "adaa1_lut4096": -10.03,
+        "adaa2_lut4096": -15.73,
+        "oversample4_fir63": -63.49
+      }
+    }
+  ]
+}

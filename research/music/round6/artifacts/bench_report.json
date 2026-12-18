@@ -1,0 +1,861 @@
+{
+  "round": "SIMON-MUSIC-006",
+  "node": "v24.19.0",
+  "platform": "win32/x64",
+  "observedAt": "2026-12-18T14:49:54.068Z",
+  "voiceLeading": {
+    "fixedScenarios": [
+      {
+        "id": "keyboard_12edo",
+        "tuning": "12-edo",
+        "chords": 5,
+        "voices": 4,
+        "constrainedMs": 27.549,
+        "relaxedMs": 28.088,
+        "greedyMs": 0.626,
+        "candidateCounts": [
+          120,
+          117,
+          117,
+          93,
+          120
+        ],
+        "transitionsTested": 49770,
+        "constrainedCost": 130,
+        "relaxedCost": 80,
+        "greedyCost": 130,
+        "constrainedViolations": 0,
+        "relaxedViolations": 12,
+        "greedyViolations": 4,
+        "oracleCost": 130,
+        "oracleMatches": true,
+        "algorithmicBytes": 20064
+      },
+      {
+        "id": "guitar_12edo",
+        "tuning": "12-edo",
+        "chords": 5,
+        "voices": 4,
+        "constrainedMs": 1.053,
+        "relaxedMs": 1.015,
+        "greedyMs": 0.225,
+        "candidateCounts": [
+          14,
+          12,
+          12,
+          29,
+          14
+        ],
+        "transitionsTested": 1052,
+        "constrainedCost": 272,
+        "relaxedCost": 188,
+        "greedyCost": 188,
+        "constrainedViolations": 0,
+        "relaxedViolations": 1,
+        "greedyViolations": 1,
+        "oracleCost": 272,
+        "oracleMatches": true,
+        "algorithmicBytes": 3056
+      },
+      {
+        "id": "microtonal_19edo",
+        "tuning": "19-edo",
+        "chords": 5,
+        "voices": 4,
+        "constrainedMs": 33.155,
+        "relaxedMs": 33.435,
+        "greedyMs": 0.771,
+        "candidateCounts": [
+          120,
+          117,
+          117,
+          93,
+          120
+        ],
+        "transitionsTested": 49770,
+        "constrainedCost": 210,
+        "relaxedCost": 160,
+        "greedyCost": 250,
+        "constrainedViolations": 0,
+        "relaxedViolations": 12,
+        "greedyViolations": 2,
+        "oracleCost": 210,
+        "oracleMatches": true,
+        "algorithmicBytes": 20064
+      }
+    ],
+    "seededCorpus": [
+      {
+        "corpus": "keyboard12",
+        "seeds": 10,
+        "constrainedMedianMs": 37.639,
+        "constrainedMaxMs": 44.975,
+        "relaxedMedianMs": 37.726,
+        "oracleMismatches": 0,
+        "constraintViolations": 0,
+        "relaxedViolations": 120,
+        "meanTransitionsTested": 58393.8,
+        "meanConstrainedCost": 176,
+        "meanRelaxedCost": 104
+      },
+      {
+        "corpus": "guitar12",
+        "seeds": 10,
+        "constrainedMedianMs": 1.147,
+        "constrainedMaxMs": 1.767,
+        "relaxedMedianMs": 1.146,
+        "oracleMismatches": 0,
+        "constraintViolations": 0,
+        "relaxedViolations": 13,
+        "meanTransitionsTested": 1434.7,
+        "meanConstrainedCost": 270,
+        "meanRelaxedCost": 249.9
+      },
+      {
+        "corpus": "micro19",
+        "seeds": 10,
+        "constrainedMedianMs": 38.274,
+        "constrainedMaxMs": 46.499,
+        "relaxedMedianMs": 37.988,
+        "oracleMismatches": 0,
+        "constraintViolations": 0,
+        "relaxedViolations": 108,
+        "meanTransitionsTested": 58393.8,
+        "meanConstrainedCost": 283,
+        "meanRelaxedCost": 184
+      }
+    ],
+    "memory": {
+      "heapBeforeBytes": 5299272,
+      "heapAfterBytes": 12470280,
+      "heapDeltaBytes": 7171008,
+      "retainedVoicings": 5,
+      "note": "global.gc called before measurement"
+    }
+  },
+  "synthesis": {
+    "sampleRate": 48000,
+    "fftSize": 8192,
+    "probeFrequenciesHz": [
+      357.422,
+      626.953,
+      1013.672,
+      1470.703,
+      2244.141,
+      2982.422,
+      3521.484,
+      4353.516
+    ],
+    "modes": [
+      {
+        "id": "naive",
+        "opts": {
+          "mode": "naive"
+        }
+      },
+      {
+        "id": "adaa1_lut4096",
+        "opts": {
+          "mode": "adaa-lut",
+          "tableSize": 4096
+        }
+      },
+      {
+        "id": "adaa2_lut4096",
+        "opts": {
+          "mode": "adaa2-lut",
+          "tableSize": 4096
+        }
+      },
+      {
+        "id": "oversample4_fir63",
+        "opts": {
+          "mode": "oversample",
+          "oversample": 4,
+          "taps": 63
+        }
+      }
+    ],
+    "aliasCases": [
+      {
+        "wave": "sine",
+        "freqHz": 357.422,
+        "bin": 61,
+        "modes": {
+          "naive": -133.43,
+          "adaa1_lut4096": -104.03,
+          "adaa2_lut4096": -71.42,
+          "oversample4_fir63": -133.4
+        }
+      },
+      {
+        "wave": "sine",
+        "freqHz": 626.953,
+        "bin": 107,
+        "modes": {
+          "naive": -133.33,
+          "adaa1_lut4096": -108.9,
+          "adaa2_lut4096": -81.19,
+          "oversample4_fir63": -133.3
+        }
+      },
+      {
+        "wave": "sine",
+        "freqHz": 1013.672,
+        "bin": 173,
+        "modes": {
+          "naive": -133.3,
+          "adaa1_lut4096": -113.06,
+          "adaa2_lut4096": -89.55,
+          "oversample4_fir63": -133.27
+        }
+      },
+      {
+        "wave": "sine",
+        "freqHz": 1470.703,
+        "bin": 251,
+        "modes": {
+          "naive": -133.29,
+          "adaa1_lut4096": -116.26,
+          "adaa2_lut4096": -96.04,
+          "oversample4_fir63": -133.27
+        }
+      },
+      {
+        "wave": "sine",
+        "freqHz": 2244.141,
+        "bin": 383,
+        "modes": {
+          "naive": -133.28,
+          "adaa1_lut4096": -119.85,
+          "adaa2_lut4096": -103.45,
+          "oversample4_fir63": -133.28
+        }
+      },
+      {
+        "wave": "sine",
+        "freqHz": 2982.422,
+        "bin": 509,
+        "modes": {
+          "naive": -133.28,
+          "adaa1_lut4096": -122.22,
+          "adaa2_lut4096": -108.48,
+          "oversample4_fir63": -133.28
+        }
+      },
+      {
+        "wave": "sine",
+        "freqHz": 3521.484,
+        "bin": 601,
+        "modes": {
+          "naive": -133.28,
+          "adaa1_lut4096": -123.57,
+          "adaa2_lut4096": -111.44,
+          "oversample4_fir63": -133.28
+        }
+      },
+      {
+        "wave": "sine",
+        "freqHz": 4353.516,
+        "bin": 743,
+        "modes": {
+          "naive": -133.28,
+          "adaa1_lut4096": -125.24,
+          "adaa2_lut4096": -115.25,
+          "oversample4_fir63": -133.28
+        }
+      },
+      {
+        "wave": "pd_b0.10",
+        "freqHz": 357.422,
+        "bin": 61,
+        "modes": {
+          "naive": -50.13,
+          "adaa1_lut4096": -56.88,
+          "adaa2_lut4096": -61.61,
+          "oversample4_fir63": -67.5
+        }
+      },
+      {
+        "wave": "pd_b0.10",
+        "freqHz": 626.953,
+        "bin": 107,
+        "modes": {
+          "naive": -42.58,
+          "adaa1_lut4096": -49.15,
+          "adaa2_lut4096": -54.21,
+          "oversample4_fir63": -59.46
+        }
+      },
+      {
+        "wave": "pd_b0.10",
+        "freqHz": 1013.672,
+        "bin": 173,
+        "modes": {
+          "naive": -37.35,
+          "adaa1_lut4096": -45.27,
+          "adaa2_lut4096": -51.53,
+          "oversample4_fir63": -60.58
+        }
+      },
+      {
+        "wave": "pd_b0.10",
+        "freqHz": 1470.703,
+        "bin": 251,
+        "modes": {
+          "naive": -30.92,
+          "adaa1_lut4096": -37.6,
+          "adaa2_lut4096": -43.11,
+          "oversample4_fir63": -51.8
+        }
+      },
+      {
+        "wave": "pd_b0.10",
+        "freqHz": 2244.141,
+        "bin": 383,
+        "modes": {
+          "naive": -24.29,
+          "adaa1_lut4096": -29.82,
+          "adaa2_lut4096": -34.31,
+          "oversample4_fir63": -39.05
+        }
+      },
+      {
+        "wave": "pd_b0.10",
+        "freqHz": 2982.422,
+        "bin": 509,
+        "modes": {
+          "naive": -19.15,
+          "adaa1_lut4096": -25.43,
+          "adaa2_lut4096": -31.03,
+          "oversample4_fir63": -43.8
+        }
+      },
+      {
+        "wave": "pd_b0.10",
+        "freqHz": 3521.484,
+        "bin": 601,
+        "modes": {
+          "naive": -14.92,
+          "adaa1_lut4096": -20.69,
+          "adaa2_lut4096": -25.57,
+          "oversample4_fir63": -30.78
+        }
+      },
+      {
+        "wave": "pd_b0.10",
+        "freqHz": 4353.516,
+        "bin": 743,
+        "modes": {
+          "naive": -13.1,
+          "adaa1_lut4096": -20.1,
+          "adaa2_lut4096": -25.58,
+          "oversample4_fir63": -35.47
+        }
+      },
+      {
+        "wave": "pd_b0.25",
+        "freqHz": 357.422,
+        "bin": 61,
+        "modes": {
+          "naive": -63.02,
+          "adaa1_lut4096": -69.94,
+          "adaa2_lut4096": -69.92,
+          "oversample4_fir63": -81.02
+        }
+      },
+      {
+        "wave": "pd_b0.25",
+        "freqHz": 626.953,
+        "bin": 107,
+        "modes": {
+          "naive": -55.62,
+          "adaa1_lut4096": -62.51,
+          "adaa2_lut4096": -67.62,
+          "oversample4_fir63": -73.78
+        }
+      },
+      {
+        "wave": "pd_b0.25",
+        "freqHz": 1013.672,
+        "bin": 173,
+        "modes": {
+          "naive": -49.03,
+          "adaa1_lut4096": -55.58,
+          "adaa2_lut4096": -60.63,
+          "oversample4_fir63": -65.02
+        }
+      },
+      {
+        "wave": "pd_b0.25",
+        "freqHz": 1470.703,
+        "bin": 251,
+        "modes": {
+          "naive": -45.01,
+          "adaa1_lut4096": -52.41,
+          "adaa2_lut4096": -58.06,
+          "oversample4_fir63": -64.69
+        }
+      },
+      {
+        "wave": "pd_b0.25",
+        "freqHz": 2244.141,
+        "bin": 383,
+        "modes": {
+          "naive": -38.15,
+          "adaa1_lut4096": -44.5,
+          "adaa2_lut4096": -49.55,
+          "oversample4_fir63": -55.65
+        }
+      },
+      {
+        "wave": "pd_b0.25",
+        "freqHz": 2982.422,
+        "bin": 509,
+        "modes": {
+          "naive": -36.32,
+          "adaa1_lut4096": -44.33,
+          "adaa2_lut4096": -50.25,
+          "oversample4_fir63": -60.5
+        }
+      },
+      {
+        "wave": "pd_b0.25",
+        "freqHz": 3521.484,
+        "bin": 601,
+        "modes": {
+          "naive": -31.32,
+          "adaa1_lut4096": -37.27,
+          "adaa2_lut4096": -42.15,
+          "oversample4_fir63": -47.57
+        }
+      },
+      {
+        "wave": "pd_b0.25",
+        "freqHz": 4353.516,
+        "bin": 743,
+        "modes": {
+          "naive": -31.31,
+          "adaa1_lut4096": -40.5,
+          "adaa2_lut4096": -48.19,
+          "oversample4_fir63": -58.4
+        }
+      },
+      {
+        "wave": "fm_r3_i1.6",
+        "freqHz": 357.422,
+        "bin": 61,
+        "modes": {
+          "naive": -133.13,
+          "adaa1_lut4096": -93.12,
+          "adaa2_lut4096": -71.45,
+          "oversample4_fir63": -133.12
+        }
+      },
+      {
+        "wave": "fm_r3_i1.6",
+        "freqHz": 626.953,
+        "bin": 107,
+        "modes": {
+          "naive": -133.23,
+          "adaa1_lut4096": -98.12,
+          "adaa2_lut4096": -81.29,
+          "oversample4_fir63": -133.23
+        }
+      },
+      {
+        "wave": "fm_r3_i1.6",
+        "freqHz": 1013.672,
+        "bin": 173,
+        "modes": {
+          "naive": -108.15,
+          "adaa1_lut4096": -102.17,
+          "adaa2_lut4096": -89.81,
+          "oversample4_fir63": -122.25
+        }
+      },
+      {
+        "wave": "fm_r3_i1.6",
+        "freqHz": 1470.703,
+        "bin": 251,
+        "modes": {
+          "naive": -66.51,
+          "adaa1_lut4096": -71.24,
+          "adaa2_lut4096": -75.84,
+          "oversample4_fir63": -82.44
+        }
+      },
+      {
+        "wave": "fm_r3_i1.6",
+        "freqHz": 2244.141,
+        "bin": 383,
+        "modes": {
+          "naive": -33.35,
+          "adaa1_lut4096": -38.09,
+          "adaa2_lut4096": -42.61,
+          "oversample4_fir63": -48.18
+        }
+      },
+      {
+        "wave": "fm_r3_i1.6",
+        "freqHz": 2982.422,
+        "bin": 509,
+        "modes": {
+          "naive": -22.4,
+          "adaa1_lut4096": -28.43,
+          "adaa2_lut4096": -34.43,
+          "oversample4_fir63": -71.82
+        }
+      },
+      {
+        "wave": "fm_r3_i1.6",
+        "freqHz": 3521.484,
+        "bin": 601,
+        "modes": {
+          "naive": -10.79,
+          "adaa1_lut4096": -14.61,
+          "adaa2_lut4096": -18.31,
+          "oversample4_fir63": -23.02
+        }
+      },
+      {
+        "wave": "fm_r3_i1.6",
+        "freqHz": 4353.516,
+        "bin": 743,
+        "modes": {
+          "naive": -10.79,
+          "adaa1_lut4096": -17.05,
+          "adaa2_lut4096": -23.12,
+          "oversample4_fir63": -70.16
+        }
+      },
+      {
+        "wave": "fm_r3_i2.5",
+        "freqHz": 357.422,
+        "bin": 61,
+        "modes": {
+          "naive": -133.44,
+          "adaa1_lut4096": -89.5,
+          "adaa2_lut4096": -71.5,
+          "oversample4_fir63": -133.44
+        }
+      },
+      {
+        "wave": "fm_r3_i2.5",
+        "freqHz": 626.953,
+        "bin": 107,
+        "modes": {
+          "naive": -133.33,
+          "adaa1_lut4096": -94.6,
+          "adaa2_lut4096": -81.45,
+          "oversample4_fir63": -133.33
+        }
+      },
+      {
+        "wave": "fm_r3_i2.5",
+        "freqHz": 1013.672,
+        "bin": 173,
+        "modes": {
+          "naive": -77.95,
+          "adaa1_lut4096": -82.15,
+          "adaa2_lut4096": -84.96,
+          "oversample4_fir63": -92.48
+        }
+      },
+      {
+        "wave": "fm_r3_i2.5",
+        "freqHz": 1470.703,
+        "bin": 251,
+        "modes": {
+          "naive": -44.33,
+          "adaa1_lut4096": -48.87,
+          "adaa2_lut4096": -53.34,
+          "oversample4_fir63": -60.34
+        }
+      },
+      {
+        "wave": "fm_r3_i2.5",
+        "freqHz": 2244.141,
+        "bin": 383,
+        "modes": {
+          "naive": -19.27,
+          "adaa1_lut4096": -23.66,
+          "adaa2_lut4096": -27.85,
+          "oversample4_fir63": -34.14
+        }
+      },
+      {
+        "wave": "fm_r3_i2.5",
+        "freqHz": 2982.422,
+        "bin": 509,
+        "modes": {
+          "naive": -12.06,
+          "adaa1_lut4096": -17.78,
+          "adaa2_lut4096": -23.37,
+          "oversample4_fir63": -61.58
+        }
+      },
+      {
+        "wave": "fm_r3_i2.5",
+        "freqHz": 3521.484,
+        "bin": 601,
+        "modes": {
+          "naive": -3.59,
+          "adaa1_lut4096": -7.6,
+          "adaa2_lut4096": -11.14,
+          "oversample4_fir63": -16.94
+        }
+      },
+      {
+        "wave": "fm_r3_i2.5",
+        "freqHz": 4353.516,
+        "bin": 743,
+        "modes": {
+          "naive": -3.59,
+          "adaa1_lut4096": -10.03,
+          "adaa2_lut4096": -15.73,
+          "oversample4_fir63": -63.49
+        }
+      }
+    ],
+    "aggregateAlias": {
+      "totalCases": 40,
+      "aliasProneCases": 27,
+      "meanAliasDb": {
+        "naive": -32.85,
+        "adaa1_lut4096": -38.94,
+        "adaa2_lut4096": -43.85,
+        "oversample4_fir63": -56.28
+      },
+      "meanImprovementDb": {
+        "adaa1_lut4096": 6.1,
+        "adaa2_lut4096": 11.01,
+        "oversample4_fir63": 23.44
+      }
+    },
+    "tableSizeSweepFmLowFreq": [
+      {
+        "tableSize": 256,
+        "lutBytesPerWave": 2048,
+        "naive": -77.95,
+        "adaa-lut": -56.13,
+        "adaa2-lut": -47.31
+      },
+      {
+        "tableSize": 512,
+        "lutBytesPerWave": 4096,
+        "naive": -77.95,
+        "adaa-lut": -69.83,
+        "adaa2-lut": -63.35
+      },
+      {
+        "tableSize": 1024,
+        "lutBytesPerWave": 8192,
+        "naive": -77.95,
+        "adaa-lut": -77.79,
+        "adaa2-lut": -70.94
+      },
+      {
+        "tableSize": 2048,
+        "lutBytesPerWave": 16384,
+        "naive": -77.95,
+        "adaa-lut": -81.75,
+        "adaa2-lut": -81.87
+      },
+      {
+        "tableSize": 4096,
+        "lutBytesPerWave": 32768,
+        "naive": -77.95,
+        "adaa-lut": -82.15,
+        "adaa2-lut": -84.96
+      },
+      {
+        "tableSize": 8192,
+        "lutBytesPerWave": 65536,
+        "naive": -77.95,
+        "adaa-lut": -82.23,
+        "adaa2-lut": -86.5
+      },
+      {
+        "tableSize": 16384,
+        "lutBytesPerWave": 131072,
+        "naive": -77.95,
+        "adaa-lut": -82.23,
+        "adaa2-lut": -86.5
+      }
+    ],
+    "oscillatorTiming": [
+      {
+        "mode": "naive",
+        "frames": 48000,
+        "medianMs": 4.463,
+        "samplesPerSec": 10756303
+      },
+      {
+        "mode": "adaa1_lut4096",
+        "frames": 48000,
+        "medianMs": 0.825,
+        "samplesPerSec": 58210041
+      },
+      {
+        "mode": "adaa2_lut4096",
+        "frames": 48000,
+        "medianMs": 0.749,
+        "samplesPerSec": 64085447
+      },
+      {
+        "mode": "oversample4_fir63",
+        "frames": 48000,
+        "medianMs": 18.316,
+        "samplesPerSec": 2620617
+      }
+    ],
+    "glass78": {
+      "patternId": "glass78_four_track_round6",
+      "tracks": 4,
+      "events": 44,
+      "totalFrames": 192000,
+      "totalSeconds": 4,
+      "renders": [
+        {
+          "mode": "naive",
+          "medianMs": 71.05,
+          "realtimeFactor": 56.3,
+          "peak": 0.6479,
+          "rms": 0.2001,
+          "polyphonyPeak": 4,
+          "events": 44,
+          "tracks": 4,
+          "lutCount": 0,
+          "lutBytes": 0,
+          "firBytes": 0,
+          "oversampleBufferBytes": 0,
+          "deterministic": true,
+          "samplesHash": "7b1751c0afb0eca9",
+          "wavByteLength": 384044,
+          "wavClipped": 0
+        },
+        {
+          "mode": "adaa1_lut4096",
+          "medianMs": 12.13,
+          "realtimeFactor": 329.8,
+          "peak": 0.6488,
+          "rms": 0.2,
+          "polyphonyPeak": 4,
+          "events": 44,
+          "tracks": 4,
+          "lutCount": 4,
+          "lutBytes": 131072,
+          "firBytes": 0,
+          "oversampleBufferBytes": 0,
+          "deterministic": true,
+          "samplesHash": "d0b7410132a225d3",
+          "wavByteLength": 384044,
+          "wavClipped": 0
+        },
+        {
+          "mode": "adaa2_lut4096",
+          "medianMs": 10.38,
+          "realtimeFactor": 385.5,
+          "peak": 0.6471,
+          "rms": 0.1999,
+          "polyphonyPeak": 4,
+          "events": 44,
+          "tracks": 4,
+          "lutCount": 4,
+          "lutBytes": 131072,
+          "firBytes": 0,
+          "oversampleBufferBytes": 0,
+          "deterministic": true,
+          "samplesHash": "d416c7546f71a12c",
+          "wavByteLength": 384044,
+          "wavClipped": 0
+        },
+        {
+          "mode": "oversample4_fir63",
+          "medianMs": 305.18,
+          "realtimeFactor": 13.1,
+          "peak": 0.6489,
+          "rms": 0.2001,
+          "polyphonyPeak": 4,
+          "events": 44,
+          "tracks": 4,
+          "lutCount": 0,
+          "lutBytes": 0,
+          "firBytes": 504,
+          "oversampleBufferBytes": 21846176,
+          "deterministic": true,
+          "samplesHash": "24ecd612a9c6a352",
+          "wavByteLength": 384044,
+          "wavClipped": 0
+        }
+      ]
+    }
+  },
+  "codeCosts": {
+    "tokenizer": "gpt-tokenizer@4.1.2 default countTokens (read-only from production node_modules)",
+    "totalBytes": 116736,
+    "totalLines": 3022,
+    "totalTokens": 34743,
+    "engineOnly": {
+      "bytes": 61334,
+      "lines": 1607,
+      "tokens": 17564
+    },
+    "files": {
+      "prototypes/voicing.mjs": {
+        "bytes": 25735,
+        "lines": 669,
+        "tokens": 7026
+      },
+      "prototypes/synth.mjs": {
+        "bytes": 30833,
+        "lines": 807,
+        "tokens": 9467
+      },
+      "prototypes/api.mjs": {
+        "bytes": 4766,
+        "lines": 131,
+        "tokens": 1071
+      },
+      "prototypes/voicing_oracle.mjs": {
+        "bytes": 9266,
+        "lines": 244,
+        "tokens": 2717
+      },
+      "prototypes/synth_oracle.mjs": {
+        "bytes": 5302,
+        "lines": 160,
+        "tokens": 1814
+      },
+      "prototypes/scenarios.mjs": {
+        "bytes": 5447,
+        "lines": 165,
+        "tokens": 1992
+      },
+      "prototypes/round6.test.mjs": {
+        "bytes": 13443,
+        "lines": 291,
+        "tokens": 4280
+      },
+      "prototypes/bench.mjs": {
+        "bytes": 14165,
+        "lines": 367,
+        "tokens": 4121
+      },
+      "prototypes/example.mjs": {
+        "bytes": 7779,
+        "lines": 188,
+        "tokens": 2255
+      }
+    }
+  },
+  "synthLimits": {
+    "maxTableSize": 65536,
+    "minTableSize": 64,
+    "maxSeconds": 30,
+    "maxEvents": 2048,
+    "maxOversample": 8,
+    "maxTaps": 255
+  }
+}

@@ -1,0 +1,559 @@
+{
+  "round": "SIMON-MUSIC-006",
+  "id": "glass78_four_track_round6",
+  "description": "Four-track Glass '78 style additive-pattern study using explicit 12-EDO and phase-distortion/FM phase waveforms",
+  "tuning": {
+    "name": "12-edo",
+    "octaveSteps": 12
+  },
+  "tempoBpm": 120,
+  "sampleRate": 48000,
+  "beatFrames": 24000,
+  "totalBeats": 8,
+  "totalFrames": 192000,
+  "tracks": [
+    {
+      "id": "glass_pulse_pd",
+      "wave": {
+        "kind": "pd",
+        "break": 0.25
+      },
+      "gain": 0.16,
+      "voice": "pd_break_0.25"
+    },
+    {
+      "id": "glass_arp_fm",
+      "wave": {
+        "kind": "fm",
+        "index": 1.6,
+        "ratio": 3
+      },
+      "gain": 0.12,
+      "voice": "fm_ratio_3_index_1.6"
+    },
+    {
+      "id": "glass_bass_pd",
+      "wave": {
+        "kind": "pd",
+        "break": 0.4
+      },
+      "gain": 0.2,
+      "voice": "pd_break_0.4"
+    },
+    {
+      "id": "glass_bells_fm",
+      "wave": {
+        "kind": "fm",
+        "index": 1.2,
+        "ratio": 2
+      },
+      "gain": 0.1,
+      "voice": "fm_ratio_2_index_1.2"
+    }
+  ],
+  "events": [
+    {
+      "id": "glass_pulse_pd_0",
+      "track": "glass_pulse_pd",
+      "wave": "pd:0.25",
+      "step": 0,
+      "freq": 261.6255653005986,
+      "startFrame": 0,
+      "endFrame": 22500,
+      "durationFrames": 22500,
+      "gain": 0.16
+    },
+    {
+      "id": "glass_pulse_pd_1",
+      "track": "glass_pulse_pd",
+      "wave": "pd:0.25",
+      "step": 4,
+      "freq": 329.6275569128699,
+      "startFrame": 24000,
+      "endFrame": 46500,
+      "durationFrames": 22500,
+      "gain": 0.16
+    },
+    {
+      "id": "glass_pulse_pd_2",
+      "track": "glass_pulse_pd",
+      "wave": "pd:0.25",
+      "step": 7,
+      "freq": 391.99543598174927,
+      "startFrame": 48000,
+      "endFrame": 70500,
+      "durationFrames": 22500,
+      "gain": 0.16
+    },
+    {
+      "id": "glass_pulse_pd_3",
+      "track": "glass_pulse_pd",
+      "wave": "pd:0.25",
+      "step": 12,
+      "freq": 523.2511306011972,
+      "startFrame": 72000,
+      "endFrame": 94500,
+      "durationFrames": 22500,
+      "gain": 0.16
+    },
+    {
+      "id": "glass_pulse_pd_4",
+      "track": "glass_pulse_pd",
+      "wave": "pd:0.25",
+      "step": 7,
+      "freq": 391.99543598174927,
+      "startFrame": 96000,
+      "endFrame": 118500,
+      "durationFrames": 22500,
+      "gain": 0.16
+    },
+    {
+      "id": "glass_pulse_pd_5",
+      "track": "glass_pulse_pd",
+      "wave": "pd:0.25",
+      "step": 4,
+      "freq": 329.6275569128699,
+      "startFrame": 120000,
+      "endFrame": 142500,
+      "durationFrames": 22500,
+      "gain": 0.16
+    },
+    {
+      "id": "glass_pulse_pd_6",
+      "track": "glass_pulse_pd",
+      "wave": "pd:0.25",
+      "step": 0,
+      "freq": 261.6255653005986,
+      "startFrame": 144000,
+      "endFrame": 166500,
+      "durationFrames": 22500,
+      "gain": 0.16
+    },
+    {
+      "id": "glass_pulse_pd_7",
+      "track": "glass_pulse_pd",
+      "wave": "pd:0.25",
+      "step": 7,
+      "freq": 391.99543598174927,
+      "startFrame": 168000,
+      "endFrame": 190500,
+      "durationFrames": 22500,
+      "gain": 0.16
+    },
+    {
+      "id": "glass_arp_fm_0",
+      "track": "glass_arp_fm",
+      "wave": "fm:r3:i1.6",
+      "step": 12,
+      "freq": 523.2511306011972,
+      "startFrame": 0,
+      "endFrame": 10500,
+      "durationFrames": 10500,
+      "gain": 0.12
+    },
+    {
+      "id": "glass_arp_fm_1",
+      "track": "glass_arp_fm",
+      "wave": "fm:r3:i1.6",
+      "step": 7,
+      "freq": 391.99543598174927,
+      "startFrame": 12000,
+      "endFrame": 22500,
+      "durationFrames": 10500,
+      "gain": 0.12
+    },
+    {
+      "id": "glass_arp_fm_2",
+      "track": "glass_arp_fm",
+      "wave": "fm:r3:i1.6",
+      "step": 4,
+      "freq": 329.6275569128699,
+      "startFrame": 24000,
+      "endFrame": 34500,
+      "durationFrames": 10500,
+      "gain": 0.12
+    },
+    {
+      "id": "glass_arp_fm_3",
+      "track": "glass_arp_fm",
+      "wave": "fm:r3:i1.6",
+      "step": 7,
+      "freq": 391.99543598174927,
+      "startFrame": 36000,
+      "endFrame": 46500,
+      "durationFrames": 10500,
+      "gain": 0.12
+    },
+    {
+      "id": "glass_arp_fm_4",
+      "track": "glass_arp_fm",
+      "wave": "fm:r3:i1.6",
+      "step": 16,
+      "freq": 659.2551138257398,
+      "startFrame": 48000,
+      "endFrame": 58500,
+      "durationFrames": 10500,
+      "gain": 0.12
+    },
+    {
+      "id": "glass_arp_fm_5",
+      "track": "glass_arp_fm",
+      "wave": "fm:r3:i1.6",
+      "step": 12,
+      "freq": 523.2511306011972,
+      "startFrame": 60000,
+      "endFrame": 70500,
+      "durationFrames": 10500,
+      "gain": 0.12
+    },
+    {
+      "id": "glass_arp_fm_6",
+      "track": "glass_arp_fm",
+      "wave": "fm:r3:i1.6",
+      "step": 7,
+      "freq": 391.99543598174927,
+      "startFrame": 72000,
+      "endFrame": 82500,
+      "durationFrames": 10500,
+      "gain": 0.12
+    },
+    {
+      "id": "glass_arp_fm_7",
+      "track": "glass_arp_fm",
+      "wave": "fm:r3:i1.6",
+      "step": 12,
+      "freq": 523.2511306011972,
+      "startFrame": 84000,
+      "endFrame": 94500,
+      "durationFrames": 10500,
+      "gain": 0.12
+    },
+    {
+      "id": "glass_arp_fm_8",
+      "track": "glass_arp_fm",
+      "wave": "fm:r3:i1.6",
+      "step": 12,
+      "freq": 523.2511306011972,
+      "startFrame": 96000,
+      "endFrame": 106500,
+      "durationFrames": 10500,
+      "gain": 0.12
+    },
+    {
+      "id": "glass_arp_fm_9",
+      "track": "glass_arp_fm",
+      "wave": "fm:r3:i1.6",
+      "step": 7,
+      "freq": 391.99543598174927,
+      "startFrame": 108000,
+      "endFrame": 118500,
+      "durationFrames": 10500,
+      "gain": 0.12
+    },
+    {
+      "id": "glass_arp_fm_10",
+      "track": "glass_arp_fm",
+      "wave": "fm:r3:i1.6",
+      "step": 4,
+      "freq": 329.6275569128699,
+      "startFrame": 120000,
+      "endFrame": 130500,
+      "durationFrames": 10500,
+      "gain": 0.12
+    },
+    {
+      "id": "glass_arp_fm_11",
+      "track": "glass_arp_fm",
+      "wave": "fm:r3:i1.6",
+      "step": 0,
+      "freq": 261.6255653005986,
+      "startFrame": 132000,
+      "endFrame": 142500,
+      "durationFrames": 10500,
+      "gain": 0.12
+    },
+    {
+      "id": "glass_arp_fm_12",
+      "track": "glass_arp_fm",
+      "wave": "fm:r3:i1.6",
+      "step": 4,
+      "freq": 329.6275569128699,
+      "startFrame": 144000,
+      "endFrame": 154500,
+      "durationFrames": 10500,
+      "gain": 0.12
+    },
+    {
+      "id": "glass_arp_fm_13",
+      "track": "glass_arp_fm",
+      "wave": "fm:r3:i1.6",
+      "step": 7,
+      "freq": 391.99543598174927,
+      "startFrame": 156000,
+      "endFrame": 166500,
+      "durationFrames": 10500,
+      "gain": 0.12
+    },
+    {
+      "id": "glass_arp_fm_14",
+      "track": "glass_arp_fm",
+      "wave": "fm:r3:i1.6",
+      "step": 12,
+      "freq": 523.2511306011972,
+      "startFrame": 168000,
+      "endFrame": 178500,
+      "durationFrames": 10500,
+      "gain": 0.12
+    },
+    {
+      "id": "glass_arp_fm_15",
+      "track": "glass_arp_fm",
+      "wave": "fm:r3:i1.6",
+      "step": 7,
+      "freq": 391.99543598174927,
+      "startFrame": 180000,
+      "endFrame": 190500,
+      "durationFrames": 10500,
+      "gain": 0.12
+    },
+    {
+      "id": "glass_bass_pd_0",
+      "track": "glass_bass_pd",
+      "wave": "pd:0.4",
+      "step": -12,
+      "freq": 130.8127826502993,
+      "startFrame": 0,
+      "endFrame": 45500,
+      "durationFrames": 45500,
+      "gain": 0.2
+    },
+    {
+      "id": "glass_bass_pd_1",
+      "track": "glass_bass_pd",
+      "wave": "pd:0.4",
+      "step": -17,
+      "freq": 97.99885899543732,
+      "startFrame": 48000,
+      "endFrame": 93500,
+      "durationFrames": 45500,
+      "gain": 0.2
+    },
+    {
+      "id": "glass_bass_pd_2",
+      "track": "glass_bass_pd",
+      "wave": "pd:0.4",
+      "step": -19,
+      "freq": 87.30705785825097,
+      "startFrame": 96000,
+      "endFrame": 141500,
+      "durationFrames": 45500,
+      "gain": 0.2
+    },
+    {
+      "id": "glass_bass_pd_3",
+      "track": "glass_bass_pd",
+      "wave": "pd:0.4",
+      "step": -17,
+      "freq": 97.99885899543732,
+      "startFrame": 144000,
+      "endFrame": 189500,
+      "durationFrames": 45500,
+      "gain": 0.2
+    },
+    {
+      "id": "glass_bells_fm_0",
+      "track": "glass_bells_fm",
+      "wave": "fm:r2:i1.2",
+      "step": 24,
+      "freq": 1046.5022612023945,
+      "startFrame": 1500,
+      "endFrame": 11000,
+      "durationFrames": 9500,
+      "gain": 0.1
+    },
+    {
+      "id": "glass_bells_fm_1",
+      "track": "glass_bells_fm",
+      "wave": "fm:r2:i1.2",
+      "step": 19,
+      "freq": 783.9908719634985,
+      "startFrame": 13500,
+      "endFrame": 23000,
+      "durationFrames": 9500,
+      "gain": 0.1
+    },
+    {
+      "id": "glass_bells_fm_2",
+      "track": "glass_bells_fm",
+      "wave": "fm:r2:i1.2",
+      "step": 24,
+      "freq": 1046.5022612023945,
+      "startFrame": 25500,
+      "endFrame": 35000,
+      "durationFrames": 9500,
+      "gain": 0.1
+    },
+    {
+      "id": "glass_bells_fm_3",
+      "track": "glass_bells_fm",
+      "wave": "fm:r2:i1.2",
+      "step": 22,
+      "freq": 932.3275230361797,
+      "startFrame": 37500,
+      "endFrame": 47000,
+      "durationFrames": 9500,
+      "gain": 0.1
+    },
+    {
+      "id": "glass_bells_fm_4",
+      "track": "glass_bells_fm",
+      "wave": "fm:r2:i1.2",
+      "step": 19,
+      "freq": 783.9908719634985,
+      "startFrame": 49500,
+      "endFrame": 59000,
+      "durationFrames": 9500,
+      "gain": 0.1
+    },
+    {
+      "id": "glass_bells_fm_5",
+      "track": "glass_bells_fm",
+      "wave": "fm:r2:i1.2",
+      "step": 14,
+      "freq": 587.3295358348151,
+      "startFrame": 61500,
+      "endFrame": 71000,
+      "durationFrames": 9500,
+      "gain": 0.1
+    },
+    {
+      "id": "glass_bells_fm_6",
+      "track": "glass_bells_fm",
+      "wave": "fm:r2:i1.2",
+      "step": 19,
+      "freq": 783.9908719634985,
+      "startFrame": 73500,
+      "endFrame": 83000,
+      "durationFrames": 9500,
+      "gain": 0.1
+    },
+    {
+      "id": "glass_bells_fm_7",
+      "track": "glass_bells_fm",
+      "wave": "fm:r2:i1.2",
+      "step": 17,
+      "freq": 698.4564628660078,
+      "startFrame": 85500,
+      "endFrame": 95000,
+      "durationFrames": 9500,
+      "gain": 0.1
+    },
+    {
+      "id": "glass_bells_fm_8",
+      "track": "glass_bells_fm",
+      "wave": "fm:r2:i1.2",
+      "step": 24,
+      "freq": 1046.5022612023945,
+      "startFrame": 97500,
+      "endFrame": 107000,
+      "durationFrames": 9500,
+      "gain": 0.1
+    },
+    {
+      "id": "glass_bells_fm_9",
+      "track": "glass_bells_fm",
+      "wave": "fm:r2:i1.2",
+      "step": 19,
+      "freq": 783.9908719634985,
+      "startFrame": 109500,
+      "endFrame": 119000,
+      "durationFrames": 9500,
+      "gain": 0.1
+    },
+    {
+      "id": "glass_bells_fm_10",
+      "track": "glass_bells_fm",
+      "wave": "fm:r2:i1.2",
+      "step": 22,
+      "freq": 932.3275230361797,
+      "startFrame": 121500,
+      "endFrame": 131000,
+      "durationFrames": 9500,
+      "gain": 0.1
+    },
+    {
+      "id": "glass_bells_fm_11",
+      "track": "glass_bells_fm",
+      "wave": "fm:r2:i1.2",
+      "step": 19,
+      "freq": 783.9908719634985,
+      "startFrame": 133500,
+      "endFrame": 143000,
+      "durationFrames": 9500,
+      "gain": 0.1
+    },
+    {
+      "id": "glass_bells_fm_12",
+      "track": "glass_bells_fm",
+      "wave": "fm:r2:i1.2",
+      "step": 14,
+      "freq": 587.3295358348151,
+      "startFrame": 145500,
+      "endFrame": 155000,
+      "durationFrames": 9500,
+      "gain": 0.1
+    },
+    {
+      "id": "glass_bells_fm_13",
+      "track": "glass_bells_fm",
+      "wave": "fm:r2:i1.2",
+      "step": 19,
+      "freq": 783.9908719634985,
+      "startFrame": 157500,
+      "endFrame": 167000,
+      "durationFrames": 9500,
+      "gain": 0.1
+    },
+    {
+      "id": "glass_bells_fm_14",
+      "track": "glass_bells_fm",
+      "wave": "fm:r2:i1.2",
+      "step": 17,
+      "freq": 698.4564628660078,
+      "startFrame": 169500,
+      "endFrame": 179000,
+      "durationFrames": 9500,
+      "gain": 0.1
+    },
+    {
+      "id": "glass_bells_fm_15",
+      "track": "glass_bells_fm",
+      "wave": "fm:r2:i1.2",
+      "step": 12,
+      "freq": 523.2511306011972,
+      "startFrame": 181500,
+      "endFrame": 191000,
+      "durationFrames": 9500,
+      "gain": 0.1
+    }
+  ],
+  "polyphonyPeak": 4,
+  "maxPolyphony": 4,
+  "renderStats": {
+    "peak": 0.647062,
+    "rms": 0.199893,
+    "lutCount": 4,
+    "lutBytes": 131072,
+    "firBytes": 0,
+    "oversampleBufferBytes": 0,
+    "wavByteLength": 384044,
+    "wavClipped": 0
+  },
+  "generatedAudio": {
+    "note": "WAV files are generated locally (gitignored); not auditioned and no subjective quality claim is made.",
+    "files": [
+      "glass78_round6_naive.wav",
+      "glass78_round6_adaa2.wav"
+    ]
+  }
+}

@@ -1,0 +1,1276 @@
+{
+  "round": "SIMON-MUSIC-006",
+  "note": "Deterministic voice-leading solutions; costs are integer weighted units (motion*10 + hand*2 + guitar static span+frets).",
+  "scenarios": [
+    {
+      "id": "keyboard_12edo",
+      "config": {
+        "tuning": "12-edo",
+        "voices": [
+          {
+            "id": "bass",
+            "min": -24,
+            "max": 0,
+            "maxLeap": 7
+          },
+          {
+            "id": "tenor",
+            "min": -12,
+            "max": 12,
+            "maxLeap": 7
+          },
+          {
+            "id": "alto",
+            "min": -5,
+            "max": 19,
+            "maxLeap": 7
+          },
+          {
+            "id": "soprano",
+            "min": 0,
+            "max": 24,
+            "maxLeap": 7
+          }
+        ],
+        "maxSpacing": 12,
+        "style": {
+          "forbidParallelIntervals": [
+            7,
+            0
+          ]
+        }
+      },
+      "chords": [
+        {
+          "name": "I",
+          "pcs": [
+            0,
+            4,
+            7
+          ]
+        },
+        {
+          "name": "vi",
+          "pcs": [
+            9,
+            0,
+            4
+          ]
+        },
+        {
+          "name": "IV",
+          "pcs": [
+            5,
+            9,
+            0
+          ]
+        },
+        {
+          "name": "V",
+          "pcs": [
+            7,
+            11,
+            2
+          ]
+        },
+        {
+          "name": "I",
+          "pcs": [
+            0,
+            4,
+            7
+          ]
+        }
+      ],
+      "oracle": {
+        "cost": 130,
+        "matchesConstrained": true,
+        "validateOk": true,
+        "validateCost": 130
+      },
+      "constrained": {
+        "algorithm": "constrained-dp",
+        "cost": 130,
+        "motionCost": 13,
+        "handCost": 0,
+        "violations": [],
+        "voicings": [
+          {
+            "chord": "I",
+            "steps": [
+              -12,
+              -5,
+              0,
+              4
+            ]
+          },
+          {
+            "chord": "vi",
+            "steps": [
+              -12,
+              -3,
+              0,
+              4
+            ]
+          },
+          {
+            "chord": "IV",
+            "steps": [
+              -12,
+              -3,
+              0,
+              5
+            ]
+          },
+          {
+            "chord": "V",
+            "steps": [
+              -13,
+              -5,
+              2,
+              7
+            ]
+          },
+          {
+            "chord": "I",
+            "steps": [
+              -12,
+              -5,
+              0,
+              7
+            ]
+          }
+        ],
+        "stats": {
+          "candidateCounts": [
+            120,
+            117,
+            117,
+            93,
+            120
+          ],
+          "statesEvaluated": 447,
+          "transitionsTested": 49770,
+          "transitionsAccepted": 8446,
+          "enforceConstraints": true
+        }
+      },
+      "relaxed": {
+        "algorithm": "relaxed-dp",
+        "cost": 80,
+        "motionCost": 8,
+        "handCost": 0,
+        "violations": [
+          {
+            "type": "parallel",
+            "pair": [
+              0,
+              1
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              0,
+              2
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              0,
+              3
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              1,
+              2
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              1,
+              3
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              2,
+              3
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              0,
+              1
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              0,
+              2
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              0,
+              3
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              1,
+              2
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              1,
+              3
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              2,
+              3
+            ],
+            "interval": 0
+          }
+        ],
+        "voicings": [
+          {
+            "chord": "I",
+            "steps": [
+              -12,
+              0,
+              12,
+              24
+            ]
+          },
+          {
+            "chord": "vi",
+            "steps": [
+              -12,
+              0,
+              12,
+              24
+            ]
+          },
+          {
+            "chord": "IV",
+            "steps": [
+              -12,
+              0,
+              12,
+              24
+            ]
+          },
+          {
+            "chord": "V",
+            "steps": [
+              -13,
+              -1,
+              11,
+              23
+            ]
+          },
+          {
+            "chord": "I",
+            "steps": [
+              -12,
+              0,
+              12,
+              24
+            ]
+          }
+        ],
+        "stats": {
+          "candidateCounts": [
+            120,
+            117,
+            117,
+            93,
+            120
+          ],
+          "statesEvaluated": 447,
+          "transitionsTested": 49770,
+          "transitionsAccepted": 49770,
+          "enforceConstraints": false
+        }
+      },
+      "greedy": {
+        "algorithm": "greedy-nearest",
+        "cost": 130,
+        "motionCost": 13,
+        "handCost": 0,
+        "violations": [
+          {
+            "type": "parallel",
+            "pair": [
+              0,
+              3
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              0,
+              1
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              0,
+              3
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              1,
+              3
+            ],
+            "interval": 0
+          }
+        ],
+        "voicings": [
+          {
+            "chord": "I",
+            "steps": [
+              -12,
+              -5,
+              0,
+              12
+            ]
+          },
+          {
+            "chord": "vi",
+            "steps": [
+              -12,
+              -3,
+              0,
+              12
+            ]
+          },
+          {
+            "chord": "IV",
+            "steps": [
+              -12,
+              -3,
+              0,
+              12
+            ]
+          },
+          {
+            "chord": "V",
+            "steps": [
+              -13,
+              -1,
+              2,
+              11
+            ]
+          },
+          {
+            "chord": "I",
+            "steps": [
+              -12,
+              0,
+              4,
+              12
+            ]
+          }
+        ],
+        "stats": {
+          "candidateCounts": [
+            120,
+            117,
+            117,
+            93,
+            120
+          ],
+          "statesEvaluated": 0,
+          "transitionsTested": 447,
+          "transitionsAccepted": 447,
+          "enforceConstraints": false
+        }
+      }
+    },
+    {
+      "id": "guitar_12edo",
+      "config": {
+        "tuning": "12-edo",
+        "voices": [
+          {
+            "id": "d",
+            "min": -10,
+            "max": 20,
+            "maxLeap": 8
+          },
+          {
+            "id": "g",
+            "min": -5,
+            "max": 25,
+            "maxLeap": 8
+          },
+          {
+            "id": "b",
+            "min": -1,
+            "max": 28,
+            "maxLeap": 8
+          },
+          {
+            "id": "e",
+            "min": 4,
+            "max": 32,
+            "maxLeap": 8
+          }
+        ],
+        "guitar": {
+          "openSteps": [
+            -10,
+            -5,
+            -1,
+            4
+          ],
+          "maxFret": 15,
+          "maxSpan": 4
+        },
+        "style": {
+          "forbidParallelIntervals": [
+            7,
+            0
+          ]
+        }
+      },
+      "chords": [
+        {
+          "name": "I",
+          "pcs": [
+            0,
+            4,
+            7
+          ]
+        },
+        {
+          "name": "vi",
+          "pcs": [
+            9,
+            0,
+            4
+          ]
+        },
+        {
+          "name": "IV",
+          "pcs": [
+            5,
+            9,
+            0
+          ]
+        },
+        {
+          "name": "V",
+          "pcs": [
+            7,
+            11,
+            2
+          ]
+        },
+        {
+          "name": "I",
+          "pcs": [
+            0,
+            4,
+            7
+          ]
+        }
+      ],
+      "oracle": {
+        "cost": 272,
+        "matchesConstrained": true,
+        "validateOk": true,
+        "validateCost": 272
+      },
+      "constrained": {
+        "algorithm": "constrained-dp",
+        "cost": 272,
+        "motionCost": 13,
+        "handCost": 0,
+        "violations": [],
+        "voicings": [
+          {
+            "chord": "I",
+            "steps": [
+              -5,
+              0,
+              4,
+              12
+            ],
+            "frets": [
+              5,
+              5,
+              5,
+              8
+            ],
+            "span": 3,
+            "position": 5,
+            "sumFrets": 23
+          },
+          {
+            "chord": "vi",
+            "steps": [
+              -3,
+              0,
+              4,
+              12
+            ],
+            "frets": [
+              7,
+              5,
+              5,
+              8
+            ],
+            "span": 3,
+            "position": 5,
+            "sumFrets": 25
+          },
+          {
+            "chord": "IV",
+            "steps": [
+              -3,
+              0,
+              5,
+              12
+            ],
+            "frets": [
+              7,
+              5,
+              6,
+              8
+            ],
+            "span": 3,
+            "position": 5,
+            "sumFrets": 26
+          },
+          {
+            "chord": "V",
+            "steps": [
+              -5,
+              2,
+              7,
+              11
+            ],
+            "frets": [
+              5,
+              7,
+              8,
+              7
+            ],
+            "span": 3,
+            "position": 5,
+            "sumFrets": 27
+          },
+          {
+            "chord": "I",
+            "steps": [
+              -5,
+              0,
+              7,
+              12
+            ],
+            "frets": [
+              5,
+              5,
+              8,
+              8
+            ],
+            "span": 3,
+            "position": 5,
+            "sumFrets": 26
+          }
+        ],
+        "stats": {
+          "candidateCounts": [
+            14,
+            12,
+            12,
+            29,
+            14
+          ],
+          "statesEvaluated": 67,
+          "transitionsTested": 1052,
+          "transitionsAccepted": 375,
+          "enforceConstraints": true
+        }
+      },
+      "relaxed": {
+        "algorithm": "relaxed-dp",
+        "cost": 188,
+        "motionCost": 15,
+        "handCost": 4,
+        "violations": [
+          {
+            "type": "parallel",
+            "pair": [
+              0,
+              3
+            ],
+            "interval": 0
+          }
+        ],
+        "voicings": [
+          {
+            "chord": "I",
+            "steps": [
+              -8,
+              -5,
+              0,
+              4
+            ],
+            "frets": [
+              2,
+              0,
+              1,
+              0
+            ],
+            "span": 1,
+            "position": 1,
+            "sumFrets": 3
+          },
+          {
+            "chord": "vi",
+            "steps": [
+              -8,
+              -3,
+              0,
+              4
+            ],
+            "frets": [
+              2,
+              2,
+              1,
+              0
+            ],
+            "span": 1,
+            "position": 1,
+            "sumFrets": 5
+          },
+          {
+            "chord": "IV",
+            "steps": [
+              -7,
+              -3,
+              0,
+              5
+            ],
+            "frets": [
+              3,
+              2,
+              1,
+              1
+            ],
+            "span": 2,
+            "position": 1,
+            "sumFrets": 7
+          },
+          {
+            "chord": "V",
+            "steps": [
+              -10,
+              -5,
+              -1,
+              7
+            ],
+            "frets": [
+              0,
+              0,
+              0,
+              3
+            ],
+            "span": 0,
+            "position": 3,
+            "sumFrets": 3
+          },
+          {
+            "chord": "I",
+            "steps": [
+              -8,
+              -5,
+              0,
+              7
+            ],
+            "frets": [
+              2,
+              0,
+              1,
+              3
+            ],
+            "span": 2,
+            "position": 1,
+            "sumFrets": 6
+          }
+        ],
+        "stats": {
+          "candidateCounts": [
+            14,
+            12,
+            12,
+            29,
+            14
+          ],
+          "statesEvaluated": 67,
+          "transitionsTested": 1066,
+          "transitionsAccepted": 1066,
+          "enforceConstraints": false
+        }
+      },
+      "greedy": {
+        "algorithm": "greedy-nearest",
+        "cost": 188,
+        "motionCost": 15,
+        "handCost": 4,
+        "violations": [
+          {
+            "type": "parallel",
+            "pair": [
+              0,
+              3
+            ],
+            "interval": 0
+          }
+        ],
+        "voicings": [
+          {
+            "chord": "I",
+            "steps": [
+              -8,
+              -5,
+              0,
+              4
+            ],
+            "frets": [
+              2,
+              0,
+              1,
+              0
+            ],
+            "span": 1,
+            "position": 1,
+            "sumFrets": 3
+          },
+          {
+            "chord": "vi",
+            "steps": [
+              -8,
+              -3,
+              0,
+              4
+            ],
+            "frets": [
+              2,
+              2,
+              1,
+              0
+            ],
+            "span": 1,
+            "position": 1,
+            "sumFrets": 5
+          },
+          {
+            "chord": "IV",
+            "steps": [
+              -7,
+              -3,
+              0,
+              5
+            ],
+            "frets": [
+              3,
+              2,
+              1,
+              1
+            ],
+            "span": 2,
+            "position": 1,
+            "sumFrets": 7
+          },
+          {
+            "chord": "V",
+            "steps": [
+              -10,
+              -5,
+              -1,
+              7
+            ],
+            "frets": [
+              0,
+              0,
+              0,
+              3
+            ],
+            "span": 0,
+            "position": 3,
+            "sumFrets": 3
+          },
+          {
+            "chord": "I",
+            "steps": [
+              -8,
+              -5,
+              0,
+              7
+            ],
+            "frets": [
+              2,
+              0,
+              1,
+              3
+            ],
+            "span": 2,
+            "position": 1,
+            "sumFrets": 6
+          }
+        ],
+        "stats": {
+          "candidateCounts": [
+            14,
+            12,
+            12,
+            29,
+            14
+          ],
+          "statesEvaluated": 0,
+          "transitionsTested": 67,
+          "transitionsAccepted": 67,
+          "enforceConstraints": false
+        }
+      }
+    },
+    {
+      "id": "microtonal_19edo",
+      "config": {
+        "tuning": "19-edo",
+        "voices": [
+          {
+            "id": "bass",
+            "min": -38,
+            "max": 0,
+            "maxLeap": 11
+          },
+          {
+            "id": "tenor",
+            "min": -19,
+            "max": 19,
+            "maxLeap": 11
+          },
+          {
+            "id": "alto",
+            "min": -8,
+            "max": 30,
+            "maxLeap": 11
+          },
+          {
+            "id": "soprano",
+            "min": 0,
+            "max": 38,
+            "maxLeap": 11
+          }
+        ],
+        "maxSpacing": 19,
+        "style": {
+          "forbidParallelIntervals": [
+            11,
+            0
+          ]
+        }
+      },
+      "chords": [
+        {
+          "name": "deg1",
+          "pcs": [
+            0,
+            6,
+            11
+          ]
+        },
+        {
+          "name": "deg6",
+          "pcs": [
+            14,
+            0,
+            6
+          ]
+        },
+        {
+          "name": "deg4",
+          "pcs": [
+            8,
+            14,
+            0
+          ]
+        },
+        {
+          "name": "deg5",
+          "pcs": [
+            11,
+            17,
+            3
+          ]
+        },
+        {
+          "name": "deg1",
+          "pcs": [
+            0,
+            6,
+            11
+          ]
+        }
+      ],
+      "oracle": {
+        "cost": 210,
+        "matchesConstrained": true,
+        "validateOk": true,
+        "validateCost": 210
+      },
+      "constrained": {
+        "algorithm": "constrained-dp",
+        "cost": 210,
+        "motionCost": 21,
+        "handCost": 0,
+        "violations": [],
+        "voicings": [
+          {
+            "chord": "deg1",
+            "steps": [
+              -19,
+              -8,
+              0,
+              6
+            ]
+          },
+          {
+            "chord": "deg6",
+            "steps": [
+              -19,
+              -5,
+              0,
+              6
+            ]
+          },
+          {
+            "chord": "deg4",
+            "steps": [
+              -19,
+              -5,
+              0,
+              8
+            ]
+          },
+          {
+            "chord": "deg5",
+            "steps": [
+              -21,
+              -8,
+              3,
+              11
+            ]
+          },
+          {
+            "chord": "deg1",
+            "steps": [
+              -19,
+              -8,
+              0,
+              11
+            ]
+          }
+        ],
+        "stats": {
+          "candidateCounts": [
+            120,
+            117,
+            117,
+            93,
+            120
+          ],
+          "statesEvaluated": 447,
+          "transitionsTested": 49770,
+          "transitionsAccepted": 8446,
+          "enforceConstraints": true
+        }
+      },
+      "relaxed": {
+        "algorithm": "relaxed-dp",
+        "cost": 160,
+        "motionCost": 16,
+        "handCost": 0,
+        "violations": [
+          {
+            "type": "parallel",
+            "pair": [
+              0,
+              1
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              0,
+              2
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              0,
+              3
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              1,
+              2
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              1,
+              3
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              2,
+              3
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              0,
+              1
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              0,
+              2
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              0,
+              3
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              1,
+              2
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              1,
+              3
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              2,
+              3
+            ],
+            "interval": 0
+          }
+        ],
+        "voicings": [
+          {
+            "chord": "deg1",
+            "steps": [
+              -19,
+              0,
+              19,
+              38
+            ]
+          },
+          {
+            "chord": "deg6",
+            "steps": [
+              -19,
+              0,
+              19,
+              38
+            ]
+          },
+          {
+            "chord": "deg4",
+            "steps": [
+              -19,
+              0,
+              19,
+              38
+            ]
+          },
+          {
+            "chord": "deg5",
+            "steps": [
+              -21,
+              -2,
+              17,
+              36
+            ]
+          },
+          {
+            "chord": "deg1",
+            "steps": [
+              -19,
+              0,
+              19,
+              38
+            ]
+          }
+        ],
+        "stats": {
+          "candidateCounts": [
+            120,
+            117,
+            117,
+            93,
+            120
+          ],
+          "statesEvaluated": 447,
+          "transitionsTested": 49770,
+          "transitionsAccepted": 49770,
+          "enforceConstraints": false
+        }
+      },
+      "greedy": {
+        "algorithm": "greedy-nearest",
+        "cost": 250,
+        "motionCost": 25,
+        "handCost": 0,
+        "violations": [
+          {
+            "type": "parallel",
+            "pair": [
+              1,
+              3
+            ],
+            "interval": 0
+          },
+          {
+            "type": "parallel",
+            "pair": [
+              0,
+              2
+            ],
+            "interval": 11
+          }
+        ],
+        "voicings": [
+          {
+            "chord": "deg1",
+            "steps": [
+              -13,
+              -8,
+              0,
+              11
+            ]
+          },
+          {
+            "chord": "deg6",
+            "steps": [
+              -13,
+              -5,
+              0,
+              14
+            ]
+          },
+          {
+            "chord": "deg4",
+            "steps": [
+              -11,
+              -5,
+              0,
+              14
+            ]
+          },
+          {
+            "chord": "deg5",
+            "steps": [
+              -8,
+              -2,
+              3,
+              11
+            ]
+          },
+          {
+            "chord": "deg1",
+            "steps": [
+              -8,
+              0,
+              6,
+              11
+            ]
+          }
+        ],
+        "stats": {
+          "candidateCounts": [
+            120,
+            117,
+            117,
+            93,
+            120
+          ],
+          "statesEvaluated": 0,
+          "transitionsTested": 447,
+          "transitionsAccepted": 447,
+          "enforceConstraints": false
+        }
+      }
+    }
+  ]
+}
