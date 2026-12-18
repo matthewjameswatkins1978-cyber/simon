@@ -523,8 +523,14 @@ function fmtExpr(e: Expr, indent: number): string {
         return `if ${fmtExpr(e.cond, indent)} then ${fmtExpr(e.thenBranch.result, indent)} else ${fmtExpr(e.elseBranch.result, indent)}`;
       }
       return `if ${fmtExpr(e.cond, indent)}:\n${fmtBlock(e.thenBranch, indent + 1)}\n${"  ".repeat(indent)}else:\n${fmtBlock(e.elseBranch, indent + 1)}`;
-    case "CallExpr": return `${e.callee}(${e.args.map((a) => fmtExpr(a, indent)).join(", ")})`;
-    case "CapCallExpr": return `${e.capability}(${e.args.map((a) => fmtExpr(a, indent)).join(", ")})`;
+    case "CallExpr": {
+      const allArgs = [...e.args.map((a) => fmtExpr(a, indent)), ...(e.namedArgs ?? []).map((na) => `${na.name}: ${fmtExpr(na.value, indent)}`)];
+      return `${e.callee}(${allArgs.join(", ")})`;
+    }
+    case "CapCallExpr": {
+      const allArgs = [...e.args.map((a) => fmtExpr(a, indent)), ...(e.namedArgs ?? []).map((na) => `${na.name}: ${fmtExpr(na.value, indent)}`)];
+      return `${e.capability}(${allArgs.join(", ")})`;
+    }
     case "VariantCtorExpr": {
       const head = e.qualifier ? `${e.qualifier}.${e.tag}` : e.tag;
       return e.fields.length === 0 ? head : `${head} { ${e.fields.map((f) => `${f.name}: ${fmtExpr(f.value, indent)}`).join(", ")} }`;

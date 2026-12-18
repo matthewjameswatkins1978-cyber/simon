@@ -69,6 +69,10 @@ function wrapIf(e: Expr, indent: number, cond: boolean): string {
   return cond ? `(${s})` : s;
 }
 
+export function formatExpr(e: Expr): string {
+  return fmtExpr(e, 0);
+}
+
 function fmtExpr(e: Expr, indent: number): string {
   switch (e.kind) {
     case "NumLit":
@@ -146,10 +150,20 @@ function fmtExpr(e: Expr, indent: number): string {
     }
     case "IfExpr":
       return `if ${fmtExpr(e.cond, indent)} ${fmtBlock(e.thenBranch, indent)} else ${fmtBlock(e.elseBranch, indent)}`;
-    case "CallExpr":
-      return `${e.callee}(${e.args.map((a) => fmtExpr(a, indent)).join(", ")})`;
-    case "CapCallExpr":
-      return `${e.capability}(${e.args.map((a) => fmtExpr(a, indent)).join(", ")})`;
+    case "CallExpr": {
+      const allArgs = [
+        ...e.args.map((a) => fmtExpr(a, indent)),
+        ...(e.namedArgs ?? []).map((na) => `${na.name}: ${fmtExpr(na.value, indent)}`),
+      ];
+      return `${e.callee}(${allArgs.join(", ")})`;
+    }
+    case "CapCallExpr": {
+      const allArgs = [
+        ...e.args.map((a) => fmtExpr(a, indent)),
+        ...(e.namedArgs ?? []).map((na) => `${na.name}: ${fmtExpr(na.value, indent)}`),
+      ];
+      return `${e.capability}(${allArgs.join(", ")})`;
+    }
     case "VariantCtorExpr": {
       const head = e.qualifier ? `${e.qualifier}.${e.tag}` : e.tag;
       if (e.fields.length === 0) return `${head} {}`;
@@ -217,7 +231,9 @@ export function format(program: Program): string {
   }
   for (const fn of program.functions) {
     const exp = fn.exported ? "export " : "";
-    const params = fn.params.map((p) => `${p.name}: ${fmtType(p.typeExpr)}`).join(", ");
+    const params = fn.params
+      .map((p) => `${p.name}: ${fmtType(p.typeExpr)}${p.defaultValue ? ` = ${fmtExpr(p.defaultValue, 0)}` : ""}`)
+      .join(", ");
     const bodyStr = fn.exprBody && fn.body.lets.length === 0 ? `= ${fmtExpr(fn.body.result, 0)}` : fmtBlock(fn.body, 0);
     parts.push(`${exp}fn ${fn.name}(${params}) -> ${fmtType(fn.returnType)} ${bodyStr}`);
   }

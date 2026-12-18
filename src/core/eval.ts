@@ -21,9 +21,11 @@ import {
   isUnitValue,
   isVariantValue,
   Limits,
+  NamedArg,
   Pattern,
   PlannedAction,
   PlanResult,
+  ResolvedCallPlan,
   ResolvedCtorMeta,
   ResourceMetrics,
   SimonValue,
@@ -120,7 +122,11 @@ function valuesEqual(a: SimonValue, b: SimonValue, tracker: Tracker, depth = 0):
     }
     if (isVariantValue(a) || isVariantValue(b)) {
       if (!isVariantValue(a) || !isVariantValue(b)) return false;
-      return a.type === b.type && a.tag === b.tag && valuesEqual(a.fields, b.fields, tracker, depth + 1);
+      const sameFam =
+        a.type === b.type ||
+        (a.type.startsWith("Option<") && b.type.startsWith("Option<")) ||
+        (a.type.startsWith("Outcome<") && b.type.startsWith("Outcome<"));
+      return sameFam && a.tag === b.tag && valuesEqual(a.fields, b.fields, tracker, depth + 1);
     }
     const ak = Object.keys(a);
     const bk = Object.keys(b);
@@ -310,6 +316,43 @@ export function plan(
         return checked.linkedModules.get(moduleId)?.resolvedCtors?.get(nodeId);
       }
       return checked.resolvedCtors?.get(nodeId);
+    };
+
+    const getResolvedCall = (nodeId: number, moduleId?: string): ResolvedCallPlan | undefined => {
+      if (moduleId && checked.linkedModules) {
+        return checked.linkedModules.get(moduleId)?.resolvedCalls?.get(nodeId);
+      }
+      return checked.resolvedCalls?.get(nodeId);
+    };
+
+    const evalCallArgs = (
+      callId: number,
+      sigParams: readonly { readonly defaultValue?: Expr }[],
+      calleeModuleId: string | undefined,
+      posArgs: readonly Expr[],
+      namedArgs: readonly NamedArg[] | undefined,
+      env: Map<string, SimonValue>,
+      callerModuleId: string | undefined,
+      pipeLhs?: { readonly value: SimonValue }
+    ): SimonValue[] => {
+      const posVals = posArgs.map((a) => evalExpr(a, env, callerModuleId));
+      const namedVals = namedArgs ? namedArgs.map((na) => evalExpr(na.value, env, callerModuleId)) : [];
+      const callPlan = getResolvedCall(callId, callerModuleId);
+      if (!callPlan) {
+        return [...(pipeLhs ? [pipeLhs.value] : []), ...posVals];
+      }
+      return callPlan.bindings.map((b, idx) => {
+        switch (b.kind) {
+          case "pipe_lhs":
+            return pipeLhs!.value;
+          case "pos":
+            return posVals[b.index]!;
+          case "named":
+            return namedVals[b.index]!;
+          case "default":
+            return evalExpr(sigParams[idx]!.defaultValue!, new Map(), calleeModuleId);
+        }
+      });
     };
 
     const matchPattern = (
@@ -505,6 +548,41 @@ export function plan(
             throw new EvalError("INVALID_ARGUMENT", `at_or index must be an integer, got ${idx}`, span);
           }
           return idx >= 0 && idx < list.length ? list[idx]! : fallback;
+        }
+        case "at_opt": {
+          const list = evalArg(0) as readonly SimonValue[];
+          const idx = evalArg(1) as number;
+          if (!Number.isInteger(idx)) {
+            throw new EvalError("INVALID_ARGUMENT", `at_opt index must be an integer, got ${idx}`, span);
+          }
+          tracker.alloc(1, span);
+          if (idx >= 0 && idx < list.length) {
+            const fields: Record<string, SimonValue> = Object.create(null);
+            fields.value = list[idx]!;
+            return Object.freeze({ __simon: "variant", type: "Option<any>", tag: "Some", fields: Object.freeze(fields) });
+          }
+          return Object.freeze({ __simon: "variant", type: "Option<any>", tag: "None", fields: Object.freeze(Object.create(null)) });
+        }
+        case "unwrap_or": {
+          const val = evalArg(0) as VariantValue;
+          const fallback = evalArg(1);
+          if (isVariantValue(val) && (val.tag === "Some" || val.tag === "Ok")) {
+            return val.fields.value!;
+          }
+          return fallback;
+        }
+        case "ok_or": {
+          const val = evalArg(0) as VariantValue;
+          const msg = evalArg(1) as string;
+          tracker.alloc(1, span);
+          if (isVariantValue(val) && val.tag === "Some") {
+            const fields: Record<string, SimonValue> = Object.create(null);
+            fields.value = val.fields.value!;
+            return Object.freeze({ __simon: "variant", type: "Outcome<any>", tag: "Ok", fields: Object.freeze(fields) });
+          }
+          const fields: Record<string, SimonValue> = Object.create(null);
+          fields.message = msg;
+          return Object.freeze({ __simon: "variant", type: "Outcome<any>", tag: "Err", fields: Object.freeze(fields) });
         }
         case "reverse": {
           const list = evalArg(0) as readonly SimonValue[];
@@ -756,18 +834,45 @@ export function plan(
             if (!fnSig) {
               return evalBuiltin(expr.target.callee, expr.target.args, env, expr.target.span, moduleId, { value: lhs });
             }
-            const rest = expr.target.args.map((a) => evalExpr(a, env, moduleId));
-            return invokeUserFn(fnSig, [lhs, ...rest], expr.target.span);
+            const args = evalCallArgs(
+              expr.target.id,
+              fnSig.params,
+              fnSig.moduleId,
+              expr.target.args,
+              expr.target.namedArgs,
+              env,
+              moduleId,
+              { value: lhs }
+            );
+            return invokeUserFn(fnSig, args, expr.target.span);
           }
           const capTarget = expr.target as Extract<Expr, { kind: "CapCallExpr" }>;
           const modFnSig = resolveUserFn(capTarget.capability, moduleId);
           if (modFnSig) {
-            const rest = capTarget.args.map((a) => evalExpr(a, env, moduleId));
-            return invokeUserFn(modFnSig, [lhs, ...rest], capTarget.span);
+            const args = evalCallArgs(
+              capTarget.id,
+              modFnSig.params,
+              modFnSig.moduleId,
+              capTarget.args,
+              capTarget.namedArgs,
+              env,
+              moduleId,
+              { value: lhs }
+            );
+            return invokeUserFn(modFnSig, args, capTarget.span);
           }
           const pureFn = checked.pureFunctions.get(capTarget.capability)!;
-          const rest = capTarget.args.map((a) => evalExpr(a, env, moduleId));
-          return invokePureLibFn(pureFn, [lhs, ...rest], capTarget.span);
+          const args = evalCallArgs(
+            capTarget.id,
+            pureFn.params,
+            undefined,
+            capTarget.args,
+            capTarget.namedArgs,
+            env,
+            moduleId,
+            { value: lhs }
+          );
+          return invokePureLibFn(pureFn, args, capTarget.span);
         }
         case "FieldAccess": {
           const ctorMeta = getResolvedCtor(expr.id, moduleId);
@@ -840,7 +945,7 @@ export function plan(
           }
           const fnSig = resolveUserFn(expr.callee, moduleId);
           if (!fnSig) return evalBuiltin(expr.callee, expr.args, env, expr.span, moduleId);
-          const args = expr.args.map((a) => evalExpr(a, env, moduleId));
+          const args = evalCallArgs(expr.id, fnSig.params, fnSig.moduleId, expr.args, expr.namedArgs, env, moduleId);
           return invokeUserFn(fnSig, args, expr.span);
         }
         case "VariantCtorExpr": {
@@ -873,12 +978,12 @@ export function plan(
         case "CapCallExpr": {
           const modFnSig = resolveUserFn(expr.capability, moduleId);
           if (modFnSig) {
-            const args = expr.args.map((a) => evalExpr(a, env, moduleId));
+            const args = evalCallArgs(expr.id, modFnSig.params, modFnSig.moduleId, expr.args, expr.namedArgs, env, moduleId);
             return invokeUserFn(modFnSig, args, expr.span);
           }
           const pureFn = checked.pureFunctions.get(expr.capability);
           if (pureFn) {
-            const args = expr.args.map((a) => evalExpr(a, env, moduleId));
+            const args = evalCallArgs(expr.id, pureFn.params, undefined, expr.args, expr.namedArgs, env, moduleId);
             return invokePureLibFn(pureFn, args, expr.span);
           }
           const contract = checked.manifest.capabilities.get(expr.capability)!;

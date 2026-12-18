@@ -23,6 +23,7 @@ import {
   LetStmt,
   Limits,
   ModuleDecl,
+  NamedArg,
   Param,
   Pattern,
   Program,
@@ -60,13 +61,13 @@ export interface SimonIR {
   readonly fns?: readonly {
     readonly name: string;
     readonly exported?: boolean;
-    readonly params: readonly (readonly [string, IrType])[];
+    readonly params: readonly (readonly [string, IrType] | readonly [string, IrType, IrExpr])[];
     readonly ret: IrType;
     readonly body: readonly IrExpr[];
   }[];
   readonly ons?: readonly {
     readonly event: string;
-    readonly params: readonly (readonly [string, IrType])[];
+    readonly params: readonly (readonly [string, IrType] | readonly [string, IrType, IrExpr])[];
     readonly ret: IrType;
     readonly body: readonly IrExpr[];
   }[];
@@ -132,8 +133,22 @@ function exprToIr(e: Expr): IrExpr {
     case "UnaryExpr": return [e.op, exprToIr(e.operand)];
     case "BinaryExpr": return [e.op, exprToIr(e.left), exprToIr(e.right)];
     case "IfExpr": return ["if", exprToIr(e.cond), blockToIr(e.thenBranch), blockToIr(e.elseBranch)];
-    case "CallExpr": return ["call", e.callee, ...e.args.map(exprToIr)];
-    case "CapCallExpr": return ["cap", e.capability, ...e.args.map(exprToIr)];
+    case "CallExpr": {
+      if (e.namedArgs && e.namedArgs.length > 0) {
+        const named: Record<string, IrExpr> = {};
+        for (const na of e.namedArgs) named[na.name] = exprToIr(na.value);
+        return ["call_named", e.callee, e.args.map(exprToIr), named];
+      }
+      return ["call", e.callee, ...e.args.map(exprToIr)];
+    }
+    case "CapCallExpr": {
+      if (e.namedArgs && e.namedArgs.length > 0) {
+        const named: Record<string, IrExpr> = {};
+        for (const na of e.namedArgs) named[na.name] = exprToIr(na.value);
+        return ["cap_named", e.capability, e.args.map(exprToIr), named];
+      }
+      return ["cap", e.capability, ...e.args.map(exprToIr)];
+    }
     case "VariantCtorExpr": {
       const obj: Record<string, IrExpr> = {};
       for (const f of e.fields) obj[f.name] = exprToIr(f.value);
@@ -171,7 +186,9 @@ export function astToIr(program: Program): SimonIR {
   const fns = program.functions.map((fn) => ({
     name: fn.name,
     ...(fn.exported ? { exported: true } : {}),
-    params: fn.params.map((p) => [p.name, typeToIr(p.typeExpr)] as const),
+    params: fn.params.map((p) =>
+      p.defaultValue ? ([p.name, typeToIr(p.typeExpr), exprToIr(p.defaultValue)] as const) : ([p.name, typeToIr(p.typeExpr)] as const)
+    ),
     ret: typeToIr(fn.returnType),
     body: blockToIr(fn.body),
   }));
@@ -290,11 +307,20 @@ export function irToAst(
     try {
       return arr.map((_, idx) => {
         const item = readProp(arr, String(idx), "params");
-        if (!Array.isArray(item) || item.length !== 2) fail("EXPECTED_PARAM", "Expected [name, type] tuple");
+        if (!Array.isArray(item) || (item.length !== 2 && item.length !== 3)) {
+          fail("EXPECTED_PARAM", "Expected [name, type] or [name, type, default] tuple");
+        }
         const name = readProp(item, "0", "param");
         const t = readProp(item, "1", "param");
         if (typeof name !== "string") fail("INVALID_PARAM", "Param name must be string");
-        return { id: alloc(), name, typeExpr: lowerType(t, depth + 1), span: ZERO_SPAN };
+        const defaultValue = item.length === 3 ? lowerExpr(readProp(item, "2", "param"), depth + 1) : undefined;
+        return {
+          id: alloc(),
+          name,
+          typeExpr: lowerType(t, depth + 1),
+          ...(defaultValue ? { defaultValue } : {}),
+          span: ZERO_SPAN,
+        };
       });
     } finally {
       seen.delete(arr);
@@ -488,6 +514,34 @@ export function irToAst(
           elseBranch: lowerBlock(eb, depth + 1),
           span: ZERO_SPAN,
         };
+      }
+      if (op === "call_named" && arr.length === 4) {
+        const callee = readProp(arr, "1", "call_named");
+        if (typeof callee !== "string") fail("INVALID_CALL", "Callee must be string");
+        const rawPos = readProp(arr, "2", "call_named");
+        if (!Array.isArray(rawPos)) fail("INVALID_CALL", "Positional args must be array");
+        const args = rawPos.map((a) => lowerExpr(a, depth + 1));
+        const rawNamed = readProp(arr, "3", "call_named");
+        if (!isPlainObject(rawNamed)) fail("INVALID_CALL", "Named args must be plain object");
+        const namedArgs: NamedArg[] = Object.keys(rawNamed).map((k) => {
+          if (FORBIDDEN_KEYS.has(k)) fail("FORBIDDEN_KEY", `Reserved key '${k}'`);
+          return { name: k, value: lowerExpr(readProp(rawNamed, k, "call_named"), depth + 1), span: ZERO_SPAN };
+        });
+        return { id: alloc(), kind: "CallExpr", callee, args, namedArgs, span: ZERO_SPAN };
+      }
+      if (op === "cap_named" && arr.length === 4) {
+        const cap = readProp(arr, "1", "cap_named");
+        if (typeof cap !== "string") fail("INVALID_CAP", "Capability must be string");
+        const rawPos = readProp(arr, "2", "cap_named");
+        if (!Array.isArray(rawPos)) fail("INVALID_CAP", "Positional args must be array");
+        const args = rawPos.map((a) => lowerExpr(a, depth + 1));
+        const rawNamed = readProp(arr, "3", "cap_named");
+        if (!isPlainObject(rawNamed)) fail("INVALID_CAP", "Named args must be plain object");
+        const namedArgs: NamedArg[] = Object.keys(rawNamed).map((k) => {
+          if (FORBIDDEN_KEYS.has(k)) fail("FORBIDDEN_KEY", `Reserved key '${k}'`);
+          return { name: k, value: lowerExpr(readProp(rawNamed, k, "cap_named"), depth + 1), span: ZERO_SPAN };
+        });
+        return { id: alloc(), kind: "CapCallExpr", capability: cap, args, namedArgs, span: ZERO_SPAN };
       }
       if (op === "call" && arr.length >= 2) {
         const callee = readProp(arr, "1", "call");

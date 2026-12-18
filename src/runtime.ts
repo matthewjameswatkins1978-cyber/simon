@@ -58,6 +58,8 @@ export type {
   LinkedModule,
   MatchArm,
   ModuleDecl,
+  NamedArg,
+  ResolvedCallPlan,
   ModuleDependencyInfo,
   ModuleGraphMetrics,
   ModuleInterface,

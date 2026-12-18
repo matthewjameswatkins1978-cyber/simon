@@ -21,7 +21,11 @@ export function inspect(checked: CheckedProgram, query: InspectQuery): unknown {
         functions: Array.from(checked.functions.values()).map((f) => ({
           name: f.name,
           ...(f.exported ? { exported: true } : {}),
-          params: f.params.map((p) => ({ name: p.name, type: typeToString(p.type) })),
+          params: f.params.map((p) => ({
+            name: p.name,
+            type: typeToString(p.type),
+            ...(p.hasDefault ? { hasDefault: true } : {}),
+          })),
           returnType: typeToString(f.returnType),
         })),
         handlers: Array.from(checked.handlers.values()).map((h) => ({
@@ -75,7 +79,12 @@ export function inspect(checked: CheckedProgram, query: InspectQuery): unknown {
             })),
             exportedFunctions: Array.from(m.interface.exportedFunctions.values()).map((f) => ({
               name: f.name,
-              params: f.params.map((p) => ({ name: p.name, type: typeToString(p.type) })),
+              params: f.params.map((p) => ({
+                name: p.name,
+                type: typeToString(p.type),
+                ...(p.hasDefault ? { hasDefault: true } : {}),
+                ...(p.defaultSource !== undefined ? { defaultSource: p.defaultSource } : {}),
+              })),
               returnType: typeToString(f.returnType),
             })),
             requiredCapabilities: m.requiredCapabilities.map((c) => c.name),

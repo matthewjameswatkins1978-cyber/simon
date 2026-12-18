@@ -41,8 +41,8 @@ test("minimal Runtime browser bundle is < 20 KB gzip, Core+Host delta is bounded
     write: false,
   });
   const runtimeGz = zlib.gzipSync(runtimeRes.outputFiles[0]!.contents, { level: 9 }).byteLength;
-  // SIMON-LANGUAGE-001: closed variants + Option/Outcome + pattern-matrix exhaustiveness + record destructuring (34,518 B gzip).
-  assert.ok(runtimeGz < 38_000, `Expected Runtime gzip < 38000 B, got ${runtimeGz} B`);
+  // SIMON-LANGUAGE-002: named/default args, at_opt/unwrap_or/ok_or, and Maranget exhaustiveness (38,641 B gzip).
+  assert.ok(runtimeGz < 41_000, `Expected Runtime gzip < 41000 B, got ${runtimeGz} B`);
 
   const coreHostRes = await esbuild({
     entryPoints: ["src/core-host.ts"],
@@ -53,8 +53,8 @@ test("minimal Runtime browser bundle is < 20 KB gzip, Core+Host delta is bounded
     write: false,
   });
   const gz = zlib.gzipSync(coreHostRes.outputFiles[0]!.contents, { level: 9 }).byteLength;
-  // SIMON-LANGUAGE-001: core-host includes variants + match + exhaustiveness + describe/GBNF/format/inspect (40,849 B gzip).
-  assert.ok(gz < 44_000, `Expected Core+Host gzip < 44000 B, got ${gz} B`);
+  // SIMON-LANGUAGE-002: core-host includes named/default args, exhaustiveness, describe/GBNF/format/inspect (44,056 B gzip).
+  assert.ok(gz < 47_000, `Expected Core+Host gzip < 47000 B, got ${gz} B`);
 
   const treeRes = await esbuild({
     stdin: {

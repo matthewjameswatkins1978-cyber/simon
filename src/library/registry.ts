@@ -541,7 +541,9 @@ export function projectNativeSimonModule(
     const symbolId = makeSymbolId(moduleId, expFn.name);
     const ov = overlays[expFn.name] ?? overlays[symbolId];
     const domains = ov?.domains ?? Array.from(domainSet);
-    const sig = `${expFn.name}(${expFn.params.map((p) => `${p.name}: ${typeToString(p.type)}`).join(", ")}) -> ${typeToString(expFn.returnType)}`;
+    const sig = `${expFn.name}(${expFn.params
+      .map((p) => `${p.name}: ${typeToString(p.type)}${p.defaultSource !== undefined ? ` = ${p.defaultSource}` : ""}`)
+      .join(", ")}) -> ${typeToString(expFn.returnType)}`;
     const entry: CatalogueEntry = {
       symbolId,
       moduleId,
@@ -563,6 +565,8 @@ export function projectNativeSimonModule(
       type: typeToString(p.type),
       meaning: ov?.paramMeanings?.[p.name] ?? `${p.name} input`,
       constraints: ov?.paramConstraints?.[p.name] ?? [],
+      ...(p.hasDefault ? { optional: true } : {}),
+      ...(p.defaultSource !== undefined ? { defaultValue: p.defaultSource } : {}),
     }));
     contracts.set(symbolId, {
       symbolId,

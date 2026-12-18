@@ -63,6 +63,8 @@ export interface ParamContract {
   readonly type: string;
   readonly meaning: string;
   readonly constraints: readonly string[];
+  readonly optional?: boolean;
+  readonly defaultValue?: string;
 }
 
 export interface CompositionProfile {

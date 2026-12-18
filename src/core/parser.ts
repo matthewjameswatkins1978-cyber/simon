@@ -13,6 +13,7 @@ import {
   Limits,
   MatchArm,
   ModuleDecl,
+  NamedArg,
   Param,
   Pattern,
   Program,
@@ -74,8 +75,8 @@ class Parser {
     this.depth--;
   }
 
-  private peek(): Token {
-    return this.tokens[this.pos] ?? this.tokens[this.tokens.length - 1]!;
+  private peek(offset = 0): Token {
+    return this.tokens[this.pos + offset] ?? this.tokens[this.tokens.length - 1]!;
   }
 
   private skipNewlines(): void {
@@ -553,11 +554,17 @@ class Parser {
         const nameTok = this.expect("IDENT", "parameter name");
         this.expect("COLON", "':'");
         const typeExpr = this.parseTypeExpr();
+        let defaultValue: Expr | undefined;
+        if (this.peek().kind === "ASSIGN") {
+          this.advance();
+          defaultValue = this.parseExpr(0);
+        }
         params.push({
           id: this.allocId(nameTok.span),
           name: nameTok.value,
           typeExpr,
-          span: this.spanFrom(nameTok.span, typeExpr.span),
+          ...(defaultValue ? { defaultValue } : {}),
+          span: this.spanFrom(nameTok.span, defaultValue ? defaultValue.span : typeExpr.span),
         });
         this.skipNewlines();
         if (this.peek().kind === "COMMA") {
@@ -847,12 +854,13 @@ class Parser {
         this.advance();
         const field = this.expect("IDENT", "field or capability name");
         if (expr.kind === "Ident" && this.peek().kind === "LPAREN") {
-          const { args, endSpan } = this.parseArgList();
+          const { args, namedArgs, endSpan } = this.parseArgList();
           expr = {
             id: this.allocId(expr.span),
             kind: "CapCallExpr",
             capability: `${expr.name}.${field.value}`,
             args,
+            ...(namedArgs ? { namedArgs } : {}),
             span: this.spanFrom(expr.span, endSpan),
           };
         } else if (
@@ -882,12 +890,13 @@ class Parser {
           };
         }
       } else if (expr.kind === "Ident" && this.peek().kind === "LPAREN") {
-        const { args, endSpan } = this.parseArgList();
+        const { args, namedArgs, endSpan } = this.parseArgList();
         expr = {
           id: this.allocId(expr.span),
           kind: "CallExpr",
           callee: expr.name,
           args,
+          ...(namedArgs ? { namedArgs } : {}),
           span: this.spanFrom(expr.span, endSpan),
         };
       } else {
@@ -897,15 +906,38 @@ class Parser {
     return expr;
   }
 
-  private parseArgList(): { args: Expr[]; endSpan: Span } {
+  private parseArgList(): { args: Expr[]; namedArgs?: NamedArg[]; endSpan: Span } {
     this.expect("LPAREN", "'('");
     this.delimiterDepth++;
     const args: Expr[] = [];
+    const namedArgs: NamedArg[] = [];
+    let seenNamed = false;
     this.skipNewlines();
     if (this.peek().kind !== "RPAREN") {
       while (true) {
         this.skipNewlines();
-        args.push(this.parseExpr(0));
+        if (this.peek().kind === "IDENT" && this.peek(1).kind === "COLON") {
+          const nameTok = this.advance();
+          this.advance(); // ':'
+          const value = this.parseExpr(0);
+          namedArgs.push({
+            name: nameTok.value,
+            value,
+            span: this.spanFrom(nameTok.span, value.span),
+          });
+          seenNamed = true;
+        } else {
+          const argExpr = this.parseExpr(0);
+          if (seenNamed) {
+            this.error(
+              "POSITIONAL_AFTER_NAMED",
+              "Positional argument cannot follow a named argument",
+              argExpr.span,
+              ["Move positional arguments before named arguments or name this argument"]
+            );
+          }
+          args.push(argExpr);
+        }
         this.skipNewlines();
         if (this.peek().kind === "COMMA") {
           this.advance();
@@ -918,7 +950,7 @@ class Parser {
     }
     this.delimiterDepth--;
     const rp = this.expect("RPAREN", "')'");
-    return { args, endSpan: rp.span };
+    return { args, ...(namedArgs.length > 0 ? { namedArgs } : {}), endSpan: rp.span };
   }
 
   private parseFieldInitList(): {

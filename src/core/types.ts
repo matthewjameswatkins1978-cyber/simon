@@ -301,7 +301,12 @@ export interface PureFnContract {
   readonly name: string;
   readonly library: string;
   readonly version: string;
-  readonly params: readonly { readonly name: string; readonly type: SimonType }[];
+  readonly params: readonly {
+    readonly name: string;
+    readonly type: SimonType;
+    readonly defaultValue?: Expr;
+    readonly hasDefault?: boolean;
+  }[];
   readonly returnType: SimonType;
   readonly summary: string;
   readonly impl: (args: readonly SimonValue[], ctx: PureFnContext) => SimonValue;
@@ -376,10 +381,26 @@ export interface VariantDecl {
   readonly span: Span;
 }
 
+export interface NamedArg {
+  readonly name: string;
+  readonly value: Expr;
+  readonly span: Span;
+}
+
+export interface ResolvedCallPlan {
+  readonly bindings: readonly (
+    | { readonly kind: "pipe_lhs" }
+    | { readonly kind: "pos"; readonly index: number }
+    | { readonly kind: "named"; readonly index: number }
+    | { readonly kind: "default" }
+  )[];
+}
+
 export interface Param {
   readonly id: number;
   readonly name: string;
   readonly typeExpr: TypeExpr;
+  readonly defaultValue?: Expr;
   readonly span: Span;
 }
 
@@ -464,12 +485,13 @@ export type Expr =
     }
   | { readonly id: number; readonly kind: "RangeExpr"; readonly start: Expr; readonly end: Expr; readonly span: Span }
   | { readonly id: number; readonly kind: "TimedExpr"; readonly value: Expr; readonly duration: Expr; readonly span: Span }
-  | { readonly id: number; readonly kind: "CallExpr"; readonly callee: string; readonly args: readonly Expr[]; readonly span: Span }
+  | { readonly id: number; readonly kind: "CallExpr"; readonly callee: string; readonly args: readonly Expr[]; readonly namedArgs?: readonly NamedArg[]; readonly span: Span }
   | {
       readonly id: number;
       readonly kind: "CapCallExpr";
       readonly capability: string;
       readonly args: readonly Expr[];
+      readonly namedArgs?: readonly NamedArg[];
       readonly span: Span;
     }
   | {
@@ -581,7 +603,12 @@ export interface CheckedFnSig {
   readonly name: string;
   readonly moduleId?: string;
   readonly exported?: boolean;
-  readonly params: readonly { readonly name: string; readonly type: SimonType }[];
+  readonly params: readonly {
+    readonly name: string;
+    readonly type: SimonType;
+    readonly defaultValue?: Expr;
+    readonly hasDefault?: boolean;
+  }[];
   readonly returnType: SimonType;
   readonly decl: FnDecl;
 }
@@ -636,6 +663,7 @@ export interface CheckedProgram {
   readonly moduleOrder?: readonly string[];
   readonly moduleGraphMetrics?: ModuleGraphMetrics;
   readonly resolvedCtors?: ReadonlyMap<number, ResolvedCtorMeta>;
+  readonly resolvedCalls?: ReadonlyMap<number, ResolvedCallPlan>;
 }
 
 // --- Planning & Resource Metrics ---

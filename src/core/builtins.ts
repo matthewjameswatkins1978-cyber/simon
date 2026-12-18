@@ -41,6 +41,9 @@ export const BUILTINS: readonly BuiltinSpec[] = [
   { name: "len", category: "list", arity: 1, signature: "len(list<T>) -> num", summary: "Number of elements in list" },
   { name: "at", category: "list", arity: 2, signature: "at(list<T>, index: num) -> T", summary: "Element at integer index (0 <= index < len)" },
   { name: "at_or", category: "list", arity: 3, signature: "at_or(list<T>, index: num, fallback: T) -> T", summary: "Element at integer index or fallback if out of bounds" },
+  { name: "at_opt", category: "list", arity: 2, signature: "at_opt(list<T>, index: num) -> Option<T>", summary: "Element at integer index as Some(v) or None" },
+  { name: "unwrap_or", category: "combinator", arity: 2, signature: "unwrap_or(Option<T>|Outcome<T>, fallback: T) -> T", summary: "Extract Some/Ok value or return fallback" },
+  { name: "ok_or", category: "combinator", arity: 2, signature: "ok_or(Option<T>, message: text) -> Outcome<T>", summary: "Convert Option<T> to Outcome<T> with message on None" },
   // Math
   { name: "abs", category: "math", arity: 1, signature: "abs(num) -> num", summary: "Absolute value", paramTypes: [TYPE_NUM], returnType: TYPE_NUM },
   { name: "min", category: "math", arity: 2, signature: "min(num, num) -> num", summary: "Smaller of two numbers", paramTypes: [TYPE_NUM, TYPE_NUM], returnType: TYPE_NUM },

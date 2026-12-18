@@ -369,7 +369,15 @@ export function createLibraryIndex(ecosystem: LibraryEcosystem, view?: RuntimeAu
               diagnostic.code === "AMBIGUOUS_CONSTRUCTOR" ||
               diagnostic.code === "UNKNOWN_CONSTRUCTOR" ||
               diagnostic.code === "PATTERN_TYPE_MISMATCH" ||
-              diagnostic.code === "MATCH_ANALYSIS_LIMIT"
+              diagnostic.code === "MATCH_ANALYSIS_LIMIT" ||
+              diagnostic.code === "POSITIONAL_AFTER_NAMED" ||
+              diagnostic.code === "UNKNOWN_NAMED_ARG" ||
+              diagnostic.code === "DUPLICATE_NAMED_ARG" ||
+              diagnostic.code === "MISSING_REQUIRED_ARG" ||
+              diagnostic.code === "REQUIRED_PARAM_AFTER_DEFAULT" ||
+              diagnostic.code === "DEFAULT_VALUE_EFFECT_FORBIDDEN" ||
+              diagnostic.code === "HANDLER_DEFAULT_FORBIDDEN" ||
+              diagnostic.code === "NAMED_ARGS_UNSUPPORTED"
             ? "type_valid"
             : "contract_validated";
 
@@ -381,6 +389,14 @@ export function createLibraryIndex(ecosystem: LibraryEcosystem, view?: RuntimeAu
         MISSING_TYPE_CONTEXT: "Generic built-in constructors like None or Err need an expected Option<T> or Outcome<T> type.",
         PATTERN_TYPE_MISMATCH: "The pattern shape or literal type does not match the scrutinee type.",
         MATCH_ANALYSIS_LIMIT: "Pattern-matrix analysis exceeded the bounded work/cell budget and failed closed to preserve soundness.",
+        POSITIONAL_AFTER_NAMED: "Positional arguments must appear before any named argument.",
+        UNKNOWN_NAMED_ARG: "The named argument does not match any parameter of the called function.",
+        DUPLICATE_NAMED_ARG: "The parameter was already provided positionally, via pipe, or by an earlier named argument.",
+        MISSING_REQUIRED_ARG: "A required parameter without a default value was omitted at the call site.",
+        REQUIRED_PARAM_AFTER_DEFAULT: "Required parameters must precede parameters with default values.",
+        DEFAULT_VALUE_EFFECT_FORBIDDEN: "Default parameter expressions must be pure and cannot invoke host capabilities.",
+        HANDLER_DEFAULT_FORBIDDEN: "Event handler parameters cannot declare default values.",
+        NAMED_ARGS_UNSUPPORTED: "Host capabilities and core built-ins currently require positional arguments.",
       };
 
       return {

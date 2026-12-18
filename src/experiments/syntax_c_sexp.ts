@@ -382,8 +382,14 @@ function fmtExpr(e: Expr): string {
     case "UnaryExpr": return `(${e.op} ${fmtExpr(e.operand)})`;
     case "BinaryExpr": return `(${e.op} ${fmtExpr(e.left)} ${fmtExpr(e.right)})`;
     case "IfExpr": return `(if ${fmtExpr(e.cond)} ${fmtExpr(e.thenBranch.result)} ${fmtExpr(e.elseBranch.result)})`;
-    case "CallExpr": return `(${e.callee}${e.args.length ? " " + e.args.map(fmtExpr).join(" ") : ""})`;
-    case "CapCallExpr": return `(${e.capability}${e.args.length ? " " + e.args.map(fmtExpr).join(" ") : ""})`;
+    case "CallExpr": {
+      const allArgs = [...e.args.map(fmtExpr), ...(e.namedArgs ?? []).map((na) => `(${na.name}: ${fmtExpr(na.value)})`)];
+      return `(${e.callee}${allArgs.length ? " " + allArgs.join(" ") : ""})`;
+    }
+    case "CapCallExpr": {
+      const allArgs = [...e.args.map(fmtExpr), ...(e.namedArgs ?? []).map((na) => `(${na.name}: ${fmtExpr(na.value)})`)];
+      return `(${e.capability}${allArgs.length ? " " + allArgs.join(" ") : ""})`;
+    }
     case "VariantCtorExpr": {
       const head = e.qualifier ? `${e.qualifier}.${e.tag}` : e.tag;
       return `(${head} ${e.fields.map((f) => `(${f.name} ${fmtExpr(f.value)})`).join(" ")})`;

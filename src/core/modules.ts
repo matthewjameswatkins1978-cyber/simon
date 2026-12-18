@@ -1,4 +1,4 @@
-import { FORBIDDEN_KEYS, RequiredCapability, ResolvedCtorMeta, SimonType, Span, CheckedFnSig, Program } from "./types.js";
+import { FORBIDDEN_KEYS, RequiredCapability, ResolvedCallPlan, ResolvedCtorMeta, SimonType, Span, CheckedFnSig, Program } from "./types.js";
 
 export interface ModuleSource {
   readonly moduleId: string;
@@ -26,6 +26,7 @@ export interface ExportedFnParamInfo {
   readonly name: string;
   readonly type: SimonType;
   readonly hasDefault?: boolean;
+  readonly defaultSource?: string;
 }
 
 export interface ExportedFnInfo {
@@ -73,6 +74,7 @@ export interface LinkedModule {
   readonly privateTypeNames: ReadonlySet<string>;
   readonly fnBindings: ReadonlyMap<string, FnBinding>;
   readonly resolvedCtors?: ReadonlyMap<number, ResolvedCtorMeta>;
+  readonly resolvedCalls?: ReadonlyMap<number, ResolvedCallPlan>;
   readonly requiredCapabilities: readonly RequiredCapability[];
 }
 

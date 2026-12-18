@@ -10,6 +10,7 @@ import {
   WILD_CELL,
 } from "./exhaustiveness.js";
 import { sha256Hex } from "./hash.js";
+import { formatExpr } from "./format.js";
 import {
   ExportedFnInfo,
   ExportedTypeInfo,
@@ -34,11 +35,13 @@ import {
   HoleInfo,
   isAssignable,
   Limits,
+  NamedArg,
   NodeMeta,
   Pattern,
   Program,
   PureFnContract,
   RequiredCapability,
+  ResolvedCallPlan,
   ResolvedCtorMeta,
   ScopeBinding,
   SimonType,
@@ -227,6 +230,7 @@ interface SingleModuleCheckResult {
   readonly requiredCapabilities: RequiredCapability[];
   readonly nodeMap: Map<number, NodeMeta>;
   readonly resolvedCtors: Map<number, ResolvedCtorMeta>;
+  readonly resolvedCalls: Map<number, ResolvedCallPlan>;
   readonly linkedModule?: LinkedModule;
 }
 
@@ -286,6 +290,8 @@ function checkSingleModule(params: {
   const holes: HoleInfo[] = [];
   const nodeMap = new Map<number, NodeMeta>();
   const resolvedCtors = new Map<number, ResolvedCtorMeta>();
+  const resolvedCalls = new Map<number, ResolvedCallPlan>();
+  let inDefaultExpr: boolean = false;
   const capSpans = new Map<string, { effect: string; spans: Span[]; seen: Set<string> }>();
   let totalCapSpans = 0;
   let provenanceLimitReported = false;
@@ -589,13 +595,28 @@ function checkSingleModule(params: {
       continue;
     }
     const seenParams = new Set<string>();
-    const params: { name: string; type: SimonType }[] = [];
+    const params: { name: string; type: SimonType; defaultValue?: Expr; hasDefault?: boolean }[] = [];
+    let seenDefault = false;
     for (const p of fn.params) {
       if (seenParams.has(p.name) || FORBIDDEN_KEYS.has(p.name)) {
         err("INVALID_PARAM", `Invalid or duplicate parameter '${p.name}'`, p.span);
       } else {
         seenParams.add(p.name);
-        params.push({ name: p.name, type: resolveType(p.typeExpr) });
+        if (p.defaultValue) {
+          seenDefault = true;
+        } else if (seenDefault) {
+          err(
+            "REQUIRED_PARAM_AFTER_DEFAULT",
+            `Required parameter '${p.name}' cannot follow a parameter with a default value`,
+            p.span,
+            { suggestions: [`Move '${p.name}' before defaulted parameters or give '${p.name}' a default value`] }
+          );
+        }
+        params.push({
+          name: p.name,
+          type: resolveType(p.typeExpr),
+          ...(p.defaultValue ? { defaultValue: p.defaultValue, hasDefault: true } : {}),
+        });
       }
     }
     const sig: CheckedFnSig = {
@@ -621,6 +642,14 @@ function checkSingleModule(params: {
     const seenParams = new Set<string>();
     const paramTypes: SimonType[] = [];
     for (const p of h.params) {
+      if (p.defaultValue) {
+        err(
+          "HANDLER_DEFAULT_FORBIDDEN",
+          `Event handler parameter '${p.name}' cannot have a default value`,
+          p.defaultValue.span,
+          { suggestions: [`Remove default value from handler parameter '${p.name}'`] }
+        );
+      }
       if (seenParams.has(p.name) || FORBIDDEN_KEYS.has(p.name)) {
         err("INVALID_PARAM", `Invalid or duplicate parameter '${p.name}'`, p.span);
       } else {
@@ -1219,6 +1248,39 @@ function checkSingleModule(params: {
         const fbT = checkArg(2, itemT);
         return itemT ? (unifyTypes(itemT, fbT) ?? itemT) : fbT;
       }
+      case "at_opt": {
+        const a = expectListArg(0);
+        expectType(checkArg(1, TYPE_NUM), TYPE_NUM, argSpan(1), scope);
+        return a?.kind === "list" ? makeOptionType(a.item) : TYPE_HOLE;
+      }
+      case "unwrap_or": {
+        const vT = checkArg(0);
+        let payloadT: SimonType | undefined;
+        if (vT.kind === "variant" && (vT.name.startsWith("Option<") || vT.name.startsWith("Outcome<"))) {
+          payloadT = vT.constructors[0]?.fields[0]?.type;
+        } else if (vT.kind !== "hole") {
+          err("TYPE_MISMATCH", `unwrap_or expects Option<T> or Outcome<T>, found '${typeToString(vT)}'`, argSpan(0), {
+            expected: "Option<T> | Outcome<T>",
+            found: typeToString(vT),
+          });
+        }
+        const fbT = checkArg(1, payloadT);
+        return payloadT ? (unifyTypes(payloadT, fbT) ?? payloadT) : fbT;
+      }
+      case "ok_or": {
+        const vT = checkArg(0);
+        let payloadT: SimonType = TYPE_HOLE;
+        if (vT.kind === "variant" && vT.name.startsWith("Option<")) {
+          payloadT = vT.constructors[0]?.fields[0]?.type ?? TYPE_HOLE;
+        } else if (vT.kind !== "hole") {
+          err("TYPE_MISMATCH", `ok_or expects Option<T>, found '${typeToString(vT)}'`, argSpan(0), {
+            expected: "Option<T>",
+            found: typeToString(vT),
+          });
+        }
+        expectType(checkArg(1, TYPE_TEXT), TYPE_TEXT, argSpan(1), scope);
+        return makeOutcomeType(payloadT);
+      }
       case "reverse":
         return expectListArg(0) ?? TYPE_HOLE;
       case "slice": {
@@ -1493,6 +1555,15 @@ function checkSingleModule(params: {
         const leftT = checkExpr(expr.left, scope, lhsExpected, depth + 1);
         if (expr.target.kind === "CallExpr") {
           if (BUILTIN_MAP.has(expr.target.callee)) {
+            if (expr.target.namedArgs && expr.target.namedArgs.length > 0) {
+              err(
+                "NAMED_ARGS_UNSUPPORTED",
+                `Built-in '${expr.target.callee}' does not accept named arguments`,
+                expr.target.namedArgs[0]!.span,
+                { suggestions: ["Pass arguments positionally"] }
+              );
+              for (const na of expr.target.namedArgs) checkExpr(na.value, scope, undefined, depth + 1);
+            }
             resultType = checkBuiltinCall(
               expr.target.callee,
               expr.target.args,
@@ -1510,17 +1581,20 @@ function checkSingleModule(params: {
                 suggestions: closestNames(expr.target.callee, [...BUILTIN_MAP.keys(), ...functions.keys(), ...importedFns.keys()]),
               });
               for (const a of expr.target.args) checkExpr(a, scope, undefined, depth + 1);
+              for (const na of expr.target.namedArgs ?? []) checkExpr(na.value, scope, undefined, depth + 1);
             } else {
               if (currentFnName && functions.has(expr.target.callee)) callEdges.get(currentFnName)?.add(expr.target.callee);
-              if (1 + expr.target.args.length !== fnSig.params.length) {
-                err("ARITY_MISMATCH", `Function '${expr.target.callee}' expects ${fnSig.params.length} arguments, got ${1 + expr.target.args.length}`, expr.target.span);
-              }
-              if (fnSig.params[0]) expectType(leftT, fnSig.params[0].type, expr.left.span, scope);
-              for (let i = 0; i < expr.target.args.length; i++) {
-                const paramT = fnSig.params[i + 1]?.type;
-                const argT = checkExpr(expr.target.args[i]!, scope, paramT, depth + 1);
-                if (paramT) expectType(argT, paramT, expr.target.args[i]!.span, scope);
-              }
+              resolveCallArgs(
+                expr.target.id,
+                expr.target.callee,
+                fnSig.params,
+                expr.target.args,
+                expr.target.namedArgs,
+                { type: leftT, span: expr.left.span },
+                expr.target.span,
+                scope,
+                depth
+              );
               resultType = fnSig.returnType;
               recordNode(expr.target.id, "CallExpr", expr.target.span, resultType, scope);
             }
@@ -1529,39 +1603,46 @@ function checkSingleModule(params: {
           const qualRes = resolveQualifiedFn(expr.target.capability, expr.target.span);
           if (qualRes.status === "found") {
             const fnSig = qualRes.sig;
-            if (1 + expr.target.args.length !== fnSig.params.length) {
-              err("ARITY_MISMATCH", `Function '${expr.target.capability}' expects ${fnSig.params.length} arguments, got ${1 + expr.target.args.length}`, expr.target.span);
-            }
-            if (fnSig.params[0]) expectType(leftT, fnSig.params[0].type, expr.left.span, scope);
-            for (let i = 0; i < expr.target.args.length; i++) {
-              const paramT = fnSig.params[i + 1]?.type;
-              const argT = checkExpr(expr.target.args[i]!, scope, paramT, depth + 1);
-              if (paramT) expectType(argT, paramT, expr.target.args[i]!.span, scope);
-            }
+            resolveCallArgs(
+              expr.target.id,
+              expr.target.capability,
+              fnSig.params,
+              expr.target.args,
+              expr.target.namedArgs,
+              { type: leftT, span: expr.left.span },
+              expr.target.span,
+              scope,
+              depth
+            );
             resultType = fnSig.returnType;
             recordNode(expr.target.id, "ModuleCall", expr.target.span, resultType, scope);
           } else if (qualRes.status === "error") {
             for (const a of expr.target.args) checkExpr(a, scope, undefined, depth + 1);
+            for (const na of expr.target.namedArgs ?? []) checkExpr(na.value, scope, undefined, depth + 1);
           } else {
             const pureFn = pureFunctions.get(expr.target.capability);
             if (pureFn) {
-              if (1 + expr.target.args.length !== pureFn.params.length) {
-                err("ARITY_MISMATCH", `Pure function '${pureFn.name}' expects ${pureFn.params.length} arguments, got ${1 + expr.target.args.length}`, expr.target.span);
-              }
-              if (pureFn.params[0]) expectType(leftT, pureFn.params[0].type, expr.left.span, scope);
-              for (let i = 0; i < expr.target.args.length; i++) {
-                const paramT = pureFn.params[i + 1]?.type;
-                const argT = checkExpr(expr.target.args[i]!, scope, paramT, depth + 1);
-                if (paramT) expectType(argT, paramT, expr.target.args[i]!.span, scope);
-              }
+              resolveCallArgs(
+                expr.target.id,
+                pureFn.name,
+                pureFn.params.map((p) => ({ name: p.name, type: p.type })),
+                expr.target.args,
+                expr.target.namedArgs,
+                { type: leftT, span: expr.left.span },
+                expr.target.span,
+                scope,
+                depth
+              );
               resultType = pureFn.returnType;
               recordNode(expr.target.id, "PureLibCall", expr.target.span, resultType, scope);
             } else if (context.manifest.capabilities.has(expr.target.capability)) {
               err("PIPE_CAPABILITY_FORBIDDEN", `Cannot pipe into capability constructor '${expr.target.capability}'; call capabilities directly`, expr.target.span);
               for (const a of expr.target.args) checkExpr(a, scope, undefined, depth + 1);
+              for (const na of expr.target.namedArgs ?? []) checkExpr(na.value, scope, undefined, depth + 1);
             } else {
               err("PIPE_TARGET_INVALID", `Unknown pipe target '${expr.target.capability}'`, expr.target.span);
               for (const a of expr.target.args) checkExpr(a, scope, undefined, depth + 1);
+              for (const na of expr.target.namedArgs ?? []) checkExpr(na.value, scope, undefined, depth + 1);
             }
           }
         } else {
@@ -1674,6 +1755,15 @@ function checkSingleModule(params: {
       }
       case "CallExpr": {
         if (BUILTIN_MAP.has(expr.callee)) {
+          if (expr.namedArgs && expr.namedArgs.length > 0) {
+            err(
+              "NAMED_ARGS_UNSUPPORTED",
+              `Built-in '${expr.callee}' does not accept named arguments`,
+              expr.namedArgs[0]!.span,
+              { suggestions: ["Pass arguments positionally"] }
+            );
+            for (const na of expr.namedArgs) checkExpr(na.value, scope, undefined, depth + 1);
+          }
           resultType = checkBuiltinCall(expr.callee, expr.args, expr.span, scope, depth, undefined, expected);
         } else {
           const fnSig = lookupFnSig(expr.callee);
@@ -1681,6 +1771,9 @@ function checkSingleModule(params: {
             if (expr.callee.length > 0 && expr.callee[0]! >= "A" && expr.callee[0]! <= "Z") {
               const res = resolveVariantCtor(undefined, expr.callee, expr.span, expected, true);
               if (res.kind === "builtin_some" || res.kind === "builtin_ok") {
+                if (expr.namedArgs && expr.namedArgs.length > 0) {
+                  err("NAMED_ARGS_UNSUPPORTED", `Positional constructor '${expr.callee}' does not accept named arguments here`, expr.namedArgs[0]!.span);
+                }
                 if (expr.args.length !== 1) {
                   err("ARITY_MISMATCH", `Constructor '${expr.callee}' expects 1 argument, got ${expr.args.length}`, expr.span);
                   for (const a of expr.args) checkExpr(a, scope, undefined, depth + 1);
@@ -1722,16 +1815,10 @@ function checkSingleModule(params: {
               suggestions: closestNames(expr.callee, [...BUILTIN_MAP.keys(), ...functions.keys(), ...importedFns.keys()]),
             });
             for (const a of expr.args) checkExpr(a, scope, undefined, depth + 1);
+            for (const na of expr.namedArgs ?? []) checkExpr(na.value, scope, undefined, depth + 1);
           } else {
             if (currentFnName && functions.has(expr.callee)) callEdges.get(currentFnName)?.add(expr.callee);
-            if (expr.args.length !== fnSig.params.length) {
-              err("ARITY_MISMATCH", `Function '${expr.callee}' expects ${fnSig.params.length} arguments, got ${expr.args.length}`, expr.span);
-            }
-            for (let i = 0; i < expr.args.length; i++) {
-              const paramT = fnSig.params[i]?.type;
-              const argT = checkExpr(expr.args[i]!, scope, paramT, depth + 1);
-              if (paramT) expectType(argT, paramT, expr.args[i]!.span, scope);
-            }
+            resolveCallArgs(expr.id, expr.callee, fnSig.params, expr.args, expr.namedArgs, undefined, expr.span, scope, depth);
             resultType = fnSig.returnType;
           }
         }
@@ -1741,33 +1828,30 @@ function checkSingleModule(params: {
         const qualRes = resolveQualifiedFn(expr.capability, expr.span);
         if (qualRes.status === "found") {
           const fnSig = qualRes.sig;
-          if (expr.args.length !== fnSig.params.length) {
-            err("ARITY_MISMATCH", `Function '${expr.capability}' expects ${fnSig.params.length} arguments, got ${expr.args.length}`, expr.span);
-          }
-          for (let i = 0; i < expr.args.length; i++) {
-            const paramT = fnSig.params[i]?.type;
-            const argT = checkExpr(expr.args[i]!, scope, paramT, depth + 1);
-            if (paramT) expectType(argT, paramT, expr.args[i]!.span, scope);
-          }
+          resolveCallArgs(expr.id, expr.capability, fnSig.params, expr.args, expr.namedArgs, undefined, expr.span, scope, depth);
           resultType = fnSig.returnType;
           recordNode(expr.id, "ModuleCall", expr.span, resultType, scope);
           return resultType;
         }
         if (qualRes.status === "error") {
           for (const a of expr.args) checkExpr(a, scope, undefined, depth + 1);
+          for (const na of expr.namedArgs ?? []) checkExpr(na.value, scope, undefined, depth + 1);
           resultType = TYPE_HOLE;
           break;
         }
         const pureFn = pureFunctions.get(expr.capability);
         if (pureFn) {
-          if (expr.args.length !== pureFn.params.length) {
-            err("ARITY_MISMATCH", `Pure function '${pureFn.name}' expects ${pureFn.params.length} arguments, got ${expr.args.length}`, expr.span);
-          }
-          for (let i = 0; i < expr.args.length; i++) {
-            const p = pureFn.params[i];
-            const argT = checkExpr(expr.args[i]!, scope, p?.type, depth + 1);
-            if (p) expectType(argT, p.type, expr.args[i]!.span, scope);
-          }
+          resolveCallArgs(
+            expr.id,
+            pureFn.name,
+            pureFn.params.map((p) => ({ name: p.name, type: p.type })),
+            expr.args,
+            expr.namedArgs,
+            undefined,
+            expr.span,
+            scope,
+            depth
+          );
           resultType = pureFn.returnType;
           recordNode(expr.id, "PureLibCall", expr.span, resultType, scope);
           return resultType;
@@ -1778,8 +1862,26 @@ function checkSingleModule(params: {
             suggestions: closestNames(expr.capability, context.manifest.capabilities.keys()),
           });
           for (const a of expr.args) checkExpr(a, scope, undefined, depth + 1);
+          for (const na of expr.namedArgs ?? []) checkExpr(na.value, scope, undefined, depth + 1);
           resultType = TYPE_ACTION;
           break;
+        }
+        if (inDefaultExpr) {
+          err(
+            "DEFAULT_VALUE_EFFECT_FORBIDDEN",
+            `Default parameter value cannot call host capability '${contract.name}'`,
+            expr.span,
+            { suggestions: ["Use a pure expression as the default value"] }
+          );
+        }
+        if (expr.namedArgs && expr.namedArgs.length > 0) {
+          err(
+            "NAMED_ARGS_UNSUPPORTED",
+            `Host capability '${contract.name}' does not accept named arguments`,
+            expr.namedArgs[0]!.span,
+            { suggestions: ["Pass capability arguments positionally"] }
+          );
+          for (const na of expr.namedArgs) checkExpr(na.value, scope, undefined, depth + 1);
         }
         recordCapSpan(contract.name, contract.effect, expr.span);
 
@@ -1941,8 +2043,115 @@ function checkSingleModule(params: {
     return resultType;
   };
 
+  const resolveCallArgs = (
+    callId: number,
+    calleeName: string,
+    formalParams: readonly { readonly name: string; readonly type: SimonType; readonly hasDefault?: boolean }[],
+    posArgs: readonly Expr[],
+    namedArgs: readonly NamedArg[] | undefined,
+    pipeLhs: { readonly type: SimonType; readonly span: Span } | undefined,
+    callSpan: Span,
+    scope: ReadonlyMap<string, SimonType>,
+    depth: number
+  ): void => {
+    const startIdx = pipeLhs ? 1 : 0;
+    const bindings: (
+      | { readonly kind: "pipe_lhs" }
+      | { readonly kind: "pos"; readonly index: number }
+      | { readonly kind: "named"; readonly index: number }
+      | { readonly kind: "default" }
+      | null
+    )[] = new Array(formalParams.length).fill(null);
+
+    if (pipeLhs) {
+      if (formalParams.length === 0) {
+        err("ARITY_MISMATCH", `Function '${calleeName}' takes 0 arguments, cannot receive pipe input`, callSpan);
+      } else {
+        bindings[0] = { kind: "pipe_lhs" };
+        expectType(pipeLhs.type, formalParams[0]!.type, pipeLhs.span, scope);
+      }
+    }
+
+    if (startIdx + posArgs.length > formalParams.length) {
+      err(
+        "ARITY_MISMATCH",
+        `Function '${calleeName}' expects at most ${formalParams.length} arguments, got ${startIdx + posArgs.length}`,
+        callSpan
+      );
+    }
+
+    for (let i = 0; i < posArgs.length; i++) {
+      const pIdx = startIdx + i;
+      const paramT = formalParams[pIdx]?.type;
+      const argT = checkExpr(posArgs[i]!, scope, paramT, depth + 1);
+      if (paramT) {
+        expectType(argT, paramT, posArgs[i]!.span, scope);
+        bindings[pIdx] = { kind: "pos", index: i };
+      }
+    }
+
+    if (namedArgs) {
+      const paramNames = formalParams.map((p) => p.name);
+      for (let ni = 0; ni < namedArgs.length; ni++) {
+        const na = namedArgs[ni]!;
+        const pIdx = formalParams.findIndex((p) => p.name === na.name);
+        if (pIdx < 0) {
+          err("UNKNOWN_NAMED_ARG", `Unknown parameter '${na.name}' for '${calleeName}'`, na.span, {
+            suggestions: [`Valid parameters: ${paramNames.join(", ")}`],
+          });
+          checkExpr(na.value, scope, undefined, depth + 1);
+          continue;
+        }
+        const paramT = formalParams[pIdx]!.type;
+        const argT = checkExpr(na.value, scope, paramT, depth + 1);
+        expectType(argT, paramT, na.value.span, scope);
+        if (bindings[pIdx] !== null) {
+          err("DUPLICATE_NAMED_ARG", `Parameter '${na.name}' for '${calleeName}' is already supplied`, na.span, {
+            suggestions: [`Remove duplicate '${na.name}: ...' argument`],
+          });
+          continue;
+        }
+        bindings[pIdx] = { kind: "named", index: ni };
+      }
+    }
+
+    const finalBindings: ResolvedCallPlan["bindings"][number][] = [];
+    for (let i = 0; i < formalParams.length; i++) {
+      const b = bindings[i];
+      if (b !== null && b !== undefined) {
+        finalBindings.push(b);
+      } else if (formalParams[i]!.hasDefault) {
+        finalBindings.push({ kind: "default" });
+      } else {
+        err(
+          "MISSING_REQUIRED_ARG",
+          `Missing required argument '${formalParams[i]!.name}: ${typeToString(formalParams[i]!.type)}' for '${calleeName}'`,
+          callSpan,
+          { suggestions: [`Provide '${formalParams[i]!.name}: ...'`] }
+        );
+        finalBindings.push({ kind: "default" });
+      }
+    }
+    resolvedCalls.set(callId, { bindings: finalBindings });
+  };
+
   for (const sig of functions.values()) {
     currentFnName = sig.name;
+    for (const p of sig.params) {
+      if (p.defaultValue) {
+        const prevInDefault: boolean = inDefaultExpr;
+        inDefaultExpr = true;
+        const defT = checkExpr(p.defaultValue, new Map(), p.type);
+        inDefaultExpr = prevInDefault;
+        expectType(
+          defT,
+          p.type,
+          p.defaultValue.span,
+          new Map(),
+          `Default value for '${p.name}' has type '${typeToString(defT)}', expected '${typeToString(p.type)}'`
+        );
+      }
+    }
     const scope = new Map<string, SimonType>();
     for (const p of sig.params) scope.set(p.name, p.type);
     const actualRet = checkBlock(sig.decl.body, scope, sig.returnType);
@@ -2015,7 +2224,12 @@ function checkSingleModule(params: {
       if (sig.exported) {
         exportedFunctions.set(sig.name, {
           name: sig.name,
-          params: sig.params.map((p) => ({ name: p.name, type: p.type })),
+          params: sig.params.map((p) => ({
+            name: p.name,
+            type: p.type,
+            ...(p.hasDefault ? { hasDefault: true } : {}),
+            ...(p.defaultValue ? { defaultSource: formatExpr(p.defaultValue) } : {}),
+          })),
           returnType: sig.returnType,
           requiredCapabilities: reqCapNames,
           span: tagSpan(sig.decl.span),
@@ -2032,7 +2246,12 @@ function checkSingleModule(params: {
         .map((t) => [t.name, typeToString(t.type)]),
       fns: Array.from(exportedFunctions.values())
         .sort((a, b) => a.name.localeCompare(b.name))
-        .map((f) => [f.name, f.params.map((p) => [p.name, typeToString(p.type)]), typeToString(f.returnType), f.requiredCapabilities]),
+        .map((f) => [
+          f.name,
+          f.params.map((p) => [p.name, typeToString(p.type), Boolean(p.hasDefault), p.defaultSource ?? null]),
+          typeToString(f.returnType),
+          f.requiredCapabilities,
+        ]),
       deps: depInfos.map((d) => [d.moduleId, d.version, d.interfaceDigest]),
     };
     const interfaceDigest = `sha256:${sha256Hex(JSON.stringify(ifaceCanon))}`;
@@ -2060,6 +2279,7 @@ function checkSingleModule(params: {
       privateTypeNames,
       fnBindings,
       resolvedCtors,
+      resolvedCalls,
       requiredCapabilities: Object.freeze(requiredCapabilities),
     });
   }
@@ -2072,6 +2292,7 @@ function checkSingleModule(params: {
     requiredCapabilities,
     nodeMap,
     resolvedCtors,
+    resolvedCalls,
     linkedModule,
   };
 }
@@ -2140,6 +2361,7 @@ export function checkAst(
       libraryIds: Object.freeze(pureReg.libraryIds),
       limits,
       resolvedCtors: res.resolvedCtors,
+      resolvedCalls: res.resolvedCalls,
     });
     VALID_CHECKED_PROGRAMS.add(cp);
     return cp;
@@ -2525,6 +2747,7 @@ export function checkAst(
     moduleOrder: Object.freeze(moduleOrder),
     moduleGraphMetrics: metrics,
     resolvedCtors: rootRes.resolvedCtors,
+    resolvedCalls: rootRes.resolvedCalls,
   });
   VALID_CHECKED_PROGRAMS.add(cp);
   return cp;
