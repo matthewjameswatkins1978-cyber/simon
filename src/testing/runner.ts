@@ -3,7 +3,7 @@ import { check } from "../core/check_with_summary.js";
 import { utf8ByteLength } from "../core/data.js";
 import { plan } from "../core/eval.js";
 import { CheckedProgram, PlanResult, SimonValue } from "../core/types.js";
-import { SUPPORTED_DECLARATIVE_INVARIANTS, validateTestSuiteSpec } from "./describe.js";
+import { SUPPORTED_DECLARATIVE_INVARIANTS, validateExpectationSpec, validateTestSuiteSpec } from "./describe.js";
 import {
   enumerateFiniteDomain,
   generateValue,
@@ -30,6 +30,7 @@ function deepEqual(a: unknown, b: unknown): boolean {
   if (Array.isArray(a) && Array.isArray(b)) {
     return a.length === b.length && a.every((v, i) => deepEqual(v, b[i]));
   }
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
   if (typeof a === "object" && typeof b === "object") {
     const ka = Object.keys(a as Record<string, unknown>);
     const kb = Object.keys(b as Record<string, unknown>);
@@ -157,6 +158,13 @@ function checkExpectation(
             whatNext: ["Inspect the counterexample against the oracle invariant."],
           };
     }
+    default:
+      return {
+        ok: false,
+        actual,
+        why: `Unsupported expectation kind '${String((expect as { kind?: unknown }).kind)}'.`,
+        whatNext: ["Use a supported expectation kind from describeTestingCapabilities()."],
+      };
   }
 }
 
@@ -211,8 +219,18 @@ export function runTestSuite(
 ): TestSuiteReport {
   const tStart = Date.now();
   const suiteIssues = validateTestSuiteSpec(suite);
-  const invalidBudgetIssue = suiteIssues.find((iss) => iss.path.startsWith("suite.budgets.") || iss.path === "suite.seed" || iss.path === "suite");
-  if (invalidBudgetIssue) {
+  const fatalSuiteIssue = suiteIssues.find(
+    (iss) =>
+      iss.path === "suite" ||
+      iss.path === "suite.context" ||
+      iss.path === "suite.seed" ||
+      iss.path === "suite.budgets" ||
+      iss.path.startsWith("suite.budgets.") ||
+      iss.path === "suite.cases" ||
+      iss.path === "suite.properties" ||
+      iss.path === "suite.stateMachines"
+  );
+  if (fatalSuiteIssue) {
     return {
       suiteName: typeof suite?.name === "string" ? suite.name : "<invalid>",
       seed: typeof suite?.seed === "number" && Number.isSafeInteger(suite.seed) ? suite.seed : 1,
@@ -233,9 +251,9 @@ export function runTestSuite(
           status: "invalid_spec",
           oracleKind: "explicit_expected",
           revision: "invalid_spec",
-          what: invalidBudgetIssue.what,
-          why: invalidBudgetIssue.why,
-          whatNext: invalidBudgetIssue.whatNext,
+          what: fatalSuiteIssue.what,
+          why: fatalSuiteIssue.why,
+          whatNext: fatalSuiteIssue.whatNext,
           elapsedMs: Date.now() - tStart,
         },
       ],
@@ -306,8 +324,35 @@ export function runTestSuite(
   };
 
   // 1. Named test cases
-  for (const tc of suite.cases ?? []) {
+  for (let tcIdx = 0; tcIdx < (suite.cases ?? []).length; tcIdx++) {
+    const tc = suite.cases![tcIdx]!;
     const tcStart = Date.now();
+    const tcObj = tc as unknown as Record<string, unknown>;
+    const tcId = typeof tcObj?.id === "string" && tcObj.id.length > 0 ? tcObj.id : `case_${tcIdx}`;
+    const tcName = typeof tcObj?.name === "string" && tcObj.name.length > 0 ? tcObj.name : tcId;
+    const expectIssues = tcObj && typeof tcObj === "object" && !Array.isArray(tcObj)
+      ? validateExpectationSpec(tcObj.expect, `suite.cases[${tcIdx}].expect`)
+      : [{ path: `suite.cases[${tcIdx}]`, what: "Invalid test case entry.", why: "Test case must be a plain object.", whatNext: ["Provide a valid TestCaseSpec object."] }];
+    if (expectIssues.length > 0 || typeof tcObj?.id !== "string" || tcObj.id.length === 0 || typeof tcObj?.name !== "string" || tcObj.name.length === 0) {
+      const first = expectIssues[0] ?? {
+        what: "Invalid test case metadata.",
+        why: "Test case must have non-empty string id and name.",
+        whatNext: ["Provide non-empty id and name."],
+      };
+      record({
+        id: tcId,
+        name: tcName,
+        kind: "case",
+        status: "invalid_spec",
+        oracleKind: "explicit_expected",
+        revision: "invalid_spec",
+        what: first.what,
+        why: first.why,
+        whatNext: first.whatNext,
+        elapsedMs: Date.now() - tcStart,
+      });
+      continue;
+    }
     if (options.signal?.aborted) {
       record({
         id: tc.id,
@@ -413,8 +458,28 @@ export function runTestSuite(
   }
 
   // 2. Property tests (seeded or finite-domain exhaustive)
-  for (const prop of suite.properties ?? []) {
+  for (let propIdx = 0; propIdx < (suite.properties ?? []).length; propIdx++) {
+    const prop = suite.properties![propIdx]!;
     const pStart = Date.now();
+    const propObj = prop as unknown as Record<string, unknown>;
+    const propId = typeof propObj?.id === "string" && propObj.id.length > 0 ? propObj.id : `prop_${propIdx}`;
+    const propName = typeof propObj?.name === "string" && propObj.name.length > 0 ? propObj.name : propId;
+    if (!propObj || typeof propObj !== "object" || Array.isArray(propObj) || typeof propObj.id !== "string" || propObj.id.length === 0 || typeof propObj.name !== "string" || propObj.name.length === 0) {
+      record({
+        id: propId,
+        name: propName,
+        kind: "property",
+        status: "invalid_spec",
+        oracleKind: "verified_property",
+        revision: "invalid_spec",
+        what: "Invalid property test entry.",
+        why: "Property test must be a plain object with non-empty string id and name.",
+        whatNext: ["Provide a valid PropertyTestSpec object."],
+        seed,
+        elapsedMs: Date.now() - pStart,
+      });
+      continue;
+    }
     if (options.signal?.aborted) {
       record({
         id: prop.id,
@@ -832,8 +897,50 @@ export function runTestSuite(
   }
 
   // 3. Bounded state-machine tests (with optional deterministic replay verification)
-  for (const sm of suite.stateMachines ?? []) {
+  for (let smIdx = 0; smIdx < (suite.stateMachines ?? []).length; smIdx++) {
+    const sm = suite.stateMachines![smIdx]!;
     const smStart = Date.now();
+    const smObj = sm as unknown as Record<string, unknown>;
+    const smId = typeof smObj?.id === "string" && smObj.id.length > 0 ? smObj.id : `sm_${smIdx}`;
+    const smName = typeof smObj?.name === "string" && smObj.name.length > 0 ? smObj.name : smId;
+    let smSpecErr: { what: string; why: string; whatNext: readonly string[] } | null = null;
+    if (!smObj || typeof smObj !== "object" || Array.isArray(smObj)) {
+      smSpecErr = { what: "Invalid state machine entry.", why: "State machine test must be a plain object.", whatNext: ["Provide a valid StateMachineTestSpec object."] };
+    } else if (!Array.isArray(smObj.steps) || smObj.steps.length === 0) {
+      smSpecErr = { what: `State machine '${smName}' has invalid or empty steps.`, why: "State machine tests require a non-empty array of steps.", whatNext: ["Provide at least one step."] };
+    } else if (smObj.invariant !== undefined && typeof smObj.invariant !== "function") {
+      smSpecErr = { what: `State machine '${smName}' has invalid invariant.`, why: "State machine invariant must be a trusted host function.", whatNext: ["Provide a function or omit invariant."] };
+    } else {
+      for (let si = 0; si < smObj.steps.length; si++) {
+        const st = smObj.steps[si] as Record<string, unknown>;
+        if (!st || typeof st !== "object" || Array.isArray(st) || typeof st.event !== "string" || st.event.length === 0) {
+          smSpecErr = { what: `State machine '${smName}' step ${si} is invalid.`, why: "Each step must be an object with a non-empty string 'event'.", whatNext: ["Provide { event, payload, expect? }."] };
+          break;
+        }
+        if (st.expect !== undefined) {
+          const iss = validateExpectationSpec(st.expect, `suite.stateMachines[${smIdx}].steps[${si}].expect`);
+          if (iss.length > 0) {
+            smSpecErr = iss[0]!;
+            break;
+          }
+        }
+      }
+    }
+    if (smSpecErr) {
+      record({
+        id: smId,
+        name: smName,
+        kind: "state_machine",
+        status: "invalid_spec",
+        oracleKind: "verified_property",
+        revision: "invalid_spec",
+        what: smSpecErr.what,
+        why: smSpecErr.why,
+        whatNext: smSpecErr.whatNext,
+        elapsedMs: Date.now() - smStart,
+      });
+      continue;
+    }
     if (options.signal?.aborted) {
       record({
         id: sm.id,
@@ -1049,6 +1156,7 @@ export function runTestSuite(
     });
   }
 
+  const total = passed + failed + invalidSpec + exhausted + cancelled + untested;
   const overallStatus: TestStatus =
     cancelled > 0
       ? "cancelled"
@@ -1058,7 +1166,7 @@ export function runTestSuite(
           ? "failed"
           : exhausted > 0
             ? "exhausted"
-            : untested > 0 && passed === 0
+            : total === 0 || untested > 0
               ? "untested"
               : "passed";
 
@@ -1066,7 +1174,7 @@ export function runTestSuite(
     suiteName: suite.name,
     seed,
     status: overallStatus,
-    total: passed + failed + invalidSpec + exhausted + cancelled + untested,
+    total,
     passed,
     failed,
     invalidSpec,
@@ -1076,7 +1184,9 @@ export function runTestSuite(
     omittedResults,
     results,
     untestedNotice:
-      "Tests inspect pure plans without executing host side effects. Non-exhaustive property trials demonstrate absence of counterexamples within bounded seeds, not universal proof.",
+      total === 0
+        ? "Suite executed 0 tests; empty suites cannot report passed."
+        : "Tests inspect pure plans without executing host side effects. Non-exhaustive property trials demonstrate absence of counterexamples within bounded seeds, not universal proof.",
     elapsedMs: Date.now() - tStart,
   };
 }

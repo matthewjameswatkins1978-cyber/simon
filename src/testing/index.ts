@@ -42,6 +42,7 @@ export {
   SUPPORTED_GENERATOR_KINDS,
   SUPPORTED_TEST_STATUSES,
   describeTestingCapabilities,
+  validateExpectationSpec,
   validateTestSuiteSpec,
 } from "./describe.js";
 export type {

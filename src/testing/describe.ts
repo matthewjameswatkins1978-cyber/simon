@@ -1,3 +1,4 @@
+import { validateGeneratorSpec } from "./generators.js";
 import {
   DEFAULT_TEST_BUDGETS,
   DeclarativeInvariant,
@@ -210,13 +211,129 @@ export interface SpecValidationIssue {
   readonly whatNext: readonly string[];
 }
 
+function isPlainRec(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+export function validateExpectationSpec(expect: unknown, path = "expect"): SpecValidationIssue[] {
+  const issues: SpecValidationIssue[] = [];
+  if (!isPlainRec(expect)) {
+    issues.push({
+      path,
+      what: "Invalid expectation specification.",
+      why: `${path} must be a non-null plain object.`,
+      whatNext: ["Provide a valid expectation object with a supported kind."],
+    });
+    return issues;
+  }
+  const kind = expect.kind;
+  if (typeof kind !== "string" || !SUPPORTED_EXPECTATION_KINDS.includes(kind)) {
+    issues.push({
+      path: `${path}.kind`,
+      what: `Unknown expectation kind '${String(kind)}'.`,
+      why: `Supported expectation kinds are: ${SUPPORTED_EXPECTATION_KINDS.join(", ")}.`,
+      whatNext: ["Use a supported expectation kind."],
+    });
+    return issues;
+  }
+  switch (kind) {
+    case "equals":
+      if (!Object.prototype.hasOwnProperty.call(expect, "value")) {
+        issues.push({
+          path: `${path}.value`,
+          what: "Missing 'value' on equals expectation.",
+          why: "equals expectation requires an explicit 'value' field.",
+          whatNext: ["Provide expect.value."],
+        });
+      }
+      break;
+    case "approx":
+      if (typeof expect.value !== "number" || !Number.isFinite(expect.value)) {
+        issues.push({
+          path: `${path}.value`,
+          what: "Invalid 'value' on approx expectation.",
+          why: "approx expectation requires a finite numeric 'value'.",
+          whatNext: ["Provide a finite number for expect.value."],
+        });
+      }
+      if (typeof expect.tolerance !== "number" || !Number.isFinite(expect.tolerance) || expect.tolerance < 0) {
+        issues.push({
+          path: `${path}.tolerance`,
+          what: "Invalid 'tolerance' on approx expectation.",
+          why: "approx expectation requires a finite non-negative numeric 'tolerance'.",
+          whatNext: ["Provide a finite tolerance >= 0."],
+        });
+      }
+      break;
+    case "error":
+    case "diagnostic":
+      if (typeof expect.code !== "string" || expect.code.length === 0) {
+        issues.push({
+          path: `${path}.code`,
+          what: `Missing 'code' on ${kind} expectation.`,
+          why: `${kind} expectation requires a non-empty string 'code'.`,
+          whatNext: [`Provide a non-empty string for ${path}.code.`],
+        });
+      }
+      break;
+    case "actions":
+      if (!Array.isArray(expect.actions)) {
+        issues.push({
+          path: `${path}.actions`,
+          what: "Invalid 'actions' list on actions expectation.",
+          why: "actions expectation requires an array of expected capability actions.",
+          whatNext: [`Set ${path}.actions to an array of { capability, args? }.`],
+        });
+      } else {
+        for (let i = 0; i < expect.actions.length; i++) {
+          const item = expect.actions[i];
+          if (!isPlainRec(item) || typeof item.capability !== "string" || item.capability.length === 0) {
+            issues.push({
+              path: `${path}.actions[${i}]`,
+              what: "Invalid expected action entry.",
+              why: "Each expected action must be an object with a non-empty string 'capability'.",
+              whatNext: ["Provide { capability, args? } for each expected action."],
+            });
+          } else if (item.args !== undefined && !Array.isArray(item.args)) {
+            issues.push({
+              path: `${path}.actions[${i}].args`,
+              what: "Invalid 'args' on expected action entry.",
+              why: "Action 'args' must be an array when provided.",
+              whatNext: ["Provide an array for action args or omit args."],
+            });
+          }
+        }
+      }
+      break;
+    case "predicate":
+      if (typeof expect.description !== "string" || expect.description.length === 0) {
+        issues.push({
+          path: `${path}.description`,
+          what: "Missing predicate description.",
+          why: "predicate expectation requires a non-empty string 'description'.",
+          whatNext: [`Provide a non-empty ${path}.description.`],
+        });
+      }
+      if (typeof expect.check !== "function") {
+        issues.push({
+          path: `${path}.check`,
+          what: "Invalid predicate callback.",
+          why: "predicate expectation requires a trusted host TypeScript function 'check' (executable strings are forbidden).",
+          whatNext: ["Pass a TypeScript predicate function or use a declarative expectation in JSON."],
+        });
+      }
+      break;
+  }
+  return issues;
+}
+
 export function validateTestSuiteSpec(suite: TestSuiteSpec): readonly SpecValidationIssue[] {
   const issues: SpecValidationIssue[] = [];
-  if (!suite || typeof suite !== "object") {
+  if (!isPlainRec(suite)) {
     issues.push({
       path: "suite",
       what: "Invalid test suite specification.",
-      why: "Test suite must be an object.",
+      why: "Test suite must be a non-null plain object.",
       whatNext: ["Pass a valid TestSuiteSpec object."],
     });
     return issues;
@@ -229,6 +346,14 @@ export function validateTestSuiteSpec(suite: TestSuiteSpec): readonly SpecValida
       whatNext: ["Provide a non-empty suite.name."],
     });
   }
+  if (!isPlainRec(suite.context) || !isPlainRec((suite.context as unknown as Record<string, unknown>).manifest)) {
+    issues.push({
+      path: "suite.context",
+      what: "Invalid or missing suite context.",
+      why: "suite.context must be an object containing a capability manifest.",
+      whatNext: ["Pass a valid Context object with manifest."],
+    });
+  }
   if (suite.seed !== undefined && (!Number.isInteger(suite.seed) || !Number.isSafeInteger(suite.seed))) {
     issues.push({
       path: "suite.seed",
@@ -237,35 +362,199 @@ export function validateTestSuiteSpec(suite: TestSuiteSpec): readonly SpecValida
       whatNext: ["Use a safe integer seed such as 42."],
     });
   }
-  if (suite.budgets) {
-    for (const [k, v] of Object.entries(suite.budgets)) {
-      if (v !== undefined && (typeof v !== "number" || !Number.isSafeInteger(v) || v < 0)) {
+  if (suite.budgets !== undefined) {
+    if (!isPlainRec(suite.budgets)) {
+      issues.push({
+        path: "suite.budgets",
+        what: "Invalid suite budgets container.",
+        why: "suite.budgets must be a plain object when provided.",
+        whatNext: ["Provide a plain object for suite.budgets or omit it."],
+      });
+    } else {
+      for (const [k, v] of Object.entries(suite.budgets)) {
+        if (v !== undefined && (typeof v !== "number" || !Number.isSafeInteger(v) || v < 0)) {
+          issues.push({
+            path: `suite.budgets.${k}`,
+            what: `Invalid budget '${k}'.`,
+            why: `Budget '${k}' must be a non-negative safe integer, got ${String(v)}.`,
+            whatNext: [`Set budgets.${k} to a non-negative safe integer.`],
+          });
+        }
+      }
+    }
+  }
+  if (suite.cases !== undefined && !Array.isArray(suite.cases)) {
+    issues.push({
+      path: "suite.cases",
+      what: "Invalid 'cases' container.",
+      why: "suite.cases must be an array when provided.",
+      whatNext: ["Set suite.cases to an array of TestCaseSpec objects."],
+    });
+  } else {
+    for (let i = 0; i < (suite.cases ?? []).length; i++) {
+      const tc = suite.cases![i] as unknown;
+      if (!isPlainRec(tc)) {
         issues.push({
-          path: `suite.budgets.${k}`,
-          what: `Invalid budget '${k}'.`,
-          why: `Budget '${k}' must be a non-negative safe integer, got ${String(v)}.`,
-          whatNext: [`Set budgets.${k} to a non-negative safe integer.`],
+          path: `suite.cases[${i}]`,
+          what: "Invalid test case entry.",
+          why: "Each test case must be a non-null plain object.",
+          whatNext: ["Provide a valid TestCaseSpec object."],
+        });
+        continue;
+      }
+      if (typeof tc.id !== "string" || tc.id.length === 0) {
+        issues.push({
+          path: `suite.cases[${i}].id`,
+          what: "Missing test case id.",
+          why: "Test case id must be a non-empty string.",
+          whatNext: ["Provide a non-empty id."],
+        });
+      }
+      if (typeof tc.name !== "string" || tc.name.length === 0) {
+        issues.push({
+          path: `suite.cases[${i}].name`,
+          what: "Missing test case name.",
+          why: "Test case name must be a non-empty string.",
+          whatNext: ["Provide a non-empty name."],
+        });
+      }
+      issues.push(...validateExpectationSpec(tc.expect, `suite.cases[${i}].expect`));
+    }
+  }
+
+  if (suite.properties !== undefined && !Array.isArray(suite.properties)) {
+    issues.push({
+      path: "suite.properties",
+      what: "Invalid 'properties' container.",
+      why: "suite.properties must be an array when provided.",
+      whatNext: ["Set suite.properties to an array of PropertyTestSpec objects."],
+    });
+  } else {
+    for (let i = 0; i < (suite.properties ?? []).length; i++) {
+      const prop = suite.properties![i] as unknown;
+      if (!isPlainRec(prop)) {
+        issues.push({
+          path: `suite.properties[${i}]`,
+          what: "Invalid property test entry.",
+          why: "Each property test must be a non-null plain object.",
+          whatNext: ["Provide a valid PropertyTestSpec object."],
+        });
+        continue;
+      }
+      if (typeof prop.id !== "string" || prop.id.length === 0) {
+        issues.push({
+          path: `suite.properties[${i}].id`,
+          what: "Missing property test id.",
+          why: "Property test id must be a non-empty string.",
+          whatNext: ["Provide a non-empty id."],
+        });
+      }
+      if (typeof prop.name !== "string" || prop.name.length === 0) {
+        issues.push({
+          path: `suite.properties[${i}].name`,
+          what: "Missing property test name.",
+          why: "Property test name must be a non-empty string.",
+          whatNext: ["Provide a non-empty name."],
+        });
+      }
+      const gv = validateGeneratorSpec(prop.generator as GeneratorSpec);
+      if (!gv.ok) {
+        issues.push({
+          path: `suite.properties[${i}].generator`,
+          what: gv.what,
+          why: gv.why,
+          whatNext: gv.whatNext,
+        });
+      }
+      if (typeof prop.invariant !== "function") {
+        if (
+          typeof prop.invariant !== "string" ||
+          !SUPPORTED_DECLARATIVE_INVARIANTS.includes(prop.invariant as DeclarativeInvariant)
+        ) {
+          issues.push({
+            path: `suite.properties[${i}].invariant`,
+            what: `Invalid or unknown invariant '${String(prop.invariant)}'.`,
+            why: `Supported declarative invariants are: ${SUPPORTED_DECLARATIVE_INVARIANTS.join(", ")}.`,
+            whatNext: ["Use a supported declarative invariant or a trusted host callback."],
+          });
+        }
+      }
+      if (prop.trials !== undefined && (typeof prop.trials !== "number" || !Number.isSafeInteger(prop.trials) || prop.trials < 1)) {
+        issues.push({
+          path: `suite.properties[${i}].trials`,
+          what: `Invalid trial count (${String(prop.trials)}).`,
+          why: "Property tests require at least 1 trial (safe integer >= 1).",
+          whatNext: ["Set trials to a safe integer >= 1."],
         });
       }
     }
   }
-  for (let i = 0; i < (suite.properties ?? []).length; i++) {
-    const prop = suite.properties![i]!;
-    if (typeof prop.invariant === "string" && !SUPPORTED_DECLARATIVE_INVARIANTS.includes(prop.invariant as DeclarativeInvariant)) {
-      issues.push({
-        path: `suite.properties[${i}].invariant`,
-        what: `Unknown declarative invariant '${prop.invariant}'.`,
-        why: `Supported declarative invariants are: ${SUPPORTED_DECLARATIVE_INVARIANTS.join(", ")}.`,
-        whatNext: ["Use a supported declarative invariant or a trusted host callback."],
-      });
-    }
-    if (prop.trials !== undefined && (!Number.isSafeInteger(prop.trials) || prop.trials < 1)) {
-      issues.push({
-        path: `suite.properties[${i}].trials`,
-        what: `Invalid trial count (${String(prop.trials)}).`,
-        why: "Property tests require at least 1 trial (safe integer >= 1).",
-        whatNext: ["Set trials to a safe integer >= 1."],
-      });
+
+  if (suite.stateMachines !== undefined && !Array.isArray(suite.stateMachines)) {
+    issues.push({
+      path: "suite.stateMachines",
+      what: "Invalid 'stateMachines' container.",
+      why: "suite.stateMachines must be an array when provided.",
+      whatNext: ["Set suite.stateMachines to an array of StateMachineTestSpec objects."],
+    });
+  } else {
+    for (let i = 0; i < (suite.stateMachines ?? []).length; i++) {
+      const sm = suite.stateMachines![i] as unknown;
+      if (!isPlainRec(sm)) {
+        issues.push({
+          path: `suite.stateMachines[${i}]`,
+          what: "Invalid state machine entry.",
+          why: "Each state machine test must be a non-null plain object.",
+          whatNext: ["Provide a valid StateMachineTestSpec object."],
+        });
+        continue;
+      }
+      if (typeof sm.id !== "string" || sm.id.length === 0) {
+        issues.push({
+          path: `suite.stateMachines[${i}].id`,
+          what: "Missing state machine id.",
+          why: "State machine id must be a non-empty string.",
+          whatNext: ["Provide a non-empty id."],
+        });
+      }
+      if (typeof sm.name !== "string" || sm.name.length === 0) {
+        issues.push({
+          path: `suite.stateMachines[${i}].name`,
+          what: "Missing state machine name.",
+          why: "State machine name must be a non-empty string.",
+          whatNext: ["Provide a non-empty name."],
+        });
+      }
+      if (sm.invariant !== undefined && typeof sm.invariant !== "function") {
+        issues.push({
+          path: `suite.stateMachines[${i}].invariant`,
+          what: "Invalid state machine invariant.",
+          why: "State machine invariant must be a trusted host function when provided.",
+          whatNext: ["Pass a TypeScript invariant function or omit invariant."],
+        });
+      }
+      if (!Array.isArray(sm.steps) || sm.steps.length === 0) {
+        issues.push({
+          path: `suite.stateMachines[${i}].steps`,
+          what: "Invalid or empty state machine steps.",
+          why: "State machine tests require a non-empty array of steps.",
+          whatNext: ["Provide at least one step with an event and payload."],
+        });
+      } else {
+        for (let si = 0; si < sm.steps.length; si++) {
+          const st = sm.steps[si] as unknown;
+          if (!isPlainRec(st) || typeof st.event !== "string" || st.event.length === 0) {
+            issues.push({
+              path: `suite.stateMachines[${i}].steps[${si}]`,
+              what: "Invalid state machine step.",
+              why: "Each step must be an object with a non-empty string 'event'.",
+              whatNext: ["Provide { event, payload, expect? } for each step."],
+            });
+          } else if (st.expect !== undefined) {
+            issues.push(...validateExpectationSpec(st.expect, `suite.stateMachines[${i}].steps[${si}].expect`));
+          }
+        }
+      }
     }
   }
   return issues;

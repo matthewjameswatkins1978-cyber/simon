@@ -111,22 +111,30 @@ if (cmd === "test") {
     console.error("Usage: simon test <suite.json> [--json] [--seed N] [--module-dir dir] [--module id=path]");
     process.exit(1);
   }
-  const rawSuite = JSON.parse(fs.readFileSync(filePath, "utf8")) as Omit<TestSuiteSpec, "context">;
+  const parsedJson = JSON.parse(fs.readFileSync(filePath, "utf8")) as unknown;
+  const rawSuite =
+    parsedJson !== null && typeof parsedJson === "object" && !Array.isArray(parsedJson)
+      ? (parsedJson as Omit<TestSuiteSpec, "context">)
+      : ({} as Omit<TestSuiteSpec, "context">);
   const seedFlag = flag("--seed");
   const parsedSeed = seedFlag !== undefined ? Number(seedFlag) : rawSuite.seed;
   if (seedFlag !== undefined && (!Number.isInteger(parsedSeed) || !Number.isSafeInteger(parsedSeed))) {
     console.error(`Invalid --seed '${seedFlag}'`);
     process.exit(1);
   }
-  const report = runTestSuite({
-    ...rawSuite,
-    ...(parsedSeed !== undefined ? { seed: parsedSeed } : {}),
-    context: {
-      manifest: REFERENCE_MANIFEST,
-      libraries: ALL_STD_LIBRARIES,
-      ...(moduleResolver ? { moduleResolver } : {}),
-    },
-  });
+  const suiteInput =
+    parsedJson !== null && typeof parsedJson === "object" && !Array.isArray(parsedJson)
+      ? {
+          ...rawSuite,
+          ...(parsedSeed !== undefined ? { seed: parsedSeed } : {}),
+          context: {
+            manifest: REFERENCE_MANIFEST,
+            libraries: ALL_STD_LIBRARIES,
+            ...(moduleResolver ? { moduleResolver } : {}),
+          },
+        }
+      : (parsedJson as TestSuiteSpec);
+  const report = runTestSuite(suiteInput);
   if (process.argv.includes("--json")) {
     console.log(formatTestReportJson(report));
   } else {
