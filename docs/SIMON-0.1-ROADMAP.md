@@ -5,6 +5,13 @@
 **Evidence anchor:** REPL-002B receipt commit `83aadb4791cd5fb8c1b20a642fbef3c313b60226`, independently rerun 110/110 production tests. Runtime reported 21,731 bytes gzip, zero runtime dependencies. REPL-002C final qualification pending at last independently reviewed state. The R5 adapter's reported 30/36 is not accepted as production-session proof because it simulated important session behaviours; require direct production calls and explicit exclusions. No human audio audition or live comparative model qualification claimed.
 
 ## Product and design invariant
+
+**Founding philosophy — Matthew Watkins, 18 December 2026**
+
+> Simon is a small, AI-first programming language that punches well above its weight, with a sophisticated understanding of its own computation.
+
+Small by design. Powerful through composition. Intelligent through its architecture. The programmer supplies the imagination; Simon takes care of the machinery.
+
 Small, AI-first, human-writable, embeddable, deterministic and resource-bounded creative language (MIT). Computational kernel + rich optional vocabulary + self-describing semantic tools. Explicit host capability grants; pure plans never run effects. Toolglass interactive articles and Glass '78 fantasy computer are real-use validation targets, not reasons to add general-purpose OS access or build a DAW. Preserve independent research and existing source compatibility where practical; measure every material delta. No feature enters core solely for novelty or stylistic preference.
 
 ## Decisions
