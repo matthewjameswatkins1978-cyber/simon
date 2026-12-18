@@ -80,12 +80,17 @@ function asNode(raw: unknown, what: string): FieldNode {
 export function validateField(
   rootRaw: unknown,
   inputDim: number,
-  limits?: { maxDepth?: number; maxNodes?: number }
+  limits?: { maxDepth?: number; maxNodes?: number; maxInputDim?: number }
 ): FieldInfo {
   const maxDepth = limits?.maxDepth ?? FIELD_LIMITS.maxDepth;
   const maxNodes = limits?.maxNodes ?? FIELD_LIMITS.maxNodes;
-  if (!Number.isInteger(inputDim) || inputDim < 1 || inputDim > FIELD_LIMITS.maxInputDim) {
-    fail("BAD_INPUT_DIM", `inputDim must be an integer in [1, ${FIELD_LIMITS.maxInputDim}], got ${String(inputDim)}`);
+  // Default cap 4 keeps render fields bounded (FIELD_LIMITS.maxInputDim). The fit
+  // contract (fit.ts) passes an explicit maxInputDim for AUGMENTED fields, where
+  // parameters ride as extra coordinates: a separate descriptor class (Mathematics
+  // R6 FINDINGS), never render fields. Absolute ceiling stays 12.
+  const maxInputDim = limits?.maxInputDim ?? FIELD_LIMITS.maxInputDim;
+  if (!Number.isInteger(inputDim) || inputDim < 1 || inputDim > 12 || inputDim > maxInputDim) {
+    fail("BAD_INPUT_DIM", `inputDim must be an integer in [1, ${maxInputDim}] (absolute ceiling 12), got ${String(inputDim)}`);
   }
   asNode(rootRaw, "root");
   let nodes = 0;
@@ -651,7 +656,7 @@ export function evalFieldDual(
   return out as Dual as [number, number];
 }
 
-/** Full scalar gradient: one dual pass per input coordinate (inputDim <= 4). */
+/** Full scalar gradient: one dual pass per input coordinate of the point. */
 export function fieldGradient(
   node: FieldNode,
   point: readonly number[],
