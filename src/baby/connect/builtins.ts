@@ -24,6 +24,7 @@ import {
   type SignalRate,
   type SignalUnit,
 } from "../shared/index.js";
+import { TYPE_CONNECT_SCENE } from "./scene-type.js";
 import type { AdapterCatalogEntry, ConnectComponentContract, ParamValue } from "./types.js";
 
 /** Provisional closed event shape (see docs note on shared wire-shape delta). */
@@ -145,10 +146,10 @@ export const COMPOSE_SCENE = component({
   componentId: "baby.connect.compose_scene",
   purpose: "Explicit z-order composition of two vector scenes",
   inputs: [
-    port({ name: "under", direction: "in", simonType: TYPE_TEXT, signalKind: "graphic_scene", rate: "static", unit: "none", required: true }),
-    port({ name: "over", direction: "in", simonType: TYPE_TEXT, signalKind: "graphic_scene", rate: "static", unit: "none", required: true }),
+    port({ name: "under", direction: "in", simonType: TYPE_CONNECT_SCENE, signalKind: "graphic_scene", rate: "static", unit: "none", required: true }),
+    port({ name: "over", direction: "in", simonType: TYPE_CONNECT_SCENE, signalKind: "graphic_scene", rate: "static", unit: "none", required: true }),
   ],
-  outputs: [port({ name: "out", direction: "out", simonType: TYPE_TEXT, signalKind: "graphic_scene", rate: "static", unit: "none" })],
+  outputs: [port({ name: "out", direction: "out", simonType: TYPE_CONNECT_SCENE, signalKind: "graphic_scene", rate: "static", unit: "none" })],
 });
 
 export const DELAY = component({

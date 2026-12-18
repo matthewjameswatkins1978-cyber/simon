@@ -17,6 +17,7 @@ import { ALL_BUILTIN_COMPONENTS, CONNECT_BUILTIN_MANIFEST_DIGEST, TYPE_CONNECT_E
 
 // --- core model, validation, adapters -------------------------------------
 export * from "./types.js";
+export * from "./scene-type.js";
 export {
   ADAPTER_BY_ID,
   ADAPTER_CATALOG,
