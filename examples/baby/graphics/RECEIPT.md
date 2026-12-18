@@ -88,19 +88,24 @@ Composition tuned from visual review (headline clear of stipple; body copy
 clear of botanicals; lighter single-layer engraved ground; paper colophon
 strip behind the footer). Re-rendered and re-inspected after each change.
 
-**Seed replay (full pipeline, two complete `generate.mjs` runs):**
-byte-identical. SHA-256 of the deterministic artifacts:
+**Seed replay (full pipeline: generate.mjs + preview.mjs + swing-demo.mjs,
+two complete runs each):** byte-identical across all 25 artifacts.
+SHA-256 of the deterministic artifacts:
 
 | Artifact | SHA-256 (prefix) |
 |---|---|
 | editorial-illustration.svg | `E90C86E5AF36E268…` |
+| editorial-art.json | `269DAA95C9FBA5E5…` |
+| editorial-scene.json | `DEAF31F89DB9BBC3…` |
 | analysis.json | `CAB59779AAA687D2…` |
-| frame-00.svg | `97D84F25E0559075…` |
-| frame-01.svg | `1743AA578A83A4B3…` |
-| frame-02.svg | `47160E2076633C65…` |
-| frame-03.svg | `8E1DA53598341929…` |
-| frame-04.svg | `1743AA578A83A4B3…` |
-| frame-05.svg | `506C0BA4A0BFF937…` |
+| editorial-illustration.png | `02B3AB2FE170283A…` |
+| frame-02.png | `7A53053939B64F7C…` |
+| frame-00.svg … frame-05.svg | `97D84F25E0559075…`, `1743AA578A83A4B3…`, `47160E2076633C65…`, `8E1DA53598341929…`, `1743AA578A83A4B3…`, `506C0BA4A0BFF937…` |
+| preview-bauhaus.png | `469CBD5466B7DA93…` |
+| preview-editorial.png | `5485579206491F1C…` |
+| swing-analysis.json | `6DB7C557FF951C6C…` |
+| swing-frame-00.png / swing-frame-07.png | `0A743733EEAAF610…`, `76113E4B710A503F…` |
+| swing-00.svg … swing-07.svg | `679B08C5A2CA4978…`, `E312F0686D7C3487…`, `CBB38F322635E777…`, `C7D519E31AD40234…`, `481FAF51D5C56576…`, `69A9E5E7BAFAC195…`, `0167641A8E58F187…`, `96298995E9F8203A…` |
 
 Frames 01 and 04 are identical BY DESIGN: the animation is value-driven
 (the same external signal value maps to the same scene), not clock-driven.
