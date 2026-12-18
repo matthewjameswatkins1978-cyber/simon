@@ -102,7 +102,9 @@ Reviewed `F:\Projects\simon-research-mathematics\research\mathematics\round3` (H
 ## 6. Native Simon Module Projection & Portable Cartridge Boundary (`SIMON-LIBRARY-002`)
 
 - **Implemented (`SIMON-LIBRARY-002`)**:
-  - `projectNativeSimonModule(linkedOrChecked, meta?, overlays?)` in `src/library/registry.ts` projects exported types and exported functions from a `LinkedModule` or linked `CheckedProgram` into `CatalogueModule` (`moduleKind: "native_simon"`) and `SemanticContract` entries. Private definitions are never exposed.
+  - `projectNativeSimonModule(linkedOrChecked, meta?, overlays?)` in `src/library/registry.ts` projects exported types (aliases and closed variant constructors) and exported functions from a `LinkedModule` or linked `CheckedProgram` into `CatalogueModule` (`moduleKind: "native_simon"`) and `SemanticContract` entries. Private definitions are never exposed.
+  - Exported variant types project individual constructor entries (`SymbolKind: "constructor"`, `outputType` = the variant type, plus `typeVariant` metadata in `inspect({ kind: "modules" })`), making constructors directly discoverable via `searchSymbols()`.
+  - `diagnoseWithContract()` in `src/library/discovery.ts` covers `NON_EXHAUSTIVE_MATCH`, `UNREACHABLE_MATCH_CASE`, `UNKNOWN_CONSTRUCTOR`, `AMBIGUOUS_CONSTRUCTOR`, `MISSING_TYPE_CONTEXT`, and `PATTERN_TYPE_MISMATCH` with deterministic `why` and `repairConfidence` guidance.
   - Pure native modules report `authority: { kind: "pure", requiresGrant: false }`; capability-using native modules report `authority: { kind: "capability", requiresGrant: true }` with `requiredCapabilities` propagated from the linked module graph.
   - Native function costs default to `kind: "unmeasured"`, `measured: false` (`fuelFormula: "unknown (bounded by runtime maxFuel)"`) rather than fabricated static estimates.
   - `src/cli.ts` exposes `simon doctor` (`validateLibraryEcosystem()`) and `--module-dir` / `--module` offline resolution.

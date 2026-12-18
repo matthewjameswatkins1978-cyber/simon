@@ -92,3 +92,29 @@ Use a stateless or transition handler returning `{ state: result, actions: [] }`
 - `UNKNOWN_FIELD` / `NOT_A_RECORD`: invalid field access or `{ ..s, ... }` on unknown field.
 - `RECURSION_FORBIDDEN`: direct, mutual, or combinator-mediated call cycle.
 - `UNRESOLVED_HOLE` / `PROGRAM_INCOMPLETE`: `?hole` must be filled before `plan()`.
+- `NON_EXHAUSTIVE_MATCH` / `UNREACHABLE_MATCH_CASE` / `BRANCH_TYPE_MISMATCH`: `match` arms must cover every possible value of the scrutinee, avoid redundant arms, and return a unified type.
+- `MISSING_TYPE_CONTEXT` / `AMBIGUOUS_CONSTRUCTOR` / `UNKNOWN_CONSTRUCTOR`: `Option<T>`/`Outcome<T>` nullary or generic constructors require expected type context, and unqualified constructor tags must be unambiguous.
+- `RECURSIVE_VARIANT_TYPE` / `USER_GENERICS_UNSUPPORTED`: closed variant types must be non-recursive and non-generic in `SIMON-LANGUAGE-001`.
+
+## 8. Closed Variants, Built-in `Option`/`Outcome`, `match`, and Record Destructuring (`SIMON-LANGUAGE-001`)
+
+- **Closed discriminated variants**:
+  ```simon
+  type MusicEvent =
+    | Note { pitch: num, start: num, duration: num, velocity: num }
+    | Rest { duration: num }
+    | Control { name: text, value: num }
+  ```
+  Constructors with 0 fields are written bare (`Rest` / `Idle`), record-payload constructors use `{ field: expr }` or `{ field }` shorthand, and single-field constructors also accept positional sugar (`Note` vs `Some(x)` / `Ok(x)` / `Err(m)`).
+- **Built-in absence & error types**: `Option<T>` (`Some(v)` / `None`) and `Outcome<T>` (`Ok(v)` / `Err(msg)`) are built-in generic variants. Nullary/generic constructors like `None` require an explicit or inferred type context (`-> Option<num>`).
+- **Exhaustive `match` expressions**:
+  ```simon
+  match ev {
+    Note { pitch, start, duration, velocity } => [music.note(pitch, start, duration, velocity)],
+    Rest { duration } => [ui.text("rest", "rest")],
+    Control { name, value } => [ui.text(name, "control")]
+  }
+  ```
+  Scrutinees are evaluated once. Patterns support `_`, variable binders, literals (`num`, `text`, `bool`), record patterns `{ a, b: x }`, nullary/positional/record constructors (including qualified `ns.Tag`), and nested combinations. The checker verifies exhaustiveness via pattern-matrix usefulness and rejects unreachable arms.
+- **Record destructuring**: `let { a, b: localName } = expr` binds closed record fields cleanly at `let` sites.
+- **Cross-module variants**: `export type Shape = | Square { side: num } | Dot` exports both the variant type and its constructors for qualified (`g.Square { side: 5 }`) or selective import.
