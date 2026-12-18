@@ -823,3 +823,264 @@ test("F04: numerical overflow returns NUMERIC_OVERFLOW instead of INFEASIBLE or 
   assert.equal(fretOverflow.ok, false);
   if (!fretOverflow.ok) assert.equal(fretOverflow.code, "NUMERIC_OVERFLOW");
 });
+
+// --- Independent Fractional Dyadic Oracle + F02R/F03R/F04R Closure Tests ---
+
+const ORACLE_F64 = new DataView(new ArrayBuffer(8));
+
+function oracleDyadic(x: number): { mant: bigint; exp: number } {
+  if (x === 0) return { mant: 0n, exp: 0 };
+  ORACLE_F64.setFloat64(0, x, false);
+  const bits = ORACLE_F64.getBigUint64(0, false);
+  const be = Number((bits >> 52n) & 0x7ffn);
+  const frac = bits & 0xfffffffffffffn;
+  let mant = be === 0 ? frac : (1n << 52n) | frac;
+  let exp = be === 0 ? -1074 : be - 1075;
+  while ((mant & 1n) === 0n) {
+    mant >>= 1n;
+    exp += 1;
+  }
+  return { mant, exp };
+}
+
+function oracleDyadicToF64(val: bigint, exp: number): number | undefined {
+  if (val === 0n) return 0;
+  let msb = exp + val.toString(2).length - 1;
+  if (msb > 1023) return undefined;
+  if (msb < -1075) return 0;
+  const target = msb >= -1022 ? msb - 52 : -1074;
+  const shift = target - exp;
+  let q: bigint;
+  let be: number;
+  if (shift <= 0) {
+    q = val << BigInt(-shift);
+    be = msb >= -1022 ? msb + 1023 : 0;
+  } else {
+    const s = BigInt(shift);
+    q = val >> s;
+    const rem = val & ((1n << s) - 1n);
+    const half = 1n << BigInt(shift - 1);
+    if (rem > half || (rem === half && (q & 1n) === 1n)) q += 1n;
+    if (msb >= -1022) {
+      if (q >= (1n << 53n)) {
+        q >>= 1n;
+        msb += 1;
+        if (msb > 1023) return undefined;
+      }
+      be = msb + 1023;
+    } else {
+      be = q >= (1n << 52n) ? 1 : 0;
+    }
+  }
+  const outBits = (BigInt(be) << 52n) | (be === 0 ? q : q & 0xfffffffffffffn);
+  ORACLE_F64.setBigUint64(0, outBits, false);
+  const res = ORACLE_F64.getFloat64(0, false);
+  return res === 0 ? 0 : res;
+}
+
+function oracleBruteExact(req: VoicingRequest): { feasible: boolean; cost: number | undefined; steps: number[][] } {
+  const lists = req.chords.map((c) => oracleCandidates(req, c));
+  const dm = oracleDyadic(req.style?.motionWeight ?? 10);
+  const dh = oracleDyadic(req.style?.handWeight ?? 2);
+  const ds = oracleDyadic(req.style?.staticWeight ?? 1);
+  let commonExp = 0;
+  let init = false;
+  for (const d of [dm, dh, ds]) {
+    if (d.mant !== 0n) {
+      commonExp = init ? Math.min(commonExp, d.exp) : d.exp;
+      init = true;
+    }
+  }
+  const wM = dm.mant === 0n ? 0n : dm.mant << BigInt(dm.exp - commonExp);
+  const wH = dh.mant === 0n ? 0n : dh.mant << BigInt(dh.exp - commonExp);
+  const wS = ds.mant === 0n ? 0n : ds.mant << BigInt(ds.exp - commonExp);
+
+  let bestBig: bigint | undefined;
+  let bestSteps: number[][] = [];
+  const cur: OracleCand[] = [];
+  const dfs = (t: number, acc: bigint) => {
+    if (t === lists.length) {
+      if (bestBig === undefined || acc < bestBig) {
+        bestBig = acc;
+        bestSteps = cur.map((c) => c.steps.slice());
+      }
+      return;
+    }
+    for (const cand of lists[t]!) {
+      if (t === 0) {
+        cur.push(cand);
+        dfs(1, wS * BigInt(cand.rawStatic));
+        cur.pop();
+      } else {
+        const prev = cur[t - 1]!;
+        if (oracleViolations(prev, cand, req) > 0) continue;
+        let m = 0;
+        for (let i = 0; i < prev.steps.length; i++) m += Math.abs(cand.steps[i]! - prev.steps[i]!);
+        const h = req.guitar ? Math.abs(cand.position - prev.position) : 0;
+        const edge = wM * BigInt(m) + wH * BigInt(h) + wS * BigInt(cand.rawStatic);
+        cur.push(cand);
+        dfs(t + 1, acc + edge);
+        cur.pop();
+      }
+    }
+  };
+  dfs(0, 0n);
+  if (bestBig === undefined) return { feasible: false, cost: undefined, steps: [] };
+  return { feasible: true, cost: oracleDyadicToF64(bestBig, commonExp), steps: bestSteps };
+}
+
+test("F02R/F04R: exact dyadic cost algebra, fractional whole-path ties, and consistent overflow policy", () => {
+  // Witness 1: fractional weight 0.2 whole-path lexicographic tie
+  const w1: VoicingRequest = {
+    tuning: "edo:5",
+    voices: [{ id: "a", min: 0, max: 4 }],
+    chords: [[0], [2, 3, 4], [2, 3], [4], [0]],
+    style: { motionWeight: 0.2 },
+  };
+  const s1 = solveGlobalVoicing(w1);
+  const v1 = validateVoicingProgression(w1, [[0], [2], [2], [4], [0]]);
+  const o1 = oracleBruteExact(w1);
+  assert.equal(s1.ok, true);
+  assert.equal(v1.ok, true);
+  if (s1.ok && v1.ok) {
+    assert.deepEqual(s1.steps, [[0], [2], [2], [4], [0]]);
+    assert.deepEqual(s1.steps, o1.steps);
+    assert.equal(s1.cost, o1.cost);
+    assert.equal(s1.cost, v1.cost);
+  }
+
+  // Witness 2: solver and validator share bit-exact output for 31-edo / 0.1
+  const w2: VoicingRequest = {
+    tuning: "31-edo",
+    voices: [{ id: "a", min: 0, max: 20 }],
+    chords: [[0], [1], [2], [6]],
+    style: { motionWeight: 0.1 },
+  };
+  const s2 = solveGlobalVoicing(w2);
+  const o2 = oracleBruteExact(w2);
+  assert.equal(s2.ok, true);
+  if (s2.ok) {
+    const v2 = validateVoicingProgression(w2, s2.steps);
+    assert.equal(v2.ok, true);
+    if (v2.ok) assert.equal(s2.cost, v2.cost);
+    assert.equal(s2.cost, o2.cost);
+    assert.deepEqual(s2.steps, o2.steps);
+  }
+
+  // Witness 3: non-winning overflow edge does not abort representable zero-motion optimum
+  const w3: VoicingRequest = {
+    tuning: "12-edo",
+    voices: [{ id: "a", min: 0, max: 12 }],
+    chords: [[0], [0]],
+    style: { motionWeight: Number.MAX_VALUE },
+  };
+  const s3 = solveGlobalVoicing(w3);
+  assert.equal(s3.ok, true);
+  if (s3.ok) {
+    assert.equal(s3.cost, 0);
+    assert.deepEqual(s3.steps, [[0], [0]]);
+  }
+
+  // Seeded fractional-weight exhaustive oracle sweep
+  const fracWeights = [0.1, 0.2, 0.3, 0.15, 0.25, 0.7];
+  const rng = makeRng(2026);
+  for (let trial = 0; trial < 24; trial++) {
+    const mw = fracWeights[trial % fracWeights.length]!;
+    const sw = fracWeights[(trial + 2) % fracWeights.length]!;
+    const nChords = 2 + (trial % 3);
+    const chords: number[][] = [];
+    for (let c = 0; c < nChords; c++) {
+      chords.push([Math.floor(rng() * 5), Math.floor(rng() * 5), Math.floor(rng() * 5)]);
+    }
+    const req: VoicingRequest = {
+      tuning: "edo:5",
+      voices: [
+        { id: "v0", min: 0, max: 5, maxLeap: 4 },
+        { id: "v1", min: 3, max: 9, maxLeap: 4 },
+      ],
+      chords,
+      style: { motionWeight: mw, staticWeight: sw, forbidParallelIntervals: [0] },
+    };
+    const sol = solveGlobalVoicing(req);
+    const brute = oracleBruteExact(req);
+    assert.equal(sol.ok, brute.feasible, `trial ${trial}`);
+    if (sol.ok) {
+      assert.equal(sol.cost, brute.cost, `trial ${trial} cost`);
+      assert.deepEqual(sol.steps, brute.steps, `trial ${trial} steps`);
+      const val = validateVoicingProgression(req, sol.steps);
+      assert.equal(val.ok, true);
+      if (val.ok) assert.equal(val.cost, sol.cost, `trial ${trial} validator`);
+    }
+  }
+});
+
+test("F03R: bounded raw input admission and complete traversal/normalization metering", () => {
+  // Witness 1: 1,000,000-element raw arrays rejected before scanning with near-zero fuel
+  let fuel = 0;
+  let alloc = 0;
+  const meter = {
+    burnFuel: (n = 1) => {
+      fuel += n;
+    },
+    alloc: (n = 1) => {
+      alloc += n;
+    },
+  };
+  const hugeRawPar: VoicingRequest = {
+    tuning: "12-edo",
+    voices: [{ id: "a", min: 0, max: 0 }],
+    chords: [[0]],
+    style: { forbidParallelIntervals: Array<number>(1_000_000).fill(0) },
+  };
+  const rPar = solveGlobalVoicing(hugeRawPar, meter);
+  assert.equal(rPar.ok, false);
+  if (!rPar.ok) assert.equal(rPar.code, "INVALID_STYLE");
+  assert.ok(fuel < 10 && alloc < 10, `Expected pre-scan refusal, got fuel=${fuel} alloc=${alloc}`);
+
+  fuel = 0;
+  alloc = 0;
+  const hugeRawChord: VoicingRequest = {
+    tuning: "12-edo",
+    voices: [{ id: "a", min: 0, max: 0 }],
+    chords: [Array<number>(1_000_000).fill(0)],
+  };
+  const rChord = solveGlobalVoicing(hugeRawChord, meter);
+  assert.equal(rChord.ok, false);
+  if (!rChord.ok) assert.equal(rChord.code, "INVALID_CHORDS");
+  assert.ok(fuel < 10 && alloc < 10, `Expected pre-scan refusal, got fuel=${fuel} alloc=${alloc}`);
+
+  // Witness 2: envelope pruning avoids dead 65,280-node trie traversal on restrictive maxLeap
+  fuel = 0;
+  alloc = 0;
+  const deadTrie: VoicingRequest = {
+    tuning: "12-edo",
+    voices: [
+      { id: "a", min: 0, max: 3059 },
+      { id: "b", min: 3060, max: 3061, maxLeap: 0 },
+    ],
+    chords: [[0], [1]],
+  };
+  const rDead = solveGlobalVoicing(deadTrie, meter);
+  assert.equal(rDead.ok, false);
+  if (!rDead.ok) assert.equal(rDead.code, "INFEASIBLE");
+
+  // Non-envelope-prunable dead trie with low fuel budget refuses with FUEL_EXHAUSTED
+  const audioHost = createAudioRenderHost();
+  const simonSrc = `
+on go() -> { state: num, actions: list<action> } {
+  let voices = [voicing.voice("a", 0, 240, 0), voicing.voice("b", 241, 480, 0)]
+  let style = voicing.default_style([], -1)
+  let res = voicing.solve([[0], [1]], voices, "12-edo", style)
+  let code = match res {
+    Ok(s) => s.cost,
+    Err(_) => -1
+  }
+  { state: code, actions: [] }
+}
+`;
+  const c = check(simonSrc, { manifest: audioHost.manifest, libraries: VOICING_LIBS });
+  assert.equal(c.status, "valid");
+  const lowFuel = plan(c, "go", null, null, { ...DEFAULT_LIMITS, maxFuel: 250 });
+  assert.equal(lowFuel.ok, false);
+  if (!lowFuel.ok) assert.equal(lowFuel.error.code, "FUEL_EXHAUSTED");
+});

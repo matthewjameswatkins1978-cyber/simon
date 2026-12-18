@@ -531,8 +531,8 @@ export const CURATED_CONTRACT_OVERLAYS: Readonly<Record<string, ContractOverlay>
       style: "VoicingStyle record from voicing.default_style or voicing.style",
     },
     guarantees: [
-      "Returns Outcome<VoicingSolution>: Ok(solution) is globally optimal over all feasible candidates within ceilings (<=6 voices, <=32 chords, <=256 candidates/chord, <=8192 candidate work/chord, <=25,000 transitions, <=100,000 trie work), or Err('[CODE] ...') with actionable diagnostic",
-      "Whole-path lexicographical tie-breaking; enforces all-pairs unison when allow_unison=false, adjacent-identity spacing, and sounding-interval parallel checks under crossing; rejects arithmetic/cost overflow with NUMERIC_OVERFLOW",
+      "Returns Outcome<VoicingSolution>: Ok(solution) is globally optimal over all feasible candidates within ceilings (<=6 voices, <=32 chords, <=256 raw pitch classes/chord, <=256 candidates/chord, <=8192 candidate work/chord, <=25,000 transitions, <=100,000 trie work), or Err('[CODE] ...') with actionable diagnostic",
+      "Exact dyadic cost algebra (with safe-integer fast path) and whole-path lexicographical tie-breaking; enforces all-pairs unison when allow_unison=false, adjacent-identity spacing, and sounding-interval parallel checks under crossing; rejects representable-output overflow with NUMERIC_OVERFLOW",
     ],
     invariants: [
       "Pure, deterministic, no host effects",
