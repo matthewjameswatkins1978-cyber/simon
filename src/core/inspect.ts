@@ -6,7 +6,8 @@ export type InspectQuery =
   | { readonly kind: "summary" }
   | { readonly kind: "holes" }
   | { readonly kind: "at"; readonly offset: number }
-  | { readonly kind: "capabilities" };
+  | { readonly kind: "capabilities" }
+  | { readonly kind: "modules" };
 
 export function inspect(checked: CheckedProgram, query: InspectQuery): unknown {
   switch (query.kind) {
@@ -15,8 +16,11 @@ export function inspect(checked: CheckedProgram, query: InspectQuery): unknown {
         status: checked.status,
         revision: checked.revision,
         syntax: checked.syntax,
+        ...(checked.moduleId !== undefined ? { moduleId: checked.moduleId } : {}),
+        ...(checked.linkedModules !== undefined ? { linkedModuleCount: checked.linkedModules.size } : {}),
         functions: Array.from(checked.functions.values()).map((f) => ({
           name: f.name,
+          ...(f.exported ? { exported: true } : {}),
           params: f.params.map((p) => ({ name: p.name, type: typeToString(p.type) })),
           returnType: typeToString(f.returnType),
         })),
@@ -35,6 +39,41 @@ export function inspect(checked: CheckedProgram, query: InspectQuery): unknown {
       return checked.holes as readonly HoleInfo[];
     case "capabilities":
       return checked.requiredCapabilities as readonly RequiredCapability[];
+    case "modules": {
+      if (!checked.linkedModules) {
+        return {
+          moduleId: checked.moduleId ?? "<main>",
+          moduleOrder: [],
+          metrics: null,
+          modules: [],
+        };
+      }
+      return {
+        moduleId: checked.moduleId ?? "<main>",
+        moduleOrder: checked.moduleOrder ?? [],
+        metrics: checked.moduleGraphMetrics ?? null,
+        modules: (checked.moduleOrder ?? []).map((id) => {
+          const m = checked.linkedModules!.get(id)!;
+          return {
+            moduleId: m.moduleId,
+            version: m.version,
+            sourceDigest: m.sourceDigest,
+            interfaceDigest: m.interface.interfaceDigest,
+            dependencies: m.interface.dependencies,
+            exportedTypes: Array.from(m.interface.exportedTypes.values()).map((t) => ({
+              name: t.name,
+              type: typeToString(t.type),
+            })),
+            exportedFunctions: Array.from(m.interface.exportedFunctions.values()).map((f) => ({
+              name: f.name,
+              params: f.params.map((p) => ({ name: p.name, type: typeToString(p.type) })),
+              returnType: typeToString(f.returnType),
+            })),
+            requiredCapabilities: m.requiredCapabilities.map((c) => c.name),
+          };
+        }),
+      };
+    }
     case "at": {
       let best: NodeMeta | null = null;
       for (const meta of checked.nodeMap.values()) {

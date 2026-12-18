@@ -8,6 +8,7 @@ export type { BuiltinSpec } from "./core/builtins.js";
 export { check, checkAst, isCheckedProgramAuthentic } from "./core/checker.js";
 export { DataBoundaryError } from "./core/data.js";
 export { plan } from "./core/eval.js";
+export { createMemoryModuleResolver, isValidModuleId } from "./core/modules.js";
 export {
   DEFAULT_LIMITS,
   FORBIDDEN_KEYS,
@@ -41,11 +42,24 @@ export type {
   Context,
   Diagnostic,
   Expr,
+  ExportedFnInfo,
+  ExportedFnParamInfo,
+  ExportedTypeInfo,
+  FnBinding,
   FnDecl,
   HandlerDecl,
   HoleInfo,
+  ImportDecl,
+  ImportItem,
   LetStmt,
   Limits,
+  LinkedModule,
+  ModuleDecl,
+  ModuleDependencyInfo,
+  ModuleGraphMetrics,
+  ModuleInterface,
+  ModuleResolver,
+  ModuleSource,
   NodeMeta,
   Param,
   PlanResult,

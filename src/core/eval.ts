@@ -233,6 +233,18 @@ export function plan(
       inputStatePlain = exportBoundedJsonWithBudget(sVal, outStateBudget, limits.maxNesting);
     }
 
+    const resolveUserFn = (callee: string, moduleId?: string): CheckedFnSig | undefined => {
+      if (moduleId && checked.linkedModules) {
+        const mod = checked.linkedModules.get(moduleId);
+        const binding = mod?.fnBindings.get(callee);
+        if (binding) {
+          return checked.linkedModules.get(binding.moduleId)?.functions.get(binding.fnName);
+        }
+        return undefined;
+      }
+      return checked.functions.get(callee);
+    };
+
     const invokeUserFn = (sig: CheckedFnSig, args: readonly SimonValue[], span?: Span): SimonValue => {
       tracker.enterCall(span);
       try {
@@ -240,7 +252,7 @@ export function plan(
         for (let i = 0; i < sig.params.length; i++) {
           fnScope.set(sig.params[i]!.name, args[i]!);
         }
-        return evalBlock(sig.decl.body, fnScope);
+        return evalBlock(sig.decl.body, fnScope, sig.moduleId);
       } finally {
         tracker.leaveCall();
       }
@@ -285,12 +297,12 @@ export function plan(
       }
     };
 
-    const evalBlock = (block: BlockExpr, env: Map<string, SimonValue>): SimonValue => {
+    const evalBlock = (block: BlockExpr, env: Map<string, SimonValue>, moduleId?: string): SimonValue => {
       const local = new Map(env);
       for (const l of block.lets) {
-        local.set(l.name, evalExpr(l.value, local));
+        local.set(l.name, evalExpr(l.value, local, moduleId));
       }
-      return evalExpr(block.result, local);
+      return evalExpr(block.result, local, moduleId);
     };
 
     const evalBuiltin = (
@@ -298,18 +310,26 @@ export function plan(
       args: readonly Expr[],
       env: Map<string, SimonValue>,
       span: Span,
+      moduleId?: string,
       pipedFirst?: { readonly value: SimonValue }
     ): SimonValue => {
       const offset = pipedFirst ? 1 : 0;
       const evalArg = (i: number): SimonValue =>
-        pipedFirst && i === 0 ? pipedFirst.value : evalExpr(args[i - offset]!, env);
-      const fnArgName = (i: number): string => (args[i - offset]! as { name: string }).name;
+        pipedFirst && i === 0 ? pipedFirst.value : evalExpr(args[i - offset]!, env, moduleId);
+      const resolveFnArg = (i: number): CheckedFnSig => {
+        const expr = args[i - offset]!;
+        const key =
+          expr.kind === "FieldAccess" && expr.target.kind === "Ident"
+            ? `${expr.target.name}.${expr.field}`
+            : (expr as { name: string }).name;
+        return resolveUserFn(key, moduleId)!;
+      };
 
       switch (name) {
         case "map":
         case "filter": {
           const list = evalArg(0) as readonly SimonValue[];
-          const fnSig = checked.functions.get(fnArgName(1))!;
+          const fnSig = resolveFnArg(1);
           const out: SimonValue[] = [];
           for (const item of list) {
             tracker.burnFuel(1, span);
@@ -324,7 +344,7 @@ export function plan(
         case "filter_ctx": {
           const list = evalArg(0) as readonly SimonValue[];
           const ctx = evalArg(1);
-          const fnSig = checked.functions.get(fnArgName(2))!;
+          const fnSig = resolveFnArg(2);
           const out: SimonValue[] = [];
           for (const item of list) {
             tracker.burnFuel(1, span);
@@ -338,7 +358,7 @@ export function plan(
         case "fold": {
           const list = evalArg(0) as readonly SimonValue[];
           let acc = evalArg(1);
-          const fnSig = checked.functions.get(fnArgName(2))!;
+          const fnSig = resolveFnArg(2);
           for (const item of list) {
             tracker.burnFuel(1, span);
             acc = invokeUserFn(fnSig, [acc, item], span);
@@ -456,7 +476,7 @@ export function plan(
           if (a.length !== b.length) {
             throw new EvalError("LENGTH_MISMATCH", `zip_with requires equal-length lists (${a.length} != ${b.length})`, span);
           }
-          const fnSig = checked.functions.get(fnArgName(2))!;
+          const fnSig = resolveFnArg(2);
           const out: SimonValue[] = [];
           for (let i = 0; i < a.length; i++) {
             tracker.burnFuel(1, span);
@@ -468,7 +488,7 @@ export function plan(
         case "scan": {
           const list = evalArg(0) as readonly SimonValue[];
           let acc = evalArg(1);
-          const fnSig = checked.functions.get(fnArgName(2))!;
+          const fnSig = resolveFnArg(2);
           if (list.length + 1 > limits.maxListLength) {
             throw new EvalError("LIST_TOO_LONG", `scan output exceeds maxListLength (${limits.maxListLength})`, span);
           }
@@ -603,7 +623,7 @@ export function plan(
       }));
     };
 
-    const evalExpr = (expr: Expr, env: Map<string, SimonValue>): SimonValue => {
+    const evalExpr = (expr: Expr, env: Map<string, SimonValue>, moduleId?: string): SimonValue => {
       tracker.burnFuel(1, expr.span);
       switch (expr.kind) {
         case "NumLit": return expr.value;
@@ -613,13 +633,13 @@ export function plan(
           return r as unknown as SimonValue;
         }
         case "RangeExpr": {
-          const start = evalExpr(expr.start, env) as number;
-          const end = evalExpr(expr.end, env) as number;
+          const start = evalExpr(expr.start, env, moduleId) as number;
+          const end = evalExpr(expr.end, env, moduleId) as number;
           return evalRange(start, end, expr.span);
         }
         case "TimedExpr": {
-          const val = evalExpr(expr.value, env);
-          const dur = evalExpr(expr.duration, env);
+          const val = evalExpr(expr.value, env, moduleId);
+          const dur = evalExpr(expr.duration, env, moduleId);
           return evalHold(val, dur, expr.span);
         }
         case "BoolLit": return expr.value;
@@ -633,53 +653,58 @@ export function plan(
             throw new EvalError("LIST_TOO_LONG", `List exceeds maxListLength (${limits.maxListLength})`, expr.span);
           }
           tracker.alloc(1, expr.span);
-          return Object.freeze(expr.items.map((it) => evalExpr(it, env)));
+          return Object.freeze(expr.items.map((it) => evalExpr(it, env, moduleId)));
         }
         case "RecordLit": {
           if (expr.fields.length > limits.maxRecordFields) {
             throw new EvalError("RECORD_TOO_LARGE", `Record exceeds maxRecordFields (${limits.maxRecordFields})`, expr.span);
           }
           const rec: Record<string, SimonValue> = Object.create(null);
-          for (const f of expr.fields) rec[f.name] = evalExpr(f.value, env);
+          for (const f of expr.fields) rec[f.name] = evalExpr(f.value, env, moduleId);
           tracker.alloc(1, expr.span);
           return Object.freeze(rec);
         }
         case "RecordUpdateExpr": {
-          const base = evalExpr(expr.base, env) as Record<string, SimonValue>;
+          const base = evalExpr(expr.base, env, moduleId) as Record<string, SimonValue>;
           const keys = Object.keys(base);
           tracker.burnFuel(keys.length, expr.span);
           const rec: Record<string, SimonValue> = Object.create(null);
           for (const k of keys) rec[k] = base[k]!;
-          for (const f of expr.fields) rec[f.name] = evalExpr(f.value, env);
+          for (const f of expr.fields) rec[f.name] = evalExpr(f.value, env, moduleId);
           tracker.alloc(1, expr.span);
           return Object.freeze(rec);
         }
         case "PipeExpr": {
-          const lhs = evalExpr(expr.left, env);
+          const lhs = evalExpr(expr.left, env, moduleId);
           if (expr.target.kind === "CallExpr") {
-            const fnSig = checked.functions.get(expr.target.callee);
+            const fnSig = resolveUserFn(expr.target.callee, moduleId);
             if (!fnSig) {
-              return evalBuiltin(expr.target.callee, expr.target.args, env, expr.target.span, { value: lhs });
+              return evalBuiltin(expr.target.callee, expr.target.args, env, expr.target.span, moduleId, { value: lhs });
             }
-            const rest = expr.target.args.map((a) => evalExpr(a, env));
+            const rest = expr.target.args.map((a) => evalExpr(a, env, moduleId));
             return invokeUserFn(fnSig, [lhs, ...rest], expr.target.span);
           }
           const capTarget = expr.target as Extract<Expr, { kind: "CapCallExpr" }>;
+          const modFnSig = resolveUserFn(capTarget.capability, moduleId);
+          if (modFnSig) {
+            const rest = capTarget.args.map((a) => evalExpr(a, env, moduleId));
+            return invokeUserFn(modFnSig, [lhs, ...rest], capTarget.span);
+          }
           const pureFn = checked.pureFunctions.get(capTarget.capability)!;
-          const rest = capTarget.args.map((a) => evalExpr(a, env));
+          const rest = capTarget.args.map((a) => evalExpr(a, env, moduleId));
           return invokePureLibFn(pureFn, [lhs, ...rest], capTarget.span);
         }
         case "FieldAccess":
-          return (evalExpr(expr.target, env) as Record<string, SimonValue>)[expr.field]!;
+          return (evalExpr(expr.target, env, moduleId) as Record<string, SimonValue>)[expr.field]!;
         case "UnaryExpr": {
-          const v = evalExpr(expr.operand, env);
+          const v = evalExpr(expr.operand, env, moduleId);
           return expr.op === "-" ? normNum(-(v as number)) : !(v as boolean);
         }
         case "BinaryExpr": {
-          if (expr.op === "&&") return (evalExpr(expr.left, env) as boolean) && (evalExpr(expr.right, env) as boolean);
-          if (expr.op === "||") return (evalExpr(expr.left, env) as boolean) || (evalExpr(expr.right, env) as boolean);
-          const l = evalExpr(expr.left, env);
-          const r = evalExpr(expr.right, env);
+          if (expr.op === "&&") return (evalExpr(expr.left, env, moduleId) as boolean) && (evalExpr(expr.right, env, moduleId) as boolean);
+          if (expr.op === "||") return (evalExpr(expr.left, env, moduleId) as boolean) || (evalExpr(expr.right, env, moduleId) as boolean);
+          const l = evalExpr(expr.left, env, moduleId);
+          const r = evalExpr(expr.right, env, moduleId);
           switch (expr.op) {
             case "+": return normNum((l as number) + (r as number));
             case "-": return normNum((l as number) - (r as number));
@@ -708,22 +733,29 @@ export function plan(
           }
         }
         case "IfExpr":
-          return evalExpr(expr.cond, env) === true ? evalBlock(expr.thenBranch, env) : evalBlock(expr.elseBranch, env);
+          return evalExpr(expr.cond, env, moduleId) === true
+            ? evalBlock(expr.thenBranch, env, moduleId)
+            : evalBlock(expr.elseBranch, env, moduleId);
         case "CallExpr": {
-          const fnSig = checked.functions.get(expr.callee);
-          if (!fnSig) return evalBuiltin(expr.callee, expr.args, env, expr.span);
-          const args = expr.args.map((a) => evalExpr(a, env));
+          const fnSig = resolveUserFn(expr.callee, moduleId);
+          if (!fnSig) return evalBuiltin(expr.callee, expr.args, env, expr.span, moduleId);
+          const args = expr.args.map((a) => evalExpr(a, env, moduleId));
           return invokeUserFn(fnSig, args, expr.span);
         }
         case "CapCallExpr": {
+          const modFnSig = resolveUserFn(expr.capability, moduleId);
+          if (modFnSig) {
+            const args = expr.args.map((a) => evalExpr(a, env, moduleId));
+            return invokeUserFn(modFnSig, args, expr.span);
+          }
           const pureFn = checked.pureFunctions.get(expr.capability);
           if (pureFn) {
-            const args = expr.args.map((a) => evalExpr(a, env));
+            const args = expr.args.map((a) => evalExpr(a, env, moduleId));
             return invokePureLibFn(pureFn, args, expr.span);
           }
           const contract = checked.manifest.capabilities.get(expr.capability)!;
           const args = expr.args.map((a, idx) => {
-            const val = evalExpr(a, env);
+            const val = evalExpr(a, env, moduleId);
             validateCapabilityArgValue(contract, idx, val, a.span, 0, limits.maxNesting);
             return val;
           });
@@ -741,7 +773,7 @@ export function plan(
       }
     };
 
-    const rawResult = evalBlock(handler.decl.body, scope);
+    const rawResult = evalBlock(handler.decl.body, scope, checked.moduleId);
     let nextStatePlain: unknown = inputStatePlain;
     let actionList: readonly SimonValue[];
 

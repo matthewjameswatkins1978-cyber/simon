@@ -7,8 +7,11 @@ import {
   FnDecl,
   FORBIDDEN_KEYS,
   HandlerDecl,
+  ImportDecl,
+  ImportItem,
   LetStmt,
   Limits,
+  ModuleDecl,
   Param,
   Program,
   Span,
@@ -41,7 +44,11 @@ class Parser {
   private delimiterDepth = 0;
   readonly diagnostics: Diagnostic[] = [];
 
-  constructor(private readonly tokens: readonly Token[], private readonly limits: Limits) {}
+  constructor(
+    private readonly tokens: readonly Token[],
+    private readonly limits: Limits,
+    private readonly moduleId?: string
+  ) {}
 
   private allocId(span: Span): number {
     if (this.nextId > this.limits.maxAstNodes) {
@@ -85,7 +92,15 @@ class Parser {
 
   private error(code: string, message: string, span: Span, suggestions?: readonly string[]): void {
     if (this.diagnostics.length < this.limits.maxDiagnostics) {
-      this.diagnostics.push({ code, severity: "error", message, span, ...(suggestions ? { suggestions } : {}) });
+      const taggedSpan = this.moduleId && !span.moduleId ? { ...span, moduleId: this.moduleId } : span;
+      this.diagnostics.push({
+        code,
+        severity: "error",
+        message,
+        span: taggedSpan,
+        ...(this.moduleId ? { moduleId: this.moduleId } : {}),
+        ...(suggestions ? { suggestions } : {}),
+      });
     }
   }
 
@@ -98,38 +113,236 @@ class Parser {
   }
 
   private spanFrom(start: Span, end: Span): Span {
-    return { start: start.start, end: end.end, line: start.line, col: start.col };
+    return this.moduleId
+      ? { start: start.start, end: end.end, line: start.line, col: start.col, moduleId: this.moduleId }
+      : { start: start.start, end: end.end, line: start.line, col: start.col };
+  }
+
+  private isContextualKw(kw: string): boolean {
+    const t = this.peek();
+    return t.kind === "IDENT" && t.value === kw;
+  }
+
+  private parseDottedModuleId(): { moduleId: string; endSpan: Span } {
+    const first = this.expect("IDENT", "module identifier");
+    if (FORBIDDEN_KEYS.has(first.value)) {
+      this.error("FORBIDDEN_KEY", `Module segment '${first.value}' is reserved`, first.span);
+    }
+    const parts = [first.value];
+    let endSpan = first.span;
+    while (this.peek().kind === "DOT") {
+      this.advance();
+      const seg = this.expect("IDENT", "module identifier segment");
+      if (FORBIDDEN_KEYS.has(seg.value)) {
+        this.error("FORBIDDEN_KEY", `Module segment '${seg.value}' is reserved`, seg.span);
+      }
+      parts.push(seg.value);
+      endSpan = seg.span;
+    }
+    return { moduleId: parts.join("."), endSpan };
+  }
+
+  private parseModuleDecl(): ModuleDecl {
+    const kw = this.advance(); // 'module'
+    const { moduleId, endSpan } = this.parseDottedModuleId();
+    let version: string | undefined;
+    let finalSpan = endSpan;
+    if (this.isContextualKw("version")) {
+      this.advance();
+      const verTok = this.expect("TEXT", "version string");
+      version = verTok.value;
+      finalSpan = verTok.span;
+    }
+    return {
+      id: this.allocId(kw.span),
+      moduleId,
+      ...(version !== undefined ? { version } : {}),
+      span: this.spanFrom(kw.span, finalSpan),
+    };
+  }
+
+  private parseImportDecl(): ImportDecl {
+    const kw = this.advance(); // 'import'
+    const next = this.peek();
+    let remote = false;
+    let moduleId = "";
+    let endSpan = kw.span;
+
+    if (next.kind === "TEXT") {
+      moduleId = this.advance().value;
+      endSpan = next.span;
+      remote = true;
+    } else if (next.kind === "DOT" || next.kind === "SLASH") {
+      remote = true;
+      moduleId = next.value;
+      while (this.peek().kind !== "NEWLINE" && this.peek().kind !== "EOF") {
+        endSpan = this.advance().span;
+      }
+    } else if (next.kind === "IDENT") {
+      const parsed = this.parseDottedModuleId();
+      moduleId = parsed.moduleId;
+      endSpan = parsed.endSpan;
+      if ((moduleId === "http" || moduleId === "https") && this.peek().kind === "COLON") {
+        remote = true;
+        while (this.peek().kind !== "NEWLINE" && this.peek().kind !== "EOF") {
+          endSpan = this.advance().span;
+        }
+      }
+    } else {
+      this.error("UNEXPECTED_TOKEN", `Expected module identifier after 'import', found '${next.value || next.kind}'`, next.span);
+      throw new ParseAbort();
+    }
+
+    if (remote) {
+      this.error(
+        "REMOTE_IMPORT_FORBIDDEN",
+        `Remote or path import '${moduleId}' is forbidden; imports must use canonical offline module IDs`,
+        this.spanFrom(kw.span, endSpan)
+      );
+      while (this.peek().kind !== "NEWLINE" && this.peek().kind !== "EOF") {
+        this.advance();
+      }
+      return { id: this.allocId(kw.span), moduleId, span: this.spanFrom(kw.span, endSpan) };
+    }
+
+    let hashPin: string | undefined;
+    if (this.peek().kind === "AT") {
+      this.advance();
+      const pinTok = this.expect("TEXT", "content digest string");
+      hashPin = pinTok.value;
+      endSpan = pinTok.span;
+    }
+
+    let alias: string | undefined;
+    if (this.isContextualKw("as")) {
+      this.advance();
+      const aliasTok = this.expect("IDENT", "import alias");
+      if (FORBIDDEN_KEYS.has(aliasTok.value)) {
+        this.error("FORBIDDEN_KEY", `Alias '${aliasTok.value}' is reserved`, aliasTok.span);
+      }
+      alias = aliasTok.value;
+      endSpan = aliasTok.span;
+    }
+
+    let items: ImportItem[] | undefined;
+    if (this.peek().kind === "LBRACE") {
+      this.advance();
+      this.delimiterDepth++;
+      items = [];
+      this.skipNewlines();
+      while (this.peek().kind !== "RBRACE") {
+        this.skipNewlines();
+        const nameTok = this.expect("IDENT", "imported symbol name");
+        let itemAlias: string | undefined;
+        let itemEnd = nameTok.span;
+        if (this.isContextualKw("as")) {
+          this.advance();
+          const localTok = this.expect("IDENT", "local symbol alias");
+          itemAlias = localTok.value;
+          itemEnd = localTok.span;
+        }
+        items.push({
+          id: this.allocId(nameTok.span),
+          name: nameTok.value,
+          ...(itemAlias !== undefined ? { alias: itemAlias } : {}),
+          span: this.spanFrom(nameTok.span, itemEnd),
+        });
+        this.skipNewlines();
+        if (this.peek().kind === "COMMA") {
+          this.advance();
+          this.skipNewlines();
+          if (this.peek().kind === "RBRACE") break;
+        } else {
+          break;
+        }
+      }
+      this.delimiterDepth--;
+      const rb = this.expect("RBRACE", "'}'");
+      endSpan = rb.span;
+    }
+
+    return {
+      id: this.allocId(kw.span),
+      moduleId,
+      ...(hashPin !== undefined ? { hashPin } : {}),
+      ...(alias !== undefined ? { alias } : {}),
+      ...(items !== undefined ? { items } : {}),
+      span: this.spanFrom(kw.span, endSpan),
+    };
   }
 
   parseProgram(): Program | null {
+    let moduleDecl: ModuleDecl | undefined;
+    const imports: ImportDecl[] = [];
     const typeAliases: TypeAliasDecl[] = [];
     const functions: FnDecl[] = [];
     const handlers: HandlerDecl[] = [];
+    let seenDecl = false;
 
     try {
       while (true) {
         this.skipNewlines();
         const t = this.peek();
         if (t.kind === "EOF") break;
-        if (t.kind === "KW_TYPE") {
-          typeAliases.push(this.parseTypeAlias());
+        if (this.isContextualKw("module")) {
+          const md = this.parseModuleDecl();
+          if (moduleDecl) {
+            this.error("DUPLICATE_MODULE_DECL", "Only one 'module' declaration is allowed per file", md.span);
+          } else if (imports.length > 0 || seenDecl) {
+            this.error("MODULE_DECL_ORDER", "'module' declaration must appear before imports and definitions", md.span);
+          } else {
+            moduleDecl = md;
+          }
+        } else if (this.isContextualKw("import")) {
+          const imp = this.parseImportDecl();
+          if (seenDecl) {
+            this.error("IMPORT_AFTER_DECL", "'import' declarations must appear before type, fn, or on declarations", imp.span);
+          }
+          imports.push(imp);
+        } else if (this.isContextualKw("export")) {
+          seenDecl = true;
+          const expKw = this.advance();
+          const next = this.peek();
+          if (next.kind === "KW_TYPE") {
+            typeAliases.push(this.parseTypeAlias(true));
+          } else if (next.kind === "KW_FN") {
+            functions.push(this.parseFnDecl(true));
+          } else if (next.kind === "KW_ON") {
+            this.error("EXPORT_HANDLER_FORBIDDEN", "Event handlers ('on') cannot be exported from modules", expKw.span);
+            handlers.push(this.parseHandlerDecl());
+          } else {
+            this.error("EXPECTED_DECL", `Expected 'type' or 'fn' after 'export', found '${next.value || next.kind}'`, next.span);
+            this.advance();
+          }
+        } else if (t.kind === "KW_TYPE") {
+          seenDecl = true;
+          typeAliases.push(this.parseTypeAlias(false));
         } else if (t.kind === "KW_FN") {
-          functions.push(this.parseFnDecl());
+          seenDecl = true;
+          functions.push(this.parseFnDecl(false));
         } else if (t.kind === "KW_ON") {
+          seenDecl = true;
           handlers.push(this.parseHandlerDecl());
         } else {
           this.error("EXPECTED_DECL", `Expected 'type', 'fn', or 'on' declaration, found '${t.value || t.kind}'`, t.span);
           this.advance();
         }
       }
-      return { typeAliases, functions, handlers, nodeCount: this.nextId - 1 };
+      return {
+        ...(moduleDecl ? { moduleDecl } : {}),
+        ...(imports.length > 0 ? { imports } : {}),
+        typeAliases,
+        functions,
+        handlers,
+        nodeCount: this.nextId - 1,
+      };
     } catch (e) {
       if (e instanceof ParseAbort) return null;
       throw e;
     }
   }
 
-  private parseTypeAlias(): TypeAliasDecl {
+  private parseTypeAlias(exported = false): TypeAliasDecl {
     const kw = this.expect("KW_TYPE", "'type'");
     const nameTok = this.expect("IDENT", "type name");
     this.expect("ASSIGN", "'='");
@@ -138,11 +351,12 @@ class Parser {
       id: this.allocId(kw.span),
       name: nameTok.value,
       typeExpr,
+      ...(exported ? { exported: true } : {}),
       span: this.spanFrom(kw.span, typeExpr.span),
     };
   }
 
-  private parseFnDecl(): FnDecl {
+  private parseFnDecl(exported = false): FnDecl {
     const kw = this.expect("KW_FN", "'fn'");
     const nameTok = this.expect("IDENT", "function name");
     const params = this.parseParams();
@@ -156,6 +370,7 @@ class Parser {
       returnType,
       body,
       ...(exprBody ? { exprBody: true } : {}),
+      ...(exported ? { exported: true } : {}),
       span: this.spanFrom(kw.span, body.span),
     };
   }
@@ -188,7 +403,8 @@ class Parser {
         first.kind === "KW_FN" ||
         first.kind === "KW_ON" ||
         first.kind === "KW_TYPE" ||
-        first.kind === "RBRACE"
+        first.kind === "RBRACE" ||
+        (first.kind === "IDENT" && (first.value === "export" || first.value === "import" || first.value === "module"))
       ) {
         this.error("EXPR_BODY_EMPTY", "Expected expression after '=' in expression-bodied declaration", eq.span);
         throw new ParseAbort();
@@ -289,6 +505,16 @@ class Parser {
         const item = this.parseTypeExpr();
         const gt = this.expect("GT", "'>'");
         return { id: this.allocId(ident.span), kind: "ListType", item, span: this.spanFrom(ident.span, gt.span) };
+      }
+      if (this.peek().kind === "DOT") {
+        this.advance();
+        const member = this.expect("IDENT", "qualified type name");
+        return {
+          id: this.allocId(ident.span),
+          kind: "NamedType",
+          name: `${ident.value}.${member.value}`,
+          span: this.spanFrom(ident.span, member.span),
+        };
       }
       return { id: this.allocId(ident.span), kind: "NamedType", name: ident.value, span: ident.span };
     } finally {
@@ -694,13 +920,20 @@ class ParseAbort extends Error {}
 
 export function parse(
   source: string,
-  limits: Limits = DEFAULT_LIMITS
+  limits: Limits = DEFAULT_LIMITS,
+  moduleId?: string
 ): { ast: Program | null; diagnostics: Diagnostic[] } {
   const { tokens, diagnostics } = lex(source, limits);
   if (diagnostics.length > 0) {
-    return { ast: null, diagnostics };
+    const tagged = moduleId
+      ? diagnostics.map((d) => ({ ...d, moduleId, span: { ...d.span, moduleId } }))
+      : diagnostics;
+    return { ast: null, diagnostics: tagged };
   }
-  const parser = new Parser(tokens, limits);
+  const taggedTokens = moduleId
+    ? tokens.map((t) => ({ ...t, span: { ...t.span, moduleId } }))
+    : tokens;
+  const parser = new Parser(taggedTokens, limits, moduleId);
   const ast = parser.parseProgram();
   return { ast: parser.diagnostics.length > 0 ? null : ast, diagnostics: parser.diagnostics };
 }

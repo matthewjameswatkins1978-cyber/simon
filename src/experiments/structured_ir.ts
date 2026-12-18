@@ -18,8 +18,11 @@ import {
   FnDecl,
   FORBIDDEN_KEYS,
   HandlerDecl,
+  ImportDecl,
+  ImportItem,
   LetStmt,
   Limits,
+  ModuleDecl,
   Param,
   Program,
   Span,
@@ -37,9 +40,18 @@ export type IrExpr =
 
 export interface SimonIR {
   readonly v: 1;
+  readonly module?: { readonly id: string; readonly version?: string };
+  readonly imports?: readonly {
+    readonly moduleId: string;
+    readonly hashPin?: string;
+    readonly alias?: string;
+    readonly items?: readonly { readonly name: string; readonly alias?: string }[];
+  }[];
+  readonly exportedTypes?: readonly string[];
   readonly types?: Readonly<Record<string, IrType>>;
   readonly fns?: readonly {
     readonly name: string;
+    readonly exported?: boolean;
     readonly params: readonly (readonly [string, IrType])[];
     readonly ret: IrType;
     readonly body: readonly IrExpr[];
@@ -104,9 +116,14 @@ function blockToIr(b: BlockExpr): readonly IrExpr[] {
 
 export function astToIr(program: Program): SimonIR {
   const types: Record<string, IrType> = {};
-  for (const ta of program.typeAliases) types[ta.name] = typeToIr(ta.typeExpr);
+  const exportedTypes: string[] = [];
+  for (const ta of program.typeAliases) {
+    types[ta.name] = typeToIr(ta.typeExpr);
+    if (ta.exported) exportedTypes.push(ta.name);
+  }
   const fns = program.functions.map((fn) => ({
     name: fn.name,
+    ...(fn.exported ? { exported: true } : {}),
     params: fn.params.map((p) => [p.name, typeToIr(p.typeExpr)] as const),
     ret: typeToIr(fn.returnType),
     body: blockToIr(fn.body),
@@ -117,8 +134,24 @@ export function astToIr(program: Program): SimonIR {
     ret: typeToIr(h.returnType),
     body: blockToIr(h.body),
   }));
+  const imports = program.imports?.map((imp) => ({
+    moduleId: imp.moduleId,
+    ...(imp.hashPin !== undefined ? { hashPin: imp.hashPin } : {}),
+    ...(imp.alias !== undefined ? { alias: imp.alias } : {}),
+    ...(imp.items ? { items: imp.items.map((it) => ({ name: it.name, ...(it.alias ? { alias: it.alias } : {}) })) } : {}),
+  }));
   return {
     v: 1,
+    ...(program.moduleDecl
+      ? {
+          module: {
+            id: program.moduleDecl.moduleId,
+            ...(program.moduleDecl.version !== undefined ? { version: program.moduleDecl.version } : {}),
+          },
+        }
+      : {}),
+    ...(imports && imports.length > 0 ? { imports } : {}),
+    ...(exportedTypes.length > 0 ? { exportedTypes } : {}),
     ...(Object.keys(types).length > 0 ? { types } : {}),
     ...(fns.length > 0 ? { fns } : {}),
     ...(ons.length > 0 ? { ons } : {}),
@@ -355,6 +388,76 @@ export function irToAst(
     const v = readProp(ir, "v", "ir");
     if (v !== 1) fail("UNSUPPORTED_IR_VERSION", `Unsupported IR version ${String(v)}`);
 
+    let moduleDecl: ModuleDecl | undefined;
+    if (Object.prototype.hasOwnProperty.call(ir, "module")) {
+      const modObj = readProp(ir, "module", "ir.module");
+      if (!isPlainObject(modObj)) fail("INVALID_IR", "ir.module must be plain object");
+      enterObj(modObj);
+      const id = readProp(modObj, "id", "ir.module");
+      if (typeof id !== "string") fail("INVALID_IR", "ir.module.id must be string");
+      const version = Object.prototype.hasOwnProperty.call(modObj, "version") ? readProp(modObj, "version", "ir.module") : undefined;
+      if (version !== undefined && typeof version !== "string") fail("INVALID_IR", "ir.module.version must be string");
+      moduleDecl = { id: alloc(), moduleId: id, ...(version !== undefined ? { version } : {}), span: ZERO_SPAN };
+      seen.delete(modObj);
+    }
+
+    const imports: ImportDecl[] = [];
+    if (Object.prototype.hasOwnProperty.call(ir, "imports")) {
+      const impsArr = readProp(ir, "imports", "ir.imports");
+      if (!Array.isArray(impsArr)) fail("INVALID_IR", "ir.imports must be array");
+      enterObj(impsArr);
+      for (let i = 0; i < impsArr.length; i++) {
+        const impObj = readProp(impsArr, String(i), "ir.imports");
+        if (!isPlainObject(impObj)) fail("INVALID_IR", "Import entry must be plain object");
+        enterObj(impObj);
+        const modId = readProp(impObj, "moduleId", "import");
+        if (typeof modId !== "string") fail("INVALID_IR", "import.moduleId must be string");
+        const hashPin = Object.prototype.hasOwnProperty.call(impObj, "hashPin") ? readProp(impObj, "hashPin", "import") : undefined;
+        if (hashPin !== undefined && typeof hashPin !== "string") fail("INVALID_IR", "import.hashPin must be string");
+        const alias = Object.prototype.hasOwnProperty.call(impObj, "alias") ? readProp(impObj, "alias", "import") : undefined;
+        if (alias !== undefined && typeof alias !== "string") fail("INVALID_IR", "import.alias must be string");
+        let items: ImportItem[] | undefined;
+        if (Object.prototype.hasOwnProperty.call(impObj, "items")) {
+          const itemsArr = readProp(impObj, "items", "import.items");
+          if (!Array.isArray(itemsArr)) fail("INVALID_IR", "import.items must be array");
+          enterObj(itemsArr);
+          items = [];
+          for (let j = 0; j < itemsArr.length; j++) {
+            const itObj = readProp(itemsArr, String(j), "import.items");
+            if (!isPlainObject(itObj)) fail("INVALID_IR", "Import item must be plain object");
+            enterObj(itObj);
+            const itName = readProp(itObj, "name", "import.item");
+            if (typeof itName !== "string") fail("INVALID_IR", "import.item.name must be string");
+            const itAlias = Object.prototype.hasOwnProperty.call(itObj, "alias") ? readProp(itObj, "alias", "import.item") : undefined;
+            if (itAlias !== undefined && typeof itAlias !== "string") fail("INVALID_IR", "import.item.alias must be string");
+            items.push({ id: alloc(), name: itName, ...(itAlias !== undefined ? { alias: itAlias } : {}), span: ZERO_SPAN });
+            seen.delete(itObj);
+          }
+          seen.delete(itemsArr);
+        }
+        imports.push({
+          id: alloc(),
+          moduleId: modId,
+          ...(hashPin !== undefined ? { hashPin } : {}),
+          ...(alias !== undefined ? { alias } : {}),
+          ...(items !== undefined ? { items } : {}),
+          span: ZERO_SPAN,
+        });
+        seen.delete(impObj);
+      }
+      seen.delete(impsArr);
+    }
+
+    const exportedTypeSet = new Set<string>();
+    if (Object.prototype.hasOwnProperty.call(ir, "exportedTypes")) {
+      const expArr = readProp(ir, "exportedTypes", "ir.exportedTypes");
+      if (!Array.isArray(expArr)) fail("INVALID_IR", "ir.exportedTypes must be array");
+      for (const n of expArr) {
+        if (typeof n !== "string") fail("INVALID_IR", "exportedTypes entries must be strings");
+        exportedTypeSet.add(n);
+      }
+    }
+
     const typeAliases: TypeAliasDecl[] = [];
     if (Object.prototype.hasOwnProperty.call(ir, "types")) {
       const typesObj = readProp(ir, "types", "ir.types");
@@ -362,7 +465,13 @@ export function irToAst(
       enterObj(typesObj);
       for (const name of Object.keys(typesObj)) {
         if (FORBIDDEN_KEYS.has(name)) fail("FORBIDDEN_KEY", `Reserved type name '${name}'`);
-        typeAliases.push({ id: alloc(), name, typeExpr: lowerType(readProp(typesObj, name, "ir.types"), 1), span: ZERO_SPAN });
+        typeAliases.push({
+          id: alloc(),
+          name,
+          typeExpr: lowerType(readProp(typesObj, name, "ir.types"), 1),
+          ...(exportedTypeSet.has(name) ? { exported: true } : {}),
+          span: ZERO_SPAN,
+        });
       }
       seen.delete(typesObj);
     }
@@ -378,12 +487,14 @@ export function irToAst(
         enterObj(fnObj);
         const name = readProp(fnObj, "name", "fn");
         if (typeof name !== "string") fail("INVALID_FN", "fn.name must be string");
+        const exported = Object.prototype.hasOwnProperty.call(fnObj, "exported") ? readProp(fnObj, "exported", "fn") === true : false;
         functions.push({
           id: alloc(),
           name,
           params: lowerParams(readProp(fnObj, "params", "fn"), 1),
           returnType: lowerType(readProp(fnObj, "ret", "fn"), 1),
           body: lowerBlock(readProp(fnObj, "body", "fn"), 1),
+          ...(exported ? { exported: true } : {}),
           span: ZERO_SPAN,
         });
         seen.delete(fnObj);
@@ -415,7 +526,17 @@ export function irToAst(
       seen.delete(onsArr);
     }
 
-    return { ast: { typeAliases, functions, handlers, nodeCount: nextId - 1 }, diagnostics };
+    return {
+      ast: {
+        ...(moduleDecl ? { moduleDecl } : {}),
+        ...(imports.length > 0 ? { imports } : {}),
+        typeAliases,
+        functions,
+        handlers,
+        nodeCount: nextId - 1,
+      },
+      diagnostics,
+    };
   } catch (e) {
     if (e instanceof IrAbort) return { ast: null, diagnostics };
     throw e;

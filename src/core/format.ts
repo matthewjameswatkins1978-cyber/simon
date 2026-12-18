@@ -133,13 +133,34 @@ function fmtBlock(b: BlockExpr, indent: number): string {
 
 export function format(program: Program): string {
   const parts: string[] = [];
+  if (program.moduleDecl) {
+    const ver = program.moduleDecl.version !== undefined ? ` version ${formatTextLit(program.moduleDecl.version)}` : "";
+    parts.push(`module ${program.moduleDecl.moduleId}${ver}`);
+  }
+  if (program.imports && program.imports.length > 0) {
+    const impLines = program.imports.map((imp) => {
+      let line = `import ${imp.moduleId}`;
+      if (imp.hashPin !== undefined) line += ` @ ${formatTextLit(imp.hashPin)}`;
+      if (imp.alias !== undefined) line += ` as ${imp.alias}`;
+      if (imp.items && imp.items.length > 0) {
+        const itemsStr = imp.items
+          .map((it) => (it.alias !== undefined ? `${it.name} as ${it.alias}` : it.name))
+          .join(", ");
+        line += ` { ${itemsStr} }`;
+      }
+      return line;
+    });
+    parts.push(impLines.join("\n"));
+  }
   for (const ta of program.typeAliases) {
-    parts.push(`type ${ta.name} = ${fmtType(ta.typeExpr)}`);
+    const exp = ta.exported ? "export " : "";
+    parts.push(`${exp}type ${ta.name} = ${fmtType(ta.typeExpr)}`);
   }
   for (const fn of program.functions) {
+    const exp = fn.exported ? "export " : "";
     const params = fn.params.map((p) => `${p.name}: ${fmtType(p.typeExpr)}`).join(", ");
     const bodyStr = fn.exprBody && fn.body.lets.length === 0 ? `= ${fmtExpr(fn.body.result, 0)}` : fmtBlock(fn.body, 0);
-    parts.push(`fn ${fn.name}(${params}) -> ${fmtType(fn.returnType)} ${bodyStr}`);
+    parts.push(`${exp}fn ${fn.name}(${params}) -> ${fmtType(fn.returnType)} ${bodyStr}`);
   }
   for (const h of program.handlers) {
     const params = h.params.map((p) => `${p.name}: ${fmtType(p.typeExpr)}`).join(", ");

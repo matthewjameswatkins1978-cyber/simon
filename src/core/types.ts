@@ -2,11 +2,38 @@
  * Core types, AST definitions, capability contracts, diagnostics, and limits for Simon.
  */
 
+import type {
+  ExportedFnInfo,
+  ExportedFnParamInfo,
+  ExportedTypeInfo,
+  FnBinding,
+  LinkedModule,
+  ModuleDependencyInfo,
+  ModuleGraphMetrics,
+  ModuleInterface,
+  ModuleResolver,
+  ModuleSource,
+} from "./modules.js";
+
+export type {
+  ExportedFnInfo,
+  ExportedFnParamInfo,
+  ExportedTypeInfo,
+  FnBinding,
+  LinkedModule,
+  ModuleDependencyInfo,
+  ModuleGraphMetrics,
+  ModuleInterface,
+  ModuleResolver,
+  ModuleSource,
+};
+
 export interface Span {
   readonly start: number;
   readonly end: number;
   readonly line: number;
   readonly col: number;
+  readonly moduleId?: string;
 }
 
 export type SimonType =
@@ -143,6 +170,10 @@ export interface Limits {
   readonly maxActionPayloadBytes: number;
   readonly maxStateBytes: number;
   readonly maxDiagnostics: number;
+  readonly maxModules: number;
+  readonly maxModuleDepth: number;
+  readonly maxTotalSourceBytes: number;
+  readonly maxTotalAstNodes: number;
 }
 
 export const DEFAULT_LIMITS: Limits = Object.freeze({
@@ -159,6 +190,10 @@ export const DEFAULT_LIMITS: Limits = Object.freeze({
   maxActionPayloadBytes: 65_536,
   maxStateBytes: 65_536,
   maxDiagnostics: 50,
+  maxModules: 32,
+  maxModuleDepth: 8,
+  maxTotalSourceBytes: 131_072,
+  maxTotalAstNodes: 8_000,
 });
 
 export interface CapabilityParam {
@@ -210,6 +245,7 @@ export interface PureLibrary {
 export interface Context {
   readonly manifest: CapabilityManifest;
   readonly libraries?: readonly PureLibrary[];
+  readonly moduleResolver?: ModuleResolver;
   readonly limits?: Partial<Limits>;
 }
 
@@ -321,10 +357,34 @@ export type Expr =
       readonly span: Span;
     };
 
+export interface ModuleDecl {
+  readonly id: number;
+  readonly moduleId: string;
+  readonly version?: string;
+  readonly span: Span;
+}
+
+export interface ImportItem {
+  readonly id: number;
+  readonly name: string;
+  readonly alias?: string;
+  readonly span: Span;
+}
+
+export interface ImportDecl {
+  readonly id: number;
+  readonly moduleId: string;
+  readonly hashPin?: string;
+  readonly alias?: string;
+  readonly items?: readonly ImportItem[];
+  readonly span: Span;
+}
+
 export interface TypeAliasDecl {
   readonly id: number;
   readonly name: string;
   readonly typeExpr: TypeExpr;
+  readonly exported?: boolean;
   readonly span: Span;
 }
 
@@ -335,6 +395,7 @@ export interface FnDecl {
   readonly returnType: TypeExpr;
   readonly body: BlockExpr;
   readonly exprBody?: boolean;
+  readonly exported?: boolean;
   readonly span: Span;
 }
 
@@ -349,6 +410,8 @@ export interface HandlerDecl {
 }
 
 export interface Program {
+  readonly moduleDecl?: ModuleDecl;
+  readonly imports?: readonly ImportDecl[];
   readonly typeAliases: readonly TypeAliasDecl[];
   readonly functions: readonly FnDecl[];
   readonly handlers: readonly HandlerDecl[];
@@ -367,6 +430,7 @@ export interface Diagnostic {
   readonly severity: "error";
   readonly message: string;
   readonly span: Span;
+  readonly moduleId?: string;
   readonly expected?: string;
   readonly found?: string;
   readonly scope?: readonly ScopeBinding[];
@@ -383,6 +447,8 @@ export interface HoleInfo {
 
 export interface CheckedFnSig {
   readonly name: string;
+  readonly moduleId?: string;
+  readonly exported?: boolean;
   readonly params: readonly { readonly name: string; readonly type: SimonType }[];
   readonly returnType: SimonType;
   readonly decl: FnDecl;
@@ -416,6 +482,7 @@ export interface CheckedProgram {
   readonly revision: string;
   readonly source: string;
   readonly syntax: "canonical" | "compact";
+  readonly moduleId?: string;
   readonly ast: Program | null;
   readonly diagnostics: readonly Diagnostic[];
   readonly holes: readonly HoleInfo[];
@@ -427,6 +494,9 @@ export interface CheckedProgram {
   readonly pureFunctions: ReadonlyMap<string, PureFnContract>;
   readonly libraryIds: readonly string[];
   readonly limits: Limits;
+  readonly linkedModules?: ReadonlyMap<string, LinkedModule>;
+  readonly moduleOrder?: readonly string[];
+  readonly moduleGraphMetrics?: ModuleGraphMetrics;
 }
 
 // --- Planning & Resource Metrics ---

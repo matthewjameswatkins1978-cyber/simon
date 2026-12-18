@@ -10,6 +10,7 @@ export { inspect, patchNode } from "./inspect.js";
 export type { InspectQuery, PatchResult } from "./inspect.js";
 export { lex } from "./lexer.js";
 export type { Token, TokenKind } from "./lexer.js";
+export { createMemoryModuleResolver, isValidModuleId } from "./modules.js";
 export { parse } from "./parser.js";
 export {
   DEFAULT_LIMITS,
@@ -44,11 +45,21 @@ export type {
   Context,
   Diagnostic,
   Expr,
+  FnBinding,
   FnDecl,
   HandlerDecl,
   HoleInfo,
+  ImportDecl,
+  ImportItem,
   LetStmt,
   Limits,
+  LinkedModule,
+  ModuleDecl,
+  ModuleDependencyInfo,
+  ModuleGraphMetrics,
+  ModuleInterface,
+  ModuleResolver,
+  ModuleSource,
   NodeMeta,
   Param,
   PlanResult,
@@ -63,6 +74,9 @@ export type {
   SimonType,
   SimonValue,
   Span,
+  ExportedFnInfo,
+  ExportedFnParamInfo,
+  ExportedTypeInfo,
   TypeAliasDecl,
   TypeExpr,
   UnaryOp,

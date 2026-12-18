@@ -1,6 +1,16 @@
 import { BUILTIN_MAP } from "./builtins.js";
 import { validateScalarConstraint } from "./data.js";
+import { utf8ByteLength } from "./data.js";
 import { sha256Hex } from "./hash.js";
+import {
+  ExportedFnInfo,
+  ExportedTypeInfo,
+  FnBinding,
+  LinkedModule,
+  ModuleDependencyInfo,
+  ModuleGraphMetrics,
+  ModuleInterface,
+} from "./modules.js";
 import { parse } from "./parser.js";
 import {
   BlockExpr,
@@ -15,6 +25,7 @@ import {
   FORBIDDEN_KEYS,
   HoleInfo,
   isAssignable,
+  Limits,
   NodeMeta,
   Program,
   PureFnContract,
@@ -79,13 +90,15 @@ function makeInvalidResult(
   syntax: "canonical" | "compact",
   diagnostics: readonly Diagnostic[],
   context: Context,
-  limits: typeof DEFAULT_LIMITS
+  limits: Limits,
+  moduleId?: string
 ): CheckedProgram {
   const cp: CheckedProgram = Object.freeze({
     status: "invalid",
     revision,
     source,
     syntax,
+    ...(moduleId !== undefined ? { moduleId } : {}),
     ast: null,
     diagnostics: Object.freeze(diagnostics.slice(0, limits.maxDiagnostics)),
     holes: Object.freeze([]),
@@ -132,34 +145,66 @@ function extractStaticRat(e: Expr | undefined): { n: number; d: number } | null 
   return null;
 }
 
-export function checkAst(
-  ast: Program,
-  source: string,
-  syntax: "canonical" | "compact",
+interface SingleModuleCheckResult {
+  readonly diagnostics: Diagnostic[];
+  readonly holes: HoleInfo[];
+  readonly functions: Map<string, CheckedFnSig>;
+  readonly handlers: Map<string, CheckedHandlerSig>;
+  readonly requiredCapabilities: RequiredCapability[];
+  readonly nodeMap: Map<number, NodeMeta>;
+  readonly linkedModule?: LinkedModule;
+}
+
+function registerPureLibraries(
   context: Context,
-  precomputedRevision?: string
-): CheckedProgram {
-  const limits = { ...DEFAULT_LIMITS, ...context.limits };
-  const revision = precomputedRevision ?? `sha256:${sha256Hex(source)}`;
-
-  if (ast.nodeCount > limits.maxAstNodes) {
-    return makeInvalidResult(
-      revision,
-      source,
-      syntax,
-      [
-        {
-          code: "AST_TOO_LARGE",
-          severity: "error",
-          message: `AST node count ${ast.nodeCount} exceeds maxAstNodes (${limits.maxAstNodes})`,
-          span: { start: 0, end: Math.min(source.length, 1), line: 1, col: 1 },
-        },
-      ],
-      context,
-      limits
-    );
+  limits: Limits
+): {
+  readonly pureFunctions: Map<string, PureFnContract>;
+  readonly libraryIds: string[];
+  readonly diagnostics: Diagnostic[];
+} {
+  const pureFunctions = new Map<string, PureFnContract>();
+  const libraryIds: string[] = [];
+  const diagnostics: Diagnostic[] = [];
+  const zeroSpan: Span = { start: 0, end: 0, line: 1, col: 1 };
+  const err = (code: string, message: string) => {
+    if (diagnostics.length < limits.maxDiagnostics) {
+      diagnostics.push({ code, severity: "error", message, span: zeroSpan });
+    }
+  };
+  for (const lib of context.libraries ?? []) {
+    libraryIds.push(`${lib.id}@${lib.version}`);
+    for (const fn of lib.functions) {
+      if (pureFunctions.has(fn.name)) {
+        err("DUPLICATE_PURE_FN", `Duplicate pure library function '${fn.name}'`);
+      } else if (context.manifest.capabilities.has(fn.name)) {
+        err("CAPABILITY_LIBRARY_COLLISION", `Pure library function '${fn.name}' collides with host capability`);
+      } else if (containsTypeKind(fn.returnType, "action") || fn.params.some((p) => containsTypeKind(p.type, "action"))) {
+        err("ACTION_NOT_ALLOWED_IN_PURE_LIB", `Pure library function '${fn.name}' cannot accept or return action values`);
+      } else {
+        pureFunctions.set(fn.name, fn);
+      }
+    }
   }
+  return { pureFunctions, libraryIds, diagnostics };
+}
 
+function checkSingleModule(params: {
+  readonly ast: Program;
+  readonly source: string;
+  readonly sourceDigest: string;
+  readonly context: Context;
+  readonly limits: Limits;
+  readonly pureFunctions: ReadonlyMap<string, PureFnContract>;
+  readonly moduleId?: string;
+  readonly version?: string;
+  readonly summary?: string;
+  readonly domains?: readonly string[];
+  readonly linkedDeps: ReadonlyMap<string, LinkedModule>;
+  readonly depInfos: readonly ModuleDependencyInfo[];
+  readonly buildLinkedModule: boolean;
+}): SingleModuleCheckResult {
+  const { ast, source, sourceDigest, context, limits, pureFunctions, moduleId, linkedDeps, depInfos, buildLinkedModule } = params;
   const diagnostics: Diagnostic[] = [];
   const holes: HoleInfo[] = [];
   const nodeMap = new Map<number, NodeMeta>();
@@ -167,6 +212,7 @@ export function checkAst(
   const callEdges = new Map<string, Set<string>>();
   let currentFnName: string | null = null;
 
+  const tagSpan = (s: Span): Span => (moduleId && !s.moduleId ? { ...s, moduleId } : s);
   const err = (
     code: string,
     message: string,
@@ -174,38 +220,96 @@ export function checkAst(
     extra?: { expected?: string; found?: string; scope?: readonly ScopeBinding[]; suggestions?: readonly string[] }
   ) => {
     if (diagnostics.length < limits.maxDiagnostics) {
-      diagnostics.push({ code, severity: "error", message, span, ...extra });
+      const tagged = tagSpan(span);
+      diagnostics.push({
+        code,
+        severity: "error",
+        message,
+        span: tagged,
+        ...(moduleId ? { moduleId } : {}),
+        ...extra,
+      });
     }
   };
 
-  // 0. Register optional PureLibrary functions
-  const pureFunctions = new Map<string, PureFnContract>();
-  const libraryIds: string[] = [];
-  const zeroSpan: Span = { start: 0, end: 0, line: 1, col: 1 };
-  for (const lib of context.libraries ?? []) {
-    libraryIds.push(`${lib.id}@${lib.version}`);
-    for (const fn of lib.functions) {
-      if (pureFunctions.has(fn.name)) {
-        err("DUPLICATE_PURE_FN", `Duplicate pure library function '${fn.name}'`, zeroSpan);
-      } else if (context.manifest.capabilities.has(fn.name)) {
-        err("CAPABILITY_LIBRARY_COLLISION", `Pure library function '${fn.name}' collides with host capability`, zeroSpan);
-      } else if (containsTypeKind(fn.returnType, "action") || fn.params.some((p) => containsTypeKind(p.type, "action"))) {
-        err("ACTION_NOT_ALLOWED_IN_PURE_LIB", `Pure library function '${fn.name}' cannot accept or return action values`, zeroSpan);
+  // 0. Bind imports
+  const importedNamespaces = new Map<string, LinkedModule>();
+  const importedTypes = new Map<string, { readonly type: SimonType; readonly fromModuleId: string }>();
+  const importedFns = new Map<string, { readonly moduleId: string; readonly fnName: string; readonly sig: CheckedFnSig }>();
+  const fnBindings = new Map<string, FnBinding>();
+
+  for (const imp of ast.imports ?? []) {
+    const dep = linkedDeps.get(imp.moduleId);
+    if (!dep) continue;
+    const ns = imp.alias ?? (!imp.items ? imp.moduleId.split(".").pop()! : undefined);
+    if (ns) {
+      if (importedNamespaces.has(ns)) {
+        err("IMPORT_ALIAS_COLLISION", `Duplicate import namespace '${ns}'`, imp.span);
       } else {
-        pureFunctions.set(fn.name, fn);
+        importedNamespaces.set(ns, dep);
       }
+    }
+    if (imp.items) {
+      for (const item of imp.items) {
+        const localName = item.alias ?? item.name;
+        if (BUILTIN_MAP.has(localName) || FORBIDDEN_KEYS.has(localName)) {
+          err("IMPORT_SYMBOL_COLLISION", `Imported name '${localName}' collides with built-in or reserved name`, item.span);
+          continue;
+        }
+        const expType = dep.interface.exportedTypes.get(item.name);
+        const expFn = dep.interface.exportedFunctions.get(item.name);
+        if (expType) {
+          if (localName in PRIMITIVE_TYPES || localName === "list" || importedTypes.has(localName)) {
+            err("IMPORT_SYMBOL_COLLISION", `Imported type '${localName}' collides with existing type`, item.span);
+          } else {
+            importedTypes.set(localName, { type: expType.type, fromModuleId: dep.moduleId });
+          }
+        } else if (expFn) {
+          if (importedFns.has(localName)) {
+            err("IMPORT_SYMBOL_COLLISION", `Imported function '${localName}' collides with existing import`, item.span);
+          } else {
+            const sig = dep.functions.get(item.name)!;
+            importedFns.set(localName, { moduleId: dep.moduleId, fnName: item.name, sig });
+            fnBindings.set(localName, { moduleId: dep.moduleId, fnName: item.name });
+          }
+        } else if (dep.privateTypeNames.has(item.name) || dep.privateFnNames.has(item.name)) {
+          err("PRIVATE_SYMBOL", `Symbol '${item.name}' in module '${dep.moduleId}' is private`, item.span);
+        } else {
+          err("UNKNOWN_EXPORT", `Module '${dep.moduleId}' has no exported symbol '${item.name}'`, item.span, {
+            suggestions: closestNames(item.name, [
+              ...dep.interface.exportedTypes.keys(),
+              ...dep.interface.exportedFunctions.keys(),
+            ]),
+          });
+        }
+      }
+    }
+  }
+
+  // Propagate transitive required capabilities from imported modules
+  for (const dep of linkedDeps.values()) {
+    for (const rc of dep.requiredCapabilities) {
+      const entry = capSpans.get(rc.name) ?? { effect: rc.effect, spans: [] };
+      for (const s of rc.spans) entry.spans.push(s);
+      capSpans.set(rc.name, entry);
     }
   }
 
   // 1. Resolve type aliases (with cycle and depth guards)
   const aliasDecls = new Map<string, TypeExpr>();
+  const exportedTypeNames = new Set<string>();
+  const privateTypeNames = new Set<string>();
   for (const ta of ast.typeAliases) {
     if (ta.name in PRIMITIVE_TYPES || ta.name === "list" || FORBIDDEN_KEYS.has(ta.name)) {
       err("RESERVED_TYPE_NAME", `Cannot redefine type '${ta.name}'`, ta.span);
     } else if (aliasDecls.has(ta.name)) {
       err("DUPLICATE_TYPE", `Duplicate type alias '${ta.name}'`, ta.span);
+    } else if (importedTypes.has(ta.name)) {
+      err("IMPORT_SYMBOL_COLLISION", `Type alias '${ta.name}' collides with imported type`, ta.span);
     } else {
       aliasDecls.set(ta.name, ta.typeExpr);
+      if (ta.exported) exportedTypeNames.add(ta.name);
+      else privateTypeNames.add(ta.name);
     }
   }
 
@@ -219,12 +323,35 @@ export function checkAst(
     }
     switch (te.kind) {
       case "NamedType": {
+        if (te.name.includes(".")) {
+          const dotIdx = te.name.indexOf(".");
+          const ns = te.name.slice(0, dotIdx);
+          const typeName = te.name.slice(dotIdx + 1);
+          const dep = importedNamespaces.get(ns);
+          if (!dep) {
+            err("UNKNOWN_NAMESPACE", `Unknown module namespace '${ns}'`, te.span, {
+              suggestions: closestNames(ns, importedNamespaces.keys()),
+            });
+            return TYPE_HOLE;
+          }
+          const exp = dep.interface.exportedTypes.get(typeName);
+          if (exp) return exp.type;
+          if (dep.privateTypeNames.has(typeName)) {
+            err("PRIVATE_SYMBOL", `Type '${typeName}' in module '${dep.moduleId}' is private`, te.span);
+          } else {
+            err("UNKNOWN_EXPORT", `Module '${dep.moduleId}' has no exported type '${typeName}'`, te.span, {
+              suggestions: closestNames(typeName, dep.interface.exportedTypes.keys()),
+            });
+          }
+          return TYPE_HOLE;
+        }
         if (te.name in PRIMITIVE_TYPES) return PRIMITIVE_TYPES[te.name]!;
+        if (importedTypes.has(te.name)) return importedTypes.get(te.name)!.type;
         if (resolvedAliases.has(te.name)) return resolvedAliases.get(te.name)!;
         const decl = aliasDecls.get(te.name);
         if (!decl) {
           err("UNKNOWN_TYPE", `Unknown type '${te.name}'`, te.span, {
-            suggestions: closestNames(te.name, [...Object.keys(PRIMITIVE_TYPES), ...aliasDecls.keys()]),
+            suggestions: closestNames(te.name, [...Object.keys(PRIMITIVE_TYPES), ...aliasDecls.keys(), ...importedTypes.keys()]),
           });
           return TYPE_HOLE;
         }
@@ -256,6 +383,7 @@ export function checkAst(
 
   // 2. Collect function & handler signatures
   const functions = new Map<string, CheckedFnSig>();
+  const privateFnNames = new Set<string>();
   for (const fn of ast.functions) {
     if (BUILTIN_MAP.has(fn.name) || FORBIDDEN_KEYS.has(fn.name)) {
       err("RESERVED_NAME", `Function name '${fn.name}' is reserved`, fn.span);
@@ -263,6 +391,10 @@ export function checkAst(
     }
     if (functions.has(fn.name)) {
       err("DUPLICATE_FN", `Duplicate function '${fn.name}'`, fn.span);
+      continue;
+    }
+    if (importedFns.has(fn.name)) {
+      err("IMPORT_SYMBOL_COLLISION", `Function '${fn.name}' collides with imported function`, fn.span);
       continue;
     }
     const seenParams = new Set<string>();
@@ -275,7 +407,17 @@ export function checkAst(
         params.push({ name: p.name, type: resolveType(p.typeExpr) });
       }
     }
-    functions.set(fn.name, { name: fn.name, params, returnType: resolveType(fn.returnType), decl: fn });
+    const sig: CheckedFnSig = {
+      name: fn.name,
+      ...(moduleId !== undefined ? { moduleId } : {}),
+      ...(fn.exported ? { exported: true } : {}),
+      params,
+      returnType: resolveType(fn.returnType),
+      decl: fn,
+    };
+    functions.set(fn.name, sig);
+    if (!fn.exported) privateFnNames.add(fn.name);
+    if (moduleId !== undefined) fnBindings.set(fn.name, { moduleId, fnName: fn.name });
     callEdges.set(fn.name, new Set());
   }
 
@@ -341,8 +483,40 @@ export function checkAst(
     Array.from(scope.entries()).map(([name, type]) => ({ name, type: typeToString(type) }));
 
   const recordNode = (id: number, kind: string, span: Span, type: SimonType, scope: ReadonlyMap<string, SimonType>) => {
-    nodeMap.set(id, { nodeId: id, kind, span, type, scope: snapshotScope(scope) });
+    nodeMap.set(id, { nodeId: id, kind, span: tagSpan(span), type, scope: snapshotScope(scope) });
   };
+
+  const resolveQualifiedFn = (
+    qualified: string,
+    span: Span
+  ): { readonly status: "found"; readonly sig: CheckedFnSig } | { readonly status: "error" } | { readonly status: "not_namespace" } => {
+    const dotIdx = qualified.indexOf(".");
+    if (dotIdx === -1) return { status: "not_namespace" };
+    const ns = qualified.slice(0, dotIdx);
+    const fnName = qualified.slice(dotIdx + 1);
+    const dep = importedNamespaces.get(ns);
+    if (!dep) return { status: "not_namespace" };
+    if (pureFunctions.has(qualified) || context.manifest.capabilities.has(qualified)) {
+      err("IMPORT_SYMBOL_COLLISION", `Qualified call '${qualified}' collides with active library or capability`, span);
+      return { status: "error" };
+    }
+    if (dep.interface.exportedFunctions.has(fnName)) {
+      const sig = dep.functions.get(fnName)!;
+      fnBindings.set(qualified, { moduleId: dep.moduleId, fnName });
+      return { status: "found", sig };
+    }
+    if (dep.privateFnNames.has(fnName)) {
+      err("PRIVATE_SYMBOL", `Function '${fnName}' in module '${dep.moduleId}' is private`, span);
+    } else {
+      err("UNKNOWN_EXPORT", `Module '${dep.moduleId}' has no exported function '${fnName}'`, span, {
+        suggestions: closestNames(fnName, dep.interface.exportedFunctions.keys()),
+      });
+    }
+    return { status: "error" };
+  };
+
+  const lookupFnSig = (name: string): CheckedFnSig | undefined =>
+    functions.get(name) ?? importedFns.get(name)?.sig;
 
   const expectType = (actual: SimonType, expected: SimonType, span: Span, scope: ReadonlyMap<string, SimonType>, msg?: string) => {
     if (!isAssignable(actual, expected)) {
@@ -373,7 +547,7 @@ export function checkAst(
     }
     const scope = new Map(parentScope);
     for (const l of block.lets) {
-      if (BUILTIN_MAP.has(l.name) || functions.has(l.name) || FORBIDDEN_KEYS.has(l.name)) {
+      if (BUILTIN_MAP.has(l.name) || functions.has(l.name) || importedFns.has(l.name) || FORBIDDEN_KEYS.has(l.name)) {
         err("RESERVED_NAME", `Cannot bind reserved or function name '${l.name}'`, l.span);
       }
       const valType = checkExpr(l.value, scope, undefined, depth + 1);
@@ -385,17 +559,44 @@ export function checkAst(
     return resType;
   };
 
+  const resolveCombinatorFnSig = (arg: Expr | undefined): CheckedFnSig | undefined => {
+    if (!arg) return undefined;
+    if (arg.kind === "Ident") return lookupFnSig(arg.name);
+    if (arg.kind === "FieldAccess" && arg.target.kind === "Ident") {
+      const dep = importedNamespaces.get(arg.target.name);
+      if (dep && dep.interface.exportedFunctions.has(arg.field)) {
+        return dep.functions.get(arg.field);
+      }
+    }
+    return undefined;
+  };
+
   const checkNamedFnArg = (arg: Expr, scope: ReadonlyMap<string, SimonType>, expectedArity: number): CheckedFnSig | null => {
+    if (arg.kind === "FieldAccess" && arg.target.kind === "Ident") {
+      const qual = `${arg.target.name}.${arg.field}`;
+      const res = resolveQualifiedFn(qual, arg.span);
+      if (res.status === "error") return null;
+      if (res.status === "found") {
+        if (res.sig.params.length !== expectedArity) {
+          err("FN_ARITY_MISMATCH", `Function '${qual}' expects ${res.sig.params.length} parameters, combinator requires ${expectedArity}`, arg.span);
+          return null;
+        }
+        recordNode(arg.id, "FnRef", arg.span, res.sig.returnType, scope);
+        return res.sig;
+      }
+    }
     if (arg.kind !== "Ident") {
       err("EXPECTED_FN_NAME", "Combinator argument must be a named pure function", arg.span);
       return null;
     }
-    const sig = functions.get(arg.name);
+    const sig = lookupFnSig(arg.name);
     if (!sig) {
-      err("UNKNOWN_FUNCTION", `Unknown function '${arg.name}'`, arg.span, { suggestions: closestNames(arg.name, functions.keys()) });
+      err("UNKNOWN_FUNCTION", `Unknown function '${arg.name}'`, arg.span, {
+        suggestions: closestNames(arg.name, [...functions.keys(), ...importedFns.keys()]),
+      });
       return null;
     }
-    if (currentFnName) callEdges.get(currentFnName)?.add(arg.name);
+    if (currentFnName && functions.has(arg.name)) callEdges.get(currentFnName)?.add(arg.name);
     if (sig.params.length !== expectedArity) {
       err("FN_ARITY_MISMATCH", `Function '${arg.name}' expects ${sig.params.length} parameters, combinator requires ${expectedArity}`, arg.span);
       return null;
@@ -780,20 +981,17 @@ export function checkAst(
             } else if (expr.target.callee === "repeat" || expr.target.callee === "range") {
               lhsExpected = TYPE_NUM;
             } else if (expr.target.callee === "map" || expr.target.callee === "filter") {
-              const fnArg = expr.target.args[0];
-              const fnSig = fnArg?.kind === "Ident" ? functions.get(fnArg.name) : undefined;
+              const fnSig = resolveCombinatorFnSig(expr.target.args[0]);
               if (fnSig && fnSig.params.length === 1) lhsExpected = typeList(fnSig.params[0]!.type);
             } else if (
               expr.target.callee === "map_ctx" ||
               expr.target.callee === "filter_ctx" ||
               expr.target.callee === "zip_with"
             ) {
-              const fnArg = expr.target.args[1];
-              const fnSig = fnArg?.kind === "Ident" ? functions.get(fnArg.name) : undefined;
+              const fnSig = resolveCombinatorFnSig(expr.target.args[1]);
               if (fnSig && fnSig.params.length === 2) lhsExpected = typeList(fnSig.params[0]!.type);
             } else if (expr.target.callee === "fold" || expr.target.callee === "scan") {
-              const fnArg = expr.target.args[1];
-              const fnSig = fnArg?.kind === "Ident" ? functions.get(fnArg.name) : undefined;
+              const fnSig = resolveCombinatorFnSig(expr.target.args[1]);
               if (fnSig && fnSig.params.length === 2) lhsExpected = typeList(fnSig.params[1]!.type);
             } else if (expr.target.callee === "hold") {
               if (expected?.kind === "record" && "value" in expected.fields) {
@@ -811,12 +1009,23 @@ export function checkAst(
               lhsExpected = expected;
             }
           } else {
-            const fnSig = functions.get(expr.target.callee);
+            const fnSig = lookupFnSig(expr.target.callee);
             if (fnSig) lhsExpected = fnSig.params[0]?.type;
           }
         } else if (expr.target.kind === "CapCallExpr") {
           const pureFn = pureFunctions.get(expr.target.capability);
-          if (pureFn) lhsExpected = pureFn.params[0]?.type;
+          if (pureFn) {
+            lhsExpected = pureFn.params[0]?.type;
+          } else {
+            const dotIdx = expr.target.capability.indexOf(".");
+            if (dotIdx !== -1) {
+              const ns = expr.target.capability.slice(0, dotIdx);
+              const fnName = expr.target.capability.slice(dotIdx + 1);
+              const dep = importedNamespaces.get(ns);
+              const sig = dep?.interface.exportedFunctions.has(fnName) ? dep.functions.get(fnName) : undefined;
+              if (sig) lhsExpected = sig.params[0]?.type;
+            }
+          }
         }
 
         const leftT = checkExpr(expr.left, scope, lhsExpected, depth + 1);
@@ -833,14 +1042,14 @@ export function checkAst(
             );
             recordNode(expr.target.id, "CallExpr", expr.target.span, resultType, scope);
           } else {
-            const fnSig = functions.get(expr.target.callee);
+            const fnSig = lookupFnSig(expr.target.callee);
             if (!fnSig) {
               err("UNKNOWN_FUNCTION", `Unknown function '${expr.target.callee}'`, expr.target.span, {
-                suggestions: closestNames(expr.target.callee, [...BUILTIN_MAP.keys(), ...functions.keys()]),
+                suggestions: closestNames(expr.target.callee, [...BUILTIN_MAP.keys(), ...functions.keys(), ...importedFns.keys()]),
               });
               for (const a of expr.target.args) checkExpr(a, scope, undefined, depth + 1);
             } else {
-              if (currentFnName) callEdges.get(currentFnName)?.add(expr.target.callee);
+              if (currentFnName && functions.has(expr.target.callee)) callEdges.get(currentFnName)?.add(expr.target.callee);
               if (1 + expr.target.args.length !== fnSig.params.length) {
                 err("ARITY_MISMATCH", `Function '${expr.target.callee}' expects ${fnSig.params.length} arguments, got ${1 + expr.target.args.length}`, expr.target.span);
               }
@@ -855,25 +1064,43 @@ export function checkAst(
             }
           }
         } else if (expr.target.kind === "CapCallExpr") {
-          const pureFn = pureFunctions.get(expr.target.capability);
-          if (pureFn) {
-            if (1 + expr.target.args.length !== pureFn.params.length) {
-              err("ARITY_MISMATCH", `Pure function '${pureFn.name}' expects ${pureFn.params.length} arguments, got ${1 + expr.target.args.length}`, expr.target.span);
+          const qualRes = resolveQualifiedFn(expr.target.capability, expr.target.span);
+          if (qualRes.status === "found") {
+            const fnSig = qualRes.sig;
+            if (1 + expr.target.args.length !== fnSig.params.length) {
+              err("ARITY_MISMATCH", `Function '${expr.target.capability}' expects ${fnSig.params.length} arguments, got ${1 + expr.target.args.length}`, expr.target.span);
             }
-            if (pureFn.params[0]) expectType(leftT, pureFn.params[0].type, expr.left.span, scope);
+            if (fnSig.params[0]) expectType(leftT, fnSig.params[0].type, expr.left.span, scope);
             for (let i = 0; i < expr.target.args.length; i++) {
-              const paramT = pureFn.params[i + 1]?.type;
+              const paramT = fnSig.params[i + 1]?.type;
               const argT = checkExpr(expr.target.args[i]!, scope, paramT, depth + 1);
               if (paramT) expectType(argT, paramT, expr.target.args[i]!.span, scope);
             }
-            resultType = pureFn.returnType;
-            recordNode(expr.target.id, "PureLibCall", expr.target.span, resultType, scope);
-          } else if (context.manifest.capabilities.has(expr.target.capability)) {
-            err("PIPE_CAPABILITY_FORBIDDEN", `Cannot pipe into capability constructor '${expr.target.capability}'; call capabilities directly`, expr.target.span);
+            resultType = fnSig.returnType;
+            recordNode(expr.target.id, "ModuleCall", expr.target.span, resultType, scope);
+          } else if (qualRes.status === "error") {
             for (const a of expr.target.args) checkExpr(a, scope, undefined, depth + 1);
           } else {
-            err("PIPE_TARGET_INVALID", `Unknown pipe target '${expr.target.capability}'`, expr.target.span);
-            for (const a of expr.target.args) checkExpr(a, scope, undefined, depth + 1);
+            const pureFn = pureFunctions.get(expr.target.capability);
+            if (pureFn) {
+              if (1 + expr.target.args.length !== pureFn.params.length) {
+                err("ARITY_MISMATCH", `Pure function '${pureFn.name}' expects ${pureFn.params.length} arguments, got ${1 + expr.target.args.length}`, expr.target.span);
+              }
+              if (pureFn.params[0]) expectType(leftT, pureFn.params[0].type, expr.left.span, scope);
+              for (let i = 0; i < expr.target.args.length; i++) {
+                const paramT = pureFn.params[i + 1]?.type;
+                const argT = checkExpr(expr.target.args[i]!, scope, paramT, depth + 1);
+                if (paramT) expectType(argT, paramT, expr.target.args[i]!.span, scope);
+              }
+              resultType = pureFn.returnType;
+              recordNode(expr.target.id, "PureLibCall", expr.target.span, resultType, scope);
+            } else if (context.manifest.capabilities.has(expr.target.capability)) {
+              err("PIPE_CAPABILITY_FORBIDDEN", `Cannot pipe into capability constructor '${expr.target.capability}'; call capabilities directly`, expr.target.span);
+              for (const a of expr.target.args) checkExpr(a, scope, undefined, depth + 1);
+            } else {
+              err("PIPE_TARGET_INVALID", `Unknown pipe target '${expr.target.capability}'`, expr.target.span);
+              for (const a of expr.target.args) checkExpr(a, scope, undefined, depth + 1);
+            }
           }
         } else {
           err("PIPE_TARGET_INVALID", "Right-hand side of '|>' must be a named function or pure library call", expr.target.span);
@@ -965,14 +1192,14 @@ export function checkAst(
         if (BUILTIN_MAP.has(expr.callee)) {
           resultType = checkBuiltinCall(expr.callee, expr.args, expr.span, scope, depth, undefined, expected);
         } else {
-          const fnSig = functions.get(expr.callee);
+          const fnSig = lookupFnSig(expr.callee);
           if (!fnSig) {
             err("UNKNOWN_FUNCTION", `Unknown function '${expr.callee}'`, expr.span, {
-              suggestions: closestNames(expr.callee, [...BUILTIN_MAP.keys(), ...functions.keys()]),
+              suggestions: closestNames(expr.callee, [...BUILTIN_MAP.keys(), ...functions.keys(), ...importedFns.keys()]),
             });
             for (const a of expr.args) checkExpr(a, scope, undefined, depth + 1);
           } else {
-            if (currentFnName) callEdges.get(currentFnName)?.add(expr.callee);
+            if (currentFnName && functions.has(expr.callee)) callEdges.get(currentFnName)?.add(expr.callee);
             if (expr.args.length !== fnSig.params.length) {
               err("ARITY_MISMATCH", `Function '${expr.callee}' expects ${fnSig.params.length} arguments, got ${expr.args.length}`, expr.span);
             }
@@ -987,6 +1214,26 @@ export function checkAst(
         break;
       }
       case "CapCallExpr": {
+        const qualRes = resolveQualifiedFn(expr.capability, expr.span);
+        if (qualRes.status === "found") {
+          const fnSig = qualRes.sig;
+          if (expr.args.length !== fnSig.params.length) {
+            err("ARITY_MISMATCH", `Function '${expr.capability}' expects ${fnSig.params.length} arguments, got ${expr.args.length}`, expr.span);
+          }
+          for (let i = 0; i < expr.args.length; i++) {
+            const paramT = fnSig.params[i]?.type;
+            const argT = checkExpr(expr.args[i]!, scope, paramT, depth + 1);
+            if (paramT) expectType(argT, paramT, expr.args[i]!.span, scope);
+          }
+          resultType = fnSig.returnType;
+          recordNode(expr.id, "ModuleCall", expr.span, resultType, scope);
+          return resultType;
+        }
+        if (qualRes.status === "error") {
+          for (const a of expr.args) checkExpr(a, scope, undefined, depth + 1);
+          resultType = TYPE_HOLE;
+          break;
+        }
         const pureFn = pureFunctions.get(expr.capability);
         if (pureFn) {
           if (expr.args.length !== pureFn.params.length) {
@@ -1092,23 +1339,445 @@ export function checkAst(
     spans: Object.freeze(v.spans),
   }));
 
-  const status = diagnostics.length > 0 ? "invalid" : holes.length > 0 ? "incomplete" : "valid";
-  const cp: CheckedProgram = Object.freeze({
-    status,
-    revision,
-    source,
-    syntax,
-    ast,
-    diagnostics: Object.freeze(diagnostics),
-    holes: Object.freeze(holes),
+  let linkedModule: LinkedModule | undefined;
+  if (buildLinkedModule && moduleId !== undefined) {
+    const exportedTypes = new Map<string, ExportedTypeInfo>();
+    for (const ta of ast.typeAliases) {
+      if (exportedTypeNames.has(ta.name) && resolvedAliases.has(ta.name)) {
+        exportedTypes.set(ta.name, {
+          name: ta.name,
+          kind: "alias",
+          type: resolvedAliases.get(ta.name)!,
+          span: tagSpan(ta.span),
+        });
+      }
+    }
+    const exportedFunctions = new Map<string, ExportedFnInfo>();
+    const reqCapNames = Object.freeze(requiredCapabilities.map((c) => c.name).sort());
+    for (const sig of functions.values()) {
+      if (sig.exported) {
+        exportedFunctions.set(sig.name, {
+          name: sig.name,
+          params: sig.params.map((p) => ({ name: p.name, type: p.type })),
+          returnType: sig.returnType,
+          requiredCapabilities: reqCapNames,
+          span: tagSpan(sig.decl.span),
+        });
+      }
+    }
+    const version = params.version ?? ast.moduleDecl?.version ?? "1";
+    const ifaceCanon = {
+      interfaceVersion: 1,
+      moduleId,
+      version,
+      types: Array.from(exportedTypes.values())
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((t) => [t.name, typeToString(t.type)]),
+      fns: Array.from(exportedFunctions.values())
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((f) => [f.name, f.params.map((p) => [p.name, typeToString(p.type)]), typeToString(f.returnType), f.requiredCapabilities]),
+      deps: depInfos.map((d) => [d.moduleId, d.version, d.interfaceDigest]),
+    };
+    const interfaceDigest = `sha256:${sha256Hex(JSON.stringify(ifaceCanon))}`;
+    const iface: ModuleInterface = {
+      interfaceVersion: 1,
+      moduleId,
+      version,
+      sourceDigest,
+      interfaceDigest,
+      exportedTypes,
+      exportedFunctions,
+      dependencies: Object.freeze([...depInfos]),
+    };
+    linkedModule = Object.freeze({
+      moduleId,
+      version,
+      source,
+      sourceDigest,
+      ...(params.summary !== undefined ? { summary: params.summary } : {}),
+      ...(params.domains !== undefined ? { domains: params.domains } : {}),
+      interface: iface,
+      ast,
+      functions,
+      privateFnNames,
+      privateTypeNames,
+      fnBindings,
+      requiredCapabilities: Object.freeze(requiredCapabilities),
+    });
+  }
+
+  return {
+    diagnostics,
+    holes,
     functions,
     handlers,
-    requiredCapabilities: Object.freeze(requiredCapabilities),
+    requiredCapabilities,
     nodeMap,
-    manifest: context.manifest,
-    pureFunctions,
-    libraryIds: Object.freeze(libraryIds),
+    linkedModule,
+  };
+}
+
+export function checkAst(
+  ast: Program,
+  source: string,
+  syntax: "canonical" | "compact",
+  context: Context,
+  precomputedRevision?: string
+): CheckedProgram {
+  const limits = { ...DEFAULT_LIMITS, ...context.limits };
+  const baseRevision = precomputedRevision ?? `sha256:${sha256Hex(source)}`;
+
+  if (ast.nodeCount > limits.maxAstNodes) {
+    return makeInvalidResult(
+      baseRevision,
+      source,
+      syntax,
+      [
+        {
+          code: "AST_TOO_LARGE",
+          severity: "error",
+          message: `AST node count ${ast.nodeCount} exceeds maxAstNodes (${limits.maxAstNodes})`,
+          span: { start: 0, end: Math.min(source.length, 1), line: 1, col: 1 },
+        },
+      ],
+      context,
+      limits
+    );
+  }
+
+  const pureReg = registerPureLibraries(context, limits);
+  const hasModules = Boolean((ast.imports && ast.imports.length > 0) || ast.moduleDecl);
+
+  if (!hasModules) {
+    const res = checkSingleModule({
+      ast,
+      source,
+      sourceDigest: baseRevision,
+      context,
+      limits,
+      pureFunctions: pureReg.pureFunctions,
+      linkedDeps: new Map(),
+      depInfos: [],
+      buildLinkedModule: false,
+    });
+    const allDiags = [...pureReg.diagnostics, ...res.diagnostics].slice(0, limits.maxDiagnostics);
+    const status = allDiags.length > 0 ? "invalid" : res.holes.length > 0 ? "incomplete" : "valid";
+    const cp: CheckedProgram = Object.freeze({
+      status,
+      revision: baseRevision,
+      source,
+      syntax,
+      ast,
+      diagnostics: Object.freeze(allDiags),
+      holes: Object.freeze(res.holes),
+      functions: res.functions,
+      handlers: res.handlers,
+      requiredCapabilities: Object.freeze(res.requiredCapabilities),
+      nodeMap: res.nodeMap,
+      manifest: context.manifest,
+      pureFunctions: pureReg.pureFunctions,
+      libraryIds: Object.freeze(pureReg.libraryIds),
+      limits,
+    });
+    VALID_CHECKED_PROGRAMS.add(cp);
+    return cp;
+  }
+
+  const rootId = ast.moduleDecl?.moduleId ?? "<main>";
+  const checkedModules = new Map<string, LinkedModule>();
+  const moduleOrder: string[] = [];
+  const visiting = new Set<string>();
+  const stack: string[] = [rootId];
+  const graphDiagnostics: Diagnostic[] = [...pureReg.diagnostics];
+
+  let totalSourceBytes = utf8ByteLength(source);
+  let totalAstNodes = ast.nodeCount;
+  let maxDepthReached = 0;
+
+  const pushGraphErr = (code: string, message: string, span: Span, modId?: string) => {
+    if (graphDiagnostics.length < limits.maxDiagnostics) {
+      const taggedSpan = modId && !span.moduleId ? { ...span, moduleId: modId } : span;
+      graphDiagnostics.push({
+        code,
+        severity: "error",
+        message,
+        span: taggedSpan,
+        ...(modId ? { moduleId: modId } : {}),
+      });
+    }
+  };
+
+  if (totalSourceBytes > limits.maxTotalSourceBytes) {
+    pushGraphErr(
+      "TOTAL_SOURCE_TOO_LARGE",
+      `Aggregate source size ${totalSourceBytes} exceeds maxTotalSourceBytes (${limits.maxTotalSourceBytes})`,
+      { start: 0, end: Math.min(source.length, 1), line: 1, col: 1 },
+      rootId
+    );
+  }
+
+  const visitDep = (
+    targetId: string,
+    importSpan: Span,
+    hashPin: string | undefined,
+    depth: number,
+    requesterId: string
+  ): LinkedModule | null => {
+    if (depth > maxDepthReached) maxDepthReached = depth;
+    if (depth > limits.maxModuleDepth) {
+      pushGraphErr(
+        "MODULE_DEPTH_EXCEEDED",
+        `Module dependency depth ${depth} exceeds maxModuleDepth (${limits.maxModuleDepth})`,
+        importSpan,
+        requesterId
+      );
+      return null;
+    }
+    if (targetId === rootId || visiting.has(targetId)) {
+      const idx = stack.indexOf(targetId);
+      const cycle = [...(idx !== -1 ? stack.slice(idx) : stack), targetId].join(" -> ");
+      pushGraphErr("CYCLIC_MODULE_DEPENDENCY", `Cyclic module dependency detected: ${cycle}`, importSpan, requesterId);
+      return null;
+    }
+    const existing = checkedModules.get(targetId);
+    if (existing) {
+      if (hashPin && hashPin !== existing.sourceDigest) {
+        pushGraphErr(
+          "MODULE_HASH_MISMATCH",
+          `Module '${targetId}' digest '${existing.sourceDigest}' does not match pinned '${hashPin}'`,
+          importSpan,
+          requesterId
+        );
+      }
+      return existing;
+    }
+    if (checkedModules.size + 1 >= limits.maxModules) {
+      pushGraphErr(
+        "MODULE_LIMIT_EXCEEDED",
+        `Module count exceeds maxModules (${limits.maxModules})`,
+        importSpan,
+        requesterId
+      );
+      return null;
+    }
+    if (!context.moduleResolver) {
+      pushGraphErr(
+        "MODULE_RESOLVER_MISSING",
+        `Cannot resolve import '${targetId}': no offline moduleResolver provided`,
+        importSpan,
+        requesterId
+      );
+      return null;
+    }
+    const resolved = context.moduleResolver.resolve(targetId);
+    if (!resolved) {
+      pushGraphErr("MODULE_NOT_FOUND", `Module '${targetId}' not found in offline resolver`, importSpan, requesterId);
+      return null;
+    }
+    if (resolved.moduleId !== targetId) {
+      pushGraphErr(
+        "MODULE_ID_MISMATCH",
+        `Resolver returned moduleId '${resolved.moduleId}' for requested '${targetId}'`,
+        importSpan,
+        requesterId
+      );
+      return null;
+    }
+
+    const depSourceDigest = `sha256:${sha256Hex(resolved.source)}`;
+    if (resolved.expectedDigest && resolved.expectedDigest !== depSourceDigest) {
+      pushGraphErr(
+        "MODULE_HASH_MISMATCH",
+        `Module '${targetId}' digest '${depSourceDigest}' does not match expected '${resolved.expectedDigest}'`,
+        importSpan,
+        requesterId
+      );
+      return null;
+    }
+    if (hashPin && hashPin !== depSourceDigest) {
+      pushGraphErr(
+        "MODULE_HASH_MISMATCH",
+        `Module '${targetId}' digest '${depSourceDigest}' does not match pinned '${hashPin}'`,
+        importSpan,
+        requesterId
+      );
+      return null;
+    }
+
+    const nextBytes = totalSourceBytes + utf8ByteLength(resolved.source);
+    if (nextBytes > limits.maxTotalSourceBytes) {
+      pushGraphErr(
+        "TOTAL_SOURCE_TOO_LARGE",
+        `Aggregate module source size ${nextBytes} exceeds maxTotalSourceBytes (${limits.maxTotalSourceBytes})`,
+        importSpan,
+        requesterId
+      );
+      return null;
+    }
+    totalSourceBytes = nextBytes;
+
+    const parsedDep = parse(resolved.source, limits, targetId);
+    if (!parsedDep.ast || parsedDep.diagnostics.length > 0) {
+      for (const d of parsedDep.diagnostics) {
+        if (graphDiagnostics.length < limits.maxDiagnostics) graphDiagnostics.push(d);
+      }
+      return null;
+    }
+
+    const depAst = parsedDep.ast;
+    const nextNodes = totalAstNodes + depAst.nodeCount;
+    if (nextNodes > limits.maxTotalAstNodes) {
+      pushGraphErr(
+        "TOTAL_AST_TOO_LARGE",
+        `Aggregate AST node count ${nextNodes} exceeds maxTotalAstNodes (${limits.maxTotalAstNodes})`,
+        importSpan,
+        requesterId
+      );
+      return null;
+    }
+    totalAstNodes = nextNodes;
+
+    if (depAst.moduleDecl && depAst.moduleDecl.moduleId !== targetId) {
+      pushGraphErr(
+        "MODULE_ID_MISMATCH",
+        `Module file declares 'module ${depAst.moduleDecl.moduleId}', expected '${targetId}'`,
+        depAst.moduleDecl.span,
+        targetId
+      );
+      return null;
+    }
+    if (depAst.handlers.length > 0) {
+      pushGraphErr(
+        "HANDLER_IN_LIBRARY_FORBIDDEN",
+        `Imported module '${targetId}' cannot declare event handlers ('on')`,
+        depAst.handlers[0]!.span,
+        targetId
+      );
+    }
+
+    visiting.add(targetId);
+    stack.push(targetId);
+    const depDeps = new Map<string, LinkedModule>();
+    const depInfos: ModuleDependencyInfo[] = [];
+    for (const subImp of depAst.imports ?? []) {
+      const subLinked = visitDep(subImp.moduleId, subImp.span, subImp.hashPin, depth + 1, targetId);
+      if (subLinked) {
+        depDeps.set(subImp.moduleId, subLinked);
+        depInfos.push({
+          moduleId: subLinked.moduleId,
+          version: subLinked.version,
+          sourceDigest: subLinked.sourceDigest,
+          interfaceDigest: subLinked.interface.interfaceDigest,
+        });
+      }
+    }
+    stack.pop();
+    visiting.delete(targetId);
+
+    const depCheck = checkSingleModule({
+      ast: depAst,
+      source: resolved.source,
+      sourceDigest: depSourceDigest,
+      context,
+      limits,
+      pureFunctions: pureReg.pureFunctions,
+      moduleId: targetId,
+      version: resolved.version ?? depAst.moduleDecl?.version ?? "1",
+      summary: resolved.summary,
+      domains: resolved.domains,
+      linkedDeps: depDeps,
+      depInfos,
+      buildLinkedModule: true,
+    });
+    for (const d of depCheck.diagnostics) {
+      if (graphDiagnostics.length < limits.maxDiagnostics) graphDiagnostics.push(d);
+    }
+    for (const h of depCheck.holes) {
+      // Holes inside imported modules are errors: imported libraries must be complete
+      pushGraphErr("INCOMPLETE_IMPORTED_MODULE", `Imported module '${targetId}' contains unresolved hole '?${h.name}'`, h.span, targetId);
+    }
+    if (!depCheck.linkedModule) return null;
+    checkedModules.set(targetId, depCheck.linkedModule);
+    moduleOrder.push(targetId);
+    return depCheck.linkedModule;
+  };
+
+  const rootDeps = new Map<string, LinkedModule>();
+  const rootDepInfos: ModuleDependencyInfo[] = [];
+  for (const imp of ast.imports ?? []) {
+    const linked = visitDep(imp.moduleId, imp.span, imp.hashPin, 1, rootId);
+    if (linked) {
+      rootDeps.set(imp.moduleId, linked);
+      rootDepInfos.push({
+        moduleId: linked.moduleId,
+        version: linked.version,
+        sourceDigest: linked.sourceDigest,
+        interfaceDigest: linked.interface.interfaceDigest,
+      });
+    }
+  }
+
+  const rootRes = checkSingleModule({
+    ast,
+    source,
+    sourceDigest: baseRevision,
+    context,
     limits,
+    pureFunctions: pureReg.pureFunctions,
+    moduleId: rootId,
+    version: ast.moduleDecl?.version ?? "1",
+    linkedDeps: rootDeps,
+    depInfos: rootDepInfos,
+    buildLinkedModule: true,
+  });
+
+  if (rootRes.linkedModule) {
+    checkedModules.set(rootId, rootRes.linkedModule);
+    moduleOrder.push(rootId);
+  }
+
+  const allDiags = [...graphDiagnostics, ...rootRes.diagnostics].slice(0, limits.maxDiagnostics);
+  const status = allDiags.length > 0 ? "invalid" : rootRes.holes.length > 0 ? "incomplete" : "valid";
+  const compositeRevision =
+    moduleOrder.length > 1
+      ? `sha256:${sha256Hex(
+          JSON.stringify({
+            source,
+            deps: moduleOrder
+              .filter((m) => m !== rootId)
+              .map((m) => [m, checkedModules.get(m)!.sourceDigest]),
+          })
+        )}`
+      : baseRevision;
+
+  const metrics: ModuleGraphMetrics = Object.freeze({
+    moduleCount: moduleOrder.length,
+    maxDepthReached,
+    totalSourceBytes,
+    totalAstNodes,
+    uniqueModulesChecked: checkedModules.size,
+  });
+
+  const cp: CheckedProgram = Object.freeze({
+    status,
+    revision: compositeRevision,
+    source,
+    syntax,
+    moduleId: rootId,
+    ast,
+    diagnostics: Object.freeze(allDiags),
+    holes: Object.freeze(rootRes.holes),
+    functions: rootRes.functions,
+    handlers: rootRes.handlers,
+    requiredCapabilities: Object.freeze(rootRes.requiredCapabilities),
+    nodeMap: rootRes.nodeMap,
+    manifest: context.manifest,
+    pureFunctions: pureReg.pureFunctions,
+    libraryIds: Object.freeze(pureReg.libraryIds),
+    limits,
+    linkedModules: checkedModules,
+    moduleOrder: Object.freeze(moduleOrder),
+    moduleGraphMetrics: metrics,
   });
   VALID_CHECKED_PROGRAMS.add(cp);
   return cp;
