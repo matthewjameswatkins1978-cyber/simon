@@ -27,6 +27,7 @@ import {
 import { createManifest } from "./registry.js";
 import { CapabilityExecutor, HostGrants } from "./runner.js";
 import { TYPE_SCENE } from "../baby/graphics/element.js";
+import { TYPE_ART } from "../baby/graphics/svg.js";
 
 export const MAX_PREVIEW_DIM = 512;
 export const MAX_PREVIEW_PIXELS = 262144; // 512 x 512
@@ -59,6 +60,35 @@ function validateScene(scene: unknown, label: string): SceneRec {
     throw new DataBoundaryError("INVALID_ARGUMENT", `${label} exceeds 500 elements`);
   }
   return s;
+}
+
+interface ArtRec {
+  kind: string;
+  width: number;
+  height: number;
+  background: string;
+  layers: ReadonlyArray<{ name: string; scene: unknown }>;
+}
+
+const MAX_ART_ELEMENTS = 2500; // 5 layers x 500, bounded
+
+function validateArt(art: unknown, label: string): ArtRec {
+  const a = art as ArtRec;
+  if (!a || a.kind !== "art" || !Array.isArray(a.layers)) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `${label} must be an art composite`);
+  }
+  let total = 0;
+  for (let i = 0; i < a.layers.length; i++) {
+    const layer = a.layers[i]!;
+    if (typeof layer.name !== "string" || layer.name.length === 0 || layer.name.length > 64) {
+      throw new DataBoundaryError("INVALID_ARGUMENT", `${label}.layers[${i}].name must be 1..64 chars`);
+    }
+    total += validateScene(layer.scene, `${label}.layers[${i}].scene`).elements.length;
+  }
+  if (total > MAX_ART_ELEMENTS) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `${label}: ${total} elements exceeds the ${MAX_ART_ELEMENTS} art bound`);
+  }
+  return a;
 }
 
 function validateDim(v: unknown, label: string): number {
@@ -179,13 +209,41 @@ export function renderSceneToRaster(scene: unknown, width: number, height: numbe
       // documented placeholder: glyph-mass block (see header note)
       const tw = Math.max(1, e.content.length * e.size * 0.55);
       const th = Math.max(1, e.size);
-      paintColor(pixels, w, h, e.fill, op * 0.85, (x, y) =>
+      // ~30% opacity: approximates perceived glyph coverage, not solid ink
+      paintColor(pixels, w, h, e.fill, op * 0.3, (x, y) =>
         x + 0.5 >= e.x && x + 0.5 <= e.x + tw && y + 0.5 >= e.y - th * 0.8 && y + 0.5 <= e.y + th * 0.2);
     } else {
       throw new DataBoundaryError("INVALID_ARGUMENT", `${label}: unknown shape '${e.shape}'`);
     }
   }
   return { width: w, height: h, pixels };
+}
+
+export function renderArtToRaster(art: unknown, width: number, height: number, label = "gfx.render_art_preview_png.art"): Raster {
+  const a = validateArt(art, label);
+  const w = validateDim(width, `${label}.width`);
+  const h = validateDim(height, `${label}.height`);
+  if (w * h > MAX_PREVIEW_PIXELS) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `${label}: ${w}x${h} exceeds ${MAX_PREVIEW_PIXELS} pixels`);
+  }
+  // the art owns the background exactly once; layers composite in order
+  const base = { kind: "scene", background: a.background, elements: [] } as unknown;
+  const out = renderSceneToRaster(base, w, h, label);
+  for (let i = 0; i < a.layers.length; i++) {
+    const layer = validateScene(a.layers[i]!.scene, `${label}.layers[${i}].scene`);
+    const layerRaster = renderSceneToRaster(
+      { kind: "scene", background: "none", elements: layer.elements } as unknown,
+      w, h, `${label}.layers[${i}]`,
+    );
+    for (let p = 0; p < out.pixels.length; p += 4) {
+      const sa = layerRaster.pixels[p + 3]! / 255;
+      if (sa > 0) {
+        // blend() works in the 0..255 colour domain (alpha is 0..1)
+        blend(out.pixels, p, layerRaster.pixels[p]!, layerRaster.pixels[p + 1]!, layerRaster.pixels[p + 2]!, sa);
+      }
+    }
+  }
+  return out;
 }
 
 /* ---------------- PNG encoder (uncompressed DEFLATE, pure TS) ---------------- */
@@ -286,6 +344,20 @@ export const BABY_GRAPHICS_PREVIEW_CAPABILITIES: readonly CapabilityContract[] =
     ],
     result: "action",
   },
+  {
+    name: "gfx.render_art_preview_png",
+    version: "1",
+    effect: "raster_preview",
+    description:
+      "Bounded deterministic raster preview of a layered art composite as PNG (layers composite in paint order over the art background; same bounds as gfx.render_preview_png). Host-granted capability; SVG remains the editable output.",
+    parameters: [
+      { name: "artifactId", type: TYPE_TEXT, maxLength: 64 },
+      { name: "art", type: TYPE_ART },
+      { name: "width", type: TYPE_NUM, min: 1, max: MAX_PREVIEW_DIM, integer: true },
+      { name: "height", type: TYPE_NUM, min: 1, max: MAX_PREVIEW_DIM, integer: true },
+    ],
+    result: "action",
+  },
 ]);
 
 export const BABY_GRAPHICS_PREVIEW_MANIFEST = createManifest(BABY_GRAPHICS_PREVIEW_CAPABILITIES);
@@ -314,7 +386,10 @@ export function createBabyGraphicsPreviewHost(): BabyGraphicsPreviewHost {
     if (typeof artifactId !== "string" || artifactId.length === 0 || artifactId.length > 64) {
       throw new DataBoundaryError("INVALID_ARGUMENT", "artifactId must be 1..64 chars");
     }
-    const raster = renderSceneToRaster(scene, width as number, height as number);
+    const isArt = (scene as { kind?: string } | null)?.kind === "art";
+    const raster = isArt
+      ? renderArtToRaster(scene, width as number, height as number)
+      : renderSceneToRaster(scene, width as number, height as number);
     const png = encodePng(raster);
     if (png.length > 2 * 1024 * 1024) {
       throw new DataBoundaryError("INVALID_ARGUMENT", `preview PNG ${png.length} bytes exceeds the 2 MiB bound`);
@@ -328,7 +403,9 @@ export function createBabyGraphicsPreviewHost(): BabyGraphicsPreviewHost {
       pngBytes: png.length,
       width: raster.width,
       height: raster.height,
-      elementCount: validateScene(scene, "scene").elements.length,
+      elementCount: isArt
+        ? validateArt(scene, "art").layers.reduce((n, l) => n + validateScene(l.scene, "layer").elements.length, 0)
+        : validateScene(scene, "scene").elements.length,
     });
     artifacts.set(artifactId, artifact);
     totalBytes += png.length;
@@ -336,6 +413,7 @@ export function createBabyGraphicsPreviewHost(): BabyGraphicsPreviewHost {
   };
   const executors: Record<string, CapabilityExecutor> = {
     "gfx.render_preview_png": (args: readonly unknown[]) => render(args[0], args[1], args[2], args[3]),
+    "gfx.render_art_preview_png": (args: readonly unknown[]) => render(args[0], args[1], args[2], args[3]),
   };
   return Object.freeze({
     manifest: BABY_GRAPHICS_PREVIEW_MANIFEST,

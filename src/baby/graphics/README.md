@@ -58,14 +58,27 @@ grids and tracks).
 
 ```
 npm run build
-node examples/baby/graphics/generate.mjs
+node examples/baby/graphics/generate.mjs   # editorial illustration + signal animation + analysis
+node examples/baby/graphics/preview.mjs    # bounded raster previews (host capability)
+node examples/baby/graphics/swing-demo.mjs # rhythm-driven artwork (Pi Music interop shape)
 ```
 
-Produces `out/editorial-illustration.svg` (layered editorial illustration
-composed from Ink+Press+Vector recipes), `out/signal-frames/` (6 frames at
-24 fps driven by an external keyframe signal), and `out/analysis.json`
-(Artificial Eyes reports + preview stats). Fixed seeds; reruns are
-byte-identical.
+- `out/editorial-illustration.svg` — layered editorial illustration from
+  Ink+Press+Vector recipes (`out/editorial-art.json` keeps the editable
+  layered composite).
+- `out/signal-frames/` — 6 frames at 24 fps driven by an external keyframe
+  signal.
+- `out/swing-frames/` + `out/swing-frame-*.png` — 2-bar swing groove drives
+  ink tone (step `gfx.event_fold_value`) and motif rotation (cosine
+  `gfx.beat_keyframe_value`); the groove is the exact Pi Music
+  `eventsForGraphicsFold` shape.
+- `out/preview-*.png` — bounded host rasterizer output (text renders as
+  glyph-mass blocks, see `src/host/baby-graphics-preview.ts`).
+- `out/analysis.json`, `out/swing-analysis.json` — Artificial Eyes reports
+  and per-frame signal/stats evidence.
+
+Fixed seeds; reruns are byte-identical. **Stage B review guide:
+`examples/baby/graphics/STAGE-B-ACCEPTANCE.md`.**
 
 ## Integration notes for Antigravity (Stage B handoff)
 

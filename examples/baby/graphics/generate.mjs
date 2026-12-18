@@ -151,6 +151,8 @@ const flat = {
   kind: "scene", background: "#f4efe4",
   elements: art.layers.flatMap((l) => [...l.scene.elements]),
 };
+fs.writeFileSync(path.join(outDir, "editorial-scene.json"), JSON.stringify(flat, null, 2) + "\n", "utf8"); // editable intermediate (analysis view)
+fs.writeFileSync(path.join(outDir, "editorial-art.json"), JSON.stringify(art, null, 2) + "\n", "utf8"); // layered composite for the raster preview
 const illustrationReport = call("gfx.analyse_scene", [flat, "editorial-illustration"]);
 const motifReport = call("gfx.analyse_scene", [motif, "signal-motif"]);
 const analysis = {

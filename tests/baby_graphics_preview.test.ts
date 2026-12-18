@@ -13,6 +13,7 @@ import {
   BABY_GRAPHICS_PREVIEW_CAPABILITIES,
   createBabyGraphicsPreviewHost,
   encodePng,
+  renderArtToRaster,
   renderSceneToRaster,
 } from "../src/host/baby-graphics-preview.js";
 
@@ -115,6 +116,31 @@ test("baby.graphics preview: PNG is structurally valid (independent chunk + stre
   for (let y = 0; y < 48; y++) assert.equal(raw[y * (1 + 64 * 4)], 0, "filter byte 0 per row");
   // adler32 tail present
   assert.equal(p + 4, idat!.length, "adler32 trailer");
+});
+
+test("baby.graphics preview: art composites layer in paint order over one background", () => {
+  const art = {
+    kind: "art", width: 8, height: 8, background: "#ffffff",
+    layers: [
+      { name: "under", scene: { kind: "scene", background: "#ffffff", elements: [mkEl({ shape: "rect", x: 0, y: 0, width: 8, height: 8, fill: "#ff0000" })] } },
+      { name: "over", scene: { kind: "scene", background: "#ffffff", elements: [mkEl({ shape: "rect", x: 0, y: 0, width: 4, height: 8, fill: "#0000ff" })] } },
+    ],
+  };
+  // opaque layer colours must come through the compositor at FULL strength
+  // (regression: a 0..1 vs 0..255 domain mismatch once double-darkened layers)
+  const r = renderArtToRaster(art, 8, 8);
+  assert.deepEqual(pixel(r, 2, 4).slice(0, 3), [0, 0, 255], "top layer left half");
+  assert.deepEqual(pixel(r, 6, 4).slice(0, 3), [255, 0, 0], "under layer right half");
+  // 30% text mass over paper reads as light grey, not ink
+  const textArt = {
+    kind: "art", width: 8, height: 8, background: "#ffffff",
+    layers: [
+      { name: "type", scene: { kind: "scene", background: "#ffffff", elements: [mkEl({ shape: "text", x: 0, y: 6, size: 4, content: "ab", fill: "#000000" })] } },
+    ],
+  };
+  const t = renderArtToRaster(textArt, 8, 8);
+  const v = pixel(t, 2, 4)[0]!;
+  assert.ok(v > 150 && v < 210, `text mass expected light grey ~178, got ${v}`);
 });
 
 test("baby.graphics preview: capability surface, bounds and refusals", () => {
