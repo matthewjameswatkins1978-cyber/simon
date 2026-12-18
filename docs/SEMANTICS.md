@@ -105,4 +105,5 @@ Handlers support three shapes:
 ## 10. Named & Default Arguments Semantics (`SIMON-LANGUAGE-002`)
 
 - **Evaluation order**: At every call site (`CallExpr`, `CapCallExpr`, `PipeExpr`), pipe LHS (if any) is evaluated once, positional arguments are evaluated left-to-right once, named arguments are evaluated left-to-right in call-site source order once, and omitted defaulted parameters are evaluated lazily in an empty local scope inside the callee's defining module.
+- **Transitive pure-default enforcement (`SIMON-LANGUAGE-002A`)**: Default expressions cannot invoke host capabilities directly or transitively through local helpers, combinator callbacks (`map`, `filter`, `fold`, etc.), or imported native module functions (`DEFAULT_VALUE_EFFECT_FORBIDDEN`). Exported functions in `ModuleInterface.exportedFunctions` report their per-function transitive `requiredCapabilities`, so pure functions exported from mixed modules remain usable in defaults.
 - **Cross-module interface digests**: `ModuleInterface.exportedFunctions` and `interfaceDigest` include `hasDefault` and canonical `defaultSource` for every parameter.
