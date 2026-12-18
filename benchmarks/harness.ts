@@ -334,6 +334,7 @@ export async function collectAllBenchmarks() {
     edtAtlasTooling: await measureBundleSize("src/host/edt-atlas.ts"),
     audioRenderTooling: await measureBundleSize("src/host/audio-capabilities.ts"),
     musicVoicingTooling: await measureBundleSize("src/stdlib/music-voicing.ts"),
+    cartridgeTooling: await measureBundleSize("src/cartridge/index.ts"),
     stdlibAll: await measureBundleSize("src/stdlib/index.ts"),
     batteriesIncluded: await measureBundleSize("src/index.ts"),
     treeShakenCheckPlanRun: await measureTreeShakeBundle(),
