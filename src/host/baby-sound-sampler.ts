@@ -90,6 +90,7 @@ export interface PlaybackSpec {
   readonly slice?: SliceSpec;
   readonly gain?: number; // [0, 2]
   readonly filterCoeff?: number; // one-pole lowpass coeff in [0,1]; 1 = bypass
+  readonly interpolation?: "linear" | "hold"; // resampling character; hold = vintage zero-order-hold grit, default linear
   readonly attackFrames?: number;
   readonly releaseFrames?: number;
 }
@@ -102,7 +103,32 @@ export function renderSamplerVoices(
   maxVoices = SAMPLER_LIMITS.maxVoices,
 ): { samples: Float64Array; clipped: number; peak: number } {
   if (!isInt(totalFrames) || totalFrames < 1 || totalFrames > 48_000 * 30) bad("INVALID_TIMING", "totalFrames out of bounds");
-  if (!Array.isArray(voices) || voices.length > maxVoices) bad("POLYPHONY_LIMIT", `sampler voices exceed max ${maxVoices}`);
+  if (!Array.isArray(voices)) bad("INVALID_TIMING", "voices must be an array");
+  // Packet bound is simultaneous voices: sweep scheduled windows first so a
+  // long resequenced arrangement (many sequential slices) is legal while a
+  // genuinely over-polyphonic stack still refuses. Voice end is estimated
+  // from slice length / rate (+8 interpolation margin); looped voices drone
+  // to the window end, matching the render loop below.
+  {
+    const marks: { f: number; d: number }[] = [];
+    for (const v of voices) {
+      const slotGot = bank.slots.get(v.slotId);
+      if (slotGot === undefined) throw new BabySoundError("UNKNOWN_SLOT", `unknown sampler slot '${v.slotId}'`);
+      if (typeof v.rate !== "number" || !Number.isFinite(v.rate) || v.rate < 0.125 || v.rate > 8) bad("INVALID_RATE", "rate must be finite in [0.125, 8]");
+      const slice = v.slice ?? { start: 0, end: slotGot.frames };
+      if (slice.start < 0 || slice.end > slotGot.frames || slice.end <= slice.start) bad("INVALID_SLICE", "slice out of range");
+      if (v.loop && (v.loop.start < slice.start || v.loop.end > slice.end || v.loop.end <= v.loop.start)) bad("INVALID_LOOP", "loop must lie within slice");
+      if (!isInt(v.startFrame) || v.startFrame < 0 || v.startFrame >= totalFrames) bad("INVALID_TIMING", "startFrame out of range");
+      const end = v.loop
+        ? totalFrames
+        : Math.min(totalFrames, v.startFrame + Math.ceil((slice.end - slice.start) / v.rate) + 8);
+      marks.push({ f: v.startFrame, d: 1 }, { f: end, d: -1 });
+    }
+    marks.sort((x, y) => x.f - y.f || x.d - y.d);
+    let cur = 0, peak = 0;
+    for (const m of marks) { cur += m.d; peak = Math.max(peak, cur); }
+    if (peak > maxVoices) bad("POLYPHONY_LIMIT", `sampler voices exceed max ${maxVoices} (scheduled simultaneous peak ${peak})`);
+  }
   const mix = new Float64Array(totalFrames);
   for (const v of voices) {
     const slotGot = bank.slots.get(v.slotId);
@@ -113,6 +139,7 @@ export function renderSamplerVoices(
     if (typeof gain !== "number" || !Number.isFinite(gain) || gain < 0 || gain > 2) bad("INVALID_PARAMETER", "gain must be finite in [0,2]");
     const coeff = v.filterCoeff ?? 1;
     if (typeof coeff !== "number" || !Number.isFinite(coeff) || coeff < 0 || coeff > 1) bad("INVALID_PARAMETER", "filterCoeff must be finite in [0,1]");
+    if (v.interpolation !== undefined && v.interpolation !== "linear" && v.interpolation !== "hold") bad("INVALID_INTERPOLATION", `interpolation must be "linear" or "hold", got ${String(v.interpolation)}`);
     const slice = v.slice ?? { start: 0, end: slot.frames };
     if (slice.start < 0 || slice.end > slot.frames || slice.end <= slice.start) bad("INVALID_SLICE", "slice out of range");
     const loop = v.loop;
@@ -121,6 +148,7 @@ export function renderSamplerVoices(
     let lp = 0;
     const attack = v.attackFrames ?? 0, release = v.releaseFrames ?? 0;
     if (!isInt(v.startFrame) || v.startFrame < 0 || v.startFrame >= totalFrames) bad("INVALID_TIMING", "startFrame out of range");
+    const holdInterp = v.interpolation === "hold";
     let pos = v.reverse ? slice.end - 1 : slice.start;
     let dir = v.reverse ? -1 : 1;
     for (let f = v.startFrame; f < totalFrames; f++) {
@@ -137,7 +165,7 @@ export function renderSamplerVoices(
       const a = slot.data[Math.max(0, Math.min(slot.frames - 1, i0))]!;
       const bIdx = v.reverse ? i0 - 1 : i0 + 1;
       const b = slot.data[Math.max(slice.start, Math.min(slice.end - 1, bIdx))]!;
-      let s = (a + (b - a) * frac) * gain;
+      let s = (holdInterp ? a : a + (b - a) * frac) * gain;
       // one-pole lowpass
       lp += coeff * (s - lp);
       s = coeff === 1 ? s : lp;
@@ -217,6 +245,23 @@ export function timeStretchSamples(data: ArrayLike<number>, factor: number, wind
   }
   for (let i = 0; i < outLen; i++) if (wsum[i]! > 1e-6) out[i] = out[i]! / wsum[i]!;
   return out;
+}
+
+/** Tempo warp: pitch-preserving time-stretch of a loop/buffer from one tempo to another.
+ * factor = fromBpm / toBpm through bounded OLA; refuses warps outside the 0.25..4
+ * stretch range or outside the 20..300 BPM musical range. Deterministic.
+ */
+export function warpToTempo(data: ArrayLike<number>, fromBpm: number, toBpm: number, window = 1024): Float32Array {
+  for (const [label, bpm] of [["fromBpm", fromBpm], ["toBpm", toBpm]] as const) {
+    if (typeof bpm !== "number" || !Number.isFinite(bpm) || bpm < 20 || bpm > 300) {
+      bad("INVALID_TEMPO", `${label} must be finite in [20, 300], got ${String(bpm)}`);
+    }
+  }
+  const factor = (fromBpm as number) / (toBpm as number);
+  if (factor < 0.25 || factor > 4) {
+    bad("TEMPO_RANGE", `tempo warp ${fromBpm}->${toBpm} needs factor ${factor.toFixed(3)}, outside [0.25, 4]`);
+  }
+  return timeStretchSamples(data, factor, window);
 }
 
 export interface GranularSpec {

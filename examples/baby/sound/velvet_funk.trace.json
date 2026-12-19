@@ -1,0 +1,202 @@
+{
+  "id": "velvet_funk_A+velvet_funk_B+velvet_funk_C+snare_fill_fill",
+  "sections": [
+    "velvet_funk_A",
+    "velvet_funk_B",
+    "velvet_funk_C",
+    "snare_fill_fill"
+  ],
+  "tuning": "12-edo",
+  "tempoBpm": "98/1",
+  "totalBeats": "36/1",
+  "events": 318,
+  "renderSettings": {
+    "sampleRate": 22050,
+    "maxSeconds": 30
+  },
+  "render": {
+    "sha256": "5a7d5e357f99a40cb2091e4c058134a57c45f40f2d04b0215862a8fb2a2ddf92",
+    "frames": 486000,
+    "peak": 0.95,
+    "rms": 0.15109394485614858,
+    "clippedSamples": 0,
+    "gainReductionDb": -10.846769551420302,
+    "polyphonyPeak": 7,
+    "wavBytes": 972044
+  },
+  "midi": {
+    "bytes": 2578,
+    "sha256": "982e00dc95a10dcace6b4e90effad24ad6455abc7fcca08e832ad0e7bcf0ec86"
+  },
+  "structure": {
+    "eventCount": {
+      "value": 318,
+      "unit": "count",
+      "precision": "exact"
+    },
+    "densityPerSec": {
+      "value": 14.427777777777777,
+      "unit": "count",
+      "precision": "approximate"
+    },
+    "distinctOnsets": {
+      "value": 150,
+      "unit": "count",
+      "precision": "exact"
+    },
+    "onsetEvenness": {
+      "value": 0.4716981132075472,
+      "unit": "norm",
+      "precision": "approximate"
+    },
+    "pitchMinStep": {
+      "value": -22,
+      "unit": "step",
+      "precision": "exact"
+    },
+    "pitchMaxStep": {
+      "value": 33,
+      "unit": "step",
+      "precision": "exact"
+    },
+    "averageVelocity": {
+      "value": 0.647740974842767,
+      "unit": "norm",
+      "precision": "approximate"
+    },
+    "accentCount": {
+      "value": 23,
+      "unit": "count",
+      "precision": "exact"
+    },
+    "ratchetCount": {
+      "value": 11,
+      "unit": "count",
+      "precision": "exact"
+    },
+    "durationSec": {
+      "value": 22.040816326530614,
+      "unit": "sec",
+      "precision": "exact"
+    }
+  },
+  "harmony": {
+    "octaveSteps": 12,
+    "pitchClasses": [
+      0,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      9,
+      11
+    ],
+    "intervalClasses": [
+      0,
+      6,
+      7,
+      7,
+      6,
+      7,
+      3
+    ],
+    "totalPairs": 36,
+    "tensionIndex": 0.25,
+    "note": "9 distinct pcs, ic1+ic6 share 0.25 (heuristic; voice leading and register ignored)"
+  },
+  "renderedAnalysis": {
+    "peak": {
+      "value": 0.95,
+      "unit": "norm",
+      "precision": "exact"
+    },
+    "rms": {
+      "value": 0.15109394485614858,
+      "unit": "norm",
+      "precision": "exact"
+    },
+    "crestFactorDb": {
+      "value": 15.969530902153892,
+      "unit": "db",
+      "precision": "approximate"
+    },
+    "loudnessLufsApprox": {
+      "value": -17.10605879637694,
+      "unit": "db",
+      "precision": "estimated"
+    },
+    "spectralCentroidHz": {
+      "value": 850.5582056420261,
+      "unit": "hz",
+      "precision": "approximate"
+    },
+    "spectralRolloff85Hz": {
+      "value": 586.77978515625,
+      "unit": "hz",
+      "precision": "approximate"
+    },
+    "bandSubDb": {
+      "value": -7.500783123763009,
+      "unit": "db",
+      "precision": "approximate"
+    },
+    "bandLowDb": {
+      "value": -4.181679437542868,
+      "unit": "db",
+      "precision": "approximate"
+    },
+    "bandMidDb": {
+      "value": -4.374695979770534,
+      "unit": "db",
+      "precision": "approximate"
+    },
+    "bandHighDb": {
+      "value": -11.237369364571839,
+      "unit": "db",
+      "precision": "approximate"
+    },
+    "dominantBand": {
+      "value": "low",
+      "unit": "none",
+      "precision": "approximate"
+    },
+    "bandDominanceDb": {
+      "value": 0.1930165422276664,
+      "unit": "db",
+      "precision": "approximate"
+    },
+    "zeroCrossingRate": {
+      "value": 0.13185390946502057,
+      "unit": "ratio",
+      "precision": "approximate"
+    },
+    "transientCount": {
+      "value": 3316,
+      "unit": "count",
+      "precision": "approximate"
+    },
+    "clippedSamples": {
+      "value": 0,
+      "unit": "count",
+      "precision": "exact"
+    },
+    "channels": {
+      "value": 1,
+      "unit": "count",
+      "precision": "exact"
+    },
+    "stereoCorrelation": {
+      "value": 1,
+      "unit": "norm",
+      "precision": "exact"
+    }
+  },
+  "uncertainty": [
+    "LUFS is an RMS-based estimate, not ITU-R BS.1770 gated loudness",
+    "centroid/rolloff from first <=8192-sample window; bands averaged over up to 8 spread windows",
+    "band dominance is a numeric masking-risk estimate, not a mix judgement",
+    "numeric analysis is not hearing or artistic judgement"
+  ]
+}
