@@ -86,6 +86,7 @@ import {
   filterChainCapabilities,
   filterChainAnalysis,
   filterChainFootprint,
+  filterChainControlSummary,
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
@@ -459,6 +460,8 @@ const chainStages = [
 const chainStep = filterChainSamples([0, 1, 1, 1, 0, 0, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0], chainStages);
 const chainStepMaxStep = chainStep.reduce((m, v, i) => (i === 0 ? 0 : Math.max(m, Math.abs(v - chainStep[i - 1]))), 0);
 const chainControl = filterChainControl(jitterWalk, chainStages);
+const chainControlSummary = filterChainControlSummary(jitterWalk, chainStages);
+console.log(`  chain control summary: ${chainControlSummary.stageCount} stages, ${chainControlSummary.pointCount} points at ${chainControlSummary.sampleRateHz} Hz, generator "${chainControlSummary.generator}"`);
 const chainEnvelopeKept = chainControl.control.every((p, i) => p.envelope === jitterWalk.control[i].envelope);
 const asymStepResp = asymSmoothStepResponse({ attackCutoffHz: 4, releaseCutoffHz: 12, sampleRateHz: FS_DESIGN }, 256);
 const slewStepResp = slewLimitStepResponse({ maxRatePerSecond: 16, sampleRateHz: FS_DESIGN }, 256);
@@ -989,6 +992,14 @@ const report = {
     controlPoints: chainControl.control.length,
     generator: chainControl.generator,
     methodPrefix: chainControl.method.slice(0, 48),
+  },
+  chainControlSummary: {
+    kind: chainControlSummary.kind,
+    stageCount: chainControlSummary.stageCount,
+    sampleRateHz: chainControlSummary.sampleRateHz,
+    pointCount: chainControlSummary.pointCount,
+    generator: chainControlSummary.generator,
+    methodPrefix: chainControlSummary.method.slice(0, 48),
   },
   traces: {
     kind: circleTrace.kind,

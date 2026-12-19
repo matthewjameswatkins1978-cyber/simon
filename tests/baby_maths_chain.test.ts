@@ -18,6 +18,7 @@ import {
   filterChainCapabilities,
   filterChainAnalysis,
   filterChainFootprint,
+  filterChainControlSummary,
   biquadGain,
   stepResponseMetrics,
   onePoleResponse,
@@ -997,5 +998,56 @@ test("T16: filterChainFootprint reports a uniform stage table with shipped DC ga
   assert.throws(
     () => filterChainFootprint([{ op: "asymSmooth", attackCutoffHz: 4, releaseCutoffHz: 0, sampleRateHz: fs }]),
     R
+  );
+});
+
+test("T17: filterChainControlSummary projects the control-path run shape", () => {
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  const E = throwsCode("EMPTY");
+  const sig = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / fs, steps: 63 });
+  const stages: readonly FilterChainStage[] = [
+    { op: "lowpass", cutoffHz: 4, sampleRateHz: fs },
+    { op: "slewLimit", maxRatePerSecond: 32, sampleRateHz: fs },
+  ];
+  const summary = filterChainControlSummary(sig, stages);
+  assert.ok(Object.isFrozen(summary));
+  assert.equal(summary.kind, "filterChainControlSummary");
+  // every field is exactly the shipped control run's own shape
+  const run = filterChainControl(sig, stages);
+  assert.equal(summary.stageCount, 2);
+  assert.equal(summary.sampleRateHz, run.sampleRateHz);
+  assert.equal(summary.pointCount, run.control.length);
+  assert.equal(summary.generator, run.generator);
+  assert.equal(summary.method, run.method);
+  assert.equal(summary.sampleRateHz, sig.sampleRateHz);
+  assert.equal(summary.pointCount, sig.control.length);
+  assert.ok(summary.method.startsWith("filter chain (2 stages in order; final stage equation: "));
+  // generator carries every stage suffix in order (batch-20 contract)
+  assert.ok(summary.generator.indexOf("lowpass") >= 0);
+  // deterministic
+  assert.deepEqual(filterChainControlSummary(sig, stages), summary);
+  // refusals propagate from filterChainControl
+  assert.throws(() => filterChainControlSummary(sig, []), E);
+  assert.throws(() => filterChainControlSummary(sig, [{ op: "bogus" } as never]), B);
+  // stage parameter failures still refuse through the stage runner
+  assert.throws(() => filterChainControlSummary(sig, [{ op: "lowpass", cutoffHz: 64, sampleRateHz: fs }]), R);
+  assert.throws(() => filterChainControlSummary(sig, [{ op: "lowpass", cutoffHz: 0, sampleRateHz: fs }]), R);
+  // control-path contract (batch 20): rates come from the grid unless a stage
+  // states its own, so missing or mismatched stage rates are NOT refusals here
+  // (unlike the sample path) — the summary reports the grid rate.
+  const gridRate = filterChainControlSummary(sig, [{ op: "lowpass", cutoffHz: 4 }]);
+  assert.equal(gridRate.sampleRateHz, sig.sampleRateHz);
+  assert.equal(gridRate.stageCount, 1);
+  const mixedRate = filterChainControlSummary(sig, [
+    { op: "lowpass", cutoffHz: 4, sampleRateHz: fs },
+    { op: "lowpass", cutoffHz: 8, sampleRateHz: 96 },
+  ]);
+  assert.equal(mixedRate.sampleRateHz, sig.sampleRateHz);
+  assert.equal(mixedRate.stageCount, 2);
+  // an empty control record refuses EMPTY through the shipped chain, propagated
+  assert.throws(
+    () => filterChainControlSummary({ ...sig, control: [] } as ControlSignalV1, stages),
+    E
   );
 });

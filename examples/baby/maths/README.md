@@ -70,6 +70,39 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 44: control-path run summary — `FilterChainControlSummary`, `filterChainControlSummary`
+
+Frozen control-path shape summary of a chain, a pure field projection of the
+shipped `filterChainControl` with **no filtering arithmetic of its own**:
+`filterChainControlSummary(signal, stages)` runs the chain on the control
+record and reports `{ kind: "filterChainControlSummary", stageCount,
+sampleRateHz, pointCount, generator, method }` — the chain-suffixed generator
+identity and the full chained method string, without carrying the filtered x
+values. All refusals propagate unchanged from `filterChainControl` (signal
+shape, stage list, stage parameters); the summary record is frozen and
+deterministic.
+
+**Contract nuance pinned by tests:** the control path derives stage rates
+from the grid unless a stage states its own (batch-20 contract), so — unlike
+the sample path — missing or mismatched stage `sampleRateHz` are **not**
+refusals here; the summary reports the grid rate.
+
+Evidence (`lab_evidence.json` fingerprint `b23aac48`, superseding
+`4233d8f5`): the §9r chain (`bandLimit 2..24 Hz`, `asymSmooth 2/12 Hz`,
+`slewLimit 24/s` on the seeded jitter walk) reports `stageCount 3`,
+`pointCount 33` at `128 Hz`, generator
+`jitter-walk + bandLimit:2..24Hz + asymSmooth:2/12Hz + slewLimit:24/s`, and
+the `filter chain (3 stages in order; …)` method prefix.
+
+Tests `tests/baby_maths_chain.test.ts` T17: every field exactly equals the
+shipped run's own shape, frozen record, determinism, refusals (empty stages,
+unknown op, cutoff at/above zero/Nyquist through the stage runner, empty
+control record `EMPTY`), and the grid-derived-rate contract (missing and
+mismatched stage rates accepted, grid rate reported). `mustExport` and
+Layer C docs extended; demo adds `chainControlSummary` evidence with two
+`verify.mjs` gates; receipt filed in `receipts/batch-44.md`.
+`npm test` **634/634 pass**.
+
 ## Batch 43: band-limit time-design summary — `BandLimitTimeDesign`, `bandLimitTimeDesign`
 
 Frozen time-design summary for the band-limit cascade (one-pole highpass at

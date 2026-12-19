@@ -140,6 +140,7 @@ test("C3: module surface re-export is complete (index pulls every engine)", asyn
     "filterChainCapabilities",
     "filterChainAnalysis",
     "filterChainFootprint",
+    "filterChainControlSummary",
     "biquadCoefficients",
     "biquadGain",
     "biquadResponse",

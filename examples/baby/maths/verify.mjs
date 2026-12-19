@@ -56,6 +56,7 @@ import {
   filterChainCapabilities,
   filterChainAnalysis,
   filterChainFootprint,
+  filterChainControlSummary,
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
@@ -1377,6 +1378,32 @@ check(
     btdEv.lowSettlingSeconds > btdEv.highSettlingSeconds &&
     btdEv.lowNyquistFraction > 0 && btdEv.lowNyquistFraction < 1 &&
     btdEv.highNyquistFraction > 0 && btdEv.highNyquistFraction < 1
+);
+
+// batch 44: filterChainControlSummary replays the control-path run shape
+const ccsEv = file.evidence.chainControlSummary;
+const ccsAgain = filterChainControlSummary(walkAgain, fcStages);
+check(
+  "chainControlSummary replays from the shipped modules",
+  Object.isFrozen(ccsAgain) &&
+    ccsAgain.kind === ccsEv.kind &&
+    ccsAgain.stageCount === ccsEv.stageCount &&
+    ccsAgain.sampleRateHz === ccsEv.sampleRateHz &&
+    ccsAgain.pointCount === ccsEv.pointCount &&
+    ccsAgain.generator === ccsEv.generator &&
+    ccsAgain.method === fcControl.method &&
+    ccsAgain.method.slice(0, 48) === ccsEv.methodPrefix
+);
+check(
+  "chainControlSummary identities hold in the bundled evidence",
+  ccsEv.kind === "filterChainControlSummary" &&
+    ccsEv.stageCount === 3 &&
+    ccsEv.stageCount === fcStages.length &&
+    ccsEv.sampleRateHz === fcFs &&
+    ccsEv.pointCount === fcEv.controlPoints &&
+    ccsEv.generator === fcEv.generator &&
+    ccsEv.methodPrefix.startsWith("filter chain (3 stages in order; final stage") &&
+    ccsAgain.pointCount === walkAgain.control.length
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

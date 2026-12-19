@@ -590,6 +590,40 @@ export function filterChainFootprint(stages: readonly FilterChainStage[]): Filte
     stages: Object.freeze(descriptors),
   }) as unknown as FilterChainFootprint;
 }
+/** Frozen control-path shape summary of a chain run. */
+export interface FilterChainControlSummary {
+  readonly kind: "filterChainControlSummary";
+  readonly stageCount: number;
+  readonly sampleRateHz: number;
+  readonly pointCount: number;
+  readonly generator: string;
+  readonly method: string;
+}
+
+/**
+ * Frozen control-path shape summary of a chain: runs the shipped
+ * filterChainControl and projects the output record's shape — stage count,
+ * rate, point count, the chain-suffixed generator identity and the full
+ * chained method string. Pure field projection with no filtering arithmetic
+ * of its own; the filtered x values are not carried. All refusals propagate
+ * unchanged from filterChainControl (signal shape, stage list/rate/stage
+ * parameters). The summary record is frozen and deterministic.
+ */
+export function filterChainControlSummary(
+  signal: ControlSignalV1,
+  stages: readonly FilterChainStage[],
+): FilterChainControlSummary {
+  const filtered = filterChainControl(signal, stages);
+  const list = validateStages(stages);
+  return Object.freeze({
+    kind: "filterChainControlSummary" as const,
+    stageCount: list.length,
+    sampleRateHz: filtered.sampleRateHz,
+    pointCount: filtered.control.length,
+    generator: filtered.generator,
+    method: filtered.method,
+  }) as unknown as FilterChainControlSummary;
+}
 
 /** Unit-step response summary of a chain, measured by the shared metrics. */
 export interface FilterChainStepResponse extends StepResponseMetrics {
