@@ -172,13 +172,27 @@ export function buildExpressiveMachine(): ExpressiveMachinePiece {
     }
   }
 
+  // Apply groove push (quarter-beat offsets from applyGroove convention):
+  // bars 1-4: +1/80, bars 5-6: +1/30, bars 7-8: +1/60
+  const pushForBar = (bar: number): RatValue => {
+    if (bar < 4) return rat(1, 80);
+    if (bar < 6) return rat(1, 30);
+    return rat(1, 60);
+  };
+  const pushedEvents = events.map((e) => {
+    const beat = e.onset.n / e.onset.d;
+    const bar = Math.floor(beat / 4);
+    const push = pushForBar(bar);
+    const newOnset = makeRat(e.onset.n * push.d + push.n * e.onset.d, e.onset.d * push.d, undefined, "DIVISION_BY_ZERO");
+    return { ...e, onset: newOnset };
+  });
   return {
     id: "the_expressive_machine",
     tempoBpm: rat(bpm, 1),
     tuning: EXPRESSIVE_MACHINE_TUNING,
-    events: sortExpressiveEvents(events),
+    events: sortExpressiveEvents(pushedEvents),
     totalBeats: rat(32, 1),
-    description: "8-bar expressive demonstration: articulated chords, microtonal lead, dynamic bass, per-note modulation",
+    description: "8-bar expressive demonstration: articulated chords, microtonal lead, dynamic bass, per-note modulation, groove push applied",
   };
 }
 
