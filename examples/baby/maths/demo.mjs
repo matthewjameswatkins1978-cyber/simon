@@ -502,6 +502,15 @@ const edgeMaxLfo = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / FS_
 const edgeTiny = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1e-308, steps: 4 });
 const edgeTinyRefusal = extremeCodeOf(() => lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1e-310, steps: 4 }));
 console.log(`  control edge grids: min ${edgeMinLfo.control.length} points, max ${edgeMaxLfo.control.length} points (limit ${CONTROL_LIMITS.maxSteps}), tiny-dt rate ${edgeTiny.sampleRateHz.toExponential(0)}, subnormal-dt refusal ${edgeTinyRefusal}`);
+// Batch 49: every control filter family on the minimal 2-point grid.
+const minSig = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / FS_DESIGN, steps: 1 });
+const minFp = filterControl(minSig, { kind: "lowpass", cutoffHz: 4 });
+const minBl = bandLimitControl(minSig, { lowCutoffHz: 1e-4, highCutoffHz: 63.999, sampleRateHz: FS_DESIGN });
+const minAsym = asymSmoothControl(minSig, { attackCutoffHz: 63.999, releaseCutoffHz: 1e-4, sampleRateHz: FS_DESIGN });
+const minSlewHuge = slewLimitControl(minSig, { maxRatePerSecond: 1e9, sampleRateHz: FS_DESIGN });
+const minSlewTiny = slewLimitControl(minSig, { maxRatePerSecond: 1e-6, sampleRateHz: FS_DESIGN });
+const minFinite = (r) => r.control.length === 2 && r.control.every((p) => Number.isFinite(p.x) && Number.isFinite(p.t) && Number.isFinite(p.envelope));
+console.log(`  minimal-grid control filters: one-pole ${minFinite(minFp)}, bandLimit ${minFinite(minBl)}, asym ${minFinite(minAsym)}, slew(huge) ${minFinite(minSlewHuge)} pass-through ${minSlewHuge.control[1].x === minSig.control[1].x}, slew(tiny) ${minFinite(minSlewTiny)}`);
 // Batch 47: extreme step responses across the family — fast sections measure,
 // slow sections refuse honestly inside the window.
 const exBqFast = biquadStepResponse({ kind: "lowpass2", cutoffHz: 63.999, q: 32, sampleRateHz: FS_DESIGN }, 512);
@@ -1099,6 +1108,17 @@ const report = {
     maxStepsLimit: CONTROL_LIMITS.maxSteps,
     tinyRate: edgeTiny.sampleRateHz,
     tinyRefusal: edgeTinyRefusal,
+  },
+  controlMinimalGrid: {
+    minPoints: minFp.control.length,
+    onePoleFinite: minFinite(minFp),
+    bandLimitFinite: minFinite(minBl),
+    asymFinite: minFinite(minAsym),
+    slewHugeFinite: minFinite(minSlewHuge),
+    slewHugePassThrough: minSlewHuge.control[1].x === minSig.control[1].x,
+    slewTinyFinite: minFinite(minSlewTiny),
+    envelopeKept: [minFp, minBl, minAsym, minSlewHuge].every((r) => r.control.every((p, i) => p.envelope === minSig.control[i].envelope)),
+    generatorSuffixes: [minFp.generator, minBl.generator, minAsym.generator, minSlewHuge.generator],
   },
   traces: {
     kind: circleTrace.kind,

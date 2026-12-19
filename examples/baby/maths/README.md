@@ -70,6 +70,36 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 49: control filters on the minimal 2-point grid
+
+Test-only pass (no source change): pins every control-filter family on the
+smallest admissible grid (`steps: 1` → 2 points) with edge parameters.
+
+`tests/baby_maths_filter.test.ts` T36, measured from the shipped modules:
+
+- **All four families stay finite and keep the wire:** one-pole, band-limit,
+  asym smoothing and slew limiting each return exactly 2 points with finite
+  `t`/`x`/`envelope`, frozen record, preserved kind/precision/rate, a
+  generator carrying the stage suffix (`lfo + onePole:lowpass@4Hz`,
+  `lfo + bandLimit:0.0001..63.999Hz`, `lfo + asymSmooth:63.999/0.0001Hz`,
+  `lfo + slewLimit:1000000000/s`), a non-empty method line, and an
+  identical JSON round trip.
+- **Per-family freeze contracts hold at the edge:** one-pole/band-limit/
+  asym/slew freeze record + points but not the array (batch contract).
+- **Extreme parameters on two points:** `1e-6`/`1e9 per second` slew rates
+  and `1e-4`/`63.999 Hz` corners stay finite; the huge-rate slew passes the
+  second sample through exactly, the tiny-rate one moves at most one
+  `maxStep`.
+- **Envelope preserved point for point** through every family; determinism
+  pinned; stage refusals (`cutoffHz` at Nyquist, negative slew rate) still
+  fire `RANGE` on the minimal grid.
+
+Evidence (`lab_evidence.json` fingerprint `9d15b244`, superseding
+`b94e1ea4`): `controlMinimalGrid` bundles the finiteness flags, pass-through
+equality, envelope flag and all four generator suffixes, with two
+`verify.mjs` gates. Receipt filed in `receipts/batch-49.md`.
+`npm test` **640/640 pass**.
+
 ## Batch 48: control generators at the grid edges
 
 Test-only pass (no source change): pins numerical quality of the

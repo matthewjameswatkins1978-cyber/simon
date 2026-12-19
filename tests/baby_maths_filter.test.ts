@@ -1543,3 +1543,57 @@ test("T35: extreme step responses for one-pole, asym and slew stages", () => {
   assert.throws(() => slewLimitStepResponse({ maxRatePerSecond: 1e9, sampleRateHz: fsx }, 1), R);
   assert.throws(() => onePoleStepResponse({ kind: "lowpass", cutoffHz: 63.999, sampleRateHz: fsx }, 1), R);
 });
+
+test("T36: control filters on the minimal 2-point grid stay finite and keep the wire", () => {
+  const sig = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / 128, steps: 1 });
+  assert.equal(sig.control.length, 2);
+  const expectWire = (r: ControlSignalV1, suffix: string): void => {
+    assert.equal(r.control.length, 2, `${suffix}: point count`);
+    assert.ok(Object.isFrozen(r), `${suffix}: record frozen`);
+    assert.ok(
+      r.control.every((p) => Number.isFinite(p.x) && Number.isFinite(p.t) && Number.isFinite(p.envelope)),
+      `${suffix}: finite points ${JSON.stringify(r.control)}`,
+    );
+    assert.ok(
+      r.control.every((p, i) => p.envelope === sig.control[i]!.envelope),
+      `${suffix}: envelope preserved point for point`,
+    );
+    assert.equal(r.kind, "baby.maths.control-signal.v1", `${suffix}: kind`);
+    assert.equal(r.precision, "approximate", `${suffix}: precision`);
+    assert.equal(r.sampleRateHz, sig.sampleRateHz, `${suffix}: rate`);
+    assert.equal(r.generator, `lfo + ${suffix}`, `${suffix}: generator suffix`);
+    assert.ok(typeof r.method === "string" && r.method.length > 0, `${suffix}: method line`);
+    assert.deepEqual(r, JSON.parse(JSON.stringify(r)), `${suffix}: JSON round trip`);
+  };
+  // one-pole family: record and points frozen, array not (batch contract)
+  const fp = filterControl(sig, { kind: "lowpass", cutoffHz: 4 });
+  expectWire(fp, "onePole:lowpass@4Hz");
+  assert.ok(Object.isFrozen(fp.control[0]), "one-pole point frozen");
+  assert.ok(!Object.isFrozen(fp.control), "one-pole array not frozen");
+  const fpEdge = filterControl(sig, { kind: "lowpass", cutoffHz: 63.999 });
+  expectWire(fpEdge, "onePole:lowpass@63.999Hz");
+  // band-limit family: same freeze contract, both corners at the edges
+  const bl = bandLimitControl(sig, { lowCutoffHz: 1e-4, highCutoffHz: 63.999, sampleRateHz: 128 });
+  expectWire(bl, "bandLimit:0.0001..63.999Hz");
+  assert.ok(Object.isFrozen(bl.control[0]), "bandLimit point frozen");
+  // asym family: record and points frozen, array not; extreme corners finite
+  const asym = asymSmoothControl(sig, { attackCutoffHz: 63.999, releaseCutoffHz: 1e-4, sampleRateHz: 128 });
+  expectWire(asym, "asymSmooth:63.999/0.0001Hz");
+  assert.ok(Object.isFrozen(asym.control[0]), "asym point frozen");
+  assert.ok(!Object.isFrozen(asym.control), "asym array not frozen");
+  // slew family: extreme rates stay finite on two points
+  const slewTiny = slewLimitControl(sig, { maxRatePerSecond: 1e-6, sampleRateHz: 128 });
+  expectWire(slewTiny, "slewLimit:0.000001/s");
+  assert.ok(Object.isFrozen(slewTiny.control[0]), "slew point frozen");
+  const slewHuge = slewLimitControl(sig, { maxRatePerSecond: 1e9, sampleRateHz: 128 });
+  expectWire(slewHuge, "slewLimit:1000000000/s");
+  // the huge-rate slew passes the second sample through, the tiny one barely moves
+  assert.equal(slewHuge.control[1]!.x, sig.control[1]!.x, "huge slew passes through");
+  assert.ok(Math.abs(slewTiny.control[1]!.x) <= 1e-6 / 128 + 1e-15, `tiny slew step ${slewTiny.control[1]!.x}`);
+  // deterministic at the edge
+  assert.deepEqual(filterControl(sig, { kind: "lowpass", cutoffHz: 4 }), fp);
+  assert.deepEqual(asymSmoothControl(sig, { attackCutoffHz: 63.999, releaseCutoffHz: 1e-4, sampleRateHz: 128 }), asym);
+  // stage refusals still fire on the minimal grid
+  assert.throws(() => filterControl(sig, { kind: "lowpass", cutoffHz: 64 }), throwsCode("RANGE"));
+  assert.throws(() => slewLimitControl(sig, { maxRatePerSecond: -1, sampleRateHz: 128 }), throwsCode("RANGE"));
+});

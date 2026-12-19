@@ -15,6 +15,9 @@ import {
   CONTROL_LIMITS,
   sampleAtBeats,
   filterControl,
+  bandLimitControl,
+  asymSmoothControl,
+  slewLimitControl,
   filterSamples,
   bandLimitSamples,
   bandLimitGain,
@@ -1584,6 +1587,46 @@ check(
     egMin.control.every((p) => Number.isFinite(p.x) && Number.isFinite(p.t)) &&
     egMax.control.every((p) => Number.isFinite(p.x) && Number.isFinite(p.t)) &&
     egMax.control.length === 4096
+);
+
+// batch 49: control filters on the minimal 2-point grid replay wire honesty
+const mgEv = file.evidence.controlMinimalGrid;
+const mgSig = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / 128, steps: 1 });
+const mgFp = filterControl(mgSig, { kind: "lowpass", cutoffHz: 4 });
+const mgBl = bandLimitControl(mgSig, { lowCutoffHz: 1e-4, highCutoffHz: 63.999, sampleRateHz: 128 });
+const mgAsym = asymSmoothControl(mgSig, { attackCutoffHz: 63.999, releaseCutoffHz: 1e-4, sampleRateHz: 128 });
+const mgSlewHuge = slewLimitControl(mgSig, { maxRatePerSecond: 1e9, sampleRateHz: 128 });
+const mgSlewTiny = slewLimitControl(mgSig, { maxRatePerSecond: 1e-6, sampleRateHz: 128 });
+const mgFinite = (r) => r.control.length === 2 && r.control.every((p) => Number.isFinite(p.x) && Number.isFinite(p.t) && Number.isFinite(p.envelope));
+check(
+  "controlMinimalGrid replays from the shipped modules",
+  mgFp.control.length === mgEv.minPoints &&
+    mgFinite(mgFp) === mgEv.onePoleFinite &&
+    mgFinite(mgBl) === mgEv.bandLimitFinite &&
+    mgFinite(mgAsym) === mgEv.asymFinite &&
+    mgFinite(mgSlewHuge) === mgEv.slewHugeFinite &&
+    (mgSlewHuge.control[1].x === mgSig.control[1].x) === mgEv.slewHugePassThrough &&
+    mgFinite(mgSlewTiny) === mgEv.slewTinyFinite &&
+    [mgFp, mgBl, mgAsym, mgSlewHuge].every((r) => r.control.every((p, i) => p.envelope === mgSig.control[i].envelope)) === mgEv.envelopeKept &&
+    mgFp.generator === mgEv.generatorSuffixes[0] &&
+    mgBl.generator === mgEv.generatorSuffixes[1] &&
+    mgAsym.generator === mgEv.generatorSuffixes[2] &&
+    mgSlewHuge.generator === mgEv.generatorSuffixes[3]
+);
+check(
+  "controlMinimalGrid identities hold in the bundled evidence",
+  mgEv.minPoints === 2 &&
+    mgEv.onePoleFinite === true &&
+    mgEv.bandLimitFinite === true &&
+    mgEv.asymFinite === true &&
+    mgEv.slewHugeFinite === true &&
+    mgEv.slewHugePassThrough === true &&
+    mgEv.slewTinyFinite === true &&
+    mgEv.envelopeKept === true &&
+    mgEv.generatorSuffixes[0] === "lfo + onePole:lowpass@4Hz" &&
+    mgEv.generatorSuffixes[1] === "lfo + bandLimit:0.0001..63.999Hz" &&
+    mgEv.generatorSuffixes[2] === "lfo + asymSmooth:63.999/0.0001Hz" &&
+    mgEv.generatorSuffixes[3] === "lfo + slewLimit:1000000000/s"
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");
