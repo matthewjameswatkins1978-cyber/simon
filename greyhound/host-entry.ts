@@ -207,8 +207,40 @@ export function mount(
             descriptor,
             cartridgeJson: decoded.text,
           };
+          const transferables: Transferable[] = [channel.port2];
+          if (descriptor.preparedMedia && descriptor.preparedMedia.length > 0) {
+            const mediaPayloads: { id: string; kind: "audio" | "image" | "data"; mimeType: string; buffer: ArrayBuffer }[] = [];
+            for (const entry of descriptor.preparedMedia) {
+              const mediaRes = await fetchPinnedBytes({
+                baseUrl,
+                relativePath: entry.path,
+                expectedSha256: entry.sha256,
+                maxBytes: Math.min(entry.bytes, effectivePolicy.maxPreparedMediaBytes),
+                allowedMimeTypes: [entry.mimeType],
+                signal: abortController!.signal,
+              });
+              if (disposed) return { ok: false, code: "PLAYER_DISPOSED", message: "Disposed during media fetch" };
+              if (!mediaRes.ok) {
+                setState("refused");
+                lastError = `${mediaRes.code}: ${mediaRes.message}`;
+                return { ok: false, code: mediaRes.code, message: mediaRes.message };
+              }
+              const exactBuf = mediaRes.bytes.buffer.slice(
+                mediaRes.bytes.byteOffset,
+                mediaRes.bytes.byteOffset + mediaRes.bytes.byteLength
+              ) as ArrayBuffer;
+              mediaPayloads.push({
+                id: entry.id,
+                kind: entry.kind,
+                mimeType: entry.mimeType,
+                buffer: exactBuf,
+              });
+              transferables.push(exactBuf);
+            }
+            (initMsg as { preparedMedia?: typeof mediaPayloads }).preparedMedia = mediaPayloads;
+          }
           const targetOrigin = isDistinctOrigin ? frameOrigin : "*";
-          frame.contentWindow.postMessage(initMsg, targetOrigin, [channel.port2]);
+          frame.contentWindow.postMessage(initMsg, targetOrigin, transferables);
 
           if (typeof IntersectionObserver === "function") {
             observer = new IntersectionObserver((entries) => {

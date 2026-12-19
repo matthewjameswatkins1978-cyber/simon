@@ -1,0 +1,165 @@
+// Greyhound 0.1 Stage B Featured Exhibit: Velvet Funk Living Musical Engraving
+// Driven by actual checked Simon computation and Velvet Funk's 98 BPM cue timeline.
+
+type VelvetFrame = {
+  t_sec: num,
+  beat: num,
+  section: text,
+  bass_pitch: num,
+  bass_vel: num,
+  kick: num,
+  snare: num,
+  hihat: num,
+  lead_pitch: num,
+  lead_vel: num,
+  chord_energy: num,
+  density: num,
+  palette: text
+}
+
+type VelvetCtx = {
+  t_sec: num,
+  beat: num,
+  section: text,
+  bass_pitch: num,
+  bass_vel: num,
+  kick: num,
+  snare: num,
+  hihat: num,
+  lead_pitch: num,
+  lead_vel: num,
+  chord_energy: num,
+  density: num,
+  c_bass: text,
+  c_kick: text,
+  c_snare: text,
+  c_hat: text,
+  c_lead: text,
+  sides: num,
+  hat_count: num,
+  lead_pts: num
+}
+
+fn palette_bass(p: text) -> text {
+  if p == "cobalt-ink" { "#4e8df5" } else { if p == "vermilion" { "#e25d43" } else { "#d49b38" } }
+}
+
+fn palette_kick(p: text) -> text {
+  if p == "cobalt-ink" { "#7ab3ff" } else { if p == "vermilion" { "#f28f52" } else { "#f4b942" } }
+}
+
+fn palette_snare(p: text) -> text {
+  if p == "cobalt-ink" { "#c5dcff" } else { if p == "vermilion" { "#ffd1b3" } else { "#ede2c8" } }
+}
+
+fn palette_hat(p: text) -> text {
+  if p == "cobalt-ink" { "#3b679e" } else { if p == "vermilion" { "#994538" } else { "#8c7448" } }
+}
+
+fn palette_lead(p: text) -> text {
+  if p == "cobalt-ink" { "#6ee7d8" } else { if p == "vermilion" { "#ffcf56" } else { "#e86a4a" } }
+}
+
+fn section_sides(sec: text, bass_pitch: num) -> num {
+  let pitch_mod = math.mod(abs(bass_pitch), 3)
+  if sec == "B" { 5 + pitch_mod } else { if sec == "C" { 7 + pitch_mod } else { if sec == "fill" { 9 } else { 6 + pitch_mod } } }
+}
+
+fn bass_ring_seg(idx: num, ctx: VelvetCtx) -> list<action> {
+  let two_pi = 2 * math.pi()
+  let rot = ctx.beat * 0.14 + ctx.bass_pitch * 0.05
+  let r_base = if ctx.section == "B" { 44 } else { 54 }
+  let r = r_base + ctx.bass_vel * 16 + ctx.chord_energy * 8
+  let a0 = (idx / ctx.sides) * two_pi + rot
+  let a1 = ((idx + 1) / ctx.sides) * two_pi + rot
+  let x1 = cos(a0) * r
+  let y1 = sin(a0) * r
+  let x2 = cos(a1) * r
+  let y2 = sin(a1) * r
+  let w = 1.4 + ctx.bass_vel * 2.4
+  [gfx.segment(x1, y1, x2, y2, ctx.c_bass, w)]
+}
+
+fn kick_spoke_seg(idx: num, ctx: VelvetCtx) -> list<action> {
+  if ctx.kick < 0.05 { [] } else {
+    let two_pi = 2 * math.pi()
+    let a = (idx / ctx.sides) * two_pi + ctx.beat * 0.14 + ctx.bass_pitch * 0.05
+    let r_in = 14 + ctx.kick * 10
+    let r_out = 36 + ctx.kick * 28
+    [gfx.segment(cos(a) * r_in, sin(a) * r_in, cos(a) * r_out, sin(a) * r_out, ctx.c_kick, 1.2 + ctx.kick * 2.2)]
+  }
+}
+
+fn snare_hatch_seg(idx: num, ctx: VelvetCtx) -> list<action> {
+  if ctx.snare < 0.06 { [] } else {
+    let spread = if ctx.section == "fill" { 82 } else { 62 }
+    let offset = (idx - 3) * 14
+    let span_len = (18 + ctx.snare * 34) * (if ctx.section == "fill" { 1.25 } else { 1.0 })
+    let x1 = offset - span_len * 0.5
+    let y1 = -spread * 0.45 + offset * 0.25
+    let x2 = offset + span_len * 0.5
+    let y2 = spread * 0.45 + offset * 0.25
+    [gfx.segment(x1, y1, x2, y2, ctx.c_snare, 0.9 + ctx.snare * 1.6)]
+  }
+}
+
+fn hat_tick_seg(idx: num, ctx: VelvetCtx) -> list<action> {
+  let two_pi = 2 * math.pi()
+  let a = (idx / ctx.hat_count) * two_pi - ctx.beat * 0.06
+  let r0 = 86
+  let tick_len = 4 + ctx.hihat * 12
+  let r1 = r0 + tick_len
+  let w = 0.7 + ctx.hihat * 1.3
+  [gfx.segment(cos(a) * r0, sin(a) * r0, cos(a) * r1, sin(a) * r1, ctx.c_hat, w)]
+}
+
+fn lead_wave_seg(idx: num, ctx: VelvetCtx) -> list<action> {
+  let u0 = (idx / ctx.lead_pts) * 2 - 1
+  let u1 = ((idx + 1) / ctx.lead_pts) * 2 - 1
+  let amp = 8 + ctx.lead_vel * 24
+  let freq = 2.2 + (ctx.lead_pitch + 12) * 0.08
+  let y_shift = -ctx.lead_pitch * 0.9
+  let x1 = u0 * 78
+  let x2 = u1 * 78
+  let y1 = y_shift + sin(u0 * freq + ctx.beat * 0.9) * amp
+  let y2 = y_shift + sin(u1 * freq + ctx.beat * 0.9) * amp
+  let w = 1.2 + ctx.lead_vel * 2.1
+  [gfx.segment(x1, y1, x2, y2, ctx.c_lead, w)]
+}
+
+on render(e: VelvetFrame) -> list<action> {
+  let sides = section_sides(e.section, e.bass_pitch)
+  let hat_count = 12 + e.density * 8
+  let lead_pts = 10 + e.density * 6
+  let snare_count = if e.section == "fill" { 7 } else { 3 + e.density }
+  let ctx = {
+    t_sec: e.t_sec,
+    beat: e.beat,
+    section: e.section,
+    bass_pitch: e.bass_pitch,
+    bass_vel: e.bass_vel,
+    kick: e.kick,
+    snare: e.snare,
+    hihat: e.hihat,
+    lead_pitch: e.lead_pitch,
+    lead_vel: e.lead_vel,
+    chord_energy: e.chord_energy,
+    density: e.density,
+    c_bass: palette_bass(e.palette),
+    c_kick: palette_kick(e.palette),
+    c_snare: palette_snare(e.palette),
+    c_hat: palette_hat(e.palette),
+    c_lead: palette_lead(e.palette),
+    sides: sides,
+    hat_count: hat_count,
+    lead_pts: lead_pts
+  }
+  let bass_segs = range(0, sides) |> map_ctx(ctx, bass_ring_seg) |> flatten()
+  let kick_segs = range(0, sides) |> map_ctx(ctx, kick_spoke_seg) |> flatten()
+  let snare_segs = range(0, snare_count) |> map_ctx(ctx, snare_hatch_seg) |> flatten()
+  let hat_segs = range(0, hat_count) |> map_ctx(ctx, hat_tick_seg) |> flatten()
+  let lead_segs = range(0, lead_pts) |> map_ctx(ctx, lead_wave_seg) |> flatten()
+  let kf_bass = anim.keyframe(0, 1, cos(e.beat * 0.7) * (24 + e.bass_vel * 20), sin(e.beat * 0.7) * (24 + e.bass_vel * 20), 0.9 + e.kick * 0.8, 0, ctx.c_kick)
+  let kf_lead = anim.keyframe(0, 1, sin(e.beat * 1.1) * 42, -e.lead_pitch * 0.9, 0.7 + e.lead_vel * 0.9, 0, ctx.c_lead)
+  concat(concat(concat(bass_segs, kick_segs), concat(snare_segs, hat_segs)), concat(lead_segs, [kf_bass, kf_lead]))
+}

@@ -17,13 +17,15 @@ function initGreyhoundExhibits(): void {
       btn.setAttribute("disabled", "true");
       try {
         hostModulePromise ??= import(hostUrl) as Promise<HostModule>;
+        const resolvedDescUrl = new URL(descriptorUrl, window.location.href).href;
+        const resolvedFrameUrl = new URL(frameUrl, window.location.href).href;
         const [hostMod, descRes] = await Promise.all([
           hostModulePromise,
-          fetch(descriptorUrl, { credentials: "omit", redirect: "error" }),
+          fetch(resolvedDescUrl, { credentials: "omit", redirect: "error" }),
         ]);
         if (!descRes.ok) throw new Error(`HTTP ${descRes.status}`);
         const descriptor = await descRes.json();
-        const handle = hostMod.mount(el, descriptor, { frameUrl });
+        const handle = hostMod.mount(el, descriptor, { frameUrl: resolvedFrameUrl, baseUrl: resolvedDescUrl });
         await handle.play();
       } catch {
         btn.removeAttribute("disabled");

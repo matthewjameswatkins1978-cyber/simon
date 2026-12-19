@@ -169,19 +169,14 @@ async function main() {
     // 2. Qualify live exhibit + isolation on /qualify.html
     await cdp.send("Page.navigate", { url: `${hostOrigin}/qualify.html` });
     await new Promise((r) => setTimeout(r, 300));
-    const desc = JSON.parse(fs.readFileSync(path.join(DIST_DIR, "exhibits/harmonic_orbit/harmonic_orbit.exhibit.json"), "utf8"));
-    const adjustedDesc = {
-      ...desc,
-      poster: { ...desc.poster, path: "exhibits/harmonic_orbit/harmonic_orbit.poster.svg" },
-      fallback: { ...desc.fallback, mediaPath: "exhibits/harmonic_orbit/harmonic_orbit.poster.svg" },
-      cartridge: { ...desc.cartridge, path: "exhibits/harmonic_orbit/harmonic_orbit.cartridge.json" },
-    };
+    const adjustedDesc = JSON.parse(fs.readFileSync(path.join(DIST_DIR, "exhibits/harmonic_orbit/harmonic_orbit.exhibit.json"), "utf8"));
+    const exhibitBaseUrl = `${hostOrigin}/exhibits/harmonic_orbit/harmonic_orbit.exhibit.json`;
 
     const liveRes = await cdp.send("Runtime.evaluate", {
       expression: `(async () => {
         const el = document.getElementById('mount');
         const h = window.__greyhoundMount(el, ${JSON.stringify(adjustedDesc)}, {
-          baseUrl: ${JSON.stringify(hostOrigin + "/")},
+          baseUrl: ${JSON.stringify(exhibitBaseUrl)},
           frameUrl: ${JSON.stringify(frameOrigin + "/frame/index.html")}
         });
         const t0 = performance.now();

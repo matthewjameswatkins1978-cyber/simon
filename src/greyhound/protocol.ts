@@ -13,6 +13,13 @@ export type GreyhoundPlayerState =
   | "failed"
   | "disposed";
 
+export interface PreparedMediaPayload {
+  readonly id: string;
+  readonly kind: "audio" | "image" | "data";
+  readonly mimeType: string;
+  readonly buffer: ArrayBuffer;
+}
+
 export interface HostInitMessage {
   readonly type: "greyhound:init";
   readonly protocolVersion: typeof GREYHOUND_PROTOCOL_VERSION;
@@ -20,6 +27,7 @@ export interface HostInitMessage {
   readonly nonce: string;
   readonly descriptor: GreyhoundExhibitDescriptor;
   readonly cartridgeJson: string;
+  readonly preparedMedia?: readonly PreparedMediaPayload[];
 }
 
 export interface FrameReadyMessage {
@@ -56,6 +64,8 @@ export type FramePortEvent =
       readonly fps: number;
       readonly droppedFrames: number;
       readonly loadMs?: number;
+      readonly skewMs?: number;
+      readonly clockSource?: string;
     }
   | {
       readonly protocolVersion: typeof GREYHOUND_PROTOCOL_VERSION;

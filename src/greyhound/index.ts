@@ -1,3 +1,4 @@
+export * from "./audio-clock.js";
 export * from "./descriptor.js";
 export * from "./protocol.js";
 export * from "./fetch.js";

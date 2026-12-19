@@ -1,7 +1,9 @@
 import { createBoundedRunner } from "../exhibit/lib/bounded-runner.js";
 import { DomContainerLike, DomDocumentLike, renderSceneDom } from "../exhibit/lib/safe-dom.js";
 import { PlanResult } from "../src/core/types.js";
+import { AudioMasterClock, createAudioMasterClock, MusicalCue, sampleCueFrame } from "../src/greyhound/audio-clock.js";
 import { admitExhibitDescriptor, GreyhoundControlSpec, GreyhoundExhibitDescriptor } from "../src/greyhound/descriptor.js";
+import { decodeStrictUtf8 } from "../src/greyhound/fetch.js";
 import { buildInitialControlPayload, validateControlUpdate } from "../src/greyhound/player-core.js";
 import {
   createMessageRateLimiter,
@@ -52,6 +54,22 @@ const btnPlay = document.getElementById("btn-play") as HTMLButtonElement | null;
 const btnStop = document.getElementById("btn-stop") as HTMLButtonElement | null;
 const btnReset = document.getElementById("btn-reset") as HTMLButtonElement | null;
 const btnStep = document.getElementById("btn-step") as HTMLButtonElement | null;
+const audioControlsEl = document.getElementById("audio-controls") as HTMLElement | null;
+const btnMute = document.getElementById("btn-mute") as HTMLButtonElement | null;
+const inputVolume = document.getElementById("input-volume") as HTMLInputElement | null;
+const btnRetryAudio = document.getElementById("btn-retry-audio") as HTMLButtonElement | null;
+
+let cues: MusicalCue[] = [];
+let rawAudioBuffer: ArrayBuffer | null = null;
+let audioCtx: AudioContext | null = null;
+let decodedAudio: AudioBuffer | null = null;
+let gainNode: GainNode | null = null;
+let activeSource: AudioBufferSourceNode | null = null;
+let audioMuted = false;
+let audioVolume = 0.85;
+let audioClock: AudioMasterClock | null = null;
+let lastClockSource = "host-monotonic";
+let lastSkewMs = 0;
 
 function emit(ev: FramePortEvent): void {
   if (!port || disposed) return;
@@ -121,6 +139,12 @@ function renderWorkerPlan(planObj: unknown): boolean {
 }
 
 function buildPayload(phaseSec: number): Record<string, unknown> {
+  if (cues.length > 0) {
+    return {
+      ...sampleCueFrame(cues, phaseSec, 98),
+      ...controlValues,
+    };
+  }
   return {
     ...controlValues,
     phase: phaseSec,
@@ -163,6 +187,8 @@ async function stepAt(phaseSec: number): Promise<void> {
       frameWorkMs: Number(workMs.toFixed(3)),
       fps: descriptor.presentation.maxFps,
       droppedFrames,
+      skewMs: lastSkewMs,
+      clockSource: lastClockSource,
     });
   } finally {
     inFlightStep = false;
@@ -176,6 +202,68 @@ function stopLoop(): void {
   }
 }
 
+function stopAudioNode(): void {
+  if (activeSource && audioCtx && gainNode) {
+    try {
+      const now = audioCtx.currentTime;
+      gainNode.gain.cancelScheduledValues(now);
+      gainNode.gain.setValueAtTime(gainNode.gain.value, now);
+      gainNode.gain.linearRampToValueAtTime(0, now + 0.015);
+      activeSource.stop(now + 0.02);
+    } catch {
+      try {
+        activeSource.stop();
+      } catch {
+        // ignore
+      }
+    }
+    activeSource = null;
+  }
+}
+
+async function ensureAudioPlaying(offsetSec: number): Promise<void> {
+  if (!rawAudioBuffer || audioMuted) return;
+  try {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      audioCtx = new Ctx();
+      gainNode = audioCtx.createGain();
+      gainNode.gain.value = audioMuted ? 0 : audioVolume;
+      gainNode.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === "suspended") {
+      await audioCtx.resume();
+    }
+    if (audioCtx.state !== "running") {
+      if (btnRetryAudio) btnRetryAudio.hidden = false;
+      updateStatus("audio blocked — click Retry Audio");
+      return;
+    }
+    if (btnRetryAudio) btnRetryAudio.hidden = true;
+    if (!decodedAudio && rawAudioBuffer) {
+      const copy = rawAudioBuffer.slice(0);
+      decodedAudio = await audioCtx.decodeAudioData(copy);
+    }
+    if (!decodedAudio || !gainNode || disposed || state !== "playing") return;
+    stopAudioNode();
+    const src = audioCtx.createBufferSource();
+    src.buffer = decodedAudio;
+    src.connect(gainNode);
+    const now = audioCtx.currentTime;
+    gainNode.gain.cancelScheduledValues(now);
+    gainNode.gain.setValueAtTime(0.0001, now);
+    gainNode.gain.linearRampToValueAtTime(audioMuted ? 0 : audioVolume, now + 0.015);
+    const safeOffset = Math.min(Math.max(0, offsetSec), Math.max(0, decodedAudio.duration - 0.01));
+    src.start(now, safeOffset);
+    activeSource = src;
+    audioClock?.start(safeOffset);
+  } catch {
+    if (btnRetryAudio) btnRetryAudio.hidden = false;
+    updateStatus("muted fallback");
+  }
+}
+
 function tick(now: number): void {
   if (disposed || state !== "playing" || hidden || !descriptor) {
     stopLoop();
@@ -183,12 +271,28 @@ function tick(now: number): void {
   }
   const minInterval = 1000 / descriptor.presentation.maxFps;
   if (now - lastRenderMs >= minInterval) {
-    const dt = Math.min((now - lastRafMs) / 1000, 0.1); // cap delta to prevent catch-up storms
+    const dt = Math.min((now - lastRafMs) / 1000, 0.1);
     lastRafMs = now;
     lastRenderMs = now;
-    playheadSec += dt;
-    if (playheadSec >= descriptor.presentation.maxDurationSec) {
-      playheadSec = 0;
+    if (audioClock) {
+      const s = audioClock.sample(playheadSec);
+      playheadSec = s.playheadSec;
+      lastClockSource = s.clockSource;
+      lastSkewMs = s.signedSkewMs;
+      if (s.finished) {
+        stopAudioNode();
+        audioClock.reset();
+        playheadSec = 0;
+        state = "ready";
+        updateStatus("finished");
+        stopLoop();
+        return;
+      }
+    } else {
+      playheadSec += dt;
+      if (playheadSec >= descriptor.presentation.maxDurationSec) {
+        playheadSec = 0;
+      }
     }
     if (inFlightStep) {
       droppedFrames += 1;
@@ -204,7 +308,6 @@ function tick(now: number): void {
 function startPlay(): void {
   if (disposed || !descriptor || state === "refused" || state === "failed" || state === "disposed") return;
   if (reducedMotion) {
-    // Reduced motion: advance a single step rather than continuous auto-animation
     playheadSec += 0.25;
     void stepAt(playheadSec).then(() => updateStatus());
     return;
@@ -213,6 +316,8 @@ function startPlay(): void {
   state = "playing";
   lastRafMs = performance.now();
   lastRenderMs = 0;
+  audioClock?.start(playheadSec);
+  void ensureAudioPlaying(playheadSec);
   updateStatus();
   if (!hidden) {
     rafId = requestAnimationFrame(tick);
@@ -222,18 +327,26 @@ function startPlay(): void {
 function pausePlay(): void {
   if (state !== "playing") return;
   stopLoop();
+  stopAudioNode();
+  if (audioClock) {
+    playheadSec = audioClock.pause();
+  }
   state = "paused";
   updateStatus();
 }
 
 function stopPlay(): void {
   stopLoop();
+  stopAudioNode();
+  audioClock?.stop();
   state = "stopped";
   updateStatus();
 }
 
 async function resetPlay(): Promise<void> {
   stopLoop();
+  stopAudioNode();
+  audioClock?.reset();
   playheadSec = 0;
   if (!descriptor || !runnerRes.ok) return;
   const defaults = buildInitialControlPayload(descriptor.controls);
@@ -342,6 +455,14 @@ function disposeFrame(): void {
   if (disposed) return;
   disposed = true;
   stopLoop();
+  stopAudioNode();
+  if (audioCtx) {
+    void audioCtx.close().catch(() => undefined);
+    audioCtx = null;
+  }
+  decodedAudio = null;
+  rawAudioBuffer = null;
+  cues = [];
   state = "disposed";
   if (runnerRes.ok) {
     runnerRes.runner.dispose();
@@ -352,6 +473,29 @@ function disposeFrame(): void {
     port = null;
   }
 }
+
+btnMute?.addEventListener("click", () => {
+  audioMuted = !audioMuted;
+  btnMute.setAttribute("aria-pressed", audioMuted ? "true" : "false");
+  btnMute.textContent = audioMuted ? "Unmute" : "Mute";
+  if (gainNode && audioCtx) {
+    gainNode.gain.setValueAtTime(audioMuted ? 0 : audioVolume, audioCtx.currentTime);
+  }
+});
+
+inputVolume?.addEventListener("input", () => {
+  const v = Number(inputVolume.value);
+  if (Number.isFinite(v)) {
+    audioVolume = Math.min(Math.max(0, v), 1);
+    if (gainNode && audioCtx && !audioMuted) {
+      gainNode.gain.setValueAtTime(audioVolume, audioCtx.currentTime);
+    }
+  }
+});
+
+btnRetryAudio?.addEventListener("click", () => {
+  void ensureAudioPlaying(playheadSec);
+});
 
 btnPlay?.addEventListener("click", () => {
   if (state === "playing") pausePlay();
@@ -409,6 +553,33 @@ async function handleInit(msg: HostInitMessage, transferredPort: MessagePort): P
   descriptor = admitted.admitted.descriptor;
   Object.assign(controlValues, buildInitialControlPayload(descriptor.controls));
   renderControls(descriptor.controls);
+
+  if (msg.preparedMedia && msg.preparedMedia.length > 0) {
+    for (const m of msg.preparedMedia) {
+      if (m.kind === "data") {
+        const textRes = decodeStrictUtf8(new Uint8Array(m.buffer));
+        if (textRes.ok) {
+          try {
+            const parsed = JSON.parse(textRes.text);
+            if (Array.isArray(parsed)) cues = parsed as MusicalCue[];
+          } catch {
+            // handled by refusal if invalid
+          }
+        }
+      } else if (m.kind === "audio") {
+        rawAudioBuffer = m.buffer;
+        if (audioControlsEl) audioControlsEl.hidden = false;
+      }
+    }
+    const audioEntry = descriptor.preparedMedia?.find((e) => e.kind === "audio");
+    const dur = audioEntry?.durationSec ?? descriptor.presentation.maxDurationSec;
+    audioClock = createAudioMasterClock({
+      durationSec: dur,
+      getAudioTime: () => audioCtx?.currentTime ?? null,
+      getOutputTimestamp: () => (audioCtx && typeof audioCtx.getOutputTimestamp === "function" ? audioCtx.getOutputTimestamp() : null),
+      getHostTimeMs: () => performance.now(),
+    });
+  }
 
   port.onmessage = (ev: MessageEvent) => {
     if (disposed) return;

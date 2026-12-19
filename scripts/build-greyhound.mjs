@@ -8,11 +8,13 @@ import { CARTRIDGE_SCHEMA_VERSION } from "../dist/src/cartridge/schema.js";
 import { check, plan } from "../dist/src/core/index.js";
 import { createExhibitHost, run } from "../dist/src/host/index.js";
 import { ALL_STD_LIBRARIES } from "../dist/src/stdlib/index.js";
+import { velvetFunkScore } from "../dist/src/baby/sound/index.js";
 
 const DIST_DIR = "greyhound/dist";
 fs.mkdirSync(path.join(DIST_DIR, "frame"), { recursive: true });
 fs.mkdirSync(path.join(DIST_DIR, "preview"), { recursive: true });
 fs.mkdirSync(path.join(DIST_DIR, "exhibits/harmonic_orbit"), { recursive: true });
+fs.mkdirSync(path.join(DIST_DIR, "exhibits/velvet_funk"), { recursive: true });
 
 const bundles = [
   { name: "greyhound-loader.js", entry: "greyhound/loader-entry.ts", out: path.join(DIST_DIR, "greyhound-loader.js") },
@@ -120,19 +122,19 @@ const descriptor = {
     license: "MIT",
   },
   poster: {
-    path: "../exhibits/harmonic_orbit/harmonic_orbit.poster.svg",
+    path: "harmonic_orbit.poster.svg",
     width: 480,
     height: 480,
     alt: "Harmonic Orbit epicycle engraving poster showing intersecting orbital paths.",
   },
   fallback: {
     summary: "Harmonic Orbit renders a 5-fold epicycle engraving computed in checked Simon.",
-    mediaPath: "../exhibits/harmonic_orbit/harmonic_orbit.poster.svg",
+    mediaPath: "harmonic_orbit.poster.svg",
   },
   profile: "basic",
   playerVersion: "0.1.0",
   cartridge: {
-    path: "../exhibits/harmonic_orbit/harmonic_orbit.cartridge.json",
+    path: "harmonic_orbit.cartridge.json",
     rawSha256: cartRawSha256,
     canonicalDigest: cartRes.digest,
     bytes: cartBuf.byteLength,
@@ -200,6 +202,214 @@ const activeBasicGzip =
   manifestArtifacts["greyhound-frame.js"].gzipBytes +
   manifestArtifacts["greyhound-worker.js"].gzipBytes;
 
+// Build Velvet Funk Stage B exhibit (live engraving + pinned 48 kHz WAV + cues)
+const vfDir = path.join(DIST_DIR, "exhibits/velvet_funk");
+const vfWavSrc = "examples/baby/velvet_funk/out/velvet_funk.wav";
+const vfHeroSrc = "examples/baby/velvet_funk/out/velvet_funk_hero.svg";
+const vfWavOut = path.join(vfDir, "velvet_funk.wav");
+const vfHeroOut = path.join(vfDir, "velvet_funk_hero.svg");
+fs.copyFileSync(vfWavSrc, vfWavOut);
+fs.copyFileSync(vfHeroSrc, vfHeroOut);
+const vfWavBuf = fs.readFileSync(vfWavOut);
+const vfWavSha = `sha256:${crypto.createHash("sha256").update(vfWavBuf).digest("hex")}`;
+const vfWavChannels = vfWavBuf.readUInt16LE(22);
+const vfWavSampleRate = vfWavBuf.readUInt32LE(24);
+const vfWavBits = vfWavBuf.readUInt16LE(34);
+const vfDataBytes = vfWavBuf.byteLength - 44;
+const vfSampleFrames = Math.floor(vfDataBytes / (vfWavChannels * (vfWavBits / 8)));
+const vfDurationSec = Number((vfSampleFrames / vfWavSampleRate).toFixed(7));
+const vfDecodedBytes = vfSampleFrames * vfWavChannels * 4;
+
+const { score: vfScore, tempo: vfTempo } = velvetFunkScore();
+const bpm = vfTempo.n / vfTempo.d;
+const mapPart = (trackId) => {
+  if (trackId === "hat") return "hihat";
+  if (trackId === "snare_fill") return "snare";
+  if (trackId === "pad") return "keys";
+  if (trackId === "bass" || trackId === "kick" || trackId === "snare" || trackId === "keys" || trackId === "lead") return trackId;
+  return "keys";
+};
+const sectionAt = (beat) => (beat < 16 ? "A" : beat < 24 ? "B" : beat < 32 ? "C" : "fill");
+const vfCues = vfScore.events
+  .map((ev) => {
+    const onsetBeat = ev.onset.n / ev.onset.d;
+    const durBeat = ev.duration.n / ev.duration.d;
+    return {
+      tSec: Number(((onsetBeat * 60) / bpm).toFixed(5)),
+      durSec: Number(((durBeat * 60) / bpm).toFixed(5)),
+      part: mapPart(ev.trackId),
+      pitch: ev.step,
+      velocity: ev.velocity,
+      section: sectionAt(onsetBeat),
+    };
+  })
+  .sort((a, b) => a.tSec - b.tSec);
+
+const vfCuesOut = path.join(vfDir, "velvet_funk.cues.json");
+fs.writeFileSync(vfCuesOut, JSON.stringify(vfCues) + "\n", "utf8");
+const vfCuesBuf = fs.readFileSync(vfCuesOut);
+const vfCuesSha = `sha256:${crypto.createHash("sha256").update(vfCuesBuf).digest("hex")}`;
+
+const vfSimonSource = fs.readFileSync("examples/greyhound/velvet_funk/velvet_funk_engraving.simon", "utf8");
+const vfChecked = check(vfSimonSource, { manifest: host.manifest, libraries: ALL_STD_LIBRARIES });
+if (vfChecked.status !== "valid") {
+  throw new Error(`Velvet Funk check failed: ${JSON.stringify(vfChecked.diagnostics)}`);
+}
+const vfCartRes = exportCartridge({
+  schema: CARTRIDGE_SCHEMA_VERSION,
+  metadata: {
+    title: "Velvet Funk",
+    author: "Simon Project (Baby Collection)",
+    license: "MIT",
+    description: "Living musical engraving for Velvet Funk (98 BPM, 9 bars, seed 77).",
+    version: "0.1.0",
+    tags: ["greyhound", "velvet-funk", "cross-media"],
+  },
+  source: vfSimonSource,
+  modules: [],
+  libraries: ALL_STD_LIBRARIES.map((l) => l.id),
+  capabilities: {
+    required: ["gfx.segment", "anim.keyframe"],
+  },
+  presentation: {
+    entryEvent: "render",
+    canvas: { width: 640, height: 480, background: "#111318" },
+    role: "exhibit",
+  },
+  resources: {
+    maxFuel: 120_000,
+    maxAllocations: 60_000,
+    maxActions: 320,
+    maxStateBytes: 16_384,
+    maxActionPayloadBytes: 32_768,
+    maxCallDepth: 64,
+  },
+  seed: 77,
+  initialState: null,
+  assets: {},
+});
+if (!vfCartRes.ok) {
+  throw new Error(`Velvet Funk cartridge export failed: ${vfCartRes.code} ${vfCartRes.message}`);
+}
+const vfCartOut = path.join(vfDir, "velvet_funk_engraving.cartridge.json");
+fs.writeFileSync(vfCartOut, vfCartRes.json, "utf8");
+const vfCartBuf = fs.readFileSync(vfCartOut);
+const vfCartRawSha = `sha256:${crypto.createHash("sha256").update(vfCartBuf).digest("hex")}`;
+
+const vfDescriptor = {
+  schema: "greyhound.exhibit.v1",
+  id: "velvet-funk",
+  title: "Velvet Funk",
+  description: "98 BPM, 9-bar musical engraving driven by checked Simon computation and pinned 48 kHz audio.",
+  attribution: {
+    author: "Simon Project (Baby Collection)",
+    license: "MIT",
+  },
+  poster: {
+    path: "velvet_funk_hero.svg",
+    width: 640,
+    height: 480,
+    alt: "Velvet Funk editorial engraving poster.",
+  },
+  fallback: {
+    summary: "Velvet Funk (98 BPM, 9 bars, seed 77): bass, kick, snare, hi-hats, keys, and lead melody.",
+    mediaPath: "velvet_funk.wav",
+  },
+  profile: "cross-media",
+  playerVersion: "0.1.0",
+  cartridge: {
+    path: "velvet_funk_engraving.cartridge.json",
+    rawSha256: vfCartRawSha,
+    canonicalDigest: vfCartRes.digest,
+    bytes: vfCartBuf.byteLength,
+  },
+  preparedMedia: [
+    {
+      id: "velvet-funk-audio",
+      path: "velvet_funk.wav",
+      sha256: vfWavSha,
+      bytes: vfWavBuf.byteLength,
+      mimeType: "audio/wav",
+      kind: "audio",
+      durationSec: vfDurationSec,
+      channels: vfWavChannels,
+      sampleRate: vfWavSampleRate,
+      decodedBytes: vfDecodedBytes,
+      derivation: {
+        cartridgeDigest: vfCartRes.digest,
+        seed: 77,
+        manifestVersion: "SIMON-BABY-INTEGRATE-004",
+        settingsHash: "velvet_funk_98bpm_48khz_seed77",
+      },
+    },
+    {
+      id: "velvet-funk-cues",
+      path: "velvet_funk.cues.json",
+      sha256: vfCuesSha,
+      bytes: vfCuesBuf.byteLength,
+      mimeType: "application/json",
+      kind: "data",
+      derivation: {
+        cartridgeDigest: vfCartRes.digest,
+        seed: 77,
+        manifestVersion: "SIMON-BABY-INTEGRATE-004",
+        settingsHash: "velvet_funk_318_cues",
+      },
+    },
+  ],
+  controls: [
+    { id: "density", type: "number", label: "Engraving Density", event: "render", param: "density", min: 1, max: 3, step: 1, initial: 2 },
+    { id: "palette", type: "enum", label: "Ink Palette", event: "render", param: "palette", options: ["toolglass-warm", "cobalt-ink", "vermilion"], initial: "toolglass-warm" },
+  ],
+  presentation: {
+    mode: "svg",
+    width: 640,
+    height: 480,
+    maxFps: 60,
+    maxDurationSec: vfDurationSec,
+    reducedMotion: "manual-step",
+  },
+};
+
+fs.writeFileSync(path.join(vfDir, "velvet_funk.exhibit.json"), JSON.stringify(vfDescriptor, null, 2) + "\n", "utf8");
+
+const vfPreviewHtml = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Greyhound 0.1 — Velvet Funk Preview</title>
+  <style>
+    body { margin: 0; padding: 24px; font-family: system-ui, -apple-system, sans-serif; background: #0c0e12; color: #e8ecf2; }
+    main { max-width: 720px; margin: 0 auto; }
+    figure { background: #141720; border: 1px solid #262c3a; border-radius: 8px; padding: 16px; }
+    figcaption { margin: 12px 0; color: #b5bfd1; font-size: 14px; }
+    button { background: #f4b942; color: #111318; border: 0; border-radius: 4px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Greyhound 0.1 — Velvet Funk (Live Musical Engraving)</h1>
+    <p>98 BPM, 9 bars, seed 77. Audio and cartridge load only after you click Load &amp; Play Exhibit.</p>
+    <div
+      data-greyhound-exhibit
+      data-greyhound-descriptor="../exhibits/velvet_funk/velvet_funk.exhibit.json"
+      data-greyhound-frame="../frame/index.html"
+      data-greyhound-host="../greyhound-host.js"
+    >
+      <figure style="margin:0">
+        <img src="../exhibits/velvet_funk/velvet_funk_hero.svg" width="640" height="480" alt="Velvet Funk editorial engraving poster." style="display:block;width:100%;height:auto;" />
+        <figcaption>Velvet Funk — Living musical engraving driven by checked Simon and 48 kHz audio.</figcaption>
+        <button type="button" data-greyhound-activate>Load &amp; Play Exhibit</button>
+      </figure>
+    </div>
+  </main>
+  <script type="module" src="../greyhound-loader.js"></script>
+</body>
+</html>
+`;
+fs.writeFileSync(path.join(DIST_DIR, "preview/velvet-funk.html"), vfPreviewHtml, "utf8");
+
 const manifest = {
   version: "0.1.0",
   builtAt: new Date().toISOString(),
@@ -213,6 +423,15 @@ const manifest = {
       rawSha256: cartRawSha256,
       canonicalDigest: cartRes.digest,
       bytes: cartBuf.byteLength,
+    },
+    velvet_funk: {
+      rawSha256: vfCartRawSha,
+      canonicalDigest: vfCartRes.digest,
+      bytes: vfCartBuf.byteLength,
+      wavSha256: vfWavSha,
+      wavBytes: vfWavBuf.byteLength,
+      cuesSha256: vfCuesSha,
+      cuesCount: vfCues.length,
     },
   },
 };

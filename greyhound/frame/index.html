@@ -29,6 +29,11 @@
       <button id="btn-stop" type="button">Stop</button>
       <button id="btn-reset" type="button">Reset</button>
       <button id="btn-step" type="button">Step</button>
+      <span id="audio-controls" hidden style="display:inline-flex;gap:8px;align-items:center;">
+        <button id="btn-mute" type="button" aria-pressed="false">Mute</button>
+        <label class="gh-control"><span>Vol</span><input id="input-volume" type="range" min="0" max="1" step="0.05" value="0.85" aria-label="Volume" /></label>
+        <button id="btn-retry-audio" type="button" hidden>Retry Audio</button>
+      </span>
     </div>
     <div id="controls-host" aria-label="Exhibit controls"></div>
     <p id="status-text" aria-live="polite">initializing…</p>
