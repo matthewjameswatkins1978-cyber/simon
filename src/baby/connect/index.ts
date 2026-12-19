@@ -45,6 +45,7 @@ export * from "./analyse.js";
 export * from "./demo-runner.js";
 export * from "./project.js";
 export * from "./subpatch.js";
+export * from "./guidance.js";
 export * from "./record.js";
 
 // ---------------------------------------------------------------------------
