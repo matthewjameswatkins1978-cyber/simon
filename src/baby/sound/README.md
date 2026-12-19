@@ -19,7 +19,7 @@ Host: `src/host/baby-sound-render.ts` (grant-gated offline ADAA2-LUT renderer
 reusing unchanged `audio-synth.ts`; deterministic headroom normalization;
 rendered Artificial Ears) and `src/host/baby-sound-sampler.ts` (host-owned
 12-bit multivoice sampler ≤8 voices; pitch/reverse/loop/slice; OLA
-time-stretch, granular cloud, stutter, transient detection).
+time-stretch, granular cloud, stutter, transient detection, linear/hold interpolation character)..
 
 ## Acceptance mapping (packet checks)
 

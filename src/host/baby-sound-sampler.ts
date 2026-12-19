@@ -90,6 +90,7 @@ export interface PlaybackSpec {
   readonly slice?: SliceSpec;
   readonly gain?: number; // [0, 2]
   readonly filterCoeff?: number; // one-pole lowpass coeff in [0,1]; 1 = bypass
+  readonly interpolation?: "linear" | "hold"; // resampling character; hold = vintage zero-order-hold grit, default linear
   readonly attackFrames?: number;
   readonly releaseFrames?: number;
 }
@@ -138,6 +139,7 @@ export function renderSamplerVoices(
     if (typeof gain !== "number" || !Number.isFinite(gain) || gain < 0 || gain > 2) bad("INVALID_PARAMETER", "gain must be finite in [0,2]");
     const coeff = v.filterCoeff ?? 1;
     if (typeof coeff !== "number" || !Number.isFinite(coeff) || coeff < 0 || coeff > 1) bad("INVALID_PARAMETER", "filterCoeff must be finite in [0,1]");
+    if (v.interpolation !== undefined && v.interpolation !== "linear" && v.interpolation !== "hold") bad("INVALID_INTERPOLATION", `interpolation must be "linear" or "hold", got ${String(v.interpolation)}`);
     const slice = v.slice ?? { start: 0, end: slot.frames };
     if (slice.start < 0 || slice.end > slot.frames || slice.end <= slice.start) bad("INVALID_SLICE", "slice out of range");
     const loop = v.loop;
@@ -146,6 +148,7 @@ export function renderSamplerVoices(
     let lp = 0;
     const attack = v.attackFrames ?? 0, release = v.releaseFrames ?? 0;
     if (!isInt(v.startFrame) || v.startFrame < 0 || v.startFrame >= totalFrames) bad("INVALID_TIMING", "startFrame out of range");
+    const holdInterp = v.interpolation === "hold";
     let pos = v.reverse ? slice.end - 1 : slice.start;
     let dir = v.reverse ? -1 : 1;
     for (let f = v.startFrame; f < totalFrames; f++) {
@@ -162,7 +165,7 @@ export function renderSamplerVoices(
       const a = slot.data[Math.max(0, Math.min(slot.frames - 1, i0))]!;
       const bIdx = v.reverse ? i0 - 1 : i0 + 1;
       const b = slot.data[Math.max(slice.start, Math.min(slice.end - 1, bIdx))]!;
-      let s = (a + (b - a) * frac) * gain;
+      let s = (holdInterp ? a : a + (b - a) * frac) * gain;
       // one-pole lowpass
       lp += coeff * (s - lp);
       s = coeff === 1 ? s : lp;
