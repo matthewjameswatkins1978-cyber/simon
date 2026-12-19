@@ -509,8 +509,9 @@ const minBl = bandLimitControl(minSig, { lowCutoffHz: 1e-4, highCutoffHz: 63.999
 const minAsym = asymSmoothControl(minSig, { attackCutoffHz: 63.999, releaseCutoffHz: 1e-4, sampleRateHz: FS_DESIGN });
 const minSlewHuge = slewLimitControl(minSig, { maxRatePerSecond: 1e9, sampleRateHz: FS_DESIGN });
 const minSlewTiny = slewLimitControl(minSig, { maxRatePerSecond: 1e-6, sampleRateHz: FS_DESIGN });
+const minBq = biquadControl(minSig, { kind: "lowpass2", cutoffHz: 4, q: Math.SQRT1_2, sampleRateHz: FS_DESIGN });
 const minFinite = (r) => r.control.length === 2 && r.control.every((p) => Number.isFinite(p.x) && Number.isFinite(p.t) && Number.isFinite(p.envelope));
-console.log(`  minimal-grid control filters: one-pole ${minFinite(minFp)}, bandLimit ${minFinite(minBl)}, asym ${minFinite(minAsym)}, slew(huge) ${minFinite(minSlewHuge)} pass-through ${minSlewHuge.control[1].x === minSig.control[1].x}, slew(tiny) ${minFinite(minSlewTiny)}`);
+console.log(`  minimal-grid control filters: one-pole ${minFinite(minFp)}, bandLimit ${minFinite(minBl)}, asym ${minFinite(minAsym)}, slew(huge) ${minFinite(minSlewHuge)} pass-through ${minSlewHuge.control[1].x === minSig.control[1].x}, slew(tiny) ${minFinite(minSlewTiny)}, biquad ${minFinite(minBq)} pass-through-freeze ${!Object.isFrozen(minBq.control[0])}`);
 // Batch 47: extreme step responses across the family — fast sections measure,
 // slow sections refuse honestly inside the window.
 const exBqFast = biquadStepResponse({ kind: "lowpass2", cutoffHz: 63.999, q: 32, sampleRateHz: FS_DESIGN }, 512);
@@ -1119,6 +1120,9 @@ const report = {
     slewTinyFinite: minFinite(minSlewTiny),
     envelopeKept: [minFp, minBl, minAsym, minSlewHuge].every((r) => r.control.every((p, i) => p.envelope === minSig.control[i].envelope)),
     generatorSuffixes: [minFp.generator, minBl.generator, minAsym.generator, minSlewHuge.generator],
+    biquadFinite: minFinite(minBq),
+    biquadGenerator: minBq.generator,
+    biquadPointNotFrozen: !Object.isFrozen(minBq.control[0]),
   },
   traces: {
     kind: circleTrace.kind,

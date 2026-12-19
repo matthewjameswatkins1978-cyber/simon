@@ -70,6 +70,32 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 50: biquadControl on the minimal grid — family coverage complete
+
+Test-only pass (no source change): completes the minimal-grid control-filter
+coverage with the biquad family, the one family not exercised in batch 49.
+
+`tests/baby_maths_biquad.test.ts` T33, measured from the shipped modules:
+
+- **Wire honesty on 2 points:** `biquadControl` returns exactly 2 finite
+  points (`t`/`x`/`envelope`), frozen record **and** frozen control array
+  with points **not** frozen (the batch-18 contract, distinct from the other
+  four families), preserved kind/precision/rate, generator suffix
+  (`lfo + biquad:lowpass2@4Hz Q0.7071067811865476`), non-empty method line,
+  identical JSON round trip, envelope preserved point for point.
+- **Edge parameters on two points:** `lowpass2` at `63.999 Hz`, `q = 32`
+  and `peaking` at `1e-4 Hz`, `q = 32`, `+36 dB` both stay finite with their
+  own generator suffixes.
+- **Determinism** at the edge; stage refusals still fire `RANGE`
+  (cutoff at Nyquist, `q = 33`) and `BAD_INPUT` (`gainDb` on a non-gain
+  kind) on the minimal grid.
+
+Evidence (`lab_evidence.json` fingerprint `ce953b7f`, superseding
+`9d15b244`): the `controlMinimalGrid` block gains `biquadFinite`,
+`biquadGenerator` and `biquadPointNotFrozen`, replayed by two additional
+`verify.mjs` gates. Receipt filed in `receipts/batch-50.md`.
+`npm test` **641/641 pass**.
+
 ## Batch 49: control filters on the minimal 2-point grid
 
 Test-only pass (no source change): pins every control-filter family on the

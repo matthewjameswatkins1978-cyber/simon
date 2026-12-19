@@ -1629,5 +1629,22 @@ check(
     mgEv.generatorSuffixes[3] === "lfo + slewLimit:1000000000/s"
 );
 
+// batch 50: biquadControl joins the minimal-grid family coverage
+const mgBq = biquadControl(mgSig, { kind: "lowpass2", cutoffHz: 4, q: Math.SQRT1_2, sampleRateHz: 128 });
+check(
+  "controlMinimalGrid biquad leg replays from the shipped modules",
+  mgBq.control.length === 2 &&
+    mgFinite(mgBq) === mgEv.biquadFinite &&
+    mgBq.generator === mgEv.biquadGenerator &&
+    (!Object.isFrozen(mgBq.control[0])) === mgEv.biquadPointNotFrozen &&
+    mgBq.control.every((p, i) => p.envelope === mgSig.control[i].envelope)
+);
+check(
+  "controlMinimalGrid biquad identities hold in the bundled evidence",
+  mgEv.biquadFinite === true &&
+    mgEv.biquadGenerator === "lfo + biquad:lowpass2@4Hz Q0.7071067811865476" &&
+    mgEv.biquadPointNotFrozen === true
+);
+
 console.log(ok ? "verification: PASS" : "verification: FAIL");
 process.exitCode = ok ? 0 : 1;

@@ -1127,3 +1127,52 @@ test("T32: extreme step responses — fast sections measure, slow sections refus
   assert.throws(() => biquadStepResponse({ kind: "lowpass2", cutoffHz: 64, q: 32, sampleRateHz: fsx }, 512), R);
   assert.throws(() => biquadStepResponse({ kind: "lowpass2", cutoffHz: 63.999, q: 33, sampleRateHz: fsx }, 512), R);
 });
+
+test("T33: biquadControl on the minimal 2-point grid stays finite and keeps the wire", () => {
+  const sig = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / 128, steps: 1 });
+  assert.equal(sig.control.length, 2);
+  const expectWire = (r: ControlSignalV1, suffix: string): void => {
+    assert.equal(r.control.length, 2, `${suffix}: point count`);
+    assert.ok(Object.isFrozen(r), `${suffix}: record frozen`);
+    assert.ok(Object.isFrozen(r.control), `${suffix}: array frozen`);
+    assert.ok(
+      r.control.every((p) => Number.isFinite(p.x) && Number.isFinite(p.t) && Number.isFinite(p.envelope)),
+      `${suffix}: finite points ${JSON.stringify(r.control)}`,
+    );
+    assert.ok(
+      r.control.every((p, i) => p.envelope === sig.control[i]!.envelope),
+      `${suffix}: envelope preserved point for point`,
+    );
+    assert.equal(r.kind, "baby.maths.control-signal.v1", `${suffix}: kind`);
+    assert.equal(r.precision, "approximate", `${suffix}: precision`);
+    assert.equal(r.sampleRateHz, sig.sampleRateHz, `${suffix}: rate`);
+    assert.equal(r.generator, `lfo + ${suffix}`, `${suffix}: generator suffix`);
+    assert.ok(typeof r.method === "string" && r.method.length > 0, `${suffix}: method line`);
+    assert.deepEqual(r, JSON.parse(JSON.stringify(r)), `${suffix}: JSON round trip`);
+  };
+  // batch contract: biquadControl freezes record + control array but NOT the points
+  const normal = biquadControl(sig, { kind: "lowpass2", cutoffHz: 4, q: Math.SQRT1_2, sampleRateHz: 128 });
+  expectWire(normal, "biquad:lowpass2@4Hz Q0.7071067811865476");
+  assert.ok(!Object.isFrozen(normal.control[0]), "biquad point not frozen (batch contract)");
+  // extreme q and cutoff on two points stay finite
+  const edge = biquadControl(sig, { kind: "lowpass2", cutoffHz: 63.999, q: 32, sampleRateHz: 128 });
+  expectWire(edge, "biquad:lowpass2@63.999Hz Q32");
+  // extreme tiny cutoff with maximum gain stays finite
+  const tiny = biquadControl(sig, { kind: "peaking", cutoffHz: 1e-4, q: 32, gainDb: 36, sampleRateHz: 128 });
+  expectWire(tiny, "biquad:peaking@0.0001Hz Q32 dB36");
+  // deterministic at the edge
+  assert.deepEqual(biquadControl(sig, { kind: "lowpass2", cutoffHz: 63.999, q: 32, sampleRateHz: 128 }), edge);
+  // stage refusals still fire on the minimal grid
+  assert.throws(
+    () => biquadControl(sig, { kind: "lowpass2", cutoffHz: 64, q: 2, sampleRateHz: 128 }),
+    throwsCode("RANGE"),
+  );
+  assert.throws(
+    () => biquadControl(sig, { kind: "lowpass2", cutoffHz: 4, q: 33, sampleRateHz: 128 }),
+    throwsCode("RANGE"),
+  );
+  assert.throws(
+    () => biquadControl(sig, { kind: "lowpass2", cutoffHz: 4, q: 2, sampleRateHz: 128, gainDb: 6 } as never),
+    throwsCode("BAD_INPUT"),
+  );
+});
