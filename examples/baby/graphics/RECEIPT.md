@@ -82,6 +82,17 @@ wallpaper groups: published formalisms, no code copied). Zero runtime
 dependencies; no shared/core/other-framework files touched (write
 boundaries respected: `src/baby/graphics/`, `tests/baby_graphics*.test.ts`,
 `examples/baby/graphics/`).
+
+## Reconciliation with SIMON-BABY-INTEGRATE-002 (evidence freshness)
+
+Branch reconciled at `a2350da` (merged `8e7248c`, no conflicts) with the
+eyes rebase (`93f5629`) and clip detector (`4cb632b`); integrated suite
+**521/521**. Seed replay re-verified POST-MERGE: 25 artifacts byte-
+identical with **zero hash drift** against the table above — deterministic
+outputs survive shared-contract rebases. Harmonic Engraving animated frames
+048/120 inspected (motif travels, harmonic curve morphs, engraving
+character holds across the animation); hero PNG hash verified against the
+INTEGRATE-002 receipt.
 ## Stage B hardening pass (composition + export validity + seed replay)
 
 Composition tuned from visual review (headline clear of stipple; body copy

@@ -11,27 +11,16 @@
  * Clean-room MIT; deterministic; bounded (O(n^2) bbox overlaps, n <= 500).
  */
 import { DataBoundaryError } from "../../core/data.js";
-import {
-  PureFnContract,
-  SimonValue,
-  TYPE_NUM,
-  TYPE_TEXT,
-  typeList,
-  typeRecord,
-} from "../../core/types.js";
-import { freezeRec, relativeLuminance } from "./color.js";
+import { PureFnContract, SimonValue, TYPE_NUM, TYPE_TEXT, typeList } from "../../core/types.js";
+import { TYPE_ANALYSIS_METRIC, TYPE_ANALYSIS_REPORT } from "../shared/contracts.js";
+import { assertFinite, freezeRec, relativeLuminance } from "./color.js";
 import { TYPE_SCENE } from "./element.js";
 
-export const TYPE_METRIC = typeRecord({ name: TYPE_TEXT, value: TYPE_NUM, unit: TYPE_TEXT, precision: TYPE_TEXT });
-export const TYPE_ANALYSIS = typeRecord({
-  subjectId: TYPE_TEXT,
-  framework: TYPE_TEXT,
-  kind: TYPE_TEXT,
-  metrics: typeList(TYPE_METRIC),
-  descriptors: typeList(TYPE_TEXT),
-  warnings: typeList(TYPE_TEXT),
-  uncertainty: typeList(TYPE_TEXT),
-});
+// Single source of truth: the closed simon.baby.v1 shapes from the shared
+// delta (SIMON-BABY-INTEGRATE-001). Structural equality with the previous
+// local derivation is pinned by tests.
+export const TYPE_METRIC = TYPE_ANALYSIS_METRIC;
+export const TYPE_ANALYSIS = TYPE_ANALYSIS_REPORT;
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -262,6 +251,36 @@ export const EYES_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
         warnings: Object.freeze(warnings),
         uncertainty: Object.freeze(uncertainty),
       }) as unknown as SimonValue;
+    },
+  },
+  {
+    name: "gfx.clipped_indices",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "scene", type: TYPE_SCENE },
+      { name: "canvasWidth", type: TYPE_NUM },
+      { name: "canvasHeight", type: TYPE_NUM },
+    ],
+    returnType: typeList(TYPE_NUM),
+    summary:
+      "Artificial Eyes clipping check: indices of elements whose bounding box extends beyond the [0..width]x[0..height] export canvas (silent crop detector); empty list when everything is inside",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const scene = args[0] as unknown as SceneRec;
+      if (!scene || scene.kind !== "scene" || !Array.isArray(scene.elements)) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.clipped_indices.scene must be a graphic_scene");
+      }
+      const w = assertFinite(args[1], "gfx.clipped_indices.canvasWidth");
+      const h = assertFinite(args[2], "gfx.clipped_indices.canvasHeight");
+      if (w <= 0 || w > 100000 || h <= 0 || h > 100000) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.clipped_indices canvas must be in (0,100000], got ${w}x${h}`);
+      }
+      const out: number[] = [];
+      scene.elements.forEach((elRaw, i) => {
+        const b = elBox(elRaw as unknown as ElRec);
+        if (b.x1 < -0.5 || b.y1 < -0.5 || b.x2 > w + 0.5 || b.y2 > h + 0.5) out.push(i);
+      });
+      return Object.freeze(out);
     },
   },
 ]);

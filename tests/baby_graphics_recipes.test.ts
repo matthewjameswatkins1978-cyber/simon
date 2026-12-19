@@ -177,3 +177,37 @@ test("baby.graphics eyes: analysis reports labelled metrics, never a single scor
   const rep2 = call("gfx.analyse_scene", [empty, "empty"]) as unknown as { descriptors: string[] };
   assert.ok(rep2.descriptors.includes("empty-scene"));
 });
+
+test("baby.graphics eyes: clipped_indices detects silent canvas crops (demo regression)", () => {
+  const mkEl = (fields: Record<string, unknown>) => ({
+    shape: "circle", x: 0, y: 0, x1: 0, y1: 0, x2: 0, y2: 0, cx: 0, cy: 0, r: 0,
+    width: 0, height: 0, strokeWidth: 1.5, size: 14, opacity: 1,
+    fill: "none", stroke: "none", content: "", transform: "", points: [],
+    ...fields,
+  });
+  // the Harmonic Engraving demo clipped its hex motif at the canvas corner;
+  // this detector is the Artificial Eyes response (commission: overlaps AND clipping)
+  const scene = {
+    kind: "scene", background: "#ffffff",
+    elements: [
+      mkEl({ shape: "rect", x: 10, y: 10, width: 20, height: 20, fill: "#123456" }), // inside
+      mkEl({ shape: "circle", cx: -8, cy: 30, r: 10, fill: "#654321" }),             // pokes out left
+      mkEl({ shape: "rect", x: 80, y: 80, width: 40, height: 40, fill: "#abcdef" }), // pokes out bottom-right
+      mkEl({ shape: "line", x1: 0, y1: 0, x2: 100, y2: 100, stroke: "#000000" }),   // fits exactly: touching edges is NOT clipping
+    ],
+  } as unknown as SimonValue;
+  const clipped = call("gfx.clipped_indices", [scene, 100, 100]) as number[];
+  assert.deepEqual(clipped, [1, 2]);
+  // off-canvas at the origin side stays clipped at any canvas size
+  assert.deepEqual(call("gfx.clipped_indices", [scene, 1000, 1000]), [1]);
+  // a fully in-bounds scene reports empty
+  const inner = {
+    kind: "scene", background: "#ffffff",
+    elements: [mkEl({ shape: "rect", x: 10, y: 10, width: 20, height: 20, fill: "#123456" })],
+  } as unknown as SimonValue;
+  assert.deepEqual(call("gfx.clipped_indices", [inner, 100, 100]), []);
+  // determinism + refusals
+  assert.deepEqual(call("gfx.clipped_indices", [scene, 100, 100]), clipped);
+  assert.throws(() => call("gfx.clipped_indices", [scene, 0, 100]), DataBoundaryError);
+  assert.throws(() => call("gfx.clipped_indices", [scene, 100, -5]), DataBoundaryError);
+});
