@@ -437,3 +437,36 @@ test("T14: response refusals (zero numerator, bad frequency, missing rate)", () 
     "missing explicit sample rate refuses",
   );
 });
+
+test("T15: numerical quality: overflow refuses, tiny cutoffs refuse, subnormals stay finite", () => {
+  // extreme finite inputs overflow the direct form: refuse RANGE
+  assert.throws(
+    () => biquadSamples([1.7e308, -1.7e308], { kind: "lowpass2", cutoffHz: fc, q: 1, sampleRateHz: fs }),
+    throwsCode("RANGE"),
+    "biquad overflow refuses",
+  );
+  // a cutoff whose 1 - cos w0 rounds to 0 would give 0/0 in the DC prime: refuse
+  assert.throws(
+    () => biquadCoefficients({ kind: "lowpass2", cutoffHz: 1e-8, q: 1 }, fs),
+    throwsCode("RANGE"),
+    "tiny cutoff refuses in biquadCoefficients",
+  );
+  assert.throws(
+    () => biquadSamples([0.1, 0.2], { kind: "notch", cutoffHz: 1e-8, q: 1, sampleRateHz: fs }),
+    throwsCode("RANGE"),
+    "tiny cutoff refuses in biquadSamples",
+  );
+  // just above the rounding edge the section still exists and is finite
+  const okC = biquadCoefficients({ kind: "lowpass2", cutoffHz: 1e-6, q: 1 }, fs);
+  assert.ok(okC.b0 > 0 && okC.b0 < 0.1 && Math.abs(okC.a2) < 1, `edge coefficients ${JSON.stringify(okC)}`);
+  // subnormal constant stream stays finite through every section kind
+  const tiny = Number.MIN_VALUE;
+  for (const kind of ["lowpass2", "highpass2", "bandpass", "notch", "allpass", "peaking"] as const) {
+    const spec: BiquadSpec & { sampleRateHz: number } =
+      kind === "peaking"
+        ? { kind, cutoffHz: fc, q: 1, gainDb: 6, sampleRateHz: fs }
+        : { kind, cutoffHz: fc, q: 1, sampleRateHz: fs };
+    const out = biquadSamples([tiny, tiny, tiny, tiny], spec);
+    assert.ok([...out].every((v) => Number.isFinite(v) && Math.abs(v) <= 4 * tiny), `${kind} subnormal out ${[...out]}`);
+  }
+});

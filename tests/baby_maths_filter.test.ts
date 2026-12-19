@@ -277,3 +277,32 @@ test("T9: structural response identities and refusals", () => {
     "missing explicit sample rate refuses",
   );
 });
+
+test("T10: numerical quality: overflow refuses, tiny cutoffs refuse, subnormals stay finite", () => {
+  // opposite extremes overflow the convex update: refuse RANGE, never return Infinity/NaN
+  for (const kind of ["lowpass", "highpass"] as const) {
+    assert.throws(
+      () => filterSamples([1e308, -1e308], { kind, cutoffHz: fc, sampleRateHz: fs }),
+      throwsCode("RANGE"),
+      `${kind} overflow refuses`,
+    );
+  }
+  // a cutoff whose alpha rounds to 0 refuses instead of silently doing nothing
+  assert.throws(() => onePoleAlpha(1e-15, fs), throwsCode("RANGE"), "tiny cutoff refuses in onePoleAlpha");
+  assert.throws(
+    () => filterSamples([0, 1, 0], { kind: "lowpass", cutoffHz: 1e-15, sampleRateHz: fs }),
+    throwsCode("RANGE"),
+    "tiny cutoff refuses in filterSamples",
+  );
+  // just above the rounding edge alpha is still representable and positive
+  assert.ok(onePoleAlpha(1e-12, fs) > 0);
+  // subnormal inputs stay finite (priming keeps a constant subnormal stream exact)
+  const tiny = Number.MIN_VALUE;
+  const lpSub = filterSamples([tiny, tiny, tiny, tiny], { kind: "lowpass", cutoffHz: fc, sampleRateHz: fs });
+  assert.ok([...lpSub].every((v) => Number.isFinite(v)) && lpSub.every((v) => v === tiny));
+  const hpSub = filterSamples([tiny, tiny, tiny, tiny], { kind: "highpass", cutoffHz: fc, sampleRateHz: fs });
+  assert.ok([...hpSub].every((v) => Number.isFinite(v)) && hpSub.every((v) => v === 0));
+  // a decaying tail from a subnormal stays finite and non-negative
+  const tail = filterSamples([tiny, 0, 0, 0, 0, 0, 0, 0], { kind: "lowpass", cutoffHz: fc, sampleRateHz: fs });
+  assert.ok([...tail].every((v) => Number.isFinite(v) && v >= 0));
+});

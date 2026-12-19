@@ -106,6 +106,15 @@ export function biquadCoefficients(spec: BiquadSpec, sampleRateHz: number): Biqu
   const cosW0 = Math.cos(w0);
   const sinW0 = Math.sin(w0);
   const alpha = sinW0 / (2 * spec.q);
+  // Central coefficient (1 - cos w0) must be representable: when it rounds
+  // to 0 the section degenerates (zero numerator, poles at z = 1) and the
+  // steady-DC prime would divide by 0.
+  if (!(alpha > 0) || !(1 - cosW0 > 0)) {
+    fail(
+      "RANGE",
+      `cutoffHz ${spec.cutoffHz} is too small relative to sampleRateHz ${sampleRateHz}: 1 - cos w0 rounds to 0 (coefficients degenerate)`,
+    );
+  }
   let b0: number;
   let b1: number;
   let b2: number;
@@ -269,6 +278,9 @@ const runBiquad = (x: readonly number[], c: BiquadCoefficients): number[] => {
     const y = b0 * xv + s1;
     s1 = b1 * xv - a1 * y + s2;
     s2 = b2 * xv - a2 * y;
+    if (!isFin(y) || !isFin(s1) || !isFin(s2)) {
+      fail("RANGE", `biquad output overflowed to a non-finite value at sample ${k}: finite inputs are too large for this section`);
+    }
     out[k] = pos0(y);
   }
   return out;

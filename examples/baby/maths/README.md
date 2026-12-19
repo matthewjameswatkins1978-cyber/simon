@@ -70,6 +70,45 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 11: numerical-quality pass (overflow refusal and degenerate-cutoff refusal)
+
+Two long-standing numerical hazards in the recursive families are now explicit
+refusals instead of silent corruption:
+
+- **Overflow to non-finite.** `filterSamples` / `filterControl` and
+  `biquadSamples` / `biquadControl` accept any finite input stream, but an
+  extreme finite input (opposite `1e308`-scale extremes, `1.7e308` in the
+  direct form) can overflow an intermediate to `Infinity`/`NaN`. Both runners
+  now check state and output after every sample and refuse `RANGE`
+  ("... output overflowed to a non-finite value at sample k: finite inputs are
+  too large for this section") before any non-finite sample can escape —
+  no partial frozen record is ever returned.
+- **Degenerate tiny cutoffs.** A cutoff so small relative to the sample rate
+  that `alpha = 1 - exp(-2 pi fc / fs)` rounds to 0 (one-pole) or
+  `1 - cos w0` rounds to 0 (biquad at `fc ~ 1e-8 Hz` on a 128 Hz grid) silently
+  did nothing or produced `0/0 = NaN` in the steady-DC prime. Both now refuse
+  `RANGE` ("cutoffHz ... is too small relative to sampleRateHz ..."), and this
+  check lives inside the shared alpha / coefficient validation so
+  `onePoleAlpha`, `onePoleGain`, `onePoleResponse`, `biquadCoefficients`,
+  `biquadGain` and `biquadResponse` refuse consistently. Just above the edge
+  (`1e-12 Hz` one-pole, `1e-6 Hz` biquad on 128 Hz) the section still exists
+  and stays finite.
+
+Subnormal inputs (`Number.MIN_VALUE`) stay finite through every section kind:
+priming keeps a constant subnormal lowpass stream exact, the highpass returns
+exact zeros on it, and a decaying subnormal tail stays finite and
+non-negative. Subnormal tails from normal inputs need more than the 4096-point
+ceiling before reaching the subnormal range, so they are out of scope for a
+single bounded call and are documented rather than tested.
+
+Tests T10 (`tests/baby_maths_filter.test.ts`) and T15
+(`tests/baby_maths_biquad.test.ts`): overflow refusals for both kinds, tiny
+cutoff refusals through the alpha/coefficient path, edge coefficients finite,
+subnormal streams finite through all six biquad kinds. Index Layer C docs and
+diagnostics hints updated for both families. The demo/evidence bundle is
+unchanged (`lab_evidence.json` fingerprint `d5a9ec21`). `npm test` 585/585
+pass.
+
 ## Batch 10: one-pole phase and group delay (`onePoleResponse`)
 
 `onePoleResponse(freqHz, spec)` gives the one-pole family the same frozen

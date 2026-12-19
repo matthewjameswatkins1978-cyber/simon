@@ -54,7 +54,11 @@ const onePoleAlphaFor = (spec: OnePoleSpec, sampleRateHz: number): number => {
   if (spec.cutoffHz >= sampleRateHz / 2) {
     fail("RANGE", `cutoffHz ${spec.cutoffHz} must stay below Nyquist (${sampleRateHz / 2} Hz)`);
   }
-  return 1 - Math.exp((-2 * Math.PI * spec.cutoffHz) / sampleRateHz);
+  const alpha = 1 - Math.exp((-2 * Math.PI * spec.cutoffHz) / sampleRateHz);
+  if (!(alpha > 0)) {
+    fail("RANGE", `cutoffHz ${spec.cutoffHz} is too small relative to sampleRateHz ${sampleRateHz}: alpha rounds to 0`);
+  }
+  return alpha;
 };
 
 /** Smoothing coefficient for a one-pole filter: alpha = 1 - exp(-2*pi*fc/fs). */
@@ -160,6 +164,9 @@ const runOnePole = (x: readonly number[], kind: FilterKind, alpha: number): numb
     out[0] = state;
     for (let k = 1; k < x.length; k++) {
       state = state + alpha * (x[k]! - state);
+      if (!isFin(state)) {
+        fail("RANGE", `filter output overflowed to a non-finite value at sample ${k}: finite inputs are too large for this section`);
+      }
       out[k] = state;
     }
   } else {
@@ -167,7 +174,11 @@ const runOnePole = (x: readonly number[], kind: FilterKind, alpha: number): numb
     out[0] = 0;
     for (let k = 1; k < x.length; k++) {
       state = state + alpha * (x[k]! - state);
-      out[k] = x[k]! - state;
+      const y = x[k]! - state;
+      if (!isFin(state) || !isFin(y)) {
+        fail("RANGE", `filter output overflowed to a non-finite value at sample ${k}: finite inputs are too large for this section`);
+      }
+      out[k] = y;
     }
   }
   return out;
