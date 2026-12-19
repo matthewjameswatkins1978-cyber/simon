@@ -70,6 +70,37 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 43: band-limit time-design summary — `BandLimitTimeDesign`, `bandLimitTimeDesign`
+
+Frozen time-design summary for the band-limit cascade (one-pole highpass at
+`lowCutoffHz`, then lowpass at `highCutoffHz`), composing shipped helpers with
+**no filtering arithmetic of its own**:
+`bandLimitTimeDesign(lowCutoffHz, highCutoffHz, sampleRateHz)` takes
+`spanOctaves` from `bandLimitSpanOctaves` (which validates both corners in
+`(0, Nyquist)`, `low < high`, and a finite positive rate) and one frozen
+`OnePoleTimeDesign` per corner from `onePoleTimeDesign`. Returns frozen
+`{ kind: "bandLimitTimeDesign", lowCutoffHz, highCutoffHz, spanOctaves,
+sampleRateHz, lowCorner, highCorner }`; record and nested corners frozen;
+deterministic. Refusals propagate unchanged as `RANGE` from those helpers.
+
+**Honesty note:** the two corners are designed independently — the cascade's
+realised crossover is not asserted here (the measured response stays in
+`bandLimitResponse`).
+
+Evidence (`lab_evidence.json` fingerprint `4233d8f5`, superseding
+`8f2e94f6`): the batch-28 design (`4..16 Hz` at `128 Hz`) reports
+`spanOctaves 2`, low corner `tau 39.789 ms` / `rise 87.425 ms`, high corner
+`tau 9.947 ms` / `rise 21.856 ms`, with the low corner strictly slower.
+
+Tests `tests/baby_maths_filter.test.ts` T33: frozen record and nested
+corners, span equality with shipped `bandLimitSpanOctaves` and hand
+`log2(16/4)`, nested equality with `onePoleTimeDesign`, hand `tau`/`rise`/
+`settling` closed forms, Nyquist fractions, low-slower-than-high ordering,
+determinism, and the full `RANGE` matrix (order, equal, non-positive,
+non-finite, Nyquist corners, bad rates). `mustExport` and Layer C docs
+extended; demo adds `bandTimeDesign` evidence with two `verify.mjs` gates;
+receipt filed in `receipts/batch-43.md`. `npm test` **633/633 pass**.
+
 ## Batch 42: uniform stage table — `FilterChainStageDescriptor`, `FilterChainFootprint`, `filterChainFootprint`
 
 Uniform per-stage descriptor table for a chain, composed from the shipped DC

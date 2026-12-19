@@ -61,6 +61,7 @@ import {
   bandLimitResponse,
   bandLimitSpanOctaves,
   bandLimitCorners,
+  bandLimitTimeDesign,
   asymSmoothRiseDesign,
   asymSmoothSamples,
   asymSmoothControl,
@@ -505,6 +506,7 @@ const bandDesignSpanBack = bandLimitSpanOctaves(
   bandDesignCorners.highCutoffHz,
   FS_DESIGN,
 );
+const bandTimeDesign = bandLimitTimeDesign(bandDesignCorners.lowCutoffHz, bandDesignCorners.highCutoffHz, FS_DESIGN);
 const asymDesign = asymSmoothRiseDesign(0.02, 0.2, FS_DESIGN);
 const asymDesignStep = asymSmoothStepResponse(asymDesign, 512);
 const asymFall = asymSmoothFallResponse(asymDesign, 512);
@@ -752,7 +754,26 @@ const report = {
     lowCutoffHz: bandDesignCorners.lowCutoffHz,
     highCutoffHz: bandDesignCorners.highCutoffHz,
     spanBackOctaves: bandDesignSpanBack,
-  },  asymDesign: {
+  },
+  bandTimeDesign: {
+    kind: bandTimeDesign.kind,
+    lowCutoffHz: bandTimeDesign.lowCutoffHz,
+    highCutoffHz: bandTimeDesign.highCutoffHz,
+    spanOctaves: bandTimeDesign.spanOctaves,
+    sampleRateHz: bandTimeDesign.sampleRateHz,
+    lowAlpha: bandTimeDesign.lowCorner.alpha,
+    lowTauSeconds: bandTimeDesign.lowCorner.tauSeconds,
+    lowRiseSeconds: bandTimeDesign.lowCorner.riseTimeSeconds,
+    lowSettlingSeconds: bandTimeDesign.lowCorner.settlingTimeSeconds,
+    lowNyquistFraction: bandTimeDesign.lowCorner.cutoffFractionOfNyquist,
+    highAlpha: bandTimeDesign.highCorner.alpha,
+    highTauSeconds: bandTimeDesign.highCorner.tauSeconds,
+    highRiseSeconds: bandTimeDesign.highCorner.riseTimeSeconds,
+    highSettlingSeconds: bandTimeDesign.highCorner.settlingTimeSeconds,
+    highNyquistFraction: bandTimeDesign.highCorner.cutoffFractionOfNyquist,
+    nyquistHz: bandTimeDesign.highCorner.nyquistHz,
+  },
+  asymDesign: {
     attackRiseSeconds: asymDesign.attackRiseSeconds,
     releaseRiseSeconds: asymDesign.releaseRiseSeconds,
     attackCutoffHz: asymDesign.attackCutoffHz,
@@ -1018,6 +1039,7 @@ console.log(`  slewLimit: 8/s at ${(1 / dt).toFixed(0)} Hz; step ${slewStep.map(
 console.log(`  shelf (12 dB @ 8 Hz, q=1/sqrt2): lowshelf DC ${shelfLowDc.toFixed(4)} fc ${shelfLowFc.toFixed(4)} Nyq ${shelfLowNyq.toFixed(4)}; highshelf DC ${shelfHighDc.toFixed(4)} fc ${shelfHighFc.toFixed(4)} Nyq ${shelfHighNyq.toFixed(4)}; constant primed ${shelfFlatFirst.toFixed(4)}`);
 console.log(`  step response: one-pole 4 Hz rise ${stepOnePole.riseTimeSamples.toFixed(3)} samples (${(stepOnePole.riseTimeSeconds * 1000).toFixed(1)} ms), settling ${stepOnePole.settlingSamples}, overshoot ${stepOnePole.overshootFraction}, monotone ${stepOnePole.monotone}; lowpass2 q=4 overshoot ${(stepResonant.overshootFraction * 100).toFixed(1)}%, rise ${stepResonant.riseTimeSamples.toFixed(3)} samples, settles at ${stepResonant.settlingSamples}; lowshelf step final ${stepShelf.finalValue.toFixed(4)}, overshoot ${(stepShelf.overshootFraction * 100).toFixed(1)}%`);
 console.log(`  band design around 8 Hz, 2 octaves at 128 Hz: corners ${bandDesignCorners.lowCutoffHz.toFixed(6)}..${bandDesignCorners.highCutoffHz.toFixed(6)} Hz, span back ${bandDesignSpanBack.toFixed(6)} octaves`);
+console.log(`  band time design: span ${bandTimeDesign.spanOctaves} octaves; low corner tau ${(bandTimeDesign.lowCorner.tauSeconds * 1000).toFixed(3)} ms, rise ${(bandTimeDesign.lowCorner.riseTimeSeconds * 1000).toFixed(3)} ms; high corner tau ${(bandTimeDesign.highCorner.tauSeconds * 1000).toFixed(3)} ms, rise ${(bandTimeDesign.highCorner.riseTimeSeconds * 1000).toFixed(3)} ms`);
 console.log(`  asym rise design (attack 20 ms / release 200 ms at 128 Hz): attack cutoff ${asymDesign.attackCutoffHz.toFixed(6)} Hz (alpha ${asymDesign.attackAlpha.toFixed(6)}), release cutoff ${asymDesign.releaseCutoffHz.toFixed(6)} Hz (alpha ${asymDesign.releaseAlpha.toFixed(6)}); measured upward step rise ${(asymDesignStep.riseTimeSeconds * 1000).toFixed(4)} ms`);
 
 console.log(`  asym fall design (same corners, downward step): measured 90%-to-10% fall ${(asymFall.fallTimeSeconds * 1000).toFixed(4)} ms (${asymFall.fallTimeSamples.toFixed(3)} samples), settles ${asymFall.settlingSamples} samples (${(asymFall.settlingTimeSeconds * 1000).toFixed(4)} ms), monotone ${asymFall.monotone}, finalValue ${asymFall.finalValue}`);

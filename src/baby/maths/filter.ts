@@ -569,6 +569,47 @@ export function bandLimitCorners(centerHz: number, spanOctaves: number, sampleRa
   bandLimitAlphas({ lowCutoffHz, highCutoffHz }, sampleRateHz);
   return Object.freeze({ centerHz, spanOctaves, lowCutoffHz, highCutoffHz, sampleRateHz });
 }
+/** Frozen time-design summary for a band-limit cascade: span plus both corners. */
+export interface BandLimitTimeDesign {
+  readonly kind: "bandLimitTimeDesign";
+  readonly lowCutoffHz: number;
+  readonly highCutoffHz: number;
+  readonly spanOctaves: number;
+  readonly sampleRateHz: number;
+  readonly lowCorner: OnePoleTimeDesign;
+  readonly highCorner: OnePoleTimeDesign;
+}
+
+/**
+ * Frozen time-design summary for the band-limit cascade (one-pole highpass
+ * at lowCutoffHz, then lowpass at highCutoffHz), composing shipped helpers
+ * with no filtering arithmetic of its own: spanOctaves from
+ * bandLimitSpanOctaves (which validates both corners in (0, Nyquist),
+ * low < high, and a finite positive rate) and one frozen OnePoleTimeDesign
+ * per corner from onePoleTimeDesign. Refusals propagate unchanged as RANGE
+ * from those helpers; record and nested corners are frozen; deterministic.
+ * HONESTY NOTE: the two corners are designed independently — the cascade's
+ * realised crossover is not asserted here (see bandLimitResponse for the
+ * measured response).
+ */
+export function bandLimitTimeDesign(
+  lowCutoffHz: number,
+  highCutoffHz: number,
+  sampleRateHz: number,
+): BandLimitTimeDesign {
+  const spanOctaves = bandLimitSpanOctaves(lowCutoffHz, highCutoffHz, sampleRateHz);
+  const lowCorner = onePoleTimeDesign(lowCutoffHz, sampleRateHz);
+  const highCorner = onePoleTimeDesign(highCutoffHz, sampleRateHz);
+  return Object.freeze({
+    kind: "bandLimitTimeDesign" as const,
+    lowCutoffHz,
+    highCutoffHz,
+    spanOctaves,
+    sampleRateHz,
+    lowCorner,
+    highCorner,
+  }) as unknown as BandLimitTimeDesign;
+}
 
 /** Band-limit body: one-pole highpass at the low corner, then one-pole lowpass at the high corner. */
 const runBandLimit = (x: readonly number[], lowAlpha: number, highAlpha: number): number[] =>

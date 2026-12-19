@@ -35,6 +35,7 @@ import {
   asymSmoothStepResponse,
   asymSmoothFallResponse,
   asymSmoothTimeDesign,
+  bandLimitTimeDesign,
   slewLimitStepResponse,
   FILTER_LIMITS,
   lfoControl,
@@ -1404,4 +1405,52 @@ test("T32: asymSmoothTimeDesign bundles rise/fall design and analytic time const
   assert.throws(() => asymSmoothTimeDesign(0.02, 0.2, fs, 4097), R);
   assert.throws(() => asymSmoothTimeDesign(1e-4, 0.2, fs, 512), R); // cutoff at/above Nyquist
   assert.throws(() => asymSmoothTimeDesign(0.02, 0.2, fs, 2), R); // window too short
+});
+
+test("T33: bandLimitTimeDesign summarises both corners and the octave span", () => {
+  const R = throwsCode("RANGE");
+  const d = bandLimitTimeDesign(4, 16, 128);
+  assert.ok(Object.isFrozen(d));
+  assert.ok(Object.isFrozen(d.lowCorner));
+  assert.ok(Object.isFrozen(d.highCorner));
+  assert.equal(d.kind, "bandLimitTimeDesign");
+  assert.equal(d.lowCutoffHz, 4);
+  assert.equal(d.highCutoffHz, 16);
+  assert.equal(d.sampleRateHz, 128);
+  // span from the shipped helper, and the hand oracle log2(16/4) = 2
+  assert.equal(d.spanOctaves, bandLimitSpanOctaves(4, 16, 128));
+  assert.equal(d.spanOctaves, 2);
+  assert.equal(d.spanOctaves, Math.log2(16 / 4));
+  // nested corners equal the shipped one-pole time designs exactly
+  assert.deepEqual(d.lowCorner, onePoleTimeDesign(4, 128));
+  assert.deepEqual(d.highCorner, onePoleTimeDesign(16, 128));
+  assert.equal(d.lowCorner.cutoffHz, 4);
+  assert.equal(d.highCorner.cutoffHz, 16);
+  assert.equal(d.lowCorner.alpha, onePoleAlpha(4, 128));
+  assert.equal(d.lowCorner.tauSeconds, 1 / (2 * Math.PI * 4));
+  assert.equal(d.lowCorner.riseTimeSeconds, Math.log(9) / (2 * Math.PI * 4));
+  assert.equal(d.lowCorner.settlingTimeSeconds, Math.log(50) / (2 * Math.PI * 4));
+  assert.equal(d.lowCorner.cutoffFractionOfNyquist, 4 / 64);
+  assert.equal(d.highCorner.cutoffFractionOfNyquist, 16 / 64);
+  assert.equal(d.highCorner.nyquistHz, 64);
+  // the low corner is slower: larger tau, rise and settling
+  assert.ok(d.lowCorner.tauSeconds > d.highCorner.tauSeconds);
+  assert.ok(d.lowCorner.riseTimeSeconds > d.highCorner.riseTimeSeconds);
+  assert.ok(d.lowCorner.settlingTimeSeconds > d.highCorner.settlingTimeSeconds);
+  // deterministic
+  assert.deepEqual(bandLimitTimeDesign(4, 16, 128), d);
+  // refusal matrix: order, bounds, rate (RANGE family)
+  assert.throws(() => bandLimitTimeDesign(16, 4, 128), R);
+  assert.throws(() => bandLimitTimeDesign(4, 4, 128), R);
+  assert.throws(() => bandLimitTimeDesign(0, 16, 128), R);
+  assert.throws(() => bandLimitTimeDesign(-4, 16, 128), R);
+  assert.throws(() => bandLimitTimeDesign(4, Number.NaN, 128), R);
+  assert.throws(() => bandLimitTimeDesign(4, 64, 128), R); // high corner at Nyquist
+  assert.throws(() => bandLimitTimeDesign(64, 100, 128), R); // low corner at Nyquist
+  assert.throws(() => bandLimitTimeDesign(4, 16, 0), R);
+  assert.throws(() => bandLimitTimeDesign(4, 16, -128), R);
+  assert.throws(() => bandLimitTimeDesign(4, 16, Number.NaN), R);
+  // non-object-ish inputs still refuse through the shipped validators
+  assert.throws(() => bandLimitTimeDesign(undefined as never, 16, 128), R);
+  assert.throws(() => bandLimitTimeDesign(4, 16, undefined as never), R);
 });

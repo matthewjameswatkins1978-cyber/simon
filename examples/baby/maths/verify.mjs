@@ -20,6 +20,7 @@ import {
   bandLimitResponse,
   bandLimitSpanOctaves,
   bandLimitCorners,
+  bandLimitTimeDesign,
   asymSmoothRiseDesign,
   asymSmoothSamples,
   slewLimitSamples,
@@ -1331,6 +1332,51 @@ check(
       (s, i) => s.dcGain === cfDc.stageGains[i].dcGain
     ) &&
     cfEv.stages[1].parameters.gainDb === 6
+);
+
+// batch 43: bandLimitTimeDesign replays and composes shipped corner designs
+const btdEv = file.evidence.bandTimeDesign;
+const btdAgain = bandLimitTimeDesign(btdEv.lowCutoffHz, btdEv.highCutoffHz, btdEv.sampleRateHz);
+check(
+  "bandLimitTimeDesign replays from the shipped modules",
+  Object.isFrozen(btdAgain) &&
+    Object.isFrozen(btdAgain.lowCorner) &&
+    Object.isFrozen(btdAgain.highCorner) &&
+    btdAgain.kind === btdEv.kind &&
+    btdAgain.lowCutoffHz === btdEv.lowCutoffHz &&
+    btdAgain.highCutoffHz === btdEv.highCutoffHz &&
+    btdAgain.spanOctaves === btdEv.spanOctaves &&
+    btdAgain.sampleRateHz === btdEv.sampleRateHz &&
+    btdAgain.lowCorner.alpha === btdEv.lowAlpha &&
+    btdAgain.lowCorner.tauSeconds === btdEv.lowTauSeconds &&
+    btdAgain.lowCorner.riseTimeSeconds === btdEv.lowRiseSeconds &&
+    btdAgain.lowCorner.settlingTimeSeconds === btdEv.lowSettlingSeconds &&
+    btdAgain.lowCorner.cutoffFractionOfNyquist === btdEv.lowNyquistFraction &&
+    btdAgain.highCorner.alpha === btdEv.highAlpha &&
+    btdAgain.highCorner.tauSeconds === btdEv.highTauSeconds &&
+    btdAgain.highCorner.riseTimeSeconds === btdEv.highRiseSeconds &&
+    btdAgain.highCorner.settlingTimeSeconds === btdEv.highSettlingSeconds &&
+    btdAgain.highCorner.cutoffFractionOfNyquist === btdEv.highNyquistFraction &&
+    btdAgain.highCorner.nyquistHz === btdEv.nyquistHz
+);
+check(
+  "bandLimitTimeDesign identities hold in the bundled evidence",
+  btdEv.kind === "bandLimitTimeDesign" &&
+    btdEv.spanOctaves === 2 &&
+    btdEv.spanOctaves === Math.log2(btdEv.highCutoffHz / btdEv.lowCutoffHz) &&
+    btdEv.lowCutoffHz === 4 &&
+    btdEv.highCutoffHz === 16 &&
+    btdEv.sampleRateHz === 128 &&
+    btdEv.nyquistHz === 64 &&
+    Math.abs(btdEv.lowTauSeconds * 2 * Math.PI * btdEv.lowCutoffHz - 1) <= 1e-12 &&
+    Math.abs(btdEv.highTauSeconds * 2 * Math.PI * btdEv.highCutoffHz - 1) <= 1e-12 &&
+    Math.abs(btdEv.lowRiseSeconds / btdEv.lowTauSeconds - Math.log(9)) <= 1e-12 &&
+    Math.abs(btdEv.lowSettlingSeconds / btdEv.lowTauSeconds - Math.log(50)) <= 1e-12 &&
+    btdEv.lowTauSeconds > btdEv.highTauSeconds &&
+    btdEv.lowRiseSeconds > btdEv.highRiseSeconds &&
+    btdEv.lowSettlingSeconds > btdEv.highSettlingSeconds &&
+    btdEv.lowNyquistFraction > 0 && btdEv.lowNyquistFraction < 1 &&
+    btdEv.highNyquistFraction > 0 && btdEv.highNyquistFraction < 1
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

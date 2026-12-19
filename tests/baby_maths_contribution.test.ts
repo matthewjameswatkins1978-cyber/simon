@@ -125,6 +125,7 @@ test("C3: module surface re-export is complete (index pulls every engine)", asyn
     "asymSmoothStepResponse",
     "asymSmoothFallResponse",
     "asymSmoothTimeDesign",
+    "bandLimitTimeDesign",
     "slewLimitStepResponse",
     "biquadStepResponse",
     "biquadTimeDesign",
