@@ -94,7 +94,7 @@ export interface ExecuteRequest {
   readonly limits?: BabyResourceLimits;
   readonly maxWorkUnits?: number;
   readonly signal?: AbortSignal;
-  /** Trusted host media handles: required when inputs contain handle values (I03). */
+  /** Trusted host media handle registry + session for resolving audio_ref/raster_ref inputs. */
   readonly mediaHandles?: { readonly registry: MediaHandleRegistry; readonly sessionId: string };
 }
 
@@ -371,6 +371,65 @@ function refusal(
   return { ok: false, code, message, diagnostics, ...base };
 }
 
+function expectedDomainForPort(
+  portKey: string,
+  contractById: ReadonlyMap<string, ReturnType<ComponentRegistry["get"]>>
+): "audio" | "raster" | undefined {
+  const dot = portKey.indexOf(".");
+  if (dot <= 0) return undefined;
+  const nodeId = portKey.slice(0, dot);
+  const portName = portKey.slice(dot + 1);
+  const contract = contractById.get(nodeId);
+  const port = contract?.inputs.find((p) => p.name === portName);
+  if (port?.signalKind === "audio_ref") return "audio";
+  if (port?.signalKind === "raster_ref") return "raster";
+  return undefined;
+}
+
+function canonicalizeHandles(
+  value: SignalValue,
+  expectedDomain: "audio" | "raster" | undefined,
+  mediaHandles: ExecuteRequest["mediaHandles"],
+  limits: BabyResourceLimits,
+  path: string,
+  depth = 0
+): { readonly ok: true; readonly value: SignalValue } | { readonly ok: false; readonly message: string } {
+  if (depth > 16) return { ok: false, message: `Handle scan exceeded max depth at '${path}'` };
+  if (value === null || typeof value !== "object") {
+    return { ok: true, value };
+  }
+  if (Array.isArray(value)) {
+    const out: SignalValue[] = [];
+    for (let i = 0; i < value.length; i++) {
+      const r = canonicalizeHandles(value[i]!, expectedDomain, mediaHandles, limits, `${path}[${i}]`, depth + 1);
+      if (!r.ok) return r;
+      out.push(r.value);
+    }
+    return { ok: true, value: out };
+  }
+  const rec = value as Record<string, SignalValue>;
+  if (rec.kind === "handle") {
+    if (!mediaHandles) {
+      return { ok: false, message: `Media handle at '${path}' requires trusted host mediaHandles context` };
+    }
+    const verified = mediaHandles.registry.verify(rec, mediaHandles.sessionId, expectedDomain);
+    if (!verified.ok) {
+      return { ok: false, message: `Handle at '${path}' refused: ${verified.code} — ${verified.message}` };
+    }
+    if (mediaHandles.registry.totalBytes() > limits.maxSampleMemoryBytes) {
+      return { ok: false, message: `Aggregate media handle memory exceeds maxSampleMemoryBytes (${limits.maxSampleMemoryBytes})` };
+    }
+    return { ok: true, value: verified.handle as unknown as SignalValue };
+  }
+  const outRec: Record<string, SignalValue> = {};
+  for (const k of Object.keys(rec)) {
+    const r = canonicalizeHandles(rec[k]!, expectedDomain, mediaHandles, limits, `${path}.${k}`, depth + 1);
+    if (!r.ok) return r;
+    outRec[k] = r.value;
+  }
+  return { ok: true, value: outRec };
+}
+
 export function executePatch(request: ExecuteRequest): ExecutionResult {
   const base: {
     steps: number;
@@ -460,9 +519,40 @@ export function executePatch(request: ExecuteRequest): ExecutionResult {
     validated.graph.nodes.map((n) => [n.id, request.registry.get(n.componentId)])
   );
 
+  // Resolve and canonicalize any media handles in inputs or events BEFORE step 0.
+  let canonicalInputs: Map<string, readonly SignalValue[]> | undefined;
+  if (request.inputs) {
+    canonicalInputs = new Map();
+    for (const [portKey, values] of request.inputs) {
+      const dom = expectedDomainForPort(portKey, contractById);
+      const nextVals: SignalValue[] = [];
+      for (let i = 0; i < values.length; i++) {
+        const res = canonicalizeHandles(values[i]!, dom, request.mediaHandles, limits, `${portKey}[${i}]`);
+        if (!res.ok) return refusal("HANDLE_REFUSED", res.message, base);
+        nextVals.push(res.value);
+      }
+      canonicalInputs.set(portKey, nextVals);
+    }
+  }
+  let canonicalEvents: Map<string, readonly EngineEvent[]> | undefined;
+  if (request.events) {
+    canonicalEvents = new Map();
+    for (const [portKey, feed] of request.events) {
+      const dom = expectedDomainForPort(portKey, contractById);
+      const nextFeed: EngineEvent[] = [];
+      for (let i = 0; i < feed.length; i++) {
+        const ev = feed[i]!;
+        const res = canonicalizeHandles(ev.value, dom, request.mediaHandles, limits, `${portKey}[${i}].value`);
+        if (!res.ok) return refusal("HANDLE_REFUSED", res.message, base);
+        nextFeed.push({ ...ev, value: res.value });
+      }
+      canonicalEvents.set(portKey, nextFeed);
+    }
+  }
+
   // Bounded event queues: built before any node executes; "reject" refuses the run.
   const queues = new Map<string, BoundedEventQueue<EngineEvent>>();
-  for (const [portKey, feed] of request.events ?? []) {
+  for (const [portKey, feed] of canonicalEvents ?? []) {
     const queue = new BoundedEventQueue<EngineEvent>({
       capacity: request.queue?.capacity,
       overflowPolicy: request.queue?.overflowPolicy ?? "reject",
@@ -581,7 +671,7 @@ export function executePatch(request: ExecuteRequest): ExecutionResult {
               }
             }
             if (value === undefined) {
-              const ext = request.inputs?.get(portKey);
+              const ext = canonicalInputs?.get(portKey);
               value = ext?.[step];
             }
             if (value === undefined) value = port.defaultValue as SignalValue | undefined;

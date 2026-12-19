@@ -279,8 +279,8 @@ test("validateCreativeComponentContract catches malformed contracts", () => {
     semanticControls: [{ control: "x", meaning: "test", range: { min: 0, max: 1 }, defaultValue: 5, targets: [{ param: "p", curve: "linear" as const, outMin: 0, outMax: 1 }] }],
   };
   assert.ok(validateCreativeComponentContract(bad4).length > 0);
-  // Valid contract passes (componentId must match baby.<framework>. prefix).
-  const valid = { ...SRC, componentId: "baby.connect.test_valid" };
+  // Valid contract passes (componentId must match baby.<framework>. prefix and 64-hex sha256).
+  const valid = { ...SRC, componentId: "baby.connect.test_valid", implementationDigest: `sha256:${"a".repeat(64)}` };
   assert.deepEqual(validateCreativeComponentContract(valid), []);
 });
 test("analysePatch truncates warnings at MAX_REPORT_WARNINGS (32)", () => {

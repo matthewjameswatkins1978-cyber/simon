@@ -406,6 +406,43 @@ export function runBabyProject(
           }
         }
       }
+
+    }
+  }
+
+  // Re-verify component pins against the active registry at execution time (prevents mutable state bypass).
+  const pinMap = new Map((loaded.state.babyPins ?? []).map((p) => [p.componentId, p]));
+  for (const n of loaded.graph.nodes) {
+    const active = request.registry.get(n.componentId);
+    const pin = pinMap.get(n.componentId);
+    if (!active || !pin) {
+      return {
+        ok: false,
+        code: "INVALID_REQUEST",
+        message: `Component '${n.componentId}' is missing or unpinned at execution time`,
+        steps: 0,
+        workUnits: 0,
+        eventsAccepted: 0,
+        eventsDropped: 0,
+        overflowCount: 0,
+      };
+    }
+    const fresh = createBabyComponentPin(active);
+    if (
+      active.version !== pin.version ||
+      fresh.creativeDigest !== pin.creativeDigest ||
+      fresh.implementationDigest !== pin.implementationDigest
+    ) {
+      return {
+        ok: false,
+        code: "INVALID_REQUEST",
+        message: `Component '${n.componentId}' pin drift detected at execution time`,
+        steps: 0,
+        workUnits: 0,
+        eventsAccepted: 0,
+        eventsDropped: 0,
+        overflowCount: 0,
+      };
     }
   }
 

@@ -1,0 +1,63 @@
+% baby.maths lab reports — generated deterministically by examples/baby/maths/demo.mjs
+\paragraph{descriptive summary (precision: rounding-level)}
+centre at -0.201959 (median), spread 0.542958.
+\begin{itemize}
+  \item 257 values, range [-0.641314, 1]
+  \item centre: mean -0.0419981, median -0.201959
+  \item spread: stdDev 0.542958 (variance 0.294803), IQR 0.903786 (Q1 -0.517132 .. Q3 0.386655)
+  \item values outside the 1.5*IQR fences [-1.87281, 1.74233] would be listed as outliers
+  \item \textit{Method:} summarize: math.sum\_compensated (std.math, Neumaier) + two-pass deviations (src/baby/maths/stats.ts)
+  \item \textit{Caveat:} mean uses the compensated (Neumaier) std.math cell: exact at floating-point rounding of the sample
+  \item \textit{Caveat:} quartiles use linear interpolation j = p*(n-1); other conventions give different Q1/Q3
+  \item \textit{Caveat:} all statements describe this dataset only - they are not distributional estimates
+\end{itemize}
+\paragraph{field gradient (precision: approximate)}
+the field climbs fastest along x0 with gradient magnitude 2.0717.
+\begin{itemize}
+  \item field value at (2, 1) is 2.84147
+  \item gradient (2, 0.540302) has magnitude 2.0717
+  \item steepest ascent is along x0 (component 2)
+  \item d/dx0 = 2
+  \item d/dx1 = 0.540302
+  \item \textit{Method:} field gradient: one dual-number pass per input coordinate (src/baby/maths/field.ts)
+  \item \textit{Caveat:} transcendental op partials (sin/cos/exp/sqrt) inherit the rounding of Math builtin calls
+\end{itemize}
+\paragraph{FFT spectrum (precision: approximate)}
+dominant non-DC energy sits in bin 1 (0.436813 of spectral energy).
+\begin{itemize}
+  \item 256 bins over a power-of-two window; total spectral energy 19435.7 (Parseval: (1/N)*sum|X|\textasciicircum{}2 equals the time-domain sum |x|\textasciicircum{}2)
+  \item DC bin holds 10.8425 (a constant offset is present)
+  \item dominant non-DC bin is 1 with magnitude 92.1399 holding 0.436813 of total spectral energy
+  \item for a real signal the mirror bin 255 holds the same magnitude
+  \item Nyquist-adjacent bin 255 magnitude 92.1399
+  \item \textit{Method:} fft: iterative radix-2 Cooley-Tukey (src/baby/maths/signal.ts)
+  \item \textit{Caveat:} the FFT is exact only in exact arithmetic: radix-2 butterflies accumulate rounding that grows slowly (O(log N) ulps) with window size
+  \item \textit{Caveat:} a real single-bin sinusoid spreads peak energy across bin m and its mirror N-m; spectral leakage appears for non-integer-bin frequencies
+\end{itemize}
+\paragraph{oscillator trajectory (precision: approximate)}
+256 step(s) of damped oscillation, final radius drift 1.110e-15.
+\begin{itemize}
+  \item 257 samples at dt 0.0078125 (horizon 2), natural frequency omega0 2.5
+  \item damping gamma 0.35: the envelope decays to 0.501525 (factor exp(-gamma*t))
+  \item measured final radius drift from the envelope: 1.110e-15
+  \item the drift is at floating-point rounding: the radius tracked the envelope exactly to working precision
+  \item \textit{Method:} runOscillator: closed-form rotation cell (std.math.osc\_bake/osc\_step, src/baby/maths/motion.ts)
+  \item \textit{Caveat:} closed-form stepping renormalises only when so configured; long horizons accumulate error linearly, not exponentially, thanks to the rotation cell
+\end{itemize}
+\begin{table}[h]
+\centering
+\caption{Damped oscillator displacement over 2 seconds}
+\begin{tabular}{llllllll}
+\hline
+count & min & max & mean & median & stdDev & q1 & q3 \\
+\hline
+257 & -0.6413139194706262 & 1 & -0.041998078293793685 & -0.20195936616560442 & 0.5429580446042572 & -0.5171316663182766 & 0.3866547949752718 \\
+\hline
+\end{tabular}
+\end{table}
+\paragraph{Damped field fit (CONVERGED)}
+Parameters: $\left(2, 0.9999999999999999\right)$
+Residual rms: $5.233641528945917 \times 10^{-17}$ (tolerance class: rounding-level)
+Cost: 144 dual pass(es), 45 tree eval(s) (bound: 2160)
+Condition: $3.75$
+

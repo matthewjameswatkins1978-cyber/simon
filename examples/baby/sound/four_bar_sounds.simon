@@ -1,0 +1,29 @@
+// Simon Baby Sound — four-bar sounds (Stage B executable example)
+// The groovebox composition itself is built by the host-side TypeScript
+// facade (src/baby/sound/composition.ts buildFourBarDemo); this Simon program
+// demonstrates the pure baby.sound semantic-control surface that hosts and AI
+// composers drive. No raw audio buffers cross the interpreter.
+type Rat = { n: num, d: num }
+type EventVal = { kind: text, step: num, value: num }
+type TimedEvent = { onset: Rat, duration: Rat, value: EventVal }
+type Track = { name: text, instrument: text, tuning: text, events: list<TimedEvent> }
+type Score = { kind: text, tempo: num, tuning: text, tracks: list<Track> }
+
+fn build_sounds(tuning: text) -> Score {
+  let mel = [pattern.note(0, 0.85, 1/2r), pattern.note(4, 0.8, 1/2r), pattern.note(7, 0.9, 1/1r)]
+  let mel_ev = pattern.onsets(mel, 0/1r)
+  let chord_ev = pattern.chord([0, 4, 7], 2/1r, 0.55)
+  let t1 = pattern.track("lead", "glass_fm", tuning, mel_ev)
+  let t2 = pattern.track("pad", "warm_nowhere", tuning, chord_ev)
+  pattern.arrange(112, [t1, t2])
+}
+
+on render(e: { tuning: text }) -> { state: Score, actions: list<action> } = {
+  state: build_sounds(e.tuning),
+  actions: []
+}
+
+on go() -> { state: num, actions: list<action> } = {
+  state: sound.preset_count() + sound.max_steps() + sound.semantic_cutoff(0.75),
+  actions: []
+}
