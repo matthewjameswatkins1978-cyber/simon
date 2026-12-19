@@ -12,6 +12,7 @@ import {
 import { beatsToSeconds, type BabyScore } from "../baby/sound/groovebox.js";
 import { BabySoundError, getFactoryPreset, resolvePresetParams, BABY_SOUND_LIMITS, type BabyPresetParams } from "../baby/sound/presets.js";
 import { renderSamplerVoices, type PlaybackSpec, type SamplerBank } from "./baby-sound-sampler.js";
+import { detectTransients } from "./baby-sound-transients.js";
 import type { AnalysisReport } from "../baby/shared/contracts.js";
 
 const bad = (code: string, msg: string): never => { throw new BabySoundError(code, msg); };
@@ -307,5 +308,88 @@ export function analyseSamples(samples: Float64Array, sampleRate: number, clippe
     descriptors,
     warnings,
     uncertainty: ["LUFS is an RMS-based estimate, not ITU-R BS.1770 gated loudness", "centroid/rolloff from first <=8192-sample window; bands averaged over up to 8 spread windows", "band dominance is a numeric masking-risk estimate, not a mix judgement", "numeric analysis is not hearing or artistic judgement"],
+  };
+}
+
+
+/** Pocket of drum-kind onsets vs detected render transients (ground-truth timing check). */
+export interface PocketReport {
+  /** Distinct drum-kind onset times in the score (co-timed stacks count once). */
+  readonly expectedGroups: number;
+  readonly hits: number;
+  readonly hitRate: number;
+  /** Mean detected-minus-expected offset; includes detector window-start bias (early). */
+  readonly meanOffsetMs: number;
+  /** Spread of offsets: the pocket itself (bias-free). */
+  readonly sdOffsetMs: number;
+  readonly maxAbsOffsetMs: number;
+  readonly misses: number;
+  readonly note: string;
+}
+
+/**
+ * Rhythmic-pocket measurement with ground truth: distinct drum-kind score
+ * onsets ("drums" and "sampler" tracks) are matched greedily to detected
+ * render transients within toleranceSec (default 30ms). Co-timed stacks
+ * (kick+hat+bass on one step) form a single pocket observation — one timing
+ * event — rather than triple-counting one transient. Deterministic, bounded
+ * by the detector. Drum-less scores report zeros with an explicit note.
+ */
+export function analysePocket(
+  score: BabyScore,
+  samples: Float64Array,
+  sampleRate: number,
+  opts: { readonly toleranceSec?: number; readonly kinds?: readonly ("drums" | "sampler")[] } = {},
+): PocketReport {
+  if (!(samples instanceof Float64Array) || samples.length < 1) bad("INVALID_SAMPLE", "Float64Array samples required");
+  if (!isInt(sampleRate) || sampleRate < 1000 || sampleRate > 192000) bad("INVALID_SAMPLE_RATE", "sampleRate must be integer in [1000, 192000]");
+  const tol = opts.toleranceSec ?? 0.03;
+  if (typeof tol !== "number" || !Number.isFinite(tol) || tol <= 0 || tol > 1) {
+    bad("INVALID_POCKET", "toleranceSec must be finite in (0, 1]");
+  }
+  const kinds: readonly string[] = opts.kinds ?? ["drums", "sampler"];
+  const tolFrames = tol * sampleRate;
+  const seen = new Map<string, number>();
+  const frames: number[] = [];
+  for (const e of score.events) {
+    if (!kinds.includes(e.kind)) continue;
+    const key = e.onset.n + "/" + e.onset.d;
+    if (seen.has(key)) continue;
+    seen.set(key, 1);
+    frames.push(Math.floor(((e.onset.n / e.onset.d) * (60 / (score.tempoBpm.n / score.tempoBpm.d))) * sampleRate));
+  }
+  const detected = detectTransients(samples, {});
+  const used = new Set<number>();
+  const offsets: number[] = [];
+  let hits = 0;
+  for (const f of frames) {
+    let best = -1;
+    let bd = tolFrames + 1;
+    for (let i = 0; i < detected.length; i++) {
+      if (used.has(i)) continue;
+      const d = Math.abs(detected[i]! - f);
+      if (d < bd) { bd = d; best = i; }
+    }
+    if (best >= 0 && bd <= tolFrames) {
+      used.add(best);
+      hits++;
+      offsets.push(((detected[best]! - f) / sampleRate) * 1000);
+    }
+  }
+  const misses = frames.length - hits;
+  if (frames.length === 0) {
+    return {
+      expectedGroups: 0, hits: 0, hitRate: 0, meanOffsetMs: 0, sdOffsetMs: 0,
+      maxAbsOffsetMs: 0, misses: 0,
+      note: "no drum-kind score events: pocket not applicable (sampler-voice-only pieces score here)",
+    };
+  }
+  const mean = offsets.reduce((s, v) => s + v, 0) / Math.max(1, offsets.length);
+  const sd = Math.sqrt(offsets.reduce((s, v) => s + (v - mean) * (v - mean), 0) / Math.max(1, offsets.length));
+  const maxAbs = offsets.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  return {
+    expectedGroups: frames.length, hits, hitRate: hits / frames.length,
+    meanOffsetMs: mean, sdOffsetMs: sd, maxAbsOffsetMs: maxAbs, misses,
+    note: "matched " + hits + "/" + frames.length + " onset groups within tolerance; mean includes detector window-start bias (early), sd is the pocket",
   };
 }
