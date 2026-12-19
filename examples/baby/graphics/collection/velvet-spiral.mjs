@@ -193,6 +193,13 @@ for (let i = 0; i < 12; i++) {
 }
 const hero = frameScene(24);
 fs.writeFileSync(path.join(outDir, "velvet-spiral-hero.svg"), call("gfx.scene_svg", [hero, W, H]), "utf8");
+// PNG preview for the review guide (0.3 scale: 1600x900 -> 480x270, within 512)
+{
+  const scaled = call("gfx.transform_scene", [hero, { a: 0.3, b: 0, c: 0, d: 0.3, tx: 0, ty: 0 }]);
+  const art = { kind: "art", width: 480, height: 270, background: "#f2ece0", layers: [{ name: "hero", scene: scaled }] };
+  const png = host.executors["gfx.render_art_preview_png"](["velvet-spiral-hero", art, 480, 270]);
+  fs.writeFileSync(path.join(outDir, "velvet-spiral-hero.png"), png.png);
+}
 
 fs.writeFileSync(path.join(outDir, "velvet-spiral-analysis.json"), JSON.stringify({
   lanes: {

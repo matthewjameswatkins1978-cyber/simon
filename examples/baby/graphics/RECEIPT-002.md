@@ -3,7 +3,8 @@
 **Tested SHA** `66c2abb343156be6ef9e6f932f7593ab40ee656f` (clean tree; 544/544
 suite) · **branch** `baby/graphics-001` · continuing under SIMON-BABY-GRAPHICS-001.
 Follow-up after this receipt: `gfx.vector_project3d` (P4 simple 3D, `d9fb267`)
-brought the verified count to **50 recipes / 545 tests** — see ARTWORK-GUIDE.md.
+brought the verified count to 50; the PIGMENT personality then completed with
+graphite + gouache — **52 recipes / 547 tests** — see ARTWORK-GUIDE.md.
 Evidence chain: `RECEIPT.md` (Stage B) + this receipt.
 
 ## 1. Deliverables (all present in the repository)

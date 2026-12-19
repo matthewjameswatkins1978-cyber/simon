@@ -1,7 +1,7 @@
 # Simon Baby Graphics (`baby.graphics`) — the programmable artist's workshop
 
 An AI-first, human-friendly procedural artist's workshop for Simon.
-**50 curated recipes across nine family modules and eight artistic
+**52 curated recipes across nine family modules and eight artistic
 personalities** — adjustable processes with seeded, medium-appropriate
 imperfection ("fingerprints, not sterile filters"), deterministic editable
 SVG export, bounded host raster previews, and Artificial Eyes analysis.
@@ -16,7 +16,7 @@ renders in ~51ms, see `tests/baby_graphics_bench.test.ts`).
 |---|---|---|
 | **INK** (9) | `ink_hatch`, `ink_stipple`, `ink_stipple_flow`, `ink_engrave`, `ink_guilloche`, `ink_guilloche_family`, `ink_scribble`, `ink_mesh`, `ink_spatter` | engraving, stipple, line-engraving, bank-note rosettes, automatism, woven mesh, flick spatter |
 | **PRESS** (7) | `press_woodcut`, `press_riso`, `press_letterpress`, `press_bleed`, `press_paper`, `press_screen`, `press_emboss` | block contrast, misregistration, impression, ink spread, paper stock, screen separations, relief |
-| **PIGMENT** (5) | `pigment_charcoal`, `pigment_wash`, `pigment_drybrush`, `pigment_smudge`, `pigment_glaze` | layered charcoal, watercolour wet-edge, bristle gaps, wet drag, oil glazing |
+| **PIGMENT** (7) | `pigment_charcoal`, `pigment_graphite`, `pigment_gouache`, `pigment_wash`, `pigment_drybrush`, `pigment_smudge`, `pigment_glaze` | layered charcoal, pencil tooth, opaque gouache, watercolour wet-edge, bristle gaps, wet drag, oil glazing |
 | **PIXEL** (6) | `pixel_dither`, `pixel_halftone`, `pixel_posterize`, `pixel_charset`, `pixel_plasma`, `pixel_maze` | Bayer dither, AM halftone, reduction bands, line-printer characters, noise plasma, 1-bit maze |
 | **OPTICS** (9) | `optics_duotone`, `optics_grain`, `optics_bloom`, `optics_vignette`, `optics_tonecurve`, `optics_bokeh`, `optics_crossstar`, `optics_prism`, `optics_lightleak` | two-ink ramps, film grain, halation, falloff, darkroom curves, defocus, flares, chromatic split, light leaks |
 | **FIELD** (3) | `field_flow`, `field_dla`, `field_phyllotaxis` | noise flow traces, Witten-Sander aggregation, Vogel spirals |

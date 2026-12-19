@@ -37,6 +37,7 @@ sample` (line-printer characters + poster) · `plasma-phyllotaxis-sample`
 optical stack, smudged) · `maze-bokeh-sample` (1-bit maze + defocus ghosts)
 · `screen-stipple-sample` (15/75 separations + pointillist flow) ·
 `golden-mesh-glaze-sample` (true golden spiral + weave + glazing) ·
+`graphite-gouache-sample` (pencil tooth + opaque gouache) ·
 `spatter-leak-emboss-sample` (flick spatter + film leak + relief) ·
 `project3d-sample` (axonometric solids with flat lighting)
 
