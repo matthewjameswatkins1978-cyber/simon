@@ -8,7 +8,7 @@
     },
     "maths": {
       "cartridge": "baby.maths.velvet-cartridge-evidence.v1",
-      "fingerprint": "c95b2793",
+      "fingerprint": "0e3e3d21",
       "signals": [
         "breathe",
         "spiralDrawOn",
@@ -23,10 +23,10 @@
     }
   },
   "timebase": {
-    "assumption": "one beat = 60/98 s and the push grid is 80 sub-steps per quarter-beat, so every onset lands on sample index 80k; correct us and we regenerate",
     "bpm": 98,
     "dt": 0.007653061224489796,
     "durationS": 22.04081632653061,
+    "onsetSource": "150 onsets embedded exactly as exported by velvet_funk.fold.json @ 801bd42 (id velvet_funk_A+velvet_funk_B+velvet_funk_C+snare_fill_fill); per-section push table per Music: A (bars 1-4) +1/80, B (bars 5-6) +1/30, C (bars 7-8) +1/60, fill opens with 2 beats of rest (first hit at beat 34)",
     "quarterBeats": 36,
     "steps": 2880,
     "subStepsPerBeat": 80
