@@ -70,6 +70,35 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 36: sampled LTI chain frequency-response grid — `FilterChainResponsePoint`, `filterChainResponsePoints`
+
+Frozen frequency-response grid for an all-LTI chain:
+`filterChainResponsePoints(freqsHz, stages)` evaluates the shipped
+`filterChainResponse` at each declared frequency in order and returns a frozen
+array of frozen points `{ freqHz, magnitude, phaseRad, groupDelaySamples,
+groupDelaySeconds }` — no filtering arithmetic of its own.
+
+`freqsHz` must be a non-empty array of at most 4096 numbers (empty/non-array
+`EMPTY`, more than 4096 `BAD_COUNT`). Invalid frequencies (non-finite or
+negative) and every stage/rate/time-varying refusal propagate from
+`filterChainResponse` before any point is returned (stage validation precedes
+the frequency check for the first point). Deterministic; points preserve
+phase in `(-π, π]` and report group delay unclamped (may be negative near
+Nyquist for `bandLimit`).
+
+Evidence (`lab_evidence.json` fingerprint `6cc478ca`, superseding
+`efc36df3`): the batch-23 LTI chain (`highpass 3 Hz`, `peaking 14 Hz q=2.5
++6 dB`, `lowpass 40 Hz`, `128 Hz`) sampled at `[4, 7.5, 16]` Hz gives three
+points whose 7.5 Hz entry matches `filterChainResponse` exactly.
+
+Tests `tests/baby_maths_chain.test.ts` T11: frozen array and points, per-point
+exact equality with `filterChainResponse`, phase range and
+`groupDelaySeconds = groupDelaySamples / 128`, determinism, and the refusal
+matrix (empty/non-array, 4097 points, missing/mismatched rate, time-varying
+stage, negative/NaN frequency, vanishing numerator). `mustExport` and
+Layer C docs extended; demo adds `chainResponseGrid` evidence with two
+`verify.mjs` gates. `npm test` **626/626 pass**.
+
 ## Batch 35: chain time-design summary — `FilterChainTimeDesign`, `filterChainTimeDesign`
 
 Frozen one-call time-design summary for a chain, composing shipped helpers

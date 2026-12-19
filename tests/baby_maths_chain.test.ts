@@ -13,6 +13,7 @@ import {
   filterChainStepResponse,
   filterChainDcSummary,
   filterChainTimeDesign,
+  filterChainResponsePoints,
   biquadGain,
   stepResponseMetrics,
   onePoleResponse,
@@ -616,4 +617,73 @@ test("T10: filterChainTimeDesign bundles DC summary, step response and allLti fl
   assert.throws(() => filterChainTimeDesign(zeroDc, 256), R);
   // the DC summary alone still describes the zero-DC chain
   assert.equal(filterChainDcSummary(zeroDc).chainDcGain, 0);
+});
+
+test("T11: filterChainResponsePoints samples the shipped LTI chain response over a grid", () => {
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  const E = throwsCode("EMPTY");
+  const C = throwsCode("BAD_COUNT");
+  const stages: readonly FilterChainStage[] = [
+    { op: "lowpass", cutoffHz: 8, sampleRateHz: fs },
+    { op: "biquad", kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: fs },
+  ];
+  const freqs = [0, 4, 7.5, 16, 64];
+  const grid = filterChainResponsePoints(freqs, stages);
+  assert.ok(Object.isFrozen(grid));
+  assert.equal(grid.length, freqs.length);
+  for (let i = 0; i < freqs.length; i++) {
+    const p = grid[i]!;
+    assert.ok(Object.isFrozen(p));
+    const r = filterChainResponse(freqs[i]!, stages);
+    assert.equal(p.freqHz, freqs[i]);
+    assert.equal(p.magnitude, r.magnitude);
+    assert.equal(p.phaseRad, r.phaseRad);
+    assert.equal(p.groupDelaySamples, r.groupDelaySamples);
+    assert.equal(p.groupDelaySeconds, r.groupDelaySeconds);
+    assert.ok(p.phaseRad > -Math.PI && p.phaseRad <= Math.PI);
+    assert.ok(Math.abs(p.groupDelaySeconds - p.groupDelaySamples / fs) < 1e-15);
+  }
+  // deterministic
+  assert.deepEqual(filterChainResponsePoints(freqs, stages), grid);
+  // refusals: grid shape, stage/rate propagation, time-varying, bad frequency, vanishing numerator
+  assert.throws(() => filterChainResponsePoints([], stages), E);
+  assert.throws(() => filterChainResponsePoints(null as never, stages), E);
+  assert.throws(
+    () => filterChainResponsePoints(new Array(4097).fill(1), stages),
+    C
+  );
+  assert.throws(() => filterChainResponsePoints([4], [{ op: "lowpass", cutoffHz: 4 } as never]), B);
+  assert.throws(
+    () =>
+      filterChainResponsePoints(
+        [4],
+        [
+          { op: "lowpass", cutoffHz: 4, sampleRateHz: fs },
+          { op: "lowpass", cutoffHz: 4, sampleRateHz: 64 },
+        ]
+      ),
+    B
+  );
+  assert.throws(
+    () =>
+      filterChainResponsePoints(
+        [4],
+        [
+          { op: "lowpass", cutoffHz: 4, sampleRateHz: fs },
+          { op: "slewLimit", maxRatePerSecond: 16, sampleRateHz: fs },
+        ]
+      ),
+    R
+  );
+  assert.throws(() => filterChainResponsePoints([-1], stages), R);
+  assert.throws(() => filterChainResponsePoints([Number.NaN], stages), R);
+  assert.throws(
+    () =>
+      filterChainResponsePoints(
+        [0, 4],
+        [{ op: "highpass", cutoffHz: 4, sampleRateHz: fs }]
+      ),
+    R
+  );
 });

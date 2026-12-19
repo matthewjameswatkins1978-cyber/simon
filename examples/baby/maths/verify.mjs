@@ -49,6 +49,7 @@ import {
   filterChainStepResponse,
   filterChainDcSummary,
   filterChainTimeDesign,
+  filterChainResponsePoints,
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
@@ -1020,6 +1021,43 @@ check(
     ctdEv.settlingSamples === file.evidence.chainStepResponse.settlingSamples &&
     ctdEv.overshootFraction === file.evidence.chainStepResponse.overshootFraction &&
     ctdEv.monotone === file.evidence.chainStepResponse.monotone
+);
+
+// batch 36: filterChainResponsePoints replays and matches the single-frequency response
+const crgEv = file.evidence.chainResponseGrid;
+const crgStages = [
+  { op: "highpass", cutoffHz: 3, sampleRateHz: 128 },
+  { op: "biquad", kind: "peaking", cutoffHz: 14, q: 2.5, gainDb: 6, sampleRateHz: 128 },
+  { op: "lowpass", cutoffHz: 40, sampleRateHz: 128 },
+];
+const crgAgain = filterChainResponsePoints(crgEv.freqsHz, crgStages);
+check(
+  "chainResponseGrid replays from the shipped modules",
+  Object.isFrozen(crgAgain) &&
+    crgAgain.length === crgEv.points.length &&
+    crgAgain.every(
+      (p, i) =>
+        Object.isFrozen(p) &&
+        p.freqHz === crgEv.points[i].freqHz &&
+        p.magnitude === crgEv.points[i].magnitude &&
+        p.phaseRad === crgEv.points[i].phaseRad &&
+        p.groupDelaySamples === crgEv.points[i].groupDelaySamples &&
+        p.groupDelaySeconds === crgEv.points[i].groupDelaySeconds
+    )
+);
+const crgMid = crgEv.points[1];
+const crgSingle = file.evidence.chainResponse;
+check(
+  "chainResponseGrid identities hold in the bundled evidence",
+  crgEv.points.length === 3 &&
+    crgEv.points.map((p) => p.freqHz).join(",") === "4,7.5,16" &&
+    crgMid.freqHz === 7.5 &&
+    crgMid.magnitude === crgSingle.magnitude &&
+    crgMid.phaseRad === crgSingle.phaseRad &&
+    crgMid.groupDelaySamples === crgSingle.groupDelaySamples &&
+    crgMid.groupDelaySeconds === crgSingle.groupDelaySeconds &&
+    crgEv.points.every((p) => p.phaseRad > -Math.PI && p.phaseRad <= Math.PI) &&
+    crgEv.points.every((p) => Math.abs(p.groupDelaySeconds - p.groupDelaySamples / 128) <= 1e-15)
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

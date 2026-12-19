@@ -80,6 +80,7 @@ import {
   filterChainStepResponse,
   filterChainDcSummary,
   filterChainTimeDesign,
+  filterChainResponsePoints,
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
@@ -412,6 +413,7 @@ const chainResponseStages = [
   { op: "lowpass", cutoffHz: 40, sampleRateHz: FS_DESIGN },
 ];
 const chainResp = filterChainResponse(7.5, chainResponseStages);
+const chainRespGrid = filterChainResponsePoints([4, 7.5, 16], chainResponseStages);
 const chainStepStages = [
   { op: "lowpass", cutoffHz: 4, sampleRateHz: FS_DESIGN },
   { op: "biquad", kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: FS_DESIGN },
@@ -769,6 +771,16 @@ const report = {
     settlingSamples: chainStepResp.settlingSamples,
     settlingSeconds: chainStepResp.settlingSeconds,
     monotone: chainStepResp.monotone,
+  },
+  chainResponseGrid: {
+    freqsHz: [4, 7.5, 16],
+    points: chainRespGrid.map((p) => ({
+      freqHz: p.freqHz,
+      magnitude: p.magnitude,
+      phaseRad: p.phaseRad,
+      groupDelaySamples: p.groupDelaySamples,
+      groupDelaySeconds: p.groupDelaySeconds,
+    })),
   },
   chainResponse: {
     freqHz: 7.5,

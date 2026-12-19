@@ -340,6 +340,41 @@ export function filterChainResponse(
     groupDelaySeconds: g / fs,
   });
 }
+/** One sampled point of an LTI chain frequency response. */
+export interface FilterChainResponsePoint extends FilterChainResponse {
+  readonly freqHz: number;
+}
+
+/**
+ * Frozen frequency-response grid for an LTI chain: evaluates the shipped
+ * filterChainResponse at each declared frequency in order and wraps each
+ * result as { freqHz, magnitude, phaseRad, groupDelaySamples,
+ * groupDelaySeconds } (no arithmetic of its own). freqsHz must be a
+ * non-empty array of at most 4096 finite numbers >= 0 (empty/non-array EMPTY,
+ * more than 4096 BAD_COUNT; invalid frequencies and all stage/rate/time-
+ * varying refusals propagate from filterChainResponse before any point is
+ * returned). The returned array and every point are frozen; deterministic.
+ * Honesty note: group delay is the sum of stage delays and may be negative
+ * near Nyquist for bandLimit; values are reported unclamped.
+ */
+export function filterChainResponsePoints(
+  freqsHz: readonly number[],
+  stages: readonly FilterChainStage[],
+): readonly FilterChainResponsePoint[] {
+  if (!Array.isArray(freqsHz) || freqsHz.length === 0) {
+    fail("EMPTY", "freqsHz must be a non-empty array of frequencies");
+  }
+  if (freqsHz.length > 4096) {
+    fail("BAD_COUNT", `filterChainResponsePoints accepts at most 4096 frequencies (got ${freqsHz.length})`);
+  }
+  const points: FilterChainResponsePoint[] = [];
+  for (let i = 0; i < freqsHz.length; i++) {
+    const freqHz = freqsHz[i] as number;
+    const r = filterChainResponse(freqHz, stages);
+    points.push(Object.freeze({ freqHz, ...r }));
+  }
+  return Object.freeze(points);
+}
 
 /** Unit-step response summary of a chain, measured by the shared metrics. */
 export interface FilterChainStepResponse extends StepResponseMetrics {
