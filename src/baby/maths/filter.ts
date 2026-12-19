@@ -97,6 +97,58 @@ export function onePoleCutoffHz(alpha: number, sampleRateHz: number): number {
 
 /**
  * Steady-state magnitude response |H| of the exact discrete recursion at
+/**
+ * Analytic 10-90% rise time in SECONDS of the continuous exponential
+ * y(t) = 1 - exp(-t/tau) whose exact sampled one-pole recursion is
+ * y[k] = 1 - (1 - alpha)^k with alpha = 1 - exp(-2*pi*cutoffHz/fs):
+ * tau = 1/(2*pi*cutoffHz), so rise = tau * ln(9) = ln(9)/(2*pi*cutoffHz).
+ * Independent of sampleRateHz except that cutoffHz must be a representable
+ * one-pole cutoff in (0, Nyquist) with alpha > 0 (validated through
+ * onePoleAlpha; missing/non-finite/non-positive rate, cutoff outside
+ * (0, Nyquist) or alpha underflow refuse RANGE). NOTE: stepResponseMetrics
+ * interpolates linearly between samples, so its measured riseTimeSamples/fs
+ * approximates this continuous rise within sampling interpolation error.
+ */
+export function onePoleRiseTimeSeconds(cutoffHz: number, sampleRateHz: number): number {
+  onePoleAlpha(cutoffHz, sampleRateHz);
+  const rise = Math.log(9) / (2 * Math.PI * cutoffHz);
+  if (!isFin(rise) || !(rise > 0)) {
+    fail("RANGE", `cutoffHz ${cutoffHz} gives a non-finite or zero rise time`);
+  }
+  return rise;
+}
+
+/**
+ * Design inverse of onePoleRiseTimeSeconds: the one-pole cutoff whose
+ * analytic 10-90% rise time is riseSeconds, so
+ * onePoleRiseTimeSeconds(onePoleCutoffForRiseTime(r, fs), fs) === r up to
+ * rounding. cutoffHz = ln(9)/(2*pi*riseSeconds); requires finite
+ * riseSeconds > 0, finite sampleRateHz > 0 and the result below Nyquist with
+ * representable alpha > 0 (RANGE otherwise). The cutoff is independent of
+ * sampleRateHz; the rate only bounds how fast a rise the discrete recursion
+ * can represent.
+ */
+export function onePoleCutoffForRiseTime(riseSeconds: number, sampleRateHz: number): number {
+  if (!isFin(sampleRateHz) || sampleRateHz <= 0) fail("RANGE", "sampleRateHz must be a finite number > 0");
+  if (!isFin(riseSeconds) || riseSeconds <= 0) {
+    fail("RANGE", "riseSeconds must be a finite number > 0");
+  }
+  const fc = Math.log(9) / (2 * Math.PI * riseSeconds);
+  if (!isFin(fc) || !(fc > 0)) {
+    fail("RANGE", `riseSeconds ${riseSeconds} gives a cutoff underflowing to 0`);
+  }
+  if (fc >= sampleRateHz / 2) {
+    fail(
+      "RANGE",
+      `riseSeconds ${riseSeconds} needs cutoffHz ${fc}, at or above Nyquist (${sampleRateHz / 2} Hz)`,
+    );
+  }
+  onePoleAlpha(fc, sampleRateHz);
+  return fc;
+}
+
+/**
+ * Steady-state magnitude response |H| of the exact discrete recursion at
  * frequency freqHz (Hz). Independent linear-systems formula, exposed so
  * renderers can reason about attenuation before they commit a cutoff.
  */

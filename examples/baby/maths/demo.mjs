@@ -47,6 +47,8 @@ import {
   filterSamples,
   onePoleAlpha,
   onePoleCutoffHz,
+  onePoleRiseTimeSeconds,
+  onePoleCutoffForRiseTime,
   onePoleGain,
   onePoleResponse,
   expSmooth,
@@ -404,6 +406,13 @@ const chainStepStages = [
   { op: "slewLimit", maxRatePerSecond: 16, sampleRateHz: FS_DESIGN },
 ];
 const chainStepResp = filterChainStepResponse(chainStepStages, 256);
+const riseCutoffHz = 4;
+const riseDesignSeconds = onePoleRiseTimeSeconds(riseCutoffHz, FS_DESIGN);
+const riseDesignBack = onePoleCutoffForRiseTime(riseDesignSeconds, FS_DESIGN);
+const riseDesignStep = onePoleStepResponse(
+  { kind: "lowpass", cutoffHz: riseCutoffHz, sampleRateHz: FS_DESIGN },
+  256,
+);
 
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
@@ -584,6 +593,16 @@ const report = {
       monotone: stepShelf.monotone,
     },
   },
+  riseDesign: {
+    cutoffHz: riseCutoffHz,
+    sampleRateHz: FS_DESIGN,
+    alpha: onePoleAlpha(riseCutoffHz, FS_DESIGN),
+    riseTimeSeconds: riseDesignSeconds,
+    cutoffBack: riseDesignBack,
+    analyticRiseSamples: riseDesignSeconds * FS_DESIGN,
+    stepRiseSamples: riseDesignStep.riseTimeSamples,
+    stepRiseSeconds: riseDesignStep.riseTimeSeconds,
+  },
   chainStepResponse: {
     kind: chainStepResp.kind,
     stageCount: chainStepResp.stageCount,
@@ -691,6 +710,7 @@ console.log(`  asymSmooth: attack 2 Hz / release 12 Hz; step ${asymStep.map((v) 
 console.log(`  slewLimit: 8/s at ${(1 / dt).toFixed(0)} Hz; step ${slewStep.map((v) => v.toFixed(4)).join(", ")}; walk max step ${slewWalkMaxStep.toFixed(4)} <= ${(4 / (1 / dt)).toFixed(4)}; pass-through when large ${slewPassThrough}`);
 console.log(`  shelf (12 dB @ 8 Hz, q=1/sqrt2): lowshelf DC ${shelfLowDc.toFixed(4)} fc ${shelfLowFc.toFixed(4)} Nyq ${shelfLowNyq.toFixed(4)}; highshelf DC ${shelfHighDc.toFixed(4)} fc ${shelfHighFc.toFixed(4)} Nyq ${shelfHighNyq.toFixed(4)}; constant primed ${shelfFlatFirst.toFixed(4)}`);
 console.log(`  step response: one-pole 4 Hz rise ${stepOnePole.riseTimeSamples.toFixed(3)} samples (${(stepOnePole.riseTimeSeconds * 1000).toFixed(1)} ms), settling ${stepOnePole.settlingSamples}, overshoot ${stepOnePole.overshootFraction}, monotone ${stepOnePole.monotone}; lowpass2 q=4 overshoot ${(stepResonant.overshootFraction * 100).toFixed(1)}%, rise ${stepResonant.riseTimeSamples.toFixed(3)} samples, settles at ${stepResonant.settlingSamples}; lowshelf step final ${stepShelf.finalValue.toFixed(4)}, overshoot ${(stepShelf.overshootFraction * 100).toFixed(1)}%`);
+console.log(`  rise design: cutoff 4 Hz -> analytic rise ${riseDesignSeconds.toFixed(6)} s (${(riseDesignSeconds * FS_DESIGN).toFixed(3)} samples), cutoff back ${riseDesignBack.toFixed(6)} Hz; one-pole step measured rise ${riseDesignStep.riseTimeSamples.toFixed(3)} samples (${riseDesignStep.riseTimeSeconds.toFixed(6)} s)`);
 console.log(`  chain step response (3 stages: lowpass 4 Hz, lowshelf 12 Hz Q 0.707 +6 dB, slew 16/s): final ${chainStepResp.finalValue.toFixed(6)}, rise ${chainStepResp.riseTimeSamples.toFixed(3)} samples, settles ${chainStepResp.settlingSamples}, peak ${chainStepResp.peakValue.toFixed(6)} at sample ${chainStepResp.peakSample}, overshoot ${chainStepResp.overshootFraction.toFixed(6)}, monotone ${chainStepResp.monotone}`);
 console.log(`  LTI chain response at 7.5 Hz (3 stages): magnitude ${chainResp.magnitude.toFixed(6)}, phase ${chainResp.phaseRad.toFixed(6)} rad, group delay ${chainResp.groupDelaySamples.toFixed(4)} samples (${chainResp.groupDelaySeconds.toFixed(5)} s)`);
 console.log(`  time-varying steps: asymSmooth 4/12 Hz rise ${asymStepResp.riseTimeSamples.toFixed(3)} samples, settles ${asymStepResp.settlingSamples}, monotone ${asymStepResp.monotone}; slewLimit 16/s maxStep ${slewStepResp.maxStep}, rise ${slewStepResp.riseTimeSamples.toFixed(3)}, settles ${slewStepResp.settlingSamples}, overshoot ${slewStepResp.overshootFraction}`);

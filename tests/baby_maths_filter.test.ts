@@ -8,6 +8,8 @@ import assert from "node:assert/strict";
 import {
   onePoleAlpha,
   onePoleCutoffHz,
+  onePoleRiseTimeSeconds,
+  onePoleCutoffForRiseTime,
   onePoleGain,
   onePoleResponse,
   filterSamples,
@@ -962,4 +964,51 @@ test("T24: slewLimitStepResponse is the exact linear ramp with closed-form metri
   // unsettled: maxStep 0.115 reaches 90% inside 9 samples (at 8 -> 0.92) but the
   // remaining distance at the last sample is 0.08 > 0.02 (settling needs index 9)
   assert.throws(() => slewLimitStepResponse({ maxRatePerSecond: 0.115 * fsd, sampleRateHz: fsd }, 9), R);
+});
+
+test("T25: one-pole rise-time design helpers are closed-form inverses", () => {
+  const R = throwsCode("RANGE");
+  const fs = 128;
+  const ln9 = Math.log(9);
+  for (const fc of [0.5, 4, 12, 40]) {
+    const rise = onePoleRiseTimeSeconds(fc, fs);
+    assert.ok(Math.abs(rise - ln9 / (2 * Math.PI * fc)) <= 1e-15 * rise, `rise ${fc}`);
+    assert.ok(Math.abs(rise * fc - ln9 / (2 * Math.PI)) <= 1e-15, `invariant ${fc}`);
+    const back = onePoleCutoffForRiseTime(rise, fs);
+    assert.ok(Math.abs(back - fc) <= 1e-12 * fc, `roundtrip ${fc}`);
+    assert.equal(onePoleRiseTimeSeconds(fc, 256), rise, "rise in seconds is rate-independent");
+  }
+  // measured step rise approximates the analytic continuous rise within linear interpolation error
+  const sp = onePoleStepResponse({ kind: "lowpass", cutoffHz: 4, sampleRateHz: fs }, 256);
+  const analytic = onePoleRiseTimeSeconds(4, fs);
+  assert.ok(Math.abs(sp.riseTimeSeconds - analytic) <= 0.05 / fs, "step rise close to analytic");
+  // one-pole alpha at the design cutoff matches the continuous tau relation
+  const alpha = onePoleAlpha(4, fs);
+  assert.ok(Math.abs(-Math.log(1 - alpha) / (2 * Math.PI * 4) - 1 / fs) <= 1e-15);
+  // refusals: rate, cutoff and rise validation
+  assert.throws(() => onePoleRiseTimeSeconds(4, 0), R);
+  assert.throws(() => onePoleRiseTimeSeconds(4, -1), R);
+  assert.throws(() => onePoleRiseTimeSeconds(4, Number.NaN), R);
+  assert.throws(() => onePoleRiseTimeSeconds(4, Number.POSITIVE_INFINITY), R);
+  assert.throws(() => onePoleRiseTimeSeconds(4, undefined as never), R);
+  assert.throws(() => onePoleRiseTimeSeconds(0, fs), R);
+  assert.throws(() => onePoleRiseTimeSeconds(-1, fs), R);
+  assert.throws(() => onePoleRiseTimeSeconds(Number.NaN, fs), R);
+  assert.throws(() => onePoleRiseTimeSeconds(fs / 2, fs), R);
+  assert.throws(() => onePoleRiseTimeSeconds(fs / 2 + 1e-9, fs), R);
+  assert.throws(() => onePoleRiseTimeSeconds(1e-320, fs), R);
+  assert.throws(() => onePoleCutoffForRiseTime(0.05, 0), R);
+  assert.throws(() => onePoleCutoffForRiseTime(0.05, Number.NaN), R);
+  assert.throws(() => onePoleCutoffForRiseTime(0, fs), R);
+  assert.throws(() => onePoleCutoffForRiseTime(-0.05, fs), R);
+  assert.throws(() => onePoleCutoffForRiseTime(Number.NaN, fs), R);
+  assert.throws(() => onePoleCutoffForRiseTime(Number.POSITIVE_INFINITY, fs), R);
+  // too-fast rise needs cutoff at/above Nyquist, too-slow rise underflows cutoff to 0
+  assert.throws(() => onePoleCutoffForRiseTime(1e-4, fs), R);
+  assert.throws(() => onePoleCutoffForRiseTime(1e300, fs), R);
+  // admissible boundary: rise just above ln9/(pi*fs) gives cutoff just below Nyquist
+  const edgeRise = ln9 / (Math.PI * fs) + 1e-9;
+  const edgeFc = onePoleCutoffForRiseTime(edgeRise, fs);
+  assert.ok(edgeFc > 0 && edgeFc < fs / 2);
+  assert.throws(() => onePoleCutoffForRiseTime(ln9 / (Math.PI * fs) - 1e-9, fs), R);
 });

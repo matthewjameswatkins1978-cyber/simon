@@ -98,6 +98,8 @@ test("C3: module surface re-export is complete (index pulls every engine)", asyn
     "beatSeconds",
     "onePoleAlpha",
     "onePoleCutoffHz",
+    "onePoleRiseTimeSeconds",
+    "onePoleCutoffForRiseTime",
     "onePoleGain",
     "onePoleResponse",
     "filterSamples",

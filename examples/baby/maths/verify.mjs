@@ -22,6 +22,8 @@ import {
   slewLimitSamples,
   onePoleAlpha,
   onePoleCutoffHz,
+  onePoleRiseTimeSeconds,
+  onePoleCutoffForRiseTime,
   onePoleGain,
   onePoleResponse,
   jitterWalkControl,
@@ -643,6 +645,29 @@ check(
     csEv.overshootFraction === csHand.overshootFraction &&
     csEv.settlingSamples === csHand.settlingSamples &&
     csEv.monotone === csHand.monotone
+);
+
+// batch 25: one-pole rise-time design helpers replay and satisfy closed forms
+const rdEv = file.evidence.riseDesign;
+const rdRise = onePoleRiseTimeSeconds(rdEv.cutoffHz, rdEv.sampleRateHz);
+const rdBack = onePoleCutoffForRiseTime(rdRise, rdEv.sampleRateHz);
+const rdHand = Math.log(9) / (2 * Math.PI * rdEv.cutoffHz);
+check(
+  "riseDesign summary replays from the shipped modules",
+  rdRise === rdEv.riseTimeSeconds &&
+    rdBack === rdEv.cutoffBack &&
+    rdEv.alpha === onePoleAlpha(rdEv.cutoffHz, rdEv.sampleRateHz) &&
+    rdEv.analyticRiseSamples === rdEv.riseTimeSeconds * rdEv.sampleRateHz &&
+    rdEv.stepRiseSamples === onePoleStepResponse({ kind: "lowpass", cutoffHz: rdEv.cutoffHz, sampleRateHz: rdEv.sampleRateHz }, 256).riseTimeSamples &&
+    rdEv.stepRiseSeconds === onePoleStepResponse({ kind: "lowpass", cutoffHz: rdEv.cutoffHz, sampleRateHz: rdEv.sampleRateHz }, 256).riseTimeSeconds
+);
+check(
+  "riseDesign identities hold in the bundled evidence",
+  Math.abs(rdEv.riseTimeSeconds - rdHand) <= 1e-15 * rdHand &&
+    Math.abs(rdEv.cutoffBack - rdEv.cutoffHz) <= 1e-12 * rdEv.cutoffHz &&
+    Math.abs(rdEv.riseTimeSeconds * rdEv.cutoffHz - Math.log(9) / (2 * Math.PI)) <= 1e-15 &&
+    Math.abs(rdEv.stepRiseSamples - rdEv.analyticRiseSamples) <= 0.05 &&
+    rdEv.stepRiseSeconds === rdEv.stepRiseSamples / rdEv.sampleRateHz
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

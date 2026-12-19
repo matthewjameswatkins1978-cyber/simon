@@ -70,6 +70,48 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 25: one-pole rise-time design helpers — `onePoleRiseTimeSeconds`, `onePoleCutoffForRiseTime`
+
+Bridges a sound/control target ("I want a 10–90 % smoothing rise of…) to the
+shipped one-pole filter family with closed-form inverses and **no new filtering
+arithmetic**.
+
+For the exact sampled recursion `y[k] = 1 − (1 − alpha)^k`,
+`alpha = 1 − exp(−2π fc/fs)`, the continuous exponential
+`y(t) = 1 − exp(−t/τ)` has `τ = 1/(2π fc)`, so its 10–90 % rise is
+`ln(9)/(2π fc)`. `onePoleRiseTimeSeconds(cutoffHz, sampleRateHz)` returns that
+analytic rise in **seconds**; `onePoleCutoffForRiseTime(riseSeconds,
+sampleRateHz)` is its inverse `fc = ln(9)/(2π riseSeconds)`. Both are
+rate-independent in value (the rate only validates representability), require
+finite `sampleRateHz > 0`, and validate the cutoff through the shipped
+`onePoleAlpha` rules: cutoff in `(0, Nyquist)`, alpha `> 0`. Refusals are all
+`RANGE` (non-positive/non-finite rate, cutoff or rise; cutoff at/above Nyquist;
+alpha underflow to 0; a rise too fast for the rate needing cutoff ≥ Nyquist; a
+rise so slow the cutoff underflows to 0).
+
+**Honesty note:** `stepResponseMetrics` finds the 10–90 % crossings by linear
+interpolation between samples, so its measured `riseTimeSamples/fs`
+*approximates* the analytic continuous rise within interpolation error rather
+than equalling it exactly.
+
+Evidence from the demo / evidence bundle (`lab_evidence.json` fingerprint
+`a1916201`, superseding `f55da385`): cutoff `4 Hz` at `128 Hz` gives
+`alpha = 0.17827504196612276`, `riseTimeSeconds = 0.08742478814151496`
+(`11.190372882113914` samples), `cutoffBack = 4` (exact round-trip);
+`onePoleStepResponse` measures `stepRiseSamples = 11.185223180575994` with
+`stepRiseSeconds = 0.08738455609824995` — a difference of about `0.00515`
+samples from the analytic rise, solely from linear interpolation between
+samples.
+
+Tests `tests/baby_maths_filter.test.ts` T25: hand closed-form `ln(9)/(2π fc)`
+and invariant `rise · fc = ln(9)/(2π)` for cutoffs `0.5, 4, 12, 40 Hz`, exact
+inverse round-trip to `1e-12` relative, rate-independence of the seconds
+value, step-measured rise within `0.05` samples of analytic, alpha/tau identity,
+and the full `RANGE` refusal matrix including the Nyquist rise edge
+`ln(9)/(π fs)`. `mustExport`, Layer C docs extended; demo §9w adds
+`riseDesign` evidence with two `verify.mjs` replay/identity gates.
+`npm test` **615/615 pass**.
+
 ## Batch 24: chain unit-step response — `filterChainStepResponse`
 
 Completes the chain characterisation alongside batch 23's all-LTI frequency
