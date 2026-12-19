@@ -13,6 +13,7 @@ import type { PortSpec, Timebase } from "../src/baby/shared/index.js";
 import { connectRegistry, createPatchGraph, repairWires, validatePatchGraph } from "../src/baby/connect/graph.js";
 import { validateCreativeComponentContract } from "../src/baby/shared/index.js";
 import { timeToSeconds, secondsToTimeUnit, beatsToSeconds, secondsToBeats, beatsToTicks, secondsToSamples, secondsToFrames } from "../src/baby/connect/time.js";
+import { evaluateModulationRoutes } from "../src/baby/connect/modulation.js";
 import { analysePatch, inspectPatch, explainConnection } from "../src/baby/connect/analyse.js";
 import { runConnectDemo } from "../src/baby/connect/demo-runner.js";
 import { fingerprintRequest, recordExecution, verifyReplay } from "../src/baby/connect/record.js";
@@ -335,4 +336,44 @@ test("time conversions round-trip across all unit pairs at 120 bpm 4/4", () => {
   // Samples and frames are floor-rounded by default.
   assert.equal(secondsToSamples(makeRat(1, 2), TIMEBASE), 24000);
   assert.equal(secondsToFrames(makeRat(1, 2), TIMEBASE), 12);
+});
+test("modulation edge cases: depth=0 passthrough, degenerate outRange, smoothingMs=0", () => {
+  const order = ["src", "dst"];
+  const base = new Map([["dst.cv", 0.5]]);
+  const src = new Map([["src.out", 1]]);
+
+  // depth=0: add/mul pass base through; replace outputs 0 (depth*src); bipolar_scale outputs mid.
+  for (const [mode, expected] of [["add", 0.5], ["mul", 0.5], ["replace", 0], ["bipolar_scale", 0.5]] as const) {
+    const r = evaluateModulationRoutes({
+      routes: [{ id: `m_${mode}`, source: { nodeId: "src", port: "out" }, target: { nodeId: "dst", port: "cv" }, mode, depth: 0, outRange: { min: 0, max: 1 }, clamp: true }],
+      baseValues: base,
+      sourceValues: src,
+      order,
+      dtMs: 1,
+    });
+    assert.ok(r.ok, `${mode} depth=0`);
+    if (r.ok) assert.equal(r.values.get("dst.cv"), expected, `${mode} depth=0`);
+  }
+
+  // Degenerate outRange (min=max): clamped to that value.
+  const degenerate = evaluateModulationRoutes({
+    routes: [{ id: "m_deg", source: { nodeId: "src", port: "out" }, target: { nodeId: "dst", port: "cv" }, mode: "add", depth: 1, outRange: { min: 0.5, max: 0.5 }, clamp: true }],
+    baseValues: base,
+    sourceValues: src,
+    order,
+    dtMs: 1,
+  });
+  assert.ok(degenerate.ok);
+  if (degenerate.ok) assert.equal(degenerate.values.get("dst.cv"), 0.5);
+
+  // smoothingMs=0: no lag, current value returned immediately.
+  const noSmooth = evaluateModulationRoutes({
+    routes: [{ id: "m_ns", source: { nodeId: "src", port: "out" }, target: { nodeId: "dst", port: "cv" }, mode: "add", depth: 1, outRange: { min: 0, max: 10 }, clamp: true, smoothingMs: 0 }],
+    baseValues: base,
+    sourceValues: src,
+    order,
+    dtMs: 1,
+  });
+  assert.ok(noSmooth.ok);
+  if (noSmooth.ok) assert.equal(noSmooth.values.get("dst.cv"), 1.5); // 0.5 + 1*1
 });
