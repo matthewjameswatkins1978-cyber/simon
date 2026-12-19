@@ -78,7 +78,11 @@ export function createSharedClock(opts: {
   const spanSeconds = total.n / total.d;
   if (!(spanSeconds > 0) || spanSeconds > maxDuration) return err("CLOCK_TOTAL_RANGE");
 
-  const frameCount = Math.min(Math.ceil(spanSeconds * fps) + 1, maxFrames);
+  const requiredFrames = Math.ceil(spanSeconds * fps) + 1;
+  if (requiredFrames > maxFrames) {
+    return err("CLOCK_FRAMES_RANGE", `Timeline requires ${requiredFrames} frames, exceeding maxFrames ${maxFrames}`);
+  }
+  const frameCount = requiredFrames;
   const framePlan: ClockFrame[] = [];
   for (let k = 0; k < frameCount; k++) {
     const t = makeRat(k, fps);
@@ -88,7 +92,7 @@ export function createSharedClock(opts: {
 
   let state: ClockState = "ready";
   let startMs: number | null = null;
-  let pauseMs: number | null = null;
+  let offsetMs = 0;
   let lastFrame: ClockFrame | null = null;
   let nextSubId = 1;
 
@@ -168,12 +172,7 @@ export function createSharedClock(opts: {
     play(hostMs: number) {
       if (state !== "ready" && state !== "paused") return err("CLOCK_STATE_PLAY");
       if (!Number.isFinite(hostMs)) return err("CLOCK_HOST_TIME_INVALID");
-      if (state === "paused" && startMs !== null && pauseMs !== null) {
-        startMs += hostMs - pauseMs;
-        pauseMs = null;
-      } else {
-        startMs = hostMs;
-      }
+      startMs = hostMs - offsetMs;
       state = "running";
       notifyState();
       return { ok: true, state };
@@ -182,7 +181,9 @@ export function createSharedClock(opts: {
     pause() {
       if (state !== "running") return err("CLOCK_STATE_PAUSE");
       state = "paused";
-      pauseMs = startMs !== null && lastFrame ? startMs + (lastFrame.t.n / lastFrame.t.d) * 1000 : startMs;
+      if (lastFrame) {
+        offsetMs = Math.round((lastFrame.t.n / lastFrame.t.d) * 1000);
+      }
       notifyState();
       return { ok: true, state };
     },
@@ -197,7 +198,7 @@ export function createSharedClock(opts: {
     reset() {
       state = "ready";
       startMs = null;
-      pauseMs = null;
+      offsetMs = 0;
       lastFrame = null;
       notifyState();
       return { ok: true, state };
@@ -214,6 +215,7 @@ export function createSharedClock(opts: {
         t: base.t,
         finished: state === "finished" && frameIndex === frameCount - 1,
       };
+      offsetMs = Math.round((frame.t.n / frame.t.d) * 1000);
       notifyFrame(frame);
       return { ok: true, frame };
     },

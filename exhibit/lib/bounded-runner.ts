@@ -1,5 +1,7 @@
+import { utf8ByteLength } from "../../src/core/data.js";
+
 export interface WorkerLike {
-  postMessage(msg: unknown): void;
+  postMessage(msg: unknown, transfer?: unknown[]): void;
   terminate(): void;
   onmessage: ((ev: { readonly data?: unknown } | unknown) => void) | null;
   onerror: ((ev: { readonly message?: string } | unknown) => void) | null;
@@ -10,7 +12,7 @@ export type RunnerResult<T> =
   | { readonly ok: false; readonly error: { readonly code: string; readonly message: string } };
 
 export interface BoundedRunner<TReq, TRes> {
-  readonly run: (payload: TReq) => Promise<RunnerResult<TRes>>;
+  readonly run: (payload: TReq, transfer?: unknown[]) => Promise<RunnerResult<TRes>>;
   readonly cancel: () => { readonly ok: true } | { readonly ok: false; readonly error: { readonly code: string; readonly message: string } };
   readonly state: () => "idle" | "running" | "disposed";
   readonly protocolViolations: () => number;
@@ -18,27 +20,44 @@ export interface BoundedRunner<TReq, TRes> {
   readonly dispose: () => { readonly ok: true };
 }
 
-const MAX_PAYLOAD_BYTES = 65536;
+export interface BoundedDataOptions {
+  readonly maxStringBytes?: number;
+  readonly allowBinary?: boolean;
+}
+
+const DEFAULT_MAX_PAYLOAD_BYTES = 65536;
+const DEFAULT_MAX_STRING_BYTES = 16384;
 const MAX_DEPTH = 8;
 
 function err(code: string, message?: string): { readonly ok: false; readonly error: { readonly code: string; readonly message: string } } {
   return { ok: false, error: { code, message: message ?? code } };
 }
 
-export function isBoundedPlainData(v: unknown, depth = 0, seen = new Set<object>()): boolean {
+export function isBoundedPlainData(
+  v: unknown,
+  depth = 0,
+  seen = new Set<object>(),
+  opts?: BoundedDataOptions
+): boolean {
   if (depth > MAX_DEPTH) return false;
   if (v === null) return true;
   const t = typeof v;
   if (t === "boolean") return true;
   if (t === "number") return Number.isFinite(v);
-  if (t === "string") return (v as string).length <= 16384;
+  if (t === "string") {
+    const maxStringBytes = opts?.maxStringBytes ?? DEFAULT_MAX_STRING_BYTES;
+    return utf8ByteLength(v as string) <= maxStringBytes;
+  }
   if (t !== "object") return false;
   const obj = v as object;
+  if (opts?.allowBinary && (obj instanceof Uint8Array || obj instanceof ArrayBuffer)) {
+    return true;
+  }
   if (seen.has(obj)) return false;
   seen.add(obj);
   let ok = false;
   if (Array.isArray(obj)) {
-    ok = obj.every((item) => isBoundedPlainData(item, depth + 1, seen));
+    ok = obj.every((item) => isBoundedPlainData(item, depth + 1, seen, opts));
   } else {
     const proto = Object.getPrototypeOf(obj);
     if (proto !== Object.prototype && proto !== null) {
@@ -46,15 +65,46 @@ export function isBoundedPlainData(v: unknown, depth = 0, seen = new Set<object>
       return false;
     }
     const rec = obj as Record<string, unknown>;
-    ok = Object.keys(rec).every((k) => k.length <= 64 && isBoundedPlainData(rec[k], depth + 1, seen));
+    ok = Object.keys(rec).every((k) => utf8ByteLength(k) <= 64 && isBoundedPlainData(rec[k], depth + 1, seen, opts));
   }
   seen.delete(obj);
   return ok;
 }
 
+function measurePayloadUtf8Bytes(v: unknown): number {
+  if (v === null || typeof v === "boolean") return 5;
+  if (typeof v === "number") return String(v).length;
+  if (typeof v === "string") return utf8ByteLength(v) + 2;
+  if (v instanceof Uint8Array || v instanceof ArrayBuffer) return v.byteLength;
+  if (Array.isArray(v)) {
+    let sum = 2;
+    for (let i = 0; i < v.length; i++) {
+      sum += measurePayloadUtf8Bytes(v[i]) + (i > 0 ? 1 : 0);
+    }
+    return sum;
+  }
+  if (typeof v === "object") {
+    const rec = v as Record<string, unknown>;
+    let sum = 2;
+    const keys = Object.keys(rec);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i]!;
+      const val = rec[k];
+      if (val === undefined) continue;
+      sum += utf8ByteLength(k) + 3 + measurePayloadUtf8Bytes(val) + (i > 0 ? 1 : 0);
+    }
+    return sum;
+  }
+  return 0;
+}
+
 export function createBoundedRunner<TReq, TRes>(options: {
   readonly createWorker: () => WorkerLike;
   readonly timeoutMs?: number;
+  readonly maxPayloadBytes?: number;
+  readonly maxStringBytes?: number;
+  readonly allowBinary?: boolean;
+  readonly validateResponse?: (v: unknown) => v is TRes;
   readonly setTimer?: (fn: () => void, ms: number) => unknown;
   readonly clearTimer?: (handle: unknown) => void;
 }):
@@ -63,6 +113,12 @@ export function createBoundedRunner<TReq, TRes>(options: {
   if (!options || typeof options.createWorker !== "function") return err("RUNNER_NO_FACTORY");
   const timeoutMs = options.timeoutMs === undefined ? 2000 : options.timeoutMs;
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) return err("RUNNER_TIMEOUT_INVALID");
+  const maxPayloadBytes = options.maxPayloadBytes ?? DEFAULT_MAX_PAYLOAD_BYTES;
+  if (!Number.isFinite(maxPayloadBytes) || maxPayloadBytes <= 0) return err("RUNNER_PAYLOAD_LIMIT_INVALID");
+  const dataOpts: BoundedDataOptions = {
+    maxStringBytes: options.maxStringBytes ?? DEFAULT_MAX_STRING_BYTES,
+    allowBinary: Boolean(options.allowBinary),
+  };
 
   const setTimer = options.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
   const clearTimer = options.clearTimer ?? ((h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>));
@@ -113,7 +169,19 @@ export function createBoundedRunner<TReq, TRes>(options: {
         return;
       }
       if (msg.type === "result") {
-        settle({ ok: true, value: msg.value as TRes });
+        if (options.validateResponse) {
+          if (!options.validateResponse(msg.value)) {
+            protocolViolations += 1;
+            terminate("WORKER_INVALID_RESPONSE", "Worker response failed typed validation");
+            return;
+          }
+          settle({ ok: true, value: msg.value });
+        } else if (!isBoundedPlainData(msg.value, 0, new Set(), dataOpts)) {
+          protocolViolations += 1;
+          terminate("WORKER_INVALID_RESPONSE", "Worker response failed bounded data validation");
+        } else {
+          settle({ ok: true, value: msg.value as TRes });
+        }
       } else if (msg.type === "error") {
         settle(err(`WORKER_ERROR:${String(msg.code ?? "UNKNOWN")}`, String(msg.message ?? "")));
       } else {
@@ -123,24 +191,24 @@ export function createBoundedRunner<TReq, TRes>(options: {
     w.onerror = (e: { readonly message?: string } | unknown) => {
       if (!pending) return;
       const msg = e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : "worker error";
-      settle(err("WORKER_CRASH", msg));
+      terminate("WORKER_CRASH", msg);
     };
     worker = w;
     return w;
   }
 
   const runner: BoundedRunner<TReq, TRes> = {
-    run(payload: TReq): Promise<RunnerResult<TRes>> {
+    run(payload: TReq, transfer?: unknown[]): Promise<RunnerResult<TRes>> {
       if (disposed) return Promise.resolve(err("RUNNER_DISPOSED"));
       if (pending) return Promise.resolve(err("RUNNER_BUSY"));
-      if (!isBoundedPlainData(payload)) return Promise.resolve(err("RUNNER_PAYLOAD_UNCLONABLE"));
+      if (!isBoundedPlainData(payload, 0, new Set(), dataOpts)) return Promise.resolve(err("RUNNER_PAYLOAD_UNCLONABLE"));
       let size = 0;
       try {
-        size = JSON.stringify(payload).length;
+        size = measurePayloadUtf8Bytes(payload);
       } catch {
         return Promise.resolve(err("RUNNER_PAYLOAD_UNCLONABLE"));
       }
-      if (size > MAX_PAYLOAD_BYTES) return Promise.resolve(err("RUNNER_PAYLOAD_TOO_LARGE"));
+      if (size > maxPayloadBytes) return Promise.resolve(err("RUNNER_PAYLOAD_TOO_LARGE"));
 
       const id = nextId;
       nextId += 1;
@@ -150,7 +218,12 @@ export function createBoundedRunner<TReq, TRes>(options: {
         }, timeoutMs);
         pending = { id, resolve, timer };
         try {
-          ensureWorker().postMessage({ type: "run", id, payload });
+          const w = ensureWorker();
+          if (dataOpts.allowBinary && Array.isArray(transfer) && transfer.length > 0 && w.postMessage.length >= 2) {
+            w.postMessage({ type: "run", id, payload }, transfer);
+          } else {
+            w.postMessage({ type: "run", id, payload });
+          }
         } catch (e) {
           terminate("WORKER_LAUNCH_FAILED", e instanceof Error ? e.message : String(e));
         }

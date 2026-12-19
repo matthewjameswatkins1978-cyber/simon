@@ -1,0 +1,75 @@
+// Greyhound 0.1 Initial Exhibit: Harmonic Orbit
+// Pure checked Simon epicycle engraving driven by phase, harmonic ratio, damping, and symmetry.
+
+type OrbitConfig = {
+  phase: num,
+  ratio: num,
+  damping: num,
+  symmetry: text
+}
+
+type OrbitCtx = {
+  phase: num,
+  ratio: num,
+  damping: num,
+  arms: num,
+  steps: num
+}
+
+fn arms_for_symmetry(sym: text) -> num {
+  if sym == "triad" { 3 } else { if sym == "octad" { 8 } else { 5 } }
+}
+
+fn orbit_x(t: num, ctx: OrbitCtx) -> num {
+  let r1 = 62 * (1 - ctx.damping * 0.35)
+  let r2 = 28 * (0.4 + ctx.damping * 0.6)
+  let a1 = t + ctx.phase
+  let a2 = t * ctx.ratio - ctx.phase * 1.5
+  cos(a1) * r1 + cos(a2) * r2
+}
+
+fn orbit_y(t: num, ctx: OrbitCtx) -> num {
+  let r1 = 62 * (1 - ctx.damping * 0.35)
+  let r2 = 28 * (0.4 + ctx.damping * 0.6)
+  let a1 = t + ctx.phase
+  let a2 = t * ctx.ratio - ctx.phase * 1.5
+  sin(a1) * r1 + sin(a2) * r2
+}
+
+fn seg_action(idx: num, ctx: OrbitCtx) -> list<action> {
+  let two_pi = 2 * math.pi()
+  let t0 = (idx / ctx.steps) * two_pi
+  let t1 = ((idx + 1) / ctx.steps) * two_pi
+  let x1 = orbit_x(t0, ctx)
+  let y1 = orbit_y(t0, ctx)
+  let x2 = orbit_x(t1, ctx)
+  let y2 = orbit_y(t1, ctx)
+  let hue = math.mod(idx * (360 / ctx.steps) + ctx.phase * 40, 360)
+  let color = gfx.hsl_hex(hue, 0.82, 0.62)
+  [gfx.segment(x1, y1, x2, y2, color, 1.8)]
+}
+
+fn marker_action(arm: num, ctx: OrbitCtx) -> list<action> {
+  let two_pi = 2 * math.pi()
+  let t = (arm / ctx.arms) * two_pi
+  let mx = orbit_x(t, ctx)
+  let my = orbit_y(t, ctx)
+  let hue = math.mod(arm * (360 / ctx.arms) + ctx.phase * 60, 360)
+  let color = gfx.hsl_hex(hue, 0.9, 0.72)
+  [anim.keyframe(0, 1, mx, my, 1.25, math.mod(ctx.phase * 57, 360), color)]
+}
+
+on render(e: OrbitConfig) -> list<action> {
+  let arms = arms_for_symmetry(e.symmetry)
+  let steps = arms * 12
+  let ctx = {
+    phase: e.phase,
+    ratio: e.ratio,
+    damping: e.damping,
+    arms: arms,
+    steps: steps
+  }
+  let segs = range(0, steps) |> map_ctx(ctx, seg_action) |> flatten()
+  let markers = range(0, arms) |> map_ctx(ctx, marker_action) |> flatten()
+  concat(segs, markers)
+}

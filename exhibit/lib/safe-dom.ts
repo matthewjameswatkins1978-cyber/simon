@@ -133,7 +133,13 @@ function buildPointsAttr(kind: "points" | "segments", value: unknown): string | 
 
 export function validateSvgScene(scene: SvgSceneDescriptor): SafeDomResult<{ readonly count: number }> {
   if (!scene || typeof scene !== "object") return err("SVG_SCENE_INVALID");
-  if (checkFiniteNum(scene.width, "width") === null || checkFiniteNum(scene.height, "height") === null) {
+  if (
+    checkFiniteNum(scene.width, "width") === null ||
+    checkFiniteNum(scene.height, "height") === null ||
+    scene.width <= 0 ||
+    scene.height <= 0 ||
+    scene.width * scene.height > 2_000_000
+  ) {
     return err("SVG_DIMENSIONS_INVALID");
   }
   const bg = checkSafeColor(scene.background);
@@ -143,7 +149,12 @@ export function validateSvgScene(scene: SvgSceneDescriptor): SafeDomResult<{ rea
     return err("SVG_ELEMENT_LIMIT", `Element count ${scene.elements.length} exceeds ${SAFE_DOM_CAPS.maxElements}`);
   }
   for (const el of scene.elements) {
-    if (!el || typeof el !== "object" || !ALLOWED_TAGS.has(el.type)) {
+    if (
+      !el ||
+      typeof el !== "object" ||
+      (Object.getPrototypeOf(el) !== Object.prototype && Object.getPrototypeOf(el) !== null) ||
+      !ALLOWED_TAGS.has(el.type)
+    ) {
       return err("SVG_UNKNOWN_ELEMENT", `Unsupported element '${String((el as { type?: unknown })?.type)}'`);
     }
     const allowed = ALLOWED_ATTRS[el.type]!;
