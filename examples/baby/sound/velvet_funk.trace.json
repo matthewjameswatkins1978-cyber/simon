@@ -111,6 +111,36 @@
       "unit": "hz",
       "precision": "approximate"
     },
+    "bandSubDb": {
+      "value": -7.500783123763009,
+      "unit": "db",
+      "precision": "approximate"
+    },
+    "bandLowDb": {
+      "value": -4.181679437542868,
+      "unit": "db",
+      "precision": "approximate"
+    },
+    "bandMidDb": {
+      "value": -4.374695979770534,
+      "unit": "db",
+      "precision": "approximate"
+    },
+    "bandHighDb": {
+      "value": -11.237369364571839,
+      "unit": "db",
+      "precision": "approximate"
+    },
+    "dominantBand": {
+      "value": "low",
+      "unit": "none",
+      "precision": "approximate"
+    },
+    "bandDominanceDb": {
+      "value": 0.1930165422276664,
+      "unit": "db",
+      "precision": "approximate"
+    },
     "zeroCrossingRate": {
       "value": 0.13185390946502057,
       "unit": "ratio",
@@ -139,7 +169,8 @@
   },
   "uncertainty": [
     "LUFS is an RMS-based estimate, not ITU-R BS.1770 gated loudness",
-    "centroid/rolloff from first <=8192-sample window",
+    "centroid/rolloff from first <=8192-sample window; bands averaged over up to 8 spread windows",
+    "band dominance is a numeric masking-risk estimate, not a mix judgement",
     "numeric analysis is not hearing or artistic judgement"
   ]
 }

@@ -610,12 +610,12 @@
     "maxSeconds": 30
   },
   "render": {
-    "sha256": "4ccd21ae2384d9e053caebcb3e5d64435db9e550c93c567e5fbf647b6ccac15b",
+    "sha256": "606adacb07edfc4eec31f1884f73cdb47bb8bd5b591245d11a28bcd26b057cd5",
     "frames": 423360,
     "peak": 0.95,
-    "rms": 0.1595434909209649,
+    "rms": 0.16532850624661977,
     "clippedSamples": 0,
-    "gainReductionDb": -2.2576834047885095,
+    "gainReductionDb": -1.6510062728875536,
     "polyphonyPeak": 2,
     "wavBytes": 846764
   },
@@ -682,22 +682,22 @@
       "precision": "exact"
     },
     "rms": {
-      "value": 0.1595434909209649,
+      "value": 0.16532850624661977,
       "unit": "norm",
       "precision": "exact"
     },
     "crestFactorDb": {
-      "value": 15.49689029617311,
+      "value": 15.187517268075164,
       "unit": "db",
       "precision": "approximate"
     },
     "loudnessLufsApprox": {
-      "value": -16.633418190396153,
+      "value": -16.324045162298205,
       "unit": "db",
       "precision": "estimated"
     },
     "spectralCentroidHz": {
-      "value": 67.53187324546482,
+      "value": 68.74181091700007,
       "unit": "hz",
       "precision": "approximate"
     },
@@ -706,13 +706,43 @@
       "unit": "hz",
       "precision": "approximate"
     },
+    "bandSubDb": {
+      "value": -2.499915653699038,
+      "unit": "db",
+      "precision": "approximate"
+    },
+    "bandLowDb": {
+      "value": -3.656525296472016,
+      "unit": "db",
+      "precision": "approximate"
+    },
+    "bandMidDb": {
+      "value": -26.095737386618666,
+      "unit": "db",
+      "precision": "approximate"
+    },
+    "bandHighDb": {
+      "value": -23.645735862055247,
+      "unit": "db",
+      "precision": "approximate"
+    },
+    "dominantBand": {
+      "value": "sub",
+      "unit": "none",
+      "precision": "approximate"
+    },
+    "bandDominanceDb": {
+      "value": 1.156609642772978,
+      "unit": "db",
+      "precision": "approximate"
+    },
     "zeroCrossingRate": {
-      "value": 0.03646778155706727,
+      "value": 0.03874480347694633,
       "unit": "ratio",
       "precision": "approximate"
     },
     "transientCount": {
-      "value": 374,
+      "value": 556,
       "unit": "count",
       "precision": "approximate"
     },
@@ -734,7 +764,8 @@
   },
   "uncertainty": [
     "LUFS is an RMS-based estimate, not ITU-R BS.1770 gated loudness",
-    "centroid/rolloff from first <=8192-sample window",
+    "centroid/rolloff from first <=8192-sample window; bands averaged over up to 8 spread windows",
+    "band dominance is a numeric masking-risk estimate, not a mix judgement",
     "numeric analysis is not hearing or artistic judgement"
   ]
 }

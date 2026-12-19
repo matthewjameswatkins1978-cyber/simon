@@ -56,9 +56,9 @@ export function synthBreakBuffer(sampleRate: number, seed = TAPE_BREAK_SEED): Fl
       out[s + i]! += rnd() * Math.exp(-t * (open ? 12 : 90)) * gain;
     }
   };
-  for (const [b, g] of [[0, 0.9], [1.75, 0.6], [2, 0.85], [4, 0.9], [4.5, 0.55], [6, 0.85], [6.75, 0.6]] as const) kick(b, g);
+  for (const [b, g] of [[0, 0.55], [1.75, 0.45], [2, 0.55], [4, 0.55], [4.5, 0.4], [6, 0.55], [6.75, 0.45]] as const) kick(b, g);
   for (const [b, g] of [[1, 0.8], [3, 0.85], [5, 0.8], [7, 0.85], [7.5, 0.3]] as const) snare(b, g);
-  for (let b = 0; b < 8; b += 0.5) hat(b, b % 2 === 0 ? 0.22 : 0.14, b === 3.5);
+  for (let b = 0; b < 8; b += 0.5) hat(b, b % 2 === 0 ? 0.3 : 0.2, b === 3.5);
   return out;
 }
 

@@ -233,8 +233,10 @@ export function analyseSamples(samples: Float64Array, sampleRate: number, clippe
   let transients = 0;
   const thresh = Math.max(0.05, peak * 0.25);
   for (let i = 1; i < samples.length; i++) if (Math.abs(samples[i]! - samples[i - 1]!) > thresh) transients++;
-  // spectral centroid/rolloff on largest power-of-two window (<=8192) from start
+  // spectral centroid/rolloff/band balance on largest power-of-two window (<=8192) from start
   let centroid = 0, rolloff = 0;
+  const bandNames = ["sub", "low", "mid", "high"] as const;
+  const bandEnergy = [0, 0, 0, 0];
   const N = 8192;
   if (samples.length >= 1024) {
     const n = Math.min(N, 1 << Math.floor(Math.log2(samples.length)));
@@ -246,11 +248,41 @@ export function analyseSamples(samples: Float64Array, sampleRate: number, clippe
     centroid = total > 0 ? weighted / total : 0;
     let acc = 0; rolloff = sampleRate / 2;
     for (let k = 0; k < powers.length; k++) { acc += powers[k]!; if (total > 0 && acc >= 0.85 * total) { rolloff = k * sampleRate / n; break; } }
+    // four-band balance: sub <120Hz, low 120-500Hz, mid 500Hz-4kHz, high >4kHz.
+    // Averaged over up to 8 evenly-spread windows so sparse arrangements are
+    // judged on the whole render, not just the opening hit.
+    if (total > 0) {
+      const wins = Math.max(1, Math.min(8, Math.floor(samples.length / n)));
+      for (let w = 0; w < wins; w++) {
+        const start = wins === 1 ? 0 : Math.floor((w * (samples.length - n)) / (wins - 1));
+        const wr = new Float64Array(n), wi = new Float64Array(n);
+        for (let i = 0; i < n; i++) { const han = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)); wr[i] = samples[start + i]! * han; }
+        fftRadix2(wr, wi);
+        for (let k = 1; k < n / 2; k++) {
+          const f = k * sampleRate / n;
+          const band = f < 120 ? 0 : f < 500 ? 1 : f <= 4000 ? 2 : 3;
+          bandEnergy[band]! += wr[k]! * wr[k]! + wi[k]! * wi[k]!;
+        }
+      }
+    }
   }
+  const bandDb = bandEnergy.map((e) => {
+    let sum = 0; for (const x of bandEnergy) sum += x;
+    return sum > 0 && e > 0 ? 10 * Math.log10(e / sum) : -120;
+  });
+  const order = [0, 1, 2, 3].sort((x, y) => bandDb[y]! - bandDb[x]!);
+  const top = order[0]!, second = order[1]!;
+  const dominanceDb = bandDb[top]! - bandDb[second]!;
   const warnings: string[] = [];
+  const descriptors: string[] = [`sampleRate:${sampleRate}`, "mono"];
   if (clippedSamples > 0) warnings.push(`${clippedSamples} clipped samples`);
   if (peak > 0.99) warnings.push("peak near full scale");
   if (rms === 0) warnings.push("silent render");
+  if (bandDb[top]! > -120 && dominanceDb > 9) {
+    warnings.push(`${bandNames[top]} band dominates by ${dominanceDb.toFixed(1)}dB: masking risk for parts living in other bands (numeric estimate; rebalance gains/arrangement to taste)`);
+  } else if (bandDb[top]! > -120 && dominanceDb <= 3) {
+    descriptors.push("band energies within 3dB: numerically balanced (not a mix judgement)");
+  }
   return {
     subjectId: "baby-sound-render", framework: "sound", kind: "render",
     metrics: {
@@ -260,14 +292,20 @@ export function analyseSamples(samples: Float64Array, sampleRate: number, clippe
       loudnessLufsApprox: { value: Number.isFinite(lufsApprox) ? lufsApprox : -120, unit: "db", precision: "estimated" },
       spectralCentroidHz: { value: centroid, unit: "hz", precision: "approximate" },
       spectralRolloff85Hz: { value: rolloff, unit: "hz", precision: "approximate" },
+      bandSubDb: { value: bandDb[0]!, unit: "db", precision: "approximate" },
+      bandLowDb: { value: bandDb[1]!, unit: "db", precision: "approximate" },
+      bandMidDb: { value: bandDb[2]!, unit: "db", precision: "approximate" },
+      bandHighDb: { value: bandDb[3]!, unit: "db", precision: "approximate" },
+      dominantBand: { value: bandDb[top]! > -120 ? bandNames[top]! : "none", unit: "none", precision: "approximate" },
+      bandDominanceDb: { value: bandDb[top]! > -120 ? dominanceDb : 0, unit: "db", precision: "approximate" },
       zeroCrossingRate: { value: zcr / Math.max(1, samples.length), unit: "ratio", precision: "approximate" },
       transientCount: { value: transients, unit: "count", precision: "approximate" },
       clippedSamples: { value: clippedSamples, unit: "count", precision: "exact" },
       channels: { value: 1, unit: "count", precision: "exact" },
       stereoCorrelation: { value: 1, unit: "norm", precision: "exact" },
     },
-    descriptors: [`sampleRate:${sampleRate}`, "mono"],
+    descriptors,
     warnings,
-    uncertainty: ["LUFS is an RMS-based estimate, not ITU-R BS.1770 gated loudness", "centroid/rolloff from first <=8192-sample window", "numeric analysis is not hearing or artistic judgement"],
+    uncertainty: ["LUFS is an RMS-based estimate, not ITU-R BS.1770 gated loudness", "centroid/rolloff from first <=8192-sample window; bands averaged over up to 8 spread windows", "band dominance is a numeric masking-risk estimate, not a mix judgement", "numeric analysis is not hearing or artistic judgement"],
   };
 }
