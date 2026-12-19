@@ -236,6 +236,37 @@ test("baby.graphics families: charset printing, vignette falloff and poster form
   assert.notDeepEqual(p1, p2);
   assert.throws(() => call("gfx.vector_poster", ["", "s", "#c24a22", "#191410", "#f6f1e7", 1]), DataBoundaryError);
 });
+test("baby.graphics families: plasma texture, tone curves and phyllotaxis", () => {
+  const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 200 }, { x: 0, y: 200 }];
+  // plasma: smooth noise field on the two-ink ramp, deterministic, seeded
+  const pl = call("gfx.pixel_plasma", [region, 4, 12, "#102030", "#c0d0e0", 3]) as unknown as SceneRec;
+  const inks = new Set(pl.elements.map((e) => e.fill));
+  assert.ok(inks.size > 8, `noise field varies through the ramp, got ${inks.size} inks`);
+  assert.deepEqual(pl, call("gfx.pixel_plasma", [region, 4, 12, "#102030", "#c0d0e0", 3]));
+  assert.notDeepEqual(pl, call("gfx.pixel_plasma", [region, 4, 12, "#102030", "#c0d0e0", 4]));
+  assert.throws(() => call("gfx.pixel_plasma", [region, 99, 12, "#102030", "#c0d0e0", 3]), DataBoundaryError);
+
+  // tone curve: three curves reshape opacity; zero amount is identity
+  const base = {
+    kind: "scene", background: "#ffffff",
+    elements: [0.25, 0.5, 0.75].map((o, i) => ({ shape: "circle", x: 0, y: 0, x1: 0, y1: 0, x2: 0, y2: 0, cx: i * 20, cy: 0, r: 5, width: 0, height: 0, strokeWidth: 1, size: 10, opacity: o, fill: "#123456", stroke: "none", content: "", transform: "", points: [] })),
+  } as unknown as SimonValue;
+  const z = call("gfx.optics_tonecurve", [base, "scurve", 0, 5]) as unknown as SceneRec;
+  assert.equal(JSON.stringify(z), JSON.stringify(base), "zero amount is identity");
+  const sc = call("gfx.optics_tonecurve", [base, "scurve", 1, 5]) as unknown as SceneRec;
+  assert.ok(Math.abs(sc.elements[1]!.opacity - 0.5) < 0.02, "smoothstep holds the midpoint");
+  assert.ok(sc.elements[0]!.opacity < 0.25 && sc.elements[2]!.opacity > 0.75, "scurve steepens the ends");
+  const fade = call("gfx.optics_tonecurve", [base, "fade", 1, 5]) as unknown as SceneRec;
+  assert.ok(fade.elements[0]!.opacity > 0.25, "fade lifts shadows");
+  assert.throws(() => call("gfx.optics_tonecurve", [base, "zigzag", 0.5, 5]), DataBoundaryError);
+
+  // phyllotaxis: Vogel spiral - count seeds, golden-angle distribution, variation
+  const phy = call("gfx.field_phyllotaxis", [150, 150, 300, 90, 3]) as unknown as SceneRec;
+  assert.ok(phy.elements.length === 300, "one seed per n");
+  assert.deepEqual(phy, call("gfx.field_phyllotaxis", [150, 150, 300, 90, 3]));
+  assert.notDeepEqual(phy, call("gfx.field_phyllotaxis", [150, 150, 300, 90, 4]));
+  assert.throws(() => call("gfx.field_phyllotaxis", [150, 150, 0, 90, 3]), DataBoundaryError);
+});
 test("baby.graphics ink: engrave builds tone by line-weight travel", () => {
   const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 200 }, { x: 0, y: 200 }];
   const e = call("gfx.ink_engrave", [region, 0.1, 1, 0, 24, 3]) as unknown as SceneRec;

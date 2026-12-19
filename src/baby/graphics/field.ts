@@ -28,6 +28,14 @@ import {
   ptsFrom,
 } from "./element.js";
 
+function assertPos(v: unknown, label: string, max: number): number {
+  const n = assertFinite(v, label);
+  if (n <= 0 || n > max) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `${label} must be in (0,${max}], got ${n}`);
+  }
+  return n;
+}
+
 export const FIELD_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
   {
     name: "gfx.field_flow",
@@ -179,4 +187,46 @@ export const FIELD_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene("#f6f1e7", elements);
     },
   },
+  {
+    name: "gfx.field_phyllotaxis",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "cx", type: TYPE_NUM },
+      { name: "cy", type: TYPE_NUM },
+      { name: "count", type: TYPE_NUM },
+      { name: "spread", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Phyllotaxis spiral (Vogel's model of sunflower heads): n-th seed at angle n x 137.5 degrees and radius sqrt(n) - the plant growth law as generative art, with seeded organic variation",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const cx = assertFinite(args[0], "gfx.field_phyllotaxis.cx");
+      const cy = assertFinite(args[1], "gfx.field_phyllotaxis.cy");
+      const count = assertCount(args[2], "gfx.field_phyllotaxis.count", 600);
+      const spread = assertPos(args[3], "gfx.field_phyllotaxis.spread", 10000);
+      const seed = assertSeed(args[4], "gfx.field_phyllotaxis.seed");
+      if (count < 1) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.field_phyllotaxis.count must be >= 1");
+      }
+      const GOLDEN = 137.50776405003785; // degrees (Vogel)
+      const elements: unknown[] = [];
+      for (let n = 1; n <= count && elements.length < 500; n++) {
+        const ang = (n * GOLDEN * Math.PI) / 180;
+        const r = spread * 0.11 * Math.sqrt(n) * (1 + (hash2(n, 3, seed) - 0.5) * 0.06);
+        const size = spread * 0.028 * (1.25 - Math.sqrt(n) / Math.sqrt(count)) * (1 + (hash2(n, 7, seed) - 0.5) * 0.25);
+        elements.push(mkEl({
+          shape: "circle",
+          cx: cx + Math.cos(ang) * r * (1 + (hash2(n, 11, seed) - 0.5) * 0.04),
+          cy: cy + Math.sin(ang) * r * (1 + (hash2(n, 13, seed) - 0.5) * 0.04),
+          r: Math.max(0.4, size),
+          fill: "#4a5d3a", opacity: 0.62 + hash2(n, 17, seed) * 0.35,
+        }));
+      }
+      assertElementCount(elements.length, "gfx.field_phyllotaxis");
+      return mkScene("#f6f1e7", elements);
+    },
+  },
 ]);
+

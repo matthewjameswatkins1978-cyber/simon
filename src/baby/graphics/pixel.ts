@@ -21,7 +21,7 @@ import {
 } from "../../core/types.js";
 import { assertFinite, assertHex, clamp01, freezeRec } from "./color.js";
 import { COLOR_FUNCTIONS } from "./color.js";
-import { assertSeed, hash2, assertCount } from "./noise.js";
+import { assertSeed, hash2, assertCount, valueNoise2 } from "./noise.js";
 import {
   TYPE_PT,
   TYPE_SCENE,
@@ -333,6 +333,74 @@ export const PIXEL_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
         if (elements.length > 500) break;
       }
       assertElementCount(elements.length, "gfx.pixel_charset");
+      return mkScene("#f2ede2", elements);
+    },
+  },
+  {
+    name: "gfx.pixel_plasma",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "scale", type: TYPE_NUM },
+      { name: "cell", type: TYPE_NUM },
+      { name: "hexA", type: TYPE_TEXT },
+      { name: "hexB", type: TYPE_TEXT },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Plasma field (the early-computer-art demo): a smooth value-noise field quantised to cells coloured on the two-ink OKLab ramp - retro digital texture as a genuine noise-field process",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.pixel_plasma.region", 3);
+      const scale = assertFinite(args[1], "gfx.pixel_plasma.scale");
+      const cell = assertFinite(args[2], "gfx.pixel_plasma.cell");
+      const hexA = assertHex(args[3], "gfx.pixel_plasma.hexA");
+      const hexB = assertHex(args[4], "gfx.pixel_plasma.hexB");
+      const seed = assertSeed(args[5], "gfx.pixel_plasma.seed");
+      if (scale < 1 || scale > 64) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.pixel_plasma.scale must be in [1,64], got ${scale}`);
+      }
+      if (cell <= 0 || cell > 1000) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.pixel_plasma.cell must be in (0,1000], got ${cell}`);
+      }
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of poly) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      const inside = (x: number, y: number): boolean => {
+        let c = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const a = poly[i]!, b = poly[j]!;
+          if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c;
+        }
+        return c;
+      };
+      const cols = Math.max(1, Math.ceil((maxX - minX) / cell));
+      const rows = Math.max(1, Math.ceil((maxY - minY) / cell));
+      if (cols * rows > 20000) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.pixel_plasma grid too fine (${cols * rows} cells > 20000); raise cell`);
+      }
+      const elements: unknown[] = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = minX + (c + 0.5) * cell;
+          const y = minY + (r + 0.5) * cell;
+          if (!inside(x, y)) continue;
+          const n = valueNoise2((x - minX) / (maxX - minX) * scale, (y - minY) / Math.max(1, maxY - minY) * scale, seed);
+          const ink = call(COLOR_FUNCTIONS, "gfx.mix_oklch", [hexA, hexB, n]) as string;
+          elements.push(mkEl({
+            shape: "rect", x: x - cell * 0.5, y: y - cell * 0.5,
+            width: cell, height: cell, fill: ink, opacity: 1,
+          }));
+          if (elements.length > 500) break;
+        }
+        if (elements.length > 500) break;
+      }
+      assertElementCount(elements.length, "gfx.pixel_plasma");
       return mkScene("#f2ede2", elements);
     },
   },

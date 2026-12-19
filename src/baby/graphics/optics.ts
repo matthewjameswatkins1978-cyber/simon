@@ -249,5 +249,49 @@ export const OPTICS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene(scene.background, out);
     },
   },
+  {
+    name: "gfx.optics_tonecurve",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "scene", type: TYPE_SCENE },
+      { name: "curve", type: TYPE_TEXT },
+      { name: "amount", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Darkroom tone curve: element opacities are re-exposed through a print curve - 'scurve' (contrast), 'fade' (lifted blacks) or 'crush' (deep shadows); amount in [0,1], zero is identity",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const scene = args[0] as unknown as { kind: string; background: string; elements: ReadonlyArray<Record<string, unknown>> };
+      if (!scene || scene.kind !== "scene" || !Array.isArray(scene.elements)) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.optics_tonecurve.scene must be a graphic_scene");
+      }
+      const curve = args[1];
+      const amount = clamp01(assertFinite(args[2], "gfx.optics_tonecurve.amount"));
+      const seed = assertSeed(args[3], "gfx.optics_tonecurve.seed");
+      if (curve !== "scurve" && curve !== "fade" && curve !== "crush") {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.optics_tonecurve.curve must be scurve|fade|crush, got '${String(curve)}'`);
+      }
+      const apply = (o: number): number => {
+        if (amount === 0) return o;
+        const v = clamp01(o);
+        const out =
+          curve === "scurve" ? v * v * (3 - 2 * v)          // smoothstep contrast
+          : curve === "fade" ? Math.sqrt(v)                  // lifted midtones
+          : v * v;                                           // crushed shadows
+        return clamp01(v + (out - v) * amount);
+      };
+      if (amount === 0) {
+        return mkScene(scene.background, scene.elements.map((e) => freezeRec({ ...e })));
+      }
+      const elements = scene.elements.map((e, i) => freezeRec({
+        ...e,
+        opacity: apply((e.opacity as number) * (1 + (hash2(i, 61, seed) - 0.5) * 0.04 * amount)),
+      }));
+      return mkScene(scene.background, elements);
+    },
+  },
 ]);
+
 
