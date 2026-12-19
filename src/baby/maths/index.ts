@@ -18,6 +18,7 @@ import type { BabyFrameworkContribution } from "../shared/contracts.js";
 
 // --- engines ---------------------------------------------------------------
 export * from "./field.js";
+export * from "./control.js";
 export * from "./motion.js";
 export * from "./sample.js";
 export * from "./fit.js";
@@ -43,6 +44,12 @@ export const MATHS_FAILURE_CODES: readonly string[] = Object.freeze([
   "NOT_POWER_OF_TWO",
   "EMPTY",
   "RANGE",
+  "BAD_COUNT",
+  "BAD_SEED",
+  "BAD_STATE",
+  "BAD_DT",
+  "BAD_WAVEFORM",
+  "BAD_MODE",
 ]);
 
 // ---------------------------------------------------------------------------
@@ -124,6 +131,15 @@ const FAMILY_SPECS: readonly FamilyOverlaySpec[] = Object.freeze([
     guarantees: [
       "FFT lengths are powers of two within a hard ceiling; the O(N log N) iteration count is fixed before running",
       "smoothed outputs are honest during warm-up (true means of the actual window, never silently scaled)",
+    ],
+  },
+  {
+    id: "maths.control",
+    roles: ["generator", "control"],
+    guarantees: [
+      "every generator emits the frozen baby.maths.control-signal.v1 wire shape ({t, x, envelope} points) consumed by the Connect control_signal_to_control adapter",
+      "values stay inside the normalised [-1, 1] domain by construction, never after silent clamping; boundary behaviour is declared up front (reflect or clamp)",
+      "randomness only enters through the std seeded engine and the seed is recorded in the signal",
     ],
   },
   {
@@ -233,6 +249,18 @@ const MATHS_DOCS: readonly ExtendedDoc[] = Object.freeze([
     diagnosticsHints: [
       "NOT_POWER_OF_TWO: FFT lengths must be powers of two; pad or resample explicitly.",
       "NON_FINITE: the stream must be finite; encode refused regions outside the transform.",
+    ],
+  },
+  {
+    symbolId: "baby.maths#controlSignals",
+    explanation:
+      "One-call builders for the frozen baby.maths.control-signal.v1 wire shape: analytic LFOs (sine/triangle/square), piecewise-linear ADSR envelopes on a constant carrier, linear/geometric ramps, seeded bounded jitter walks (std Mulberry32 via stats.sampleUniform, reflect or clamp at the boundaries) and the damped-oscillation physics signal normalised by its initial phase-plane radius with the analytic exp(-gamma*t) envelope and underdamped carrier. All points land on a fixed dt grid and every signal records its method and sample rate (and its seed when random). Values stay in [-1, 1] by construction; refusals fire before any value is drawn.",
+    examples: [ORBIT_CONTROL_EXAMPLE],
+    compositionNotes:
+      "Feed control straight into the Connect control_signal_to_control adapter (x * envelope * gain per step); jitter walks replay identically with recorded seeds and dampedControl pairs with fftReal for physics-shaped spectra.",
+    diagnosticsHints: [
+      "RANGE: a spec value left the normalised [-1, 1] domain by construction (|offset| + amp > 1, exponential ramp from a non-positive endpoint, overdamped or zero-radius damped cell); restate the spec inside the domain.",
+      "BAD_SEED/BAD_COUNT: the jitter walk inherits the std seeded engine safe-integer seed and step-count rules from stats.sampleUniform.",
     ],
   },
 ]);
