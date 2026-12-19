@@ -1,0 +1,145 @@
+{
+  "schema": "simon.cartridge.v1",
+  "metadata": {
+    "title": "Harmonic Engraving",
+    "author": "baby.connect",
+    "license": "MIT",
+    "version": "0.1.0",
+    "frameworks": [
+      "baby.connect"
+    ]
+  },
+  "source": "\non go(step_idx: num) -> { state: num, actions: list<action> } {\n  { state: step_idx, actions: [] }\n}\n",
+  "modules": [],
+  "capabilities": {
+    "required": []
+  },
+  "presentation": {
+    "entryEvent": "go",
+    "role": "pure"
+  },
+  "seed": 42,
+  "initialState": {
+    "schema": "simon.baby.project.v1",
+    "nodes": [
+      {
+        "id": "maths_osc",
+        "componentId": "baby.maths.spiral_lfo",
+        "kind": "processor",
+        "params": {}
+      },
+      {
+        "id": "sound_vox",
+        "componentId": "baby.sound.groove_voice",
+        "kind": "processor",
+        "params": {
+          "brightness": 0.48
+        }
+      },
+      {
+        "id": "gfx_plate",
+        "componentId": "baby.graphics.engraving_plate",
+        "kind": "processor",
+        "params": {
+          "tone": 0.5
+        }
+      },
+      {
+        "id": "w_ms__bipolar_to_norm",
+        "componentId": "baby.connect.adapter.bipolar_to_norm",
+        "kind": "processor",
+        "params": {}
+      }
+    ],
+    "wires": [
+      {
+        "id": "w_ms__seg0",
+        "fromNode": "maths_osc",
+        "fromPort": "x",
+        "toNode": "w_ms__bipolar_to_norm",
+        "toPort": "in"
+      },
+      {
+        "id": "w_ms__seg1",
+        "fromNode": "w_ms__bipolar_to_norm",
+        "fromPort": "out",
+        "toNode": "sound_vox",
+        "toPort": "brightness"
+      },
+      {
+        "id": "w_sg",
+        "fromNode": "sound_vox",
+        "fromPort": "accent",
+        "toNode": "gfx_plate",
+        "toPort": "tone"
+      }
+    ],
+    "modulations": [
+      {
+        "id": "mod_spiral_to_tone",
+        "source": {
+          "nodeId": "maths_osc",
+          "port": "x"
+        },
+        "target": {
+          "nodeId": "gfx_plate",
+          "port": "tone"
+        },
+        "mode": "bipolar_scale",
+        "depth": 0.25,
+        "outRange": {
+          "min": 0.15,
+          "max": 0.85
+        },
+        "clamp": true
+      }
+    ],
+    "timebase": {
+      "tempoBpm": {
+        "n": 120,
+        "d": 1
+      },
+      "meter": {
+        "num": 4,
+        "den": 4,
+        "beatUnit": "quarter"
+      },
+      "ppq": 960,
+      "sampleRate": 48000,
+      "fps": 24
+    },
+    "seed": 42,
+    "render": {
+      "steps": 192,
+      "dtMs": 41.666666666666664
+    },
+    "babyPins": [
+      {
+        "componentId": "baby.connect.adapter.bipolar_to_norm",
+        "version": "0.1.0",
+        "creativeDigest": "sha256:cf91d7aefb62f76297c3b7c5bc0063f16b7a590f2232e806a3dd2150dded3839",
+        "implementationDigest": "sha256:17c6eae2a4a3ce915977d0e9044fc841c507344b5b6c8cd009e9fde11fc23e33"
+      },
+      {
+        "componentId": "baby.graphics.engraving_plate",
+        "version": "1.0.0",
+        "creativeDigest": "sha256:5130fa57a5451a820eca07328f396d39611ea71ec184f483f4c6cbbe3f142cb6",
+        "implementationDigest": "sha256:eda9a8aa92e6b79fb71988430843866e8f32a66ff0865ad1f1a23910f3f032b8"
+      },
+      {
+        "componentId": "baby.maths.spiral_lfo",
+        "version": "1.0.0",
+        "creativeDigest": "sha256:4c1297cf5d61a0f1942f62ed68564f218efe558371835cfce0fcf7f5a22c0731",
+        "implementationDigest": "sha256:e2148791b802c185d211a0674611baf7cad333370329c2e6cc28e2f7088c2573"
+      },
+      {
+        "componentId": "baby.sound.groove_voice",
+        "version": "1.0.0",
+        "creativeDigest": "sha256:dc719291f6959e9fb435beb552ebefe67912bbe6666f4163964081344c8c58be",
+        "implementationDigest": "sha256:1d6fb0b734363706efa23682f696bdd793e524385bd6b4ba147e6859e0835938"
+      }
+    ],
+    "requestedCapabilities": []
+  },
+  "assets": {}
+}

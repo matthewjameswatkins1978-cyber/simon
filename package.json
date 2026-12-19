@@ -120,6 +120,34 @@
     "./baby/shared": {
       "types": "./dist/src/baby/shared/index.d.ts",
       "import": "./dist/src/baby/shared/index.js"
+    },
+    "./baby/maths": {
+      "types": "./dist/src/baby/maths/index.d.ts",
+      "import": "./dist/src/baby/maths/index.js"
+    },
+    "./baby/connect": {
+      "types": "./dist/src/baby/connect/index.d.ts",
+      "import": "./dist/src/baby/connect/index.js"
+    },
+    "./baby/sound": {
+      "types": "./dist/src/baby/sound/index.d.ts",
+      "import": "./dist/src/baby/sound/index.js"
+    },
+    "./baby/graphics": {
+      "types": "./dist/src/baby/graphics/index.d.ts",
+      "import": "./dist/src/baby/graphics/index.js"
+    },
+    "./baby/registry": {
+      "types": "./dist/src/baby/registry.d.ts",
+      "import": "./dist/src/baby/registry.js"
+    },
+    "./baby/sound-host": {
+      "types": "./dist/src/host/baby-sound-render.d.ts",
+      "import": "./dist/src/host/baby-sound-render.js"
+    },
+    "./baby/graphics-host": {
+      "types": "./dist/src/host/baby-graphics-preview.d.ts",
+      "import": "./dist/src/host/baby-graphics-preview.js"
     }
   },
   "scripts": {

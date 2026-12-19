@@ -28,6 +28,7 @@ import { exportCartridge, importCartridge, inspectCartridge, loadCartridge } fro
 import { CARTRIDGE_SCHEMA_VERSION, SimonCartridge } from "../src/cartridge/schema.js";
 import { check } from "../src/core/checker.js";
 import { plan } from "../src/core/eval.js";
+import { sha256Hex } from "../src/core/hash.js";
 import { makeRat } from "../src/core/rational.js";
 import { TYPE_HOLE, TYPE_NUM, TYPE_TEXT, typeList } from "../src/core/types.js";
 import { AUDIO_RENDER_MANIFEST, createAudioRenderHost } from "../src/host/audio-capabilities.js";
@@ -202,7 +203,7 @@ test("Step 0: Trusted MediaHandleRegistry, non-persistence in cartridges, and co
   const contract: CreativeComponentContract = {
     componentId: "baby.maths.osc_test",
     version: "1.0.0",
-    implementationDigest: "sha256:abc123",
+    implementationDigest: `sha256:${sha256Hex("baby.maths.osc_test@1.0.0")}`,
     framework: "maths",
     purpose: "Test oscillator component",
     status: "experimental",

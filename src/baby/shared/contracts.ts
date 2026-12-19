@@ -165,6 +165,7 @@ export const TYPE_MEDIA_HANDLE_REF: SimonType = typeRecord({
 });
 
 export const TYPE_ANALYSIS_METRIC: SimonType = typeRecord({
+  name: TYPE_TEXT,
   value: TYPE_NUM,
   unit: TYPE_TEXT,
   precision: TYPE_TEXT,
@@ -174,6 +175,7 @@ export const TYPE_ANALYSIS_REPORT: SimonType = typeRecord({
   subjectId: TYPE_TEXT,
   framework: TYPE_TEXT,
   kind: TYPE_TEXT,
+  metrics: typeList(TYPE_ANALYSIS_METRIC),
   descriptors: typeList(TYPE_TEXT),
   warnings: typeList(TYPE_TEXT),
   uncertainty: typeList(TYPE_TEXT),
@@ -185,6 +187,20 @@ export const TYPE_FIELD_EXPR_NODE: SimonType = typeRecord({
   inputDim: TYPE_NUM,
   nodes: TYPE_NUM,
   depth: TYPE_NUM,
+});
+
+export const TYPE_FIELD_OP_INSTR: SimonType = typeRecord({
+  op: TYPE_TEXT,
+  a: TYPE_NUM,
+  b: TYPE_NUM,
+  c: TYPE_NUM,
+  k: TYPE_NUM,
+});
+
+export const TYPE_FIELD_EXPR_WIRE: SimonType = typeRecord({
+  sort: TYPE_TEXT,
+  inputDim: TYPE_NUM,
+  ops: typeList(TYPE_FIELD_OP_INSTR),
 });
 
 export const TYPE_TIMEBASE: SimonType = typeRecord({
@@ -236,6 +252,62 @@ export interface FieldExprNode {
   readonly op: string;
   readonly sort: "S" | "V2" | "V3";
   readonly args?: readonly (number | string | FieldExprNode)[];
+}
+
+export interface SimonAnalysisMetricWire {
+  readonly name: string;
+  readonly value: number;
+  readonly unit: string;
+  readonly precision: NumericalPrecision;
+}
+
+export interface SimonAnalysisReportWire {
+  readonly subjectId: string;
+  readonly framework: BabyFramework;
+  readonly kind: "structure" | "render" | "numerical" | "routing";
+  readonly metrics: readonly SimonAnalysisMetricWire[];
+  readonly descriptors: readonly string[];
+  readonly warnings: readonly string[];
+  readonly uncertainty: readonly string[];
+}
+
+/**
+ * Convert an AnalysisReport into the closed Simon record shape `TYPE_ANALYSIS_REPORT`.
+ * Numeric metrics are emitted in sorted `metrics`; non-numeric metrics are summarized
+ * into `descriptors` so no information is silently dropped.
+ */
+export function toSimonAnalysisReport(report: AnalysisReport): SimonAnalysisReportWire {
+  const metrics: SimonAnalysisMetricWire[] = [];
+  const extraDescriptors: string[] = [];
+  const rawMetrics = (report.metrics ?? {}) as Readonly<Record<string, AnalysisMetric>>;
+  if (Array.isArray(rawMetrics)) {
+    for (const m of rawMetrics as readonly (AnalysisMetric & { readonly name?: string })[]) {
+      const name = String(m.name ?? "metric");
+      if (typeof m.value === "number" && Number.isFinite(m.value)) {
+        metrics.push({ name, value: m.value, unit: String(m.unit ?? "none"), precision: m.precision ?? "approximate" });
+      } else {
+        extraDescriptors.push(`${name}=${String(m.value)}`);
+      }
+    }
+  } else {
+    for (const name of Object.keys(rawMetrics).sort()) {
+      const m = rawMetrics[name]!;
+      if (typeof m.value === "number" && Number.isFinite(m.value)) {
+        metrics.push({ name, value: m.value, unit: String(m.unit), precision: m.precision });
+      } else {
+        extraDescriptors.push(`${name}=${String(m.value)}${m.unit !== "none" ? ` ${m.unit}` : ""}`);
+      }
+    }
+  }
+  return {
+    subjectId: report.subjectId,
+    framework: report.framework,
+    kind: report.kind,
+    metrics,
+    descriptors: [...(report.descriptors ?? []), ...extraDescriptors],
+    warnings: [...(report.warnings ?? [])],
+    uncertainty: [...(report.uncertainty ?? [])],
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -419,8 +491,8 @@ export function validateCreativeComponentContract(c: CreativeComponentContract):
     errs.push(`componentId '${c.componentId}' must start with 'baby.${c.framework}.'`);
   }
   if (!c.version) errs.push("version must be non-empty");
-  if (!c.implementationDigest || !c.implementationDigest.startsWith("sha256:")) {
-    errs.push("implementationDigest must be a 'sha256:...' digest");
+  if (!isValidSha256Digest(c.implementationDigest)) {
+    errs.push("implementationDigest must be a valid 'sha256:<64-hex>' digest");
   }
   const checkPort = (p: PortSpec, expectedDir: "in" | "out") => {
     if (p.direction !== expectedDir) errs.push(`Port '${p.name}' direction '${p.direction}' != '${expectedDir}'`);
@@ -779,19 +851,54 @@ export interface MediaHandleRef {
   readonly meta: Readonly<Record<string, number | string | boolean>>;
 }
 
+export interface MediaHandleRegistryOptions {
+  readonly maxHandles?: number;
+  readonly maxTotalBytes?: number;
+  readonly defaultTtlOps?: number;
+  readonly sessionSecret?: string;
+}
+
 export class MediaHandleRegistry {
-  private readonly entries = new Map<string, MediaHandleRef>();
+  private readonly entries = new Map<string, { readonly ref: MediaHandleRef; readonly expiresAtOp: number }>();
+  private readonly maxHandles: number;
+  private readonly maxTotalBytes: number;
+  private readonly defaultTtlOps: number;
+  private readonly sessionSecret: string;
+  private currentOp = 0;
   private nextSeq = 1;
+
+  constructor(options: MediaHandleRegistryOptions = {}) {
+    this.maxHandles = options.maxHandles ?? 256;
+    this.maxTotalBytes = options.maxTotalBytes ?? 64 * 1024 * 1024;
+    this.defaultTtlOps = options.defaultTtlOps ?? 10_000;
+    this.sessionSecret = options.sessionSecret ?? "simon-host-session";
+  }
+
+  advanceClock(ops = 1): number {
+    if (!Number.isSafeInteger(ops) || ops < 0) throw new Error("INVALID_CLOCK_STEP");
+    this.currentOp += ops;
+    return this.currentOp;
+  }
 
   register(
     domain: "audio" | "raster",
     sessionId: string,
     bytes: number,
-    meta: Readonly<Record<string, number | string | boolean>> = {}
+    meta: Readonly<Record<string, number | string | boolean>> = {},
+    ttlOps = this.defaultTtlOps
   ): MediaHandleRef {
     if (!sessionId) throw new Error("INVALID_SESSION_ID");
     if (!Number.isSafeInteger(bytes) || bytes < 0) throw new Error("INVALID_HANDLE_BYTES");
-    const id = `mh_${domain}_${this.nextSeq++}`;
+    if (!Number.isSafeInteger(ttlOps) || ttlOps < 1) throw new Error("INVALID_HANDLE_TTL");
+    if (this.entries.size >= this.maxHandles) {
+      throw new Error(`HANDLE_COUNT_LIMIT: active handles ${this.entries.size} reached maxHandles ${this.maxHandles}`);
+    }
+    if (this.totalBytes() + bytes > this.maxTotalBytes) {
+      throw new Error(`HANDLE_MEMORY_LIMIT: adding ${bytes} B exceeds maxTotalBytes ${this.maxTotalBytes}`);
+    }
+    const seq = this.nextSeq++;
+    const token = sha256Hex(`${this.sessionSecret}:${sessionId}:${domain}:${seq}:${this.currentOp}`).slice(0, 16);
+    const id = `mh_${domain}_${token}`;
     const ref: MediaHandleRef = Object.freeze({
       kind: "handle",
       domain,
@@ -801,7 +908,7 @@ export class MediaHandleRegistry {
       bytes,
       meta: Object.freeze({ ...meta }),
     });
-    this.entries.set(id, ref);
+    this.entries.set(id, { ref, expiresAtOp: this.currentOp + ttlOps });
     return ref;
   }
 
@@ -821,13 +928,17 @@ export class MediaHandleRegistry {
     if (!stored) {
       return { ok: false, code: "FORGED_OR_REVOKED_HANDLE", message: `Unknown or revoked handle '${candidate.id}'` };
     }
-    if (stored.sessionId !== expectedSessionId) {
+    if (this.currentOp >= stored.expiresAtOp) {
+      this.entries.delete(candidate.id);
+      return { ok: false, code: "HANDLE_EXPIRED", message: `Handle '${candidate.id}' has expired` };
+    }
+    if (stored.ref.sessionId !== expectedSessionId) {
       return { ok: false, code: "HANDLE_OWNERSHIP_MISMATCH", message: `Handle '${candidate.id}' belongs to another session` };
     }
-    if (expectedDomain && stored.domain !== expectedDomain) {
-      return { ok: false, code: "HANDLE_DOMAIN_MISMATCH", message: `Expected '${expectedDomain}' handle, got '${stored.domain}'` };
+    if (expectedDomain && stored.ref.domain !== expectedDomain) {
+      return { ok: false, code: "HANDLE_DOMAIN_MISMATCH", message: `Expected '${expectedDomain}' handle, got '${stored.ref.domain}'` };
     }
-    return { ok: true, handle: stored };
+    return { ok: true, handle: stored.ref };
   }
 
   revoke(id: string): boolean {
@@ -836,8 +947,8 @@ export class MediaHandleRegistry {
 
   disposeSession(sessionId: string): number {
     let removed = 0;
-    for (const [id, ref] of this.entries.entries()) {
-      if (ref.sessionId === sessionId) {
+    for (const [id, entry] of this.entries.entries()) {
+      if (entry.ref.sessionId === sessionId) {
         this.entries.delete(id);
         removed += 1;
       }
@@ -847,7 +958,7 @@ export class MediaHandleRegistry {
 
   totalBytes(): number {
     let total = 0;
-    for (const ref of this.entries.values()) total += ref.bytes;
+    for (const entry of this.entries.values()) total += entry.ref.bytes;
     return total;
   }
 }
@@ -880,20 +991,41 @@ export interface BabyComponentPin {
   readonly implementationDigest: string;
 }
 
+const SHA256_DIGEST_RE = /^sha256:[0-9a-f]{64}$/;
+
+export function isValidSha256Digest(digest: unknown): digest is string {
+  return typeof digest === "string" && SHA256_DIGEST_RE.test(digest);
+}
+
+function canonicalStableJson(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((v) => canonicalStableJson(v)).join(",")}]`;
+  }
+  const obj = value as Record<string, unknown>;
+  const keys = Object.keys(obj).filter((k) => obj[k] !== undefined).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalStableJson(obj[k])}`).join(",")}}`;
+}
+
 export function computeCreativeComponentDigest(c: CreativeComponentContract): string {
   const canonical = {
     componentId: c.componentId,
     version: c.version,
     implementationDigest: c.implementationDigest,
     framework: c.framework,
+    purpose: c.purpose,
     status: c.status,
     stateful: c.stateful,
     seedPolicy: c.seedPolicy,
     inputs: c.inputs,
     outputs: c.outputs,
     semanticControls: c.semanticControls,
+    previewBudget: c.previewBudget ?? null,
+    hostMemoryBoundBytes: c.hostMemoryBoundBytes ?? null,
   };
-  return `sha256:${sha256Hex(JSON.stringify(canonical))}`;
+  return `sha256:${sha256Hex(canonicalStableJson(canonical))}`;
 }
 
 export function createBabyComponentPin(c: CreativeComponentContract): BabyComponentPin {
@@ -910,6 +1042,13 @@ export function verifyComponentPins(
   activeContracts: ReadonlyMap<string, CreativeComponentContract>
 ): { readonly ok: true } | { readonly ok: false; readonly code: string; readonly message: string } {
   for (const pin of pins) {
+    if (!isValidSha256Digest(pin.creativeDigest) || !isValidSha256Digest(pin.implementationDigest)) {
+      return {
+        ok: false,
+        code: "INVALID_COMPONENT_DIGEST",
+        message: `Component '${pin.componentId}' pin has malformed sha256 digest`,
+      };
+    }
     const active = activeContracts.get(pin.componentId);
     if (!active) {
       return { ok: false, code: "MISSING_COMPONENT", message: `Pinned component '${pin.componentId}' is not loaded` };
