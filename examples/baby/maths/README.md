@@ -55,6 +55,10 @@ analysis section from the shipped modules — byte-identical, or it fails. |
 - **Control signal** (`baby.maths.control-signal.v1`): carrier frequency from
   the dominant bin at the run's sample rate, plus per-step control points
   `{t, x, envelope}` for Baby Sound / Baby Graphics, all *approximate*.
+- **Path traces** (`baby.maths.trace.v1` + `path-samples.v1`): a circle of
+  radius 0.6 at 1 Hz traced on the lab grid as x/y control channels
+  (65 frozen points), with the demo field `0.5*x^2 + sin(y)` evaluated
+  along every traced point — values exactly as evaluated, *approximate*.
 
 ## Verified invariants (`verify.mjs`)
 

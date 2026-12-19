@@ -20,6 +20,8 @@ import {
   explainTrajectory,
   dampedControl,
   analyzeSpectrum,
+  traceControl,
+  fieldAlongPath,
   canonical,
   fingerprint,
   type FieldNode,
@@ -185,4 +187,31 @@ test("D8: demo analysis section — the bounded analyzer agrees with the demo ca
   assert.ok(Math.abs(dom0.hz - analyticHz) <= binHz, `estimate ${dom0.hz} vs analytic ${analyticHz}, bin ${binHz}`);
   assert.ok(dom0.magnitude > 0.5 && dom0.magnitude < 1.05, `r0-normalised magnitude ${dom0.magnitude}`);
   assert.ok(first.dominant[1] === undefined || first.dominant.length <= 2, "topK caps, not pads");
+});
+
+test("D9: demo traces — circle record and path samples match hand oracles", () => {
+  const dt = 1 / 128;
+  const trace = traceControl({ path: "circle", radius: 0.6, freqHz: 1, dt, steps: 64 });
+  assert.equal(trace.kind, "baby.maths.trace.v1");
+  assert.equal(trace.x.carrierHz, 1);
+  assert.equal(trace.x.control.length, 65);
+  for (let i = 0; i <= 16; i += 4) {
+    const th = 2 * Math.PI * (i * dt); // hand oracle: direct cos/sin, no trace code
+    assert.ok(Math.abs(trace.x.control[i]!.x - 0.6 * Math.cos(th)) < 1e-12, `x[${i}]`);
+    assert.ok(Math.abs(trace.y.control[i]!.x - 0.6 * Math.sin(th)) < 1e-12, `y[${i}]`);
+  }
+  const along = fieldAlongPath(field, { path: "circle", radius: 0.6, freqHz: 1, dt, steps: 64 });
+  assert.equal(along.kind, "baby.maths.path-samples.v1");
+  assert.equal(along.samples.length, 65);
+  assert.equal(along.field.sort, "S");
+  for (let i = 0; i <= 64; i += 16) {
+    const th = 2 * Math.PI * (i * dt);
+    const x = 0.6 * Math.cos(th);
+    const y = 0.6 * Math.sin(th);
+    const want = 0.5 * x * x + Math.sin(y); // f(x, y) = 0.5x^2 + sin(y), by hand
+    const got = along.samples[i]!.value as number;
+    assert.ok(Math.abs(got - want) < 1e-12, `sample ${i}: ${got} vs ${want}`);
+  }
+  // the same dt grid as the oscillator section: coupling is instant-by-order
+  assert.ok(Math.abs(trace.x.control[32]!.t - 0.25) < 1e-12, "t grid shared with the lab");
 });

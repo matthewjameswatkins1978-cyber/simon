@@ -32,6 +32,8 @@ import {
   rampControl,
   jitterWalkControl,
   dampedControl,
+  traceControl,
+  fieldAlongPath,
   summarize,
   explainGradient,
   explainSummary,
@@ -137,6 +139,12 @@ const jitterWalk = jitterWalkControl({ seed: 42, step: 0.2, dt, steps: 32 });
 const analysis = analyzeSpectrum(window, { sampleRateHz: 1 / dt, windowSize: 256, topK: 2 });
 const dom0 = analysis.frames[0].dominant[0];
 
+// 9d. Path traces: the analytic circle on the same dt grid, and the demo
+// field f(x, y) = 0.5x^2 + sin(y) evaluated along it — the render-coupling
+// primitive exercised end-to-end (one record from each new family).
+const circleTrace = traceControl({ path: "circle", radius: 0.6, freqHz: 1, dt, steps: 64 });
+const alongPath = fieldAlongPath(field, { path: "circle", radius: 0.6, freqHz: 1, dt, steps: 64 });
+
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
   kind: "baby.maths.lab-run.v1",
@@ -178,6 +186,18 @@ const report = {
       estimatedMagnitude: dom0.magnitude,
     },
   },
+  traces: {
+    kind: circleTrace.kind,
+    generator: circleTrace.x.generator,
+    points: circleTrace.x.control.length,
+    carrierHz: circleTrace.x.carrierHz,
+    pathSamples: {
+      kind: alongPath.kind,
+      samples: alongPath.samples.length,
+      field: alongPath.field,
+      method: alongPath.method,
+    },
+  },
 };
 const labFingerprint = fnv(report);
 const bundle = {
@@ -203,5 +223,6 @@ console.log(`  control signal: ${controlSignal.control.length} points, ${control
 console.log(`  generators: lfo ${lfo.control.length} pts, adsr ${adsr.control.length} pts, ramp ${ramp.control.length} pts, jitter-walk ${jitterWalk.control.length} pts (seed ${jitterWalk.seed})`);
 console.log(`  analysis: ${analysis.frames.length} frames; first carrier ${dom0.hz.toFixed(4)} Hz est, mag ${dom0.magnitude.toFixed(4)}`);
 console.log(`  carrier agreement: analytic ${controlSignal.carrierHz.toFixed(4)} Hz, FFT bin ${carrierHz.toFixed(3)} Hz, analyzer ${dom0.hz.toFixed(4)} Hz`);
+console.log(`  traces: circle ${circleTrace.x.control.length} pts (carrier ${circleTrace.x.carrierHz} Hz), path samples ${alongPath.samples.length} (field ${alongPath.field.sort}, ${alongPath.field.nodes} nodes)`);
 console.log(`  evidence: lab_evidence.json (fingerprint ${labFingerprint})`);
 console.log(`  artifacts: spectrum.csv (${spectrumText.split("\n").length} lines), reports.tex`);
