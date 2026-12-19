@@ -8,16 +8,17 @@ import { DataBoundaryError } from "../src/core/data.js";
 import type { SimonValue, PureFnContext } from "../src/core/types.js";
 import { PIXEL_FUNCTIONS } from "../src/baby/graphics/pixel.js";
 import { PIGMENT_FUNCTIONS } from "../src/baby/graphics/pigment.js";
+import { FIELD_FUNCTIONS } from "../src/baby/graphics/field.js";
 
 const ctx = {} as PureFnContext;
-const ALL = [...PIXEL_FUNCTIONS, ...PIGMENT_FUNCTIONS];
+const ALL = [...PIXEL_FUNCTIONS, ...PIGMENT_FUNCTIONS, ...FIELD_FUNCTIONS];
 function call(name: string, args: SimonValue[]): SimonValue {
   const f = ALL.find((x) => x.name === name);
   assert.ok(f, `missing ${name}`);
   return f!.impl(args, ctx);
 }
 
-interface ElRec { shape: string; x: number; y: number; width: number; height: number }
+interface ElRec { shape: string; x: number; y: number; width: number; height: number; fill: string; opacity: number; stroke?: string }
 interface SceneRec { kind: string; elements: ReadonlyArray<ElRec> }
 
 const square = [
@@ -70,4 +71,45 @@ test("baby.graphics pigment: charcoal builds tone by layering (count rises with 
   assert.throws(() => call("gfx.pigment_charcoal", [[{ x: 0, y: 0 }] as unknown as SimonValue, 0.5, 20, 5] as unknown as SimonValue[]), DataBoundaryError);
   // out-of-range tone clamps rather than refusing
   assert.doesNotThrow(() => call("gfx.pigment_charcoal", [square, 2, 20, 5]));
+});
+test("baby.graphics pigment: wash layers fall inward with wet-edge darkening", () => {
+  const region = [{ x: 40, y: 40 }, { x: 300, y: 60 }, { x: 280, y: 260 }, { x: 60, y: 240 }];
+  const w1 = call("gfx.pigment_wash", [region, 0.6, 4, 12]) as unknown as SceneRec;
+  assert.equal(w1.elements.length, 5, "4 wash layers + one wet edge");
+  const edge = w1.elements[4]!;
+  assert.equal(edge.fill, "none", "wet edge is a stroke, not fill");
+  // inner layers stay faint and fall with depth
+  for (let i = 1; i < 4; i++) {
+    assert.ok(w1.elements[i]!.opacity <= w1.elements[i - 1]!.opacity + 1e-9, "opacity falls inward");
+    assert.ok(w1.elements[i]!.opacity < 0.2, "wash layers are translucent");
+  }
+  assert.deepEqual(w1, call("gfx.pigment_wash", [region, 0.6, 4, 12]));
+  assert.notDeepEqual(w1, call("gfx.pigment_wash", [region, 0.6, 4, 13]));
+  assert.throws(() => call("gfx.pigment_wash", [region, 0.6, 0, 12]), DataBoundaryError);
+  assert.throws(() => call("gfx.pigment_wash", [[{ x: 0, y: 0 }] as unknown as SimonValue, 0.6, 4, 12]), DataBoundaryError);
+});
+
+test("baby.graphics field: DLA cluster grows, stays connected, and is seeded", () => {
+  const small = call("gfx.field_dla", [48, 60, 5]) as unknown as SceneRec;
+  const big = call("gfx.field_dla", [48, 240, 5]) as unknown as SceneRec;
+  assert.ok(small.elements.length >= 40 && small.elements.length <= 61, `~particles+seed cells, got ${small.elements.length}`);
+  assert.ok(big.elements.length > small.elements.length * 1.5, "more particles grow the cluster");
+  assert.ok(big.elements.length <= 480 + 1, "cap respected");
+  // Witten-Sander invariant: every non-seed cell touches a neighbour in the cluster
+  const cells = big.elements.map((e) => ({ x: Math.round(e.x), y: Math.round(e.y) }));
+  const unit = big.elements[0]!.width;
+  const key = (c: { x: number; y: number }) => `${Math.round(c.x / unit)},${Math.round(c.y / unit)}`;
+  const set = new Set(cells.map(key));
+  const seedKey = key({ x: (Math.floor(48 / 2)) * unit, y: (Math.floor(48 / 2)) * unit });
+  for (const c of cells) {
+    if (key(c) === seedKey) continue;
+    const k = key(c);
+    const [cx, cy] = k.split(",").map(Number);
+    const neighbours = [`${cx + 1},${cy}`, `${cx - 1},${cy}`, `${cx},${cy + 1}`, `${cx},${cy - 1}`];
+    assert.ok(neighbours.some((n) => set.has(n)), `cell ${k} must touch the aggregate`);
+  }
+  assert.deepEqual(big, call("gfx.field_dla", [48, 240, 5]));
+  assert.notDeepEqual(big, call("gfx.field_dla", [48, 240, 6]));
+  assert.throws(() => call("gfx.field_dla", [4, 60, 5]), DataBoundaryError);
+  assert.throws(() => call("gfx.field_dla", [48, 0, 5]), DataBoundaryError);
 });

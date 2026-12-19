@@ -110,4 +110,73 @@ export const FIELD_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene("#f6f1e7", elements);
     },
   },
+  {
+    name: "gfx.field_dla",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "size", type: TYPE_NUM },
+      { name: "particles", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Diffusion-limited aggregation (Witten-Sander 1981): particles random-walk until they touch the growing cluster — the classic dendritic generative form, integrated cell by cell on a size x size grid (size <= 96, particles <= 480)",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const size = assertCount(args[0], "gfx.field_dla.size", 96);
+      const particles = assertCount(args[1], "gfx.field_dla.particles", 480);
+      const seed = assertSeed(args[2], "gfx.field_dla.seed");
+      if (size < 8) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.field_dla.size must be >= 8");
+      }
+      if (particles < 1) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.field_dla.particles must be >= 1");
+      }
+      const rng = mulberry32(seed);
+      const grid = new Uint8Array(size * size);
+      const at = (x: number, y: number): number =>
+        x < 0 || y < 0 || x >= size || y >= size ? 0 : grid[y * size + x]!;
+      const mid = Math.floor(size / 2);
+      grid[mid * size + mid] = 1;
+      const cells: Array<{ x: number; y: number }> = [{ x: mid, y: mid }];
+      const touches = (x: number, y: number): boolean =>
+        at(x + 1, y) === 1 || at(x - 1, y) === 1 || at(x, y + 1) === 1 || at(x, y - 1) === 1;
+      for (let p = 0; p < particles; p++) {
+        // birth on a random ring far from the cluster (bounded walk budget)
+        const angle = rng() * Math.PI * 2;
+        const radius = mid - 1;
+        let x = Math.max(0, Math.min(size - 1, Math.round(mid + Math.cos(angle) * radius)));
+        let y = Math.max(0, Math.min(size - 1, Math.round(mid + Math.sin(angle) * radius)));
+        let stuck = false;
+        for (let step = 0; step < 4000 && !stuck; step++) {
+          const dir = Math.floor(rng() * 4);
+          x += dir === 0 ? 1 : dir === 1 ? -1 : 0;
+          y += dir === 2 ? 1 : dir === 3 ? -1 : 0;
+          if (x < 0 || y < 0 || x >= size || y >= size) {
+            // respawn on the ring
+            const a2 = rng() * Math.PI * 2;
+            x = Math.max(0, Math.min(size - 1, Math.round(mid + Math.cos(a2) * radius)));
+            y = Math.max(0, Math.min(size - 1, Math.round(mid + Math.sin(a2) * radius)));
+            continue;
+          }
+          if (touches(x, y)) {
+            grid[y * size + x] = 1;
+            cells.push({ x, y });
+            stuck = true;
+          }
+        }
+        if (cells.length > 480) break;
+      }
+      const cell = Math.max(1, Math.min(10, 900 / size));
+      const elements = cells.map((c, i) => mkEl({
+        shape: "rect",
+        x: c.x * cell, y: c.y * cell,
+        width: cell, height: cell,
+        fill: "#22331f",
+        opacity: 0.55 + hash2(i, 3, seed) * 0.45,
+      }));
+      assertElementCount(elements.length, "gfx.field_dla");
+      return mkScene("#f6f1e7", elements);
+    },
+  },
 ]);

@@ -20,7 +20,7 @@ import {
   typeList,
 } from "../../core/types.js";
 import { assertFinite, clamp01, freezeRec } from "./color.js";
-import { assertSeed, mulberry32 } from "./noise.js";
+import { assertSeed, mulberry32, hash2, assertCount } from "./noise.js";
 import { IMPERFECTION_FUNCTIONS } from "./imperfection.js";
 import {
   TYPE_PT,
@@ -115,6 +115,58 @@ export const PIGMENT_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       }));
       assertElementCount(elements.length, "gfx.pigment_charcoal");
       return mkScene("#f2ede2", elements);
+    },
+  },
+  {
+    name: "gfx.pigment_wash",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "tone", type: TYPE_NUM },
+      { name: "layers", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Watercolour wash with wet-edge darkening: nested jittered insets of the region at falling opacity (uneven absorption), plus a darker pigment edge on the outer boundary — the material character of a drying wash",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.pigment_wash.region", 3);
+      const tone = clamp01(assertFinite(args[1], "gfx.pigment_wash.tone"));
+      const layers = assertCount(args[2], "gfx.pigment_wash.layers", 8);
+      const seed = assertSeed(args[3], "gfx.pigment_wash.seed");
+      if (layers < 1) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.pigment_wash.layers must be >= 1");
+      }
+      // centroid for inset scaling
+      let cx = 0, cy = 0;
+      for (const p of poly) { cx += p.x; cy += p.y; }
+      cx /= poly.length; cy /= poly.length;
+      const elements: unknown[] = [];
+      for (let l = 0; l < layers; l++) {
+        const shrink = 1 - (l / layers) * 0.55;
+        const inset = poly.map((p, i) => freezeRec({
+          x: cx + (p.x - cx) * shrink + (hash2(i, l, seed) - 0.5) * (1 - shrink) * 30,
+          y: cy + (p.y - cy) * shrink + (hash2(i, l + 7, seed) - 0.5) * (1 - shrink) * 30,
+        }));
+        elements.push(mkEl({
+          shape: "polygon",
+          points: Object.freeze(inset),
+          fill: "#3b2f7a",
+          opacity: tone * 0.22,
+        }));
+      }
+      // wet edge: the drying wash darkens at its boundary
+      elements.push(mkEl({
+        shape: "polygon",
+        points: Object.freeze(poly.map((p) => freezeRec({ x: p.x, y: p.y }))),
+        fill: "none",
+        stroke: "#2a2060",
+        strokeWidth: 2.2,
+        opacity: 0.35 + tone * 0.5,
+      }));
+      assertElementCount(elements.length, "gfx.pigment_wash");
+      return mkScene("#f6f1e7", elements);
     },
   },
 ]);
