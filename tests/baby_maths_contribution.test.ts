@@ -100,6 +100,10 @@ test("C3: module surface re-export is complete (index pulls every engine)", asyn
     "onePoleGain",
     "filterSamples",
     "filterControl",
+    "biquadCoefficients",
+    "biquadGain",
+    "biquadSamples",
+    "biquadControl",
   ] as const;
   for (const name of mustExport) {
     assert.ok(typeof (mod as Record<string, unknown>)[name] === "function", `index must export ${name}`);

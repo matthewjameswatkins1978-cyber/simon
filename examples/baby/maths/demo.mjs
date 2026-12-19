@@ -46,6 +46,9 @@ import {
   filterControl,
   filterSamples,
   onePoleGain,
+  biquadControl,
+  biquadSamples,
+  biquadGain,
   reportToLatex,
   summaryToLatex,
   fitToLatex,
@@ -164,6 +167,17 @@ const maxStep = (sig) => {
   return m;
 };
 
+// 9f. Biquad: the same walk through a second-order section -----------------
+// Same cutoff, Butterworth q: the 12 dB/octave slope smooths harder than the
+// 6 dB/octave one-pole at equal cutoffs; the bandpass keeps only the band.
+const bqSmoothed = biquadControl(jitterWalk, { kind: "lowpass2", cutoffHz: 1.5, q: Math.SQRT1_2 });
+const loudBand = biquadControl(jitterWalk, { kind: "bandpass", cutoffHz: 1.5, q: Math.SQRT1_2 });
+const bqDcKilled = biquadSamples(
+  Array.from({ length: 32 }, () => 1),
+  { kind: "bandpass", cutoffHz: 1.5, q: Math.SQRT1_2, sampleRateHz: 1 / dt },
+);
+const bqGainAtCarrier = biquadGain(0.25, { kind: "lowpass2", cutoffHz: 1.5, q: Math.SQRT1_2, sampleRateHz: 1 / dt });
+
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
   kind: "baby.maths.lab-run.v1",
@@ -217,6 +231,17 @@ const report = {
     lfoGainAtCarrier: walkGain,
     dcKilledMax: Math.max(...dcKilled.map(Math.abs)),
   },
+  biquad: {
+    bqSmoothedWalk: {
+      generator: bqSmoothed.generator,
+      points: bqSmoothed.control.length,
+      method: bqSmoothed.method,
+      bqSmoothedMaxStep: maxStep(bqSmoothed),
+    },
+    loudBand: { generator: loudBand.generator, points: loudBand.control.length },
+    bqGainAtCarrier,
+    bqDcKilledMax: Math.max(...bqDcKilled.map(Math.abs)),
+  },
   traces: {
     kind: circleTrace.kind,
     generator: circleTrace.x.generator,
@@ -255,6 +280,7 @@ console.log(`  generators: lfo ${lfo.control.length} pts, adsr ${adsr.control.le
 console.log(`  analysis: ${analysis.frames.length} frames; first carrier ${dom0.hz.toFixed(4)} Hz est, mag ${dom0.magnitude.toFixed(4)}`);
 console.log(`  carrier agreement: analytic ${controlSignal.carrierHz.toFixed(4)} Hz, FFT bin ${carrierHz.toFixed(3)} Hz, analyzer ${dom0.hz.toFixed(4)} Hz`);
 console.log(`  traces: circle ${circleTrace.x.control.length} pts (carrier ${circleTrace.x.carrierHz} Hz), path samples ${alongPath.samples.length} (field ${alongPath.field.sort}, ${alongPath.field.nodes} nodes)`);
+console.log(`  biquad: second-order lowpass max step ${maxStep(bqSmoothed).toFixed(4)} (one-pole ${maxStep(smoothedWalk).toFixed(4)}); bandpass DC-kill ${Math.max(...bqDcKilled.map(Math.abs))}; lowpass2 lfo gain at 0.25 Hz ${bqGainAtCarrier.toFixed(4)}`);
 console.log(`  filters: smoothed walk max step ${maxStep(smoothedWalk).toFixed(4)} < raw ${maxStep(jitterWalk).toFixed(4)}; lfo gain at 0.25 Hz ${walkGain.toFixed(4)}; DC-kill ${Math.max(...dcKilled.map(Math.abs))}`);
 console.log(`  evidence: lab_evidence.json (fingerprint ${labFingerprint})`);
 console.log(`  artifacts: spectrum.csv (${spectrumText.split("\n").length} lines), reports.tex`);

@@ -17,6 +17,9 @@ import {
   filterSamples,
   onePoleGain,
   jitterWalkControl,
+  biquadControl,
+  biquadSamples,
+  biquadGain,
 } from "../../../dist/src/baby/maths/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -114,6 +117,39 @@ check(
 );
 const dcAgain = filterSamples(Array.from({ length: 32 }, () => 1), { kind: "highpass", cutoffHz: 1.5, sampleRateHz: 1 / dt });
 check("bundled DC-kill stays exactly zero", flt.dcKilledMax === 0 && Math.max(...dcAgain.map(Math.abs)) === 0);
+
+// batch 7: the bundled biquad section must replay from the shipped modules:
+// the second-order lowpass regenerates max step from the same seeded walk,
+// the analytic gain is a pure function of the spec, and the bandpass
+// DC-kill stays exactly zero
+const bq = file.evidence.biquad;
+const bqAgain = biquadControl(walkAgain, { kind: "lowpass2", cutoffHz: 1.5, q: Math.SQRT1_2 });
+const bqMaxAgain = (() => {
+  let m = 0;
+  for (let i = 1; i < bqAgain.control.length; i++) {
+    m = Math.max(m, Math.abs(bqAgain.control[i].x - bqAgain.control[i - 1].x));
+  }
+  return m;
+})();
+check(
+  "biquad section replays from the shipped modules",
+  bq.bqSmoothedWalk.generator === bqAgain.generator &&
+    bq.bqSmoothedWalk.points === 33 &&
+    bq.bqSmoothedWalk.bqSmoothedMaxStep === bqMaxAgain
+);
+check(
+  "biquad lowpass2 gain agrees with the bundled number",
+  Math.abs(
+    bq.bqGainAtCarrier - biquadGain(0.25, { kind: "lowpass2", cutoffHz: 1.5, q: Math.SQRT1_2, sampleRateHz: 1 / dt })
+  ) === 0
+);
+const bqDcAgain = biquadSamples(Array.from({ length: 32 }, () => 1), {
+  kind: "bandpass",
+  cutoffHz: 1.5,
+  q: Math.SQRT1_2,
+  sampleRateHz: 1 / dt,
+});
+check("bundled bandpass DC-kill stays exactly zero", bq.bqDcKilledMax === 0 && Math.max(...bqDcAgain.map(Math.abs)) === 0);
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");
 process.exitCode = ok ? 0 : 1;

@@ -70,6 +70,34 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 7: resonant two-pole sections (`biquad.ts`)
+
+- **`biquadSamples`** filters a bounded finite stream through the RBJ cookbook
+  bilinear-transform section: `lowpass2`, `highpass2` and `bandpass` (0 dB
+  peak) with an explicit resonance `q <= 32`,
+  `y[k] = b0*x[k] + b1*x[k-1] + b2*x[k-2] - a1*y[k-1] - a2*y[k-2]`.
+- **`biquadControl`** applies the same section to the `x` channel of any frozen
+  `control-signal.v1` record on its own uniform grid, copies the envelope
+  unfiltered and states the exact coefficients (17 significant digits) and the
+  steady-DC priming in the `method` string.
+- **`biquadCoefficients`** and **`biquadGain`** expose the normalised section
+  and its analytic steady-state magnitude `|H(e^jw)|`, so a renderer can check
+  resonance before drawing a sample.
+- Honesty rules carry over from batch 6: cutoffs must stay in (0, Nyquist),
+  `q` must be finite, positive and at most 32, stability is verified on the
+  z-plane poles before any sample is drawn, and a refusal happens before the
+  first sample. Direct form II transposed with steady-DC priming makes a
+  constant steady from the first sample (within double rounding) and kills DC
+  exactly for `highpass2`/`bandpass`. Bilinear frequency prewarping is stated:
+  exact at `fc`, approximate elsewhere.
+- Demo `§9f` runs the seeded jitter walk through a Butterworth `lowpass2`
+  (max step 0.0140 versus 0.0447 for the one-pole at the same cutoff) and a
+  `bandpass`, records the analytic carrier gain and the exact DC kill; the
+  `biquad` section of `lab_evidence.json` replays from the shipped modules
+  (fingerprint `7d90fc42`), and `tests/baby_maths_biquad.test.ts` checks the
+  cookbook against a hand re-derivation, hand-iterated step responses, exact
+  steady-DC algebra and synchronously demodulated resonance gain.
+
 ## Batch 6: one-pole recursive filters (`filter.ts`)
 
 - **`filterSamples`** smooths or brightens a bounded finite stream with the
