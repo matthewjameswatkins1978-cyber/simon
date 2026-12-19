@@ -201,3 +201,48 @@ test("inspectPatch reports consistent component/wire counts for empty graphs", (
   assert.equal(inspection.topology.order.length, 0);
   assert.equal(inspection.resources.derived.nodes, 0);
 });
+
+test("adapter chain with mismatched intermediate types is refused by whole-graph validation", () => {
+  // midi_to_hz expects midi input; inserting it on a norm source produces a
+  // chain whose first segment mismatches. repairWires splices then validates.
+  const NORM_SRC = component("demo.norm_src", [], [port({ name: "out", direction: "out", unit: "norm", range: { min: 0, max: 1 } })]);
+  const regNorm = connectRegistry([NORM_SRC, DST]);
+  const graph: PatchGraph = {
+    nodes: [node("s", "demo.norm_src"), node("d", "demo.dst")],
+    wires: [{ id: "w1", fromNode: "s", fromPort: "out", toNode: "d", toPort: "in" }],
+    modulations: [],
+    timebase: TIMEBASE,
+    seed: 0,
+  };
+  // midi_to_hz on a norm source: first segment norm -> midi (UNIT_MISMATCH).
+  const bad = repairWires(graph, [{ wireId: "w1", adapterIds: ["midi_to_hz"] }], regNorm);
+  assert.equal(bad.ok, false);
+  if (!bad.ok) {
+    assert.ok(bad.diagnostics.some((d) => d.code === "UNIT_MISMATCH"));
+  }
+
+  // The correct chain (bipolar_to_norm or range_map_clamp) validates.
+  const good = repairWires(graph, [{ wireId: "w1", adapterIds: ["range_map_clamp"] }], regNorm);
+  assert.equal(good.ok, true, JSON.stringify(good));
+});
+
+test("adapter chain with two adapters validates when the intermediate types match", () => {
+  // midi_to_hz then range_map_clamp: midi -> hz -> none. Both segments compatible.
+  const HZ_SINK = component("demo.hz_sink", [port({ name: "in", direction: "in", unit: "none" })], [port({ name: "out", direction: "out" })]);
+  const regChain = connectRegistry([SRC, HZ_SINK]);
+  const graph: PatchGraph = {
+    nodes: [node("s", "demo.src"), node("d", "demo.hz_sink")],
+    wires: [{ id: "w1", fromNode: "s", fromPort: "out", toNode: "d", toPort: "in" }],
+    modulations: [],
+    timebase: TIMEBASE,
+    seed: 0,
+  };
+  const chain = repairWires(graph, [{ wireId: "w1", adapterIds: ["midi_to_hz", "range_map_clamp"] }], regChain);
+  assert.equal(chain.ok, true, JSON.stringify(chain));
+  if (chain.ok) {
+    // Two adapter nodes created.
+    assert.equal(chain.graph.nodes.length, 4);
+    // Three wire segments (src->a1, a1->a2, a2->dst).
+    assert.equal(chain.graph.wires.length, 3);
+  }
+});
