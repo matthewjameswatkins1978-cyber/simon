@@ -310,6 +310,41 @@ export function toSimonAnalysisReport(report: AnalysisReport): SimonAnalysisRepo
   };
 }
 
+export interface MathsAnalysisReportInput {
+  readonly kind: string;
+  readonly subject: string;
+  readonly precision: string;
+  readonly headline: string;
+  readonly statements: readonly string[];
+  readonly methods: readonly string[];
+  readonly caveats: readonly string[];
+}
+
+/**
+ * Lossless conversion from Baby Maths narrative AnalysisReport into the shared
+ * `AnalysisReport` contract, preserving `subjectId`, `framework: "maths"`,
+ * `kind: "numerical"`, numeric measurements, statements, methods, and caveats.
+ */
+export function fromMathsAnalysisReport(
+  mathsReport: MathsAnalysisReportInput,
+  numericMetrics: Readonly<Record<string, AnalysisMetric>> = {}
+): AnalysisReport {
+  return {
+    subjectId: mathsReport.subject,
+    framework: "maths",
+    kind: "numerical",
+    metrics: { ...numericMetrics },
+    descriptors: [
+      mathsReport.headline,
+      `precisionClass=${mathsReport.precision}`,
+      ...mathsReport.statements,
+      ...mathsReport.methods.map((m) => `method: ${m}`),
+    ],
+    warnings: [],
+    uncertainty: [...mathsReport.caveats],
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Port Compatibility & Creative Contract Validation
 // ---------------------------------------------------------------------------
@@ -858,8 +893,23 @@ export interface MediaHandleRegistryOptions {
   readonly sessionSecret?: string;
 }
 
+function generateUnpredictableSecret(): string {
+  const cryptoObj = (globalThis as { crypto?: { getRandomValues?: (arr: Uint8Array) => Uint8Array } }).crypto;
+  if (cryptoObj && typeof cryptoObj.getRandomValues === "function") {
+    const bytes = new Uint8Array(16);
+    cryptoObj.getRandomValues(bytes);
+    let hex = "";
+    for (let i = 0; i < bytes.length; i++) {
+      hex += bytes[i]!.toString(16).padStart(2, "0");
+    }
+    return sha256Hex(hex);
+  }
+  return sha256Hex(`${Date.now()}:${Math.random()}:${Math.random()}`);
+}
+
 export class MediaHandleRegistry {
   private readonly entries = new Map<string, { readonly ref: MediaHandleRef; readonly expiresAtOp: number }>();
+  private readonly expiredIds = new Set<string>();
   private readonly maxHandles: number;
   private readonly maxTotalBytes: number;
   private readonly defaultTtlOps: number;
@@ -868,15 +918,43 @@ export class MediaHandleRegistry {
   private nextSeq = 1;
 
   constructor(options: MediaHandleRegistryOptions = {}) {
-    this.maxHandles = options.maxHandles ?? 256;
-    this.maxTotalBytes = options.maxTotalBytes ?? 64 * 1024 * 1024;
-    this.defaultTtlOps = options.defaultTtlOps ?? 10_000;
-    this.sessionSecret = options.sessionSecret ?? "simon-host-session";
+    const maxHandles = options.maxHandles ?? 256;
+    const maxTotalBytes = options.maxTotalBytes ?? 64 * 1024 * 1024;
+    const defaultTtlOps = options.defaultTtlOps ?? 10_000;
+    if (!Number.isSafeInteger(maxHandles) || maxHandles < 1) {
+      throw new Error(`INVALID_HANDLE_REGISTRY_CONFIG: maxHandles must be safe integer >= 1, got ${String(maxHandles)}`);
+    }
+    if (!Number.isSafeInteger(maxTotalBytes) || maxTotalBytes < 1) {
+      throw new Error(`INVALID_HANDLE_REGISTRY_CONFIG: maxTotalBytes must be safe integer >= 1, got ${String(maxTotalBytes)}`);
+    }
+    if (!Number.isSafeInteger(defaultTtlOps) || defaultTtlOps < 1) {
+      throw new Error(`INVALID_HANDLE_REGISTRY_CONFIG: defaultTtlOps must be safe integer >= 1, got ${String(defaultTtlOps)}`);
+    }
+    this.maxHandles = maxHandles;
+    this.maxTotalBytes = maxTotalBytes;
+    this.defaultTtlOps = defaultTtlOps;
+    this.sessionSecret = options.sessionSecret ?? generateUnpredictableSecret();
+  }
+
+  retireExpired(): number {
+    let removed = 0;
+    for (const [id, entry] of this.entries.entries()) {
+      if (this.currentOp >= entry.expiresAtOp) {
+        this.entries.delete(id);
+        if (this.expiredIds.size < 1024) this.expiredIds.add(id);
+        removed += 1;
+      }
+    }
+    return removed;
   }
 
   advanceClock(ops = 1): number {
     if (!Number.isSafeInteger(ops) || ops < 0) throw new Error("INVALID_CLOCK_STEP");
+    if (this.currentOp + ops > Number.MAX_SAFE_INTEGER || !Number.isSafeInteger(this.currentOp + ops)) {
+      throw new Error("CLOCK_OVERFLOW: handle registry clock exceeds safe integer range");
+    }
     this.currentOp += ops;
+    this.retireExpired();
     return this.currentOp;
   }
 
@@ -889,7 +967,10 @@ export class MediaHandleRegistry {
   ): MediaHandleRef {
     if (!sessionId) throw new Error("INVALID_SESSION_ID");
     if (!Number.isSafeInteger(bytes) || bytes < 0) throw new Error("INVALID_HANDLE_BYTES");
-    if (!Number.isSafeInteger(ttlOps) || ttlOps < 1) throw new Error("INVALID_HANDLE_TTL");
+    if (!Number.isSafeInteger(ttlOps) || ttlOps < 1 || this.currentOp + ttlOps > Number.MAX_SAFE_INTEGER) {
+      throw new Error("INVALID_HANDLE_TTL");
+    }
+    this.retireExpired();
     if (this.entries.size >= this.maxHandles) {
       throw new Error(`HANDLE_COUNT_LIMIT: active handles ${this.entries.size} reached maxHandles ${this.maxHandles}`);
     }
@@ -926,6 +1007,9 @@ export class MediaHandleRegistry {
     }
     const stored = this.entries.get(candidate.id);
     if (!stored) {
+      if (this.expiredIds.has(candidate.id)) {
+        return { ok: false, code: "HANDLE_EXPIRED", message: `Handle '${candidate.id}' has expired` };
+      }
       return { ok: false, code: "FORGED_OR_REVOKED_HANDLE", message: `Unknown or revoked handle '${candidate.id}'` };
     }
     if (this.currentOp >= stored.expiresAtOp) {
@@ -957,6 +1041,7 @@ export class MediaHandleRegistry {
   }
 
   totalBytes(): number {
+    this.retireExpired();
     let total = 0;
     for (const entry of this.entries.values()) total += entry.ref.bytes;
     return total;

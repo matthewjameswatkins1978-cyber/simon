@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import path from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 import * as esbuild from "esbuild";
 
 import {
@@ -11,6 +13,7 @@ import {
   AnalysisReport,
   assertNoTransientHandles,
   createBabyComponentPin,
+  fromMathsAnalysisReport,
   isValidSha256Digest,
   MediaHandleRegistry,
   toSimonAnalysisReport,
@@ -21,6 +24,7 @@ import {
 } from "../src/baby/shared/index.js";
 import {
   connectRegistry,
+  executePatch,
   exportBabyProject,
   importBabyProject,
   type NodeKernel,
@@ -49,8 +53,11 @@ import { SVG_FUNCTIONS } from "../src/baby/graphics/svg.js";
 import { EYES_FUNCTIONS } from "../src/baby/graphics/eyes.js";
 import { createBabyGraphicsPreviewHost } from "../src/host/baby-graphics-preview.js";
 import { sha256Hex } from "../src/core/hash.js";
+import { check } from "../src/core/checker.js";
+import { plan } from "../src/core/eval.js";
 import { makeRat } from "../src/core/rational.js";
 import { DEFAULT_LIMITS, type PureFnContext, type SimonValue, TYPE_NUM } from "../src/core/types.js";
+import { REFERENCE_MANIFEST } from "../src/host/reference-capabilities.js";
 import { validateLibraryEcosystem } from "../src/library/validate.js";
 import { ALL_STD_LIBRARIES } from "../src/stdlib/index.js";
 
@@ -298,5 +305,211 @@ test("Integration: selective framework bundling preserves independence and zero 
     const code = res.outputFiles[0]?.text ?? "";
     assert.ok(code.length > 0, `Empty bundle for ${ep}`);
     assert.equal(/node:/.test(code), false, `node: import leaked into ${ep}`);
+  }
+});
+
+test("I01: Harmonic Engraving is genuinely patch-driven, animated, causal, and replays identically", async () => {
+  const pipelineUrl = pathToFileURL(path.resolve("examples/baby/harmonic_engraving/pipeline.mjs")).href;
+  const { runHarmonicEngravingPipeline } = (await import(pipelineUrl)) as {
+    runHarmonicEngravingPipeline: (opts?: { seed?: number; disableModulation?: boolean }) => {
+      reloadMediaMatches: boolean;
+      connectTraceHash: string;
+      reopenedTraceHash: string;
+      frames: number;
+      media: {
+        wavSha256: string;
+        heroSvgSha256: string;
+        pngSha256: string;
+        frames: readonly { sha256: string }[];
+      };
+    };
+  };
+  const full = runHarmonicEngravingPipeline({ seed: 42 });
+  assert.equal(full.reloadMediaMatches, true);
+  assert.equal(full.connectTraceHash, full.reopenedTraceHash);
+  assert.equal(full.frames, 192);
+  assert.equal(full.media.frames.length, 8);
+  assert.notEqual(full.media.frames[0]?.sha256, full.media.frames[3]?.sha256);
+
+  // Causality: disabling routed modulation changes BOTH audio and visual outputs
+  const unmodulated = runHarmonicEngravingPipeline({ seed: 42, disableModulation: true });
+  assert.notEqual(full.media.wavSha256, unmodulated.media.wavSha256);
+  assert.notEqual(full.media.heroSvgSha256, unmodulated.media.heroSvgSha256);
+  assert.notEqual(full.media.pngSha256, unmodulated.media.pngSha256);
+});
+
+test("I02: Lossless Maths AnalysisReport conversion and real Simon check/plan of closed wire shapes", () => {
+  const traj = runOscillator({ omega0: 2.4, gamma: 0.06, dt: 1 / 24, x0: 1.0, v0: 0.0 }, 24);
+  const raw = explainTrajectory(traj);
+  const converted = fromMathsAnalysisReport(raw, {
+    steps: { value: 24, unit: "step", precision: "exact" },
+    finalX: { value: traj.xs[23] ?? 0, unit: "none", precision: "approximate" },
+  });
+  assert.equal(converted.subjectId, raw.subject);
+  assert.equal(converted.framework, "maths");
+  assert.equal(converted.kind, "numerical");
+  assert.ok(converted.descriptors.length >= 2);
+  assert.ok(converted.uncertainty.length >= 1);
+
+  const wire = toSimonAnalysisReport(converted);
+  assert.equal(wire.metrics.length, 2);
+
+  // Verify populated closed Simon records pass real Simon type checking + planning
+  const simonSrc = `
+    type Metric = { name: text, value: num, unit: text, precision: text }
+    type Report = {
+      subjectId: text,
+      framework: text,
+      kind: text,
+      metrics: list<Metric>,
+      descriptors: list<text>,
+      warnings: list<text>,
+      uncertainty: list<text>
+    }
+    type FieldInstr = { op: text, a: num, b: num, c: num, k: num }
+    type FieldWire = { sort: text, inputDim: num, ops: list<FieldInstr> }
+
+    on go(s: num, e: { r: Report, f: FieldWire }) -> { state: num, actions: list<action> } {
+      { state: s + len(e.r.metrics) + len(e.f.ops), actions: [] }
+    }
+  `;
+  const checked = check(simonSrc, { manifest: REFERENCE_MANIFEST, libraries: [] });
+  assert.equal(checked.status, "valid");
+  const fieldWire = { sort: "S", inputDim: 2, ops: [{ op: "sd_circle", a: 0.5, b: 0.5, c: 0.3, k: 0 }] };
+  const p = plan(checked, "go", { r: wire, f: fieldWire }, 0);
+  assert.equal(p.ok, true);
+  if (p.ok) assert.equal(p.state, 3);
+});
+
+test("I03: Trusted MediaHandleRegistry hardening, executePatch canonicalization, and runBabyProject pin check", () => {
+  // Invalid registry caps refused
+  assert.throws(() => new MediaHandleRegistry({ maxHandles: Number.NaN }), /INVALID_HANDLE_REGISTRY_CONFIG/);
+  assert.throws(() => new MediaHandleRegistry({ maxTotalBytes: 0 }), /INVALID_HANDLE_REGISTRY_CONFIG/);
+  assert.throws(() => new MediaHandleRegistry({ defaultTtlOps: -1 }), /INVALID_HANDLE_REGISTRY_CONFIG/);
+
+  // Distinct unpredictable secrets per default instance + TTL capacity retirement + clock overflow guard
+  const r1 = new MediaHandleRegistry({ maxHandles: 1, maxTotalBytes: 1024, defaultTtlOps: 3 });
+  const r2 = new MediaHandleRegistry({ maxHandles: 1, maxTotalBytes: 1024, defaultTtlOps: 3 });
+  const h1 = r1.register("audio", "s1", 1024, { sampleRate: 48000 });
+  const h2 = r2.register("audio", "s1", 1024, { sampleRate: 48000 });
+  assert.notEqual(h1.id, h2.id);
+  r1.advanceClock(3); // expires h1 and retires its capacity
+  assert.equal(r1.totalBytes(), 0);
+  const h3 = r1.register("audio", "s1", 512, { sampleRate: 48000 });
+  assert.equal(r1.verify(h3, "s1", "audio").ok, true);
+  assert.throws(() => r1.advanceClock(Number.MAX_SAFE_INTEGER), /CLOCK_OVERFLOW/);
+
+  // Direct executePatch handle verification + canonical substitution
+  const audioInPort = {
+    name: "audio_in",
+    direction: "in" as const,
+    simonType: TYPE_NUM,
+    signalKind: "audio_ref" as const,
+    rate: "audio" as const,
+    unit: "none" as const,
+    cardinality: "single" as const,
+    required: false,
+  };
+  const outPort = {
+    name: "out",
+    direction: "out" as const,
+    simonType: TYPE_NUM,
+    signalKind: "scalar" as const,
+    rate: "static" as const,
+    unit: "none" as const,
+    cardinality: "single" as const,
+    required: true,
+  };
+  const comp = {
+    componentId: "baby.sound.handle_sink",
+    version: "1.0.0",
+    implementationDigest: `sha256:${sha256Hex("baby.sound.handle_sink")}`,
+    framework: "sound" as const,
+    purpose: "handle sink",
+    status: "experimental" as const,
+    inputs: [audioInPort],
+    outputs: [outPort],
+    semanticControls: [],
+    stateful: false,
+    seedPolicy: "none" as const,
+  };
+  const reg = connectRegistry([comp]);
+  const graph: PatchGraph = {
+    nodes: [{ id: "sink", componentId: "baby.sound.handle_sink", kind: "processor", params: {} }],
+    wires: [],
+    modulations: [],
+    timebase: { tempoBpm: makeRat(120, 1), meter: { num: 4, den: 4, beatUnit: "quarter" }, ppq: 960, sampleRate: 48000, fps: 24 },
+    seed: 1,
+  };
+
+  let kernelInvoked = 0;
+  let observedHandleBytes = -1;
+  const kernels = new Map<string, NodeKernel>([
+    [
+      "baby.sound.handle_sink",
+      (inputs) => {
+        kernelInvoked += 1;
+        const h = inputs.get("audio_in") as { bytes?: number } | undefined;
+        observedHandleBytes = h?.bytes ?? -1;
+        return new Map([["out", observedHandleBytes]]);
+      },
+    ],
+  ]);
+
+  // Caller passes forged metadata (bytes: 999999) for h3 (real bytes: 512)
+  const forgedMetaHandle = { ...h3, bytes: 999999 };
+  // Missing mediaHandles context -> refused BEFORE kernel executes
+  const noCtx = executePatch({
+    graph,
+    registry: reg,
+    kernels,
+    inputs: new Map([["sink.audio_in", [forgedMetaHandle as never]]]),
+    steps: 1,
+  });
+  assert.equal(noCtx.ok, false);
+  if (!noCtx.ok) assert.equal(noCtx.code, "HANDLE_REFUSED");
+  assert.equal(kernelInvoked, 0);
+
+  // Wrong domain (raster handle into audio_ref port) -> refused BEFORE kernel executes
+  const r3 = new MediaHandleRegistry();
+  const rasterH = r3.register("raster", "s1", 256);
+  const wrongDom = executePatch({
+    graph,
+    registry: reg,
+    kernels,
+    inputs: new Map([["sink.audio_in", [rasterH as never]]]),
+    mediaHandles: { registry: r3, sessionId: "s1" },
+    steps: 1,
+  });
+  assert.equal(wrongDom.ok, false);
+  if (!wrongDom.ok) assert.equal(wrongDom.code, "HANDLE_REFUSED");
+  assert.equal(kernelInvoked, 0);
+
+  // Valid trusted handle -> canonical registry handle (bytes: 512) substituted!
+  const goodExec = executePatch({
+    graph,
+    registry: reg,
+    kernels,
+    inputs: new Map([["sink.audio_in", [forgedMetaHandle as never]]]),
+    mediaHandles: { registry: r1, sessionId: "s1" },
+    steps: 1,
+  });
+  assert.equal(goodExec.ok, true);
+  assert.equal(kernelInvoked, 1);
+  assert.equal(observedHandleBytes, 512);
+
+  // runBabyProject refuses mutated/drifted pins at execution time before any kernel runs
+  const exported = exportBabyProject({ graph, registry: reg, title: "Pin Check", render: { steps: 1 } });
+  assert.equal(exported.ok, true);
+  if (exported.ok) {
+    const loaded = importBabyProject(exported.cartridge.initialState, { registry: reg });
+    assert.equal(loaded.ok, true);
+    if (loaded.ok) {
+      const driftedReg = connectRegistry([{ ...comp, version: "9.9.9" }]);
+      kernelInvoked = 0;
+      const refused = runBabyProject(loaded, { registry: driftedReg, kernels });
+      assert.equal(refused.ok, false);
+      assert.equal(kernelInvoked, 0);
+    }
   }
 });

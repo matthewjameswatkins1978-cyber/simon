@@ -24,25 +24,26 @@
     "nodes": [
       {
         "id": "maths_osc",
-        "componentId": "baby.maths.spiral_lfo",
+        "componentId": "baby.maths.oscillator",
         "kind": "processor",
         "params": {}
       },
       {
-        "id": "sound_vox",
-        "componentId": "baby.sound.groove_voice",
+        "id": "sound_voice",
+        "componentId": "baby.sound.synth_voice",
         "kind": "processor",
         "params": {
-          "brightness": 0.48
+          "brightness": 0.5
         }
       },
       {
-        "id": "gfx_plate",
-        "componentId": "baby.graphics.engraving_plate",
+        "id": "gfx_hatch",
+        "componentId": "baby.graphics.ink_hatch",
         "kind": "processor",
         "params": {
-          "tone": 0.5
-        }
+          "tone": 0.35
+        },
+        "seed": 42
       },
       {
         "id": "w_ms__bipolar_to_norm",
@@ -63,15 +64,8 @@
         "id": "w_ms__seg1",
         "fromNode": "w_ms__bipolar_to_norm",
         "fromPort": "out",
-        "toNode": "sound_vox",
+        "toNode": "sound_voice",
         "toPort": "brightness"
-      },
-      {
-        "id": "w_sg",
-        "fromNode": "sound_vox",
-        "fromPort": "accent",
-        "toNode": "gfx_plate",
-        "toPort": "tone"
       }
     ],
     "modulations": [
@@ -82,14 +76,14 @@
           "port": "x"
         },
         "target": {
-          "nodeId": "gfx_plate",
+          "nodeId": "gfx_hatch",
           "port": "tone"
         },
         "mode": "bipolar_scale",
-        "depth": 0.25,
+        "depth": 0.35,
         "outRange": {
-          "min": 0.15,
-          "max": 0.85
+          "min": 0.12,
+          "max": 0.88
         },
         "clamp": true
       }
@@ -110,8 +104,7 @@
     },
     "seed": 42,
     "render": {
-      "steps": 192,
-      "dtMs": 41.666666666666664
+      "steps": 192
     },
     "babyPins": [
       {
@@ -121,22 +114,22 @@
         "implementationDigest": "sha256:17c6eae2a4a3ce915977d0e9044fc841c507344b5b6c8cd009e9fde11fc23e33"
       },
       {
-        "componentId": "baby.graphics.engraving_plate",
+        "componentId": "baby.graphics.ink_hatch",
         "version": "1.0.0",
-        "creativeDigest": "sha256:5130fa57a5451a820eca07328f396d39611ea71ec184f483f4c6cbbe3f142cb6",
-        "implementationDigest": "sha256:eda9a8aa92e6b79fb71988430843866e8f32a66ff0865ad1f1a23910f3f032b8"
+        "creativeDigest": "sha256:4e391df011454c9334ee882730645fa7e181c142d9d38b8d7fe5e2be9c297827",
+        "implementationDigest": "sha256:0fdbb94bc94d6c577e6d1d259bcddd72650ec0e8ab29354a4ddfa4890516a2b7"
       },
       {
-        "componentId": "baby.maths.spiral_lfo",
+        "componentId": "baby.maths.oscillator",
         "version": "1.0.0",
-        "creativeDigest": "sha256:4c1297cf5d61a0f1942f62ed68564f218efe558371835cfce0fcf7f5a22c0731",
-        "implementationDigest": "sha256:e2148791b802c185d211a0674611baf7cad333370329c2e6cc28e2f7088c2573"
+        "creativeDigest": "sha256:fb3e10d4548a5f3a2e098c6154b4710c771c4441e741d42358b659bcb9ee12db",
+        "implementationDigest": "sha256:2894830c41b544c063074018910d4b388c10e37b76a38a0a7f895ae49262a54a"
       },
       {
-        "componentId": "baby.sound.groove_voice",
+        "componentId": "baby.sound.synth_voice",
         "version": "1.0.0",
-        "creativeDigest": "sha256:dc719291f6959e9fb435beb552ebefe67912bbe6666f4163964081344c8c58be",
-        "implementationDigest": "sha256:1d6fb0b734363706efa23682f696bdd793e524385bd6b4ba147e6859e0835938"
+        "creativeDigest": "sha256:2fbba1c96db691ac766252499a49157c75f53a17a3050fa1125ee6311c93b097",
+        "implementationDigest": "sha256:f945201b06af94e447d860a2f478b701a54eb1dc814ba8c176f5998d6a5057a2"
       }
     ],
     "requestedCapabilities": []

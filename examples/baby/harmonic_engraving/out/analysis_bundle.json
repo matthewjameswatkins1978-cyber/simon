@@ -12,43 +12,134 @@
   "artifacts": {
     "wav": {
       "file": "out/harmonic_engraving.wav",
-      "bytes": 822900,
-      "sha256": "c7e61f3c3b404bcf9a8321f90b4b47e723f50c6784ed1cbb276685ca34d3cfc7"
+      "bytes": 768044,
+      "sha256": "10ea3184e3f1c8aea580abb56f2d3f6ad93b3e9b8e9d0ac3f65bff3a896afa45"
     },
     "midi": {
       "file": "out/harmonic_engraving.mid",
       "bytes": 1306,
-      "sha256": "b3613232a69e99347874b01aeceefea96ccddd68064f443987bfe7dafea740b9"
+      "sha256": "c90d29ead9215bee33433ca2955f74f9d8f1e35660026fd675a7c5bf4ce2bdbe"
     },
     "svg": {
       "file": "out/harmonic_engraving.svg",
-      "bytes": 28134,
-      "sha256": "a69ccb763afee6ccc5250fdc79aebe4bc7341c7344c2295d1742d7982fabc9c6"
+      "bytes": 44538,
+      "sha256": "b544f7eb3c8200a5106bfe561e4ef55d55c01a31ec17bf826a169c252cbdcb49"
     },
     "png": {
       "file": "out/harmonic_engraving.png",
       "bytes": 1049236,
-      "sha256": "5fc575ada94dea743f09ba9b5c00842f89c52bf1bad1aea8f510b5f0e8b8d045"
+      "sha256": "065f169339bec638552f648484fe7a70da79561e6ebdb16a37cb1092fde7ee71"
     },
+    "frames": [
+      {
+        "file": "out/frames/frame-00.svg",
+        "frameIndex": 0,
+        "sha256": "6420386a5e96d30026e3362ec956c3c8622594c6f18cc6e8ef5faec99bf429f1"
+      },
+      {
+        "file": "out/frames/frame-01.svg",
+        "frameIndex": 24,
+        "sha256": "66ad4b78db92904a0caf2c636bed0f143dc97500cd1d4b342fdca2a3da71dcdb"
+      },
+      {
+        "file": "out/frames/frame-02.svg",
+        "frameIndex": 48,
+        "sha256": "21a7a301ad2f3ab82589390e80984b3a8e42a8640b86355cc10188517fc3118f"
+      },
+      {
+        "file": "out/frames/frame-03.svg",
+        "frameIndex": 72,
+        "sha256": "c0b8b14c7a5bf10de27f8c10443b66cece3a306b0ec5aa51505de00e209ceed3"
+      },
+      {
+        "file": "out/frames/frame-04.svg",
+        "frameIndex": 96,
+        "sha256": "d2e0db1e17d949e87d27cc333a2af1f5b0b8e2c501248076d31d12a9636af80e"
+      },
+      {
+        "file": "out/frames/frame-05.svg",
+        "frameIndex": 120,
+        "sha256": "8288e8935865218c6f19e67ab8de172b231e0dfe4a9674fc2a57d5c34feae2a5"
+      },
+      {
+        "file": "out/frames/frame-06.svg",
+        "frameIndex": 144,
+        "sha256": "5f61e3bdbeea3e30e7b0ceb63ba205009a86cdd849348a8356148c4a8b05e9a4"
+      },
+      {
+        "file": "out/frames/frame-07.svg",
+        "frameIndex": 168,
+        "sha256": "446b0ca5de28df09982a18f269a2e9ef7880f94742156cd7d70367646d670192"
+      }
+    ],
     "cartridge": {
       "file": "out/harmonic_engraving.cartridge.json",
-      "reloadTraceMatches": true,
-      "replayVerified": true,
-      "connectTraceHash": "41cc0c766002610aee0e24044b9377f943211d0d5a19c3beea5c4c8454e0930a"
+      "connectTraceHash": "b9cfc8c309d8c4fe955b3e5bc56384833595ac4cfb2ccecc64cb416fe8f56bf3",
+      "reopenedTraceHash": "b9cfc8c309d8c4fe955b3e5bc56384833595ac4cfb2ccecc64cb416fe8f56bf3",
+      "reloadMediaMatches": true
     }
   },
   "hostHandles": {
-    "wavHandleId": "mh_audio_b69dd745d30a9923",
-    "pngHandleId": "mh_raster_283eab7ea7f66b21",
-    "totalRegistryBytes": 1872136
+    "wavHandleId": "mh_audio_457f9861827b6b06",
+    "pngHandleId": "mh_raster_dd40398ecaaae6dd",
+    "totalRegistryBytes": 1817280
   },
   "reports": {
     "maths": {
-      "kind": "baby.maths.analysis",
-      "metrics": [],
-      "descriptors": [],
+      "subjectId": "oscillator trajectory",
+      "framework": "maths",
+      "kind": "numerical",
+      "metrics": [
+        {
+          "name": "decayRatio",
+          "value": 0.587663592179128,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "durationSec",
+          "value": 8.041666666666666,
+          "unit": "sec",
+          "precision": "approximate"
+        },
+        {
+          "name": "finalX",
+          "value": 0.587663592179128,
+          "unit": "none",
+          "precision": "approximate"
+        },
+        {
+          "name": "initialX",
+          "value": 1,
+          "unit": "none",
+          "precision": "exact"
+        },
+        {
+          "name": "peakAbsX",
+          "value": 1,
+          "unit": "none",
+          "precision": "approximate"
+        },
+        {
+          "name": "steps",
+          "value": 193,
+          "unit": "step",
+          "precision": "exact"
+        }
+      ],
+      "descriptors": [
+        "192 step(s) of damped oscillation, final radius drift 4.552e-15",
+        "precisionClass=approximate",
+        "193 samples at dt 0.0416667 (horizon 8), natural frequency omega0 2.4",
+        "damping gamma 0.06: the envelope decays to 0.618977 (factor exp(-gamma*t))",
+        "measured final radius drift from the envelope: 4.552e-15",
+        "the drift is at floating-point rounding: the radius tracked the envelope exactly to working precision",
+        "method: runOscillator: closed-form rotation cell (std.math.osc_bake/osc_step, src/baby/maths/motion.ts)"
+      ],
       "warnings": [],
-      "uncertainty": []
+      "uncertainty": [
+        "closed-form stepping renormalises only when so configured; long horizons accumulate error linearly, not exponentially, thanks to the rotation cell"
+      ]
     },
     "soundScore": {
       "subjectId": "baby_sound_four_bar_demo",
@@ -63,13 +154,13 @@
         },
         {
           "name": "averageVelocity",
-          "value": 0.6806622516556301,
+          "value": 0.6691159553424626,
           "unit": "norm",
           "precision": "approximate"
         },
         {
           "name": "densityPerSec",
-          "value": 17.616666666666667,
+          "value": 18.875,
           "unit": "count",
           "precision": "approximate"
         },
@@ -81,7 +172,7 @@
         },
         {
           "name": "durationSec",
-          "value": 8.571428571428571,
+          "value": 8,
           "unit": "sec",
           "precision": "exact"
         },
@@ -119,7 +210,7 @@
       "descriptors": [
         "tuning:12-edo",
         "tracks:6",
-        "tempo:112/1"
+        "tempo:120/1"
       ],
       "warnings": [],
       "uncertainty": [
@@ -146,13 +237,13 @@
         },
         {
           "name": "crestFactorDb",
-          "value": 16.94298423668793,
+          "value": 17.567035715185646,
           "unit": "db",
           "precision": "approximate"
         },
         {
           "name": "loudnessLufsApprox",
-          "value": -18.079512130910974,
+          "value": -18.703563609408693,
           "unit": "db",
           "precision": "estimated"
         },
@@ -164,19 +255,19 @@
         },
         {
           "name": "rms",
-          "value": 0.13507481875012736,
+          "value": 0.12571057693150722,
           "unit": "norm",
           "precision": "exact"
         },
         {
           "name": "spectralCentroidHz",
-          "value": 412.0268931874698,
+          "value": 556.6528365926023,
           "unit": "hz",
           "precision": "approximate"
         },
         {
           "name": "spectralRolloff85Hz",
-          "value": 457.03125,
+          "value": 1048.828125,
           "unit": "hz",
           "precision": "approximate"
         },
@@ -188,13 +279,13 @@
         },
         {
           "name": "transientCount",
-          "value": 9,
+          "value": 1,
           "unit": "count",
           "precision": "approximate"
         },
         {
           "name": "zeroCrossingRate",
-          "value": 0.09523172948851318,
+          "value": 0.10933333333333334,
           "unit": "ratio",
           "precision": "approximate"
         }
@@ -217,19 +308,19 @@
       "metrics": [
         {
           "name": "elementCount",
-          "value": 184,
+          "value": 298,
           "unit": "count",
           "precision": "exact"
         },
         {
           "name": "bboxWidth",
-          "value": 511.4682513530988,
+          "value": 416.12709329471926,
           "unit": "px",
           "precision": "exact"
         },
         {
           "name": "bboxHeight",
-          "value": 487.5163174909553,
+          "value": 399.2649273233208,
           "unit": "px",
           "precision": "exact"
         },
@@ -277,49 +368,49 @@
         },
         {
           "name": "edgeDensity",
-          "value": 0.0914,
+          "value": 0.3359,
           "unit": "ratio",
           "precision": "approximate"
         },
         {
           "name": "overlapPairs",
-          "value": 2165,
+          "value": 17465,
           "unit": "count",
           "precision": "exact"
         },
         {
           "name": "symmetryScore",
-          "value": 0.892,
+          "value": 0.953,
           "unit": "ratio",
           "precision": "approximate"
         },
         {
           "name": "weightQ1",
-          "value": 0.79,
+          "value": 0.316,
           "unit": "ratio",
           "precision": "approximate"
         },
         {
           "name": "weightQ2",
-          "value": 0.083,
+          "value": 0.38,
           "unit": "ratio",
           "precision": "approximate"
         },
         {
           "name": "weightQ3",
-          "value": 0.021,
+          "value": 0.164,
           "unit": "ratio",
           "precision": "approximate"
         },
         {
           "name": "weightQ4",
-          "value": 0.105,
+          "value": 0.14,
           "unit": "ratio",
           "precision": "approximate"
         },
         {
           "name": "focalQuadrant",
-          "value": 1,
+          "value": 2,
           "unit": "index",
           "precision": "estimated"
         }
@@ -327,8 +418,7 @@
       "descriptors": [
         "dense",
         "text-legible",
-        "near-symmetric",
-        "weight-concentrated"
+        "near-symmetric"
       ],
       "warnings": [
         "bbox overlaps are numerous; check occlusion intent"
@@ -338,89 +428,6 @@
         "overlaps and coverage use axis-aligned bounding boxes, not exact shapes",
         "symmetry compares element centroids only (mirror about the vertical axis)",
         "text metrics approximate glyph mass from character count and size"
-      ]
-    },
-    "connectRouting": {
-      "subjectId": "patch:42",
-      "framework": "connect",
-      "kind": "routing",
-      "metrics": [
-        {
-          "name": "adapterCount",
-          "value": 1,
-          "unit": "count",
-          "precision": "exact"
-        },
-        {
-          "name": "feedbackNodeCount",
-          "value": 0,
-          "unit": "count",
-          "precision": "exact"
-        },
-        {
-          "name": "maxFanOut",
-          "value": 1,
-          "unit": "count",
-          "precision": "exact"
-        },
-        {
-          "name": "modulationRouteCount",
-          "value": 1,
-          "unit": "count",
-          "precision": "exact"
-        },
-        {
-          "name": "nodeCount",
-          "value": 4,
-          "unit": "count",
-          "precision": "exact"
-        },
-        {
-          "name": "queueDefaultCapacity",
-          "value": 1024,
-          "unit": "count",
-          "precision": "exact"
-        },
-        {
-          "name": "requiredCapabilityCount",
-          "value": 0,
-          "unit": "count",
-          "precision": "exact"
-        },
-        {
-          "name": "seed",
-          "value": 42,
-          "unit": "count",
-          "precision": "exact"
-        },
-        {
-          "name": "taintedNodeCount",
-          "value": 0,
-          "unit": "count",
-          "precision": "exact"
-        },
-        {
-          "name": "totalDelaySteps",
-          "value": 0,
-          "unit": "step",
-          "precision": "exact"
-        },
-        {
-          "name": "wireCount",
-          "value": 3,
-          "unit": "count",
-          "precision": "exact"
-        }
-      ],
-      "descriptors": [
-        "explicit-adapters:bipolar_to_norm",
-        "universal-modulation"
-      ],
-      "warnings": [],
-      "uncertainty": [
-        "Execution timing is offline-deterministic only; no real-time performance is verified or claimed.",
-        "Work/queue numbers are deterministic accounting, not wall-clock measurements.",
-        "Cross-engine float determinism is qualified with tolerances, not guaranteed bitwise."
       ]
     }
   }
