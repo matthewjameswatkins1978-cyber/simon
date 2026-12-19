@@ -29,6 +29,7 @@ const FIELD_CHORDS: readonly { readonly name: string; readonly pcs: readonly num
 
 export interface GlassFieldPlan {
   readonly chained: ChainedScore;
+  readonly sectionPatterns: readonly BabyPattern[];
   readonly seedPhrase: BabyPattern;
   readonly voicingCost: number;
   readonly sections: readonly string[];
@@ -107,6 +108,7 @@ export function buildGlassField(): GlassFieldPlan {
   const chained = chainSections([sectionA, sectionB, sectionC], GLASS_FIELD_TUNING, gRat(GLASS_FIELD_BPM, 1));
   return {
     chained, seedPhrase, voicingCost: voicing.ok ? voicing.cost : -1, sections: chained.sections,
+    sectionPatterns: Object.freeze([sectionA, sectionB, sectionC]),
     stretchBeats: { n: 16, d: 1 }, stretchFactor: 2, grainBeats: 32,
   };
 }

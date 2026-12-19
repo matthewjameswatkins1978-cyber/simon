@@ -675,6 +675,58 @@
       "precision": "exact"
     }
   },
+  "pocket": {
+    "expectedGroups": 0,
+    "hits": 0,
+    "hitRate": 0,
+    "meanOffsetMs": 0,
+    "sdOffsetMs": 0,
+    "maxAbsOffsetMs": 0,
+    "misses": 0,
+    "note": "no drum-kind score events: pocket not applicable (sampler-voice-only pieces score here)"
+  },
+  "arrangement": {
+    "sections": [
+      {
+        "id": "tape_back_A",
+        "bars": 4,
+        "beats": 16,
+        "events": 18,
+        "densityPerBeat": 1.125,
+        "silent": false
+      },
+      {
+        "id": "tape_back_B",
+        "bars": 2,
+        "beats": 8,
+        "events": 4,
+        "densityPerBeat": 0.5,
+        "silent": false
+      },
+      {
+        "id": "tape_back_C",
+        "bars": 2,
+        "beats": 8,
+        "events": 8,
+        "densityPerBeat": 1,
+        "silent": false
+      }
+    ],
+    "maxDensity": 1.125,
+    "minDensity": 0.5,
+    "contrastRatio": 2.25,
+    "sparsestId": "tape_back_B",
+    "densestId": "tape_back_A",
+    "note": "densest/sparsest density ratio 2.25 across 3 sections"
+  },
+  "syncopation": {
+    "stepsPerBeat": 4,
+    "totalEvents": 30,
+    "onBeatEvents": 22,
+    "offBeatEvents": 8,
+    "offBeatShare": 0.26666666666666666,
+    "note": "off-grid share 0.27 over 30 events (heuristic; push within half a step stays on-beat)"
+  },
   "harmony": {
     "octaveSteps": 12,
     "pitchClasses": [

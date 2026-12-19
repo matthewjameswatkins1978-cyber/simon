@@ -106,6 +106,66 @@
     "tensionIndex": 0.25,
     "note": "9 distinct pcs, ic1+ic6 share 0.25 (heuristic; voice leading and register ignored)"
   },
+  "pocket": {
+    "expectedGroups": 72,
+    "hits": 70,
+    "hitRate": 0.9722222222222222,
+    "meanOffsetMs": -12.419825072886297,
+    "sdOffsetMs": 5.3821289619263215,
+    "maxAbsOffsetMs": 19.002267573696145,
+    "misses": 2,
+    "note": "matched 70/72 onset groups within tolerance; mean includes detector window-start bias (early), sd is the pocket"
+  },
+  "arrangement": {
+    "sections": [
+      {
+        "id": "velvet_funk_A",
+        "bars": 4,
+        "beats": 16,
+        "events": 169,
+        "densityPerBeat": 10.5625,
+        "silent": false
+      },
+      {
+        "id": "velvet_funk_B",
+        "bars": 2,
+        "beats": 8,
+        "events": 59,
+        "densityPerBeat": 7.375,
+        "silent": false
+      },
+      {
+        "id": "velvet_funk_C",
+        "bars": 2,
+        "beats": 8,
+        "events": 84,
+        "densityPerBeat": 10.5,
+        "silent": false
+      },
+      {
+        "id": "snare_fill_fill",
+        "bars": 1,
+        "beats": 4,
+        "events": 6,
+        "densityPerBeat": 1.5,
+        "silent": false
+      }
+    ],
+    "maxDensity": 10.5625,
+    "minDensity": 1.5,
+    "contrastRatio": 7.041666666666667,
+    "sparsestId": "snare_fill_fill",
+    "densestId": "velvet_funk_A",
+    "note": "densest/sparsest density ratio 7.04 across 4 sections"
+  },
+  "syncopation": {
+    "stepsPerBeat": 4,
+    "totalEvents": 318,
+    "onBeatEvents": 118,
+    "offBeatEvents": 200,
+    "offBeatShare": 0.6289308176100629,
+    "note": "off-grid share 0.63 over 318 events (heuristic; push within half a step stays on-beat)"
+  },
   "renderedAnalysis": {
     "peak": {
       "value": 0.95,

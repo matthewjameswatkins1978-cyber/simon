@@ -93,6 +93,58 @@
       "precision": "exact"
     }
   },
+  "pocket": {
+    "expectedGroups": 0,
+    "hits": 0,
+    "hitRate": 0,
+    "meanOffsetMs": 0,
+    "sdOffsetMs": 0,
+    "maxAbsOffsetMs": 0,
+    "misses": 0,
+    "note": "no drum-kind score events: pocket not applicable (sampler-voice-only pieces score here)"
+  },
+  "arrangement": {
+    "sections": [
+      {
+        "id": "glass_A",
+        "bars": 4,
+        "beats": 16,
+        "events": 16,
+        "densityPerBeat": 1,
+        "silent": false
+      },
+      {
+        "id": "glass_B",
+        "bars": 2,
+        "beats": 8,
+        "events": 2,
+        "densityPerBeat": 0.25,
+        "silent": false
+      },
+      {
+        "id": "glass_C",
+        "bars": 2,
+        "beats": 8,
+        "events": 8,
+        "densityPerBeat": 1,
+        "silent": false
+      }
+    ],
+    "maxDensity": 1,
+    "minDensity": 0.25,
+    "contrastRatio": 4,
+    "sparsestId": "glass_B",
+    "densestId": "glass_A",
+    "note": "densest/sparsest density ratio 4.00 across 3 sections"
+  },
+  "syncopation": {
+    "stepsPerBeat": 4,
+    "totalEvents": 26,
+    "onBeatEvents": 14,
+    "offBeatEvents": 12,
+    "offBeatShare": 0.46153846153846156,
+    "note": "off-grid share 0.46 over 26 events (heuristic; push within half a step stays on-beat)"
+  },
   "harmony": {
     "octaveSteps": 19,
     "pitchClasses": [

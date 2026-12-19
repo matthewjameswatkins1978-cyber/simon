@@ -430,6 +430,107 @@ export function analyseHarmony(score: BabyScore): HarmonyAnalysis {
   };
 }
 
+// ---- Arrangement contrast (section density dynamics) ----
+export interface SectionDensity {
+  readonly id: string;
+  readonly bars: number;
+  readonly beats: number;
+  readonly events: number;
+  readonly densityPerBeat: number;
+  readonly silent: boolean;
+}
+export interface ArrangementContrast {
+  readonly sections: readonly SectionDensity[];
+  readonly maxDensity: number;
+  readonly minDensity: number;
+  /** max/min section density; -1 when a section is fully silent (maximum contrast). */
+  readonly contrastRatio: number;
+  readonly sparsestId: string;
+  readonly densestId: string;
+  readonly note: string;
+}
+/**
+ * Per-section event density across an arrangement's section patterns.
+ * Turns deliberate silence/space into a number: a breakdown section with
+ * zero events yields contrastRatio -1 (documented sentinel, JSON-safe).
+ * Probabilistic steps resolve via each pattern's explicit seed, so results
+ * are deterministic per seed. Bounded: one expansion per section.
+ */
+export function analyseContrast(sections: readonly BabyPattern[]): ArrangementContrast {
+  if (!Array.isArray(sections) || sections.length === 0 || sections.length > 64) {
+    bad("INVALID_SECTIONS", "sections must be 1..64 patterns");
+  }
+  const rows = sections.map((s) => {
+    const events = expandPattern(s).length;
+    const beats = (s.bars * s.stepsPerBar * s.subdivisionBeats.n) / s.subdivisionBeats.d;
+    const density = beats > 0 ? events / beats : 0;
+    return Object.freeze({ id: s.id, bars: s.bars, beats, events, densityPerBeat: density, silent: events === 0 });
+  });
+  let max = rows[0]!;
+  let min = rows[0]!;
+  for (const r of rows) {
+    if (r.densityPerBeat > max.densityPerBeat) max = r;
+    if (r.densityPerBeat < min.densityPerBeat) min = r;
+  }
+  const ratio = min.densityPerBeat > 0 ? max.densityPerBeat / min.densityPerBeat : -1;
+  return {
+    sections: Object.freeze(rows),
+    maxDensity: max.densityPerBeat,
+    minDensity: min.densityPerBeat,
+    contrastRatio: ratio,
+    sparsestId: min.id,
+    densestId: max.id,
+    note: min.densityPerBeat === 0
+      ? `section ${min.id} is silent: maximum dynamic contrast by arrangement (not by mixing)`
+      : `densest/sparsest density ratio ${ratio.toFixed(2)} across ${rows.length} sections`,
+  };
+}
+
+// ---- Syncopation (off-grid share, exact-rational step quantisation) ----
+export interface SyncopationReport {
+  /** Steps per beat of the pattern grid; -1 when the grid is not integral. */
+  readonly stepsPerBeat: number;
+  readonly totalEvents: number;
+  readonly onBeatEvents: number;
+  readonly offBeatEvents: number;
+  /** Share of events landing off the quarter-note grid. Heuristic, not perception. */
+  readonly offBeatShare: number;
+  readonly note: string;
+}
+/**
+ * Syncopation heuristic: each event onset is quantised to the nearest grid
+ * step (exact rational round-half-up) and classified by its within-beat
+ * position. Groove push and microtiming that stay within half a step do not
+ * count as syncopation; deliberate off-grid placement does. Non-integral
+ * grids (steps per beat not an integer) fail closed rather than guessing.
+ */
+export function analyseSyncopation(score: BabyScore): SyncopationReport {
+  const sub = score.pattern.subdivisionBeats;
+  if (sub.d === 0 || (sub.d % sub.n) !== 0) {
+    bad("INVALID_METER", "subdivision must divide one beat evenly, got " + sub.n + "/" + sub.d);
+  }
+  const stepsPerBeat = sub.d / sub.n;
+  let on = 0;
+  let off = 0;
+  for (const e of score.events) {
+    const q = Math.floor(((e.onset.n * sub.d) / (e.onset.d * sub.n)) + 0.5);
+    if ((((q % stepsPerBeat) + stepsPerBeat) % stepsPerBeat) === 0) on++;
+    else off++;
+  }
+  const total = on + off;
+  return {
+    stepsPerBeat,
+    totalEvents: total,
+    onBeatEvents: on,
+    offBeatEvents: off,
+    offBeatShare: total > 0 ? off / total : 0,
+    note:
+      total === 0
+        ? "no events: nothing to classify"
+        : "off-grid share " + (total > 0 ? (off / total).toFixed(2) : "0.00") + " over " + total + " events (heuristic; push within half a step stays on-beat)",
+  };
+}
+
 // ---- Bounded SMF MIDI (format 0) ----
 function vlq(n: number): number[] {
   if (!Number.isSafeInteger(n) || n < 0) bad("INVALID_MIDI", `VLQ requires nonnegative safe integer, got ${n}`);

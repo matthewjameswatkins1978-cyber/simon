@@ -77,6 +77,7 @@ export interface TapeVoicePlan {
 
 export interface TapeBreakPlan {
   readonly chained: ChainedScore;
+  readonly sectionPatterns: readonly BabyPattern[];
   readonly voicingCost: number;
   readonly sections: readonly string[];
   readonly voices: readonly TapeVoicePlan[];
@@ -187,6 +188,7 @@ export function buildTapeBreak(): TapeBreakPlan {
 
   return {
     chained, voicingCost: voicing.ok ? voicing.cost : -1, sections: chained.sections,
+    sectionPatterns: Object.freeze([backA, backB, backC]),
     voices: Object.freeze(voices), sliceOrderA: Object.freeze(sliceOrderA),
     sliceOrderB: Object.freeze(sliceOrderB), sliceOrderC: Object.freeze(sliceOrderC),
   };
