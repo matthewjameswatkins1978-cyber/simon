@@ -13,6 +13,7 @@ import {
   inspectPatch,
   recordExecution,
   runBabyProject,
+  runConnectDemo,
   verifyReplay,
 } from "../../../dist/src/baby/connect/index.js";
 import { TYPE_NUM } from "../../../dist/src/core/types.js";
@@ -163,4 +164,23 @@ const loaded = importBabyProject(exported.cartridge.initialState, { registry });
 if (!loaded.ok) throw new Error(`import refused: ${loaded.message}`);
 const rerun = runBabyProject(loaded, { registry, kernels });
 console.log("project round-trip trace matches:", rerun.ok && rerun.traceHash === runA.traceHash);
+
+// 8. One-call integration path (what Antigravity wires into the demo).
+const runnerResult = runConnectDemo({
+  title: "Demo Patch (runner)",
+  registry,
+  graph: repaired.graph,
+  kernels,
+  repairs: [],
+  window: { durationSec: { n: 8, d: 1 } },
+});
+const runnerResult2 = runConnectDemo({
+  title: "Demo Patch (runner)",
+  registry,
+  graph: repaired.graph,
+  kernels,
+  repairs: [],
+  window: { durationSec: { n: 8, d: 1 } },
+});
+console.log("runner lifecycle:", runnerResult.ok ? "ok" : runnerResult.code, "| frames:", runnerResult.ok ? runnerResult.frames : 0, "| deterministic:", runnerResult.ok && runnerResult2.ok ? runnerResult.traceHash === runnerResult2.traceHash : false, "| save/reopen:", runnerResult.ok ? runnerResult.reloadTraceMatches : false);
 console.log("demo complete.");
