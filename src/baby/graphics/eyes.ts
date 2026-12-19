@@ -11,27 +11,16 @@
  * Clean-room MIT; deterministic; bounded (O(n^2) bbox overlaps, n <= 500).
  */
 import { DataBoundaryError } from "../../core/data.js";
-import {
-  PureFnContract,
-  SimonValue,
-  TYPE_NUM,
-  TYPE_TEXT,
-  typeList,
-  typeRecord,
-} from "../../core/types.js";
+import { PureFnContract, SimonValue, TYPE_TEXT } from "../../core/types.js";
+import { TYPE_ANALYSIS_METRIC, TYPE_ANALYSIS_REPORT } from "../shared/contracts.js";
 import { freezeRec, relativeLuminance } from "./color.js";
 import { TYPE_SCENE } from "./element.js";
 
-export const TYPE_METRIC = typeRecord({ name: TYPE_TEXT, value: TYPE_NUM, unit: TYPE_TEXT, precision: TYPE_TEXT });
-export const TYPE_ANALYSIS = typeRecord({
-  subjectId: TYPE_TEXT,
-  framework: TYPE_TEXT,
-  kind: TYPE_TEXT,
-  metrics: typeList(TYPE_METRIC),
-  descriptors: typeList(TYPE_TEXT),
-  warnings: typeList(TYPE_TEXT),
-  uncertainty: typeList(TYPE_TEXT),
-});
+// Single source of truth: the closed simon.baby.v1 shapes from the shared
+// delta (SIMON-BABY-INTEGRATE-001). Structural equality with the previous
+// local derivation is pinned by tests.
+export const TYPE_METRIC = TYPE_ANALYSIS_METRIC;
+export const TYPE_ANALYSIS = TYPE_ANALYSIS_REPORT;
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
