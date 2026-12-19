@@ -804,3 +804,92 @@ export function onePoleStepResponse(spec: OnePoleSpec, maxSamples = 512): OnePol
   const m = stepResponseMetrics(y, 1, rate);
   return Object.freeze({ kind: "lowpass" as const, cutoffHz: spec.cutoffHz, sampleRateHz: rate, alpha, ...m });
 }
+
+/** Step-response metrics for the asymmetric one-pole smoother (upward step). */
+export interface AsymSmoothStepResponse extends StepResponseMetrics {
+  readonly kind: "asymSmooth";
+  readonly attackCutoffHz: number;
+  readonly releaseCutoffHz: number;
+  readonly sampleRateHz: number;
+  readonly attackAlpha: number;
+  readonly releaseAlpha: number;
+}
+
+/**
+ * Unit-step response characterisation of the asymmetric smoother on an
+ * upward step [0, 1, 1, ...] applied at sample 1 (zero-delay priming holds a
+ * sample-0 step at its steady state). Because the target rises above the
+ * state at every sample, the trace is exactly a one-pole lowpass with
+ * attackAlpha and final value 1; releaseAlpha is recorded for completeness
+ * but a step up never exercises it. Both cutoffs are still validated in
+ * (0, Nyquist) before any sample is drawn. maxSamples default 512, allowed
+ * [2, 4096]; refusals mirror batch 19: missing/non-finite explicit
+ * sampleRateHz or non-integer maxSamples BAD_INPUT, window refusing
+ * range/unrisen/unsettled RANGE, cutoff refusals propagated unchanged.
+ */
+export function asymSmoothStepResponse(spec: AsymSmoothSpec, maxSamples = 512): AsymSmoothStepResponse {
+  if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
+  const rate = spec.sampleRateHz;
+  if (!isFin(rate)) {
+    fail("BAD_INPUT", "asymSmoothStepResponse requires a finite explicit sampleRateHz");
+  }
+  const window = stepWindow(maxSamples);
+  const { attack, release } = asymSmoothAlphas(spec, rate as number);
+  const x = new Array<number>(window).fill(1);
+  x[0] = 0;
+  const y = asymSmoothSamples(x, {
+    attackCutoffHz: spec.attackCutoffHz,
+    releaseCutoffHz: spec.releaseCutoffHz,
+    sampleRateHz: rate as number,
+  });
+  const m = stepResponseMetrics(y, 1, rate as number);
+  return Object.freeze({
+    kind: "asymSmooth" as const,
+    attackCutoffHz: spec.attackCutoffHz,
+    releaseCutoffHz: spec.releaseCutoffHz,
+    sampleRateHz: rate as number,
+    attackAlpha: attack,
+    releaseAlpha: release,
+    ...m,
+  });
+}
+
+/** Step-response metrics for the slew-rate limiter. */
+export interface SlewLimitStepResponse extends StepResponseMetrics {
+  readonly kind: "slewLimit";
+  readonly maxRatePerSecond: number;
+  readonly sampleRateHz: number;
+  readonly maxStep: number;
+}
+
+/**
+ * Unit-step response characterisation of the slew-rate limiter on an upward
+ * step [0, 1, 1, ...] applied at sample 1. The trace is the exact linear ramp
+ * y[k] = min(k * maxStep, 1) with maxStep = maxRatePerSecond / sampleRateHz,
+ * so a step larger than maxStep rises in a straight line at the declared
+ * rate, reaches final value 1 (zero overshoot), and settles as soon as the
+ * remaining distance is within the 2% stepResponseMetrics band. Refuses
+ * missing/non-finite explicit sampleRateHz or non-integer maxSamples
+ * BAD_INPUT, invalid maxRatePerSecond / cutoffs RANGE, and a window too short
+ * to reach 90% or settle RANGE. maxSamples default 512, allowed [2, 4096].
+ */
+export function slewLimitStepResponse(spec: SlewLimitSpec, maxSamples = 512): SlewLimitStepResponse {
+  if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
+  const rate = spec.sampleRateHz;
+  if (!isFin(rate)) {
+    fail("BAD_INPUT", "slewLimitStepResponse requires a finite explicit sampleRateHz");
+  }
+  const window = stepWindow(maxSamples);
+  const maxStep = slewStepFor(spec, rate as number);
+  const x = new Array<number>(window).fill(1);
+  x[0] = 0;
+  const y = slewLimitSamples(x, { maxRatePerSecond: spec.maxRatePerSecond, sampleRateHz: rate as number });
+  const m = stepResponseMetrics(y, 1, rate as number);
+  return Object.freeze({
+    kind: "slewLimit" as const,
+    maxRatePerSecond: spec.maxRatePerSecond,
+    sampleRateHz: rate as number,
+    maxStep,
+    ...m,
+  });
+}

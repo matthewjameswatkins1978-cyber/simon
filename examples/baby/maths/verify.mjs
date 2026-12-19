@@ -33,10 +33,13 @@ import {
   biquadBandwidthHz,
   onePoleStepResponse,
   biquadStepResponse,
+  stepResponseMetrics,
   filterChainSamples,
   filterChainControl,
   shelfQForSlope,
   shelfSlopeForQ,
+  asymSmoothStepResponse,
+  slewLimitStepResponse,
 } from "../../../dist/src/baby/maths/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -528,6 +531,43 @@ check(
     Math.abs(sdEv.qGain6Slope2 - sdQ6) < 1e-15 &&
     Math.abs(sdEv.slopeGain6Q1 - sdSlope6) < 1e-15 &&
     Math.abs(sdEv.qForSlope1 - Math.SQRT1_2) < 1e-15
+);
+
+// batch 22: time-varying step summaries replay from the shipped wrappers and
+// match the closed forms (one-pole attack curve; exact linear slew ramp)
+const tvEv = file.evidence.timeVaryingSteps;
+const tvA = asymSmoothStepResponse(
+  { attackCutoffHz: tvEv.attackCutoffHz, releaseCutoffHz: tvEv.releaseCutoffHz, sampleRateHz: tvEv.sampleRateHz },
+  256,
+);
+const tvS = slewLimitStepResponse({ maxRatePerSecond: tvEv.slewRate, sampleRateHz: tvEv.sampleRateHz }, 256);
+const tvAlphaHand = 1 - Math.exp((-2 * Math.PI * tvEv.attackCutoffHz) / tvEv.sampleRateHz);
+const tvHandTrace = Array.from({ length: 256 }, (_, k) => 1 - Math.pow(1 - tvAlphaHand, k));
+const tvHand = stepResponseMetrics(tvHandTrace, 1, tvEv.sampleRateHz);
+const tvMaxStepHand = tvEv.slewRate / tvEv.sampleRateHz;
+check(
+  "timeVaryingSteps summary replays from the shipped modules",
+  Number(tvA.riseTimeSamples.toFixed(6)) === tvEv.asymRise &&
+    tvA.settlingSamples === tvEv.asymSettle &&
+    tvA.attackAlpha === tvEv.attackAlpha &&
+    tvS.maxStep === tvEv.maxStep &&
+    Number(tvS.riseTimeSamples.toFixed(6)) === tvEv.slewRise &&
+    tvS.settlingSamples === tvEv.slewSettle &&
+    tvS.peakSample === tvEv.slewPeakSample
+);
+check(
+  "timeVaryingSteps identities hold in the bundled evidence",
+  Math.abs(tvEv.attackAlpha - tvAlphaHand) < 1e-15 &&
+    Math.abs(tvA.riseTimeSamples - tvHand.riseTimeSamples) < 1e-9 &&
+    Math.abs(tvEv.asymRise - tvHand.riseTimeSamples) < 5e-7 &&
+    tvEv.asymSettle === tvHand.settlingSamples &&
+    tvEv.asymMonotone === true &&
+    Math.abs(tvEv.maxStep - tvMaxStepHand) < 1e-15 &&
+    Math.abs(tvEv.slewRise - 0.8 / tvMaxStepHand) < 1e-9 &&
+    tvEv.slewSettle === Math.ceil(0.98 / tvMaxStepHand) &&
+    tvEv.slewPeakSample === Math.ceil(1 / tvMaxStepHand) &&
+    tvEv.slewOvershoot === 0 &&
+    tvEv.slewMonotone === true
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

@@ -69,6 +69,8 @@ import {
   filterChainControl,
   shelfQForSlope,
   shelfSlopeForQ,
+  asymSmoothStepResponse,
+  slewLimitStepResponse,
   biquadBandwidthHz,
   reportToLatex,
   summaryToLatex,
@@ -386,6 +388,8 @@ const chainStep = filterChainSamples([0, 1, 1, 1, 0, 0, -1, -1, -1, 0, 0, 0, 0, 
 const chainStepMaxStep = chainStep.reduce((m, v, i) => (i === 0 ? 0 : Math.max(m, Math.abs(v - chainStep[i - 1]))), 0);
 const chainControl = filterChainControl(jitterWalk, chainStages);
 const chainEnvelopeKept = chainControl.control.every((p, i) => p.envelope === jitterWalk.control[i].envelope);
+const asymStepResp = asymSmoothStepResponse({ attackCutoffHz: 4, releaseCutoffHz: 12, sampleRateHz: FS_DESIGN }, 256);
+const slewStepResp = slewLimitStepResponse({ maxRatePerSecond: 16, sampleRateHz: FS_DESIGN }, 256);
 
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
@@ -566,6 +570,22 @@ const report = {
       monotone: stepShelf.monotone,
     },
   },
+  timeVaryingSteps: {
+    sampleRateHz: FS_DESIGN,
+    attackCutoffHz: 4,
+    releaseCutoffHz: 12,
+    attackAlpha: asymStepResp.attackAlpha,
+    asymRise: Number(asymStepResp.riseTimeSamples.toFixed(6)),
+    asymSettle: asymStepResp.settlingSamples,
+    asymMonotone: asymStepResp.monotone,
+    slewRate: 16,
+    maxStep: slewStepResp.maxStep,
+    slewRise: Number(slewStepResp.riseTimeSamples.toFixed(6)),
+    slewSettle: slewStepResp.settlingSamples,
+    slewPeakSample: slewStepResp.peakSample,
+    slewOvershoot: slewStepResp.overshootFraction,
+    slewMonotone: slewStepResp.monotone,
+  },
   shelfDesign: {
     gainDb: 12,
     slope: 1,
@@ -633,6 +653,7 @@ console.log(`  asymSmooth: attack 2 Hz / release 12 Hz; step ${asymStep.map((v) 
 console.log(`  slewLimit: 8/s at ${(1 / dt).toFixed(0)} Hz; step ${slewStep.map((v) => v.toFixed(4)).join(", ")}; walk max step ${slewWalkMaxStep.toFixed(4)} <= ${(4 / (1 / dt)).toFixed(4)}; pass-through when large ${slewPassThrough}`);
 console.log(`  shelf (12 dB @ 8 Hz, q=1/sqrt2): lowshelf DC ${shelfLowDc.toFixed(4)} fc ${shelfLowFc.toFixed(4)} Nyq ${shelfLowNyq.toFixed(4)}; highshelf DC ${shelfHighDc.toFixed(4)} fc ${shelfHighFc.toFixed(4)} Nyq ${shelfHighNyq.toFixed(4)}; constant primed ${shelfFlatFirst.toFixed(4)}`);
 console.log(`  step response: one-pole 4 Hz rise ${stepOnePole.riseTimeSamples.toFixed(3)} samples (${(stepOnePole.riseTimeSeconds * 1000).toFixed(1)} ms), settling ${stepOnePole.settlingSamples}, overshoot ${stepOnePole.overshootFraction}, monotone ${stepOnePole.monotone}; lowpass2 q=4 overshoot ${(stepResonant.overshootFraction * 100).toFixed(1)}%, rise ${stepResonant.riseTimeSamples.toFixed(3)} samples, settles at ${stepResonant.settlingSamples}; lowshelf step final ${stepShelf.finalValue.toFixed(4)}, overshoot ${(stepShelf.overshootFraction * 100).toFixed(1)}%`);
+console.log(`  time-varying steps: asymSmooth 4/12 Hz rise ${asymStepResp.riseTimeSamples.toFixed(3)} samples, settles ${asymStepResp.settlingSamples}, monotone ${asymStepResp.monotone}; slewLimit 16/s maxStep ${slewStepResp.maxStep}, rise ${slewStepResp.riseTimeSamples.toFixed(3)}, settles ${slewStepResp.settlingSamples}, overshoot ${slewStepResp.overshootFraction}`);
 console.log(`  shelf design: 12 dB slope 1 -> q ${shelfQForSlope(12, 1).toFixed(6)} (slope back ${shelfSlopeForQ(12, Math.SQRT1_2).toFixed(6)}); 6 dB slope 2 -> q ${shelfQForSlope(6, 2).toFixed(6)} (q=1 -> slope ${shelfSlopeForQ(6, 1).toFixed(6)})`);
 console.log(`  filter chain (3 stages): step ${chainStep.map((v) => v.toFixed(3)).join(", ")}; max step ${chainStepMaxStep.toFixed(4)}; control generator "${chainControl.generator}"; envelope kept ${chainEnvelopeKept}`);
 console.log(`  band-limit response at 6 Hz: magnitude ${bandResponseAt6.magnitude.toFixed(4)} (gain ${bandGainAt6.toFixed(4)}), phase ${bandResponseAt6.phaseRad.toFixed(4)} rad, group delay ${bandResponseAt6.groupDelaySamples.toFixed(4)} samples (${bandResponseAt6.groupDelaySeconds.toExponential(2)} s); at Nyquist delay ${bandDelayAtNyquist.toFixed(4)} samples`);

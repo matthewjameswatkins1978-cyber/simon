@@ -70,6 +70,63 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 22: time-varying step characterisation — `asymSmoothStepResponse`, `slewLimitStepResponse`
+
+Batch 19 characterised the LTI sections on a unit step applied at sample 1
+(`[0, 1, 1, …]`), because zero-delay priming holds a sample-0 step at steady
+state. The two time-varying stages settle to `finalValue = 1` on an upward
+step too, so they get the same treatment through the shipped
+`stepResponseMetrics` and stage runners:
+
+- `asymSmoothStepResponse(spec, maxSamples = 512)` feeds the step through
+  `asymSmoothSamples` and returns the shared metrics with
+  `kind: "asymSmooth"`, `attackCutoffHz`, `releaseCutoffHz`, `sampleRateHz`,
+  `attackAlpha` and `releaseAlpha`. Because the target stays above the state,
+  the trace is exactly a one-pole lowpass with `attackAlpha`:
+  `y[k] = 1 − (1 − attackAlpha)^k`; `releaseAlpha` is recorded for
+  completeness but never exercised by a step up, so changing only
+  `releaseCutoffHz` leaves every metric unchanged. With equal attack and
+  release corners the metrics match `onePoleStepResponse` at that cutoff.
+  Both cutoffs are still validated in `(0, Nyquist)` before any sample is
+  drawn.
+- `slewLimitStepResponse(spec, maxSamples = 512)` feeds the step through
+  `slewLimitSamples` and returns the shared metrics with `kind: "slewLimit"`,
+  `maxRatePerSecond`, `sampleRateHz` and `maxStep = maxRatePerSecond /
+  sampleRateHz`. The trace is the exact linear ramp
+  `y[k] = min(k · maxStep, 1)`: zero overshoot, always monotone, peak at
+  `ceil(1 / maxStep)` samples (or sample 1 when `maxStep ≥ 1`), 10–90% rise
+  `0.8 / maxStep` (or `0.8` when `maxStep ≥ 1`, since the first sample lands
+  on 1), settling at `ceil(0.98 / maxStep)`.
+
+**Shared contract and refusals:** `maxSamples` default 512, allowed
+`[2, 4096]`; missing/non-finite explicit `sampleRateHz` or non-integer
+`maxSamples` refuses `BAD_INPUT`, non-object `spec` `BAD_INPUT`, out-of-range
+`maxSamples` or windows too short to reach 90% or settle inside 2% `RANGE`,
+and stage parameter errors (cutoffs outside `(0, Nyquist)`, non-positive or
+non-finite rate limits) propagate unchanged as `RANGE`. Every refusal happens
+before any sample is drawn.
+
+Evidence from the demo / evidence bundle (`lab_evidence.json` fingerprint
+`43a33bfe`, superseding `4acb812f`):
+- `asymSmoothStepResponse({attackCutoffHz: 4, releaseCutoffHz: 12,
+  sampleRateHz: 128}, 256)`: `attackAlpha = 0.17827504196612276`, rise
+  `11.185223` samples, settling `20`, monotone `true` — matching the
+  closed-form trace `1 − (1 − a)^k` through the hand-computed metrics.
+- `slewLimitStepResponse({maxRatePerSecond: 16, sampleRateHz: 128}, 256)`:
+  `maxStep = 0.125`, rise `6.4` samples (`0.8 / 0.125`), settling `8`
+  (`ceil(0.98 / 0.125)`), peak sample `8`, overshoot `0`, monotone `true`.
+
+Tests `tests/baby_maths_filter.test.ts` T23–T24: hand one-pole trace oracle
+and `attackAlpha`/`releaseAlpha` closed forms, release-invariance,
+equal-corner agreement with `onePoleStepResponse`, frozen record and
+deterministic replay; closed-form slew metrics over six `maxStep` regimes
+including the one-sample jump, independent hand ramp trace agreement; full
+refusal matrices (missing/NaN rate, non-object spec, `maxSamples`
+1/4097/10.5/NaN, invalid attack/release cutoffs, invalid rates, unrisen and
+unsettled windows). `mustExport`, Layer C docs and diagnostics extended; demo
+§9t adds `timeVaryingSteps` evidence with two `verify.mjs` replay/identity
+gates. `npm test` 610/610 pass.
+
 ## Batch 21: shelf design helpers — `shelfQForSlope`, `shelfSlopeForQ`
 
 Shelving sections shipped in batch 18 use the RBJ cookbook **Q-variant**

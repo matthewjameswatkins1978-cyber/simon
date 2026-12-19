@@ -22,6 +22,8 @@ import {
   slewLimitControl,
   stepResponseMetrics,
   onePoleStepResponse,
+  asymSmoothStepResponse,
+  slewLimitStepResponse,
   FILTER_LIMITS,
   lfoControl,
   expSmooth,
@@ -825,4 +827,139 @@ test("T22: onePoleStepResponse matches the closed form and refuses zero-DC secti
     R,
     "reaches 90% but does not settle within 2%",
   );
+});
+
+test("T23: asymSmoothStepResponse rises with attackAlpha and ignores release on an upward step", () => {
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  const fsd = 128;
+  const rel = (a: number, b: number, tol = 1e-11) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+  const spec = { attackCutoffHz: 4, releaseCutoffHz: 12, sampleRateHz: fsd };
+  const aA = 1 - Math.exp((-2 * Math.PI * 4) / fsd);
+  const aR = 1 - Math.exp((-2 * Math.PI * 12) / fsd);
+  const out = asymSmoothStepResponse(spec, 128);
+  assert.equal(out.kind, "asymSmooth");
+  assert.equal(out.attackCutoffHz, 4);
+  assert.equal(out.releaseCutoffHz, 12);
+  assert.equal(out.sampleRateHz, fsd);
+  assert.ok(rel(out.attackAlpha, aA));
+  assert.ok(rel(out.releaseAlpha, aR));
+  assert.ok(Object.isFrozen(out));
+  // hand trace y[k] = 1 - (1 - aA)^k; metrics match the independently built trace
+  const hand = Array.from({ length: 128 }, (_, k) => 1 - Math.pow(1 - aA, k));
+  const hm = stepResponseMetrics(hand, 1, fsd);
+  assert.ok(rel(out.riseTimeSamples, hm.riseTimeSamples, 1e-9));
+  assert.ok(rel(out.settlingSamples, hm.settlingSamples, 1e-9));
+  assert.equal(out.peakSample, hm.peakSample);
+  assert.ok(rel(out.peakValue, hm.peakValue));
+  assert.equal(out.overshootFraction, 0);
+  assert.ok(Math.abs(out.overshootFraction - hm.overshootFraction) < 1e-12);
+  assert.equal(out.monotone, true);
+  assert.ok(rel(out.riseTimeSeconds, out.riseTimeSamples / fsd));
+  assert.ok(rel(out.settlingSeconds, out.settlingSamples / fsd));
+  // release parameter does not touch an upward step
+  const otherRelease = asymSmoothStepResponse(
+    { attackCutoffHz: 4, releaseCutoffHz: 0.5, sampleRateHz: fsd },
+    128,
+  );
+  assert.equal(otherRelease.riseTimeSamples, out.riseTimeSamples);
+  assert.equal(otherRelease.settlingSamples, out.settlingSamples);
+  assert.equal(otherRelease.peakSample, out.peakSample);
+  assert.equal(otherRelease.peakValue, out.peakValue);
+  // equal corners reduce to the one-pole lowpass step response
+  const one = onePoleStepResponse({ kind: "lowpass", cutoffHz: 4, sampleRateHz: fsd }, 128);
+  const eq = asymSmoothStepResponse({ attackCutoffHz: 4, releaseCutoffHz: 4, sampleRateHz: fsd }, 128);
+  assert.ok(rel(eq.riseTimeSamples, one.riseTimeSamples, 1e-9));
+  assert.ok(rel(eq.settlingSamples, one.settlingSamples, 1e-9));
+  assert.ok(rel(eq.peakValue, one.peakValue));
+  assert.equal(eq.monotone, one.monotone);
+  // shorter window still settles here and repeats deterministically
+  const shorter = asymSmoothStepResponse(spec, 32);
+  assert.equal(shorter.settlingSamples <= 32 ? shorter.settlingSamples : -1, out.settlingSamples);
+  assert.deepEqual(asymSmoothStepResponse(spec, 128), out);
+  // refusals
+  assert.throws(() => asymSmoothStepResponse({ attackCutoffHz: 4, releaseCutoffHz: 12 } as never), B);
+  assert.throws(() => asymSmoothStepResponse({ attackCutoffHz: 4, releaseCutoffHz: 12, sampleRateHz: Number.NaN }), B);
+  assert.throws(() => asymSmoothStepResponse(null as never), B);
+  assert.throws(() => asymSmoothStepResponse(spec, 1), R);
+  assert.throws(() => asymSmoothStepResponse(spec, FILTER_LIMITS.maxPoints + 1), R);
+  assert.throws(() => asymSmoothStepResponse(spec, 10.5), B);
+  assert.throws(() => asymSmoothStepResponse(spec, Number.NaN), B);
+  // cutoffs are validated before any sample is drawn
+  assert.throws(() => asymSmoothStepResponse({ attackCutoffHz: 0, releaseCutoffHz: 12, sampleRateHz: fsd }), R);
+  assert.throws(() => asymSmoothStepResponse({ attackCutoffHz: 4, releaseCutoffHz: 64, sampleRateHz: fsd }), R);
+  // unrisen and unsettled windows refuse
+  assert.throws(
+    () => asymSmoothStepResponse({ attackCutoffHz: 0.25, releaseCutoffHz: 12, sampleRateHz: fsd }, 64),
+    R,
+    "slow attack never reaches 90%",
+  );
+  assert.throws(
+    () => asymSmoothStepResponse({ attackCutoffHz: 8, releaseCutoffHz: 12, sampleRateHz: fsd }, 7),
+    R,
+    "reaches 90% but does not settle within 2%",
+  );
+});
+
+test("T24: slewLimitStepResponse is the exact linear ramp with closed-form metrics", () => {
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  const fsd = 128;
+  const rel = (a: number, b: number, tol = 1e-9) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+  const cases = [
+    { m: 1 / 128, win: 256 },
+    { m: 0.125, win: 32 },
+    { m: 0.25, win: 16 },
+    { m: 1 / 32, win: 64 },
+    { m: 1, win: 8 },
+    { m: 2, win: 8 },
+  ];
+  for (const { m, win } of cases) {
+    const out = slewLimitStepResponse({ maxRatePerSecond: m * fsd, sampleRateHz: fsd }, win);
+    assert.equal(out.kind, "slewLimit");
+    assert.equal(out.sampleRateHz, fsd);
+    assert.ok(rel(out.maxStep, m, 1e-12));
+    assert.ok(rel(out.maxRatePerSecond, m * fsd, 1e-12));
+    assert.ok(Object.isFrozen(out));
+    // closed forms for min(k*m, 1):
+    const expectedRise = m >= 1 ? 0.8 : 0.8 / m;
+    const expectedSettle = m >= 1 ? 1 : Math.ceil(0.98 / m);
+    const expectedPeak = m >= 1 ? 1 : Math.ceil(1 / m);
+    assert.ok(rel(out.riseTimeSamples, expectedRise, 1e-9), `rise m=${m}: ${out.riseTimeSamples} vs ${expectedRise}`);
+    assert.equal(out.settlingSamples, expectedSettle, `settle m=${m}`);
+    assert.equal(out.peakSample, expectedPeak, `peak m=${m}`);
+    assert.ok(rel(out.peakValue, 1));
+    assert.equal(out.overshootFraction, 0);
+    assert.equal(out.monotone, true);
+    assert.ok(rel(out.riseTimeSeconds, out.riseTimeSamples / fsd));
+    assert.ok(rel(out.settlingSeconds, out.settlingSamples / fsd));
+    // independent hand ramp trace agrees with the wrapper through the shared metrics
+    const hand = Array.from({ length: win }, (_, k) => Math.min(k * m, 1));
+    const hm = stepResponseMetrics(hand, 1, fsd);
+    assert.ok(rel(out.riseTimeSamples, hm.riseTimeSamples));
+    assert.equal(out.settlingSamples, hm.settlingSamples);
+    assert.equal(out.peakSample, hm.peakSample);
+    assert.deepEqual(slewLimitStepResponse({ maxRatePerSecond: m * fsd, sampleRateHz: fsd }, win), out);
+  }
+  // step smaller than maxStep finishes in one sample: y = [0, 1, 1, ...]
+  const jump = slewLimitStepResponse({ maxRatePerSecond: 4 * fsd, sampleRateHz: fsd }, 8);
+  assert.equal(jump.peakSample, 1);
+  assert.equal(jump.settlingSamples, 1);
+  assert.ok(rel(jump.riseTimeSamples, 0.8));
+  // refusals
+  assert.throws(() => slewLimitStepResponse({ maxRatePerSecond: 64 } as never), B);
+  assert.throws(() => slewLimitStepResponse({ maxRatePerSecond: 64, sampleRateHz: Number.NaN }), B);
+  assert.throws(() => slewLimitStepResponse(null as never), B);
+  assert.throws(() => slewLimitStepResponse({ maxRatePerSecond: 0, sampleRateHz: fsd }), R);
+  assert.throws(() => slewLimitStepResponse({ maxRatePerSecond: -1, sampleRateHz: fsd }), R);
+  assert.throws(() => slewLimitStepResponse({ maxRatePerSecond: Number.NaN, sampleRateHz: fsd }), R);
+  assert.throws(() => slewLimitStepResponse({ maxRatePerSecond: Number.POSITIVE_INFINITY, sampleRateHz: fsd }), R);
+  assert.throws(() => slewLimitStepResponse({ maxRatePerSecond: 64, sampleRateHz: fsd }, 1), R);
+  assert.throws(() => slewLimitStepResponse({ maxRatePerSecond: 64, sampleRateHz: fsd }, FILTER_LIMITS.maxPoints + 1), R);
+  assert.throws(() => slewLimitStepResponse({ maxRatePerSecond: 64, sampleRateHz: fsd }, 10.5), B);
+  // unrisen: 0.05 units/s at 128 Hz climbs only ~0.003 per sample, far from 90% in 64 samples
+  assert.throws(() => slewLimitStepResponse({ maxRatePerSecond: 0.05, sampleRateHz: fsd }, 64), R);
+  // unsettled: maxStep 0.115 reaches 90% inside 9 samples (at 8 -> 0.92) but the
+  // remaining distance at the last sample is 0.08 > 0.02 (settling needs index 9)
+  assert.throws(() => slewLimitStepResponse({ maxRatePerSecond: 0.115 * fsd, sampleRateHz: fsd }, 9), R);
 });
