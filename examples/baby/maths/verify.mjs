@@ -12,6 +12,7 @@ import {
   analyzeSpectrum,
   runOscillator,
   lfoControl,
+  sampleAtBeats,
 } from "../../../dist/src/baby/maths/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -63,6 +64,26 @@ check(
       phaseTurns: 0.25,
     })
   ) === canonical(vcFile.evidence.signals.tileRotation)
+);
+
+// batch 5: the cartridge onset records must replay byte-identically from
+// sampleAtBeats over the embedded fold onsets (Music's exact rational clock)
+const vcRotation = vcFile.evidence.signals.tileRotation;
+const vcOnsets = vcFile.evidence.onsets;
+check(
+  "cartridge onset samples replay byte-identically from sampleAtBeats",
+  canonical(
+    sampleAtBeats(vcRotation, { tempoBpm: { n: 98, d: 1 }, beats: vcOnsets })
+  ) === canonical(vcFile.evidence.signalsAtOnsets.tileRotation)
+);
+const probeCount = vcFile.evidence.signalsAtOnsets.tileRotation.probes.length;
+check(
+  "cartridge onset table matches Music's verified anchors",
+  probeCount === 150 &&
+    vcOnsets.some((b) => b.n === 1 && b.d === 80) &&
+    vcOnsets.some((b) => b.n === 481 && b.d === 30) &&
+    vcOnsets.some((b) => b.n === 1441 && b.d === 60) &&
+    vcOnsets.some((b) => b.n === 34 && b.d === 1)
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

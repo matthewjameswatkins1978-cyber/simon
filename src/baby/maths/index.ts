@@ -20,6 +20,7 @@ import type { BabyFrameworkContribution } from "../shared/contracts.js";
 export * from "./field.js";
 export * from "./control.js";
 export * from "./trace.js";
+export * from "./beat.js";
 export * from "./analyze.js";
 export * from "./motion.js";
 export * from "./sample.js";
@@ -54,6 +55,7 @@ export const MATHS_FAILURE_CODES: readonly string[] = Object.freeze([
   "BAD_MODE",
   "BAD_WINDOW",
   "BAD_PATH",
+  "BAD_BEAT",
 ]);
 
 // ---------------------------------------------------------------------------
@@ -165,6 +167,15 @@ const FAMILY_SPECS: readonly FamilyOverlaySpec[] = Object.freeze([
     ],
   },
   {
+    id: "maths.beat",
+    roles: ["control"],
+    guarantees: [
+      "sampleAtBeats bridges any frozen control-signal.v1 record to Music's exact rational {n, d} beat clock; t is beat x secondsPerBeat in double arithmetic, honestly approximate",
+      "every beat is validated (integer n >= 0, integer d >= 1) before any probe is computed; a malformed beat refuses the whole record",
+      "step-fold mode reproduces the gfx.event_fold_value semantics (last sample at-or-before the beat, 0 before the first); linear-interp flags held endpoints with clamped rather than altering values",
+    ],
+  },
+  {
     id: "maths.explain",
     roles: ["documentation", "evidence"],
     guarantees: [
@@ -244,6 +255,22 @@ const TRACE_EXAMPLE: ExecutableExample = {
       let x = if quad == 0 { r } else { if quad == 1 { 0 } else { if quad == 2 { -r } else { 0 } } }
       let y = if quad == 0 { 0 } else { if quad == 1 { r } else { if quad == 2 { 0 } else { -r } } }
       { state: x * 100 + y, actions: [] }
+    }
+  `,
+  libraries: [],
+  capabilities: [],
+  event: "go",
+  expectedStatus: "valid",
+};
+
+const BEAT_EXAMPLE: ExecutableExample = {
+  title: "Beat-clock stepper: values on a swung rational grid",
+  source: `
+    on go(step_idx: num) -> { state: num, actions: list<action> } {
+      let e = step_idx % 4
+      let swing = if e == 0 { 0 } else { if e == 2 { 1 } else { e } }
+      let beat = (step_idx + swing) / 2
+      { state: beat * 100 + swing, actions: [] }
     }
   `,
   libraries: [],
@@ -340,6 +367,19 @@ const MATHS_DOCS: readonly ExtendedDoc[] = Object.freeze([
     diagnosticsHints: [
       "BAD_PATH: unknown path name; use circle, spiral or lissajous.",
       "NON_FINITE: the field hit a non-finite value at a sampled point (e.g. division by a zero coordinate); the whole record is refused rather than dropping the sample.",
+    ],
+  },
+  {
+    symbolId: "baby.maths#beatSampling",
+    explanation:
+      "Beat-domain sampling: evaluate any frozen baby.maths.control-signal.v1 record at exact rational beats {n, d} — the clock Music's fold exports carry (tempoBpm 98/1, micro-timed onsets like 14779/480). linear-interp probes bracket the beat on the signal's own t grid and interpolate; outside the span the nearest endpoint is held and flagged clamped. step-fold returns the last sample at-or-before the beat and 0 before the first, matching the gfx.event_fold_value step-fold semantics the folds declare. All beats are validated before any probe is drawn, so a malformed beat refuses the whole record.",
+    examples: [BEAT_EXAMPLE],
+    compositionNotes:
+      "Read Music's fold onsets directly, sample the frozen channels at those exact beats, and hand renderers per-onset values with zero interpolation drift — no finer-dt regeneration is ever needed. Pair with traceControl/fieldAlongPath records and the Connect control adapters exactly like the generator family.",
+    diagnosticsHints: [
+      "BAD_BEAT: a beat (or tempoBpm) {n, d} with non-integer parts or d < 1; rationals must carry integer n >= 0 and integer d >= 1.",
+      "BAD_MODE: mode must be \"linear-interp\" or \"step-fold\".",
+      "EMPTY: the control record carries no points.",
     ],
   },
 ]);

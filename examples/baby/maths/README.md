@@ -70,6 +70,18 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 5: beat-domain sampling (`beat.ts`)
+
+- **`sampleAtBeats`** bridges any frozen `control-signal.v1` record to Music's
+  exact rational beat clock: probes evaluate the channel at beats `{n, d}`
+  through a `{tempoBpm}` rational tempo, in `linear-interp` mode (holding the
+  nearest endpoint, flagged `clamped`, outside the signal span) or
+  `step-fold` mode (last sample at-or-before the beat, `0` before the first –
+  the `gfx.event_fold_value` semantics, so renderers treat control channels
+  and event folds uniformly). Every beat validates before any probe is drawn;
+  a malformed beat refuses the whole record. `beatSeconds({n, d})` is the
+  honest one-beat duration helper used by the fold's own consumers.
+
 ## Batch 4: path traces (`trace.ts`) and the Velvet Funk cartridge
 
 - **`traceControl`** samples analytic planar paths (circle, logarithmic
@@ -88,8 +100,12 @@ same objects written to the artifacts.
   grid (every onset lands on sample `80k`), the underdamped phase-plane
   spiral as 513 frozen `[x, y]` pairs plus its draw-on `dampedControl` record,
   an ADSR breathing envelope over the piece, and the radial stipple flow
-  field `sin(3r)` with a hand-checked gradient probe. The script
-  self-verifies on every (re)generation and writes
-  `velvet_cartridge.json` with a canonical fingerprint (this build:
-  `c95b2793`). Timebase assumptions are stated inside the artifact: correct
-  us once and the file regenerates.
+  field `sin(3r)` with a hand-checked gradient probe. Batch 5 regenerated it
+  on Music's corrected timebase: the 150 exact fold onsets from
+  `velvet_funk.fold.json` (@ `801bd42`) are embedded verbatim — the push is
+  per-section (A +1/80, B +1/30, C +1/60, fill opens with 2 beats of rest) —
+  and all three channels are sampled AT those exact rational beats by
+  `sampleAtBeats` (linear-interp), so per-onset values carry zero
+  interpolation drift. The script self-verifies on every (re)generation and
+  writes `velvet_cartridge.json` with a canonical fingerprint (this build:
+  `0e3e3d21`); `verify.mjs` replays the onset samples byte-identically.
