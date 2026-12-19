@@ -261,6 +261,7 @@ export type UmpVoiceMessage = UmpNoteOn | UmpNoteOff | UmpPolyPressure | UmpCont
  */
 export function expressiveToUmp(events: readonly ExpressiveEvent[], ppq = 480): readonly UmpVoiceMessage[] {
   if (!isInt(ppq) || ppq < 1 || ppq > 9600) bad("INVALID_MIDI", "ppq must be integer 1-9600");
+  if (events.length > EXPR_LIMITS.maxEvents) bad("EVENT_LIMIT", `expressive events exceed ${EXPR_LIMITS.maxEvents}`);
   const sorted = sortExpressiveEvents(events);
   const msgs: UmpVoiceMessage[] = [];
   for (const e of sorted) {
