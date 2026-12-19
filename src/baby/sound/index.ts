@@ -122,8 +122,9 @@ export type { BabyPattern, BabyTrack, BabyStep, BabyEvent, BabyScore } from "./g
 export { buildFourBarDemo, buildChainedDemo } from "./composition.js";
 export { buildVelvetFunk, velvetFunkScore } from "./sound002.js";
 export { buildVelvetFunkRevB, velvetFunkRevBScore } from "./sound002.js";
-export { buildExpressiveMachine, expressiveMachineScore, EXPRESSIVE_MACHINE_BPM } from "./expressive-machine.js";
-export type { ExpressiveMachinePiece } from "./expressive-machine.js";
+export { buildExpressiveMachine, expressiveMachineScore, expressiveMachineFold, EXPRESSIVE_MACHINE_BPM } from "./expressive-machine.js";
+export type { ExpressiveMachinePiece, ExpressiveFoldExport } from "./expressive-machine.js";
+
 export type { FunkComposition } from "./sound002.js";
 export { buildTapeBreak, synthBreakBuffer, tapeBreakScore, TAPE_BREAK_BPM, TAPE_BREAK_SEED, TAPE_BREAK_SLICES } from "./tapebreak.js";
 export type { TapeBreakPlan, TapeVoicePlan } from "./tapebreak.js";

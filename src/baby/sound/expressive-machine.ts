@@ -220,3 +220,54 @@ export function expressiveMachineScore(): {
     },
   };
 }
+
+
+/**
+ * Rich fold export for Graphics visualisation (MIDI2-001 §7 cross-lane).
+ * Extends the basic velocity/accent fold with bends and articulations.
+ */
+export interface ExpressiveFoldExport {
+  readonly id: string;
+  readonly tempoBpm: { readonly n: number; readonly d: number };
+  readonly totalBeats: { readonly n: number; readonly d: number };
+  readonly velocity: readonly { readonly beat: { readonly n: number; readonly d: number }; readonly value: number }[];
+  readonly accent: readonly { readonly beat: { readonly n: number; readonly d: number }; readonly value: number }[];
+  readonly bends: readonly { readonly beat: { readonly n: number; readonly d: number }; readonly semitones: number }[];
+  readonly articulations: readonly { readonly beat: { readonly n: number; readonly d: number }; readonly kind: string }[];
+}
+
+export function expressiveMachineFold(): ExpressiveFoldExport {
+  const piece = buildExpressiveMachine();
+  const velocity: { beat: { n: number; d: number }; value: number }[] = [];
+  const accent: { beat: { n: number; d: number }; value: number }[] = [];
+  const bends: { beat: { n: number; d: number }; semitones: number }[] = [];
+  const articulations: { beat: { n: number; d: number }; kind: string }[] = [];
+  for (const e of piece.events) {
+    if (e.kind !== "note") continue;
+    const beat = { n: e.onset.n, d: e.onset.d };
+    velocity.push({ beat, value: e.velocity / 0xFFFF });
+    if (e.articulation === "accent" || e.articulation === "sfz" || e.articulation === "marcato") {
+      accent.push({ beat, value: 1 });
+    }
+    // Pitch bend: convert 32-bit center-based to semitones
+    if (e.pitchBend !== 0x80000000) {
+      const offset = (e.pitchBend - 0x80000000) / 0x80000000; // -1..1
+      const semitones = offset * 2; // ±2 semitones max
+      bends.push({ beat, semitones: Math.round(semitones * 100) / 100 });
+    }
+    // Microtonal tuning as semitone offset
+    if (e.tuningCents !== 0) {
+      bends.push({ beat, semitones: Math.round((e.tuningCents / 100) * 100) / 100 });
+    }
+    articulations.push({ beat, kind: e.articulation });
+  }
+  return {
+    id: piece.id,
+    tempoBpm: { n: piece.tempoBpm.n, d: piece.tempoBpm.d },
+    totalBeats: { n: piece.totalBeats.n, d: piece.totalBeats.d },
+    velocity,
+    accent,
+    bends,
+    articulations,
+  };
+}
