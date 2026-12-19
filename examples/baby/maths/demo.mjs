@@ -51,6 +51,8 @@ import {
   biquadSamples,
   biquadGain,
   biquadResponse,
+  biquadQForBandwidth,
+  biquadBandwidthHz,
   reportToLatex,
   summaryToLatex,
   fitToLatex,
@@ -201,6 +203,39 @@ const allpassResponseAtCutoff = biquadResponse(1.5, { kind: "allpass", cutoffHz:
 const lpOnePoleResponse = onePoleResponse(0.25, { kind: "lowpass", cutoffHz: 1.5, sampleRateHz: 1 / dt });
 const hpOnePoleResponse = onePoleResponse(0.25, { kind: "highpass", cutoffHz: 1.5, sampleRateHz: 1 / dt });
 
+// 9j. Design helpers: bandwidth <-> Q --------------------------------------
+// A renderer can ask for a resonance width in Hz instead of an abstract Q:
+// the RBJ cookbook relation maps a -3 dB bandwidth (geometrically centred on
+// the cutoff) to q and back. Measured against the shipped bandpass, the
+// realised -3 dB width matches the request to about 1% while the cutoff stays
+// at or below fs/4, and warps wider near Nyquist.
+const FS_DESIGN = 128;
+const designQ = biquadQForBandwidth(2, 8, FS_DESIGN);
+const designBandwidth = biquadBandwidthHz(designQ, 8, FS_DESIGN);
+const halfPowerMag = Math.pow(10, -3 / 20);
+const measure3dB = (fc, q, fs, scanN) => {
+  let prevMag = null;
+  let prevF = 0;
+  let loEdge = null;
+  let hiEdge = null;
+  for (let i = 0; i <= scanN; i++) {
+    const f = (i / scanN) * (fs / 2);
+    const mag = biquadGain(f, { kind: "bandpass", cutoffHz: fc, q, sampleRateHz: fs });
+    if (prevMag !== null && (prevMag - halfPowerMag) * (mag - halfPowerMag) <= 0 && prevMag !== mag) {
+      const edge = prevF + ((halfPowerMag - prevMag) / (mag - prevMag)) * (f - prevF);
+      if (edge <= fc && loEdge === null) loEdge = edge;
+      if (edge > fc && hiEdge === null) hiEdge = edge;
+    }
+    prevMag = mag;
+    prevF = f;
+  }
+  return hiEdge - loEdge;
+};
+const designMeasuredHz = measure3dB(8, designQ, FS_DESIGN, 20000);
+const designWideQ = biquadQForBandwidth(8, 32, FS_DESIGN);
+const designWideMeasuredHz = measure3dB(32, designWideQ, FS_DESIGN, 20000);
+const designCapEdgeQ = biquadQForBandwidth(0.25, 8, FS_DESIGN);
+
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
   kind: "baby.maths.lab-run.v1",
@@ -280,6 +315,18 @@ const report = {
     lowpassAtCarrier: lpOnePoleResponse,
     highpassAtCarrier: hpOnePoleResponse,
   },
+  biquadDesign: {
+    fs: FS_DESIGN,
+    requestedHz: 2,
+    qForBandwidth: designQ,
+    bandwidthForQ: designBandwidth,
+    measured3dBHz: designMeasuredHz,
+    wideCutoffHz: 32,
+    wideRequestedHz: 8,
+    wideQ: designWideQ,
+    wideMeasured3dBHz: designWideMeasuredHz,
+    capEdgeQ: designCapEdgeQ,
+  },
   traces: {
     kind: circleTrace.kind,
     generator: circleTrace.x.generator,
@@ -322,6 +369,7 @@ console.log(`  biquad: second-order lowpass max step ${maxStep(bqSmoothed).toFix
 console.log(`  biquad kinds: peaking (6 dB) carrier gain ${peakingGainAtCarrier.toFixed(4)}; notch at cutoff ${notchGainAtCutoff}`);
 console.log(`  biquad response: lowpass2 at 0.25 Hz phase ${lpResponseAtCarrier.phaseRad.toFixed(4)} rad, delay ${lpResponseAtCarrier.groupDelaySamples.toFixed(2)} samples (${(lpResponseAtCarrier.groupDelaySeconds * 1000).toFixed(2)} ms); allpass at fc phase ${allpassResponseAtCutoff.phaseRad.toFixed(4)} rad, delay ${allpassResponseAtCutoff.groupDelaySamples.toFixed(2)} samples`);
 console.log(`  one-pole response: lowpass at 0.25 Hz phase ${lpOnePoleResponse.phaseRad.toFixed(4)} rad, delay ${lpOnePoleResponse.groupDelaySamples.toFixed(2)} samples; highpass at 0.25 Hz phase ${hpOnePoleResponse.phaseRad.toFixed(4)} rad, delay ${hpOnePoleResponse.groupDelaySamples.toFixed(2)} samples`);
+console.log(`  biquad design: 2 Hz at 8 Hz -> q ${designQ.toFixed(4)}, back ${designBandwidth.toFixed(6)} Hz, measured -3 dB ${designMeasuredHz.toFixed(4)} Hz; wide 8 Hz at 32 Hz -> q ${designWideQ.toFixed(4)} (measured ${designWideMeasuredHz.toFixed(4)} Hz)`);
 console.log(`  filters: smoothed walk max step ${maxStep(smoothedWalk).toFixed(4)} < raw ${maxStep(jitterWalk).toFixed(4)}; lfo gain at 0.25 Hz ${walkGain.toFixed(4)}; DC-kill ${Math.max(...dcKilled.map(Math.abs))}`);
 console.log(`  evidence: lab_evidence.json (fingerprint ${labFingerprint})`);
 console.log(`  artifacts: spectrum.csv (${spectrumText.split("\n").length} lines), reports.tex`);

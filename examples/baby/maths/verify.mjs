@@ -22,6 +22,8 @@ import {
   biquadSamples,
   biquadGain,
   biquadResponse,
+  biquadQForBandwidth,
+  biquadBandwidthHz,
 } from "../../../dist/src/baby/maths/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -236,6 +238,29 @@ check(
     opr.highpassAtCarrier.phaseRad > 1 &&
     opr.highpassAtCarrier.phaseRad < Math.PI &&
     opr.highpassAtCarrier.groupDelaySamples > 0
+);
+
+// batch 12: the bundled biquad design summary must replay from the shipped
+// modules: bandwidth -> q -> bandwidth round-trips, and the measured -3 dB
+// width of the realised bandpass agrees with the request within the
+// documented bilinear-warp tolerance
+const bqd = file.evidence.biquadDesign;
+const qAgain = biquadQForBandwidth(2, 8, 128);
+check(
+  "biquad design summary replays from the shipped modules",
+  bqd.qForBandwidth === qAgain &&
+    bqd.bandwidthForQ === biquadBandwidthHz(qAgain, 8, 128) &&
+    bqd.wideQ === biquadQForBandwidth(8, 32, 128) &&
+    bqd.capEdgeQ === biquadQForBandwidth(0.25, 8, 128)
+);
+check(
+  "biquad design identities hold in the bundled evidence",
+  Math.abs(bqd.bandwidthForQ - 2) < 1e-12 &&
+    Math.abs(bqd.measured3dBHz - 2) / 2 < 0.01 &&
+    Math.abs(bqd.wideMeasured3dBHz - 8) / 8 < 0.02 &&
+    bqd.qForBandwidth < 32 &&
+    bqd.capEdgeQ < 32 &&
+    bqd.capEdgeQ > 30
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

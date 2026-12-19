@@ -70,6 +70,42 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 12: design helpers — bandwidth to Q (`biquadQForBandwidth`, `biquadBandwidthHz`)
+
+A renderer can now ask for a resonance width in Hz around a cutoff instead of
+an abstract quality factor. The band is centred geometrically on `cutoffHz`,
+so its octave span is `BW = (2/ln2) asinh(df / (2 fc))` and the RBJ cookbook
+relation `q = 1 / (2 sinh((ln2/2) BW w0 / sin w0))` collapses to
+`q = 1 / (2 sinh(asinh(df / (2 fc)) w0 / sin w0))`; the inverse is
+`df = 2 fc sinh(asinh(1 / (2 q)) sin w0 / w0)`. Both helpers share the
+`(0, 32]` resonance cap and the `(0, Nyquist)` cutoff domain with the
+sections and refuse out-of-domain inputs with `RANGE`.
+
+Evidence from the demo / evidence bundle (128 Hz grid):
+
+- 2 Hz at 8 Hz -> q `3.8974`; back to `2.000000` Hz; measured -3 dB width of
+  the realised bandpass (half-power crossings read from `biquadGain`) is
+  `1.9939` Hz (-0.30%).
+- 8 Hz at 32 Hz -> q `2.5368`; measured `7.9105` Hz (-1.12%).
+- Cap edge: 0.25 Hz at 8 Hz -> q `31.1838` (under the cap; 0.2 Hz would need
+  q ~ 38.98 and refuses `RANGE`).
+
+Honest scope of the accuracy claim: the relation is exact as a design
+identity (forward and inverse round-trip to rounding) and pins the unity-gain
+peak exactly at `cutoffHz`; the realised digital -3 dB width matches the
+request within about 1% while the cutoff stays at or below fs/4, and warps
+wider as the cutoff approaches Nyquist (RBJ bilinear prewarping only pins fc).
+Each measurement scans 20 000 frequency points with linear interpolation on
+the crossing; it is the evidence the claim rests on, not a theorem.
+
+Tests T16–T17 (`tests/baby_maths_biquad.test.ts`): independent hand cookbook
+oracle, forward and inverse round trips, monotonicity (wider band, lower q),
+cap-edge unit peak at fc, measured -3 dB widths within 1% / 2%, and the
+refusal matrix. Index Layer C docs and diagnostics updated; the contribution
+`mustExport` list covers both names. Demo §9j adds `biquadDesign` to the
+evidence bundle (`lab_evidence.json` fingerprint `dc1c6ee7`, superseding
+`d5a9ec21`) with two replay gates in `verify.mjs`. `npm test` 587/587 pass.
+
 ## Batch 11: numerical-quality pass (overflow refusal and degenerate-cutoff refusal)
 
 Two long-standing numerical hazards in the recursive families are now explicit

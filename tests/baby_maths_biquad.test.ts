@@ -12,6 +12,8 @@ import {
   biquadResponse,
   biquadSamples,
   biquadControl,
+  biquadQForBandwidth,
+  biquadBandwidthHz,
   BIQUAD_LIMITS,
   lfoControl,
   type ControlSignalV1,
@@ -468,5 +470,91 @@ test("T15: numerical quality: overflow refuses, tiny cutoffs refuse, subnormals 
         : { kind, cutoffHz: fc, q: 1, sampleRateHz: fs };
     const out = biquadSamples([tiny, tiny, tiny, tiny], spec);
     assert.ok([...out].every((v) => Number.isFinite(v) && Math.abs(v) <= 4 * tiny), `${kind} subnormal out ${[...out]}`);
+  }
+});
+test("T16: design helpers: bandwidth <-> q are exact inverses and match the hand cookbook value", () => {
+  const fsd = 128;
+  // closed-form cookbook value, computed independently in the test
+  const handQ = (bwHz: number, fcv: number, fsr: number): number => {
+    const w0 = (2 * Math.PI * fcv) / fsr;
+    const bwOct = (2 / Math.LN2) * Math.asinh(bwHz / (2 * fcv));
+    return 1 / (2 * Math.sinh((Math.LN2 / 2) * bwOct * (w0 / Math.sin(w0))));
+  };
+  for (const [bw, fcv] of [[2, 8], [0.5, 1.5], [4, 8], [8, 32], [0.25, 8]] as const) {
+    const q = biquadQForBandwidth(bw, fcv, fsd);
+    const hand = handQ(bw, fcv, fsd);
+    assert.ok(Math.abs(q - hand) < 1e-12, `q oracle ${bw}@${fcv}: ${q} vs ${hand}`);
+    assert.ok(Math.abs(biquadBandwidthHz(q, fcv, fsd) - bw) < 1e-12, `round trip ${bw}@${fcv}`);
+  }
+  // q -> bandwidth -> q round trip (up to just under the cap so the inverse stays admissible)
+  for (const q of [0.5, 1, 2, 5, 10, 31]) {
+    const bw = biquadBandwidthHz(q, 8, fsd);
+    assert.ok(bw > 0 && Number.isFinite(bw), `bandwidth at q ${q} = ${bw}`);
+    assert.ok(Math.abs(biquadQForBandwidth(bw, 8, fsd) - q) < 1e-12, `q round trip ${q}`);
+  }
+  assert.ok(biquadBandwidthHz(32, 8, fsd) > 0);
+  // monotone: wider bands need lower q
+  assert.ok(biquadQForBandwidth(1, 8, fsd) > biquadQForBandwidth(2, 8, fsd));
+  assert.ok(biquadQForBandwidth(2, 8, fsd) > biquadQForBandwidth(4, 8, fsd));
+  // cap edge: the bandpass at that q still has unit peak gain at fc
+  const capEdgeQ = biquadQForBandwidth(0.25, 8, fsd);
+  assert.ok(capEdgeQ < 32 && capEdgeQ > 30, `cap edge q ${capEdgeQ}`);
+  assert.ok(Math.abs(biquadGain(8, { kind: "bandpass", cutoffHz: 8, q: capEdgeQ, sampleRateHz: fsd }) - 1) < 1e-12);
+  // realised -3 dB width matches the request to ~1% with fc <= fs/4
+  const measure = (fcv: number, q: number): number => {
+    const target = Math.pow(10, -3 / 20);
+    const N = 20000;
+    let prevMag = Number.NaN;
+    let prevF = 0;
+    let lo = 0;
+    let hi = 0;
+    let haveLo = false;
+    let haveHi = false;
+    for (let i = 0; i <= N; i++) {
+      const f = (i / N) * (fsd / 2);
+      const mag = biquadGain(f, { kind: "bandpass", cutoffHz: fcv, q, sampleRateHz: fsd });
+      if (i > 0 && (prevMag - target) * (mag - target) <= 0 && prevMag !== mag) {
+        const edge = prevF + ((target - prevMag) / (mag - prevMag)) * (f - prevF);
+        if (edge <= fcv && !haveLo) { lo = edge; haveLo = true; }
+        if (edge > fcv && !haveHi) { hi = edge; haveHi = true; }
+      }
+      prevMag = mag;
+      prevF = f;
+    }
+    return hi - lo;
+  };
+  const qNarrow = biquadQForBandwidth(2, 8, fsd);
+  assert.ok(Math.abs(measure(8, qNarrow) - 2) / 2 < 0.01, "measured narrow bandwidth");
+  const qWide = biquadQForBandwidth(8, 32, fsd);
+  const wideMeas = measure(32, qWide);
+  assert.ok(Math.abs(wideMeas - 8) / 8 < 0.02, `measured wide bandwidth ${wideMeas}`);
+});
+
+test("T17: design helper refusals", () => {
+  const fsd = 128;
+  const R = throwsCode("RANGE");
+  // bandwidth needs q above the cap 32: 0.2 Hz at 8 Hz -> q ~ 38.98
+  assert.throws(() => biquadQForBandwidth(0.2, 8, fsd), R, "narrow band above cap refuses");
+  for (const [bw, fcv, fsr] of [
+    [0, 8, fsd],
+    [-1, 8, fsd],
+    [Number.NaN, 8, fsd],
+    [2, 0, fsd],
+    [2, 64, fsd],
+    [2, 8, 0],
+    [1e308, 8, fsd],
+  ] as const) {
+    assert.throws(() => biquadQForBandwidth(bw, fcv, fsr), R, `qForBandwidth(${bw}, ${fcv}, ${fsr}) refuses`);
+  }
+  for (const [q, fcv, fsr] of [
+    [0, 8, fsd],
+    [-1, 8, fsd],
+    [Number.NaN, 8, fsd],
+    [33, 8, fsd],
+    [1, 0, fsd],
+    [1, 64, fsd],
+    [1, 8, 0],
+  ] as const) {
+    assert.throws(() => biquadBandwidthHz(q, fcv, fsr), R, `bandwidthHz(${q}, ${fcv}, ${fsr}) refuses`);
   }
 });

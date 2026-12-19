@@ -181,6 +181,62 @@ export function biquadCoefficients(spec: BiquadSpec, sampleRateHz: number): Biqu
   }) as BiquadCoefficients;
 }
 
+/**
+ * Design helper: RBJ cookbook quality factor for a requested -3 dB bandwidth
+ * (in Hz) around cutoffHz. The band is centred geometrically on cutoffHz, so
+ * its octave span is BW = (2 / ln2) * asinh(bandwidthHz / (2 * cutoffHz)) and
+ * the cookbook relation q = 1 / (2 sinh((ln2 / 2) * BW * w0 / sin w0))
+ * collapses to q = 1 / (2 sinh(asinh(bandwidthHz / (2 fc)) * w0 / sin w0)).
+ * Exact as a design identity and the exact inverse of biquadBandwidthHz; the
+ * realised digital section's -3 dB width matches the request to about 1%
+ * while cutoff stays at or below fs/4, and warps wider as the cutoff
+ * approaches Nyquist (the bilinear transform pins fc exactly and prewarps
+ * only there). Refuses RANGE when the resulting q exceeds the resonance cap.
+ */
+export function biquadQForBandwidth(bandwidthHz: number, cutoffHz: number, sampleRateHz: number): number {
+  if (!isFin(sampleRateHz) || sampleRateHz <= 0) fail("RANGE", "sampleRateHz must be a finite number > 0");
+  if (!isFin(cutoffHz) || cutoffHz <= 0) fail("RANGE", "cutoffHz must be a finite number > 0");
+  if (cutoffHz >= sampleRateHz / 2) {
+    fail("RANGE", `cutoffHz ${cutoffHz} must stay below Nyquist (${sampleRateHz / 2} Hz)`);
+  }
+  if (!isFin(bandwidthHz) || bandwidthHz <= 0) fail("RANGE", "bandwidthHz must be a finite number > 0");
+  const w0 = (2 * Math.PI * cutoffHz) / sampleRateHz;
+  const u = Math.asinh(bandwidthHz / (2 * cutoffHz));
+  const q = 1 / (2 * Math.sinh(u * (w0 / Math.sin(w0))));
+  if (!isFin(q) || !(q > 0)) {
+    fail("RANGE", `bandwidthHz ${bandwidthHz} is too wide for a finite positive q (q underflows to 0)`);
+  }
+  if (q > BIQUAD_LIMITS.maxQ) {
+    fail(
+      "RANGE",
+      `bandwidthHz ${bandwidthHz} at ${cutoffHz} Hz needs q ${q}, above the resonance cap ${BIQUAD_LIMITS.maxQ}`,
+    );
+  }
+  return q;
+}
+
+/**
+ * Inverse design helper: the -3 dB bandwidth (in Hz, centred geometrically on
+ * cutoffHz) described by quality factor q under the same RBJ cookbook
+ * convention as biquadQForBandwidth, so
+ * biquadBandwidthHz(biquadQForBandwidth(bw, fc, fs), fc, fs) === bw up to
+ * floating-point rounding. Same cap and domain refusals as the sections.
+ */
+export function biquadBandwidthHz(q: number, cutoffHz: number, sampleRateHz: number): number {
+  if (!isFin(sampleRateHz) || sampleRateHz <= 0) fail("RANGE", "sampleRateHz must be a finite number > 0");
+  if (!isFin(cutoffHz) || cutoffHz <= 0) fail("RANGE", "cutoffHz must be a finite number > 0");
+  if (cutoffHz >= sampleRateHz / 2) {
+    fail("RANGE", `cutoffHz ${cutoffHz} must stay below Nyquist (${sampleRateHz / 2} Hz)`);
+  }
+  if (!isFin(q) || q <= 0) fail("RANGE", "q must be a finite number > 0");
+  if (q > BIQUAD_LIMITS.maxQ) fail("RANGE", `q ${q} exceeds the resonance cap ${BIQUAD_LIMITS.maxQ}`);
+  const w0 = (2 * Math.PI * cutoffHz) / sampleRateHz;
+  const u = Math.asinh(1 / (2 * q)) * (Math.sin(w0) / w0);
+  const bw = 2 * cutoffHz * Math.sinh(u);
+  if (!isFin(bw) || !(bw > 0)) fail("RANGE", "bandwidth underflows to 0 for this q and cutoffHz");
+  return bw;
+}
+
 /** Explicit-rate helper: refuses before any work when no finite rate is given. */
 const specRate = (spec: BiquadSpec, fn: string): number => {
   const rate = spec.sampleRateHz;
