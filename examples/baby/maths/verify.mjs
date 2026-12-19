@@ -50,6 +50,7 @@ import {
   filterChainDcSummary,
   filterChainTimeDesign,
   filterChainResponsePoints,
+  filterChainFrequencySummary,
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
@@ -1095,6 +1096,54 @@ check(
     Math.abs(creNy.phaseRad) <= 1e-12 &&
     creNy.groupDelaySamples < 0 &&
     creEv.points[0].phaseRad > 0
+);
+
+// batch 38: filterChainFrequencySummary replays and composes grid + DC summary
+const cfsEv = file.evidence.chainFrequencySummary;
+const cfsStages = [
+  { op: "highpass", cutoffHz: 3, sampleRateHz: 128 },
+  { op: "biquad", kind: "peaking", cutoffHz: 14, q: 2.5, gainDb: 6, sampleRateHz: 128 },
+  { op: "lowpass", cutoffHz: 40, sampleRateHz: 128 },
+];
+const cfsAgain = filterChainFrequencySummary([4, 7.5, 16], cfsStages);
+check(
+  "chainFrequencySummary replays from the shipped modules",
+  Object.isFrozen(cfsAgain) &&
+    Object.isFrozen(cfsAgain.dcSummary) &&
+    Object.isFrozen(cfsAgain.points) &&
+    cfsAgain.kind === cfsEv.kind &&
+    cfsAgain.stageCount === cfsEv.stageCount &&
+    cfsAgain.sampleRateHz === cfsEv.sampleRateHz &&
+    cfsAgain.nyquistHz === cfsEv.nyquistHz &&
+    cfsAgain.dcSummary.chainDcGain === cfsEv.dcChainDcGain &&
+    cfsAgain.points.length === cfsEv.pointCount &&
+    cfsAgain.points.every(
+      (p, i) =>
+        Object.isFrozen(p) &&
+        p.freqHz === cfsEv.points[i].freqHz &&
+        p.magnitude === cfsEv.points[i].magnitude &&
+        p.phaseRad === cfsEv.points[i].phaseRad &&
+        p.groupDelaySamples === cfsEv.points[i].groupDelaySamples &&
+        p.groupDelaySeconds === cfsEv.points[i].groupDelaySeconds
+    )
+);
+check(
+  "chainFrequencySummary identities hold in the bundled evidence",
+  cfsEv.kind === "filterChainFrequencySummary" &&
+    cfsEv.stageCount === 3 &&
+    cfsEv.sampleRateHz === 128 &&
+    cfsEv.nyquistHz === 64 &&
+    cfsEv.pointCount === 3 &&
+    cfsEv.points.length === file.evidence.chainResponseGrid.points.length &&
+    cfsEv.points.every(
+      (p, i) =>
+        p.freqHz === file.evidence.chainResponseGrid.points[i].freqHz &&
+        p.magnitude === file.evidence.chainResponseGrid.points[i].magnitude &&
+        p.phaseRad === file.evidence.chainResponseGrid.points[i].phaseRad &&
+        p.groupDelaySamples === file.evidence.chainResponseGrid.points[i].groupDelaySamples &&
+        p.groupDelaySeconds === file.evidence.chainResponseGrid.points[i].groupDelaySeconds
+    ) &&
+    Number.isFinite(cfsEv.dcChainDcGain)
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

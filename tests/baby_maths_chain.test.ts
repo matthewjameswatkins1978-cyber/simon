@@ -14,6 +14,7 @@ import {
   filterChainDcSummary,
   filterChainTimeDesign,
   filterChainResponsePoints,
+  filterChainFrequencySummary,
   biquadGain,
   stepResponseMetrics,
   onePoleResponse,
@@ -726,5 +727,56 @@ test("T12: numeric extremes — Nyquist-adjacent frequencies and a full 4096-poi
   assert.throws(
     () => filterChainResponsePoints([4], [{ op: "lowpass", cutoffHz: 4 } as never]),
     /filterChainResponsePoints/
+  );
+});
+
+test("T13: filterChainFrequencySummary bundles grid and DC summary for an LTI chain", () => {
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  const stages: readonly FilterChainStage[] = [
+    { op: "lowpass", cutoffHz: 8, sampleRateHz: fs },
+    { op: "biquad", kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: fs },
+  ];
+  const freqs = [0, 4, 7.5, 16];
+  const summary = filterChainFrequencySummary(freqs, stages);
+  assert.ok(Object.isFrozen(summary));
+  assert.ok(Object.isFrozen(summary.dcSummary));
+  assert.ok(Object.isFrozen(summary.points));
+  assert.equal(summary.kind, "filterChainFrequencySummary");
+  assert.equal(summary.stageCount, 2);
+  assert.equal(summary.sampleRateHz, fs);
+  assert.equal(summary.nyquistHz, fs / 2);
+  assert.deepEqual(summary.points, filterChainResponsePoints(freqs, stages));
+  assert.deepEqual(summary.dcSummary, filterChainDcSummary(stages));
+  assert.equal(summary.points.length, freqs.length);
+  assert.equal(summary.points[0]!.freqHz, 0);
+  assert.ok(Math.abs(summary.points[0]!.magnitude - summary.dcSummary.chainDcGain) < 1e-12);
+  // determinism
+  assert.deepEqual(filterChainFrequencySummary(freqs, stages), summary);
+  // refusal propagation: grid shape, time-varying, missing rate, bad freq, stage params
+  assert.throws(() => filterChainFrequencySummary([], stages), throwsCode("EMPTY"));
+  assert.throws(
+    () => filterChainFrequencySummary(new Array(4097).fill(1), stages),
+    throwsCode("BAD_COUNT")
+  );
+  assert.throws(
+    () =>
+      filterChainFrequencySummary(
+        [4],
+        [
+          { op: "lowpass", cutoffHz: 4, sampleRateHz: fs },
+          { op: "asymSmooth", attackCutoffHz: 2, releaseCutoffHz: 8, sampleRateHz: fs },
+        ]
+      ),
+    R
+  );
+  assert.throws(
+    () => filterChainFrequencySummary([4], [{ op: "lowpass", cutoffHz: 4 } as never]),
+    B
+  );
+  assert.throws(() => filterChainFrequencySummary([-1], stages), R);
+  assert.throws(
+    () => filterChainFrequencySummary([4], [{ op: "lowpass", cutoffHz: 64, sampleRateHz: fs }]),
+    R
   );
 });

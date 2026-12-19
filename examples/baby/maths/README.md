@@ -70,6 +70,42 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 38: LTI chain frequency-response summary — `FilterChainFrequencySummary`, `filterChainFrequencySummary`
+
+Frozen frequency-response summary for an all-LTI chain, composing shipped
+helpers with no filtering arithmetic of its own:
+`filterChainFrequencySummary(freqsHz, stages)` bundles `points =
+filterChainResponsePoints(freqsHz, stages)`, `dcSummary =
+filterChainDcSummary(stages)` and `nyquistHz = sampleRateHz / 2`. Returns
+frozen `{ kind: "filterChainFrequencySummary", stageCount, sampleRateHz,
+nyquistHz, dcSummary, points }`; nested summaries/points are frozen and
+deterministic.
+
+Every refusal propagates unchanged from the grid helper (empty/non-array
+`EMPTY`, >4096 `BAD_COUNT`, time-varying stage `RANGE`, missing/mismatched/
+non-finite rate `BAD_INPUT`, invalid frequencies and stage parameter refusals)
+and from the DC summary (non-finite gain `RANGE`). The grid helper runs first,
+so LTI and rate validation are reported in its terms.
+
+**Honesty note:** the summary reports sampled values and DC gains exactly as
+evaluated; group delay is unclamped and may be negative near Nyquist; a
+point at 0 Hz matches `dcSummary.chainDcGain` only within floating
+rounding (tested to `1e-12`), not bit-identically.
+
+Evidence (`lab_evidence.json` fingerprint `4c332c28`, superseding
+`a729d3ad`): the batch-23 LTI chain sampled at `[4, 7.5, 16]` Hz reports
+`stageCount 3`, `nyquistHz 64`, finite `dcChainDcGain` and points equal to the
+`chainResponseGrid` evidence at every field.
+
+Tests `tests/baby_maths_chain.test.ts` T13: frozen record/nested records,
+`kind`, `stageCount`, `sampleRateHz`, `nyquistHz`, exact equality of `points`
+with `filterChainResponsePoints` and `dcSummary` with `filterChainDcSummary`,
+0 Hz point magnitude matches chain DC gain within `1e-12`, determinism, and
+refusal propagation (empty, 4097 points, time-varying, missing rate, negative
+frequency, cutoff ≥ Nyquist). `mustExport` and Layer C docs extended; demo adds
+`chainFrequencySummary` evidence with two `verify.mjs` gates.
+`npm test` **628/628 pass**.
+
 ## Batch 37: numerical-quality pass — shared LTI chain validation and Nyquist extremes
 
 Factored the all-LTI chain check out of `filterChainResponse` into one shared

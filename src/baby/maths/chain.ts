@@ -404,6 +404,44 @@ export function filterChainResponsePoints(
   }
   return Object.freeze(points);
 }
+/** Frozen frequency-response summary for an all-LTI chain. */
+export interface FilterChainFrequencySummary {
+  readonly kind: "filterChainFrequencySummary";
+  readonly stageCount: number;
+  readonly sampleRateHz: number;
+  readonly nyquistHz: number;
+  readonly dcSummary: FilterChainDcSummary;
+  readonly points: readonly FilterChainResponsePoint[];
+}
+
+/**
+ * Frozen frequency-response summary for an all-LTI chain, composing shipped
+ * helpers with no filtering arithmetic of its own: points =
+ * filterChainResponsePoints(freqsHz, stages) and dcSummary =
+ * filterChainDcSummary(stages), plus nyquistHz = sampleRateHz / 2. Every
+ * refusal propagates unchanged from the grid helper (grid shape EMPTY/
+ * BAD_COUNT, time-varying stage RANGE, missing/mismatched/non-finite rate
+ * BAD_INPUT, invalid frequencies and stage parameter refusals) and from the DC
+ * summary (non-finite gain RANGE); deterministic. Nested dcSummary and points
+ * are frozen. Honesty note: the summary reports sampled values and DC gains
+ * exactly as evaluated; group delay is unclamped and may be negative near
+ * Nyquist.
+ */
+export function filterChainFrequencySummary(
+  freqsHz: readonly number[],
+  stages: readonly FilterChainStage[],
+): FilterChainFrequencySummary {
+  const points = filterChainResponsePoints(freqsHz, stages);
+  const dcSummary = filterChainDcSummary(stages);
+  return Object.freeze({
+    kind: "filterChainFrequencySummary" as const,
+    stageCount: dcSummary.stageCount,
+    sampleRateHz: dcSummary.sampleRateHz,
+    nyquistHz: dcSummary.sampleRateHz / 2,
+    dcSummary,
+    points,
+  }) as unknown as FilterChainFrequencySummary;
+}
 
 /** Unit-step response summary of a chain, measured by the shared metrics. */
 export interface FilterChainStepResponse extends StepResponseMetrics {
