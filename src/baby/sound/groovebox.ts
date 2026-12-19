@@ -374,7 +374,59 @@ export function analyseScore(score: BabyScore): AnalysisReport {
     },
     descriptors: [`tuning:${score.tuning}`, `tracks:${score.pattern.tracks.length}`, `tempo:${score.tempoBpm.n}/${score.tempoBpm.d}`],
     warnings,
-    uncertainty: ["structural measurements only; not a perceptual judgement", "syncopation/harmonic tension are not scored here"],
+    uncertainty: ["structural measurements only; not a perceptual judgement", "syncopation is not scored here; harmonic tension via analyseHarmony (interval-class heuristic)"],
+  };
+}
+
+// ---- Harmonic tension (Forte-lite set-class interval vector) ----
+export interface HarmonyAnalysis {
+  /** Steps per octave parsed from the explicit tuning. */
+  readonly octaveSteps: number;
+  /** Distinct pitch classes present, ascending. */
+  readonly pitchClasses: readonly number[];
+  /** Interval-class counts over the distinct pc set (index 0..floor(octave/2)). */
+  readonly intervalClasses: readonly number[];
+  readonly totalPairs: number;
+  /** (ic1 + icTritone) / totalPairs, 0 when fewer than 2 distinct pcs. Heuristic, not perception. */
+  readonly tensionIndex: number;
+  readonly note: string;
+}
+
+/**
+ * Interval-class content of the score'"'"'s distinct pitch-class set with a
+ * tension heuristic (semitone + tritone share). Tritone class is
+ * round(octaveSteps / 2): exact for even divisions, nearest for odd (19-EDO).
+ * Bounded: pairs scale with distinct pcs (<= octaveSteps), never events.
+ */
+export function analyseHarmony(score: BabyScore): HarmonyAnalysis {
+  const tuneMatch = /^(\d+)-edo$/.exec(score.tuning);
+  const octaveRaw = tuneMatch === null ? undefined : tuneMatch[1];
+  if (octaveRaw === undefined) {
+    throw new BabySoundError(
+      "INVALID_TUNING",
+      "analyseHarmony requires an explicit <steps>-edo tuning, got " + String(score.tuning),
+    );
+  }
+  const octave = Number.parseInt(octaveRaw, 10);
+  if (!isInt(octave) || octave < 1 || octave > 120) bad("INVALID_TUNING", "octave steps must be integer in [1, 120]");
+  const pcs = [...new Set(score.events.map((e) => ((e.step % octave) + octave) % octave))].sort((x, y) => x - y);
+  const maxIc = Math.floor(octave / 2);
+  const ics = new Array<number>(maxIc + 1).fill(0);
+  for (let i = 0; i < pcs.length; i++) {
+    for (let j = i + 1; j < pcs.length; j++) {
+      const d = Math.abs(pcs[j]! - pcs[i]!);
+      ics[Math.min(d, octave - d)]!++;
+    }
+  }
+  const totalPairs = ics.reduce((s, v) => s + v, 0);
+  const tritone = Math.round(octave / 2);
+  const tension = totalPairs > 0 ? ((ics[1] ?? 0) + (ics[tritone] ?? 0)) / totalPairs : 0;
+  const note = pcs.length < 2
+    ? "fewer than 2 distinct pitch classes: no interval content"
+    : `${pcs.length} distinct pcs, ic1+ic${tritone} share ${tension.toFixed(2)} (heuristic; voice leading and register ignored)`;
+  return {
+    octaveSteps: octave, pitchClasses: Object.freeze(pcs), intervalClasses: Object.freeze(ics),
+    totalPairs, tensionIndex: tension, note,
   };
 }
 
