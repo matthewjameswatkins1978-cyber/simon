@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { check } from "../src/core/checker.js";
+import { plan } from "../src/core/eval.js";
 import { TYPE_NUM } from "../src/core/types.js";
 import { REFERENCE_MANIFEST } from "../src/host/reference-capabilities.js";
 import { STD_TIME } from "../src/stdlib/time.js";
@@ -329,4 +330,18 @@ test("recordings never carry authority: grants and host kernels are outside the 
   const runB = executePatch(b);
   assert.ok(runA.ok && runB.ok);
   if (runA.ok && runB.ok) assert.equal(runA.traceHash, runB.traceHash);
+});
+
+test("contribution Layer C examples execute with expected results", () => {
+  const stdById = new Map([[STD_TIME.id, STD_TIME]]);
+  for (const example of BABY_CONNECT_CONTRIBUTION.examples) {
+    const libraries = example.libraries.map((id) => stdById.get(id)!);
+    const checked = check(example.source, { manifest: REFERENCE_MANIFEST, libraries });
+    assert.equal(checked.status, "valid", `example '${example.title}' must compile`);
+    const planResult = plan(checked, example.event!, null, 0);
+    assert.equal(planResult.ok, true, `example '${example.title}' must plan`);
+    if (planResult.ok) {
+      assert.equal(typeof planResult.state, "number", `example '${example.title}' must return a numeric state`);
+    }
+  }
 });

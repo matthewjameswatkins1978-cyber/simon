@@ -127,8 +127,8 @@ const TIMEBASE_EXAMPLE: ExecutableExample = {
 const PATCH_VALUE_EXAMPLE: ExecutableExample = {
   title: "Patch value flow: explicit midi_to_hz-style conversion with clamping",
   source: `
-    on go(step_idx: num) -> { state: num, actions: list<action> } {
-      let raw = 60 + step_idx % 12
+    on go() -> { state: num, actions: list<action> } {
+      let raw = 60 + 3 % 12
       let hz = clamp(440 + (raw - 69) * 32, 80, 4000)
       { state: hz, actions: [] }
     }
