@@ -190,4 +190,266 @@ export const PRESS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene("#f4efe4", elements);
     },
   },
+  {
+    name: "gfx.press_letterpress",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "scene", type: TYPE_SCENE },
+      { name: "pressure", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Letterpress impression: each inked element presses into the paper - a paper-toned deboss copy sits behind it, and ink opacity varies with press pressure",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const scene = args[0] as unknown as { kind: string; background: string; elements: ReadonlyArray<Record<string, unknown>> };
+      if (!scene || scene.kind !== "scene" || !Array.isArray(scene.elements)) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.press_letterpress.scene must be a graphic_scene");
+      }
+      const pressure = clamp01(assertFinite(args[1], "gfx.press_letterpress.pressure"));
+      const seed = assertSeed(args[2], "gfx.press_letterpress.seed");
+      const out: unknown[] = [];
+      for (const e of scene.elements) {
+        const offset = 1 + pressure * 2.2;
+        out.push(freezeRec({
+          ...e,
+          x: (e.x as number) + offset, y: (e.y as number) + offset,
+          x1: (e.x1 as number) + offset, y1: (e.y1 as number) + offset,
+          x2: (e.x2 as number) + offset, y2: (e.y2 as number) + offset,
+          cx: (e.cx as number) + offset, cy: (e.cy as number) + offset,
+          fill: e.fill !== "none" ? "#d9d2c2" : "none",
+          stroke: e.stroke !== "none" ? "#d9d2c2" : "none",
+          opacity: 0.55,
+        }));
+        const pull = -offset * 0.35;
+        out.push(freezeRec({
+          ...e,
+          x: (e.x as number) + pull, y: (e.y as number) + pull,
+          x1: (e.x1 as number) + pull, y1: (e.y1 as number) + pull,
+          x2: (e.x2 as number) + pull, y2: (e.y2 as number) + pull,
+          cx: (e.cx as number) + pull, cy: (e.cy as number) + pull,
+          opacity: clamp01((e.opacity as number) * (1 - pressure * 0.15 + hash2(out.length, 17, seed) * pressure * 0.3)),
+        }));
+        if (out.length > 490) break;
+      }
+      assertElementCount(out.length, "gfx.press_letterpress");
+      return mkScene(scene.background, out);
+    },
+  },
+  {
+    name: "gfx.press_bleed",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "scene", type: TYPE_SCENE },
+      { name: "amount", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Riso/screen ink bleed: every filled shape spreads into the stock - a grown, faintly offset halo of its own ink behind it (spread is uneven: offset is seeded)",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const scene = args[0] as unknown as { kind: string; background: string; elements: ReadonlyArray<Record<string, unknown>> };
+      if (!scene || scene.kind !== "scene" || !Array.isArray(scene.elements)) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.press_bleed.scene must be a graphic_scene");
+      }
+      const amount = clamp01(assertFinite(args[1], "gfx.press_bleed.amount"));
+      const seed = assertSeed(args[2], "gfx.press_bleed.seed");
+      const out: unknown[] = [];
+      for (const e of scene.elements) {
+        const filled = e.fill !== "none";
+        if (filled && amount > 0) {
+          const dx = (hash2(out.length, 23, seed) - 0.5) * amount * 6;
+          const dy = (hash2(out.length, 29, seed) - 0.5) * amount * 6;
+          if (e.shape === "circle") {
+            out.push(freezeRec({
+              ...e,
+              cx: (e.cx as number) + dx, cy: (e.cy as number) + dy,
+              r: (e.r as number) * (1 + amount * 0.22),
+              opacity: amount * 0.32,
+            }));
+          } else if (e.shape === "rect" || e.shape === "polygon") {
+            out.push(freezeRec({
+              ...e,
+              x: (e.x as number) + dx - amount * 3, y: (e.y as number) + dy - amount * 3,
+              width: (e.width as number) + amount * 6, height: (e.height as number) + amount * 6,
+              opacity: amount * 0.32,
+            }));
+          }
+        }
+        out.push(freezeRec({ ...e }));
+        if (out.length > 490) break;
+      }
+      assertElementCount(out.length, "gfx.press_bleed");
+      return mkScene(scene.background, out);
+    },
+  },
+  {
+    name: "gfx.press_paper",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "width", type: TYPE_NUM },
+      { name: "height", type: TYPE_NUM },
+      { name: "fiber", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Paper material overlay: fibrous strokes and speckles across the sheet - the stock itself as texture (fiber in [0,1] sets how raw the paper feels); lay it over artwork as a top layer",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const width = assertFinite(args[0], "gfx.press_paper.width");
+      const height = assertFinite(args[1], "gfx.press_paper.height");
+      const fiber = clamp01(assertFinite(args[2], "gfx.press_paper.fiber"));
+      const seed = assertSeed(args[3], "gfx.press_paper.seed");
+      if (width <= 0 || width > 10000 || height <= 0 || height > 10000) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.press_paper dimensions must be in (0,10000]");
+      }
+      const rng = mulberry32(seed);
+      const elements: unknown[] = [];
+      const fibers = Math.round(40 + fiber * 160);
+      for (let i = 0; i < fibers && elements.length < 460; i++) {
+        const x = rng() * width, y = rng() * height;
+        const ang = rng() * Math.PI;
+        const len = (2 + rng() * 10) * (0.5 + fiber);
+        elements.push(mkEl({
+          shape: "line",
+          x1: x, y1: y, x2: x + Math.cos(ang) * len, y2: y + Math.sin(ang) * len,
+          strokeWidth: 0.3 + rng() * 0.5,
+          stroke: "#8a7d68", opacity: 0.12 + rng() * 0.22,
+        }));
+      }
+      const speckles = Math.round(20 + fiber * 80);
+      for (let i = 0; i < speckles && elements.length < 500; i++) {
+        elements.push(mkEl({
+          shape: "circle", cx: rng() * width, cy: rng() * height,
+          r: 0.4 + rng() * 1.2,
+          fill: "#6b5d4d", opacity: 0.1 + rng() * 0.25,
+        }));
+      }
+      assertElementCount(elements.length, "gfx.press_paper");
+      return mkScene("none", elements);
+    },
+  },
+  {
+    name: "gfx.press_screen",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "tone", type: TYPE_NUM },
+      { name: "hexA", type: TYPE_TEXT },
+      { name: "hexB", type: TYPE_TEXT },
+      { name: "cell", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Multi-ink screen separation (print-shop screen angles): two halftone layers at the classic 15 and 75 degree angles in two inks - the moire-disciplined overprint look of proper colour separation",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.press_screen.region", 3);
+      const tone = clamp01(assertFinite(args[1], "gfx.press_screen.tone"));
+      const hexA = assertHex(args[2], "gfx.press_screen.hexA");
+      const hexB = assertHex(args[3], "gfx.press_screen.hexB");
+      const cell = assertFinite(args[4], "gfx.press_screen.cell");
+      const seed = assertSeed(args[5], "gfx.press_screen.seed");
+      if (cell <= 0 || cell > 1000) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.press_screen.cell must be in (0,1000], got ${cell}`);
+      }
+      const elements: unknown[] = [];
+      for (const [angle, hex, phase] of [[15, hexA, 0], [75, hexB, 1]] as Array<[number, string, number]>) {
+        const rad = (angle * Math.PI) / 180;
+        const cos = Math.cos(rad), sin = Math.sin(rad);
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const p of poly) {
+          if (p.x < minX) minX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y > maxY) maxY = p.y;
+        }
+        const inside = (x: number, y: number): boolean => {
+          let c = false;
+          for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+            const a = poly[i]!, b = poly[j]!;
+            if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c;
+          }
+          return c;
+        };
+        const cols = Math.max(1, Math.ceil((maxX - minX) / cell));
+        const rows = Math.max(1, Math.ceil((maxY - minY) / cell));
+        if (cols * rows > 12000) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.press_screen grid too fine (${cols * rows} cells > 12000); raise cell`);
+        }
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const gx = minX + (c + 0.5) * cell, gy = minY + (r + 0.5) * cell;
+            const x = minX + (gx - minX) * cos - (gy - minY) * sin;
+            const y = minY + (gx - minX) * sin + (gy - minY) * cos;
+            if (!inside(x, y)) continue;
+            const localTone = clamp01(tone * (0.85 + hash2(c + phase * 991, r, seed) * 0.3));
+            const radius = cell * 0.5 * Math.sqrt(localTone);
+            if (radius < 0.15) continue;
+            elements.push(mkEl({ shape: "circle", cx: x, cy: y, r: radius, fill: hex, opacity: 0.75 }));
+            if (elements.length > 490) break;
+          }
+          if (elements.length > 490) break;
+        }
+      }
+      assertElementCount(elements.length, "gfx.press_screen");
+      return mkScene("none", elements);
+    },
+  },
+  {
+    name: "gfx.press_emboss",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "scene", type: TYPE_SCENE },
+      { name: "amount", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Emboss relief: filled shapes press up out of the stock - a light bevel edge and a dark shadow edge offset behind each form (print finishing as tonal structure; amount in [0,1]; zero is identity)",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const scene = args[0] as unknown as { kind: string; background: string; elements: ReadonlyArray<Record<string, unknown>> };
+      if (!scene || scene.kind !== "scene" || !Array.isArray(scene.elements)) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.press_emboss.scene must be a graphic_scene");
+      }
+      const amount = clamp01(assertFinite(args[1], "gfx.press_emboss.amount"));
+      const seed = assertSeed(args[2], "gfx.press_emboss.seed");
+      if (amount === 0) {
+        return mkScene(scene.background, scene.elements.map((e) => freezeRec({ ...e })));
+      }
+      const out: unknown[] = [];
+      const d = 1 + amount * 3;
+      for (const e of scene.elements) {
+        const filled = e.fill !== "none";
+        if (filled) {
+          // hand-press bevel: seeded per-form variation in the relief depth
+          const dj = d * (0.8 + hash2(out.length, 71, seed) * 0.45);
+          out.push(freezeRec({
+            ...e,
+            x: (e.x as number) + dj, y: (e.y as number) + dj,
+            cx: (e.cx as number) + dj, cy: (e.cy as number) + dj,
+            fill: "#000000", opacity: amount * 0.28,
+          }));
+          out.push(freezeRec({
+            ...e,
+            x: (e.x as number) - dj * 0.7, y: (e.y as number) - dj * 0.7,
+            cx: (e.cx as number) - dj * 0.7, cy: (e.cy as number) - dj * 0.7,
+            fill: "#ffffff", opacity: amount * 0.35,
+          }));
+        }
+        out.push(freezeRec({ ...e }));
+        if (out.length > 480) break;
+      }
+      assertElementCount(out.length, "gfx.press_emboss");
+      return mkScene(scene.background, out);
+    },
+  },
 ]);
+
+
+

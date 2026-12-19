@@ -196,4 +196,109 @@ export const GEOMETRY_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene("#f7f3ea", elements);
     },
   },
+  {
+    name: "gfx.geometry_opart",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "cx", type: TYPE_NUM },
+      { name: "cy", type: TYPE_NUM },
+      { name: "radius", type: TYPE_NUM },
+      { name: "rings", type: TYPE_NUM },
+      { name: "warp", type: TYPE_NUM },
+      { name: "lobes", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Op-art rings (1960s optical art): nested rings whose radii warp sinusoidally per lobe and per ring - the progressive phase shift vibrates the eye; warp in [0,1], lobes sets the wave count",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const cx = assertFinite(args[0], "gfx.geometry_opart.cx");
+      const cy = assertFinite(args[1], "gfx.geometry_opart.cy");
+      const radius = assertPos(args[2], "gfx.geometry_opart.radius", 10000);
+      const rings = assertCount(args[3], "gfx.geometry_opart.rings", 30);
+      const warp = clamp01(assertFinite(args[4], "gfx.geometry_opart.warp"));
+      const lobes = assertCount(args[5], "gfx.geometry_opart.lobes", 24);
+      const seed = assertSeed(args[6], "gfx.geometry_opart.seed");
+      if (rings < 1) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.geometry_opart.rings must be >= 1");
+      }
+      if (lobes < 1) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.geometry_opart.lobes must be >= 1");
+      }
+      const elements: unknown[] = [];
+      for (let i = 1; i <= rings; i++) {
+        const frac = i / rings;
+        const points: Array<{ x: number; y: number }> = [];
+        const N = 96;
+        for (let k = 0; k <= N; k++) {
+          const t = (k / N) * Math.PI * 2;
+          const wave = Math.sin(lobes * t + i * 0.62 + hash2(i, 3, seed) * 0.8);
+          const r = radius * frac * (1 + warp * 0.16 * wave);
+          points.push(freezeRec({ x: cx + Math.cos(t) * r, y: cy + Math.sin(t) * r }));
+        }
+        elements.push(mkEl({
+          shape: "polyline", points: Object.freeze(points),
+          stroke: "#191410", strokeWidth: 1.3, opacity: 0.88,
+        }));
+      }
+      assertElementCount(elements.length, "gfx.geometry_opart");
+      return mkScene("#f6f1e7", elements);
+    },
+  },
+  {
+    name: "gfx.geometry_goldenspiral",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "cx", type: TYPE_NUM },
+      { name: "cy", type: TYPE_NUM },
+      { name: "size", type: TYPE_NUM },
+      { name: "squares", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Golden spiral: the Fibonacci square subdivision with its quarter-circle spiral - the classical mathematical form drawn as construction squares plus the arc through them",
+impl: (args: readonly SimonValue[]): SimonValue => {
+      const cx = assertFinite(args[0], "gfx.geometry_goldenspiral.cx");
+      const cy = assertFinite(args[1], "gfx.geometry_goldenspiral.cy");
+      const size = assertPos(args[2], "gfx.geometry_goldenspiral.size", 10000);
+      const squares = assertCount(args[3], "gfx.geometry_goldenspiral.squares", 12);
+      const seed = assertSeed(args[4], "gfx.geometry_goldenspiral.seed");
+      if (squares < 2) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.geometry_goldenspiral.squares must be >= 2");
+      }
+      // Fibonacci side sequence (bounded), scaled to fit `size`
+      const fib = [1, 1];
+      while (fib.length < squares + 2) fib.push(fib[fib.length - 1]! + fib[fib.length - 2]!);
+      const unit = size / fib[squares + 1]!;
+      const elements: unknown[] = [];
+      // true golden spiral: logarithmic spiral, r(theta) = a * phi^(2*theta/pi)
+      const PHI = 1.618033988749895;
+      const turns = Math.min(6, 0.6 + squares * 0.32);
+      const r0 = size * 0.055;
+      const b = (2 * Math.log(PHI)) / Math.PI;
+      const points: Array<{ x: number; y: number }> = [];
+      const N = 240;
+      for (let i = 0; i <= N; i++) {
+        const t = (i / N) * turns * 2 * Math.PI;
+        const r = r0 * Math.exp(b * t) * (1 + (hash2(i, 3, seed) - 0.5) * 0.006);
+        points.push(freezeRec({ x: cx + Math.cos(t) * r, y: cy + Math.sin(t) * r }));
+      }
+      elements.push(mkEl({ shape: "polyline", points: Object.freeze(points), stroke: "#7a4a12", strokeWidth: 1.8, opacity: 0.9 }));
+      // golden-ratio construction squares anchored at the centre
+      let s = r0 * 2.6;
+      for (let i = 0; i < squares; i++) {
+        elements.push(mkEl({
+          shape: "rect", x: cx - s / 2, y: cy - s / 2, width: s, height: s,
+          fill: "none", stroke: "#8a7d68", strokeWidth: 0.8, opacity: 0.5,
+        }));
+        s *= PHI * 0.62;
+      }
+      assertElementCount(elements.length, "gfx.geometry_goldenspiral");
+      return mkScene("#f6f1e7", elements);
+    },
+  },
 ]);
+

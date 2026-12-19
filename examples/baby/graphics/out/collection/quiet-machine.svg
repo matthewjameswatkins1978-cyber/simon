@@ -249,10 +249,10 @@
   <line data-el="4" x1="600" y1="640" x2="780" y2="880" fill="none" stroke="#4a3f33" stroke-width="1" opacity="0.7"/>
   <text data-el="5" x="640" y="908" font-size="19" fill="#4a3f33" opacity="1">bed — set at 12°</text>
   <line data-el="6" x1="590" y1="540" x2="790" y2="470" fill="none" stroke="#4a3f33" stroke-width="1" opacity="0.7"/>
-  <text data-el="7" x="720" y="462" font-size="19" fill="#c24a22" opacity="1">first pull</text>
+  <text data-el="7" x="720" y="462" font-size="19" fill="#a33a1c" opacity="1">first pull</text>
 </g>
 <g id="layer-typography" data-layer="typography">
-  <text data-el="0" x="70" y="110" font-size="22" fill="#c24a22" opacity="1">MECHANISM · No. 4</text>
+  <text data-el="0" x="70" y="110" font-size="22" fill="#a33a1c" opacity="1">MECHANISM · No. 4</text>
   <text data-el="1" x="68" y="188" font-size="74" fill="#191410" opacity="1">The Quiet Machine</text>
   <text data-el="2" x="70" y="238" font-size="26" fill="#4a3f33" opacity="1">how the press learned to hold still</text>
   <line data-el="3" x1="70" y1="268" x2="830" y2="268" fill="none" stroke="#c24a22" stroke-width="3" opacity="1"/>

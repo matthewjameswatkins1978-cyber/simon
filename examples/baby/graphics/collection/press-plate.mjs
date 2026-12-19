@@ -81,7 +81,7 @@ const callouts = [
   el({ shape: "line", x1: 600, y1: 640, x2: 780, y2: 880, strokeWidth: 1, stroke: STEEL, opacity: 0.7 }),
   el({ shape: "text", x: 640, y: 908, size: 19, content: "bed — set at 12°", fill: STEEL }),
   el({ shape: "line", x1: 590, y1: 540, x2: 790, y2: 470, strokeWidth: 1, stroke: STEEL, opacity: 0.7 }),
-  el({ shape: "text", x: 720, y: 462, size: 19, content: "first pull", fill: RUST }),
+  el({ shape: "text", x: 720, y: 462, size: 19, content: "first pull", fill: "#a33a1c" }),
 ];
 
 /* ---- page furniture: magazine hierarchy ---- */
@@ -99,7 +99,7 @@ const art = {
     { name: "mechanism", scene: { kind: "scene", background: PAPER, elements: mechanism } },
     { name: "callouts", scene: { kind: "scene", background: PAPER, elements: callouts } },
     { name: "typography", scene: { kind: "scene", background: PAPER, elements: [
-      el({ shape: "text", x: 70, y: 110, size: 22, content: "MECHANISM · No. 4", fill: RUST }),
+      el({ shape: "text", x: 70, y: 110, size: 22, content: "MECHANISM · No. 4", fill: "#a33a1c" }),
       el({ shape: "text", x: 68, y: 188, size: 74, content: "The Quiet Machine", fill: INK }),
       el({ shape: "text", x: 70, y: 238, size: 26, content: "how the press learned to hold still", fill: STEEL }),
       el({ shape: "line", x1: 70, y1: 268, x2: 830, y2: 268, strokeWidth: 3, stroke: RUST }),
