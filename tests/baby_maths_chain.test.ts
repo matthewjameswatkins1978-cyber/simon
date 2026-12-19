@@ -15,6 +15,7 @@ import {
   filterChainTimeDesign,
   filterChainResponsePoints,
   filterChainFrequencySummary,
+  filterChainCapabilities,
   biquadGain,
   stepResponseMetrics,
   onePoleResponse,
@@ -777,6 +778,78 @@ test("T13: filterChainFrequencySummary bundles grid and DC summary for an LTI ch
   assert.throws(() => filterChainFrequencySummary([-1], stages), R);
   assert.throws(
     () => filterChainFrequencySummary([4], [{ op: "lowpass", cutoffHz: 64, sampleRateHz: fs }]),
+    R
+  );
+});
+
+test("T14: filterChainCapabilities reports which chain analyses apply", () => {
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  const E = throwsCode("EMPTY");
+  const C = throwsCode("BAD_COUNT");
+  // all-LTI, nonzero DC: both response and step apply
+  const lti: readonly FilterChainStage[] = [
+    { op: "lowpass", cutoffHz: 4, sampleRateHz: fs },
+    { op: "biquad", kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: fs },
+  ];
+  const capLti = filterChainCapabilities(lti);
+  assert.ok(Object.isFrozen(capLti));
+  assert.equal(capLti.kind, "filterChainCapabilities");
+  assert.equal(capLti.stageCount, 2);
+  assert.equal(capLti.sampleRateHz, fs);
+  assert.equal(capLti.dcGain, filterChainDcSummary(lti).chainDcGain);
+  assert.equal(capLti.allLti, true);
+  assert.equal(capLti.supportsResponse, true);
+  assert.equal(capLti.supportsStepResponse, true);
+  // time-varying, nonzero DC: response refused, step applies
+  const tv: readonly FilterChainStage[] = [
+    { op: "lowpass", cutoffHz: 4, sampleRateHz: fs },
+    { op: "slewLimit", maxRatePerSecond: 16, sampleRateHz: fs },
+  ];
+  const capTv = filterChainCapabilities(tv);
+  assert.equal(capTv.allLti, false);
+  assert.equal(capTv.supportsResponse, false);
+  assert.equal(capTv.supportsStepResponse, true);
+  assert.equal(capTv.dcGain, 1);
+  // all-LTI, zero DC: response applies, step refuses
+  const zeroDc: readonly FilterChainStage[] = [
+    { op: "highpass", cutoffHz: 4, sampleRateHz: fs },
+    { op: "lowpass", cutoffHz: 12, sampleRateHz: fs },
+  ];
+  const capZero = filterChainCapabilities(zeroDc);
+  assert.equal(capZero.allLti, true);
+  assert.equal(capZero.supportsResponse, true);
+  assert.equal(capZero.supportsStepResponse, false);
+  assert.equal(capZero.dcGain, 0);
+  assert.throws(() => filterChainStepResponse(zeroDc, 256), R);
+  // time-varying and zero DC: neither response nor step applies
+  const both: readonly FilterChainStage[] = [
+    { op: "highpass", cutoffHz: 4, sampleRateHz: fs },
+    { op: "asymSmooth", attackCutoffHz: 2, releaseCutoffHz: 8, sampleRateHz: fs },
+  ];
+  const capBoth = filterChainCapabilities(both);
+  assert.equal(capBoth.allLti, false);
+  assert.equal(capBoth.supportsResponse, false);
+  assert.equal(capBoth.supportsStepResponse, false);
+  assert.equal(capBoth.dcGain, 0);
+  // determinism
+  assert.deepEqual(filterChainCapabilities(lti), capLti);
+  // refusal propagation from the DC summary validation
+  assert.throws(() => filterChainCapabilities([]), E);
+  assert.throws(() => filterChainCapabilities(null as never), E);
+  assert.throws(() => filterChainCapabilities(new Array(17).fill({ op: "lowpass", cutoffHz: 4, sampleRateHz: fs })), C);
+  assert.throws(() => filterChainCapabilities([{ op: "lowpass", cutoffHz: 4 } as never]), B);
+  assert.throws(
+    () =>
+      filterChainCapabilities([
+        { op: "lowpass", cutoffHz: 4, sampleRateHz: fs },
+        { op: "lowpass", cutoffHz: 4, sampleRateHz: 64 },
+      ]),
+    B
+  );
+  assert.throws(() => filterChainCapabilities([{ op: "lowpass", cutoffHz: 64, sampleRateHz: fs }]), R);
+  assert.throws(
+    () => filterChainCapabilities([{ op: "asymSmooth", attackCutoffHz: 2, releaseCutoffHz: 0, sampleRateHz: fs }]),
     R
   );
 });

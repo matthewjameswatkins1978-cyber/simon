@@ -442,6 +442,47 @@ export function filterChainFrequencySummary(
     points,
   }) as unknown as FilterChainFrequencySummary;
 }
+/** Frozen capability descriptor for a filter-chain stage list. */
+export interface FilterChainCapabilities {
+  readonly kind: "filterChainCapabilities";
+  readonly stageCount: number;
+  readonly sampleRateHz: number;
+  readonly dcGain: number;
+  readonly allLti: boolean;
+  readonly supportsResponse: boolean;
+  readonly supportsStepResponse: boolean;
+}
+
+/**
+ * Frozen capability descriptor for a chain stage list, composed from the
+ * shipped DC summary validation with no filtering arithmetic of its own:
+ * stageCount and sampleRateHz as validated, dcGain = chainDcGain,
+ * allLti = true exactly when no stage is asymSmooth or slewLimit,
+ * supportsResponse = allLti (filterChainResponse / response points /
+ * frequency summary apply), and supportsStepResponse = dcGain !== 0
+ * (filterChainStepResponse refuses zero-DC chains RANGE). Refusals propagate
+ * unchanged from filterChainDcSummary (list/rate/stage parameters, non-finite
+ * gain RANGE); deterministic and frozen. Honesty note: supportsStepResponse
+ * describes applicability only — with an explicit small maxSamples the step
+ * helper can still refuse RANGE when the window does not reach 90% or settle.
+ */
+export function filterChainCapabilities(
+  stages: readonly FilterChainStage[],
+): FilterChainCapabilities {
+  const dcSummary = filterChainDcSummary(stages);
+  const allLti = dcSummary.stageGains.every(
+    (g) => g.op !== "asymSmooth" && g.op !== "slewLimit",
+  );
+  return Object.freeze({
+    kind: "filterChainCapabilities" as const,
+    stageCount: dcSummary.stageCount,
+    sampleRateHz: dcSummary.sampleRateHz,
+    dcGain: dcSummary.chainDcGain,
+    allLti,
+    supportsResponse: allLti,
+    supportsStepResponse: dcSummary.chainDcGain !== 0,
+  }) as unknown as FilterChainCapabilities;
+}
 
 /** Unit-step response summary of a chain, measured by the shared metrics. */
 export interface FilterChainStepResponse extends StepResponseMetrics {

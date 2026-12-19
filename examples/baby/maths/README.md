@@ -70,6 +70,39 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 39: chain capability descriptor — `FilterChainCapabilities`, `filterChainCapabilities`
+
+Frozen capability descriptor for a chain stage list, composed from the shipped
+DC summary validation with no filtering arithmetic of its own:
+`filterChainCapabilities(stages)` returns frozen `{ kind:
+"filterChainCapabilities", stageCount, sampleRateHz, dcGain, allLti,
+supportsResponse, supportsStepResponse }` where `dcGain = chainDcGain`,
+`allLti` is true exactly when no stage is `asymSmooth` or `slewLimit`,
+`supportsResponse = allLti` (`filterChainResponse`, response points and
+frequency summary apply), and `supportsStepResponse = dcGain !== 0`
+(`filterChainStepResponse` refuses zero-DC chains `RANGE`).
+
+Refusals propagate unchanged from `filterChainDcSummary` (list/rate/stage
+parameters; non-finite gain `RANGE`); deterministic and frozen.
+
+**Honesty note:** `supportsStepResponse` describes applicability only — with
+an explicit small `maxSamples` the step helper can still refuse `RANGE` when
+the window does not reach 90% or settle.
+
+Evidence (`lab_evidence.json` fingerprint `f4ce79e4`, superseding
+`4c332c28`): the batch-24 chain (`lowpass 4 Hz`, `lowshelf 12 Hz q=√½ +6 dB`,
+`slewLimit 16/s`, `128 Hz`) reports `stageCount 3`, `dcGain` equal to
+`chainDcSummary.chainDcGain` and `chainStepResponse.finalValue`, `allLti
+false`, `supportsResponse false`, `supportsStepResponse true`.
+
+Tests `tests/baby_maths_chain.test.ts` T14: all four combinations (all-LTI
+nonzero, time-varying nonzero, all-LTI zero-DC, time-varying zero-DC), frozen
+record, exact `dcGain` equality with the DC summary, determinism, and the full
+refusal matrix (empty/non-array, 17 stages, unknown stage/missing rate,
+mismatched rates, cutoff ≥ Nyquist, invalid asymSmooth corner). `mustExport`
+and Layer C docs extended; demo adds `chainCapabilities` evidence with two
+`verify.mjs` gates. `npm test` **629/629 pass**.
+
 ## Batch 38: LTI chain frequency-response summary — `FilterChainFrequencySummary`, `filterChainFrequencySummary`
 
 Frozen frequency-response summary for an all-LTI chain, composing shipped

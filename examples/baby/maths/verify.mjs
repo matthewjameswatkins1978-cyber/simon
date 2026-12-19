@@ -51,6 +51,7 @@ import {
   filterChainTimeDesign,
   filterChainResponsePoints,
   filterChainFrequencySummary,
+  filterChainCapabilities,
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
@@ -1144,6 +1145,37 @@ check(
         p.groupDelaySeconds === file.evidence.chainResponseGrid.points[i].groupDelaySeconds
     ) &&
     Number.isFinite(cfsEv.dcChainDcGain)
+);
+
+// batch 39: filterChainCapabilities replays and matches the bundled chain summaries
+const ccpEv = file.evidence.chainCapabilities;
+const ccpStages = [
+  { op: "lowpass", cutoffHz: 4, sampleRateHz: 128 },
+  { op: "biquad", kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: 128 },
+  { op: "slewLimit", maxRatePerSecond: 16, sampleRateHz: 128 },
+];
+const ccpAgain = filterChainCapabilities(ccpStages);
+check(
+  "chainCapabilities replays from the shipped modules",
+  Object.isFrozen(ccpAgain) &&
+    ccpAgain.kind === ccpEv.kind &&
+    ccpAgain.stageCount === ccpEv.stageCount &&
+    ccpAgain.sampleRateHz === ccpEv.sampleRateHz &&
+    ccpAgain.dcGain === ccpEv.dcGain &&
+    ccpAgain.allLti === ccpEv.allLti &&
+    ccpAgain.supportsResponse === ccpEv.supportsResponse &&
+    ccpAgain.supportsStepResponse === ccpEv.supportsStepResponse
+);
+check(
+  "chainCapabilities identities hold in the bundled evidence",
+  ccpEv.kind === "filterChainCapabilities" &&
+    ccpEv.stageCount === 3 &&
+    ccpEv.sampleRateHz === 128 &&
+    ccpEv.dcGain === file.evidence.chainDcSummary.chainDcGain &&
+    ccpEv.dcGain === file.evidence.chainStepResponse.finalValue &&
+    ccpEv.allLti === false &&
+    ccpEv.supportsResponse === false &&
+    ccpEv.supportsStepResponse === true
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

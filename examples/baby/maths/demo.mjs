@@ -82,6 +82,7 @@ import {
   filterChainTimeDesign,
   filterChainResponsePoints,
   filterChainFrequencySummary,
+  filterChainCapabilities,
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
@@ -425,6 +426,7 @@ const chainStepStages = [
 const chainStepResp = filterChainStepResponse(chainStepStages, 256);
 const chainDcSummary = filterChainDcSummary(chainStepStages);
 const chainTimeDesign = filterChainTimeDesign(chainStepStages, 256);
+const chainCapabilities = filterChainCapabilities(chainStepStages);
 const riseCutoffHz = 4;
 const riseDesignSeconds = onePoleRiseTimeSeconds(riseCutoffHz, FS_DESIGN);
 const riseDesignBack = onePoleCutoffForRiseTime(riseDesignSeconds, FS_DESIGN);
@@ -774,6 +776,15 @@ const report = {
     settlingSamples: chainStepResp.settlingSamples,
     settlingSeconds: chainStepResp.settlingSeconds,
     monotone: chainStepResp.monotone,
+  },
+  chainCapabilities: {
+    kind: chainCapabilities.kind,
+    stageCount: chainCapabilities.stageCount,
+    sampleRateHz: chainCapabilities.sampleRateHz,
+    dcGain: chainCapabilities.dcGain,
+    allLti: chainCapabilities.allLti,
+    supportsResponse: chainCapabilities.supportsResponse,
+    supportsStepResponse: chainCapabilities.supportsStepResponse,
   },
   chainFrequencySummary: {
     kind: chainFreqSummary.kind,
