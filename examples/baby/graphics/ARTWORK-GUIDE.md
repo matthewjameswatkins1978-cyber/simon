@@ -15,7 +15,7 @@ are taste, not metrics.
 | `growth-study.png` | Twelve L-system specimens from one seed family | variation IS the subject (specimen-plate airiness) |
 | `velvet-funk-hero.png` | The printed groove (318 velocity marks + accent stamps) | the 1/80 house push visible in the mark clustering |
 | `velvet-spiral-hero.png` | Three lanes: Sound fold + Maths cartridge + Graphics | the damped spiral draws itself in; tiles rotate on the LFO |
-| `expressive-machine.png` | The Expressive Machine (three-lane: Pi Music MIDI2-001 §7) | four labelled data bands — articulation kinds as mark character, microtonal bends as deviation from the pitch reference, the dynamic contour, bass weight + drum accents |
+| `expressive-machine.png` | The Expressive Machine (three-lane: Pi Music MIDI2-001 §7) | five labelled data bands — articulation kinds as mark character, microtonal bends as deviation from the pitch reference, the dynamic contour, the groove-push strip (metadata until applyGroove lands), bass weight + drum accents |
 
 ## Animated audiovisual work
 
