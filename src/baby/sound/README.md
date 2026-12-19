@@ -19,7 +19,7 @@ Host: `src/host/baby-sound-render.ts` (grant-gated offline ADAA2-LUT renderer
 reusing unchanged `audio-synth.ts`; deterministic headroom normalization;
 rendered Artificial Ears) and `src/host/baby-sound-sampler.ts` (host-owned
 12-bit multivoice sampler ≤8 voices; pitch/reverse/loop/slice; OLA
-time-stretch, granular cloud, stutter).
+time-stretch, granular cloud, stutter, transient detection).
 
 ## Acceptance mapping (packet checks)
 
@@ -31,6 +31,8 @@ time-stretch, granular cloud, stutter).
 ## Known simplifications (honest)
 
 - Space send = max resolved `spaceMix` across presets in the score (one global feedback delay), not per-track sends.
-- Sampler polyphony is enforced as simultaneous voices (scheduled-window sweep), not total scheduled voices; looped/frozen voices count to window end.`n- OLA time-stretch is texture-grade, not transient-perfect warp; granular cloud is seeded scatter, not formant-aware.
+- Sampler polyphony is enforced as simultaneous voices (scheduled-window sweep), not total scheduled voices; looped/frozen voices count to window end.
+- Transient detection is time-domain energy flux with a -60dBFS floor: sub-LSB flux is ignored by design; non-window-aligned steady tones can false-positive (frequency confirmation is Maths FFT lane).
+- OLA time-stretch is texture-grade, not transient-perfect warp; granular cloud is seeded scatter, not formant-aware.
 - Orchestral presets are labelled approximations (phase/FM/sine), never sampled instruments.
 - LUFS values are RMS-based estimates, not BS.1770 gated loudness.
