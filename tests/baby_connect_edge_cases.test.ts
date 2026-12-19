@@ -390,3 +390,63 @@ test("guidanceForPatch falls back gracefully for unknown codes", () => {
   const g2 = guidanceForPatch({ code: "TOTALLY_UNKNOWN" as never, message: "m", nodeIds: [], suggestedAdapters: [] });
   assert.ok(g2.suggestedNextSteps.some((s) => s.includes("inspectPatch")));
 });
+
+test("failure isolation: kernel exception produces EXECUTION_ERROR, not crash", () => {
+  const THROWING = component("demo.throwing", [], [port({ name: "out", direction: "out" })]);
+  const reg = connectRegistry([THROWING]);
+  const graph: PatchGraph = {
+    nodes: [{ id: "t", componentId: "demo.throwing", kind: "processor", params: {} }],
+    wires: [],
+    modulations: [],
+    timebase: TIMEBASE,
+    seed: 0,
+  };
+  const kernels = new Map([["demo.throwing", () => { throw new Error("kernel boom"); }]]);
+  const result = executePatch({ graph, registry: reg, kernels: kernels as never, steps: 1 });
+  assert.equal(result.ok, false);
+  if (!result.ok) {
+    assert.equal(result.code, "EXECUTION_ERROR");
+    assert.ok(result.message.includes("kernel boom"));
+  }
+});
+
+test("failure isolation: non-finite kernel output produces NON_FINITE refusal", () => {
+  const BAD = component("demo.bad", [], [port({ name: "out", direction: "out" })]);
+  const reg = connectRegistry([BAD]);
+  const graph: PatchGraph = {
+    nodes: [{ id: "b", componentId: "demo.bad", kind: "processor", params: {} }],
+    wires: [],
+    modulations: [],
+    timebase: TIMEBASE,
+    seed: 0,
+  };
+  const kernels = new Map([["demo.bad", () => new Map([["out", NaN]])]]);
+  const result = executePatch({ graph, registry: reg, kernels: kernels as never, steps: 1 });
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.equal(result.code, "NON_FINITE");
+});
+
+test("failure isolation: one node failure doesn't corrupt state for retry", () => {
+  const FLAKY = component("demo.flaky", [], [port({ name: "out", direction: "out" })]);
+  const reg = connectRegistry([FLAKY]);
+  const graph: PatchGraph = {
+    nodes: [{ id: "f", componentId: "demo.flaky", kind: "processor", params: {} }],
+    wires: [],
+    modulations: [],
+    timebase: TIMEBASE,
+    seed: 0,
+  };
+  let callCount = 0;
+  const kernels = new Map([["demo.flaky", () => {
+    callCount++;
+    if (callCount === 1) throw new Error("first call fails");
+    return new Map([["out", 42]]);
+  }]]);
+  // First run fails.
+  const first = executePatch({ graph, registry: reg, kernels: kernels as never, steps: 1 });
+  assert.equal(first.ok, false);
+  // Retry succeeds — no stale state.
+  const retry = executePatch({ graph, registry: reg, kernels: kernels as never, steps: 1 });
+  assert.ok(retry.ok, JSON.stringify(retry));
+  if (retry.ok) assert.equal(retry.outputs["f.out"], 42);
+});

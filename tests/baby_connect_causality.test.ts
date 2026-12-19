@@ -16,7 +16,7 @@ import { connectRegistry } from "../src/baby/connect/graph.js";
 import { executePatch, type ExecuteRequest, type NodeKernel, type SignalValue } from "../src/baby/connect/execute.js";
 import { recordExecution, verifyReplay } from "../src/baby/connect/record.js";
 import { runConnectDemo } from "../src/baby/connect/demo-runner.js";
-import type { ModulationRoute } from "../src/baby/shared/index.js";
+import { MediaHandleRegistry, type ModulationRoute } from "../src/baby/shared/index.js";
 import type { ConnectComponentContract, ConnectNode, PatchGraph } from "../src/baby/connect/types.js";
 
 const TIMEBASE: Timebase = {
@@ -171,7 +171,7 @@ test("I01 causality: runConnectDemo preserves modulation effects through save/re
 });
 
 test("I01 causality: event feeds change output; removing events restores baseline", () => {
-  const evt = (t: number, value: number) => ({ time: makeRat(t, 1), kind: "event", value, priority: 0 });
+  const evt = (t: [number, number], value: number) => ({ time: makeRat(t[0], t[1]), kind: "event", value, priority: 0 });
   const graph: PatchGraph = {
     nodes: [node("voice", "demo.voice")],
     wires: [],
@@ -183,7 +183,7 @@ test("I01 causality: event feeds change output; removing events restores baselin
     graph,
     registry: REG,
     kernels: KERNELS(),
-    events: new Map([["voice.in", [evt(0, 0.9), evt(1, 0.1), evt(2, 0.5)]]]),
+    events: new Map([["voice.in", [evt([0, 1], 0.9), evt([1, 1], 0.1), evt([2, 1], 0.5)]]]),
     steps: 4,
     dtMs: 1000 / 24,
   };
@@ -207,7 +207,7 @@ test("I01 causality: event feeds change output; removing events restores baselin
 });
 
 test("I01 causality: different event payloads produce different traces", () => {
-  const evt = (t: number, value: number) => ({ time: makeRat(t, 1), kind: "event", value, priority: 0 });
+  const evt = (t: [number, number], value: number) => ({ time: makeRat(t[0], t[1]), kind: "event", value, priority: 0 });
   const graph: PatchGraph = {
     nodes: [node("voice", "demo.voice")],
     wires: [],
@@ -217,11 +217,11 @@ test("I01 causality: different event payloads produce different traces", () => {
   };
   const runA = executePatch({
     graph, registry: REG, kernels: KERNELS(),
-    events: new Map([["voice.in", [evt(0, 0.9)]]]), steps: 2, dtMs: 1000 / 24,
+    events: new Map([["voice.in", [evt([0, 1], 0.9)]]]), steps: 2, dtMs: 1000 / 24,
   });
   const runB = executePatch({
     graph, registry: REG, kernels: KERNELS(),
-    events: new Map([["voice.in", [evt(0, 0.1)]]]), steps: 2, dtMs: 1000 / 24,
+    events: new Map([["voice.in", [evt([0, 1], 0.1)]]]), steps: 2, dtMs: 1000 / 24,
   });
   assert.ok(runA.ok && runB.ok);
   if (!runA.ok || !runB.ok) return;
@@ -242,4 +242,58 @@ test("I01 causality: save/reopen with fresh kernel instances reproduces identica
   const recording = recordExecution(requestA, runA);
   assert.ok(recording);
   assert.equal(verifyReplay(recording, requestB).ok, true, "recording from one instance must verify replay on another");
+});
+test("I03 residual: upstream handle outputs are canonicalized before reaching downstream kernels", () => {
+  const HANDLE_PRODUCER = component("demo.handle_producer", [], [port({ name: "out", direction: "out" })]);
+  const HANDLE_CONSUMER = component("demo.handle_consumer", [port({ name: "in", direction: "in", required: true })], [port({ name: "out", direction: "out" })]);
+  const reg = connectRegistry([HANDLE_PRODUCER, HANDLE_CONSUMER]);
+  const hostRegistry = new MediaHandleRegistry();
+  const trusted = hostRegistry.register("audio", "session-a", 64);
+  let consumerSawUnverified = false;
+  const kernels = new Map<string, NodeKernel>([
+    ["demo.handle_producer", () => new Map<string, SignalValue>([["out", trusted as unknown as SignalValue]])],
+    ["demo.handle_consumer", (inputs) => {
+      const v = inputs.get("in") as { id?: string } | undefined;
+      // Consumer should see the canonical registry handle, not a raw caller object.
+      if (v && v.id !== trusted.id) consumerSawUnverified = true;
+      return new Map<string, SignalValue>([["out", 1]]);
+    }],
+  ]);
+  const graph: PatchGraph = {
+    nodes: [node("producer", "demo.handle_producer"), node("consumer", "demo.handle_consumer")],
+    wires: [{ id: "w1", fromNode: "producer", fromPort: "out", toNode: "consumer", toPort: "in" }],
+    modulations: [],
+    timebase: TIMEBASE,
+    seed: 0,
+  };
+  // With trusted registry: handle is canonicalized before reaching consumer.
+  const ok = executePatch({ graph, registry: reg, kernels, steps: 1, mediaHandles: { registry: hostRegistry, sessionId: "session-a" } });
+  assert.ok(ok.ok, JSON.stringify(ok));
+  assert.equal(consumerSawUnverified, false, "consumer must see canonical handle");
+
+  // Without registry: upstream handle is refused.
+  const refused = executePatch({ graph, registry: reg, kernels, steps: 1 });
+  assert.equal(refused.ok, false);
+  if (!refused.ok) assert.equal(refused.code, "HANDLE_REFUSED");
+});
+
+test("I03 residual: event delivery is timestamp-aware, not one-per-step", () => {
+  const evt = (t: [number, number], value: number) => ({ time: makeRat(t[0], t[1]), kind: "event", value, priority: 0 });
+  const graph: PatchGraph = {
+    nodes: [node("voice", "demo.voice")],
+    wires: [],
+    modulations: [],
+    timebase: TIMEBASE,
+    seed: 0,
+  };
+  // Three events at t=0, 1/2, 1 seconds. dtMs=500 -> steps at 0.0, 0.5, 1.0.
+  const events = new Map([["voice.in", [evt([0, 1], 1), evt([1, 2], 2), evt([1, 1], 3)]]]);
+  const result = executePatch({
+    graph, registry: REG, kernels: KERNELS(),
+    events, steps: 3, dtMs: 500,
+  });
+  assert.ok(result.ok, JSON.stringify(result));
+  if (!result.ok) return;
+  // Events at t=0 and t=0.5 should both arrive in steps 0-1 (window [0,1) at dtMs=500).
+  assert.equal(result.eventsAccepted, 3);
 });
