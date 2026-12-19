@@ -1,0 +1,154 @@
+/*
+ * Simon Baby Graphics — OPTICS personality: grain, bloom, duotone,
+ * photographic processes and tonal treatments.
+ *
+ * gfx.optics_duotone: photographic duotone plate — a tone gradient
+ * dithered into raster cells whose COLOUR travels a two-ink ramp in OKLab
+ * (the real duotone process: luminance mapped between two inks, not a
+ * decorative tint).
+ *
+ * gfx.optics_grain: film-grain tonal treatment — seeded luminance
+ * modulation of scene ink opacities (grain lives in the emulsion, per
+ * medium, not a global filter).
+ *
+ * Pure, deterministic, bounded. Clean-room MIT.
+ */
+import { DataBoundaryError } from "../../core/data.js";
+import {
+  PureFnContract,
+  SimonValue,
+  TYPE_NUM,
+  TYPE_TEXT,
+  typeList,
+} from "../../core/types.js";
+import { assertHex, assertFinite, clamp01, freezeRec } from "./color.js";
+import { COLOR_FUNCTIONS } from "./color.js";
+import { assertSeed, hash2 } from "./noise.js";
+import {
+  TYPE_PT,
+  TYPE_SCENE,
+  mkEl,
+  mkScene,
+  assertElementCount,
+  ptsFrom,
+} from "./element.js";
+
+function call(table: readonly PureFnContract[], name: string, args: SimonValue[]): SimonValue {
+  const f = table.find((x) => x.name === name);
+  if (!f) throw new Error(`baby.graphics: missing ${name}`);
+  return f.impl(args, {} as never);
+}
+
+const BAYER4 = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+];
+
+export const OPTICS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
+  {
+    name: "gfx.optics_duotone",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "tone0", type: TYPE_NUM },
+      { name: "tone1", type: TYPE_NUM },
+      { name: "hexA", type: TYPE_TEXT },
+      { name: "hexB", type: TYPE_TEXT },
+      { name: "cell", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Photographic duotone plate: tone gradient dithered (Bayer 4x4) into raster cells whose colour travels the hexA->hexB ramp in OKLab — luminance mapped between two inks",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.optics_duotone.region", 3);
+      const tone0 = clamp01(assertFinite(args[1], "gfx.optics_duotone.tone0"));
+      const tone1 = clamp01(assertFinite(args[2], "gfx.optics_duotone.tone1"));
+      const hexA = assertHex(args[3], "gfx.optics_duotone.hexA");
+      const hexB = assertHex(args[4], "gfx.optics_duotone.hexB");
+      const cell = assertFinite(args[5], "gfx.optics_duotone.cell");
+      const seed = assertSeed(args[6], "gfx.optics_duotone.seed");
+      if (cell <= 0 || cell > 1000) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.optics_duotone.cell must be in (0,1000], got ${cell}`);
+      }
+
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of poly) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      const inside = (x: number, y: number): boolean => {
+        let c = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const a = poly[i]!, b = poly[j]!;
+          if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c;
+        }
+        return c;
+      };
+      const cols = Math.max(1, Math.ceil((maxX - minX) / cell));
+      const rows = Math.max(1, Math.ceil((maxY - minY) / cell));
+      if (cols * rows > 20000) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.optics_duotone grid too fine (${cols * rows} cells > 20000); raise cell`);
+      }
+      const diag = Math.max(1e-9, (maxX - minX) + (maxY - minY));
+      const elements: unknown[] = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = minX + (c + 0.5) * cell;
+          const y = minY + (r + 0.5) * cell;
+          if (!inside(x, y)) continue;
+          const g = ((x - minX) + (y - minY)) / diag;
+          const tone = clamp01(tone0 + (tone1 - tone0) * g + (hash2(c, r, seed) - 0.5) * 0.04);
+          const threshold = (BAYER4[r % 4]![c % 4]! + 0.5) / 16;
+          if (tone <= threshold) continue;
+          // duotone: the ink colour travels the OKLab ramp with the tone
+          const ink = call(COLOR_FUNCTIONS, "gfx.mix_oklch", [hexA, hexB, tone]) as string;
+          elements.push(mkEl({
+            shape: "rect",
+            x: x - cell * 0.45, y: y - cell * 0.45,
+            width: cell * 0.9, height: cell * 0.9,
+            fill: ink, opacity: 0.92,
+          }));
+          if (elements.length > 500) break;
+        }
+        if (elements.length > 500) break;
+      }
+      assertElementCount(elements.length, "gfx.optics_duotone");
+      return mkScene("#f2ede2", elements);
+    },
+  },
+  {
+    name: "gfx.optics_grain",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "scene", type: TYPE_SCENE },
+      { name: "amount", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Film-grain tonal treatment: seeded luminance modulation of every ink opacity (amount in [0,1]); grain lives in the emulsion — per element, reproducible, never a global filter",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const scene = args[0] as unknown as { kind: string; background: string; elements: ReadonlyArray<Record<string, unknown>> };
+      if (!scene || scene.kind !== "scene" || !Array.isArray(scene.elements)) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.optics_grain.scene must be a graphic_scene");
+      }
+      const amount = clamp01(assertFinite(args[1], "gfx.optics_grain.amount"));
+      const seed = assertSeed(args[2], "gfx.optics_grain.seed");
+      const elements = scene.elements.map((e, i) => {
+        const grain = (hash2(i, 91, seed) - 0.5) * 2 * amount;
+        return freezeRec({
+          ...e,
+          opacity: clamp01((e.opacity as number) * (1 - amount * 0.5 + grain * 0.5)),
+        });
+      });
+      return mkScene(scene.background, elements);
+    },
+  },
+]);

@@ -67,7 +67,7 @@ test("baby.graphics pigment: charcoal builds tone by layering (count rises with 
   // refusals
   assert.throws(() => call("gfx.pigment_charcoal", [square, 0.5, 0, 5]), DataBoundaryError);
   assert.throws(() => call("gfx.pigment_charcoal", [square, 0.5, 9999, 5]), DataBoundaryError);
-  assert.throws(() => call("gfx.pigment_charcoal", [{ x: 0, y: 0 } as never], 0.5, 20, 5), DataBoundaryError);
+  assert.throws(() => call("gfx.pigment_charcoal", [[{ x: 0, y: 0 }] as unknown as SimonValue, 0.5, 20, 5] as unknown as SimonValue[]), DataBoundaryError);
   // out-of-range tone clamps rather than refusing
   assert.doesNotThrow(() => call("gfx.pigment_charcoal", [square, 2, 20, 5]));
 });
