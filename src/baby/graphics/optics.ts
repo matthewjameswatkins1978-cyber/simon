@@ -388,7 +388,54 @@ export const OPTICS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene(scene.background, out);
     },
   },
+  {
+    name: "gfx.optics_prism",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "scene", type: TYPE_SCENE },
+      { name: "amount", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Chromatic aberration (prism split): bright shapes leave warm and cool fringes at small opposing offsets - the colour fringing of light through glass (amount in [0,1]; zero is identity)",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const scene = args[0] as unknown as { kind: string; background: string; elements: ReadonlyArray<Record<string, unknown>> };
+      if (!scene || scene.kind !== "scene" || !Array.isArray(scene.elements)) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.optics_prism.scene must be a graphic_scene");
+      }
+      const amount = clamp01(assertFinite(args[1], "gfx.optics_prism.amount"));
+      const seed = assertSeed(args[2], "gfx.optics_prism.seed");
+      if (amount === 0) {
+        return mkScene(scene.background, scene.elements.map((e) => freezeRec({ ...e })));
+      }
+      const out: unknown[] = [];
+      const shift = amount * 5;
+      for (const e of scene.elements) {
+        const fill = e.fill as string;
+        const bright = fill !== "none" && HEX_RE.test(fill) && relativeLuminance(fill) > 0.5;
+        if (bright) {
+          const dx = shift * (0.7 + hash2(out.length, 67, seed) * 0.6);
+          for (const [dir, tint] of [[-1, "#ff2200"], [1, "#0044ff"]] as Array<[number, string]>) {
+            out.push(freezeRec({
+              ...e,
+              x: (e.x as number) + dir * dx, x1: (e.x1 as number) + dir * dx, x2: (e.x2 as number) + dir * dx,
+              cx: (e.cx as number) + dir * dx,
+              fill: tint,
+              opacity: 0.22 + amount * 0.2,
+            }));
+          }
+        }
+        out.push(freezeRec({ ...e }));
+        if (out.length > 480) break;
+      }
+      assertElementCount(out.length, "gfx.optics_prism");
+      return mkScene(scene.background, out);
+    },
+  },
 ]);
+
 
 
 

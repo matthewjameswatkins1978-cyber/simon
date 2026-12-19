@@ -381,6 +381,47 @@ test("baby.graphics families: screen separations, flow stipple and cross-star fl
   assert.deepEqual(xs, call("gfx.optics_crossstar", [base, 0.8, 5]));
   assert.notDeepEqual(xs, call("gfx.optics_crossstar", [base, 0.8, 6]));
 });
+test("baby.graphics families: golden spiral, engraver mesh, glazing and prism split", () => {
+  // golden spiral: squares + arcs, deterministic, bounded
+  const gs = call("gfx.geometry_goldenspiral", [200, 200, 320, 8, 3]) as unknown as SceneRec;
+  assert.equal(gs.elements.length, 1 + 8, "one spiral polyline + construction squares");
+  assert.equal(gs.elements[0]!.points!.length, 241, "bounded logarithmic spiral sampling");
+  assert.deepEqual(gs, call("gfx.geometry_goldenspiral", [200, 200, 320, 8, 3]));
+  assert.notDeepEqual(gs, call("gfx.geometry_goldenspiral", [200, 200, 320, 8, 4]));
+  assert.throws(() => call("gfx.geometry_goldenspiral", [200, 200, 320, 1, 3]), DataBoundaryError);
+
+  // mesh: two families cross-weave; weave alternates weight/opacity
+  const region = [{ x: 0, y: 0 }, { x: 240, y: 0 }, { x: 240, y: 180 }, { x: 0, y: 180 }];
+  const ms = call("gfx.ink_mesh", [region, 14, 35, 3]) as unknown as SceneRec;
+  assert.ok(ms.elements.length > 40, "mesh prints");
+  const weights = new Set(ms.elements.map((e) => e.strokeWidth));
+  assert.ok(weights.size >= 2, "weave alternates segment weight");
+  assert.deepEqual(ms, call("gfx.ink_mesh", [region, 14, 35, 3]));
+  assert.throws(() => call("gfx.ink_mesh", [region, 0, 35, 3]), DataBoundaryError);
+
+  // glaze: one translucent layer per pigment step, colours differ along the ramp
+  const gl = call("gfx.pigment_glaze", [region, "#1c3f6e", "#c24a22", 4, 3]) as unknown as SceneRec;
+  assert.equal(gl.elements.length, 4);
+  const glazeInks = new Set(gl.elements.map((e) => e.fill));
+  assert.ok(glazeInks.size >= 3, "glaze layers differ in pigment");
+  for (const el of gl.elements) assert.ok(el.opacity < 0.4, "glaze layers are translucent");
+  assert.deepEqual(gl, call("gfx.pigment_glaze", [region, "#1c3f6e", "#c24a22", 4, 3]));
+  assert.throws(() => call("gfx.pigment_glaze", [region, "red", "#c24a22", 4, 3]), DataBoundaryError);
+
+  // prism: warm/cool fringes on bright shapes; zero identity
+  const base = {
+    kind: "scene", background: "#101820",
+    elements: [mkEl({ shape: "circle", cx: 60, cy: 60, r: 8, fill: "#ffe9a8" }), mkEl({ shape: "circle", cx: 200, cy: 60, r: 8, fill: "#20140c" })],
+  } as unknown as SimonValue;
+  const z = call("gfx.optics_prism", [base, 0, 5]) as unknown as SceneRec;
+  assert.equal(JSON.stringify(z), JSON.stringify(base), "zero prism is identity");
+  const pr = call("gfx.optics_prism", [base, 0.8, 5]) as unknown as SceneRec;
+  assert.equal(pr.elements.length, 4, "two fringes on the bright shape only");
+  const fringes = new Set(pr.elements.slice(0, 2).map((e) => e.fill));
+  assert.deepEqual([...fringes].sort(), ["#0044ff", "#ff2200"], "warm + cool fringes");
+  assert.deepEqual(pr, call("gfx.optics_prism", [base, 0.8, 5]));
+  assert.notDeepEqual(pr, call("gfx.optics_prism", [base, 0.8, 6]));
+});
 test("baby.graphics ink: engrave builds tone by line-weight travel", () => {
   const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 200 }, { x: 0, y: 200 }];
   const e = call("gfx.ink_engrave", [region, 0.1, 1, 0, 24, 3]) as unknown as SceneRec;

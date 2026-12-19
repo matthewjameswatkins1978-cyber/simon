@@ -19,7 +19,8 @@ import {
   TYPE_TEXT,
   typeList,
 } from "../../core/types.js";
-import { assertFinite, clamp01, freezeRec } from "./color.js";
+import { assertFinite, assertHex, clamp01, freezeRec } from "./color.js";
+import { COLOR_FUNCTIONS } from "./color.js";
 import { assertSeed, mulberry32, hash2, assertCount, valueNoise2 } from "./noise.js";
 import { IMPERFECTION_FUNCTIONS } from "./imperfection.js";
 import {
@@ -285,7 +286,51 @@ export const PIGMENT_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene(scene.background, elements);
     },
   },
+  {
+    name: "gfx.pigment_glaze",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "hexA", type: TYPE_TEXT },
+      { name: "hexB", type: TYPE_TEXT },
+      { name: "layers", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Painter's glazing: translucent layers of DIFFERENT pigments laid over each other - each inset layer travels the OKLab ramp so the colours mix where they overlap (the oil-glazing technique)",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.pigment_glaze.region", 3);
+      const hexA = assertHex(args[1], "gfx.pigment_glaze.hexA");
+      const hexB = assertHex(args[2], "gfx.pigment_glaze.hexB");
+      const layers = assertCount(args[3], "gfx.pigment_glaze.layers", 6);
+      const seed = assertSeed(args[4], "gfx.pigment_glaze.seed");
+      if (layers < 2) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.pigment_glaze.layers must be >= 2");
+      }
+      let cx = 0, cy = 0;
+      for (const p of poly) { cx += p.x; cy += p.y; }
+      cx /= poly.length; cy /= poly.length;
+      const elements: unknown[] = [];
+      for (let l = 0; l < layers; l++) {
+        const shrink = 1 - (l / layers) * 0.5;
+        const ink = call(COLOR_FUNCTIONS, "gfx.mix_oklch", [hexA, hexB, l / Math.max(1, layers - 1)]) as string;
+        const inset = poly.map((p, i) => freezeRec({
+          x: cx + (p.x - cx) * shrink + (hash2(i, l, seed) - 0.5) * (1 - shrink) * 26,
+          y: cy + (p.y - cy) * shrink + (hash2(i, l + 7, seed) - 0.5) * (1 - shrink) * 26,
+        }));
+        elements.push(mkEl({
+          shape: "polygon", points: Object.freeze(inset),
+          fill: ink, opacity: 0.26,
+        }));
+      }
+      assertElementCount(elements.length, "gfx.pigment_glaze");
+      return mkScene("#f6f1e7", elements);
+    },
+  },
 ]);
+
 
 
 

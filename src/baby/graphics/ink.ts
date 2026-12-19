@@ -481,5 +481,49 @@ export const INK_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene("#f6f1e7", elements);
     },
   },
+  {
+    name: "gfx.ink_mesh",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "spacing", type: TYPE_NUM },
+      { name: "angleDeg", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Engraver's mesh: two interlaced hatch families crossed at +-angle - the woven screen tint of plate engraving (weave alternates segments where the families cross)",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.ink_mesh.region", 3);
+      const spacing = assertPos(args[1], "gfx.ink_mesh.spacing", 500);
+      const angleDeg = assertFinite(args[2], "gfx.ink_mesh.angleDeg");
+      const seed = assertSeed(args[3], "gfx.ink_mesh.seed");
+      const elements: unknown[] = [];
+      for (const [family, angle] of [[0, angleDeg], [1, -angleDeg]] as Array<[number, number]>) {
+        for (const [a, b] of hatchPolygon(poly, spacing, angle)) {
+          // weave: the family alternates which segments sit on top
+          const K = 6;
+          for (let k = 0; k < K; k++) {
+            const t0 = k / K, t1 = (k + 1) / K;
+            const x1 = a.x + (b.x - a.x) * t0, y1 = a.y + (b.y - a.y) * t0;
+            const x2 = a.x + (b.x - a.x) * t1, y2 = a.y + (b.y - a.y) * t1;
+            const over = (k + family) % 2 === 0;
+            elements.push(mkEl({
+              shape: "line", x1, y1, x2, y2,
+              strokeWidth: over ? 1.5 : 1.0,
+              stroke: "#1a2a52",
+              opacity: over ? 0.92 : 0.55,
+            }));
+            if (elements.length > 490) break;
+          }
+          if (elements.length > 490) break;
+        }
+      }
+      assertElementCount(elements.length, "gfx.ink_mesh");
+      return mkScene("#f6f1e7", elements);
+    },
+  },
 ]);
+
 
