@@ -247,6 +247,23 @@ export function timeStretchSamples(data: ArrayLike<number>, factor: number, wind
   return out;
 }
 
+/** Tempo warp: pitch-preserving time-stretch of a loop/buffer from one tempo to another.
+ * factor = fromBpm / toBpm through bounded OLA; refuses warps outside the 0.25..4
+ * stretch range or outside the 20..300 BPM musical range. Deterministic.
+ */
+export function warpToTempo(data: ArrayLike<number>, fromBpm: number, toBpm: number, window = 1024): Float32Array {
+  for (const [label, bpm] of [["fromBpm", fromBpm], ["toBpm", toBpm]] as const) {
+    if (typeof bpm !== "number" || !Number.isFinite(bpm) || bpm < 20 || bpm > 300) {
+      bad("INVALID_TEMPO", `${label} must be finite in [20, 300], got ${String(bpm)}`);
+    }
+  }
+  const factor = (fromBpm as number) / (toBpm as number);
+  if (factor < 0.25 || factor > 4) {
+    bad("TEMPO_RANGE", `tempo warp ${fromBpm}->${toBpm} needs factor ${factor.toFixed(3)}, outside [0.25, 4]`);
+  }
+  return timeStretchSamples(data, factor, window);
+}
+
 export interface GranularSpec {
   readonly outFrames: number;
   readonly grainFrames?: number; // default 2048
