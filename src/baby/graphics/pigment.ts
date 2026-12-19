@@ -31,11 +31,20 @@ import {
   assertElementCount,
   ptsFrom,
 } from "./element.js";
+import { hatchPolygon } from "./element.js";
 
 function call(table: readonly PureFnContract[], name: string, args: SimonValue[]): SimonValue {
   const f = table.find((x) => x.name === name);
   if (!f) throw new Error(`baby.graphics: missing ${name}`);
   return f.impl(args, {} as never);
+}
+
+function assertPos(v: unknown, label: string, max: number): number {
+  const n = assertFinite(v, label);
+  if (n <= 0 || n > max) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `${label} must be in (0,${max}], got ${n}`);
+  }
+  return n;
 }
 
 export const PIGMENT_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
@@ -329,7 +338,99 @@ export const PIGMENT_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene("#f6f1e7", elements);
     },
   },
+  {
+    name: "gfx.pigment_graphite",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "tone", type: TYPE_NUM },
+      { name: "angleDeg", type: TYPE_NUM },
+      { name: "spacing", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Graphite pencil tone: fine parallel strokes whose weight and opacity are modulated by the paper tooth (smooth tonal ramps of pencil work, distinct from hatching's structural lines)",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.pigment_graphite.region", 3);
+      const tone = clamp01(assertFinite(args[1], "gfx.pigment_graphite.tone"));
+      const angleDeg = assertFinite(args[2], "gfx.pigment_graphite.angleDeg");
+      const spacing = assertPos(args[3], "gfx.pigment_graphite.spacing", 60);
+      const seed = assertSeed(args[4], "gfx.pigment_graphite.seed");
+      const segs = hatchPolygon(poly, spacing, angleDeg);
+      const elements: unknown[] = [];
+      for (const [a, b] of segs) {
+        const K = 4; // tooth grain travels along each stroke
+        for (let k = 0; k < K; k++) {
+          const t0 = k / K, t1 = (k + 0.92) / K;
+          const x1 = a.x + (b.x - a.x) * t0, y1 = a.y + (b.y - a.y) * t0;
+          const x2 = a.x + (b.x - a.x) * t1, y2 = a.y + (b.y - a.y) * t1;
+          // the paper tooth bites: stroke weight and opacity grain with the grain
+          const tooth = hash2(Math.round(x1), Math.round(y1), seed);
+          elements.push(mkEl({
+            shape: "line", x1, y1, x2, y2,
+            strokeWidth: Math.max(0.15, spacing * (0.06 + tone * 0.14) * (0.75 + tooth * 0.5)),
+            stroke: "#3a3a3c",
+            opacity: (0.25 + tone * 0.6) * (0.7 + tooth * 0.45),
+          }));
+          if (elements.length > 490) break;
+        }
+        if (elements.length > 490) break;
+      }
+      assertElementCount(elements.length, "gfx.pigment_graphite");
+      return mkScene("#f2ede2", elements);
+    },
+  },
+  {
+    name: "gfx.pigment_gouache",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "hex", type: TYPE_TEXT },
+      { name: "tone", type: TYPE_NUM },
+      { name: "layers", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Gouache: OPAQUE irregular wash - single pigment laid in 1..3 crisp-edged patches (high opacity, dry-edged jitter), the opposite physics of translucent watercolour",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.pigment_gouache.region", 3);
+      const hex = assertHex(args[1], "gfx.pigment_gouache.hex");
+      const tone = clamp01(assertFinite(args[2], "gfx.pigment_gouache.tone"));
+      const layers = assertCount(args[3], "gfx.pigment_gouache.layers", 3);
+      const seed = assertSeed(args[4], "gfx.pigment_gouache.seed");
+      if (layers < 1) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.pigment_gouache.layers must be >= 1");
+      }
+      let cx = 0, cy = 0;
+      for (const p of poly) { cx += p.x; cy += p.y; }
+      cx /= poly.length; cy /= poly.length;
+      const elements: unknown[] = [];
+      for (let l = 0; l < layers; l++) {
+        // opaque patches: slight offsets, dry-edged jitter (crisp, not fading)
+        const ox = (hash2(l, 11, seed) - 0.5) * 14;
+        const oy = (hash2(l, 13, seed) - 0.5) * 14;
+        const inset = 1 - l * 0.14;
+        const patch = poly.map((p, i) => freezeRec({
+          x: cx + (p.x - cx) * inset + ox + (hash2(i, l * 7 + 3, seed) - 0.5) * 9,
+          y: cy + (p.y - cy) * inset + oy + (hash2(i, l * 7 + 9, seed) - 0.5) * 9,
+        }));
+        elements.push(mkEl({
+          shape: "polygon", points: Object.freeze(patch),
+          fill: hex,
+          opacity: Math.min(1, (0.55 + tone * 0.45) * (1 - l * 0.12)),
+        }));
+      }
+      assertElementCount(elements.length, "gfx.pigment_gouache");
+      return mkScene("#f2ede2", elements);
+    },
+  },
 ]);
+
+
 
 
 

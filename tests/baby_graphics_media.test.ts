@@ -422,6 +422,32 @@ test("baby.graphics families: golden spiral, engraver mesh, glazing and prism sp
   assert.deepEqual(pr, call("gfx.optics_prism", [base, 0.8, 5]));
   assert.notDeepEqual(pr, call("gfx.optics_prism", [base, 0.8, 6]));
 });
+test("baby.graphics pigment: graphite tooth and gouache opacity (personality media)", () => {
+  const region = [{ x: 0, y: 0 }, { x: 240, y: 0 }, { x: 240, y: 180 }, { x: 0, y: 180 }];
+  // graphite: fine strokes, tooth modulates weight AND opacity, tone raises them
+  const g = call("gfx.pigment_graphite", [region, 0.6, 25, 4, 3]) as unknown as SceneRec;
+  assert.ok(g.elements.length > 40, "graphite fills with fine strokes");
+  const weights = new Set(g.elements.map((e) => e.strokeWidth));
+  assert.ok(weights.size > 3, `tooth modulates stroke weight, got ${weights.size} weights`);
+  const light = call("gfx.pigment_graphite", [region, 0.2, 25, 6, 3]) as unknown as SceneRec;
+  const meanOp = (s: SceneRec) => s.elements.reduce((n, e) => n + e.opacity, 0) / s.elements.length;
+  assert.ok(meanOp(g) > meanOp(light) + 0.1, "tone raises pencil pressure");
+  assert.deepEqual(g, call("gfx.pigment_graphite", [region, 0.6, 25, 4, 3]));
+  assert.notDeepEqual(g, call("gfx.pigment_graphite", [region, 0.6, 25, 4, 4]));
+  assert.throws(() => call("gfx.pigment_graphite", [region, 0.6, 25, 0, 3]), DataBoundaryError);
+
+  // gouache: OPAQUE single-pigment patches, crisp (opacity stays high), layered offsets
+  const go = call("gfx.pigment_gouache", [region, "#c24a22", 0.9, 3, 3]) as unknown as SceneRec;
+  assert.equal(go.elements.length, 3);
+  for (const el of go.elements) {
+    assert.equal(el.fill, "#c24a22", "gouache is one opaque pigment");
+    assert.ok(el.opacity >= 0.45, `gouache stays opaque, got ${el.opacity}`);
+  }
+  assert.deepEqual(go, call("gfx.pigment_gouache", [region, "#c24a22", 0.9, 3, 3]));
+  assert.notDeepEqual(go, call("gfx.pigment_gouache", [region, "#c24a22", 0.9, 3, 4]));
+  assert.throws(() => call("gfx.pigment_gouache", [region, "red", 0.9, 3, 3]), DataBoundaryError);
+  assert.throws(() => call("gfx.pigment_gouache", [region, "#c24a22", 0.9, 0, 3]), DataBoundaryError);
+});
 test("baby.graphics families: ink spatter, light leak and emboss relief (48th recipes)", () => {
   const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 220 }, { x: 0, y: 220 }];
   // spatter: droplets + flick tails, density raises material, overlay stock
