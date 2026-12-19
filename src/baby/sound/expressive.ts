@@ -292,3 +292,60 @@ export function expressiveToUmp(events: readonly ExpressiveEvent[], ppq = 480): 
   }
   return msgs;
 }
+
+
+/**
+ * Expression analysis for Artificial Ears (MIDI2-001 §4).
+ * Describes expressive characteristics of a note event stream.
+ */
+export interface ExpressionReport {
+  readonly totalNotes: number;
+  readonly articulationCounts: Record<string, number>;
+  readonly pitchBendCount: number;
+  readonly microtonalCount: number;
+  readonly pressureCount: number;
+  readonly velocityRange: { readonly min: number; readonly max: number; readonly mean: number };
+  readonly releaseVelocityRange: { readonly min: number; readonly max: number };
+  readonly tuningCentsRange: { readonly min: number; readonly max: number };
+  readonly expressionRange: { readonly min: number; readonly max: number };
+  readonly note: string;
+}
+
+export function analyseExpression(events: readonly ExpressiveEvent[]): ExpressionReport {
+  const notes = events.filter((e) => e.kind === "note") as Extract<ExpressiveEvent, { kind: "note" }>[];
+  const articCounts: Record<string, number> = {};
+  let bendCount = 0, microCount = 0, pressCount = 0;
+  let velMin = 0xFFFF, velMax = 0, velSum = 0;
+  let relMin = 0xFFFF, relMax = 0;
+  let tuneMin = 2400, tuneMax = -2400;
+  let exprMin = 0xFFFFFFFF, exprMax = 0;
+  for (const e of notes) {
+    articCounts[e.articulation] = (articCounts[e.articulation] ?? 0) + 1;
+    if (e.pitchBend !== 0x80000000) bendCount++;
+    if (e.tuningCents !== 0) microCount++;
+    if (e.pressure > 0) pressCount++;
+    velMin = Math.min(velMin, e.velocity); velMax = Math.max(velMax, e.velocity); velSum += e.velocity;
+    relMin = Math.min(relMin, e.releaseVelocity); relMax = Math.max(relMax, e.releaseVelocity);
+    tuneMin = Math.min(tuneMin, e.tuningCents); tuneMax = Math.max(tuneMax, e.tuningCents);
+    exprMin = Math.min(exprMin, e.expression); exprMax = Math.max(exprMax, e.expression);
+  }
+  const velMean = notes.length > 0 ? velSum / notes.length : 0;
+  const parts: string[] = [];
+  if (bendCount > 0) parts.push(`${bendCount} pitch-bend events`);
+  if (microCount > 0) parts.push(`${microCount} microtonal`);
+  if (pressCount > 0) parts.push(`${pressCount} with pressure`);
+  const articKinds = Object.keys(articCounts).length;
+  parts.push(`${articKinds} articulation types`);
+  return {
+    totalNotes: notes.length,
+    articulationCounts: articCounts,
+    pitchBendCount: bendCount,
+    microtonalCount: microCount,
+    pressureCount: pressCount,
+    velocityRange: { min: velMin, max: velMax, mean: Math.round(velMean) },
+    releaseVelocityRange: { min: relMin, max: relMax },
+    tuningCentsRange: { min: tuneMin, max: tuneMax },
+    expressionRange: { min: exprMin, max: exprMax },
+    note: parts.join(", "),
+  };
+}
