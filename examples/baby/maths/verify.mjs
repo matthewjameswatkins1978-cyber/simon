@@ -20,6 +20,7 @@ import {
   bandLimitResponse,
   bandLimitSpanOctaves,
   bandLimitCorners,
+  asymSmoothRiseDesign,
   asymSmoothSamples,
   slewLimitSamples,
   onePoleAlpha,
@@ -754,6 +755,35 @@ check(
     bdEv.lowCutoffHz > 0 &&
     bdEv.lowCutoffHz < bdEv.highCutoffHz &&
     bdEv.highCutoffHz < bdEv.sampleRateHz / 2
+);
+
+// batch 29: asymSmoothRiseDesign replays and satisfies closed-form identities
+const adEv = file.evidence.asymDesign;
+const adAgain = asymSmoothRiseDesign(adEv.attackRiseSeconds, adEv.releaseRiseSeconds, adEv.sampleRateHz);
+const adStep = asymSmoothStepResponse(adAgain, 512);
+check(
+  "asymDesign summary replays from the shipped modules",
+  adAgain.attackRiseSeconds === adEv.attackRiseSeconds &&
+    adAgain.releaseRiseSeconds === adEv.releaseRiseSeconds &&
+    adAgain.sampleRateHz === adEv.sampleRateHz &&
+    adAgain.attackCutoffHz === adEv.attackCutoffHz &&
+    adAgain.releaseCutoffHz === adEv.releaseCutoffHz &&
+    adAgain.attackAlpha === adEv.attackAlpha &&
+    adAgain.releaseAlpha === adEv.releaseAlpha &&
+    adStep.riseTimeSeconds === adEv.attackStepRiseSeconds &&
+    Object.isFrozen(adAgain)
+);
+const adAttackFcHand = Math.log(9) / (2 * Math.PI * adEv.attackRiseSeconds);
+const adReleaseFcHand = Math.log(9) / (2 * Math.PI * adEv.releaseRiseSeconds);
+check(
+  "asymDesign identities hold in the bundled evidence",
+  Math.abs(adEv.attackCutoffHz - adAttackFcHand) <= 1e-14 * adAttackFcHand &&
+    Math.abs(adEv.releaseCutoffHz - adReleaseFcHand) <= 1e-14 * adReleaseFcHand &&
+    Math.abs(adEv.attackAlpha - (1 - Math.exp(-2 * Math.PI * adEv.attackCutoffHz / adEv.sampleRateHz))) <= 1e-15 &&
+    Math.abs(adEv.releaseAlpha - (1 - Math.exp(-2 * Math.PI * adEv.releaseCutoffHz / adEv.sampleRateHz))) <= 1e-15 &&
+    Math.abs(onePoleRiseTimeSeconds(adEv.attackCutoffHz, adEv.sampleRateHz) - adEv.attackRiseSeconds) <= 1e-12 * adEv.attackRiseSeconds &&
+    Math.abs(onePoleRiseTimeSeconds(adEv.releaseCutoffHz, adEv.sampleRateHz) - adEv.releaseRiseSeconds) <= 1e-12 * adEv.releaseRiseSeconds &&
+    Math.abs(adEv.attackStepRiseSeconds - adEv.attackRiseSeconds) <= 0.05 / adEv.sampleRateHz
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

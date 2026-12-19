@@ -785,6 +785,55 @@ export function asymSmoothControl(signal: ControlSignalV1, spec: AsymSmoothSpec)
   return Object.freeze(rec) as unknown as ControlSignalV1;
 }
 
+/** Frozen asymmetric-smoothing design record produced from analytic 10-90% rise/fall targets. */
+export interface AsymSmoothRiseDesign {
+  readonly attackCutoffHz: number;
+  readonly releaseCutoffHz: number;
+  readonly sampleRateHz: number;
+  readonly attackAlpha: number;
+  readonly releaseAlpha: number;
+  /** The requested analytic continuous 10-90% attack rise time, in seconds. */
+  readonly attackRiseSeconds: number;
+  /** The requested analytic continuous 10-90% release fall time, in seconds. */
+  readonly releaseRiseSeconds: number;
+}
+
+/**
+ * Design helper for asymmetric one-pole smoothing from analytic continuous
+ * 10-90% attack-rise and release-fall times: each target maps through the
+ * shipped onePoleCutoffForRiseTime inverse to fc = ln(9)/(2*pi*seconds), and
+ * the alphas come from the shipped onePoleAlpha. For a one-pole recursion the
+ * 10-90% fall of a downward step has the same analytic time constant as the
+ * 10-90% rise of an upward step, so one formula covers both. Requires finite
+ * positive attackRiseSeconds, releaseRiseSeconds and sampleRateHz with both
+ * resulting cutoffs representable below Nyquist and alpha > 0 (RANGE
+ * otherwise). No ordering between attack and release is imposed. Returns a
+ * frozen record whose attackCutoffHz/releaseCutoffHz/sampleRateHz fields make
+ * it directly usable as an AsymSmoothSpec. HONESTY NOTE: targets are analytic
+ * continuous times; measured step metrics interpolate linearly between
+ * samples and approximate these times within interpolation error, and
+ * asymSmoothStepResponse's upward step exercises only attackAlpha.
+ */
+export function asymSmoothRiseDesign(
+  attackRiseSeconds: number,
+  releaseRiseSeconds: number,
+  sampleRateHz: number,
+): AsymSmoothRiseDesign {
+  const attackCutoffHz = onePoleCutoffForRiseTime(attackRiseSeconds, sampleRateHz);
+  const releaseCutoffHz = onePoleCutoffForRiseTime(releaseRiseSeconds, sampleRateHz);
+  const attackAlpha = onePoleAlpha(attackCutoffHz, sampleRateHz);
+  const releaseAlpha = onePoleAlpha(releaseCutoffHz, sampleRateHz);
+  return Object.freeze({
+    attackCutoffHz,
+    releaseCutoffHz,
+    sampleRateHz,
+    attackAlpha,
+    releaseAlpha,
+    attackRiseSeconds,
+    releaseRiseSeconds,
+  });
+}
+
 /** Slew-rate limiter spec: maximum rate of change in units per second. */
 export interface SlewLimitSpec {
   /** Maximum rate of change in units per second: finite and > 0. */

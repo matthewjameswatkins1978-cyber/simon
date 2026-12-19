@@ -70,6 +70,43 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 29: asymmetric smoothing rise design — `asymSmoothRiseDesign`
+
+Design helper for the asymmetric one-pole smoothing pair from analytic
+continuous 10–90% attack-rise and release-fall times, with **no new filtering
+arithmetic**: each target maps through the shipped
+`onePoleCutoffForRiseTime` inverse to `fc = ln(9) / (2π · seconds)`, and the
+two alphas come from the shipped `onePoleAlpha`. For a one-pole recursion the
+10–90% fall of a downward step has the same analytic time constant as the
+10–90% rise of an upward step, so one formula covers both.
+
+`asymSmoothRiseDesign(attackRiseSeconds, releaseRiseSeconds, sampleRateHz)`
+returns a frozen `AsymSmoothRiseDesign`
+`{ attackCutoffHz, releaseCutoffHz, sampleRateHz, attackAlpha, releaseAlpha, attackRiseSeconds, releaseRiseSeconds }`.
+Its `attackCutoffHz`/`releaseCutoffHz`/`sampleRateHz` fields make the record
+directly usable as an `AsymSmoothSpec`. No ordering between attack and release
+is imposed; equal targets collapse to matching one-pole cutoffs. Requires finite
+positive attack/release targets and rate with both resulting cutoffs
+representable below Nyquist and alpha > 0; all refusals propagate `RANGE`.
+
+**Honesty note:** targets are analytic continuous times. Measured step metrics
+interpolate linearly between samples and approximate these times within
+interpolation error, and `asymSmoothStepResponse`'s upward step exercises only
+`attackAlpha` (the release alpha is recorded but not exercised by that step).
+
+Evidence from the demo / evidence bundle (`lab_evidence.json` fingerprint
+`e577f866`, superseding `c35b1a27`): attack `20 ms`, release `200 ms` at
+`128 Hz` gives attack cutoff `17.484958 Hz` (alpha `0.576114`), release cutoff
+`1.748496 Hz` (alpha `0.082249`); measured upward step rise `20.2825 ms`
+within interpolation error of the analytic `20 ms`.
+
+Tests `tests/baby_maths_filter.test.ts` T29: frozen record, hand closed forms
+for cutoffs and alphas, exact inverse round-trips, equal/swapped target
+symmetries, direct use as an `AsymSmoothSpec` and `asymSmoothStepResponse`
+spec, and the full `RANGE` refusal matrix. `mustExport`, Layer C docs extended;
+demo §9aa adds `asymDesign` evidence with two `verify.mjs` replay/identity
+gates. `npm test` **619/619 pass**.
+
 ## Batch 28: band-limit octave-span design helpers — `bandLimitSpanOctaves`, `bandLimitCorners`
 
 Adds the geometric octave-span design pair for the band-limit cascade, with

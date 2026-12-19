@@ -15,6 +15,7 @@ import {
   onePoleTimeDesign,
   bandLimitSpanOctaves,
   bandLimitCorners,
+  asymSmoothRiseDesign,
   onePoleGain,
   onePoleResponse,
   filterSamples,
@@ -1178,4 +1179,54 @@ test("T28: band-limit octave-span design helpers are closed-form inverses", () =
   assert.throws(() => bandLimitSpanOctaves(16, 4, fs), R); // reversed corners
   assert.throws(() => bandLimitSpanOctaves(4, 4, fs), R); // equal corners
   assert.throws(() => bandLimitSpanOctaves(1e-320, 16, fs), R); // low alpha underflow
+});
+
+test("T29: asymSmoothRiseDesign maps analytic 10-90% times to a usable asymmetric spec", () => {
+  const R = throwsCode("RANGE");
+  const fs = 128;
+  const attackSec = 0.02;
+  const releaseSec = 0.2;
+  const d = asymSmoothRiseDesign(attackSec, releaseSec, fs);
+  assert.ok(Object.isFrozen(d));
+  assert.equal(d.sampleRateHz, fs);
+  assert.equal(d.attackRiseSeconds, attackSec);
+  assert.equal(d.releaseRiseSeconds, releaseSec);
+  // closed forms: fc = ln(9)/(2*pi*seconds), alpha = 1 - exp(-2*pi*fc/fs)
+  const aFcHand = Math.log(9) / (2 * Math.PI * attackSec);
+  const rFcHand = Math.log(9) / (2 * Math.PI * releaseSec);
+  assert.ok(Math.abs(d.attackCutoffHz - aFcHand) <= 1e-14 * aFcHand);
+  assert.ok(Math.abs(d.releaseCutoffHz - rFcHand) <= 1e-14 * rFcHand);
+  assert.equal(d.attackAlpha, onePoleAlpha(d.attackCutoffHz, fs));
+  assert.equal(d.releaseAlpha, onePoleAlpha(d.releaseCutoffHz, fs));
+  assert.ok(Math.abs(d.attackAlpha - (1 - Math.exp(-2 * Math.PI * d.attackCutoffHz / fs))) <= 1e-15);
+  // exact round-trip back to the requested rise/fall times
+  assert.ok(Math.abs(onePoleRiseTimeSeconds(d.attackCutoffHz, fs) - attackSec) <= 1e-12 * attackSec);
+  assert.ok(Math.abs(onePoleRiseTimeSeconds(d.releaseCutoffHz, fs) - releaseSec) <= 1e-12 * releaseSec);
+  assert.ok(Math.abs(onePoleCutoffForRiseTime(d.attackRiseSeconds, fs) - d.attackCutoffHz) <= 1e-12 * d.attackCutoffHz);
+  // equal targets collapse to the one-pole lowpass cutoffs (no ordering imposed)
+  const same = asymSmoothRiseDesign(0.05, 0.05, fs);
+  assert.equal(same.attackCutoffHz, same.releaseCutoffHz);
+  assert.equal(same.attackAlpha, same.releaseAlpha);
+  const swapped = asymSmoothRiseDesign(releaseSec, attackSec, fs);
+  assert.equal(swapped.attackCutoffHz, d.releaseCutoffHz);
+  assert.equal(swapped.releaseCutoffHz, d.attackCutoffHz);
+  // record is directly accepted as an AsymSmoothSpec / step spec
+  const out = asymSmoothSamples([0, 1, 1, 0, 0], d);
+  assert.ok(out.every((v) => Number.isFinite(v)));
+  const step = asymSmoothStepResponse(d, 512);
+  // measured linear-interpolated rise approximates the analytic target within interpolation error
+  assert.ok(Math.abs(step.riseTimeSeconds - attackSec) <= 0.05 / fs);
+  // refusals propagate as RANGE
+  assert.throws(() => asymSmoothRiseDesign(0, releaseSec, fs), R);
+  assert.throws(() => asymSmoothRiseDesign(-0.02, releaseSec, fs), R);
+  assert.throws(() => asymSmoothRiseDesign(Number.NaN, releaseSec, fs), R);
+  assert.throws(() => asymSmoothRiseDesign(attackSec, 0, fs), R);
+  assert.throws(() => asymSmoothRiseDesign(attackSec, -0.2, fs), R);
+  assert.throws(() => asymSmoothRiseDesign(attackSec, Number.NaN, fs), R);
+  assert.throws(() => asymSmoothRiseDesign(attackSec, releaseSec, 0), R);
+  assert.throws(() => asymSmoothRiseDesign(attackSec, releaseSec, -1), R);
+  assert.throws(() => asymSmoothRiseDesign(attackSec, releaseSec, Number.NaN), R);
+  assert.throws(() => asymSmoothRiseDesign(attackSec, releaseSec, undefined as never), R);
+  assert.throws(() => asymSmoothRiseDesign(1e-4, releaseSec, fs), R); // needs cutoff >= Nyquist
+  assert.throws(() => asymSmoothRiseDesign(attackSec, 1e300, fs), R); // cutoff underflows to 0
 });
