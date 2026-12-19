@@ -52,6 +52,8 @@ import {
   expSmooth,
   bandLimitSamples,
   bandLimitControl,
+  bandLimitGain,
+  bandLimitResponse,
   biquadControl,
   biquadSamples,
   biquadGain,
@@ -291,6 +293,18 @@ const bandAl = 1 - Math.exp(-2 * Math.PI * bandLowHz * dt);
 const bandAh = 1 - Math.exp(-2 * Math.PI * bandHighHz * dt);
 const bandDen = (a) => Math.sqrt(1 + (1 - a) * (1 - a) - 2 * (1 - a) * Math.cos(bandW));
 const bandAnalyticGain = (((1 - bandAl) * 2 * Math.sin(bandW / 2)) / bandDen(bandAl)) * (bandAh / bandDen(bandAh));
+// 9m. Band-limit response summary: phase and group delay of the cascade
+// The cascade is the product of the two one-pole transfer functions, so its
+// phase is the wrapped sum of the stage phases and its group delay is the sum
+// of the stage delays (which can turn negative near Nyquist, as for the
+// one-pole lowpass alone).
+const bandResponseAt6 = bandLimitResponse(6, { lowCutoffHz: bandLowHz, highCutoffHz: bandHighHz, sampleRateHz: 1 / dt });
+const bandGainAt6 = bandLimitGain(6, { lowCutoffHz: bandLowHz, highCutoffHz: bandHighHz, sampleRateHz: 1 / dt });
+const bandDelayAtNyquist = bandLimitResponse((1 / dt) / 2, {
+  lowCutoffHz: bandLowHz,
+  highCutoffHz: bandHighHz,
+  sampleRateHz: 1 / dt,
+}).groupDelaySamples;
 
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
@@ -400,6 +414,15 @@ const report = {
     measuredGain: bandMeasuredGain,
     analyticGain: bandAnalyticGain,
   },
+  bandLimitResponse: {
+    freqHz: 6,
+    magnitude: bandResponseAt6.magnitude,
+    phaseRad: bandResponseAt6.phaseRad,
+    groupDelaySamples: bandResponseAt6.groupDelaySamples,
+    groupDelaySeconds: bandResponseAt6.groupDelaySeconds,
+    gainAtFreq: bandGainAt6,
+    delayAtNyquistSamples: bandDelayAtNyquist,
+  },
   traces: {
     kind: circleTrace.kind,
     generator: circleTrace.x.generator,
@@ -444,6 +467,7 @@ console.log(`  biquad response: lowpass2 at 0.25 Hz phase ${lpResponseAtCarrier.
 console.log(`  one-pole response: lowpass at 0.25 Hz phase ${lpOnePoleResponse.phaseRad.toFixed(4)} rad, delay ${lpOnePoleResponse.groupDelaySamples.toFixed(2)} samples; highpass at 0.25 Hz phase ${hpOnePoleResponse.phaseRad.toFixed(4)} rad, delay ${hpOnePoleResponse.groupDelaySamples.toFixed(2)} samples`);
 console.log(`  biquad design: 2 Hz at 8 Hz -> q ${designQ.toFixed(4)}, back ${designBandwidth.toFixed(6)} Hz, measured -3 dB ${designMeasuredHz.toFixed(4)} Hz; wide 8 Hz at 32 Hz -> q ${designWideQ.toFixed(4)} (measured ${designWideMeasuredHz.toFixed(4)} Hz)`);
 console.log(`  one-pole design: alpha ${designAlpha} -> cutoff ${designCutoffHz.toFixed(4)} Hz -> alpha ${designAlphaBack.toFixed(6)}; expSmooth agreement max diff ${designMaxDiff.toExponential(2)}`);
+console.log(`  band-limit response at 6 Hz: magnitude ${bandResponseAt6.magnitude.toFixed(4)} (gain ${bandGainAt6.toFixed(4)}), phase ${bandResponseAt6.phaseRad.toFixed(4)} rad, group delay ${bandResponseAt6.groupDelaySamples.toFixed(4)} samples (${bandResponseAt6.groupDelaySeconds.toExponential(2)} s); at Nyquist delay ${bandDelayAtNyquist.toFixed(4)} samples`);
 console.log(`  band-limit: 2..12 Hz cascade chain max diff ${bandChainMaxDiff}, constant all zero ${bandZeroAll}; 6 Hz gain measured ${bandMeasuredGain.toFixed(4)} vs analytic ${bandAnalyticGain.toFixed(4)}`);
 console.log(`  filters: smoothed walk max step ${maxStep(smoothedWalk).toFixed(4)} < raw ${maxStep(jitterWalk).toFixed(4)}; lfo gain at 0.25 Hz ${walkGain.toFixed(4)}; DC-kill ${Math.max(...dcKilled.map(Math.abs))}`);
 console.log(`  evidence: lab_evidence.json (fingerprint ${labFingerprint})`);

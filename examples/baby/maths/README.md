@@ -70,6 +70,53 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 15: band-limit response summary — `bandLimitGain` and `bandLimitResponse`
+
+`bandLimitGain(freqHz, { lowCutoffHz, highCutoffHz, sampleRateHz })` returns the
+steady-state magnitude of the batch-14 cascade: the product of the one-pole
+highpass at `lowCutoffHz` and the one-pole lowpass at `highCutoffHz`.
+`bandLimitResponse(freqHz, spec)` returns the full response triple — magnitude,
+phase in `(-pi, pi]`, and analytic group delay `-d(phase)/dw` in samples and
+seconds — reusing the shipped `onePoleResponse` algebra stage by stage.
+
+- **Explicit rate contract:** both response helpers require an explicit finite
+  `sampleRateHz` (`BAD_INPUT` when omitted, matching `onePoleGain` /
+  `onePoleResponse`); corners and their order are validated exactly as in
+  `bandLimitSamples` (`lowCutoffHz < highCutoffHz` inside `(0, Nyquist)`).
+- **Composition:** because the cascade transfer function is `H_hp · H_lp`,
+  the phase is the wrapped sum of the two stage phases (normalised to
+  `(-pi, pi]`, `-0` → `0`) and the group delay is the sum of the stage group
+  delays, `0.5 + tauD_hp + tauD_lp`, where
+  `tauD = beta (cos w - beta) / |D|^2` and `beta = 1 - alpha`.
+- **Refusals:** `bandLimitResponse` refuses `RANGE` where the highpass stage
+  vanishes (DC and integer multiples of the sample rate), where phase and
+  group delay are undefined; negative or NaN frequency refuses `RANGE`.
+
+Evidence from the demo / evidence bundle (128 Hz grid, `2..12 Hz` cascade,
+`lab_evidence.json` fingerprint `fc2fdab1`, superseding `c247e54e`):
+
+- At 6 Hz: response magnitude `0.8104` equals `bandLimitGain` `0.8104` (to
+  `1e-12`) and agrees with the measured steady-state gain from batch 14
+  (`0.8104`, within 1%); phase `-0.0114 rad` (the highpass lead and lowpass lag
+  nearly cancel at this frequency); group delay `1.9339` samples
+  (`1.51e-2 s`).
+- At Nyquist (`64 Hz`): group delay `-0.3323` samples — the true discrete
+  cascade delay turns negative near Nyquist, the sum of the two stage delays
+  (documented true property, not clamped).
+
+Tests T15–T16 (`tests/baby_maths_filter.test.ts`): hand stage-product magnitude
+formula matched within `1e-12` at seven frequencies plus exact DC zero and
+agreement with the product of shipped `onePoleGain` values; hand analytic
+phase (`pi/2 - w/2 - argD_hp - argD_lp`) and group delay (`0.5 + tauD_hp +
+tauD_lp`) matched within `1e-12`, stage-sum equality with `onePoleResponse`,
+phase normalisation range, and the refusal matrix (DC as `RANGE`, equal corners,
+Nyquist corner, missing explicit rate as `BAD_INPUT`, negative/NaN frequency).
+Index Layer C docs + diagnostics + contribution `mustExport` updated. Demo §9m
+adds `bandLimitResponse` to the evidence bundle with two `verify.mjs` replay
+gates (response replays from shipped modules; response magnitude matches
+`bandLimitGain`, phase range, seconds conversion, and the measured 6 Hz gain
+within 1%). `npm test` 593/593 pass.
+
 ## Batch 14: band-limit cascade — one-pole highpass then lowpass (`bandLimitSamples`, `bandLimitControl`)
 
 Composing the two shipped one-pole sections removes DC drift and smooths fast

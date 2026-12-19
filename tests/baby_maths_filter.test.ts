@@ -14,6 +14,8 @@ import {
   filterControl,
   bandLimitSamples,
   bandLimitControl,
+  bandLimitGain,
+  bandLimitResponse,
   FILTER_LIMITS,
   lfoControl,
   expSmooth,
@@ -440,4 +442,84 @@ test("T14: band-limit refusals and control-record behaviour", () => {
   assert.throws(() => bandLimitControl(sig, { lowCutoffHz: 2, highCutoffHz: 64 }), R, "high corner at Nyquist refuses on control");
   const withRate = bandLimitControl(sig, { lowCutoffHz: 2, highCutoffHz: 12, sampleRateHz: fsd });
   for (let i = 0; i < sig.control.length; i++) assert.ok(withRate.control[i]!.x === limited.control[i]!.x);
+});
+test("T15: band-limit gain matches the hand stage product and the shipped one-pole gains", () => {
+  const fsd = 128;
+  const low = 2;
+  const high = 12;
+  const spec = { lowCutoffHz: low, highCutoffHz: high, sampleRateHz: fsd };
+  const al = 1 - Math.exp((-2 * Math.PI * low) / fsd);
+  const ah = 1 - Math.exp((-2 * Math.PI * high) / fsd);
+  // the highpass stage vanishes exactly at DC
+  assert.equal(bandLimitGain(0, spec), 0);
+  for (const f of [0.5, 1, 2, 6, 12, 32, 64]) {
+    const w = (2 * Math.PI * f) / fsd;
+    const dOf = (a: number): number => Math.sqrt(1 + (1 - a) * (1 - a) - 2 * (1 - a) * Math.cos(w));
+    const hand = (((1 - al) * 2 * Math.sin(w / 2)) / dOf(al)) * (ah / dOf(ah));
+    const g = bandLimitGain(f, spec);
+    assert.ok(Math.abs(g - hand) < 1e-12, `hand gain f=${f}: ${g} vs ${hand}`);
+    const prod =
+      onePoleGain(f, { kind: "highpass", cutoffHz: low, sampleRateHz: fsd }) *
+      onePoleGain(f, { kind: "lowpass", cutoffHz: high, sampleRateHz: fsd });
+    assert.ok(Math.abs(g - prod) < 1e-12, `one-pole product f=${f}`);
+  }
+});
+
+test("T16: band-limit response phase and group delay match the hand analytic sums", () => {
+  const fsd = 128;
+  const low = 2;
+  const high = 12;
+  const spec = { lowCutoffHz: low, highCutoffHz: high, sampleRateHz: fsd };
+  const R = throwsCode("RANGE");
+  const al = 1 - Math.exp((-2 * Math.PI * low) / fsd);
+  const ah = 1 - Math.exp((-2 * Math.PI * high) / fsd);
+  const bl = 1 - al;
+  const bh = 1 - ah;
+  for (const f of [0.5, 1, 2, 6, 12, 32, 64]) {
+    const w = (2 * Math.PI * f) / fsd;
+    const cw = Math.cos(w);
+    const sw = Math.sin(w);
+    const d2L = (1 - bl * cw) ** 2 + (bl * sw) ** 2;
+    const d2H = (1 - bh * cw) ** 2 + (bh * sw) ** 2;
+    const tauDL = (bl * (cw - bl)) / d2L;
+    const tauDH = (bh * (cw - bh)) / d2H;
+    // arg D = atan2(beta sin w, 1 - beta cos w); highpass arg N = pi/2 - w/2
+    const argDL = Math.atan2(bl * sw, 1 - bl * cw);
+    const argDH = Math.atan2(bh * sw, 1 - bh * cw);
+    let handPhase = Math.PI / 2 - w / 2 - argDH - argDL;
+    if (handPhase > Math.PI) handPhase -= 2 * Math.PI;
+    if (handPhase <= -Math.PI) handPhase += 2 * Math.PI;
+    const handGd = 0.5 + tauDH + tauDL;
+    const res = bandLimitResponse(f, spec);
+    assert.ok(Object.isFrozen(res));
+    assert.ok(Math.abs(res.magnitude - bandLimitGain(f, spec)) < 1e-12, `magnitude vs gain f=${f}`);
+    assert.ok(Math.abs(res.phaseRad - handPhase) < 1e-12, `phase f=${f}: ${res.phaseRad} vs ${handPhase}`);
+    assert.ok(Math.abs(res.groupDelaySamples - handGd) < 1e-12, `delay f=${f}: ${res.groupDelaySamples} vs ${handGd}`);
+    assert.ok(Math.abs(res.groupDelaySeconds - handGd / fsd) < 1e-15, `delay seconds f=${f}`);
+    // the cascade delay is the sum of the shipped stage delays
+    const hpR = onePoleResponse(f, { kind: "highpass", cutoffHz: low, sampleRateHz: fsd });
+    const lpR = onePoleResponse(f, { kind: "lowpass", cutoffHz: high, sampleRateHz: fsd });
+    assert.ok(Math.abs(res.groupDelaySamples - (hpR.groupDelaySamples + lpR.groupDelaySamples)) < 1e-12);
+  }
+  // phase always normalised to (-pi, pi]
+  for (const f of [0.01, 1, 20, 63.9]) {
+    const p = bandLimitResponse(f, spec).phaseRad;
+    assert.ok(p > -Math.PI && p <= Math.PI, `phase range f=${f}: ${p}`);
+  }
+  // refusals: highpass vanishing at DC, malformed spec/rate/corners
+  assert.throws(() => bandLimitResponse(0, spec), R, "DC response undefined (highpass vanishes)");
+  assert.throws(() => bandLimitGain(0, { ...spec, highCutoffHz: 2 }), R, "equal corners refuse on gain");
+  assert.throws(
+    () => bandLimitGain(6, { lowCutoffHz: 2, highCutoffHz: 12 } as BandLimitSpec & { sampleRateHz: number }),
+    throwsCode("BAD_INPUT"),
+    "missing explicit rate refuses on gain",
+  );
+  assert.throws(
+    () => bandLimitResponse(6, { lowCutoffHz: 2, highCutoffHz: 12 } as BandLimitSpec & { sampleRateHz: number }),
+    throwsCode("BAD_INPUT"),
+    "missing explicit rate refuses on response",
+  );
+  assert.throws(() => bandLimitResponse(6, { lowCutoffHz: 2, highCutoffHz: 64, sampleRateHz: fsd }), R, "high corner at Nyquist refuses on response");
+  assert.throws(() => bandLimitResponse(-1, spec), R, "negative freq refuses");
+  assert.throws(() => bandLimitGain(Number.NaN, spec), R, "NaN freq refuses");
 });

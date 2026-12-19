@@ -415,3 +415,60 @@ export function bandLimitControl(signal: ControlSignalV1, spec: BandLimitSpec): 
   };
   return Object.freeze(rec) as unknown as ControlSignalV1;
 }
+
+/** Band-limit cascade response at one frequency: magnitude, phase, group delay. */
+export interface BandLimitResponse {
+  readonly magnitude: number;
+  /** Phase of H(e^jw) in radians, in (-pi, pi]. */
+  readonly phaseRad: number;
+  /** Group delay -d(phase)/dw in samples (positive means the output lags the input). */
+  readonly groupDelaySamples: number;
+  /** Group delay in seconds: groupDelaySamples / sampleRateHz. */
+  readonly groupDelaySeconds: number;
+}
+
+/**
+ * Steady-state magnitude |H| of the band-limit cascade at frequency freqHz
+ * (Hz): the product of the one-pole highpass at lowCutoffHz and the one-pole
+ * lowpass at highCutoffHz. Requires an explicit finite sampleRateHz (BAD_INPUT
+ * when omitted, matching onePoleGain); corners and their order are validated
+ * exactly as in bandLimitSamples.
+ */
+export function bandLimitGain(freqHz: number, spec: BandLimitSpec & { sampleRateHz: number }): number {
+  if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
+  const rate = spec.sampleRateHz;
+  if (!isFin(rate)) return fail("BAD_INPUT", "bandLimitGain requires an explicit sampleRateHz");
+  bandLimitAlphas(spec, rate);
+  return (
+    onePoleGain(freqHz, { kind: "highpass", cutoffHz: spec.lowCutoffHz, sampleRateHz: rate }) *
+    onePoleGain(freqHz, { kind: "lowpass", cutoffHz: spec.highCutoffHz, sampleRateHz: rate })
+  );
+}
+
+/**
+ * Steady-state response summary of the band-limit cascade at frequency freqHz
+ * (Hz): magnitude, phase in (-pi, pi], and analytic group delay -d(phase)/dw
+ * in samples and seconds. Since the cascade is the product of the two
+ * one-pole transfer functions, the phase is the wrapped sum of the stage
+ * phases and the group delay is the sum of the stage group delays. Refuses
+ * RANGE where the highpass stage vanishes (DC and integer multiples of the
+ * sample rate), where phase and group delay are undefined.
+ */
+export function bandLimitResponse(freqHz: number, spec: BandLimitSpec & { sampleRateHz: number }): BandLimitResponse {
+  if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
+  const rate = spec.sampleRateHz;
+  if (!isFin(rate)) return fail("BAD_INPUT", "bandLimitResponse requires an explicit sampleRateHz");
+  bandLimitAlphas(spec, rate);
+  const hp = onePoleResponse(freqHz, { kind: "highpass", cutoffHz: spec.lowCutoffHz, sampleRateHz: rate });
+  const lp = onePoleResponse(freqHz, { kind: "lowpass", cutoffHz: spec.highCutoffHz, sampleRateHz: rate });
+  let phase = hp.phaseRad + lp.phaseRad;
+  if (phase > Math.PI) phase -= 2 * Math.PI;
+  if (phase <= -Math.PI) phase += 2 * Math.PI;
+  const gd = pos0(hp.groupDelaySamples + lp.groupDelaySamples);
+  return Object.freeze({
+    magnitude: hp.magnitude * lp.magnitude,
+    phaseRad: pos0(phase),
+    groupDelaySamples: gd,
+    groupDelaySeconds: gd / rate,
+  }) as BandLimitResponse;
+}

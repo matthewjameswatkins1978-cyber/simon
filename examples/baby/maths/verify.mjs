@@ -16,6 +16,8 @@ import {
   filterControl,
   filterSamples,
   bandLimitSamples,
+  bandLimitGain,
+  bandLimitResponse,
   onePoleAlpha,
   onePoleCutoffHz,
   onePoleGain,
@@ -304,6 +306,33 @@ check(
   Math.abs(bdl.measuredGain - bdl.analyticGain) / bdl.analyticGain < 0.01 &&
     bdl.analyticGain > 0.5 &&
     bdl.analyticGain < 1
+);
+
+// batch 15: the bundled band-limit response summary must replay from the
+// shipped modules: the response magnitude matches bandLimitGain and the
+// measured 6 Hz gain from the cascade, phase sits in (-pi, pi], and the
+// cascade delay is the sum of the two shipped one-pole stage delays
+const blr = file.evidence.bandLimitResponse;
+const blrSpec = { lowCutoffHz: 2, highCutoffHz: 12, sampleRateHz: 128 };
+const blrAgain = bandLimitResponse(6, blrSpec);
+const blrGain = bandLimitGain(6, blrSpec);
+const blrHp = onePoleResponse(6, { kind: "highpass", cutoffHz: 2, sampleRateHz: 128 });
+const blrLp = onePoleResponse(6, { kind: "lowpass", cutoffHz: 12, sampleRateHz: 128 });
+check(
+  "band-limit response replays from the shipped modules",
+  Math.abs(blrAgain.magnitude - blr.magnitude) < 1e-12 &&
+    Math.abs(blrAgain.phaseRad - blr.phaseRad) < 1e-12 &&
+    Math.abs(blrAgain.groupDelaySamples - blr.groupDelaySamples) < 1e-12 &&
+    Math.abs(blrAgain.groupDelaySamples - (blrHp.groupDelaySamples + blrLp.groupDelaySamples)) < 1e-12
+);
+check(
+  "band-limit response identities hold in the bundled evidence",
+  Math.abs(blr.magnitude - blr.gainAtFreq) < 1e-12 &&
+    Math.abs(blr.gainAtFreq - blrGain) < 1e-12 &&
+    blr.phaseRad > -Math.PI &&
+    blr.phaseRad <= Math.PI &&
+    Math.abs(blr.groupDelaySamples - blr.groupDelaySeconds * 128) < 1e-12 &&
+    Math.abs(blr.magnitude - file.evidence.bandLimit.measuredGain) / blr.magnitude < 0.01
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");
