@@ -70,6 +70,34 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 48: control generators at the grid edges
+
+Test-only pass (no source change): pins numerical quality of the
+control-signal generators at both grid boundaries.
+
+`tests/baby_maths_control.test.ts` C7, measured from the shipped modules:
+
+- **Minimal grid:** `steps: 1` yields exactly 2 points through `wireOk`
+  (frozen record/array/points, strictly increasing `t`, finite `t`/`x`/
+  `envelope`, JSON round trip) for LFO, seeded jitter walk and ramp; the
+  ramp still lands exactly on `to = 1`.
+- **Maximal grid:** `steps = CONTROL_LIMITS.maxSteps` (4095) yields 4096
+  finite points for LFO and jitter walk; the seeded walk is byte-identical
+  across repeats at both edges (determinism).
+- **Extreme-but-finite `dt`:** `dt = 1e-308` records `sampleRateHz` honestly
+  at `1e308` with finite points; `dt = 1e-310` refuses `NON_FINITE` before
+  any record exists.
+- **Extreme carrier:** `freqHz = 1e300` at normalised amplitude stays
+  finite.
+- **Edge refusals hold:** `steps = maxSteps + 1` → `BAD_COUNT`,
+  `dt = 0` → `BAD_DT`.
+
+Evidence (`lab_evidence.json` fingerprint `b94e1ea4`, superseding
+`0d99a379`): `controlEdgeGrids` bundles `minPoints 2`, `maxPoints 4096`,
+`maxStepsLimit 4095`, `tinyRate 1e308`, `tinyRefusal NON_FINITE`, with two
+`verify.mjs` gates. Receipt filed in `receipts/batch-48.md`.
+`npm test` **639/639 pass**.
+
 ## Batch 47: extreme step responses across the family
 
 Test-only pass (no source change): pins how the step-response family behaves

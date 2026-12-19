@@ -12,6 +12,7 @@ import {
   analyzeSpectrum,
   runOscillator,
   lfoControl,
+  CONTROL_LIMITS,
   sampleAtBeats,
   filterControl,
   filterSamples,
@@ -1550,6 +1551,39 @@ check(
     Math.abs(esEv.slewFastRise - 0.8) <= 1e-12 &&
     esEv.slewFastSettle === 1 &&
     esEv.slewSlowRefusal === "RANGE"
+);
+
+// batch 48: control generators at grid edges replay and hold wire honesty
+const egEv = file.evidence.controlEdgeGrids;
+const egMin = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / 128, steps: 1 });
+const egMax = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / 128, steps: CONTROL_LIMITS.maxSteps });
+const egTiny = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1e-308, steps: 4 });
+const egCodeOf = (fn) => {
+  try {
+    fn();
+    return "none";
+  } catch (e) {
+    return e && e.code ? e.code : String(e);
+  }
+};
+const egTinyRefusal = egCodeOf(() => lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1e-310, steps: 4 }));
+check(
+  "controlEdgeGrids replays from the shipped modules",
+  egMin.control.length === egEv.minPoints &&
+    egMax.control.length === egEv.maxPoints &&
+    egTiny.sampleRateHz === egEv.tinyRate &&
+    egTinyRefusal === egEv.tinyRefusal
+);
+check(
+  "controlEdgeGrids identities hold in the bundled evidence",
+  egEv.minPoints === 2 &&
+    egEv.maxStepsLimit === 4095 &&
+    egEv.maxPoints === egEv.maxStepsLimit + 1 &&
+    egEv.tinyRate === 1e308 &&
+    egEv.tinyRefusal === "NON_FINITE" &&
+    egMin.control.every((p) => Number.isFinite(p.x) && Number.isFinite(p.t)) &&
+    egMax.control.every((p) => Number.isFinite(p.x) && Number.isFinite(p.t)) &&
+    egMax.control.length === 4096
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

@@ -28,6 +28,7 @@ import {
   fftReal,
   analyzeSpectrum,
   lfoControl,
+  CONTROL_LIMITS,
   adsrControl,
   rampControl,
   jitterWalkControl,
@@ -494,6 +495,13 @@ const extremeDc16 = filterChainDcSummary(
   Array.from({ length: 16 }, () => ({ op: "biquad", kind: "lowshelf", cutoffHz: 32, q: Math.SQRT1_2, gainDb: 36, sampleRateHz: FS_DESIGN })),
 );
 console.log(`  chain extreme numerics: ${extremeY.length} samples finite ${extremeY.every(Number.isFinite)}, resp@8Hz ${extremeResp.magnitude.toExponential(3)}, slow step refusal ${extremeSlowStep}, fast step final ${extremeFastStep.finalValue} (dc match ${extremeFastStep.finalValue === extremeFastDc}), 16-shelf dc ${extremeDc16.chainDcGain.toExponential(3)}`);
+// Batch 48: control generators at the grid edges — minimal and maximal
+// grids stay finite and honest.
+const edgeMinLfo = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / FS_DESIGN, steps: 1 });
+const edgeMaxLfo = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / FS_DESIGN, steps: CONTROL_LIMITS.maxSteps });
+const edgeTiny = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1e-308, steps: 4 });
+const edgeTinyRefusal = extremeCodeOf(() => lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1e-310, steps: 4 }));
+console.log(`  control edge grids: min ${edgeMinLfo.control.length} points, max ${edgeMaxLfo.control.length} points (limit ${CONTROL_LIMITS.maxSteps}), tiny-dt rate ${edgeTiny.sampleRateHz.toExponential(0)}, subnormal-dt refusal ${edgeTinyRefusal}`);
 // Batch 47: extreme step responses across the family — fast sections measure,
 // slow sections refuse honestly inside the window.
 const exBqFast = biquadStepResponse({ kind: "lowpass2", cutoffHz: 63.999, q: 32, sampleRateHz: FS_DESIGN }, 512);
@@ -1084,6 +1092,13 @@ const report = {
     slewFastRise: exSlewFast.riseTimeSamples,
     slewFastSettle: exSlewFast.settlingSamples,
     slewSlowRefusal: exSlewSlow,
+  },
+  controlEdgeGrids: {
+    minPoints: edgeMinLfo.control.length,
+    maxPoints: edgeMaxLfo.control.length,
+    maxStepsLimit: CONTROL_LIMITS.maxSteps,
+    tinyRate: edgeTiny.sampleRateHz,
+    tinyRefusal: edgeTinyRefusal,
   },
   traces: {
     kind: circleTrace.kind,
