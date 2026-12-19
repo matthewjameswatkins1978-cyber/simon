@@ -331,3 +331,48 @@ test("C6: every generator records an honest sample rate and method line", () => 
   const kinds = new Set(signals.map((s) => s.generator));
   assert.equal(kinds.size, 5, "five distinct generators");
 });
+
+
+test("C7: edge-grid numerical quality — minimal and maximal grids stay finite and honest", () => {
+  // minimal grid: steps 1 -> 2 points, wire intact, JSON round trip
+  const min = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / 128, steps: 1 });
+  wireOk(min, 2);
+  assert.equal(min.sampleRateHz, 128);
+  // maximal grid: steps CONTROL_LIMITS.maxSteps -> maxSteps + 1 points
+  const max = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / 128, steps: CONTROL_LIMITS.maxSteps });
+  wireOk(max, CONTROL_LIMITS.maxSteps + 1);
+  // extreme-but-finite dt: sampleRateHz records honestly at 1e308
+  const tiny = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1e-308, steps: 4 });
+  wireOk(tiny, 5);
+  assert.equal(tiny.sampleRateHz, 1e308);
+  // dt below the representable rate refuses NON_FINITE before any record exists
+  assert.throws(
+    () => lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1e-310, steps: 4 }),
+    throwsCode("NON_FINITE"),
+  );
+  // extreme carrier frequency with a normalised amplitude stays finite
+  const fast = lfoControl({ waveform: "sine", freqHz: 1e300, amp: 1, dt: 1 / 128, steps: 16 });
+  wireOk(fast, 17);
+  // seeded jitter walk is deterministic at both grid edges
+  const jMinA = jitterWalkControl({ seed: 42, step: 0.2, dt: 1 / 128, steps: 1 });
+  const jMinB = jitterWalkControl({ seed: 42, step: 0.2, dt: 1 / 128, steps: 1 });
+  wireOk(jMinA, 2);
+  assert.deepEqual(jMinA, jMinB);
+  const jMaxA = jitterWalkControl({ seed: 42, step: 0.2, dt: 1 / 128, steps: CONTROL_LIMITS.maxSteps });
+  const jMaxB = jitterWalkControl({ seed: 42, step: 0.2, dt: 1 / 128, steps: CONTROL_LIMITS.maxSteps });
+  wireOk(jMaxA, CONTROL_LIMITS.maxSteps + 1);
+  assert.deepEqual(jMaxA, jMaxB);
+  // ramp endpoints hold at both grid edges inside the normalised domain
+  const rMin = rampControl({ from: 0, to: 1, dt: 1 / 128, steps: 1 });
+  wireOk(rMin, 2);
+  assert.equal(rMin.control[rMin.control.length - 1]!.x, 1);
+  const rMax = rampControl({ from: 0, to: 1, dt: 1 / 128, steps: CONTROL_LIMITS.maxSteps });
+  wireOk(rMax, CONTROL_LIMITS.maxSteps + 1);
+  assert.equal(rMax.control[rMax.control.length - 1]!.x, 1);
+  // grid refusals still hold at the edges
+  assert.throws(
+    () => lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / 128, steps: CONTROL_LIMITS.maxSteps + 1 }),
+    throwsCode("BAD_COUNT"),
+  );
+  assert.throws(() => lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 0, steps: 4 }), throwsCode("BAD_DT"));
+});
