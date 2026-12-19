@@ -70,6 +70,58 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 24: chain unit-step response — `filterChainStepResponse`
+
+Completes the chain characterisation alongside batch 23's all-LTI frequency
+response. `filterChainStepResponse(stages, maxSamples = 512)` runs the batch-19
+sample-1 unit step (`[0, 1, 1, …]`) through `filterChainSamples` and measures
+it with `stepResponseMetrics`, returning a frozen record with `kind:
+"filterChain"`, `stageCount`, `sampleRateHz` and the shared metrics.
+
+**`finalValue` is the chain's steady-state DC gain:** the product of each LTI
+stage's shipped DC gain — `onePoleGain(0, …)` for one-pole `lowpass`/`highpass`,
+`biquadGain(0, …)` for biquad sections (including shelf `A²` at DC), and
+`bandLimitGain(0, …)` for band-limit cascades — with time-varying stages
+contributing their steady-state unit gain (both `asymSmooth` and `slewLimit`
+settle to their input on a constant level). Every stage is validated
+(cutoffs, rates, coefficients) **before** the zero-DC check. A chain whose DC
+gain is 0 (any chain containing a one-pole highpass, a `highpass2`/`bandpass`
+biquad, or a `bandLimit` stage) refuses `RANGE` because its unit-step trace
+decays back to zero and relative overshoot/settling are undefined.
+
+**Contract and refusals:** stage list follows the batch-20 chain rules
+(non-array/empty → `EMPTY`, over `CHAIN_LIMITS.maxStages` → `BAD_COUNT`,
+non-object/unknown op → `BAD_INPUT`). All stages must carry the same explicit
+finite `sampleRateHz` (missing, non-finite or mismatched → `BAD_INPUT`), since
+the shared metrics need one rate for seconds and settling. `maxSamples` follows
+batch 19: integer in `[2, 4096]`, default 512 (non-integer/NaN → `BAD_INPUT`,
+out of range → `RANGE`); stage parameter errors, zero-DC refusal and
+unrisen/unsettled windows all refuse `RANGE` before any output escapes.
+
+Evidence from the demo / evidence bundle (`lab_evidence.json` fingerprint
+`f55da385`, superseding `a071e452`): the three-stage chain
+`lowpass 4 Hz → lowshelf 12 Hz Q √½ +6 dB → slewLimit 16/s` at 128 Hz over
+256 samples:
+`finalValue = 1.99526231496888` (the lowshelf DC gain `A²`),
+`riseTimeSamples = 12.769678815800832` (`riseTimeSeconds = 0.099763115748444`),
+`settlingSamples = 21` (`settlingSeconds = 0.1640625`),
+`overshootFraction = 0`, `monotone = true`. `peakSample = 181` is the first
+sample attaining the exact floating maximum `peakValue = 1.9952623149688797`
+(one ulp below `finalValue`; the trace's approach then stays inside the
+monotone tolerance), and `overshootFraction` is 0 because the peak never
+exceeds `|finalValue|`.
+
+Tests `tests/baby_maths_chain.test.ts` T7–T8: hand-composed trace oracle
+(`filterChainSamples` + `stepResponseMetrics` with hand DC gain) deep-equal to
+the wrapper, time-varying-only chain settling to `finalValue = 1` with zero
+overshoot and monotone true, frozen deterministic replay; refusal matrix for
+empty/oversized/unknown lists, missing/NaN/mismatched rates, `maxSamples`
+1/4097/10.5/NaN, zero-DC chains (one-pole highpass, biquad `highpass2`,
+`bandLimit`), stage-validation precedence over zero-DC, invalid slew rate and
+an unsettled short window. `mustExport`, Layer C docs extended; demo §9v adds
+`chainStepResponse` evidence with two `verify.mjs` replay/identity gates.
+`npm test` **614/614 pass**.
+
 ## Batch 23: LTI filter-chain frequency response — `filterChainResponse`
 
 Batch 20 shipped chain execution and left one honest limit: no aggregated

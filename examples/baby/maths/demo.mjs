@@ -68,6 +68,7 @@ import {
   filterChainSamples,
   filterChainControl,
   filterChainResponse,
+  filterChainStepResponse,
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
@@ -397,6 +398,12 @@ const chainResponseStages = [
   { op: "lowpass", cutoffHz: 40, sampleRateHz: FS_DESIGN },
 ];
 const chainResp = filterChainResponse(7.5, chainResponseStages);
+const chainStepStages = [
+  { op: "lowpass", cutoffHz: 4, sampleRateHz: FS_DESIGN },
+  { op: "biquad", kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: FS_DESIGN },
+  { op: "slewLimit", maxRatePerSecond: 16, sampleRateHz: FS_DESIGN },
+];
+const chainStepResp = filterChainStepResponse(chainStepStages, 256);
 
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
@@ -577,6 +584,21 @@ const report = {
       monotone: stepShelf.monotone,
     },
   },
+  chainStepResponse: {
+    kind: chainStepResp.kind,
+    stageCount: chainStepResp.stageCount,
+    sampleRateHz: chainStepResp.sampleRateHz,
+    windowSamples: chainStepResp.windowSamples,
+    finalValue: chainStepResp.finalValue,
+    riseTimeSamples: chainStepResp.riseTimeSamples,
+    riseTimeSeconds: chainStepResp.riseTimeSeconds,
+    peakSample: chainStepResp.peakSample,
+    peakValue: chainStepResp.peakValue,
+    overshootFraction: chainStepResp.overshootFraction,
+    settlingSamples: chainStepResp.settlingSamples,
+    settlingSeconds: chainStepResp.settlingSeconds,
+    monotone: chainStepResp.monotone,
+  },
   chainResponse: {
     freqHz: 7.5,
     sampleRateHz: FS_DESIGN,
@@ -669,6 +691,7 @@ console.log(`  asymSmooth: attack 2 Hz / release 12 Hz; step ${asymStep.map((v) 
 console.log(`  slewLimit: 8/s at ${(1 / dt).toFixed(0)} Hz; step ${slewStep.map((v) => v.toFixed(4)).join(", ")}; walk max step ${slewWalkMaxStep.toFixed(4)} <= ${(4 / (1 / dt)).toFixed(4)}; pass-through when large ${slewPassThrough}`);
 console.log(`  shelf (12 dB @ 8 Hz, q=1/sqrt2): lowshelf DC ${shelfLowDc.toFixed(4)} fc ${shelfLowFc.toFixed(4)} Nyq ${shelfLowNyq.toFixed(4)}; highshelf DC ${shelfHighDc.toFixed(4)} fc ${shelfHighFc.toFixed(4)} Nyq ${shelfHighNyq.toFixed(4)}; constant primed ${shelfFlatFirst.toFixed(4)}`);
 console.log(`  step response: one-pole 4 Hz rise ${stepOnePole.riseTimeSamples.toFixed(3)} samples (${(stepOnePole.riseTimeSeconds * 1000).toFixed(1)} ms), settling ${stepOnePole.settlingSamples}, overshoot ${stepOnePole.overshootFraction}, monotone ${stepOnePole.monotone}; lowpass2 q=4 overshoot ${(stepResonant.overshootFraction * 100).toFixed(1)}%, rise ${stepResonant.riseTimeSamples.toFixed(3)} samples, settles at ${stepResonant.settlingSamples}; lowshelf step final ${stepShelf.finalValue.toFixed(4)}, overshoot ${(stepShelf.overshootFraction * 100).toFixed(1)}%`);
+console.log(`  chain step response (3 stages: lowpass 4 Hz, lowshelf 12 Hz Q 0.707 +6 dB, slew 16/s): final ${chainStepResp.finalValue.toFixed(6)}, rise ${chainStepResp.riseTimeSamples.toFixed(3)} samples, settles ${chainStepResp.settlingSamples}, peak ${chainStepResp.peakValue.toFixed(6)} at sample ${chainStepResp.peakSample}, overshoot ${chainStepResp.overshootFraction.toFixed(6)}, monotone ${chainStepResp.monotone}`);
 console.log(`  LTI chain response at 7.5 Hz (3 stages): magnitude ${chainResp.magnitude.toFixed(6)}, phase ${chainResp.phaseRad.toFixed(6)} rad, group delay ${chainResp.groupDelaySamples.toFixed(4)} samples (${chainResp.groupDelaySeconds.toFixed(5)} s)`);
 console.log(`  time-varying steps: asymSmooth 4/12 Hz rise ${asymStepResp.riseTimeSamples.toFixed(3)} samples, settles ${asymStepResp.settlingSamples}, monotone ${asymStepResp.monotone}; slewLimit 16/s maxStep ${slewStepResp.maxStep}, rise ${slewStepResp.riseTimeSamples.toFixed(3)}, settles ${slewStepResp.settlingSamples}, overshoot ${slewStepResp.overshootFraction}`);
 console.log(`  shelf design: 12 dB slope 1 -> q ${shelfQForSlope(12, 1).toFixed(6)} (slope back ${shelfSlopeForQ(12, Math.SQRT1_2).toFixed(6)}); 6 dB slope 2 -> q ${shelfQForSlope(6, 2).toFixed(6)} (q=1 -> slope ${shelfSlopeForQ(6, 1).toFixed(6)})`);

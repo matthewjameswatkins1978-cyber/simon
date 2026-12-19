@@ -22,9 +22,14 @@ import {
   filterSamples,
   filterControl,
   onePoleResponse,
+  onePoleGain,
   bandLimitSamples,
   bandLimitControl,
+  bandLimitGain,
   bandLimitResponse,
+  stepWindow,
+  stepResponseMetrics,
+  type StepResponseMetrics,
   asymSmoothSamples,
   asymSmoothControl,
   slewLimitSamples,
@@ -34,6 +39,7 @@ import {
   type BiquadKind,
   biquadSamples,
   biquadControl,
+  biquadGain,
   biquadResponse,
 } from "./biquad.js";
 
@@ -333,4 +339,104 @@ export function filterChainResponse(
     groupDelaySamples: g,
     groupDelaySeconds: g / fs,
   });
+}
+
+/** Unit-step response summary of a chain, measured by the shared metrics. */
+export interface FilterChainStepResponse extends StepResponseMetrics {
+  readonly kind: "filterChain";
+  readonly stageCount: number;
+  readonly sampleRateHz: number;
+}
+
+/**
+ * Unit-step response of a chain: the batch-19 sample-1 unit step
+ * ([0, 1, 1, ...]) is run through filterChainSamples and measured by the
+ * shared stepResponseMetrics. finalValue is the steady-state DC gain of the
+ * chain: the product of each LTI stage's shipped DC gain (onePoleGain,
+ * biquadGain, bandLimitGain at 0 Hz), with time-varying stages contributing
+ * their steady-state unit gain (both asymSmooth and slewLimit settle to their
+ * input on a constant level). Every stage is validated (cutoffs, rates,
+ * coefficients) before the zero-DC check. A chain whose DC gain is 0 (for
+ * example any chain containing a one-pole highpass, a highpass2/bandpass
+ * biquad or a bandLimit stage) refuses RANGE because its unit-step trace
+ * decays back to zero and the relative metrics are undefined. maxSamples
+ * follows the batch-19 rules: integer in [2, 4096], default 512.
+ * All stages must carry the same explicit finite sampleRateHz (BAD_INPUT when
+ * missing, non-finite or mismatched), and stage/maxSamples/window refusals
+ * propagate unchanged before any output escapes.
+ */
+export function filterChainStepResponse(
+  stages: readonly FilterChainStage[],
+  maxSamples = 512,
+): FilterChainStepResponse {
+  const list = validateStages(stages);
+  let rate: number | undefined;
+  for (let i = 0; i < list.length; i++) {
+    const stage = list[i]!;
+    const declared = (stage as { readonly sampleRateHz?: number }).sampleRateHz;
+    if (!isFin(declared)) {
+      fail("BAD_INPUT", `filterChainStepResponse requires stages[${i}] to carry an explicit finite sampleRateHz`);
+    }
+    if (rate === undefined) rate = declared as number;
+    else if (rate !== (declared as number)) {
+      fail("BAD_INPUT", "all stages in filterChainStepResponse must share one sampleRateHz");
+    }
+  }
+  const fs = rate as number;
+  const window = stepWindow(maxSamples);
+  let finalValue = 1;
+  for (let i = 0; i < list.length; i++) {
+    const stage = list[i]!;
+    const op = stageOp(stage, i);
+    let dc: number;
+    if (op === "lowpass" || op === "highpass") {
+      const os = stage as Extract<FilterChainStage, { op: "lowpass" | "highpass" }>;
+      dc = onePoleGain(0, { kind: os.op, cutoffHz: os.cutoffHz, sampleRateHz: fs });
+    } else if (op === "biquad") {
+      const bs = stage as Extract<FilterChainStage, { op: "biquad" }>;
+      dc = biquadGain(0, {
+        kind: bs.kind,
+        cutoffHz: bs.cutoffHz,
+        q: bs.q,
+        ...(bs.gainDb !== undefined ? { gainDb: bs.gainDb } : {}),
+        sampleRateHz: fs,
+      });
+    } else if (op === "bandLimit") {
+      const bs = stage as Extract<FilterChainStage, { op: "bandLimit" }>;
+      dc = bandLimitGain(0, {
+        lowCutoffHz: bs.lowCutoffHz,
+        highCutoffHz: bs.highCutoffHz,
+        sampleRateHz: fs,
+      });
+    } else if (op === "asymSmooth") {
+      const bs = stage as Extract<FilterChainStage, { op: "asymSmooth" }>;
+      asymSmoothSamples([0], {
+        attackCutoffHz: bs.attackCutoffHz,
+        releaseCutoffHz: bs.releaseCutoffHz,
+        sampleRateHz: fs,
+      });
+      dc = 1;
+    } else {
+      const bs = stage as Extract<FilterChainStage, { op: "slewLimit" }>;
+      slewLimitSamples([0], { maxRatePerSecond: bs.maxRatePerSecond, sampleRateHz: fs });
+      dc = 1;
+    }
+    finalValue *= dc;
+  }
+  if (!isFin(finalValue) || finalValue === 0) {
+    fail(
+      "RANGE",
+      `step response is defined only for nonzero DC gain; this chain finalValue is ${String(finalValue)}`,
+    );
+  }
+  const x = new Array<number>(window).fill(1);
+  x[0] = 0;
+  const y = filterChainSamples(x, list);
+  const m = stepResponseMetrics(y, finalValue, fs);
+  return Object.freeze({
+    kind: "filterChain",
+    stageCount: list.length,
+    sampleRateHz: fs,
+    ...m,
+  }) as unknown as FilterChainStepResponse;
 }

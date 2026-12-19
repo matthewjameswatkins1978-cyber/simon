@@ -37,6 +37,7 @@ import {
   filterChainSamples,
   filterChainControl,
   filterChainResponse,
+  filterChainStepResponse,
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
@@ -602,6 +603,46 @@ check(
     crEv.phaseRad <= Math.PI &&
     Math.abs(crEv.groupDelaySamples - crGdHand) <= 1e-12 * Math.max(1, Math.abs(crGdHand)) &&
     Math.abs(crEv.groupDelaySeconds - crEv.groupDelaySamples / crEv.sampleRateHz) <= 1e-15
+);
+
+// batch 24: chain step response replays and matches the hand-composed trace
+const csEv = file.evidence.chainStepResponse;
+const csStages = [
+  { op: "lowpass", cutoffHz: 4, sampleRateHz: csEv.sampleRateHz },
+  { op: "biquad", kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: csEv.sampleRateHz },
+  { op: "slewLimit", maxRatePerSecond: 16, sampleRateHz: csEv.sampleRateHz },
+];
+const csAgain = filterChainStepResponse(csStages, csEv.windowSamples);
+const csDcHand = biquadGain(0, { kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: csEv.sampleRateHz });
+const csX = new Array(csEv.windowSamples).fill(1);
+csX[0] = 0;
+const csY = filterChainSamples(csX, csStages);
+const csHand = stepResponseMetrics(csY, csDcHand, csEv.sampleRateHz);
+check(
+  "chainStepResponse summary replays from the shipped modules",
+  csAgain.kind === csEv.kind &&
+    csAgain.stageCount === csEv.stageCount &&
+    csAgain.sampleRateHz === csEv.sampleRateHz &&
+    csAgain.windowSamples === csEv.windowSamples &&
+    csAgain.finalValue === csEv.finalValue &&
+    csAgain.riseTimeSamples === csEv.riseTimeSamples &&
+    csAgain.riseTimeSeconds === csEv.riseTimeSeconds &&
+    csAgain.peakSample === csEv.peakSample &&
+    csAgain.peakValue === csEv.peakValue &&
+    csAgain.overshootFraction === csEv.overshootFraction &&
+    csAgain.settlingSamples === csEv.settlingSamples &&
+    csAgain.settlingSeconds === csEv.settlingSeconds &&
+    csAgain.monotone === csEv.monotone
+);
+check(
+  "chainStepResponse identities hold in the bundled evidence",
+  csEv.finalValue === csDcHand &&
+    csEv.stageCount === 3 &&
+    csEv.riseTimeSamples === csHand.riseTimeSamples &&
+    csEv.peakValue === csHand.peakValue &&
+    csEv.overshootFraction === csHand.overshootFraction &&
+    csEv.settlingSamples === csHand.settlingSamples &&
+    csEv.monotone === csHand.monotone
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

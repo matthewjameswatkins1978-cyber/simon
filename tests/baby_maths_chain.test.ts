@@ -10,6 +10,9 @@ import {
   filterChainSamples,
   filterChainControl,
   filterChainResponse,
+  filterChainStepResponse,
+  biquadGain,
+  stepResponseMetrics,
   onePoleResponse,
   biquadResponse,
   bandLimitResponse,
@@ -379,4 +382,97 @@ test("T6: filterChainResponse refuses time-varying stages, bad rates, frequencie
     "biquad lowpass response at Nyquist refuses",
   );
 
+});
+
+test("T7: filterChainStepResponse measures the chain trace against the product DC gain", () => {
+  const fsd = 128;
+  const stages: FilterChainStage[] = [
+    { op: "lowpass", cutoffHz: 4, sampleRateHz: fsd },
+    { op: "biquad", kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: fsd },
+    { op: "slewLimit", maxRatePerSecond: 16, sampleRateHz: fsd },
+  ];
+  const out = filterChainStepResponse(stages, 256);
+  assert.ok(Object.isFrozen(out));
+  assert.equal(out.kind, "filterChain");
+  assert.equal(out.stageCount, 3);
+  assert.equal(out.sampleRateHz, fsd);
+  assert.equal(out.windowSamples, 256);
+  const dcHand =
+    biquadGain(0, { kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: fsd });
+  assert.equal(out.finalValue, dcHand);
+  const x = new Array<number>(256).fill(1);
+  x[0] = 0;
+  const y = filterChainSamples(x, stages);
+  const hand = stepResponseMetrics(y, dcHand, fsd);
+  assert.deepEqual(out, { ...hand, kind: "filterChain", stageCount: 3, sampleRateHz: fsd });
+  const tvStages: FilterChainStage[] = [
+    { op: "asymSmooth", attackCutoffHz: 4, releaseCutoffHz: 12, sampleRateHz: fsd },
+    { op: "slewLimit", maxRatePerSecond: 16, sampleRateHz: fsd },
+  ];
+  const tv = filterChainStepResponse(tvStages, 256);
+  assert.equal(tv.finalValue, 1);
+  assert.equal(tv.kind, "filterChain");
+  assert.equal(tv.stageCount, 2);
+  assert.equal(tv.overshootFraction, 0);
+  assert.equal(tv.monotone, true);
+  assert.deepEqual(filterChainStepResponse(stages, 256), out);
+});
+
+test("T8: filterChainStepResponse refusals propagate before output", () => {
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  const E = throwsCode("EMPTY");
+  const C = throwsCode("BAD_COUNT");
+  const fsd = 128;
+  const lp: FilterChainStage = { op: "lowpass", cutoffHz: 4, sampleRateHz: fsd };
+  assert.throws(() => filterChainStepResponse([]), E);
+  assert.throws(() => filterChainStepResponse(null as never), E);
+  const many = Array.from({ length: CHAIN_LIMITS.maxStages + 1 }, () => lp);
+  assert.throws(() => filterChainStepResponse(many), C);
+  assert.throws(() => filterChainStepResponse([{ op: "bogus" } as never]), B);
+  assert.throws(() => filterChainStepResponse([{ op: "lowpass", cutoffHz: 4 }]), B);
+  assert.throws(() => filterChainStepResponse([{ op: "lowpass", cutoffHz: 4, sampleRateHz: Number.NaN }]), B);
+  assert.throws(
+    () => filterChainStepResponse([lp, { op: "lowpass", cutoffHz: 8, sampleRateHz: 96 }]),
+    B,
+    "mismatched rates refuse",
+  );
+  assert.throws(() => filterChainStepResponse([lp], 10.5), B);
+  assert.throws(() => filterChainStepResponse([lp], Number.NaN), B);
+  assert.throws(() => filterChainStepResponse([lp], 1), R);
+  assert.throws(() => filterChainStepResponse([lp], 4097), R);
+  assert.throws(
+    () => filterChainStepResponse([{ op: "highpass", cutoffHz: 4, sampleRateHz: fsd }]),
+    R,
+    "one-pole highpass has zero DC",
+  );
+  assert.throws(
+    () =>
+      filterChainStepResponse([
+        lp,
+        { op: "biquad", kind: "highpass2", cutoffHz: 10, q: 1, sampleRateHz: fsd },
+      ]),
+    R,
+    "biquad highpass2 has zero DC",
+  );
+  assert.throws(
+    () => filterChainStepResponse([{ op: "bandLimit", lowCutoffHz: 2, highCutoffHz: 12, sampleRateHz: fsd }]),
+    R,
+    "bandLimit chain has zero DC",
+  );
+  const badAsym: FilterChainStage[] = [
+    { op: "highpass", cutoffHz: 4, sampleRateHz: fsd },
+    { op: "asymSmooth", attackCutoffHz: 0, releaseCutoffHz: 12, sampleRateHz: fsd },
+  ];
+  assert.throws(() => filterChainStepResponse(badAsym), R);
+  assert.throws(() => filterChainStepResponse(badAsym), /cutoff|attack|release/i);
+  assert.throws(
+    () => filterChainStepResponse([lp, { op: "slewLimit", maxRatePerSecond: 0, sampleRateHz: fsd }]),
+    R,
+  );
+  assert.throws(
+    () => filterChainStepResponse([{ op: "lowpass", cutoffHz: 1, sampleRateHz: fsd }], 4),
+    R,
+    "unsettled window refuses",
+  );
 });
