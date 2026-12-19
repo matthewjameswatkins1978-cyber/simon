@@ -472,3 +472,100 @@ export function bandLimitResponse(freqHz: number, spec: BandLimitSpec & { sample
     groupDelaySeconds: gd / rate,
   }) as BandLimitResponse;
 }
+
+/** Asymmetric one-pole smoothing spec: attack corner for rises, release corner for falls. */
+export interface AsymSmoothSpec {
+  /** Corner frequency in Hz used while the target is above the state (0 < attackCutoffHz < Nyquist). */
+  attackCutoffHz: number;
+  /** Corner frequency in Hz used while the target is at or below the state (0 < releaseCutoffHz < Nyquist). */
+  releaseCutoffHz: number;
+  sampleRateHz?: number;
+}
+
+/** Validate both corners against the rate; returns the two one-pole alphas. */
+const asymSmoothAlphas = (spec: AsymSmoothSpec, rate: number): { attack: number; release: number } => {
+  if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
+  const attack = onePoleAlphaFor({ kind: "lowpass", cutoffHz: spec.attackCutoffHz }, rate);
+  const release = onePoleAlphaFor({ kind: "lowpass", cutoffHz: spec.releaseCutoffHz }, rate);
+  return { attack, release };
+};
+
+/**
+ * Asymmetric smoothing body: y[k] = y[k-1] + alpha * (x[k] - y[k-1]) where
+ * alpha is the attack alpha when x[k] > y[k-1] and the release alpha
+ * otherwise. The state is primed from x[0], so a constant stream passes
+ * through unchanged and the output never overshoots the input range.
+ */
+const runAsymSmooth = (x: readonly number[], attack: number, release: number): number[] => {
+  const out = new Array<number>(x.length);
+  let state = x[0]!;
+  out[0] = state;
+  for (let k = 1; k < x.length; k++) {
+    const target = x[k]!;
+    const alpha = target > state ? attack : release;
+    state = state + alpha * (target - state);
+    if (!isFin(state)) {
+      fail("RANGE", `filter output overflowed to a non-finite value at sample ${k}: finite inputs are too large for this section`);
+    }
+    out[k] = state;
+  }
+  return out;
+};
+
+/**
+ * Smooth a bounded sample stream with an asymmetric one-pole recursion:
+ * rising steps use the attack cutoff, falling steps use the release cutoff.
+ * Both corners are validated in (0, Nyquist) and may be equal (then this is
+ * exactly the one-pole lowpass at that cutoff). The state is primed from the
+ * first sample (zero-delay), so a constant stream passes unchanged and the
+ * output stays within the input range. Refuses RANGE before any non-finite
+ * sample escapes.
+ */
+export function asymSmoothSamples(
+  x: readonly number[],
+  spec: AsymSmoothSpec & { sampleRateHz: number },
+): readonly number[] {
+  const samples = validateSamples(x);
+  if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
+  const rate = spec.sampleRateHz;
+  if (!isFin(rate)) return fail("BAD_INPUT", "asymSmoothSamples requires a finite explicit sampleRateHz");
+  const { attack, release } = asymSmoothAlphas(spec, rate);
+  return Object.freeze(runAsymSmooth(samples, attack, release)) as readonly number[];
+}
+
+/**
+ * Smooth the x channel of a frozen control-signal.v1 record with the same
+ * asymmetric one-pole recursion (attack cutoff on rises, release cutoff on
+ * falls). The envelope is copied UNFILTERED; the output is a fresh frozen
+ * record on the same t grid. The grid supplies the sample rate unless
+ * spec.sampleRateHz is given explicitly.
+ */
+export function asymSmoothControl(signal: ControlSignalV1, spec: AsymSmoothSpec): ControlSignalV1 {
+  if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
+  const { sig, points, sampleRateHz } = validateControlRecord(signal);
+  const rate = isFin(spec.sampleRateHz) ? (spec.sampleRateHz as number) : sampleRateHz;
+  const { attack, release } = asymSmoothAlphas(spec, rate);
+  const xs = points.map((p) => p.x);
+  const out = runAsymSmooth(xs, attack, release);
+  const control = points.map((p, i) =>
+    Object.freeze({ t: p.t, x: pos0(out[i]!), envelope: pos0(p.envelope) }),
+  );
+  const method =
+    `asymmetric one-pole smoothing: y[k] = y[k-1] + alpha*(x[k] - y[k-1]) with alpha = attackAlpha when ` +
+    `x[k] > y[k-1] else releaseAlpha (state primed from x[0], so y[0] = x[0]); ` +
+    `attackAlpha = 1 - exp(-2*pi*${spec.attackCutoffHz}/${rate.toFixed(6)}) = ${attack}; ` +
+    `releaseAlpha = 1 - exp(-2*pi*${spec.releaseCutoffHz}/${rate.toFixed(6)}) = ${release}; envelope copied unfiltered`;
+  const rec: Record<string, unknown> = {
+    kind: "baby.maths.control-signal.v1",
+    generator: `${sig.generator} + asymSmooth:${spec.attackCutoffHz}/${spec.releaseCutoffHz}Hz`,
+    precision: "approximate",
+    sampleRateHz: isFin((sig as unknown as Record<string, unknown>).sampleRateHz)
+      ? sampleRateHz
+      : points.length >= 2
+        ? 1 / (points[1]!.t - points[0]!.t)
+        : 1,
+    method,
+    control,
+  };
+  return Object.freeze(rec) as unknown as ControlSignalV1;
+}

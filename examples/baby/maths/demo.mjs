@@ -54,6 +54,8 @@ import {
   bandLimitControl,
   bandLimitGain,
   bandLimitResponse,
+  asymSmoothSamples,
+  asymSmoothControl,
   biquadControl,
   biquadSamples,
   biquadGain,
@@ -305,6 +307,22 @@ const bandDelayAtNyquist = bandLimitResponse((1 / dt) / 2, {
   highCutoffHz: bandHighHz,
   sampleRateHz: 1 / dt,
 }).groupDelaySamples;
+// 9n. Asymmetric smoothing: attack on rises, release on falls --------------
+// The control smoother uses the attack cutoff while the target sits above the
+// state and the release cutoff otherwise; equal cutoffs reduce exactly to the
+// one-pole lowpass, and constants pass through unchanged.
+const asymStepX = [0, 0, 1, 1, 1, 1, 0, 0, 0, 0];
+const asymStep = asymSmoothSamples(asymStepX, { attackCutoffHz: 2, releaseCutoffHz: 12, sampleRateHz: 1 / dt });
+const asymRiseFirst = asymSmoothSamples([0, 1], { attackCutoffHz: 2, releaseCutoffHz: 12, sampleRateHz: 1 / dt })[1];
+const asymFallFirst = asymSmoothSamples([1, 0], { attackCutoffHz: 2, releaseCutoffHz: 12, sampleRateHz: 1 / dt })[1];
+const asymEqualWalk = asymSmoothControl(jitterWalk, { attackCutoffHz: 4, releaseCutoffHz: 4 });
+const asymEqualLowpass = filterControl(jitterWalk, { kind: "lowpass", cutoffHz: 4 });
+let asymEqualMaxDiff = 0;
+for (let i = 0; i < jitterWalk.control.length; i++) {
+  const d = Math.abs(asymEqualWalk.control[i].x - asymEqualLowpass.control[i].x);
+  if (d > asymEqualMaxDiff) asymEqualMaxDiff = d;
+}
+const asymWalk = asymSmoothControl(jitterWalk, { attackCutoffHz: 1, releaseCutoffHz: 12 });
 
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
@@ -423,6 +441,14 @@ const report = {
     gainAtFreq: bandGainAt6,
     delayAtNyquistSamples: bandDelayAtNyquist,
   },
+  asymSmooth: {
+    attackCutoffHz: 2,
+    releaseCutoffHz: 12,
+    step: asymStep,
+    riseFirstSample: asymRiseFirst,
+    fallFirstSample: asymFallFirst,
+    equalMaxDiff: asymEqualMaxDiff,
+  },
   traces: {
     kind: circleTrace.kind,
     generator: circleTrace.x.generator,
@@ -467,6 +493,7 @@ console.log(`  biquad response: lowpass2 at 0.25 Hz phase ${lpResponseAtCarrier.
 console.log(`  one-pole response: lowpass at 0.25 Hz phase ${lpOnePoleResponse.phaseRad.toFixed(4)} rad, delay ${lpOnePoleResponse.groupDelaySamples.toFixed(2)} samples; highpass at 0.25 Hz phase ${hpOnePoleResponse.phaseRad.toFixed(4)} rad, delay ${hpOnePoleResponse.groupDelaySamples.toFixed(2)} samples`);
 console.log(`  biquad design: 2 Hz at 8 Hz -> q ${designQ.toFixed(4)}, back ${designBandwidth.toFixed(6)} Hz, measured -3 dB ${designMeasuredHz.toFixed(4)} Hz; wide 8 Hz at 32 Hz -> q ${designWideQ.toFixed(4)} (measured ${designWideMeasuredHz.toFixed(4)} Hz)`);
 console.log(`  one-pole design: alpha ${designAlpha} -> cutoff ${designCutoffHz.toFixed(4)} Hz -> alpha ${designAlphaBack.toFixed(6)}; expSmooth agreement max diff ${designMaxDiff.toExponential(2)}`);
+console.log(`  asymSmooth: attack 2 Hz / release 12 Hz; step ${asymStep.map((v) => v.toFixed(3)).join(", ")}; rise first ${asymRiseFirst.toFixed(4)} vs fall first ${asymFallFirst.toFixed(4)}; equal corners vs lowpass max diff ${asymEqualMaxDiff}`);
 console.log(`  band-limit response at 6 Hz: magnitude ${bandResponseAt6.magnitude.toFixed(4)} (gain ${bandGainAt6.toFixed(4)}), phase ${bandResponseAt6.phaseRad.toFixed(4)} rad, group delay ${bandResponseAt6.groupDelaySamples.toFixed(4)} samples (${bandResponseAt6.groupDelaySeconds.toExponential(2)} s); at Nyquist delay ${bandDelayAtNyquist.toFixed(4)} samples`);
 console.log(`  band-limit: 2..12 Hz cascade chain max diff ${bandChainMaxDiff}, constant all zero ${bandZeroAll}; 6 Hz gain measured ${bandMeasuredGain.toFixed(4)} vs analytic ${bandAnalyticGain.toFixed(4)}`);
 console.log(`  filters: smoothed walk max step ${maxStep(smoothedWalk).toFixed(4)} < raw ${maxStep(jitterWalk).toFixed(4)}; lfo gain at 0.25 Hz ${walkGain.toFixed(4)}; DC-kill ${Math.max(...dcKilled.map(Math.abs))}`);

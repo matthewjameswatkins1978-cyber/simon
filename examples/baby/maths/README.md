@@ -70,6 +70,63 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 16: asymmetric one-pole smoothing — attack and release (`asymSmoothSamples`, `asymSmoothControl`)
+
+A symmetric smoother cannot be fast on rises and slow on falls. The asymmetric
+one-pole recursion uses two cutoffs:
+
+- `asymSmoothSamples(x, { attackCutoffHz, releaseCutoffHz, sampleRateHz })`
+- `asymSmoothControl(signal, { attackCutoffHz, releaseCutoffHz, sampleRateHz? })`
+
+with the exact difference equation stated in every record:
+
+```
+y[k] = y[k-1] + alpha * (x[k] - y[k-1]),
+alpha = attack alpha when x[k] > y[k-1], else release alpha
+alphaAttack = 1 - exp(-2*pi*attackCutoffHz/fs), alphaRelease = 1 - exp(-2*pi*releaseCutoffHz/fs)
+y[0] = x[0] (state primed from the first sample, zero-delay)
+```
+
+- **Contract:** both corners are validated individually in `(0, Nyquist)` (any
+  ordering allowed — `releaseCutoffHz` may be below `attackCutoffHz`). Missing
+  or non-finite explicit rate on the samples path refuses `BAD_INPUT` like
+  `filterSamples`; overflow of the intermediate difference refuses `RANGE`
+  before any non-finite sample escapes.
+- **Honest properties:** the recursion is piecewise-linear (time-varying), so
+  no LTI frequency response is claimed — there is no gain helper for it. The
+  output is a convex combination of the previous state and the current target,
+  so it **never overshoots the input range**, stays constant on constant input
+  (`y[0] = x[0]` and `x[k] = state` takes the release branch with zero
+  difference), and reduces **exactly** to the one-pole lowpass
+  `filterSamples` when the two cutoffs are equal.
+- **Control contract:** the x channel is smoothed; the envelope is copied
+  unfiltered; output is a fresh frozen record on the same `t` grid;
+  `generator` gains the suffix `+ asymSmooth:attack/releaseHz` and `method`
+  records both alphas and the branch condition.
+
+Evidence from the demo / evidence bundle (`lab_evidence.json` fingerprint
+`95f40074`, superseding `fc2fdab1`; 128 Hz grid):
+
+- Step trace on `[0, 0, 1, 1, 1, 1, 0, 0, 0, 0]` with attack 2 Hz / release
+  12 Hz: `0.000, 0.000, 0.094, 0.178, 0.255, 0.325, 0.180, 0.100, 0.055, 0.031`.
+- First sample of a 0→1 rise is the attack alpha `0.0935`; first sample of a
+  1→0 fall is `1 - releaseAlpha = 0.5549` — the rise is markedly slower than
+  the fall at these corners.
+- Equal corners (`4 Hz` / `4 Hz`) on `jitterWalk` agree with
+  `filterControl(lowpass@4)` to a maximum difference of `0`.
+
+Tests T17–T18 (`tests/baby_maths_filter.test.ts`): hand recursion oracle with
+the branch condition, first-sample attack/release alpha checks and
+rise-slower-than-fall inequality, exact lowpass equality when corners agree,
+constant pass-through, boundedness with no overshoot across an alternating
+vector, refusal matrix (zero attack corner, release corner at Nyquist, NaN
+corner, zero rate as `RANGE`, missing explicit rate as `BAD_INPUT`, overflow),
+and the control-record contract (grid, unfiltered envelope, frozen
+record/points, generator/method strings, sample-path equality, explicit rate
+agreement, refusal on the control path). Index Layer C docs + diagnostics +
+contribution `mustExport` updated. Demo §9n adds `asymSmooth` to the evidence
+bundle with two `verify.mjs` replay gates. `npm test` 595/595 pass.
+
 ## Batch 15: band-limit response summary — `bandLimitGain` and `bandLimitResponse`
 
 `bandLimitGain(freqHz, { lowCutoffHz, highCutoffHz, sampleRateHz })` returns the

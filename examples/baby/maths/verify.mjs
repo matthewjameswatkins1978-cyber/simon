@@ -18,6 +18,7 @@ import {
   bandLimitSamples,
   bandLimitGain,
   bandLimitResponse,
+  asymSmoothSamples,
   onePoleAlpha,
   onePoleCutoffHz,
   onePoleGain,
@@ -333,6 +334,31 @@ check(
     blr.phaseRad <= Math.PI &&
     Math.abs(blr.groupDelaySamples - blr.groupDelaySeconds * 128) < 1e-12 &&
     Math.abs(blr.magnitude - file.evidence.bandLimit.measuredGain) / blr.magnitude < 0.01
+);
+
+// batch 16: the bundled asymSmooth summary must replay from the shipped
+// modules: the step trace is reproduced sample by sample, the first samples
+// of rise and fall are the attack alpha and 1 - release alpha, the trace
+// stays inside [0, 1], and equal corners reproduce the lowpass exactly
+const asm = file.evidence.asymSmooth;
+const asmSpec = { attackCutoffHz: asm.attackCutoffHz, releaseCutoffHz: asm.releaseCutoffHz, sampleRateHz: 128 };
+const asmStepAgain = asymSmoothSamples([0, 0, 1, 1, 1, 1, 0, 0, 0, 0], asmSpec);
+const asmRiseAgain = asymSmoothSamples([0, 1], asmSpec)[1];
+const asmFallAgain = asymSmoothSamples([1, 0], asmSpec)[1];
+check(
+  "asymSmooth summary replays from the shipped modules",
+  asmStepAgain.length === asm.step.length &&
+    asmStepAgain.every((v, i) => Math.abs(v - asm.step[i]) < 1e-15) &&
+    Math.abs(asmRiseAgain - asm.riseFirstSample) < 1e-15 &&
+    Math.abs(asmFallAgain - asm.fallFirstSample) < 1e-15
+);
+check(
+  "asymSmooth identities hold in the bundled evidence",
+  asm.step.every((v) => v >= 0 && v <= 1) &&
+    asm.riseFirstSample < 1 - asm.fallFirstSample &&
+    asm.equalMaxDiff === 0 &&
+    Math.abs(asm.step[0] - 0) < 1e-15 &&
+    Math.abs(asm.step[asm.step.length - 1]) > 1e-6
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

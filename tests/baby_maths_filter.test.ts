@@ -16,12 +16,15 @@ import {
   bandLimitControl,
   bandLimitGain,
   bandLimitResponse,
+  asymSmoothSamples,
+  asymSmoothControl,
   FILTER_LIMITS,
   lfoControl,
   expSmooth,
   type ControlSignalV1,
   type OnePoleSpec,
   type BandLimitSpec,
+  type AsymSmoothSpec,
 } from "../src/baby/maths/index.js";
 import { DataBoundaryError } from "../src/core/data.js";
 
@@ -522,4 +525,99 @@ test("T16: band-limit response phase and group delay match the hand analytic sum
   assert.throws(() => bandLimitResponse(6, { lowCutoffHz: 2, highCutoffHz: 64, sampleRateHz: fsd }), R, "high corner at Nyquist refuses on response");
   assert.throws(() => bandLimitResponse(-1, spec), R, "negative freq refuses");
   assert.throws(() => bandLimitGain(Number.NaN, spec), R, "NaN freq refuses");
+});
+test("T17: asymmetric smoothing matches the hand recursion and the lowpass when alphas agree", () => {
+  const fsd = 128;
+  const attackCut = 2;
+  const releaseCut = 12;
+  const spec = { attackCutoffHz: attackCut, releaseCutoffHz: releaseCut, sampleRateHz: fsd };
+  const x = [0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0.5, 0.5, 0.5];
+  const out = asymSmoothSamples(x, spec);
+  // hand recursion: attack alpha on rises (x[k] > state), release alpha otherwise
+  const aa = 1 - Math.exp((-2 * Math.PI * attackCut) / fsd);
+  const ar = 1 - Math.exp((-2 * Math.PI * releaseCut) / fsd);
+  let state = x[0]!;
+  const hand = [state];
+  for (let k = 1; k < x.length; k++) {
+    const alpha = x[k]! > state ? aa : ar;
+    state = state + alpha * (x[k]! - state);
+    hand.push(state);
+  }
+  for (let i = 0; i < x.length; i++) assert.ok(Math.abs(out[i]! - hand[i]!) < 1e-12, `hand oracle i=${i}`);
+  // first sample of a 0->1 rise is attack alpha; first sample of a 1->0 fall is 1 - release alpha
+  const rise = asymSmoothSamples([0, 1], spec)[1]!;
+  const fallState = asymSmoothSamples([1, 0], spec)[1]!;
+  assert.ok(aa < ar, `attack alpha ${aa} < release alpha ${ar}`);
+  assert.ok(Math.abs(rise - aa) < 1e-15, `rise first sample ${rise} vs ${aa}`);
+  assert.ok(Math.abs(fallState - (1 - ar)) < 1e-15, `fall first sample ${fallState} vs ${1 - ar}`);
+  assert.ok(rise < 1 - fallState, `attack slower than release: ${rise} < ${1 - fallState}`);
+  // equal cutoffs reduce exactly to the one-pole lowpass
+  const eq = asymSmoothSamples(x, { attackCutoffHz: 4, releaseCutoffHz: 4, sampleRateHz: fsd });
+  const lp = filterSamples(x, { kind: "lowpass", cutoffHz: 4, sampleRateHz: fsd });
+  for (let i = 0; i < x.length; i++) assert.ok(eq[i] === lp[i], `equal-alpha lowpass i=${i}`);
+  // constant stream passes unchanged; output never leaves the input range (no overshoot)
+  const flat = asymSmoothSamples([3, 3, 3, 3, 3], spec);
+  assert.ok([...flat].every((v) => v === 3));
+  const noisy = [0, 5, -2, 4, 1, 3, -1, 2, 0];
+  const sm = asymSmoothSamples(noisy, spec);
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of noisy) {
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  for (let i = 0; i < sm.length; i++) {
+    assert.ok(sm[i]! >= lo && sm[i]! <= hi, `bounded at i=${i}: ${sm[i]}`);
+    if (i > 0) {
+      const prev = sm[i - 1]!;
+      const cur = sm[i]!;
+      assert.ok(Math.min(prev, noisy[i]!) <= cur && cur <= Math.max(prev, noisy[i]!), `no overshoot i=${i}`);
+    }
+  }
+});
+
+test("T18: asymmetric smoothing refusals and control-record behaviour", () => {
+  const fsd = 128;
+  const R = throwsCode("RANGE");
+  assert.throws(() => asymSmoothSamples([1, 2], { attackCutoffHz: 0, releaseCutoffHz: 12, sampleRateHz: fsd }), R, "zero attack corner refuses");
+  assert.throws(() => asymSmoothSamples([1, 2], { attackCutoffHz: 2, releaseCutoffHz: 64, sampleRateHz: fsd }), R, "release corner at Nyquist refuses");
+  assert.throws(() => asymSmoothSamples([1, 2], { attackCutoffHz: Number.NaN, releaseCutoffHz: 12, sampleRateHz: fsd }), R, "NaN attack corner refuses");
+  assert.throws(
+    () => asymSmoothSamples([1, 2], { attackCutoffHz: 2, releaseCutoffHz: 12, sampleRateHz: 0 }),
+    R,
+    "zero rate refuses",
+  );
+  assert.throws(
+    () => asymSmoothSamples([1, 2], { attackCutoffHz: 2, releaseCutoffHz: 12 } as AsymSmoothSpec & { sampleRateHz: number }),
+    throwsCode("BAD_INPUT"),
+    "missing explicit rate refuses",
+  );
+  // extreme finite inputs overflow the intermediate difference and refuse RANGE at sample 1
+  assert.throws(
+    () => asymSmoothSamples([1.7e308, -1.7e308], { attackCutoffHz: 2, releaseCutoffHz: 12, sampleRateHz: fsd }),
+    R,
+    "overflow refuses",
+  );
+  // control contract: same grid, envelope copied unfiltered, frozen record/points, method names both alphas
+  const sig = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / fsd, steps: 255 });
+  const smoothed = asymSmoothControl(sig, { attackCutoffHz: 2, releaseCutoffHz: 12 });
+  assert.ok(Object.isFrozen(smoothed) && Object.isFrozen(smoothed.control[0]));
+  assert.ok(smoothed.control.length === sig.control.length);
+  assert.ok(smoothed.generator.includes("asymSmooth:2/12Hz"));
+  const rec = smoothed as unknown as Record<string, unknown>;
+  assert.ok(typeof rec.method === "string" && (rec.method as string).includes("asymmetric one-pole smoothing"));
+  for (let i = 0; i < sig.control.length; i++) {
+    assert.ok(smoothed.control[i]!.t === sig.control[i]!.t);
+    assert.ok(smoothed.control[i]!.envelope === sig.control[i]!.envelope);
+  }
+  // x channel matches asymSmoothSamples on the same stream
+  const xs = sig.control.map((p) => p.x);
+  const viaSamples = asymSmoothSamples(xs, { attackCutoffHz: 2, releaseCutoffHz: 12, sampleRateHz: fsd });
+  for (let i = 0; i < sig.control.length; i++) {
+    assert.ok(smoothed.control[i]!.x === viaSamples[i], `control x equality i=${i}`);
+  }
+  // explicit rate agrees with the grid rate; malformed spec refuses on the control path too
+  const withRate = asymSmoothControl(sig, { attackCutoffHz: 2, releaseCutoffHz: 12, sampleRateHz: fsd });
+  for (let i = 0; i < sig.control.length; i++) assert.ok(withRate.control[i]!.x === smoothed.control[i]!.x);
+  assert.throws(() => asymSmoothControl(sig, { attackCutoffHz: 2, releaseCutoffHz: 64 }), R, "Nyquist corner refuses on control");
 });
