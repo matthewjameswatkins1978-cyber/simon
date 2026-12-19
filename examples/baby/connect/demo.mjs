@@ -135,7 +135,7 @@ console.log("bounded feedback nodes:", repaired.delayFeedbackNodes.join(", "), "
 // 4. Inspect + explain + analyse (machine-readable transparency, no execution).
 const inspection = inspectPatch(repaired.graph, registry);
 console.log("wire verdicts:", inspection.wires.map((w) => `${w.wireId}=${w.compatible ? "ok" : w.code}`).join(" "));
-const explanation = explainConnection(repaired.graph, registry, "w1__in");
+const explanation = explainConnection(repaired.graph, registry, "w1__seg0");
 console.log("checks:", explanation.checks.map((c) => `${c.check}:${c.passed ? "ok" : "fail"}`).join(" "));
 const report = analysePatch(repaired.graph, registry);
 console.log("analysis:", report.descriptors.join(" | "), "| nodes:", report.metrics.nodeCount.value);
