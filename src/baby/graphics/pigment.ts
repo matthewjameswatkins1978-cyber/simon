@@ -169,7 +169,78 @@ export const PIGMENT_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene("#f6f1e7", elements);
     },
   },
+  {
+    name: "gfx.pigment_drybrush",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "tone", type: TYPE_NUM },
+      { name: "scale", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Dry brush: dragged strokes that skip - each stroke is a chain of bristle segments with seeded gaps where the brush lost contact, tone in [0,1] sets how much ink the bristles carry",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.pigment_drybrush.region", 3);
+      const tone = clamp01(assertFinite(args[1], "gfx.pigment_drybrush.tone"));
+      const scale = assertFinite(args[2], "gfx.pigment_drybrush.scale");
+      const seed = assertSeed(args[3], "gfx.pigment_drybrush.seed");
+      if (scale <= 0 || scale > 500) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.pigment_drybrush.scale must be in (0,500], got ${scale}`);
+      }
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of poly) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      const inside = (x: number, y: number): boolean => {
+        let c = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const a = poly[i]!, b = poly[j]!;
+          if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c;
+        }
+        return c;
+      };
+      const rng = mulberry32(seed);
+      const elements: unknown[] = [];
+      const strokes = Math.max(4, Math.round(12 + tone * 30));
+      for (let s = 0; s < strokes && elements.length < 470; s++) {
+        // drag start inside the region
+        let x = 0, y = 0, ok = false;
+        for (let tries = 0; tries < 24 && !ok; tries++) {
+          x = minX + rng() * (maxX - minX);
+          y = minY + rng() * (maxY - minY);
+          ok = inside(x, y);
+        }
+        if (!ok) continue;
+        const ang = -0.45 + (rng() - 0.5) * 0.5; // loose drag direction
+        const total = scale * (0.9 + rng() * 0.8);
+        const pieces = 5;
+        for (let p = 0; p < pieces; p++) {
+          // bristle gaps: the brush skips where contact is lost
+          const gapChance = 1 - tone * 0.75;
+          if (hash2(s, p, seed) < gapChance) continue;
+          const t0 = p / pieces, t1 = (p + 0.85) / pieces;
+          elements.push(mkEl({
+            shape: "line",
+            x1: x + Math.cos(ang) * total * t0, y1: y + Math.sin(ang) * total * t0,
+            x2: x + Math.cos(ang) * total * t1, y2: y + Math.sin(ang) * total * t1,
+            strokeWidth: Math.max(0.4, scale * 0.12),
+            opacity: 0.3 + tone * 0.5 + hash2(s, p + 3, seed) * 0.15,
+            stroke: "#241c14",
+          }));
+        }
+      }
+      assertElementCount(elements.length, "gfx.pigment_drybrush");
+      return mkScene("#f2ede2", elements);
+    },
+  },
 ]);
+
 
 function hashLike(i: number): number {
   let h = Math.imul(i + 1, 0x9e3779b1) >>> 0;

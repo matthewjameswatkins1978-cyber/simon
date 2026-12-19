@@ -300,4 +300,58 @@ export const INK_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       ]));
     },
   },
+  {
+    name: "gfx.ink_guilloche_family",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "cx", type: TYPE_NUM },
+      { name: "cy", type: TYPE_NUM },
+      { name: "radius", type: TYPE_NUM },
+      { name: "lobes", type: TYPE_NUM },
+      { name: "rings", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Guilloche family stack (bank-note ornament): nested rosettes at shrinking radii with per-ring engraved variation - the security-printing plate of interlocking engine-turned rings",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const cx = assertFinite(args[0], "gfx.ink_guilloche_family.cx");
+      const cy = assertFinite(args[1], "gfx.ink_guilloche_family.cy");
+      const radius = assertPos(args[2], "gfx.ink_guilloche_family.radius", 10000);
+      const lobes = assertCount(args[3], "gfx.ink_guilloche_family.lobes", 24);
+      const rings = assertCount(args[4], "gfx.ink_guilloche_family.rings", 6);
+      const seed = assertSeed(args[5], "gfx.ink_guilloche_family.seed");
+      if (lobes < 2) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.ink_guilloche_family.lobes must be >= 2");
+      }
+      if (rings < 1) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.ink_guilloche_family.rings must be >= 1");
+      }
+      const elements: unknown[] = [];
+      for (let ring = 0; ring < rings; ring++) {
+        const R = radius * (1 - ring * 0.155);
+        const r = R / lobes;
+        const d = r * (0.35 + hash2(ring, 2, seed) * 1.1);
+        const k = (R + r) / r;
+        const points: Array<{ x: number; y: number }> = [];
+        const N = 200;
+        for (let i = 0; i <= N; i++) {
+          const t = (i / N) * 2 * Math.PI;
+          const x = cx + (R + r) * Math.cos(t) - d * Math.cos(k * t);
+          const y = cy + (R + r) * Math.sin(t) - d * Math.sin(k * t);
+          points.push(freezeRec({
+            x: x + (hash2(i, ring + 5, seed) - 0.5) * radius * 0.005,
+            y: y + (hash2(i, ring + 9, seed) - 0.5) * radius * 0.005,
+          }));
+        }
+        elements.push(mkEl({
+          shape: "polyline", points: Object.freeze(points),
+          stroke: "#1a2a52", strokeWidth: 1.0, opacity: 0.8,
+        }));
+      }
+      assertElementCount(elements.length, "gfx.ink_guilloche_family");
+      return mkScene("#f6f1e7", elements);
+    },
+  },
 ]);

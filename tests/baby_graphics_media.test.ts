@@ -178,6 +178,31 @@ test("baby.graphics press+ink: guilloche, letterpress and bleed carry their proc
   assert.notDeepEqual(b, call("gfx.press_bleed", [base, 0.6, 6]));
   assert.throws(() => call("gfx.press_bleed", [{ kind: "nope" } as unknown as SimonValue, 0.5, 1]), DataBoundaryError);
 });
+test("baby.graphics families: guilloche stacks, dry brush and posterize hold their processes", () => {
+  // guilloche family: one polyline per ring, seeded, bounded
+  const fam = call("gfx.ink_guilloche_family", [200, 200, 150, 8, 4, 6]) as unknown as SceneRec;
+  assert.equal(fam.elements.length, 4, "one rosette per ring");
+  for (const el of fam.elements) assert.equal(el.points!.length, 201);
+  assert.deepEqual(fam, call("gfx.ink_guilloche_family", [200, 200, 150, 8, 4, 6]));
+  assert.notDeepEqual(fam, call("gfx.ink_guilloche_family", [200, 200, 150, 8, 4, 7]));
+  assert.throws(() => call("gfx.ink_guilloche_family", [200, 200, 150, 8, 0, 6]), DataBoundaryError);
+
+  // dry brush: more tone -> fewer bristle gaps -> more segments
+  const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 200 }, { x: 0, y: 200 }];
+  const light = call("gfx.pigment_drybrush", [region, 0.15, 30, 3]) as unknown as SceneRec;
+  const heavy = call("gfx.pigment_drybrush", [region, 0.95, 30, 3]) as unknown as SceneRec;
+  assert.ok(heavy.elements.length > light.elements.length * 1.5,
+    `tone carries more ink: ${light.elements.length} -> ${heavy.elements.length}`);
+  assert.deepEqual(heavy, call("gfx.pigment_drybrush", [region, 0.95, 30, 3]));
+  assert.notDeepEqual(heavy, call("gfx.pigment_drybrush", [region, 0.95, 30, 4]));
+
+  // posterize: hard bands, only band-count distinct inks, ramp endpoints used
+  const po = call("gfx.pixel_posterize", [region, 0, 1, 4, "#102030", "#c0d0e0", 12, 3]) as unknown as SceneRec;
+  const inks = new Set(po.elements.map((e) => e.fill));
+  assert.ok(inks.size <= 4 && inks.size >= 3, `exactly the band inks, got ${inks.size}`);
+  assert.deepEqual(po, call("gfx.pixel_posterize", [region, 0, 1, 4, "#102030", "#c0d0e0", 12, 3]));
+  assert.throws(() => call("gfx.pixel_posterize", [region, 0, 1, 1, "#102030", "#c0d0e0", 12, 3]), DataBoundaryError);
+});
 test("baby.graphics ink: engrave builds tone by line-weight travel", () => {
   const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 200 }, { x: 0, y: 200 }];
   const e = call("gfx.ink_engrave", [region, 0.1, 1, 0, 24, 3]) as unknown as SceneRec;
