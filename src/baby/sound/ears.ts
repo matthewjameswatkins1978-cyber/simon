@@ -6,7 +6,11 @@
  * per-frame raw RMS) via structural typing: any report with
  * frames[] { tStart, rms, dominant[] { hz, magnitude } } is accepted, so the
  * real Maths output wires straight in after integration with no Sound-side
- * change. Until then, tests exercise the seam with documented-shape fixtures.
+ * change. Verified end-to-end 2026-12-19 against baby/maths-001@6d65ce5 analyzeSpectrum:
+ * a 51-frame break analysis (window 2048/hop 2048) and all-silent input flow through
+ * unchanged (median carrier, decaying envelope, honesty verdict, silent convention).
+ * Integration note: callers must stay within the producer 64-frame bound.
+ * Until then, tests exercise the seam with documented-shape fixtures.
  * All judgements are labelled estimates; hearing is never claimed.
  */
 import { BabySoundError } from "./presets.js";
