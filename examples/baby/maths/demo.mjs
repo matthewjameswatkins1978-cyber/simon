@@ -463,6 +463,37 @@ const chainStepMaxStep = chainStep.reduce((m, v, i) => (i === 0 ? 0 : Math.max(m
 const chainControl = filterChainControl(jitterWalk, chainStages);
 const chainControlSummary = filterChainControlSummary(jitterWalk, chainStages);
 console.log(`  chain control summary: ${chainControlSummary.stageCount} stages, ${chainControlSummary.pointCount} points at ${chainControlSummary.sampleRateHz} Hz, generator "${chainControlSummary.generator}"`);
+
+// Batch 46: numerical quality at extreme stage parameters — finiteness and
+// documented refusals (the test-only pass keeps its evidence here).
+const extremeChainStages = [
+  { op: "biquad", kind: "lowpass2", cutoffHz: 1e-4, q: 32, sampleRateHz: FS_DESIGN },
+  { op: "biquad", kind: "peaking", cutoffHz: 63.999, q: 32, gainDb: 36, sampleRateHz: FS_DESIGN },
+  { op: "biquad", kind: "lowshelf", cutoffHz: 1e-4, q: 0.01, gainDb: -36, sampleRateHz: FS_DESIGN },
+  { op: "bandLimit", lowCutoffHz: 1e-4, highCutoffHz: 63.999, sampleRateHz: FS_DESIGN },
+  { op: "slewLimit", maxRatePerSecond: 1e-6, sampleRateHz: FS_DESIGN },
+  { op: "lowpass", cutoffHz: 63.999, sampleRateHz: FS_DESIGN },
+];
+const extremeX = Array.from({ length: 64 }, (_, i) => Math.sin(i * 0.3));
+const extremeY = filterChainSamples(extremeX, extremeChainStages);
+const extremeLti = extremeChainStages.filter((s) => s.op !== "slewLimit");
+const extremeResp = filterChainResponse(8, extremeLti);
+const extremeSlowStages = [
+  { op: "biquad", kind: "lowpass2", cutoffHz: 1e-4, q: 32, sampleRateHz: FS_DESIGN },
+  { op: "lowpass", cutoffHz: 63.999, sampleRateHz: FS_DESIGN },
+];
+const extremeSlowStep = extremeCodeOf(() => filterChainStepResponse(extremeSlowStages, 512));
+const extremeFastStages = [
+  { op: "biquad", kind: "lowpass2", cutoffHz: 63.999, q: 32, sampleRateHz: FS_DESIGN },
+  { op: "biquad", kind: "peaking", cutoffHz: 63.999, q: 32, gainDb: 36, sampleRateHz: FS_DESIGN },
+  { op: "lowpass", cutoffHz: 63.999, sampleRateHz: FS_DESIGN },
+];
+const extremeFastStep = filterChainStepResponse(extremeFastStages, 512);
+const extremeFastDc = filterChainDcSummary(extremeFastStages).chainDcGain;
+const extremeDc16 = filterChainDcSummary(
+  Array.from({ length: 16 }, () => ({ op: "biquad", kind: "lowshelf", cutoffHz: 32, q: Math.SQRT1_2, gainDb: 36, sampleRateHz: FS_DESIGN })),
+);
+console.log(`  chain extreme numerics: ${extremeY.length} samples finite ${extremeY.every(Number.isFinite)}, resp@8Hz ${extremeResp.magnitude.toExponential(3)}, slow step refusal ${extremeSlowStep}, fast step final ${extremeFastStep.finalValue} (dc match ${extremeFastStep.finalValue === extremeFastDc}), 16-shelf dc ${extremeDc16.chainDcGain.toExponential(3)}`);
 const chainEnvelopeKept = chainControl.control.every((p, i) => p.envelope === jitterWalk.control[i].envelope);
 const asymStepResp = asymSmoothStepResponse({ attackCutoffHz: 4, releaseCutoffHz: 12, sampleRateHz: FS_DESIGN }, 256);
 const slewStepResp = slewLimitStepResponse({ maxRatePerSecond: 16, sampleRateHz: FS_DESIGN }, 256);
@@ -1018,6 +1049,18 @@ const report = {
     pointCount: chainControlSummary.pointCount,
     generator: chainControlSummary.generator,
     methodPrefix: chainControlSummary.method.slice(0, 48),
+  },
+  chainExtremeNumerics: {
+    sampleCount: extremeY.length,
+    samplesAllFinite: extremeY.every(Number.isFinite),
+    samplesFrozen: Object.isFrozen(extremeY),
+    resp8Magnitude: extremeResp.magnitude,
+    resp8Finite: [extremeResp.magnitude, extremeResp.phaseRad, extremeResp.groupDelaySamples].every(Number.isFinite),
+    slowStepRefusal: extremeSlowStep,
+    fastStepFinal: extremeFastStep.finalValue,
+    fastStepFinalEqualsDc: extremeFastStep.finalValue === extremeFastDc,
+    fastStepOvershoot: extremeFastStep.overshootFraction,
+    dc16ShelfGain: extremeDc16.chainDcGain,
   },
   traces: {
     kind: circleTrace.kind,

@@ -1443,5 +1443,68 @@ check(
     brsEv.nyquistGain > 0 && brsEv.nyquistGain < 1
 );
 
+// batch 46: extreme stage-parameter numerics replay finiteness and refusals
+const xnEv = file.evidence.chainExtremeNumerics;
+const xnStages = [
+  { op: "biquad", kind: "lowpass2", cutoffHz: 1e-4, q: 32, sampleRateHz: 128 },
+  { op: "biquad", kind: "peaking", cutoffHz: 63.999, q: 32, gainDb: 36, sampleRateHz: 128 },
+  { op: "biquad", kind: "lowshelf", cutoffHz: 1e-4, q: 0.01, gainDb: -36, sampleRateHz: 128 },
+  { op: "bandLimit", lowCutoffHz: 1e-4, highCutoffHz: 63.999, sampleRateHz: 128 },
+  { op: "slewLimit", maxRatePerSecond: 1e-6, sampleRateHz: 128 },
+  { op: "lowpass", cutoffHz: 63.999, sampleRateHz: 128 },
+];
+const xnX = Array.from({ length: 64 }, (_, i) => Math.sin(i * 0.3));
+const xnY = filterChainSamples(xnX, xnStages);
+const xnResp = filterChainResponse(8, xnStages.filter((s) => s.op !== "slewLimit"));
+const xnSlow = [
+  { op: "biquad", kind: "lowpass2", cutoffHz: 1e-4, q: 32, sampleRateHz: 128 },
+  { op: "lowpass", cutoffHz: 63.999, sampleRateHz: 128 },
+];
+const xnCodeOf = (fn) => {
+  try {
+    fn();
+    return "none";
+  } catch (e) {
+    return e && e.code ? e.code : String(e);
+  }
+};
+const xnSlowRefusal = xnCodeOf(() => filterChainStepResponse(xnSlow, 512));
+const xnFast = [
+  { op: "biquad", kind: "lowpass2", cutoffHz: 63.999, q: 32, sampleRateHz: 128 },
+  { op: "biquad", kind: "peaking", cutoffHz: 63.999, q: 32, gainDb: 36, sampleRateHz: 128 },
+  { op: "lowpass", cutoffHz: 63.999, sampleRateHz: 128 },
+];
+const xnFastStep = filterChainStepResponse(xnFast, 512);
+const xnFastDc = filterChainDcSummary(xnFast).chainDcGain;
+const xnDc16 = filterChainDcSummary(
+  Array.from({ length: 16 }, () => ({ op: "biquad", kind: "lowshelf", cutoffHz: 32, q: Math.SQRT1_2, gainDb: 36, sampleRateHz: 128 })),
+);
+check(
+  "chainExtremeNumerics replays from the shipped modules",
+  xnY.length === xnEv.sampleCount &&
+    xnY.every(Number.isFinite) === xnEv.samplesAllFinite &&
+    Object.isFrozen(xnY) === xnEv.samplesFrozen &&
+    xnResp.magnitude === xnEv.resp8Magnitude &&
+    [xnResp.magnitude, xnResp.phaseRad, xnResp.groupDelaySamples].every(Number.isFinite) === xnEv.resp8Finite &&
+    xnSlowRefusal === xnEv.slowStepRefusal &&
+    xnFastStep.finalValue === xnEv.fastStepFinal &&
+    (xnFastStep.finalValue === xnFastDc) === xnEv.fastStepFinalEqualsDc &&
+    xnFastStep.overshootFraction === xnEv.fastStepOvershoot &&
+    xnDc16.chainDcGain === xnEv.dc16ShelfGain
+);
+check(
+  "chainExtremeNumerics identities hold in the bundled evidence",
+  xnEv.sampleCount === 64 &&
+    xnEv.samplesAllFinite === true &&
+    xnEv.samplesFrozen === true &&
+    xnEv.resp8Finite === true &&
+    xnEv.resp8Magnitude > 0 && xnEv.resp8Magnitude < 1 &&
+    xnEv.slowStepRefusal === "RANGE" &&
+    xnEv.fastStepFinalEqualsDc === true &&
+    Number.isFinite(xnEv.fastStepFinal) &&
+    xnEv.fastStepOvershoot >= 0 && xnEv.fastStepOvershoot < 0.1 &&
+    Number.isFinite(xnEv.dc16ShelfGain) && xnEv.dc16ShelfGain > 1e28
+);
+
 console.log(ok ? "verification: PASS" : "verification: FAIL");
 process.exitCode = ok ? 0 : 1;

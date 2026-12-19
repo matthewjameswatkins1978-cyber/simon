@@ -1051,3 +1051,109 @@ test("T17: filterChainControlSummary projects the control-path run shape", () =>
     E
   );
 });
+
+test("T18: numerical quality at extreme stage parameters", () => {
+  const R = throwsCode("RANGE");
+  const fsx = 128;
+  // 1) extreme sample run: every output finite, array frozen; the per-sample
+  //    guard refuses overflow before a non-finite value escapes (batch 11)
+  const extremeStages: readonly FilterChainStage[] = [
+    { op: "biquad", kind: "lowpass2", cutoffHz: 1e-4, q: 32, sampleRateHz: fsx },
+    { op: "biquad", kind: "highpass2", cutoffHz: 63.999, q: 32, sampleRateHz: fsx },
+    { op: "biquad", kind: "peaking", cutoffHz: 63.999, q: 32, gainDb: 36, sampleRateHz: fsx },
+    { op: "biquad", kind: "lowshelf", cutoffHz: 1e-4, q: 0.01, gainDb: -36, sampleRateHz: fsx },
+    { op: "biquad", kind: "highshelf", cutoffHz: 32, q: 0.01, gainDb: 36, sampleRateHz: fsx },
+    { op: "biquad", kind: "notch", cutoffHz: 63.999, q: 0.01, sampleRateHz: fsx },
+    { op: "bandLimit", lowCutoffHz: 1e-4, highCutoffHz: 63.999, sampleRateHz: fsx },
+    { op: "asymSmooth", attackCutoffHz: 63.999, releaseCutoffHz: 1e-4, sampleRateHz: fsx },
+    { op: "slewLimit", maxRatePerSecond: 1e-6, sampleRateHz: fsx },
+    { op: "lowpass", cutoffHz: 63.999, sampleRateHz: fsx },
+    { op: "highpass", cutoffHz: 1e-4, sampleRateHz: fsx },
+    { op: "slewLimit", maxRatePerSecond: 1e9, sampleRateHz: fsx },
+  ];
+  const x = Array.from({ length: 64 }, (_, i) => Math.sin(i * 0.3));
+  const y = filterChainSamples(x, extremeStages);
+  assert.equal(y.length, 64);
+  assert.ok(Object.isFrozen(y), "chain output frozen");
+  assert.ok(y.every(Number.isFinite), `extreme chain output ${y.slice(0, 4)}`);
+  assert.deepEqual(filterChainSamples(x, extremeStages), y, "deterministic");
+  // alternating full-range input overflows the one-pole state and refuses
+  assert.throws(
+    () =>
+      filterChainSamples(
+        Array.from({ length: 16 }, (_, i) => (i % 2 ? 1.7e308 : -1.7e308)),
+        [{ op: "lowpass", cutoffHz: 8, sampleRateHz: fsx }]
+      ),
+    R
+  );
+  // 2) control path at extremes: bounded finite x, envelope preserved exactly
+  const sig = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / fsx, steps: 63 });
+  const cStages: readonly FilterChainStage[] = [
+    { op: "biquad", kind: "notch", cutoffHz: 63.999, q: 0.01, sampleRateHz: fsx },
+    { op: "slewLimit", maxRatePerSecond: 1e-6, sampleRateHz: fsx },
+    { op: "asymSmooth", attackCutoffHz: 63.999, releaseCutoffHz: 1e-4, sampleRateHz: fsx },
+  ];
+  const c = filterChainControl(sig, cStages);
+  assert.equal(c.control.length, sig.control.length);
+  assert.ok(c.control.every((p) => Number.isFinite(p.x)), "control x finite");
+  assert.ok(
+    c.control.every((p, i) => p.envelope === sig.control[i]!.envelope),
+    "envelope preserved through extreme stages",
+  );
+  // 3) LTI extreme response at an interior frequency: finite, normalised
+  //    phase, delay relation exact; documented edge refusals still fire
+  const lti: readonly FilterChainStage[] = [
+    { op: "biquad", kind: "lowpass2", cutoffHz: 1e-4, q: 32, sampleRateHz: fsx },
+    { op: "biquad", kind: "highpass2", cutoffHz: 63.999, q: 32, sampleRateHz: fsx },
+    { op: "biquad", kind: "peaking", cutoffHz: 63.999, q: 32, gainDb: 36, sampleRateHz: fsx },
+    { op: "biquad", kind: "lowshelf", cutoffHz: 1e-4, q: 0.01, gainDb: -36, sampleRateHz: fsx },
+    { op: "bandLimit", lowCutoffHz: 1e-4, highCutoffHz: 63.999, sampleRateHz: fsx },
+    { op: "lowpass", cutoffHz: 63.999, sampleRateHz: fsx },
+  ];
+  const r = filterChainResponse(8, lti);
+  assert.ok(
+    [r.magnitude, r.phaseRad, r.groupDelaySamples, r.groupDelaySeconds].every(Number.isFinite),
+    `extreme response ${JSON.stringify(r)}`,
+  );
+  assert.ok(r.magnitude > 0, `extreme magnitude ${r.magnitude}`);
+  assert.ok(r.phaseRad > -Math.PI && r.phaseRad <= Math.PI);
+  assert.equal(r.groupDelaySeconds, r.groupDelaySamples / fsx);
+  assert.throws(() => filterChainResponse(0, lti), R, "vanishing numerator at DC");
+  assert.throws(() => filterChainResponse(fsx / 2, lti), R, "vanishing numerator at Nyquist");
+  // 4) extreme step responses: the slow chain refuses honestly (window too
+  //    short for its 1e-4 corners) while the near-Nyquist chain measures
+  const slow: readonly FilterChainStage[] = [
+    { op: "biquad", kind: "lowpass2", cutoffHz: 1e-4, q: 32, sampleRateHz: fsx },
+    { op: "biquad", kind: "lowshelf", cutoffHz: 1e-4, q: 0.01, gainDb: -36, sampleRateHz: fsx },
+    { op: "lowpass", cutoffHz: 63.999, sampleRateHz: fsx },
+  ];
+  assert.throws(() => filterChainStepResponse(slow, 512), R, "slow extreme chain refuses within window");
+  const slowDc = filterChainDcSummary(slow);
+  assert.ok(Number.isFinite(slowDc.chainDcGain) && slowDc.chainDcGain > 0, `slow dc ${slowDc.chainDcGain}`);
+  const fast: readonly FilterChainStage[] = [
+    { op: "biquad", kind: "lowpass2", cutoffHz: 63.999, q: 32, sampleRateHz: fsx },
+    { op: "biquad", kind: "peaking", cutoffHz: 63.999, q: 32, gainDb: 36, sampleRateHz: fsx },
+    { op: "biquad", kind: "highshelf", cutoffHz: 63.999, q: 0.01, gainDb: -36, sampleRateHz: fsx },
+    { op: "lowpass", cutoffHz: 63.999, sampleRateHz: fsx },
+  ];
+  const st = filterChainStepResponse(fast, 512);
+  assert.ok(
+    [st.finalValue, st.riseTimeSamples, st.riseTimeSeconds, st.peakValue, st.overshootFraction, st.settlingSamples].every(Number.isFinite),
+    `fast step ${JSON.stringify(st)}`,
+  );
+  assert.equal(st.finalValue, filterChainDcSummary(fast).chainDcGain, "finalValue equals shipped DC product");
+  assert.ok(st.riseTimeSamples < 5, `fast rise ${st.riseTimeSamples}`);
+  assert.ok(st.settlingSamples >= 1 && st.settlingSamples <= 10, `fast settle ${st.settlingSamples}`);
+  assert.ok(st.overshootFraction >= 0 && st.overshootFraction < 0.1, `fast overshoot ${st.overshootFraction}`);
+  // 5) DC product stays finite at the 16-stage cap with maximum shelf gains
+  const shelves: readonly FilterChainStage[] = Array.from({ length: 16 }, () => ({
+    op: "biquad" as const,
+    kind: "lowshelf" as const,
+    cutoffHz: 32,
+    q: Math.SQRT1_2,
+    gainDb: 36,
+    sampleRateHz: fsx,
+  }));
+  const d16 = filterChainDcSummary(shelves);
+  assert.ok(Number.isFinite(d16.chainDcGain) && d16.chainDcGain > 1e28, `16-shelf dc ${d16.chainDcGain}`);
+});

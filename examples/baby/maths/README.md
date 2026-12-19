@@ -70,6 +70,41 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 46: numerical quality at extreme chain stage parameters
+
+Test-only pass (no source change): pins how the chain helpers behave when
+every stage sits at its documented parameter edge — cutoffs `1e-4`/`63.999`
+Hz at 128 Hz, `q` `0.01`/`32`, gains `±36 dB`, slew rates `1e-6`/`1e9` per
+second, asym corners swapped to the extremes, and the 16-stage cap with
+maximum shelf gains.
+
+`tests/baby_maths_chain.test.ts` T18 pins, all measured from the shipped
+modules:
+
+- **Sample path:** a 12-stage extreme chain over a bounded sinusoid returns a
+  frozen array of 64 finite values, deterministic; alternating `±1.7e308`
+  input refuses `RANGE` at sample 1 (the batch-11 per-sample guard fires on
+  the chain path before any non-finite escapes).
+- **Control path:** extreme stages keep every control x finite and preserve
+  the envelope exactly, point for point.
+- **Response:** the LTI extreme chain at an interior 8 Hz is finite with
+  phase in `(-π, π]` and `groupDelaySeconds = groupDelaySamples / 128`
+  exactly; documented vanishing-numerator refusals still fire at DC and
+  Nyquist.
+- **Step:** the slow extreme chain (`1e-4 Hz` corners) refuses `RANGE`
+  honestly — the 512-sample window cannot reach 10% of its DC product —
+  while its DC summary stays finite; the near-Nyquist chain measures with
+  finite metrics, `finalValue` exactly equal to the shipped DC product,
+  rise `< 5` samples, settling in `[1, 10]`, overshoot in `[0, 0.1)`.
+- **DC product:** 16 stacked `+36 dB` lowshelves report
+  `chainDcGain = 6.310e28`, finite at the stage cap.
+
+Evidence (`lab_evidence.json` fingerprint `f19d5dcb`, superseding
+`ee8d5712`): `chainExtremeNumerics` bundles the finiteness flags, the `RANGE`
+slow-step refusal, `fastStepFinalEqualsDc`, and the 16-shelf DC gain, with
+two `verify.mjs` gates. Receipt filed in `receipts/batch-46.md`.
+`npm test` **636/636 pass**.
+
 ## Batch 45: band-limit response anchor summary — `BandLimitResponseSummary`, `bandLimitResponseSummary`
 
 Frozen anchor summary of the band-limit cascade response, composing shipped
