@@ -1,0 +1,355 @@
+{
+  "lanes": {
+    "sound": {
+      "track": "velvet_funk_A+velvet_funk_B+velvet_funk_C+snare_fill_fill",
+      "velocity": 318,
+      "accent": 23,
+      "push": "1/80 preserved"
+    },
+    "maths": {
+      "cartridge": "baby.maths.velvet-cartridge-evidence.v1",
+      "fingerprint": "c95b2793",
+      "signals": [
+        "breathe",
+        "spiralDrawOn",
+        "tileRotation"
+      ],
+      "spiralPairs": 513,
+      "fieldVerified": true
+    },
+    "graphics": {
+      "piece": "velvet-spiral",
+      "frames": 12
+    }
+  },
+  "timebase": {
+    "assumption": "one beat = 60/98 s and the push grid is 80 sub-steps per quarter-beat, so every onset lands on sample index 80k; correct us and we regenerate",
+    "bpm": 98,
+    "dt": 0.007653061224489796,
+    "durationS": 22.04081632653061,
+    "quarterBeats": 36,
+    "steps": 2880,
+    "subStepsPerBeat": 80
+  },
+  "frames": [
+    {
+      "frame": 0,
+      "beat": 0,
+      "tileRotationX": "0.0000",
+      "breathe": "1.0000",
+      "drawOn": "0.9902",
+      "stats": [
+        235,
+        4,
+        3786.372,
+        1490,
+        1041.864
+      ]
+    },
+    {
+      "frame": 1,
+      "beat": 3,
+      "tileRotationX": "1.0000",
+      "breathe": "1.0000",
+      "drawOn": "-0.1585",
+      "stats": [
+        270,
+        4,
+        5549.831,
+        1490,
+        1041.864
+      ]
+    },
+    {
+      "frame": 2,
+      "beat": 6,
+      "tileRotationX": "0.0000",
+      "breathe": "1.0000",
+      "drawOn": "-0.2462",
+      "stats": [
+        307,
+        4,
+        7401.916,
+        1490,
+        1041.864
+      ]
+    },
+    {
+      "frame": 3,
+      "beat": 9,
+      "tileRotationX": "-1.0000",
+      "breathe": "1.0000",
+      "drawOn": "0.0865",
+      "stats": [
+        343,
+        4,
+        9218.265,
+        1490,
+        1041.864
+      ]
+    },
+    {
+      "frame": 4,
+      "beat": 12,
+      "tileRotationX": "-0.0000",
+      "breathe": "1.0000",
+      "drawOn": "0.0531",
+      "stats": [
+        381,
+        4,
+        11070.154,
+        1490,
+        1041.864
+      ]
+    },
+    {
+      "frame": 5,
+      "beat": 15,
+      "tileRotationX": "1.0000",
+      "breathe": "1.0000",
+      "drawOn": "-0.0331",
+      "stats": [
+        416,
+        4,
+        12833.614,
+        1490,
+        1041.864
+      ]
+    },
+    {
+      "frame": 6,
+      "beat": 18,
+      "tileRotationX": "0.0000",
+      "breathe": "1.0000",
+      "drawOn": "-0.0089",
+      "stats": [
+        446,
+        4,
+        14346.22,
+        1490,
+        1041.864
+      ]
+    },
+    {
+      "frame": 7,
+      "beat": 21,
+      "tileRotationX": "-1.0000",
+      "breathe": "1.0000",
+      "drawOn": "0.0107",
+      "stats": [
+        471,
+        4,
+        15570.089,
+        1490,
+        1041.864
+      ]
+    },
+    {
+      "frame": 8,
+      "beat": 24,
+      "tileRotationX": "-0.0000",
+      "breathe": "1.0000",
+      "drawOn": "0.0006",
+      "stats": [
+        497,
+        4,
+        16787.894,
+        1490,
+        1041.864
+      ]
+    },
+    {
+      "frame": 9,
+      "beat": 27,
+      "tileRotationX": "1.0000",
+      "breathe": "1.0000",
+      "drawOn": "-0.0031",
+      "stats": [
+        532,
+        4,
+        18545.439,
+        1490,
+        1041.864
+      ]
+    },
+    {
+      "frame": 10,
+      "beat": 30,
+      "tileRotationX": "0.0000",
+      "breathe": "1.0000",
+      "drawOn": "0.0004",
+      "stats": [
+        568,
+        4,
+        20358.593,
+        1490,
+        1041.864
+      ]
+    },
+    {
+      "frame": 11,
+      "beat": 33,
+      "tileRotationX": "-1.0000",
+      "breathe": "1.0000",
+      "drawOn": "0.0008",
+      "stats": [
+        579,
+        4,
+        20967.394,
+        1490,
+        1041.864
+      ]
+    }
+  ],
+  "analysis": {
+    "subjectId": "velvet-spiral-hero",
+    "framework": "graphics",
+    "kind": "structure",
+    "metrics": [
+      {
+        "name": "elementCount",
+        "value": 497,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "bboxWidth",
+        "value": 1400,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "bboxHeight",
+        "value": 1041.8637356444663,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "uniqueColours",
+        "value": 4,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "textCount",
+        "value": 3,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "minTextSize",
+        "value": 17,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "contrastMin",
+        "value": 4.15,
+        "unit": "ratio",
+        "precision": "exact"
+      },
+      {
+        "name": "contrastFailures",
+        "value": 1,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "coverageRatio",
+        "value": 0.451,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "negativeSpace",
+        "value": 0.549,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "edgeDensity",
+        "value": 0.0107,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "overlapPairs",
+        "value": 665,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "textOverlapPairs",
+        "value": 0,
+        "unit": "count",
+        "precision": "approximate"
+      },
+      {
+        "name": "textObstructions",
+        "value": 4,
+        "unit": "count",
+        "precision": "approximate"
+      },
+      {
+        "name": "symmetryScore",
+        "value": 0.888,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ1",
+        "value": 0.243,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ2",
+        "value": 0.466,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ3",
+        "value": 0.218,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ4",
+        "value": 0.072,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "focalQuadrant",
+        "value": 2,
+        "unit": "index",
+        "precision": "estimated"
+      }
+    ],
+    "descriptors": [
+      "mid-density",
+      "text-contrast-risk",
+      "near-symmetric",
+      "weight-concentrated"
+    ],
+    "warnings": [
+      "1 text element(s) below WCAG AA 4.5:1 against the background",
+      "bbox overlaps are numerous; check occlusion intent",
+      "text is crossed by 4 other element(s); check legibility"
+    ],
+    "uncertainty": [
+      "visual weight is a geometric ink proxy (area x opacity); colour salience is not modelled",
+      "coverage comes from a 32x32 occupancy grid over axis-aligned bounding boxes (approximate shapes; overlaps do not double count)",
+      "symmetry compares element centroids only (mirror about the vertical axis)",
+      "text metrics approximate glyph mass from character count and size"
+    ]
+  },
+  "clipped": [
+    1,
+    8,
+    70,
+    93,
+    114
+  ]
+}
