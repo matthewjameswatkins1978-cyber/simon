@@ -1,0 +1,12 @@
+// baby.maths facade sample — the rotation-cell control pattern.
+// This exact source is checked (expectedStatus: "valid") by
+// tests/baby_maths_contribution.test.ts against the reference manifest,
+// so it cannot silently rot when the language moves.
+
+on go(step_idx: num) -> { state: num, actions: list<action> } {
+  let k = step_idx + 1
+  let quad = k % 4
+  let x = if quad == 0 { 1 } else { if quad == 1 { 0 } else { if quad == 2 { -1 } else { 0 } } }
+  let y = if quad == 0 { 0 } else { if quad == 1 { 1 } else { if quad == 2 { 0 } else { -1 } } }
+  { state: x * 100 + y, actions: [] }
+}
