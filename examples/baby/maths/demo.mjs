@@ -494,6 +494,16 @@ const extremeDc16 = filterChainDcSummary(
   Array.from({ length: 16 }, () => ({ op: "biquad", kind: "lowshelf", cutoffHz: 32, q: Math.SQRT1_2, gainDb: 36, sampleRateHz: FS_DESIGN })),
 );
 console.log(`  chain extreme numerics: ${extremeY.length} samples finite ${extremeY.every(Number.isFinite)}, resp@8Hz ${extremeResp.magnitude.toExponential(3)}, slow step refusal ${extremeSlowStep}, fast step final ${extremeFastStep.finalValue} (dc match ${extremeFastStep.finalValue === extremeFastDc}), 16-shelf dc ${extremeDc16.chainDcGain.toExponential(3)}`);
+// Batch 47: extreme step responses across the family — fast sections measure,
+// slow sections refuse honestly inside the window.
+const exBqFast = biquadStepResponse({ kind: "lowpass2", cutoffHz: 63.999, q: 32, sampleRateHz: FS_DESIGN }, 512);
+const exBqSlow = extremeCodeOf(() => biquadStepResponse({ kind: "lowpass2", cutoffHz: 1e-4, q: 32, sampleRateHz: FS_DESIGN }, 512));
+const exOpFast = onePoleStepResponse({ kind: "lowpass", cutoffHz: 63.999, sampleRateHz: FS_DESIGN }, 512);
+const exOpSlow = extremeCodeOf(() => onePoleStepResponse({ kind: "lowpass", cutoffHz: 1e-4, sampleRateHz: FS_DESIGN }, 512));
+const exAsymSlow = extremeCodeOf(() => asymSmoothStepResponse({ attackCutoffHz: 1e-4, releaseCutoffHz: 63.999, sampleRateHz: FS_DESIGN }, 512));
+const exSlewFast = slewLimitStepResponse({ maxRatePerSecond: 1e9, sampleRateHz: FS_DESIGN }, 512);
+const exSlewSlow = extremeCodeOf(() => slewLimitStepResponse({ maxRatePerSecond: 1e-6, sampleRateHz: FS_DESIGN }, 512));
+console.log(`  extreme step responses: bq fast rise ${exBqFast.riseTimeSamples.toFixed(4)} samples (overshoot ${exBqFast.overshootFraction.toExponential(2)}) / slow ${exBqSlow}; one-pole fast rise ${exOpFast.riseTimeSamples.toFixed(4)} / slow ${exOpSlow}; asym slow ${exAsymSlow}; slew fast rise ${exSlewFast.riseTimeSamples} settle ${exSlewFast.settlingSamples} / slow ${exSlewSlow}`);
 const chainEnvelopeKept = chainControl.control.every((p, i) => p.envelope === jitterWalk.control[i].envelope);
 const asymStepResp = asymSmoothStepResponse({ attackCutoffHz: 4, releaseCutoffHz: 12, sampleRateHz: FS_DESIGN }, 256);
 const slewStepResp = slewLimitStepResponse({ maxRatePerSecond: 16, sampleRateHz: FS_DESIGN }, 256);
@@ -1061,6 +1071,19 @@ const report = {
     fastStepFinalEqualsDc: extremeFastStep.finalValue === extremeFastDc,
     fastStepOvershoot: extremeFastStep.overshootFraction,
     dc16ShelfGain: extremeDc16.chainDcGain,
+  },
+  extremeStepResponses: {
+    bqFastFinal: exBqFast.finalValue,
+    bqFastRise: exBqFast.riseTimeSamples,
+    bqFastSettle: exBqFast.settlingSamples,
+    bqFastOvershoot: exBqFast.overshootFraction,
+    bqSlowRefusal: exBqSlow,
+    onePoleFastRise: exOpFast.riseTimeSamples,
+    onePoleSlowRefusal: exOpSlow,
+    asymSlowRefusal: exAsymSlow,
+    slewFastRise: exSlewFast.riseTimeSamples,
+    slewFastSettle: exSlewFast.settlingSamples,
+    slewSlowRefusal: exSlewSlow,
   },
   traces: {
     kind: circleTrace.kind,

@@ -70,6 +70,37 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 47: extreme step responses across the family
+
+Test-only pass (no source change): pins how the step-response family behaves
+at its parameter edges — fast sections measure, slow sections refuse
+honestly inside the window.
+
+`tests/baby_maths_biquad.test.ts` T32 (biquad) and
+`tests/baby_maths_filter.test.ts` T35 (one-pole / asym / slew), all values
+measured from the shipped modules:
+
+- **Fast, near-Nyquist sections measure:** `lowpass2` at `63.999 Hz`,
+  `q = 32` gives `finalValue` equal to the shipped DC gain within `1e-12`,
+  rise in `(0, 2)` samples, settling in `[1, 5]`, overshoot in `[0, 0.01)`
+  (measured `1.38e-6`), `monotone = false`; a `-36 dB` lowshelf settles at
+  `10^(-36/20)` (equal to shipped `biquadGain(0)`), a `+36 dB` peaking at
+  unity DC — both with finite fast metrics; the one-pole and asym fast cases
+  rise in `(0, 2)` samples and settle in `[1, 5]`, one-pole monotone.
+- **Slow sections refuse honestly:** `1e-4 Hz` cutoffs (biquad and one-pole,
+  `1e-4 Hz` attack corner for asym) and a `1e-6 per second` slew all refuse
+  `RANGE` — the 512-sample window cannot reach 10% of `finalValue`.
+- **Slew at `1e9 per second`:** one-sample ramp — rise exactly `0.8` samples
+  (within `1e-12`), `riseTimeSeconds = riseTimeSamples / 128`, settling
+  `1`, peak at sample `1` with value `1`, zero overshoot, monotone.
+- Window (`maxSamples = 1`) and spec refusals (cutoff at Nyquist, `q = 33`)
+  still hold at the extremes; determinism pinned at the extremes.
+
+Evidence (`lab_evidence.json` fingerprint `0d99a379`, superseding
+`f19d5dcb`): `extremeStepResponses` bundles the fast rise/overshoot values
+and the four `RANGE` refusal codes, with two `verify.mjs` gates. Receipt
+filed in `receipts/batch-47.md`. `npm test` **638/638 pass**.
+
 ## Batch 46: numerical quality at extreme chain stage parameters
 
 Test-only pass (no source change): pins how the chain helpers behave when

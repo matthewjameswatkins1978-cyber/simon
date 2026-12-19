@@ -1082,3 +1082,48 @@ test("T31: extreme Q/cutoff numerics — half-angle numerators, bounded anchors,
   // deterministic
   assert.deepEqual(biquadCoefficients({ kind: "lowpass2", cutoffHz: tinyFc, q: Math.SQRT1_2 }, fs), tiny);
 });
+
+test("T32: extreme step responses — fast sections measure, slow sections refuse honestly", () => {
+  const R = throwsCode("RANGE");
+  const fsx = 128;
+  // near-Nyquist q=32 lowpass2: fast, finite metrics, tiny measured overshoot
+  const fastLp = biquadStepResponse({ kind: "lowpass2", cutoffHz: 63.999, q: 32, sampleRateHz: fsx }, 512);
+  assert.ok(
+    [fastLp.finalValue, fastLp.riseTimeSamples, fastLp.riseTimeSeconds, fastLp.peakValue, fastLp.overshootFraction, fastLp.settlingSamples].every(Number.isFinite),
+    `fast lp ${JSON.stringify(fastLp)}`,
+  );
+  assert.ok(Math.abs(fastLp.finalValue - 1) < 1e-12, `final ${fastLp.finalValue}`);
+  assert.equal(fastLp.finalValue, biquadGain(0, { kind: "lowpass2", cutoffHz: 63.999, q: 32, sampleRateHz: fsx }));
+  assert.ok(fastLp.riseTimeSamples > 0 && fastLp.riseTimeSamples < 2, `rise ${fastLp.riseTimeSamples}`);
+  assert.ok(fastLp.settlingSamples >= 1 && fastLp.settlingSamples <= 5, `settle ${fastLp.settlingSamples}`);
+  assert.ok(fastLp.overshootFraction >= 0 && fastLp.overshootFraction < 0.01, `overshoot ${fastLp.overshootFraction}`);
+  assert.equal(fastLp.monotone, false, "q=32 section is not monotone");
+  // the same section at a 1e-4 Hz cutoff cannot reach 10% inside the window
+  assert.throws(
+    () => biquadStepResponse({ kind: "lowpass2", cutoffHz: 1e-4, q: 32, sampleRateHz: fsx }, 512),
+    R,
+    "slow extreme section refuses honestly",
+  );
+  // -36 dB lowshelf near Nyquist: final value is the shipped DC gain
+  const shelf = biquadStepResponse({ kind: "lowshelf", cutoffHz: 63.999, q: 0.01, gainDb: -36, sampleRateHz: fsx }, 512);
+  const shelfA = Math.pow(10, -36 / 40);
+  assert.ok(Math.abs(shelf.finalValue - shelfA * shelfA) < 1e-12 * shelfA * shelfA, `shelf final ${shelf.finalValue}`);
+  assert.equal(shelf.finalValue, biquadGain(0, { kind: "lowshelf", cutoffHz: 63.999, q: 0.01, gainDb: -36, sampleRateHz: fsx }));
+  assert.ok(shelf.riseTimeSamples > 0 && shelf.riseTimeSamples < 2, `shelf rise ${shelf.riseTimeSamples}`);
+  assert.ok(shelf.overshootFraction >= 0 && shelf.overshootFraction < 0.1, `shelf overshoot ${shelf.overshootFraction}`);
+  assert.ok(Number.isFinite(shelf.peakValue));
+  // +36 dB peaking near Nyquist: DC unity, finite fast metrics
+  const pk = biquadStepResponse({ kind: "peaking", cutoffHz: 63.999, q: 32, gainDb: 36, sampleRateHz: fsx }, 512);
+  assert.ok(Math.abs(pk.finalValue - 1) < 1e-12, `peaking final ${pk.finalValue}`);
+  assert.ok(pk.riseTimeSamples > 0 && pk.riseTimeSamples < 2, `peaking rise ${pk.riseTimeSamples}`);
+  assert.ok(pk.overshootFraction >= 0 && pk.overshootFraction < 0.01, `peaking overshoot ${pk.overshootFraction}`);
+  // deterministic at the extremes
+  assert.deepEqual(
+    biquadStepResponse({ kind: "lowpass2", cutoffHz: 63.999, q: 32, sampleRateHz: fsx }, 512),
+    fastLp,
+  );
+  // window and spec refusals still hold at the extremes
+  assert.throws(() => biquadStepResponse({ kind: "lowpass2", cutoffHz: 63.999, q: 32, sampleRateHz: fsx }, 1), R);
+  assert.throws(() => biquadStepResponse({ kind: "lowpass2", cutoffHz: 64, q: 32, sampleRateHz: fsx }, 512), R);
+  assert.throws(() => biquadStepResponse({ kind: "lowpass2", cutoffHz: 63.999, q: 33, sampleRateHz: fsx }, 512), R);
+});

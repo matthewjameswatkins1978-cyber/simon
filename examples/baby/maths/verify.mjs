@@ -1506,5 +1506,51 @@ check(
     Number.isFinite(xnEv.dc16ShelfGain) && xnEv.dc16ShelfGain > 1e28
 );
 
+// batch 47: extreme step responses replay — fast measures, slow refuses
+const esEv = file.evidence.extremeStepResponses;
+const esCodeOf = (fn) => {
+  try {
+    fn();
+    return "none";
+  } catch (e) {
+    return e && e.code ? e.code : String(e);
+  }
+};
+const esBqFast = biquadStepResponse({ kind: "lowpass2", cutoffHz: 63.999, q: 32, sampleRateHz: 128 }, 512);
+const esBqSlow = esCodeOf(() => biquadStepResponse({ kind: "lowpass2", cutoffHz: 1e-4, q: 32, sampleRateHz: 128 }, 512));
+const esOpFast = onePoleStepResponse({ kind: "lowpass", cutoffHz: 63.999, sampleRateHz: 128 }, 512);
+const esOpSlow = esCodeOf(() => onePoleStepResponse({ kind: "lowpass", cutoffHz: 1e-4, sampleRateHz: 128 }, 512));
+const esAsymSlow = esCodeOf(() => asymSmoothStepResponse({ attackCutoffHz: 1e-4, releaseCutoffHz: 63.999, sampleRateHz: 128 }, 512));
+const esSlewFast = slewLimitStepResponse({ maxRatePerSecond: 1e9, sampleRateHz: 128 }, 512);
+const esSlewSlow = esCodeOf(() => slewLimitStepResponse({ maxRatePerSecond: 1e-6, sampleRateHz: 128 }, 512));
+check(
+  "extremeStepResponses replays from the shipped modules",
+  esBqFast.finalValue === esEv.bqFastFinal &&
+    esBqFast.riseTimeSamples === esEv.bqFastRise &&
+    esBqFast.settlingSamples === esEv.bqFastSettle &&
+    esBqFast.overshootFraction === esEv.bqFastOvershoot &&
+    esBqSlow === esEv.bqSlowRefusal &&
+    esOpFast.riseTimeSamples === esEv.onePoleFastRise &&
+    esOpSlow === esEv.onePoleSlowRefusal &&
+    esAsymSlow === esEv.asymSlowRefusal &&
+    esSlewFast.riseTimeSamples === esEv.slewFastRise &&
+    esSlewFast.settlingSamples === esEv.slewFastSettle &&
+    esSlewSlow === esEv.slewSlowRefusal
+);
+check(
+  "extremeStepResponses identities hold in the bundled evidence",
+  Math.abs(esEv.bqFastFinal - 1) <= 1e-12 &&
+    esEv.bqFastRise > 0 && esEv.bqFastRise < 2 &&
+    esEv.bqFastSettle >= 1 && esEv.bqFastSettle <= 5 &&
+    esEv.bqFastOvershoot >= 0 && esEv.bqFastOvershoot < 0.01 &&
+    esEv.bqSlowRefusal === "RANGE" &&
+    esEv.onePoleFastRise > 0 && esEv.onePoleFastRise < 2 &&
+    esEv.onePoleSlowRefusal === "RANGE" &&
+    esEv.asymSlowRefusal === "RANGE" &&
+    Math.abs(esEv.slewFastRise - 0.8) <= 1e-12 &&
+    esEv.slewFastSettle === 1 &&
+    esEv.slewSlowRefusal === "RANGE"
+);
+
 console.log(ok ? "verification: PASS" : "verification: FAIL");
 process.exitCode = ok ? 0 : 1;

@@ -1500,3 +1500,46 @@ test("T34: bandLimitResponseSummary reports shipped anchor gains and centre resp
   assert.equal(wide.dcGain, 0);
   assert.notEqual(wide.centerGain, d.centerGain);
 });
+
+test("T35: extreme step responses for one-pole, asym and slew stages", () => {
+  const R = throwsCode("RANGE");
+  const fsx = 128;
+  // one-pole at the Nyquist edge: fast, exact DC, monotone
+  const fast = onePoleStepResponse({ kind: "lowpass", cutoffHz: 63.999, sampleRateHz: fsx }, 512);
+  assert.ok(
+    [fast.finalValue, fast.riseTimeSamples, fast.riseTimeSeconds, fast.settlingSamples].every(Number.isFinite),
+    `fast one-pole ${JSON.stringify(fast)}`,
+  );
+  assert.equal(fast.finalValue, 1);
+  assert.ok(fast.riseTimeSamples > 0 && fast.riseTimeSamples < 2, `rise ${fast.riseTimeSamples}`);
+  assert.ok(fast.settlingSamples >= 1 && fast.settlingSamples <= 5, `settle ${fast.settlingSamples}`);
+  assert.equal(fast.monotone, true);
+  // a 1e-4 Hz corner cannot reach 10% of finalValue inside 512 samples
+  assert.throws(() => onePoleStepResponse({ kind: "lowpass", cutoffHz: 1e-4, sampleRateHz: fsx }, 512), R);
+  // asym smoothing: the upward step follows the attack corner only
+  const asymFast = asymSmoothStepResponse({ attackCutoffHz: 63.999, releaseCutoffHz: 1e-4, sampleRateHz: fsx }, 512);
+  assert.ok(Number.isFinite(asymFast.riseTimeSamples) && asymFast.riseTimeSamples < 2, `asym rise ${asymFast.riseTimeSamples}`);
+  assert.ok(asymFast.settlingSamples >= 1 && asymFast.settlingSamples <= 5, `asym settle ${asymFast.settlingSamples}`);
+  assert.equal(asymFast.finalValue, 1);
+  assert.throws(() => asymSmoothStepResponse({ attackCutoffHz: 1e-4, releaseCutoffHz: 63.999, sampleRateHz: fsx }, 512), R);
+  // slew limiter at 1e9 per second: one-sample ramp, exact 0.8-sample rise
+  const slewFast = slewLimitStepResponse({ maxRatePerSecond: 1e9, sampleRateHz: fsx }, 512);
+  assert.ok(Math.abs(slewFast.riseTimeSamples - 0.8) < 1e-12, `slew rise ${slewFast.riseTimeSamples}`);
+  assert.equal(slewFast.riseTimeSeconds, slewFast.riseTimeSamples / fsx);
+  assert.equal(slewFast.settlingSamples, 1);
+  assert.equal(slewFast.peakSample, 1);
+  assert.equal(slewFast.peakValue, 1);
+  assert.equal(slewFast.overshootFraction, 0);
+  assert.equal(slewFast.monotone, true);
+  assert.equal(slewFast.finalValue, 1);
+  // a 1e-6 per second slew cannot reach 10% inside the window
+  assert.throws(() => slewLimitStepResponse({ maxRatePerSecond: 1e-6, sampleRateHz: fsx }, 512), R);
+  // deterministic at the extremes
+  assert.deepEqual(
+    slewLimitStepResponse({ maxRatePerSecond: 1e9, sampleRateHz: fsx }, 512),
+    slewFast,
+  );
+  // window refusals still hold
+  assert.throws(() => slewLimitStepResponse({ maxRatePerSecond: 1e9, sampleRateHz: fsx }, 1), R);
+  assert.throws(() => onePoleStepResponse({ kind: "lowpass", cutoffHz: 63.999, sampleRateHz: fsx }, 1), R);
+});
