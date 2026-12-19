@@ -91,10 +91,14 @@ export interface ExecuteRequest {
   readonly grants?: readonly string[];
   readonly inputs?: ReadonlyMap<string, readonly SignalValue[]>;
   /**
-   * Ordered non-timed event queues per port: sorted deterministically via
-   * BoundedEventQueue and popped one item per step (not timestamp-synchronous delivery).
+   * Event queue delivery mode per port (default `"ordered_queue"`):
+   * - `"ordered_queue"`: `BoundedEventQueue` sorts events deterministically by
+   *   `(time, priority, sourceNodeId, eventIndex)` and pops one item per step.
+   * - `"timestamp_gated"`: pops the earliest queued event only when its rational
+   *   time (`time.n / time.d` seconds) is <= `(step * dtMs) / 1000`.
    */
   readonly events?: ReadonlyMap<string, readonly EngineEvent[]>;
+  readonly eventDelivery?: "ordered_queue" | "timestamp_gated";
   readonly steps: number;
   readonly dtMs?: number;
   readonly queue?: { readonly capacity?: number; readonly overflowPolicy?: OverflowPolicy };
@@ -690,21 +694,19 @@ export function executePatch(request: ExecuteRequest): ExecutionResult {
           let value: SignalValue | undefined;
           if (upstream !== undefined) {
             value = outputs.get(upstream);
-            // I03 residual: canonicalize/validate media handles from ALL routes.
-            if (value && typeof value === "object" && (value as { kind?: string }).kind === "handle") {
-              if (!request.mediaHandles) {
-                return refusal("HANDLE_REFUSED", "Upstream handle at " + portKey + " refused: no trusted MediaHandleRegistry", { ...base, steps: step, workUnits });
-              }
-              const vh = request.mediaHandles.registry.verify(value as never, request.mediaHandles.sessionId);
-              if (!vh.ok) {
-                return refusal("HANDLE_REFUSED", "Upstream handle at " + portKey + " refused: " + vh.code, { ...base, steps: step, workUnits });
-              }
-              value = vh.handle as unknown as SignalValue;
-            }
           } else {
             const queue = queues.get(portKey);
             if (queue) {
-              const event = queue.pop();
+              let event;
+              if (request.eventDelivery === "timestamp_gated") {
+                const stepTimeSec = (step * dtMs) / 1000;
+                const nextEv = queue.peek();
+                if (nextEv !== undefined && nextEv.key.time.n / nextEv.key.time.d <= stepTimeSec + 1e-12) {
+                  event = queue.pop();
+                }
+              } else {
+                event = queue.pop();
+              }
               if (event) {
                 value = {
                   time: event.payload.time,

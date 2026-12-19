@@ -750,3 +750,190 @@ test("I03 residual: wired upstream handles validated before host kernel, malform
     if (origCryptoDesc) Object.defineProperty(globalThis, "crypto", origCryptoDesc);
   }
 });
+
+test("INTEGRATE-004: timestamp_gated event delivery fires only at or after event timestamp", () => {
+  const evtComp = {
+    componentId: "baby.test.event_probe",
+    version: "1.0.0",
+    implementationDigest: `sha256:${sha256Hex("baby.test.event_probe")}`,
+    framework: "connect" as const,
+    purpose: "event timing probe",
+    status: "experimental" as const,
+    inputs: [
+      {
+        name: "ev_in",
+        direction: "in" as const,
+        simonType: TYPE_NUM,
+        signalKind: "event" as const,
+        rate: "event" as const,
+        unit: "none" as const,
+        cardinality: "single" as const,
+        required: false,
+      },
+    ],
+    outputs: [
+      {
+        name: "out",
+        direction: "out" as const,
+        simonType: TYPE_NUM,
+        signalKind: "control" as const,
+        rate: "control" as const,
+        unit: "none" as const,
+        cardinality: "single" as const,
+        required: true,
+      },
+    ],
+    semanticControls: [],
+    stateful: false,
+    seedPolicy: "none" as const,
+  };
+  const reg = connectRegistry([evtComp]);
+  const graph: PatchGraph = {
+    nodes: [{ id: "probe", componentId: "baby.test.event_probe", kind: "processor", params: {} }],
+    wires: [],
+    modulations: [],
+    timebase: { tempoBpm: makeRat(120, 1), meter: { num: 4, den: 4, beatUnit: "quarter" }, ppq: 960, sampleRate: 48000, fps: 4 },
+    seed: 1,
+  };
+  const seenByStep: Array<{ step: number; val: number | null }> = [];
+  const kernels = new Map<string, NodeKernel>([
+    [
+      "baby.test.event_probe",
+      (inputs, ctx) => {
+        const raw = inputs.get("ev_in") as { value?: number } | undefined;
+        const val = raw && typeof raw === "object" ? Number(raw.value) : null;
+        seenByStep.push({ step: ctx.step, val });
+        return new Map([["out", val ?? -1]]);
+      },
+    ],
+  ]);
+
+  // dtMs = 250ms => steps at t = 0.0, 0.25, 0.5, 0.75, 1.0
+  // Events at t = 0.0s, 0.5s, 1.0s must fire ONLY on steps 0, 2, 4 (never early on step 1 or 3).
+  const res = executePatch({
+    graph,
+    registry: reg,
+    kernels,
+    steps: 5,
+    dtMs: 250,
+    eventDelivery: "timestamp_gated",
+    events: new Map([
+      [
+        "probe.ev_in",
+        [
+          { time: makeRat(0, 1), value: 10 },
+          { time: makeRat(1, 2), value: 20 },
+          { time: makeRat(1, 1), value: 30 },
+        ],
+      ],
+    ]),
+  });
+  assert.equal(res.ok, true);
+  assert.deepEqual(seenByStep, [
+    { step: 0, val: 10 },
+    { step: 1, val: null },
+    { step: 2, val: 20 },
+    { step: 3, val: null },
+    { step: 4, val: 30 },
+  ]);
+});
+
+test("INTEGRATE-004: Velvet Funk full workflow, measured A/V timing, and fresh-process replay", async () => {
+  const pipelineUrl = pathToFileURL(path.resolve("examples/baby/velvet_funk/pipeline.mjs")).href;
+  const { runVelvetFunkPipeline, renderVelvetFunkFromCartridge } = (await import(pipelineUrl)) as {
+    runVelvetFunkPipeline: (opts?: { seed?: number; disableModulation?: boolean; renderPreviewFrames?: boolean }) => {
+      seed: number;
+      steps: number;
+      discovery: { diagnostics: readonly unknown[] };
+      connectTraceHash: string;
+      reopenedTraceHash: string;
+      reloadMediaMatches: boolean;
+      cartridge: { initialState: Record<string, unknown> };
+      media: {
+        wavSha256: string;
+        midiSha256: string;
+        heroSvgSha256: string;
+        pngSha256: string;
+        measuredTiming: {
+          audioDurationSec: number;
+          videoDurationSec: number;
+          avDeltaSec: number;
+          previewFps: number;
+        };
+      };
+    };
+    renderVelvetFunkFromCartridge: (cartridge: unknown, opts?: { renderPreviewFrames?: boolean }) => {
+      ok: boolean;
+      seed: number;
+      traceHash: string;
+      pins: readonly { componentId: string }[];
+      media: {
+        wavSha256: string;
+        midiSha256: string;
+        heroSvgSha256: string;
+        pngSha256: string;
+      };
+    };
+  };
+
+  const full = runVelvetFunkPipeline({ seed: 77, renderPreviewFrames: false });
+  assert.equal(full.reloadMediaMatches, true);
+  assert.equal(full.connectTraceHash, full.reopenedTraceHash);
+  assert.ok(full.discovery.diagnostics.length >= 1, "describePatch should surface wire mismatch before repair");
+  assert.ok(full.media.measuredTiming.audioDurationSec > 20);
+  assert.ok(
+    full.media.measuredTiming.avDeltaSec <= 1 / full.media.measuredTiming.previewFps,
+    `A/V delta ${full.media.measuredTiming.avDeltaSec} exceeded 1 frame`
+  );
+
+  // Causality: disabling modulation changes outputs
+  const unmodulated = runVelvetFunkPipeline({ seed: 77, disableModulation: true, renderPreviewFrames: false });
+  assert.notEqual(full.media.wavSha256, unmodulated.media.wavSha256);
+  assert.notEqual(full.media.heroSvgSha256, unmodulated.media.heroSvgSha256);
+
+  // Fresh-process CLI replay
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "simon-vf-replay-"));
+  try {
+    const cartPath = path.join(tmpDir, "vf.cartridge.json");
+    fs.writeFileSync(cartPath, JSON.stringify(full.cartridge), "utf8");
+    const stdout = execFileSync(process.execPath, [
+      path.resolve("examples/baby/velvet_funk/replay.mjs"),
+      cartPath,
+    ], { encoding: "utf8" });
+    const replayed = JSON.parse(stdout) as {
+      ok: boolean;
+      traceHash: string;
+      wavSha256: string;
+      midiSha256: string;
+      heroSvgSha256: string;
+      pngSha256: string;
+    };
+    assert.equal(replayed.ok, true);
+    assert.equal(replayed.traceHash, full.connectTraceHash);
+    assert.equal(replayed.wavSha256, full.media.wavSha256);
+    assert.equal(replayed.midiSha256, full.media.midiSha256);
+    assert.equal(replayed.heroSvgSha256, full.media.heroSvgSha256);
+    assert.equal(replayed.pngSha256, full.media.pngSha256);
+
+    // Modifying saved param inside cartridge changes traceHash & outputs while pins stay intact
+    const mutatedCart = JSON.parse(JSON.stringify(full.cartridge)) as {
+      initialState: { nodes: Array<{ id: string; params: Record<string, number> }> };
+    };
+    const mathsNode = mutatedCart.initialState.nodes.find((n) => n.id === "maths_trace");
+    assert.ok(mathsNode);
+    mathsNode.params.lfoCycles = 6;
+    const mutatedReplay = renderVelvetFunkFromCartridge(mutatedCart, { renderPreviewFrames: false });
+    assert.notEqual(mutatedReplay.traceHash, full.connectTraceHash);
+    assert.notEqual(mutatedReplay.media.wavSha256, full.media.wavSha256);
+    assert.equal(mutatedReplay.pins.length, 4);
+
+    // Tampered pin digest is refused
+    const tamperedPinCart = JSON.parse(JSON.stringify(full.cartridge)) as {
+      initialState: { babyPins: Array<{ implementationDigest: string }> };
+    };
+    tamperedPinCart.initialState.babyPins[0]!.implementationDigest = "sha256:" + "f".repeat(64);
+    assert.throws(() => renderVelvetFunkFromCartridge(tamperedPinCart), /COMPONENT_DIGEST_MISMATCH/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
