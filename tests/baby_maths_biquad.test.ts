@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import {
   biquadCoefficients,
   biquadGain,
+  biquadResponse,
   biquadSamples,
   biquadControl,
   BIQUAD_LIMITS,
@@ -350,4 +351,89 @@ test("T11: peaking gainDb validation refuses, and records carry dB in generator"
   assert.equal(JSON.stringify(again), JSON.stringify(out));
   const notchOut = biquadControl(sig, { kind: "notch", cutoffHz: fc, q: 2 });
   assert.ok(notchOut.generator.endsWith("Q2"), "non-peaking generator has no dB tag");
+});
+
+// hand frequency response from the hand coefficients (independent of the module)
+const wrapPi = (a: number): number => {
+  let x = a;
+  while (x > Math.PI) x -= 2 * Math.PI;
+  while (x <= -Math.PI) x += 2 * Math.PI;
+  return x;
+};
+const handResponse = (h: { b0: number; b1: number; b2: number; a1: number; a2: number }, fHz: number) => {
+  const w = (2 * Math.PI * fHz) / fs;
+  const nRe = h.b0 + h.b1 * Math.cos(w) + h.b2 * Math.cos(2 * w);
+  const nIm = -(h.b1 * Math.sin(w) + h.b2 * Math.sin(2 * w));
+  const dRe = 1 + h.a1 * Math.cos(w) + h.a2 * Math.cos(2 * w);
+  const dIm = -(h.a1 * Math.sin(w) + h.a2 * Math.sin(2 * w));
+  const d2 = dRe * dRe + dIm * dIm;
+  const hRe = (nRe * dRe + nIm * dIm) / d2;
+  const hIm = (nIm * dRe - nRe * dIm) / d2;
+  return { mag: Math.hypot(nRe, nIm) / Math.hypot(dRe, dIm), phase: Math.atan2(hIm, hRe) };
+};
+
+test("T12: response phase and group delay match the hand central-difference oracle", () => {
+  const cases: Array<{ kind: HandKind; gainDb: number }> = [
+    { kind: "lowpass2", gainDb: 0 },
+    { kind: "bandpass", gainDb: 0 },
+    { kind: "peaking", gainDb: 6 },
+    { kind: "highpass2", gainDb: 0 },
+  ];
+  for (const { kind, gainDb } of cases) {
+    const spec: BiquadSpec & { sampleRateHz: number } =
+      kind === "peaking" ? { kind, cutoffHz: fc, q: 2, gainDb, sampleRateHz: fs } : { kind, cutoffHz: fc, q: 2, sampleRateHz: fs };
+    const h = handCoefficients(fc, 2, kind, gainDb);
+    for (const f of [0.5, 2, 8, 14, 30]) {
+      const r = biquadResponse(f, spec);
+      const hand = handResponse(h, f);
+      assert.ok(Math.abs(r.magnitude - hand.mag) < 1e-12, `${kind} mag at ${f} Hz: ${r.magnitude} vs ${hand.mag}`);
+      assert.ok(Math.abs(wrapPi(r.phaseRad - hand.phase)) < 1e-12, `${kind} phase at ${f} Hz: ${r.phaseRad} vs ${hand.phase}`);
+      // central difference on the hand phase, step 1e-6 rad
+      const dw = 1e-6;
+      const df = (dw * fs) / (2 * Math.PI);
+      const dphi = wrapPi(handResponse(h, f + df).phase - handResponse(h, f - df).phase) / (2 * dw);
+      const tau = -dphi;
+      assert.ok(Math.abs(r.groupDelaySamples - tau) < 1e-3, `${kind} delay at ${f} Hz: ${r.groupDelaySamples} vs ${tau}`);
+      assert.equal(r.groupDelaySeconds, r.groupDelaySamples / fs);
+    }
+  }
+  const specOne: BiquadSpec & { sampleRateHz: number } = { kind: "lowpass2", cutoffHz: fc, q, sampleRateHz: fs };
+  assert.ok(Object.isFrozen(biquadResponse(1, specOne)));
+});
+
+test("T13: structural response identities (allpass phase pi, bandpass delay closed form)", () => {
+  // allpass passes all frequencies with unit magnitude; at fc its phase is pi
+  const ap: BiquadSpec & { sampleRateHz: number } = { kind: "allpass", cutoffHz: fc, q: 2, sampleRateHz: fs };
+  const rAp = biquadResponse(fc, ap);
+  assert.ok(Math.abs(rAp.magnitude - 1) < 1e-12, `allpass magnitude at fc: ${rAp.magnitude}`);
+  assert.ok(Math.abs(Math.abs(rAp.phaseRad) - Math.PI) < 1e-9, `allpass phase at fc: ${rAp.phaseRad}`);
+  assert.ok(rAp.groupDelaySamples > 0, `allpass group delay positive: ${rAp.groupDelaySamples}`);
+  // bandpass: unity gain and zero phase at fc, delay 2q/sin w0 = 1/alpha samples
+  const bp: BiquadSpec & { sampleRateHz: number } = { kind: "bandpass", cutoffHz: fc, q: 2, sampleRateHz: fs };
+  const rBp = biquadResponse(fc, bp);
+  const w0 = (2 * Math.PI * fc) / fs;
+  const wantTau = 4 / Math.sin(w0);
+  assert.ok(Math.abs(rBp.magnitude - 1) < 1e-12, `bandpass magnitude at fc: ${rBp.magnitude}`);
+  assert.ok(Math.abs(rBp.phaseRad) < 1e-12, `bandpass phase at fc: ${rBp.phaseRad}`);
+  assert.ok(Math.abs(rBp.groupDelaySamples - wantTau) < 1e-9, `bandpass delay at fc: ${rBp.groupDelaySamples} vs ${wantTau}`);
+  // DC phase of the lowpass is 0 and its delay is positive
+  const lp: BiquadSpec & { sampleRateHz: number } = { kind: "lowpass2", cutoffHz: fc, q, sampleRateHz: fs };
+  const rDc = biquadResponse(0, lp);
+  assert.ok(Math.abs(rDc.magnitude - 1) < 1e-12 && Math.abs(rDc.phaseRad) < 1e-12, "lowpass DC response is +1, phase 0");
+  assert.ok(rDc.groupDelaySamples > 0, "lowpass DC delay positive");
+});
+
+test("T14: response refusals (zero numerator, bad frequency, missing rate)", () => {
+  const notch: BiquadSpec & { sampleRateHz: number } = { kind: "notch", cutoffHz: fc, q: 2, sampleRateHz: fs };
+  assert.throws(() => biquadResponse(fc, notch), throwsCode("RANGE"), "notch zero refuses phase/delay");
+  // away from the exact zero the notch response is well defined
+  const ok = biquadResponse(fc * 0.5, notch);
+  assert.ok(Number.isFinite(ok.phaseRad) && Number.isFinite(ok.groupDelaySamples));
+  assert.throws(() => biquadResponse(-1, notch), throwsCode("RANGE"), "negative frequency refuses");
+  assert.throws(() => biquadResponse(Number.NaN, notch), throwsCode("RANGE"), "NaN frequency refuses");
+  assert.throws(
+    () => biquadResponse(2, { kind: "lowpass2", cutoffHz: fc, q }),
+    throwsCode("BAD_INPUT"),
+    "missing explicit sample rate refuses",
+  );
 });

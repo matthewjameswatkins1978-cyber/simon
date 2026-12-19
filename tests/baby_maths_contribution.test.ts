@@ -102,6 +102,7 @@ test("C3: module surface re-export is complete (index pulls every engine)", asyn
     "filterControl",
     "biquadCoefficients",
     "biquadGain",
+    "biquadResponse",
     "biquadSamples",
     "biquadControl",
   ] as const;

@@ -198,6 +198,63 @@ export function biquadGain(freqHz: number, spec: BiquadSpec): number {
   return Math.hypot(numRe, numIm) / Math.hypot(denRe, denIm);
 }
 
+/** Discrete-time response at one frequency: magnitude, phase and group delay. */
+export interface BiquadResponse {
+  readonly magnitude: number;
+  /** Phase of H(e^jw) in radians, in (-pi, pi]. */
+  readonly phaseRad: number;
+  /** Group delay -d(phase)/dw in samples (positive means output lags input). */
+  readonly groupDelaySamples: number;
+  /** Group delay in seconds: groupDelaySamples / sampleRateHz. */
+  readonly groupDelaySeconds: number;
+}
+
+/** Steady-state phase and group delay of the exact recursion at freqHz. */
+export function biquadResponse(freqHz: number, spec: BiquadSpec): BiquadResponse {
+  const fs = specRate(spec, "biquadResponse");
+  const c = biquadCoefficients(spec, fs);
+  if (!isFin(freqHz) || freqHz < 0) return fail("RANGE", "freqHz must be a finite number >= 0");
+  const w = (2 * Math.PI * freqHz) / fs;
+  const cw = Math.cos(w);
+  const sw = Math.sin(w);
+  const c2w = Math.cos(2 * w);
+  const s2w = Math.sin(2 * w);
+  // X(w) = c0 + c1 e^{-jw} + c2 e^{-2jw}; dX/dw = -j c1 e^{-jw} - 2j c2 e^{-2jw}
+  const poly = (c0: number, c1: number, c2: number) => {
+    const xRe = c0 + c1 * cw + c2 * c2w;
+    const xIm = -(c1 * sw) - c2 * s2w;
+    const dxRe = -c1 * sw - 2 * c2 * s2w;
+    const dxIm = -c1 * cw - 2 * c2 * c2w;
+    return { xRe, xIm, dxRe, dxIm };
+  };
+  const num = poly(c.b0, c.b1, c.b2);
+  const den = poly(1, c.a1, c.a2);
+  const denMag = Math.hypot(den.xRe, den.xIm);
+  if (!(denMag > 0)) return fail("RANGE", "denominator vanished at freqHz");
+  const nMag = Math.hypot(num.xRe, num.xIm);
+  const scale = Math.abs(c.b0) + Math.abs(c.b1) + Math.abs(c.b2);
+  if (nMag <= 1e-12 * scale) {
+    return fail("RANGE", `phase and group delay undefined: the numerator vanishes at ${freqHz} Hz`);
+  }
+  // H = N / D; phase = arg(H) normalised to (-pi, pi]
+  const hRe = (num.xRe * den.xRe + num.xIm * den.xIm) / (denMag * denMag);
+  const hIm = (num.xIm * den.xRe - num.xRe * den.xIm) / (denMag * denMag);
+  const rawPhase = Math.atan2(hIm, hRe);
+  const phaseRad = rawPhase <= -Math.PI ? Math.PI : rawPhase;
+  // d/dw arg H = Im(N'/N - D'/D); group delay = -d(phase)/dw
+  const n2 = nMag * nMag;
+  const dIm = (num.dxIm * num.xRe - num.dxRe * num.xIm) / n2;
+  const d2 = denMag * denMag;
+  const eIm = (den.dxIm * den.xRe - den.dxRe * den.xIm) / d2;
+  const groupDelaySamples = pos0(-(dIm - eIm));
+  return Object.freeze({
+    magnitude: nMag / denMag,
+    phaseRad,
+    groupDelaySamples,
+    groupDelaySeconds: groupDelaySamples / fs,
+  }) as BiquadResponse;
+}
+
 /** Core DF-II-transposed recursion with steady-DC priming (zero-delay). */
 const runBiquad = (x: readonly number[], c: BiquadCoefficients): number[] => {
   const { b0, b1, b2, a1, a2 } = c;

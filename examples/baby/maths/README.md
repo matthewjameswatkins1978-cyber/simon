@@ -70,6 +70,38 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 9: phase and group delay (`biquadResponse`)
+
+`biquadResponse(freqHz, spec)` returns a frozen response summary at one
+frequency for any biquad section (same spec and explicit `sampleRateHz`
+contract as `biquadGain`):
+
+- `magnitude` — `|H(e^jw)|` (matches `biquadGain`).
+- `phaseRad` — phase of `H(e^jw)` in radians, normalised to `(-pi, pi]`.
+- `groupDelaySamples` — `-d(phase)/dw` in samples (positive means the output
+  lags the input), computed analytically from the exact recursion coefficients
+  (`Im(N'/N - D'/D)`), not a numeric derivative.
+- `groupDelaySeconds` — `groupDelaySamples / sampleRateHz`.
+
+So a renderer can see how far behind its input the filtered signal is at the
+carrier: in the demo the Butterworth `lowpass2` at 1.5 Hz lags 0.25 Hz by
+19.72 samples (154 ms at 128 Hz), and the `allpass` at its cutoff has phase
+-pi (unit magnitude everywhere) with 54.37 samples of delay.
+
+Refusal before any value: `freqHz` must be finite and `>= 0`; a missing
+explicit rate is `BAD_INPUT`; a frequency where the numerator vanishes (a
+notch exactly at `cutoffHz`) refuses `RANGE` because phase and group delay are
+undefined there — `biquadGain` still reports its zero magnitude there.
+
+Tests T12–T14: central-difference oracle on the hand-derived phase (four
+section kinds at five frequencies, 1e-12 phase / 1e-3 sample tolerance),
+structural identities (allpass unit magnitude + phase pi at fc, bandpass
+unity gain / zero phase / delay `2q/sin w0 = 1/alpha`, lowpass DC +1 with
+positive delay), and refusals (notch zero, negative/NaN frequency, missing
+rate). Demo `9h` records the response triple at the carrier and cutoff;
+`lab_evidence.json` regenerated (fingerprint `c497c76a`) with 2 batch-9 replay
+gates in `verify.mjs`. `npm test` 581/581 pass.
+
 ## Batch 8: notch, allpass and peaking sections (`biquad.ts`)
 
 The RBJ cookbook section now covers the remaining response shapes on the same

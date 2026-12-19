@@ -20,6 +20,7 @@ import {
   biquadControl,
   biquadSamples,
   biquadGain,
+  biquadResponse,
 } from "../../../dist/src/baby/maths/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -178,6 +179,34 @@ check(
   bqk.notchGainAtCutoff < 1e-12 &&
     bqk.notchGainAtCutoff === biquadGain(1.5, { kind: "notch", cutoffHz: 1.5, q: 1, sampleRateHz: 1 / dt }) &&
     Math.abs(biquadGain(0, { kind: "notch", cutoffHz: 1.5, q: 1, sampleRateHz: 1 / dt }) - 1) < 1e-12
+);
+
+// batch 9: the bundled biquad response summary must replay from the shipped
+// modules: magnitude/phase/group delay are pure functions of the spec, the
+// allpass phase at its cutoff is pi and the bandpass delay is 2q/sin(w0)
+const bqr = file.evidence.biquadResponse;
+const lpRespAgain = biquadResponse(0.25, { kind: "lowpass2", cutoffHz: 1.5, q: Math.SQRT1_2, sampleRateHz: 1 / dt });
+const peakingRespAgain = biquadResponse(0.25, { kind: "peaking", cutoffHz: 1.5, q: 1, gainDb: 6, sampleRateHz: 1 / dt });
+const allpassRespAgain = biquadResponse(1.5, { kind: "allpass", cutoffHz: 1.5, q: 1, sampleRateHz: 1 / dt });
+check(
+  "biquad response summary replays from the shipped modules",
+  bqr.lowpassAtCarrier.magnitude === lpRespAgain.magnitude &&
+    bqr.lowpassAtCarrier.phaseRad === lpRespAgain.phaseRad &&
+    bqr.lowpassAtCarrier.groupDelaySamples === lpRespAgain.groupDelaySamples &&
+    bqr.lowpassAtCarrier.groupDelaySeconds === lpRespAgain.groupDelaySeconds &&
+    bqr.peakingAtCarrier.phaseRad === peakingRespAgain.phaseRad &&
+    bqr.peakingAtCarrier.groupDelaySamples === peakingRespAgain.groupDelaySamples &&
+    bqr.allpassAtCutoff.phaseRad === allpassRespAgain.phaseRad &&
+    bqr.allpassAtCutoff.groupDelaySamples === allpassRespAgain.groupDelaySamples
+);
+check(
+  "biquad response identities hold in the bundled evidence",
+  bqr.lowpassAtCarrier.magnitude < 1 &&
+    bqr.lowpassAtCarrier.phaseRad < 0 &&
+    bqr.lowpassAtCarrier.groupDelaySamples > 0 &&
+    Math.abs(Math.abs(bqr.allpassAtCutoff.phaseRad) - Math.PI) < 1e-9 &&
+    Math.abs(bqr.allpassAtCutoff.magnitude - 1) < 1e-12 &&
+    bqr.peakingAtCarrier.magnitude === biquadGain(0.25, { kind: "peaking", cutoffHz: 1.5, q: 1, gainDb: 6, sampleRateHz: 1 / dt })
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

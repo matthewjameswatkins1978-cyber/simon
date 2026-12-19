@@ -49,6 +49,7 @@ import {
   biquadControl,
   biquadSamples,
   biquadGain,
+  biquadResponse,
   reportToLatex,
   summaryToLatex,
   fitToLatex,
@@ -184,6 +185,14 @@ const notchWalk = biquadControl(jitterWalk, { kind: "notch", cutoffHz: 1.5, q: 1
 const peakingGainAtCarrier = biquadGain(0.25, { kind: "peaking", cutoffHz: 1.5, q: 1, gainDb: 6, sampleRateHz: 1 / dt });
 const notchGainAtCutoff = biquadGain(1.5, { kind: "notch", cutoffHz: 1.5, q: 1, sampleRateHz: 1 / dt });
 
+// 9h. Response summary: phase and group delay -------------------------------
+// biquadResponse reports transfer phase and group delay -d(phase)/dw in
+// samples and seconds, so a renderer can see how far the filtered signal
+// lags its input at the carrier.
+const lpResponseAtCarrier = biquadResponse(0.25, { kind: "lowpass2", cutoffHz: 1.5, q: Math.SQRT1_2, sampleRateHz: 1 / dt });
+const peakingResponseAtCarrier = biquadResponse(0.25, { kind: "peaking", cutoffHz: 1.5, q: 1, gainDb: 6, sampleRateHz: 1 / dt });
+const allpassResponseAtCutoff = biquadResponse(1.5, { kind: "allpass", cutoffHz: 1.5, q: 1, sampleRateHz: 1 / dt });
+
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
   kind: "baby.maths.lab-run.v1",
@@ -254,6 +263,11 @@ const report = {
     peakingGainAtCarrier,
     notchGainAtCutoff,
   },
+  biquadResponse: {
+    lowpassAtCarrier: lpResponseAtCarrier,
+    peakingAtCarrier: peakingResponseAtCarrier,
+    allpassAtCutoff: allpassResponseAtCutoff,
+  },
   traces: {
     kind: circleTrace.kind,
     generator: circleTrace.x.generator,
@@ -294,6 +308,7 @@ console.log(`  carrier agreement: analytic ${controlSignal.carrierHz.toFixed(4)}
 console.log(`  traces: circle ${circleTrace.x.control.length} pts (carrier ${circleTrace.x.carrierHz} Hz), path samples ${alongPath.samples.length} (field ${alongPath.field.sort}, ${alongPath.field.nodes} nodes)`);
 console.log(`  biquad: second-order lowpass max step ${maxStep(bqSmoothed).toFixed(4)} (one-pole ${maxStep(smoothedWalk).toFixed(4)}); bandpass DC-kill ${Math.max(...bqDcKilled.map(Math.abs))}; lowpass2 lfo gain at 0.25 Hz ${bqGainAtCarrier.toFixed(4)}`);
 console.log(`  biquad kinds: peaking (6 dB) carrier gain ${peakingGainAtCarrier.toFixed(4)}; notch at cutoff ${notchGainAtCutoff}`);
+console.log(`  biquad response: lowpass2 at 0.25 Hz phase ${lpResponseAtCarrier.phaseRad.toFixed(4)} rad, delay ${lpResponseAtCarrier.groupDelaySamples.toFixed(2)} samples (${(lpResponseAtCarrier.groupDelaySeconds * 1000).toFixed(2)} ms); allpass at fc phase ${allpassResponseAtCutoff.phaseRad.toFixed(4)} rad, delay ${allpassResponseAtCutoff.groupDelaySamples.toFixed(2)} samples`);
 console.log(`  filters: smoothed walk max step ${maxStep(smoothedWalk).toFixed(4)} < raw ${maxStep(jitterWalk).toFixed(4)}; lfo gain at 0.25 Hz ${walkGain.toFixed(4)}; DC-kill ${Math.max(...dcKilled.map(Math.abs))}`);
 console.log(`  evidence: lab_evidence.json (fingerprint ${labFingerprint})`);
 console.log(`  artifacts: spectrum.csv (${spectrumText.split("\n").length} lines), reports.tex`);
