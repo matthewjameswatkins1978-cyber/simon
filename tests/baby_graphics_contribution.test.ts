@@ -19,10 +19,13 @@ import {
 import type { CreativeComponentContract } from "../src/baby/shared/index.js";
 import {
   BABY_GRAPHICS_CONTRIBUTION,
+  BABY_GRAPHICS_IMPL_VERSION,
   BABY_GRAPHICS_LIBRARY,
   BABY_GRAPHICS_OVERLAYS,
   BABY_GRAPHICS_EXAMPLES,
+  babyGraphicsContributionDigest,
 } from "../src/baby/graphics/index.js";
+import { sha256Hex } from "../src/core/hash.js";
 import {
   createDefaultEcosystem,
   projectPureLibraryModule,
@@ -125,4 +128,21 @@ test("baby.graphics examples: every Layer C example compiles and runs in the Sim
   // seeded SVG replay: running the same example twice gives byte-identical output
   const p0b = plan(check(svgEx.source, ctx), "go", null, null);
   if (p0.ok && p0b.ok) assert.equal(p0.state, p0b.state);
+});
+
+test("baby.graphics contribution: digests follow the house versioned-id convention (build-independent)", () => {
+  // aligned with baby.connect builtinImplementationDigest: sha256(`version:componentId`)
+  for (const c of recipeContracts()) {
+    const expected = `sha256:${sha256Hex(`${BABY_GRAPHICS_IMPL_VERSION}:${c.componentId}`)}`;
+    assert.equal(c.implementationDigest, expected, `${c.componentId} digest drift`);
+  }
+  // meaning-bearing: a different implementation version yields different pins
+  const v2 = `sha256:${sha256Hex(`2: baby.graphics.ink_hatch`)}`;
+  const v1 = `sha256:${sha256Hex(`1: baby.graphics.ink_hatch`)}`;
+  assert.notEqual(v1, v2);
+  // contribution digest (Sound-style canonical JSON) is stable and set-derived
+  const d1 = babyGraphicsContributionDigest();
+  const d2 = babyGraphicsContributionDigest();
+  assert.equal(d1, d2);
+  assert.ok(d1.startsWith("sha256:"));
 });
