@@ -1231,6 +1231,82 @@ export function asymSmoothFallResponse(spec: AsymSmoothSpec, maxSamples = 512): 
   });
 }
 
+/** Frozen one-call time-design summary for the asymmetric smoother. */
+export interface AsymSmoothTimeDesign {
+  readonly kind: "asymSmoothTimeDesign";
+  readonly attackRiseSeconds: number;
+  readonly releaseRiseSeconds: number;
+  readonly attackCutoffHz: number;
+  readonly releaseCutoffHz: number;
+  readonly sampleRateHz: number;
+  readonly attackAlpha: number;
+  readonly releaseAlpha: number;
+  readonly tauAttackSeconds: number;
+  readonly tauReleaseSeconds: number;
+  readonly nyquistHz: number;
+  readonly attackCutoffFractionOfNyquist: number;
+  readonly releaseCutoffFractionOfNyquist: number;
+  readonly upwardStep: AsymSmoothStepResponse;
+  readonly downwardStep: AsymSmoothFallResponse;
+}
+
+/**
+ * Frozen one-call time-design summary for the asymmetric smoother, composed
+ * from shipped helpers with no new filtering arithmetic: targets ->
+ * asymSmoothRiseDesign (cutoffs and alphas), then upwardStep =
+ * asymSmoothStepResponse and downwardStep = asymSmoothFallResponse on the
+ * designed corners and the same maxSamples window. Adds only the analytic
+ * time constants tau = 1/(2*pi*fc), nyquistHz = sampleRateHz/2 and each
+ * cutoff's fraction of Nyquist (validated in (0, 1)). All refusals propagate:
+ * bad targets/rate RANGE from asymSmoothRiseDesign; non-integer maxSamples
+ * BAD_INPUT and out-of-range/unrisen/unsettled windows RANGE from the step
+ * helpers. Deterministic; nested step records are frozen.
+ */
+export function asymSmoothTimeDesign(
+  attackRiseSeconds: number,
+  releaseRiseSeconds: number,
+  sampleRateHz: number,
+  maxSamples = 512,
+): AsymSmoothTimeDesign {
+  const design = asymSmoothRiseDesign(attackRiseSeconds, releaseRiseSeconds, sampleRateHz);
+  const upwardStep = asymSmoothStepResponse(design, maxSamples);
+  const downwardStep = asymSmoothFallResponse(design, maxSamples);
+  const tauAttackSeconds = 1 / (2 * Math.PI * design.attackCutoffHz);
+  const tauReleaseSeconds = 1 / (2 * Math.PI * design.releaseCutoffHz);
+  if (!isFin(tauAttackSeconds) || !(tauAttackSeconds > 0)) {
+    fail("RANGE", `attackCutoffHz ${design.attackCutoffHz} gives a non-finite or zero time constant`);
+  }
+  if (!isFin(tauReleaseSeconds) || !(tauReleaseSeconds > 0)) {
+    fail("RANGE", `releaseCutoffHz ${design.releaseCutoffHz} gives a non-finite or zero time constant`);
+  }
+  const nyquistHz = design.sampleRateHz / 2;
+  const attackCutoffFractionOfNyquist = design.attackCutoffHz / nyquistHz;
+  const releaseCutoffFractionOfNyquist = design.releaseCutoffHz / nyquistHz;
+  if (!(attackCutoffFractionOfNyquist > 0) || !(attackCutoffFractionOfNyquist < 1)) {
+    fail("RANGE", `attackCutoffFractionOfNyquist ${String(attackCutoffFractionOfNyquist)} must lie in (0, 1)`);
+  }
+  if (!(releaseCutoffFractionOfNyquist > 0) || !(releaseCutoffFractionOfNyquist < 1)) {
+    fail("RANGE", `releaseCutoffFractionOfNyquist ${String(releaseCutoffFractionOfNyquist)} must lie in (0, 1)`);
+  }
+  return Object.freeze({
+    kind: "asymSmoothTimeDesign" as const,
+    attackRiseSeconds: design.attackRiseSeconds,
+    releaseRiseSeconds: design.releaseRiseSeconds,
+    attackCutoffHz: design.attackCutoffHz,
+    releaseCutoffHz: design.releaseCutoffHz,
+    sampleRateHz: design.sampleRateHz,
+    attackAlpha: design.attackAlpha,
+    releaseAlpha: design.releaseAlpha,
+    tauAttackSeconds,
+    tauReleaseSeconds,
+    nyquistHz,
+    attackCutoffFractionOfNyquist,
+    releaseCutoffFractionOfNyquist,
+    upwardStep,
+    downwardStep,
+  });
+}
+
 /** Step-response metrics for the slew-rate limiter. */
 export interface SlewLimitStepResponse extends StepResponseMetrics {
   readonly kind: "slewLimit";

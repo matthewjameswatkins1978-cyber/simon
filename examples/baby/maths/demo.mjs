@@ -82,6 +82,7 @@ import {
   shelfSlopeForQ,
   asymSmoothStepResponse,
   asymSmoothFallResponse,
+  asymSmoothTimeDesign,
   slewLimitStepResponse,
   slewLimitRateForRiseTime,
   biquadBandwidthHz,
@@ -437,6 +438,7 @@ const bandDesignSpanBack = bandLimitSpanOctaves(
 const asymDesign = asymSmoothRiseDesign(0.02, 0.2, FS_DESIGN);
 const asymDesignStep = asymSmoothStepResponse(asymDesign, 512);
 const asymFall = asymSmoothFallResponse(asymDesign, 512);
+const asymTimeSummary = asymSmoothTimeDesign(0.02, 0.2, FS_DESIGN, 512);
 const bqTimeDesign = biquadTimeDesign({ kind: "lowpass2", cutoffHz: 8, q: Math.SQRT1_2, sampleRateHz: FS_DESIGN }, 256);
 const slrDesign = slewLimitRateForRiseTime(0.05, FS_DESIGN);
 const slrDesignStep = slewLimitStepResponse(slrDesign, 64);
@@ -658,6 +660,28 @@ const report = {
     settlingSamples: asymFall.settlingSamples,
     settlingTimeSeconds: asymFall.settlingTimeSeconds,
     monotone: asymFall.monotone,
+  },
+  asymTimeDesign: {
+    kind: asymTimeSummary.kind,
+    attackRiseSeconds: asymTimeSummary.attackRiseSeconds,
+    releaseRiseSeconds: asymTimeSummary.releaseRiseSeconds,
+    attackCutoffHz: asymTimeSummary.attackCutoffHz,
+    releaseCutoffHz: asymTimeSummary.releaseCutoffHz,
+    sampleRateHz: asymTimeSummary.sampleRateHz,
+    attackAlpha: asymTimeSummary.attackAlpha,
+    releaseAlpha: asymTimeSummary.releaseAlpha,
+    tauAttackSeconds: asymTimeSummary.tauAttackSeconds,
+    tauReleaseSeconds: asymTimeSummary.tauReleaseSeconds,
+    nyquistHz: asymTimeSummary.nyquistHz,
+    attackCutoffFractionOfNyquist: asymTimeSummary.attackCutoffFractionOfNyquist,
+    releaseCutoffFractionOfNyquist: asymTimeSummary.releaseCutoffFractionOfNyquist,
+    upwardRiseSeconds: asymTimeSummary.upwardStep.riseTimeSeconds,
+    upwardRiseSamples: asymTimeSummary.upwardStep.riseTimeSamples,
+    upwardSettlingSamples: asymTimeSummary.upwardStep.settlingSamples,
+    downwardFallSeconds: asymTimeSummary.downwardStep.fallTimeSeconds,
+    downwardFallSamples: asymTimeSummary.downwardStep.fallTimeSamples,
+    downwardSettlingSamples: asymTimeSummary.downwardStep.settlingSamples,
+    downwardFinalValue: asymTimeSummary.downwardStep.finalValue,
   },  biquadTimeDesign: {
     kind: bqTimeDesign.kind,
     cutoffHz: bqTimeDesign.cutoffHz,
@@ -819,6 +843,8 @@ console.log(`  band design around 8 Hz, 2 octaves at 128 Hz: corners ${bandDesig
 console.log(`  asym rise design (attack 20 ms / release 200 ms at 128 Hz): attack cutoff ${asymDesign.attackCutoffHz.toFixed(6)} Hz (alpha ${asymDesign.attackAlpha.toFixed(6)}), release cutoff ${asymDesign.releaseCutoffHz.toFixed(6)} Hz (alpha ${asymDesign.releaseAlpha.toFixed(6)}); measured upward step rise ${(asymDesignStep.riseTimeSeconds * 1000).toFixed(4)} ms`);
 
 console.log(`  asym fall design (same corners, downward step): measured 90%-to-10% fall ${(asymFall.fallTimeSeconds * 1000).toFixed(4)} ms (${asymFall.fallTimeSamples.toFixed(3)} samples), settles ${asymFall.settlingSamples} samples (${(asymFall.settlingTimeSeconds * 1000).toFixed(4)} ms), monotone ${asymFall.monotone}, finalValue ${asymFall.finalValue}`);
+
+console.log(`  asym time design (20 ms / 200 ms at 128 Hz): attack tau ${(asymTimeSummary.tauAttackSeconds * 1000).toFixed(3)} ms (${(asymTimeSummary.attackCutoffFractionOfNyquist * 100).toFixed(2)}% of Nyquist), release tau ${(asymTimeSummary.tauReleaseSeconds * 1000).toFixed(3)} ms (${(asymTimeSummary.releaseCutoffFractionOfNyquist * 100).toFixed(2)}% of Nyquist); upward rise ${(asymTimeSummary.upwardStep.riseTimeSeconds * 1000).toFixed(4)} ms, downward fall ${(asymTimeSummary.downwardStep.fallTimeSeconds * 1000).toFixed(4)} ms`);
 console.log(`  biquad time design (lowpass2 8 Hz q=${bqTimeDesign.q.toFixed(6)} at 128 Hz): dc ${bqTimeDesign.dcGain.toFixed(6)}, rise ${bqTimeDesign.stepResponse.riseTimeSamples.toFixed(3)} samples, settles ${bqTimeDesign.stepResponse.settlingSamples}, overshoot ${bqTimeDesign.stepResponse.overshootFraction}, monotone ${bqTimeDesign.stepResponse.monotone}; coefficients b0 ${bqTimeDesign.coefficients.b0.toExponential(3)} b1 ${bqTimeDesign.coefficients.b1.toExponential(3)} b2 ${bqTimeDesign.coefficients.b2.toExponential(3)} a1 ${bqTimeDesign.coefficients.a1.toFixed(6)} a2 ${bqTimeDesign.coefficients.a2.toFixed(6)}`);
 console.log(`  slew rise design (target 50 ms at 128 Hz): rate ${slrDesign.maxRatePerSecond.toFixed(6)}/s, max step ${slrDesign.maxStep.toFixed(6)}, analytic rise ${(slrDesign.riseTimeSeconds * 1000).toFixed(4)} ms; measured step rise ${(slrDesignStep.riseTimeSeconds * 1000).toFixed(4)} ms (${slrDesignStep.riseTimeSamples.toFixed(3)} samples)`);
 console.log(`  time design at 4 Hz / 128 Hz: alpha ${timeDesign.alpha.toFixed(6)}, tau ${timeDesign.tauSeconds.toFixed(6)} s, rise ${timeDesign.riseTimeSeconds.toFixed(6)} s, settle ${timeDesign.settlingTimeSeconds.toFixed(6)} s, cutoff at ${(timeDesign.cutoffFractionOfNyquist * 100).toFixed(3)}% of Nyquist`);

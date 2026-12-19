@@ -34,6 +34,7 @@ import {
   onePoleStepResponse,
   asymSmoothStepResponse,
   asymSmoothFallResponse,
+  asymSmoothTimeDesign,
   slewLimitStepResponse,
   FILTER_LIMITS,
   lfoControl,
@@ -1338,4 +1339,69 @@ test("T31: asymSmoothFallResponse exercises releaseAlpha on a downward step", ()
   assert.throws(() => asymSmoothFallResponse({ ...spec, attackCutoffHz: 0 }, 512), R);
   // window too short to reach fall 90% / settle -> RANGE
   assert.throws(() => asymSmoothFallResponse(spec, 2), R);
+});
+
+test("T32: asymSmoothTimeDesign bundles rise/fall design and analytic time constants", () => {
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  const fs = 128;
+  const d = asymSmoothTimeDesign(0.02, 0.2, fs, 512);
+  assert.ok(Object.isFrozen(d));
+  assert.ok(Object.isFrozen(d.upwardStep));
+  assert.ok(Object.isFrozen(d.downwardStep));
+  assert.equal(d.kind, "asymSmoothTimeDesign");
+  assert.equal(d.attackRiseSeconds, 0.02);
+  assert.equal(d.releaseRiseSeconds, 0.2);
+  assert.equal(d.sampleRateHz, fs);
+  assert.equal(d.nyquistHz, 64);
+  // hand cutoffs from fc = ln(9)/(2*pi*seconds)
+  const handAttackFc = Math.log(9) / (2 * Math.PI * 0.02);
+  const handReleaseFc = Math.log(9) / (2 * Math.PI * 0.2);
+  assert.ok(Math.abs(d.attackCutoffHz - handAttackFc) < 1e-12);
+  assert.ok(Math.abs(d.releaseCutoffHz - handReleaseFc) < 1e-12);
+  assert.ok(Math.abs(d.attackAlpha - (1 - Math.exp((-2 * Math.PI * handAttackFc) / fs))) < 1e-15);
+  assert.ok(Math.abs(d.releaseAlpha - (1 - Math.exp((-2 * Math.PI * handReleaseFc) / fs))) < 1e-15);
+  // analytic time constants and Nyquist fractions
+  assert.ok(Math.abs(d.tauAttackSeconds - 1 / (2 * Math.PI * d.attackCutoffHz)) < 1e-15);
+  assert.ok(Math.abs(d.tauReleaseSeconds - 1 / (2 * Math.PI * d.releaseCutoffHz)) < 1e-15);
+  assert.ok(Math.abs(d.tauAttackSeconds - d.attackRiseSeconds / Math.log(9)) < 1e-15);
+  assert.ok(Math.abs(d.tauReleaseSeconds - d.releaseRiseSeconds / Math.log(9)) < 1e-15);
+  assert.ok(Math.abs(d.attackCutoffFractionOfNyquist - d.attackCutoffHz / 64) < 1e-15);
+  assert.ok(Math.abs(d.releaseCutoffFractionOfNyquist - d.releaseCutoffHz / 64) < 1e-15);
+  assert.ok(d.attackCutoffFractionOfNyquist > d.releaseCutoffFractionOfNyquist);
+  // nested step records come from the shipped helpers with the designed corners
+  const up = asymSmoothStepResponse(
+    { attackCutoffHz: d.attackCutoffHz, releaseCutoffHz: d.releaseCutoffHz, sampleRateHz: fs },
+    512
+  );
+  const down = asymSmoothFallResponse(
+    { attackCutoffHz: d.attackCutoffHz, releaseCutoffHz: d.releaseCutoffHz, sampleRateHz: fs },
+    512
+  );
+  assert.equal(d.upwardStep.riseTimeSeconds, up.riseTimeSeconds);
+  assert.equal(d.upwardStep.settlingSamples, up.settlingSamples);
+  assert.equal(d.downwardStep.fallTimeSeconds, down.fallTimeSeconds);
+  assert.equal(d.downwardStep.settlingSamples, down.settlingSamples);
+  assert.equal(d.downwardStep.finalValue, 0);
+  // measured rise approximates attack target, measured fall approximates release target
+  assert.ok(Math.abs(d.upwardStep.riseTimeSeconds - 0.02) < 0.002);
+  assert.ok(Math.abs(d.downwardStep.fallTimeSeconds - 0.2) < 0.002);
+  // equal targets collapse to matching constants
+  const eq = asymSmoothTimeDesign(0.05, 0.05, fs, 512);
+  assert.equal(eq.attackCutoffHz, eq.releaseCutoffHz);
+  assert.equal(eq.attackAlpha, eq.releaseAlpha);
+  assert.equal(eq.tauAttackSeconds, eq.tauReleaseSeconds);
+  assert.equal(eq.attackCutoffFractionOfNyquist, eq.releaseCutoffFractionOfNyquist);
+  // deterministic
+  assert.deepEqual(asymSmoothTimeDesign(0.02, 0.2, fs, 512), d);
+  // refusal matrix: propagated from rise design and step helpers
+  assert.throws(() => asymSmoothTimeDesign(0, 0.2, fs, 512), R);
+  assert.throws(() => asymSmoothTimeDesign(0.02, -1, fs, 512), R);
+  assert.throws(() => asymSmoothTimeDesign(Number.NaN, 0.2, fs, 512), R);
+  assert.throws(() => asymSmoothTimeDesign(0.02, 0.2, 0, 512), R);
+  assert.throws(() => asymSmoothTimeDesign(0.02, 0.2, fs, 12.5), B);
+  assert.throws(() => asymSmoothTimeDesign(0.02, 0.2, fs, 1), R);
+  assert.throws(() => asymSmoothTimeDesign(0.02, 0.2, fs, 4097), R);
+  assert.throws(() => asymSmoothTimeDesign(1e-4, 0.2, fs, 512), R); // cutoff at/above Nyquist
+  assert.throws(() => asymSmoothTimeDesign(0.02, 0.2, fs, 2), R); // window too short
 });

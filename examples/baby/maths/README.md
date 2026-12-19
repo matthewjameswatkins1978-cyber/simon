@@ -70,6 +70,49 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 33: asymmetric smoothing time-design summary — `AsymSmoothTimeDesign`, `asymSmoothTimeDesign`
+
+Frozen one-call time-design summary for the asymmetric smoother, composing
+shipped helpers with no new filtering arithmetic:
+`asymSmoothTimeDesign(attackRiseSeconds, releaseRiseSeconds, sampleRateHz,
+maxSamples = 512)` calls `asymSmoothRiseDesign` for the corners and alphas,
+then `asymSmoothStepResponse` and `asymSmoothFallResponse` on the designed
+corners and the same sampling window. It adds only the analytic time
+constants `tau = 1 / (2π · fc)` per corner (equivalently
+`riseSeconds / ln(9)`), `nyquistHz = sampleRateHz / 2`, and each cutoff's
+fraction of Nyquist validated in `(0, 1)`.
+
+Returns frozen `{ kind: "asymSmoothTimeDesign", attackRiseSeconds,
+releaseRiseSeconds, attackCutoffHz, releaseCutoffHz, sampleRateHz,
+attackAlpha, releaseAlpha, tauAttackSeconds, tauReleaseSeconds, nyquistHz,
+attackCutoffFractionOfNyquist, releaseCutoffFractionOfNyquist, upwardStep,
+downwardStep }`; nested step records are frozen and deterministic (`deepEqual`
+on repeated calls).
+
+Refusals propagate unchanged: bad targets or rate refuse `RANGE` from
+`asymSmoothRiseDesign` (including the cutoff-at-or-above-Nyquist and
+underflow cases); non-integer `maxSamples` refuses `BAD_INPUT`; out-of-range,
+unrisen or unsettled windows refuse `RANGE` from the step helpers.
+
+**Honesty note:** `upwardStep.riseTimeSeconds` and
+`downwardStep.fallTimeSeconds` are measured by linear interpolation between
+samples and approximate the design targets within interpolation error; the
+record reports exact evaluated values. Equal targets collapse to matching
+cutoffs, alphas, taus and Nyquist fractions.
+
+Evidence (`lab_evidence.json` fingerprint `c11000c1`, superseding `2a239677`):
+targets `20 ms` / `200 ms` at `128 Hz` give `tauAttackSeconds = 0.009102... s`
+(`27.32%` of Nyquist), `tauReleaseSeconds = 0.091024... s` (`2.73%` of
+Nyquist), measured upward rise `20.2825 ms`, measured downward fall
+`199.9880 ms`, `downwardFinalValue = 0`.
+
+Tests `tests/baby_maths_filter.test.ts` T32: frozen record and nested records,
+hand cutoffs/alphas/taus/Nyquist fractions, nested step equality with the
+shipped helpers, equal-target collapse, determinism, full refusal matrix
+(`RANGE`/`BAD_INPUT`, short window, unrepresentable target). `mustExport` and
+Layer C docs extended; demo adds `asymTimeDesign` evidence with two
+`verify.mjs` gates. `npm test` **623/623 pass**.
+
 ## Batch 32: asymmetric smoothing fall response — `AsymSmoothFallResponse`, `asymSmoothFallResponse`
 
 Downward-step characterisation of the asymmetric smoother, closing the

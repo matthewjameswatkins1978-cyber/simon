@@ -51,6 +51,7 @@ import {
   shelfSlopeForQ,
   asymSmoothStepResponse,
   asymSmoothFallResponse,
+  asymSmoothTimeDesign,
   slewLimitStepResponse,
   slewLimitRateForRiseTime,
 } from "../../../dist/src/baby/maths/index.js";
@@ -896,6 +897,53 @@ check(
     Math.abs(afEv.fallTimeSeconds - afAnalytic) <= 0.002 &&
     afEv.settlingSamples === afSettleHand &&
     afEv.settlingTimeSeconds === afSettleHand / afEv.sampleRateHz
+);
+
+// batch 33: asymSmoothTimeDesign replays and holds analytic time-design identities
+const atdEv = file.evidence.asymTimeDesign;
+const atdAgain = asymSmoothTimeDesign(0.02, 0.2, 128, 512);
+check(
+  "asymTimeDesign replays from the shipped modules",
+  atdAgain.kind === atdEv.kind &&
+    atdAgain.attackRiseSeconds === atdEv.attackRiseSeconds &&
+    atdAgain.releaseRiseSeconds === atdEv.releaseRiseSeconds &&
+    atdAgain.attackCutoffHz === atdEv.attackCutoffHz &&
+    atdAgain.releaseCutoffHz === atdEv.releaseCutoffHz &&
+    atdAgain.sampleRateHz === atdEv.sampleRateHz &&
+    atdAgain.attackAlpha === atdEv.attackAlpha &&
+    atdAgain.releaseAlpha === atdEv.releaseAlpha &&
+    atdAgain.tauAttackSeconds === atdEv.tauAttackSeconds &&
+    atdAgain.tauReleaseSeconds === atdEv.tauReleaseSeconds &&
+    atdAgain.nyquistHz === atdEv.nyquistHz &&
+    atdAgain.attackCutoffFractionOfNyquist === atdEv.attackCutoffFractionOfNyquist &&
+    atdAgain.releaseCutoffFractionOfNyquist === atdEv.releaseCutoffFractionOfNyquist &&
+    atdAgain.upwardStep.riseTimeSeconds === atdEv.upwardRiseSeconds &&
+    atdAgain.upwardStep.riseTimeSamples === atdEv.upwardRiseSamples &&
+    atdAgain.upwardStep.settlingSamples === atdEv.upwardSettlingSamples &&
+    atdAgain.downwardStep.fallTimeSeconds === atdEv.downwardFallSeconds &&
+    atdAgain.downwardStep.fallTimeSamples === atdEv.downwardFallSamples &&
+    atdAgain.downwardStep.settlingSamples === atdEv.downwardSettlingSamples &&
+    atdAgain.downwardStep.finalValue === atdEv.downwardFinalValue &&
+    Object.isFrozen(atdAgain) &&
+    Object.isFrozen(atdAgain.upwardStep) &&
+    Object.isFrozen(atdAgain.downwardStep)
+);
+const atdAttackFc = Math.log(9) / (2 * Math.PI * atdEv.attackRiseSeconds);
+const atdReleaseFc = Math.log(9) / (2 * Math.PI * atdEv.releaseRiseSeconds);
+check(
+  "asymTimeDesign identities hold in the bundled evidence",
+  atdEv.nyquistHz === atdEv.sampleRateHz / 2 &&
+    atdEv.attackCutoffHz === atdAttackFc &&
+    atdEv.releaseCutoffHz === atdReleaseFc &&
+    Math.abs(atdEv.tauAttackSeconds - 1 / (2 * Math.PI * atdAttackFc)) <= 1e-15 &&
+    Math.abs(atdEv.tauReleaseSeconds - 1 / (2 * Math.PI * atdReleaseFc)) <= 1e-15 &&
+    Math.abs(atdEv.attackCutoffFractionOfNyquist - atdAttackFc / (atdEv.sampleRateHz / 2)) <= 1e-15 &&
+    Math.abs(atdEv.releaseCutoffFractionOfNyquist - atdReleaseFc / (atdEv.sampleRateHz / 2)) <= 1e-15 &&
+    Math.abs(atdEv.upwardRiseSeconds - atdEv.attackRiseSeconds) <= 0.002 &&
+    Math.abs(atdEv.downwardFallSeconds - atdEv.releaseRiseSeconds) <= 0.002 &&
+    atdEv.downwardFinalValue === 0 &&
+    atdEv.upwardRiseSeconds > 0 &&
+    atdEv.downwardFallSeconds > 0
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");
