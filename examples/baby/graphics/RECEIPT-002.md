@@ -14,7 +14,7 @@ Evidence chain: `RECEIPT.md` (Stage B) + this receipt.
 | **New record sleeve** | `out/collection/sleeve-{front,back}.svg` + `gfx.sleeve_spread` recipe | layered editable art; deliberate lattice bleed recorded as informed art direction |
 | **Editorial illustration** | `out/collection/quiet-machine.svg` + `gfx.editorial_plate` recipe | technical-diagram hierarchy; the footer/body collision became the textObstructions metric |
 | **Animated audiovisual composition** | `out/collection/velvet-funk-*` + `velvet-spiral-*` (12+12 frames) | three lanes on one 36-beat grid: Sound fold + Maths cartridge (fingerprint 0e3e3d21) + Graphics; house push preserved |
-| **Several genuinely different artworks** | sleeve, Constructive Interference (geometric abstraction), Growth Study (generative), Quiet Machine (editorial), Velvet Funk (typography/print), Velvet Spiral (audiovisual) | each visually inspected at every iteration |
+| **Several genuinely different artworks** | sleeve, Constructive Interference (geometric abstraction), Growth Study (generative), Quiet Machine (editorial), Velvet Funk (typography/print), Velvet Spiral (audiovisual), The Expressive Machine (three-lane data score with Pi Music) | each visually inspected at every iteration |
 | **Editable/reproducible/inspectable** | layered scene graphs + SVG + fixed seeds + Artificial Eyes per piece | seed replay: byte-identical over full re-runs (25-artifact hash table in RECEIPT.md) |
 
 ## 2. P2 — the 48 curated recipes (all eight personalities)
