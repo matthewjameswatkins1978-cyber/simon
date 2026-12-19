@@ -22,7 +22,7 @@ import {
   typeList,
   typeRecord,
 } from "../../core/types.js";
-import { assertHex, assertFinite, freezeRec } from "./color.js";
+import { assertHex, assertFinite, freezeRec, hexToRgb, rgbToHex } from "./color.js";
 import { hash2, mulberry32, assertSeed, assertCount } from "./noise.js";
 import {
   TYPE_PT,
@@ -344,5 +344,98 @@ export const VECTOR_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       }) as unknown as SimonValue;
     },
   },
+  {
+    name: "gfx.vector_project3d",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "cx", type: TYPE_NUM },
+      { name: "cy", type: TYPE_NUM },
+      { name: "size", type: TYPE_NUM },
+      { name: "yaw", type: TYPE_NUM },
+      { name: "pitch", type: TYPE_NUM },
+      { name: "shape", type: TYPE_TEXT },
+      { name: "faceHex", type: TYPE_TEXT },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Simple 3D: a solid (box|pyramid|prism) under axonometric projection with flat lighting - yaw/pitch rotate the model, faces shade by lambert dot against the key light, painter's order draws back faces first (bounded, no 3D engine)",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const cx = assertFinite(args[0], "gfx.vector_project3d.cx");
+      const cy = assertFinite(args[1], "gfx.vector_project3d.cy");
+      const size = assertPos(args[2], "gfx.vector_project3d.size", 10000);
+      const yaw = assertFinite(args[3], "gfx.vector_project3d.yaw");
+      const pitch = assertFinite(args[4], "gfx.vector_project3d.pitch");
+      const shape = args[5];
+      const faceHex = assertHex(args[6], "gfx.vector_project3d.faceHex");
+      const seed = assertSeed(args[7], "gfx.vector_project3d.seed");
+      if (shape !== "box" && shape !== "pyramid" && shape !== "prism") {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.vector_project3d.shape must be box|pyramid|prism, got '${String(shape)}'`);
+      }
+      const h = size / 2;
+      // model vertices (unit-ish), y up
+      let faces: Array<Array<[number, number, number]>> = [];
+      if (shape === "box") {
+        const v: Array<[number, number, number]> = [
+          [-h, -h, -h], [h, -h, -h], [h, h, -h], [-h, h, -h],
+          [-h, -h, h], [h, -h, h], [h, h, h], [-h, h, h],
+        ];
+        faces = [
+          [v[4]!, v[5]!, v[6]!, v[7]!], [v[0]!, v[3]!, v[2]!, v[1]!],
+          [v[0]!, v[1]!, v[5]!, v[4]!], [v[2]!, v[3]!, v[7]!, v[6]!],
+          [v[1]!, v[2]!, v[6]!, v[5]!], [v[0]!, v[4]!, v[7]!, v[3]!],
+        ];
+      } else if (shape === "pyramid") {
+        const a: Array<[number, number, number]> = [[-h, -h, -h], [h, -h, -h], [h, -h, h], [-h, -h, h], [0, h, 0]];
+        faces = [
+          [a[0]!, a[1]!, a[2]!, a[3]!],
+          [a[0]!, a[1]!, a[4]!], [a[1]!, a[2]!, a[4]!], [a[2]!, a[3]!, a[4]!], [a[3]!, a[0]!, a[4]!],
+        ];
+      } else {
+        const p: Array<[number, number, number]> = [[-h, -h, -h], [h, -h, -h], [0, -h, h], [-h, h, -h], [h, h, -h], [0, h, h]];
+        faces = [
+          [p[3]!, p[4]!, p[5]!], [p[0]!, p[2]!, p[1]!],
+          [p[0]!, p[1]!, p[4]!, p[3]!], [p[1]!, p[2]!, p[5]!, p[4]!], [p[2]!, p[0]!, p[3]!, p[5]!],
+        ];
+      }
+      const yr = (yaw * Math.PI) / 180, pr = (pitch * Math.PI) / 180;
+      const cyw = Math.cos(yr), syw = Math.sin(yr), cyp = Math.cos(pr), syp = Math.sin(pr);
+      const rot = ([x, y, z]: [number, number, number]): [number, number, number] => {
+        const x1 = x * cyw + z * syw, z1 = -x * syw + z * cyw;
+        const y1 = y * cyp - z1 * syp, z2 = y * syp + z1 * cyp;
+        return [x1, y1, z2];
+      };
+      const light: [number, number, number] = [0.45, -0.6, 0.66]; // key light (screen-space, y up)
+      const elements: Array<{ depth: number; poly: Array<{ x: number; y: number }>; fill: string }> = [];
+      for (const face of faces) {
+        const world = face.map(rot);
+        // flat lighting: lambert dot(normal, light) after rotation
+        const [ax, ay, az] = world[0]!, [bx, by, bz] = world[1]!, [cxx, cyy, czz] = world[2]!;
+        const u: [number, number, number] = [bx - ax, by - ay, bz - az];
+        const v: [number, number, number] = [cxx - ax, cyy - ay, czz - az];
+        const n: [number, number, number] = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        const nl = Math.hypot(n[0], n[1], n[2]) || 1;
+        const lambert = Math.abs((n[0] * light[0] + n[1] * light[1] + n[2] * light[2]) / nl);
+        const bright = 0.38 + lambert * 0.62;
+        const base = hexToRgb(faceHex); // 0..1 scale
+        const fill = rgbToHex(base.r * bright, base.g * bright, base.b * bright);
+        // axonometric projection (isometric-ish), depth = centroid z
+        const proj = world.map(([x, y, z]) => ({
+          x: cx + (x - z) * 0.866,
+          y: cy - y + (x + z) * 0.5,
+        }));
+        const depth = world.reduce((s, p) => s + p[2], 0) / world.length;
+        elements.push({ depth, poly: proj, fill });
+      }
+      // painter's order: back faces first
+      elements.sort((p, q) => p.depth - q.depth);
+      return mkScene("#f6f1e7", elements.map((e) => mkEl({
+        shape: "polygon", points: Object.freeze(e.poly.map((p) => freezeRec(p))),
+        fill: e.fill, stroke: "#221b12", strokeWidth: 1.2, opacity: 1,
+      })));
+    },
+  },
 ]);
+
 

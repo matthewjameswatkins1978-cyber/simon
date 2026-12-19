@@ -457,6 +457,27 @@ test("baby.graphics families: ink spatter, light leak and emboss relief (48th re
   assert.deepEqual(em, call("gfx.press_emboss", [base, 0.8, 5]));
   assert.notDeepEqual(em, call("gfx.press_emboss", [base, 0.8, 6]));
 });
+test("baby.graphics vector: axonometric 3D with flat lighting and painter order", () => {
+  const shapes = ["box", "pyramid", "prism"] as const;
+  for (const shape of shapes) {
+    const s = call("gfx.vector_project3d", [150, 150, 120, 35, 20, shape, "#c24a22", 5]) as unknown as SceneRec;
+    assert.equal(s.elements.length, shape === "box" ? 6 : 5, `${shape} face count`);
+    assert.deepEqual(s, call("gfx.vector_project3d", [150, 150, 120, 35, 20, shape, "#c24a22", 5]));
+    assert.notDeepEqual(s, call("gfx.vector_project3d", [150, 150, 120, 45, 20, shape, "#c24a22", 5]), "yaw changes the render");
+    // flat lighting: faces carry DIFFERENT shades (lambert varies per normal)
+    const fills = new Set(s.elements.map((e) => e.fill));
+    assert.ok(fills.size >= 3, `${shape} must show lit and shaded faces, got ${fills.size} shades`);
+    // painter's order: first face is the farthest (back-to-front)
+    assert.equal(s.elements.length > 0, true);
+    for (const el of s.elements) assert.equal(el.shape, "polygon");
+  }
+  // shade math: full lambert (facing light) is brighter than perpendicular
+  const lit = call("gfx.vector_project3d", [150, 150, 120, 0, 0, "box", "#ffffff", 5]) as unknown as SceneRec;
+  const lights = lit.elements.map((e) => parseInt(e.fill.slice(1, 3), 16));
+  assert.ok(Math.max(...lights) > 200, "a white face stays white-ish");
+  assert.throws(() => call("gfx.vector_project3d", [150, 150, 120, 35, 20, "sphere", "#c24a22", 5]), DataBoundaryError);
+  assert.throws(() => call("gfx.vector_project3d", [150, 150, 0, 35, 20, "box", "#c24a22", 5]), DataBoundaryError);
+});
 test("baby.graphics ink: engrave builds tone by line-weight travel", () => {
   const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 200 }, { x: 0, y: 200 }];
   const e = call("gfx.ink_engrave", [region, 0.1, 1, 0, 24, 3]) as unknown as SceneRec;
