@@ -332,6 +332,74 @@ export const PRESS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene("none", elements);
     },
   },
+  {
+    name: "gfx.press_screen",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "tone", type: TYPE_NUM },
+      { name: "hexA", type: TYPE_TEXT },
+      { name: "hexB", type: TYPE_TEXT },
+      { name: "cell", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Multi-ink screen separation (print-shop screen angles): two halftone layers at the classic 15 and 75 degree angles in two inks - the moire-disciplined overprint look of proper colour separation",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.press_screen.region", 3);
+      const tone = clamp01(assertFinite(args[1], "gfx.press_screen.tone"));
+      const hexA = assertHex(args[2], "gfx.press_screen.hexA");
+      const hexB = assertHex(args[3], "gfx.press_screen.hexB");
+      const cell = assertFinite(args[4], "gfx.press_screen.cell");
+      const seed = assertSeed(args[5], "gfx.press_screen.seed");
+      if (cell <= 0 || cell > 1000) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.press_screen.cell must be in (0,1000], got ${cell}`);
+      }
+      const elements: unknown[] = [];
+      for (const [angle, hex, phase] of [[15, hexA, 0], [75, hexB, 1]] as Array<[number, string, number]>) {
+        const rad = (angle * Math.PI) / 180;
+        const cos = Math.cos(rad), sin = Math.sin(rad);
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const p of poly) {
+          if (p.x < minX) minX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y > maxY) maxY = p.y;
+        }
+        const inside = (x: number, y: number): boolean => {
+          let c = false;
+          for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+            const a = poly[i]!, b = poly[j]!;
+            if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c;
+          }
+          return c;
+        };
+        const cols = Math.max(1, Math.ceil((maxX - minX) / cell));
+        const rows = Math.max(1, Math.ceil((maxY - minY) / cell));
+        if (cols * rows > 12000) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.press_screen grid too fine (${cols * rows} cells > 12000); raise cell`);
+        }
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const gx = minX + (c + 0.5) * cell, gy = minY + (r + 0.5) * cell;
+            const x = minX + (gx - minX) * cos - (gy - minY) * sin;
+            const y = minY + (gx - minX) * sin + (gy - minY) * cos;
+            if (!inside(x, y)) continue;
+            const localTone = clamp01(tone * (0.85 + hash2(c + phase * 991, r, seed) * 0.3));
+            const radius = cell * 0.5 * Math.sqrt(localTone);
+            if (radius < 0.15) continue;
+            elements.push(mkEl({ shape: "circle", cx: x, cy: y, r: radius, fill: hex, opacity: 0.75 }));
+            if (elements.length > 490) break;
+          }
+          if (elements.length > 490) break;
+        }
+      }
+      assertElementCount(elements.length, "gfx.press_screen");
+      return mkScene("none", elements);
+    },
+  },
 ]);
 
 

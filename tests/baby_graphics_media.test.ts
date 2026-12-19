@@ -23,8 +23,8 @@ function call(name: string, args: SimonValue[]): SimonValue {
   return f!.impl(args, ctx);
 }
 
-interface ElRec { shape: string; x: number; y: number; width: number; height: number; fill: string; opacity: number; stroke?: string; x1: number; strokeWidth: number; content?: string; size?: number; r: number; cx: number; points?: ReadonlyArray<{ x: number; y: number }> }
-interface SceneRec { kind: string; elements: ReadonlyArray<ElRec> }
+interface ElRec { shape: string; x: number; y: number; width: number; height: number; fill: string; opacity: number; stroke?: string; x1: number; y1: number; x2: number; y2: number; strokeWidth: number; content?: string; size?: number; r: number; cx: number; points?: ReadonlyArray<{ x: number; y: number }> }
+interface SceneRec { kind: string; background: string; elements: ReadonlyArray<ElRec> }
 interface ArtRec { kind: string; layers: ReadonlyArray<{ name: string; scene: { elements: ReadonlyArray<ElRec & Record<string, unknown>> } }> }
 
 const square = [
@@ -349,6 +349,37 @@ test("baby.graphics families: maze growth, paper stock and bokeh ghosts", () => 
   assert.equal(dark.length, 1, "dark shapes scatter nothing");
   assert.deepEqual(b1, call("gfx.optics_bokeh", [base, 0.8, 5]));
   assert.notDeepEqual(b1, call("gfx.optics_bokeh", [base, 0.8, 6]));
+});
+test("baby.graphics families: screen separations, flow stipple and cross-star flares", () => {
+  const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 220 }, { x: 0, y: 220 }];
+  // screen: two inks at classic angles; both inks present; overlay stock
+  const sc = call("gfx.press_screen", [region, 0.7, "#1c3f6e", "#c24a22", 16, 3]) as unknown as SceneRec;
+  const inks = new Set(sc.elements.map((e) => e.fill));
+  assert.deepEqual([...inks].sort(), ["#1c3f6e", "#c24a22"], "both separation inks");
+  assert.equal(sc.background, "none", "separation is an overlay");
+  assert.deepEqual(sc, call("gfx.press_screen", [region, 0.7, "#1c3f6e", "#c24a22", 16, 3]));
+  assert.notDeepEqual(sc, call("gfx.press_screen", [region, 0.7, "#1c3f6e", "#c24a22", 16, 4]));
+  assert.throws(() => call("gfx.press_screen", [region, 0.7, "red", "#c24a22", 16, 3]), DataBoundaryError);
+
+  // flow stipple: density clusters follow the noise field; deterministic
+  const fl = call("gfx.ink_stipple_flow", [region, 4, 8, 3]) as unknown as SceneRec;
+  assert.ok(fl.elements.length > 30, "flow stipple prints");
+  assert.deepEqual(fl, call("gfx.ink_stipple_flow", [region, 4, 8, 3]));
+  assert.notDeepEqual(fl, call("gfx.ink_stipple_flow", [region, 4, 8, 4]));
+  assert.throws(() => call("gfx.ink_stipple_flow", [region, 99, 8, 3]), DataBoundaryError);
+
+  // cross-star: bright shapes grow two spikes; dark shapes none; zero identity
+  const base = {
+    kind: "scene", background: "#101820",
+    elements: [mkEl({ shape: "circle", cx: 60, cy: 60, r: 8, fill: "#ffe9a8" }), mkEl({ shape: "circle", cx: 200, cy: 60, r: 8, fill: "#20140c" })],
+  } as unknown as SimonValue;
+  const z = call("gfx.optics_crossstar", [base, 0, 5]) as unknown as SceneRec;
+  assert.equal(JSON.stringify(z), JSON.stringify(base), "zero crossstar is identity");
+  const xs = call("gfx.optics_crossstar", [base, 0.8, 5]) as unknown as SceneRec;
+  assert.equal(xs.elements.length, 4, "two spikes on the bright shape only");
+  assert.ok(xs.elements[0]!.shape === "line" && xs.elements[1]!.shape === "line");
+  assert.deepEqual(xs, call("gfx.optics_crossstar", [base, 0.8, 5]));
+  assert.notDeepEqual(xs, call("gfx.optics_crossstar", [base, 0.8, 6]));
 });
 test("baby.graphics ink: engrave builds tone by line-weight travel", () => {
   const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 200 }, { x: 0, y: 200 }];

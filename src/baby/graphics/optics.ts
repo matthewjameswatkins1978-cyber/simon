@@ -340,6 +340,55 @@ export const OPTICS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene(scene.background, out);
     },
   },
+  {
+    name: "gfx.optics_crossstar",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "scene", type: TYPE_SCENE },
+      { name: "amount", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Cross-star diffraction flare: bright highlights grow four-point star spikes - the stopped-lens flare of night photography (amount in [0,1]; zero is identity)",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const scene = args[0] as unknown as { kind: string; background: string; elements: ReadonlyArray<Record<string, unknown>> };
+      if (!scene || scene.kind !== "scene" || !Array.isArray(scene.elements)) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.optics_crossstar.scene must be a graphic_scene");
+      }
+      const amount = clamp01(assertFinite(args[1], "gfx.optics_crossstar.amount"));
+      const seed = assertSeed(args[2], "gfx.optics_crossstar.seed");
+      if (amount === 0) {
+        return mkScene(scene.background, scene.elements.map((e) => freezeRec({ ...e })));
+      }
+      const out: unknown[] = [];
+      for (const e of scene.elements) {
+        const fill = e.fill as string;
+        const bright = fill !== "none" && HEX_RE.test(fill) && relativeLuminance(fill) > 0.6;
+        if (bright) {
+          const base = (e.r as number) || Math.max(e.width as number, e.height as number) || 10;
+          const cx = (e.cx as number) || (e.x as number);
+          const cy = (e.cy as number) || (e.y as number);
+          const len = base * (2.2 + amount * 3.5) * (0.8 + hash2(out.length, 53, seed) * 0.5);
+          for (const [dx, dy] of [[1, 0], [0, 1]] as Array<[number, number]>) {
+            out.push(mkEl({
+              shape: "line",
+              x1: cx - dx * len, y1: cy - dy * len,
+              x2: cx + dx * len, y2: cy + dy * len,
+              strokeWidth: 0.6 + amount * 1.2,
+              stroke: fill, opacity: 0.3 + amount * 0.3,
+            }));
+          }
+        }
+        out.push(freezeRec({ ...e }));
+        if (out.length > 480) break;
+      }
+      assertElementCount(out.length, "gfx.optics_crossstar");
+      return mkScene(scene.background, out);
+    },
+  },
 ]);
+
 
 

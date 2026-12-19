@@ -417,4 +417,69 @@ export const INK_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       ]));
     },
   },
+  {
+    name: "gfx.ink_stipple_flow",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "scale", type: TYPE_NUM },
+      { name: "dotSize", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Flow-density stipple: dot density follows a smooth noise field - tone varies through the drawing itself (the pointillist technique of shading by dot clustering)",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.ink_stipple_flow.region", 3);
+      const scale = assertFinite(args[1], "gfx.ink_stipple_flow.scale");
+      const dotSize = assertPos(args[2], "gfx.ink_stipple_flow.dotSize", 50);
+      const seed = assertSeed(args[3], "gfx.ink_stipple_flow.seed");
+      if (scale < 1 || scale > 64) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.ink_stipple_flow.scale must be in [1,64], got ${scale}`);
+      }
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of poly) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      const inside = (x: number, y: number): boolean => {
+        let c = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const a = poly[i]!, b = poly[j]!;
+          if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c;
+        }
+        return c;
+      };
+      const cell = dotSize * 1.15;
+      const cols = Math.max(1, Math.ceil((maxX - minX) / cell));
+      const rows = Math.max(1, Math.ceil((maxY - minY) / cell));
+      if (cols * rows > 16000) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.ink_stipple_flow grid too fine (${cols * rows} cells > 16000); raise dotSize`);
+      }
+      const elements: unknown[] = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = minX + (c + 0.5) * cell + (hash2(c, r, seed) - 0.5) * cell * 0.9;
+          const y = minY + (r + 0.5) * cell + (hash2(c, r, seed + 7) - 0.5) * cell * 0.9;
+          if (!inside(x, y)) continue;
+          // density follows the noise field: clusters form where the field is high
+          const field = valueNoise2((x - minX) / (maxX - minX) * scale, (y - minY) / Math.max(1, maxY - minY) * scale, seed);
+          if (hash2(c, r, seed + 13) > field * 1.15) continue;
+          elements.push(mkEl({
+            shape: "circle", cx: x, cy: y,
+            r: dotSize * 0.2 * (0.6 + hash2(c, r, seed + 17) * 0.8),
+            fill: "#221b12", opacity: 0.55 + hash2(c, r, seed + 19) * 0.4,
+          }));
+          if (elements.length > 500) break;
+        }
+        if (elements.length > 500) break;
+      }
+      assertElementCount(elements.length, "gfx.ink_stipple_flow");
+      return mkScene("#f6f1e7", elements);
+    },
+  },
 ]);
+
