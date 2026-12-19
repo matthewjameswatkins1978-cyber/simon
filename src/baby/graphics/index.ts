@@ -54,10 +54,16 @@ export const BABY_GRAPHICS_LIBRARY: PureLibrary = Object.freeze({
 
 const ALL_FNS = BABY_GRAPHICS_LIBRARY.functions;
 
-function implDigest(fnName: string): string {
-  const fn = ALL_FNS.find((f) => f.name === fnName);
-  if (!fn) throw new Error(`baby.graphics: no function '${fnName}' to digest`);
-  return `sha256:${sha256Hex(fn.impl.toString())}`;
+/**
+ * Implementation version for the versioned-id digest scheme. Aligned with
+ * baby.connect (builtinImplementationDigest): the digest is sha256 over
+ * `version:componentId` - canonical, meaning-bearing and build-independent
+ * (source-text hashes vary across builds and are not wire-stable).
+ */
+export const BABY_GRAPHICS_IMPL_VERSION = "1";
+
+function implDigest(componentId: string): string {
+  return `sha256:${sha256Hex(`${BABY_GRAPHICS_IMPL_VERSION}:${componentId}`)}`;
 }
 
 function port(p: PortSpec): PortSpec {
@@ -114,10 +120,11 @@ function component(
   inputs: readonly PortSpec[],
   semanticControls: readonly SemanticControlMapping[],
 ): CreativeComponentContract {
+  const componentId = `baby.graphics.${fnName.replace("gfx.", "")}`;
   return Object.freeze({
-    componentId: `baby.graphics.${fnName.replace("gfx.", "")}`,
+    componentId,
     version: "1.0.0",
-    implementationDigest: implDigest(fnName),
+    implementationDigest: implDigest(componentId),
     framework: "graphics" as const,
     purpose,
     status: "experimental" as const,
@@ -295,6 +302,18 @@ export const BABY_GRAPHICS_OVERLAYS: Readonly<Record<string, ContractOverlay>> =
   "gfx.geometry_bauhaus": recipeOverlay(GEOMETRY_BAUHAUS),
   "gfx.geometry_wallpaper": recipeOverlay(GEOMETRY_WALLPAPER),
 });
+
+/**
+ * Contribution-level inspection identity (mirrors baby.sound's
+ * babySoundContributionDigest): canonical JSON over the component set.
+ */
+export function babyGraphicsContributionDigest(): string {
+  return `sha256:${sha256Hex(JSON.stringify({
+    framework: "graphics",
+    implVersion: BABY_GRAPHICS_IMPL_VERSION,
+    components: RECIPES.map((c) => c.componentId).sort(),
+  }))}`;
+}
 
 /* ---------------- Layer C docs + executable examples ---------------- */
 
