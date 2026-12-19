@@ -1,0 +1,689 @@
+{
+  "seed": 2026,
+  "steps": 178,
+  "connectTraceHash": "40b9509c85cce0aaa0f2e2fd7f7def8b0f41e6564187edb4948238f0fecff62b",
+  "reopenedTraceHash": "40b9509c85cce0aaa0f2e2fd7f7def8b0f41e6564187edb4948238f0fecff62b",
+  "reloadMediaMatches": true,
+  "umpMessageCount": 314,
+  "beatSamplesCount": 144,
+  "measuredTiming": {
+    "audioSampleRate": 48000,
+    "audioTotalFrames": 853333,
+    "audioDurationSec": 17.777770833333335
+  },
+  "hostHandles": {
+    "mediaHandlePolicy": "ephemeral_session_only",
+    "totalRegistryBytes": 1706710
+  },
+  "discovery": {
+    "status": "invalid",
+    "summary": "3 nodes, 1 wires, 1 modulation route(s), 1 diagnostic(s)",
+    "components": [
+      {
+        "id": "maths_drv",
+        "componentId": "baby.demo.expressive_machine.maths_driver",
+        "kind": "processor",
+        "ports": [
+          "out:lfo(control/control/bipolar)"
+        ]
+      },
+      {
+        "id": "sound_expr",
+        "componentId": "baby.demo.expressive_machine.sound_expressive",
+        "kind": "processor",
+        "ports": [
+          "in:brightness(control/control/norm)",
+          "out:expr_fold(control/control/norm)"
+        ]
+      },
+      {
+        "id": "gfx_plate",
+        "componentId": "baby.demo.expressive_machine.graphics_plate",
+        "kind": "processor",
+        "ports": [
+          "in:tone(control/control/norm)",
+          "out:scene(graphic_scene/static/none)"
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "wireId": "w_lfo_sound",
+        "from": "maths_drv.lfo",
+        "to": "sound_expr.brightness",
+        "compatible": false,
+        "adapters": [
+          "bipolar_to_norm"
+        ]
+      }
+    ],
+    "resources": {
+      "derived": {
+        "nodes": 3,
+        "wires": 1,
+        "delaySteps": 0
+      },
+      "limits": {
+        "maxNodes": 128,
+        "maxWires": 512,
+        "maxDelaySteps": 16384
+      },
+      "withinBudget": true,
+      "notes": []
+    },
+    "diagnostics": [
+      {
+        "code": "UNIT_MISMATCH",
+        "message": "Unit mismatch 'bipolar' -> 'norm' (silent unit coercion is forbidden)",
+        "nodeIds": [
+          "maths_drv",
+          "sound_expr"
+        ],
+        "wireId": "w_lfo_sound",
+        "suggestedAdapters": [
+          "bipolar_to_norm"
+        ]
+      }
+    ],
+    "suggestions": [
+      "Wire 'w_lfo_sound': insert adapter 'bipolar_to_norm' (repairWires accepts chains)"
+    ]
+  },
+  "reports": {
+    "soundScore": {
+      "subjectId": "the_expressive_machine",
+      "framework": "sound",
+      "kind": "structure",
+      "metrics": [
+        {
+          "name": "accentCount",
+          "value": 7,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "averageVelocity",
+          "value": 0.5373345879640216,
+          "unit": "norm",
+          "precision": "approximate"
+        },
+        {
+          "name": "densityPerSec",
+          "value": 8.1,
+          "unit": "count",
+          "precision": "approximate"
+        },
+        {
+          "name": "distinctOnsets",
+          "value": 105,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "durationSec",
+          "value": 17.77777777777778,
+          "unit": "sec",
+          "precision": "exact"
+        },
+        {
+          "name": "eventCount",
+          "value": 144,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "onsetEvenness",
+          "value": 0.7291666666666666,
+          "unit": "norm",
+          "precision": "approximate"
+        },
+        {
+          "name": "pitchMaxStep",
+          "value": 76,
+          "unit": "step",
+          "precision": "exact"
+        },
+        {
+          "name": "pitchMinStep",
+          "value": 36,
+          "unit": "step",
+          "precision": "exact"
+        },
+        {
+          "name": "ratchetCount",
+          "value": 0,
+          "unit": "count",
+          "precision": "exact"
+        }
+      ],
+      "descriptors": [
+        "tuning:12-edo",
+        "tracks:0",
+        "tempo:108/1"
+      ],
+      "warnings": [],
+      "uncertainty": [
+        "structural measurements only; not a perceptual judgement",
+        "syncopation is not scored here; harmonic tension via analyseHarmony (interval-class heuristic)"
+      ]
+    },
+    "soundAudio": {
+      "subjectId": "baby-sound-render",
+      "framework": "sound",
+      "kind": "render",
+      "metrics": [
+        {
+          "name": "bandDominanceDb",
+          "value": 0.5489210129238398,
+          "unit": "db",
+          "precision": "approximate"
+        },
+        {
+          "name": "bandHighDb",
+          "value": -9.312956161269359,
+          "unit": "db",
+          "precision": "approximate"
+        },
+        {
+          "name": "bandLowDb",
+          "value": -21.944644124555754,
+          "unit": "db",
+          "precision": "approximate"
+        },
+        {
+          "name": "bandMidDb",
+          "value": -3.8660580779372102,
+          "unit": "db",
+          "precision": "approximate"
+        },
+        {
+          "name": "bandSubDb",
+          "value": -3.3171370650133705,
+          "unit": "db",
+          "precision": "approximate"
+        },
+        {
+          "name": "channels",
+          "value": 1,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "clippedSamples",
+          "value": 0,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "crestFactorDb",
+          "value": 15.931498312193977,
+          "unit": "db",
+          "precision": "approximate"
+        },
+        {
+          "name": "loudnessLufsApprox",
+          "value": -25.461039547973296,
+          "unit": "db",
+          "precision": "estimated"
+        },
+        {
+          "name": "peak",
+          "value": 0.36147056523574767,
+          "unit": "norm",
+          "precision": "exact"
+        },
+        {
+          "name": "rms",
+          "value": 0.05774282436028985,
+          "unit": "norm",
+          "precision": "exact"
+        },
+        {
+          "name": "spectralCentroidHz",
+          "value": 723.108544316431,
+          "unit": "hz",
+          "precision": "approximate"
+        },
+        {
+          "name": "spectralRolloff85Hz",
+          "value": 1763.671875,
+          "unit": "hz",
+          "precision": "approximate"
+        },
+        {
+          "name": "stereoCorrelation",
+          "value": 1,
+          "unit": "norm",
+          "precision": "exact"
+        },
+        {
+          "name": "transientCount",
+          "value": 1246,
+          "unit": "count",
+          "precision": "approximate"
+        },
+        {
+          "name": "zeroCrossingRate",
+          "value": 0.09119534812318286,
+          "unit": "ratio",
+          "precision": "approximate"
+        }
+      ],
+      "descriptors": [
+        "sampleRate:48000",
+        "mono",
+        "band energies within 3dB: numerically balanced (not a mix judgement)",
+        "dominantBand=sub"
+      ],
+      "warnings": [],
+      "uncertainty": [
+        "LUFS is an RMS-based estimate, not ITU-R BS.1770 gated loudness",
+        "centroid/rolloff from first <=8192-sample window; bands averaged over up to 8 spread windows",
+        "band dominance is a numeric masking-risk estimate, not a mix judgement",
+        "numeric analysis is not hearing or artistic judgement"
+      ]
+    },
+    "graphicsEyes": {
+      "subjectId": "expressive_machine_hero",
+      "framework": "graphics",
+      "kind": "structure",
+      "metrics": [
+        {
+          "name": "elementCount",
+          "value": 185,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "bboxWidth",
+          "value": 512,
+          "unit": "px",
+          "precision": "exact"
+        },
+        {
+          "name": "bboxHeight",
+          "value": 288,
+          "unit": "px",
+          "precision": "exact"
+        },
+        {
+          "name": "uniqueColours",
+          "value": 5,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "textCount",
+          "value": 3,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "minTextSize",
+          "value": 10,
+          "unit": "px",
+          "precision": "exact"
+        },
+        {
+          "name": "contrastMin",
+          "value": 7.67,
+          "unit": "ratio",
+          "precision": "exact"
+        },
+        {
+          "name": "contrastFailures",
+          "value": 0,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "coverageRatio",
+          "value": 1,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "negativeSpace",
+          "value": 0,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "edgeDensity",
+          "value": 0.0517,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "overlapPairs",
+          "value": 447,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "textOverlapPairs",
+          "value": 0,
+          "unit": "count",
+          "precision": "approximate"
+        },
+        {
+          "name": "textObstructions",
+          "value": 6,
+          "unit": "count",
+          "precision": "approximate"
+        },
+        {
+          "name": "symmetryScore",
+          "value": 1,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "weightQ1",
+          "value": 0.048,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "weightQ2",
+          "value": 0,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "weightQ3",
+          "value": 0.03,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "weightQ4",
+          "value": 0.921,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "focalQuadrant",
+          "value": 4,
+          "unit": "index",
+          "precision": "estimated"
+        }
+      ],
+      "descriptors": [
+        "dense",
+        "text-legible",
+        "near-symmetric",
+        "weight-concentrated"
+      ],
+      "warnings": [
+        "smallest text is 10px; below the 12px legibility floor",
+        "bbox overlaps are numerous (expected for layered texture); unintended occlusion shows up in textObstructions",
+        "text is crossed by 6 other element(s); check legibility"
+      ],
+      "uncertainty": [
+        "visual weight is a geometric ink proxy (area x opacity); colour salience is not modelled",
+        "coverage comes from a 32x32 occupancy grid over axis-aligned bounding boxes (approximate shapes; overlaps do not double count)",
+        "symmetry compares element centroids only (mirror about the vertical axis)",
+        "text metrics approximate glyph mass from character count and size"
+      ]
+    },
+    "connect": {
+      "topology": {
+        "order": [
+          "maths_drv",
+          "gfx_plate",
+          "w_lfo_sound__bipolar_to_norm",
+          "sound_expr"
+        ],
+        "delayFeedbackNodes": []
+      },
+      "adapters": [
+        "bipolar_to_norm"
+      ],
+      "modulationRoutes": 1,
+      "metrics": {
+        "nodeCount": 4,
+        "wireCount": 2,
+        "modulationRouteCount": 1,
+        "adapterCount": 1,
+        "feedbackNodeCount": 0,
+        "totalDelaySteps": 0,
+        "maxFanOut": 1,
+        "queueDefaultCapacity": 1024,
+        "requiredCapabilityCount": 0,
+        "taintedNodeCount": 0,
+        "seed": 2026
+      },
+      "descriptors": [
+        "explicit-adapters:bipolar_to_norm",
+        "universal-modulation"
+      ],
+      "uncertainty": [
+        "Execution timing is offline-deterministic only; no real-time performance is verified or claimed.",
+        "Work/queue numbers are deterministic accounting, not wall-clock measurements.",
+        "Cross-engine float determinism is qualified with tolerances, not guaranteed bitwise."
+      ]
+    }
+  },
+  "harmonyEars": {
+    "octaveSteps": 12,
+    "pitchClasses": [
+      0,
+      2,
+      4,
+      5,
+      6,
+      7,
+      9,
+      11
+    ],
+    "intervalClasses": [
+      0,
+      4,
+      6,
+      5,
+      4,
+      7,
+      2
+    ],
+    "totalPairs": 28,
+    "tensionIndex": 0.21428571428571427,
+    "note": "8 distinct pcs, ic1+ic6 share 0.21 (heuristic; voice leading and register ignored)"
+  },
+  "spectralSummary": {
+    "kind": "baby.maths.spectrum-analysis.v1",
+    "precision": "approximate",
+    "sampleRateHz": 48000,
+    "window": {
+      "size": 1024,
+      "shape": "hann",
+      "hop": 512
+    },
+    "frames": [
+      {
+        "tStart": 0,
+        "rms": 0.11337700421858503,
+        "dominant": [
+          {
+            "hz": 1761.7991224911539,
+            "magnitude": 0.06147760670017326,
+            "binIndex": 38
+          },
+          {
+            "hz": 3518.992403264138,
+            "magnitude": 0.034300744799403086,
+            "binIndex": 75
+          },
+          {
+            "hz": 4180.913909211238,
+            "magnitude": 0.025963178867599537,
+            "binIndex": 89
+          },
+          {
+            "hz": 5274.677458953524,
+            "magnitude": 0.018223844368829872,
+            "binIndex": 113
+          }
+        ]
+      },
+      {
+        "tStart": 0.010666666666666666,
+        "rms": 0.1399859124893012,
+        "dominant": [
+          {
+            "hz": 1759.975244802493,
+            "magnitude": 0.07646992894406118,
+            "binIndex": 38
+          },
+          {
+            "hz": 3520.107031279629,
+            "magnitude": 0.04654083921984547,
+            "binIndex": 75
+          },
+          {
+            "hz": 4184.513551893121,
+            "magnitude": 0.0335638036937674,
+            "binIndex": 89
+          },
+          {
+            "hz": 5270.7301339199585,
+            "magnitude": 0.02272253866046741,
+            "binIndex": 112
+          }
+        ]
+      },
+      {
+        "tStart": 0.021333333333333333,
+        "rms": 0.13318334353070466,
+        "dominant": [
+          {
+            "hz": 1761.96747506797,
+            "magnitude": 0.06930101676142654,
+            "binIndex": 38
+          },
+          {
+            "hz": 3518.1717084281545,
+            "magnitude": 0.04388070111444831,
+            "binIndex": 75
+          },
+          {
+            "hz": 4184.7820511225655,
+            "magnitude": 0.031902907318148474,
+            "binIndex": 89
+          },
+          {
+            "hz": 5279.444031390876,
+            "magnitude": 0.02979034783041978,
+            "binIndex": 113
+          }
+        ]
+      },
+      {
+        "tStart": 0.032,
+        "rms": 0.13457740717955843,
+        "dominant": [
+          {
+            "hz": 1760.7903911968597,
+            "magnitude": 0.06967928387225192,
+            "binIndex": 38
+          },
+          {
+            "hz": 3517.4119837710523,
+            "magnitude": 0.041861754935193236,
+            "binIndex": 75
+          },
+          {
+            "hz": 4203.28226929008,
+            "magnitude": 0.03219620960272269,
+            "binIndex": 90
+          },
+          {
+            "hz": 5273.852805546281,
+            "magnitude": 0.02231528914996145,
+            "binIndex": 113
+          }
+        ]
+      },
+      {
+        "tStart": 0.042666666666666665,
+        "rms": 0.1403103697843809,
+        "dominant": [
+          {
+            "hz": 1763.1624619528443,
+            "magnitude": 0.06291906385217394,
+            "binIndex": 38
+          },
+          {
+            "hz": 3516.153249572171,
+            "magnitude": 0.04102021258899113,
+            "binIndex": 75
+          },
+          {
+            "hz": 4178.3949553652565,
+            "magnitude": 0.03257905992196829,
+            "binIndex": 89
+          },
+          {
+            "hz": 5274.817512617685,
+            "magnitude": 0.021490499319431772,
+            "binIndex": 113
+          }
+        ]
+      },
+      {
+        "tStart": 0.05333333333333334,
+        "rms": 0.1368077147294558,
+        "dominant": [
+          {
+            "hz": 1757.9543162662403,
+            "magnitude": 0.06043756260681487,
+            "binIndex": 38
+          },
+          {
+            "hz": 3517.075414371257,
+            "magnitude": 0.0562852261563144,
+            "binIndex": 75
+          },
+          {
+            "hz": 4184.098014747164,
+            "magnitude": 0.028456492740527646,
+            "binIndex": 89
+          },
+          {
+            "hz": 5276.2618803359455,
+            "magnitude": 0.021136901197803492,
+            "binIndex": 113
+          }
+        ]
+      },
+      {
+        "tStart": 0.064,
+        "rms": 0.12709975319789768,
+        "dominant": [
+          {
+            "hz": 1763.2879022144639,
+            "magnitude": 0.0625620727910107,
+            "binIndex": 38
+          },
+          {
+            "hz": 3519.160102512477,
+            "magnitude": 0.036254798586486926,
+            "binIndex": 75
+          },
+          {
+            "hz": 4184.609298038252,
+            "magnitude": 0.029799313648208835,
+            "binIndex": 89
+          },
+          {
+            "hz": 3149.626978464681,
+            "magnitude": 0.0292410808892897,
+            "binIndex": 67
+          }
+        ]
+      }
+    ],
+    "method": "1024-point hann windows hopping 512 samples through fftReal; magnitudes normalised 2*|X_k|/sum(w) so a bin-centred sinusoid of amplitude A reads about A; dominant = top-4 non-DC non-Nyquist local magnitude maxima, strongest first, parabolic sub-bin interpolation (windowing shoulders are not claimed as carriers); rms is the raw unwindowed frame RMS; magnitudes at or below 1e-12 are treated as numerical noise and never claimed as dominant",
+    "note": "honesty: dominance is relative within one analysed frame; between-bin attenuation and behaviour outside the analysed windows are unclaimed; silent frames report no dominant bins"
+  }
+}

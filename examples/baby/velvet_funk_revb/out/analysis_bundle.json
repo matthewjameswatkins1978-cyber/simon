@@ -1,0 +1,726 @@
+{
+  "seed": 77,
+  "steps": 221,
+  "connectTraceHash": "751c60ee54a9fc0bb2bb2cbe3e5cf1bdb49b3c95260de252f92184ff6c897a6b",
+  "reopenedTraceHash": "751c60ee54a9fc0bb2bb2cbe3e5cf1bdb49b3c95260de252f92184ff6c897a6b",
+  "reloadMediaMatches": true,
+  "measuredTiming": {
+    "audioSampleRate": 48000,
+    "audioTotalFrames": 1057959,
+    "audioDurationSec": 22.0408125,
+    "previewFps": 10,
+    "videoTotalFrames": 220,
+    "videoDurationSec": 22,
+    "avDeltaSec": 0.04081250000000125
+  },
+  "beatSamplesCount": 320,
+  "hostHandles": {
+    "mediaHandlePolicy": "ephemeral_session_only",
+    "totalRegistryBytes": 2706187
+  },
+  "discovery": {
+    "status": "invalid",
+    "summary": "3 nodes, 1 wires, 1 modulation route(s), 1 diagnostic(s)",
+    "components": [
+      {
+        "id": "maths_trace",
+        "componentId": "baby.demo.velvet_funk_revb.maths_trace_adapter",
+        "kind": "processor",
+        "ports": [
+          "out:lfo(control/control/bipolar)"
+        ]
+      },
+      {
+        "id": "sound_velvet",
+        "componentId": "baby.demo.velvet_funk_revb.sound_arrangement_adapter",
+        "kind": "processor",
+        "ports": [
+          "in:brightness(control/control/norm)",
+          "out:score_fold(control/control/norm)"
+        ]
+      },
+      {
+        "id": "gfx_velvet",
+        "componentId": "baby.demo.velvet_funk_revb.graphics_stage_adapter",
+        "kind": "processor",
+        "ports": [
+          "in:tone(control/control/norm)",
+          "out:scene(graphic_scene/static/none)"
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "wireId": "w_lfo_sound",
+        "from": "maths_trace.lfo",
+        "to": "sound_velvet.brightness",
+        "compatible": false,
+        "adapters": [
+          "bipolar_to_norm"
+        ]
+      }
+    ],
+    "resources": {
+      "derived": {
+        "nodes": 3,
+        "wires": 1,
+        "delaySteps": 0
+      },
+      "limits": {
+        "maxNodes": 128,
+        "maxWires": 512,
+        "maxDelaySteps": 16384
+      },
+      "withinBudget": true,
+      "notes": []
+    },
+    "diagnostics": [
+      {
+        "code": "UNIT_MISMATCH",
+        "message": "Unit mismatch 'bipolar' -> 'norm' (silent unit coercion is forbidden)",
+        "nodeIds": [
+          "maths_trace",
+          "sound_velvet"
+        ],
+        "wireId": "w_lfo_sound",
+        "suggestedAdapters": [
+          "bipolar_to_norm"
+        ]
+      }
+    ],
+    "suggestions": [
+      "Wire 'w_lfo_sound': insert adapter 'bipolar_to_norm' (repairWires accepts chains)"
+    ]
+  },
+  "reports": {
+    "maths": {
+      "subjectId": "oscillator trajectory",
+      "framework": "maths",
+      "kind": "numerical",
+      "metrics": [
+        {
+          "name": "adsrPoints",
+          "value": 222,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "lfoPoints",
+          "value": 221,
+          "unit": "count",
+          "precision": "exact"
+        }
+      ],
+      "descriptors": [
+        "256 step(s) of damped oscillation, final radius drift 7.078e-15",
+        "precisionClass=approximate",
+        "257 samples at dt 0.015625 (horizon 4), natural frequency omega0 2.5",
+        "damping gamma 0.35: the envelope decays to 0.24905 (factor exp(-gamma*t))",
+        "measured final radius drift from the envelope: 7.078e-15",
+        "the drift is at floating-point rounding: the radius tracked the envelope exactly to working precision",
+        "method: runOscillator: closed-form rotation cell (std.math.osc_bake/osc_step, src/baby/maths/motion.ts)"
+      ],
+      "warnings": [],
+      "uncertainty": [
+        "closed-form stepping renormalises only when so configured; long horizons accumulate error linearly, not exponentially, thanks to the rotation cell"
+      ]
+    },
+    "soundScore": {
+      "subjectId": "velvet_funk_A+velvet_funk_B+velvet_funk_C+snare_fill_fill",
+      "framework": "sound",
+      "kind": "structure",
+      "metrics": [
+        {
+          "name": "accentCount",
+          "value": 25,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "averageVelocity",
+          "value": 0.6539810508766968,
+          "unit": "norm",
+          "precision": "approximate"
+        },
+        {
+          "name": "densityPerSec",
+          "value": 14.518518518518517,
+          "unit": "count",
+          "precision": "approximate"
+        },
+        {
+          "name": "distinctOnsets",
+          "value": 150,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "durationSec",
+          "value": 22.040816326530614,
+          "unit": "sec",
+          "precision": "exact"
+        },
+        {
+          "name": "eventCount",
+          "value": 320,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "onsetEvenness",
+          "value": 0.46875,
+          "unit": "norm",
+          "precision": "approximate"
+        },
+        {
+          "name": "pitchMaxStep",
+          "value": 33,
+          "unit": "step",
+          "precision": "exact"
+        },
+        {
+          "name": "pitchMinStep",
+          "value": -22,
+          "unit": "step",
+          "precision": "exact"
+        },
+        {
+          "name": "ratchetCount",
+          "value": 11,
+          "unit": "count",
+          "precision": "exact"
+        }
+      ],
+      "descriptors": [
+        "tuning:12-edo",
+        "tracks:0",
+        "tempo:98/1"
+      ],
+      "warnings": [],
+      "uncertainty": [
+        "structural measurements only; not a perceptual judgement",
+        "syncopation is not scored here; harmonic tension via analyseHarmony (interval-class heuristic)"
+      ]
+    },
+    "soundAudio": {
+      "subjectId": "baby-sound-render",
+      "framework": "sound",
+      "kind": "render",
+      "metrics": [
+        {
+          "name": "bandDominanceDb",
+          "value": 1.3355454014788415,
+          "unit": "db",
+          "precision": "approximate"
+        },
+        {
+          "name": "bandHighDb",
+          "value": -12.826618593202321,
+          "unit": "db",
+          "precision": "approximate"
+        },
+        {
+          "name": "bandLowDb",
+          "value": -3.4300534159133167,
+          "unit": "db",
+          "precision": "approximate"
+        },
+        {
+          "name": "bandMidDb",
+          "value": -4.765598817392158,
+          "unit": "db",
+          "precision": "approximate"
+        },
+        {
+          "name": "bandSubDb",
+          "value": -7.955017543808863,
+          "unit": "db",
+          "precision": "approximate"
+        },
+        {
+          "name": "channels",
+          "value": 1,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "clippedSamples",
+          "value": 0,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "crestFactorDb",
+          "value": 16.14392983196743,
+          "unit": "db",
+          "precision": "approximate"
+        },
+        {
+          "name": "loudnessLufsApprox",
+          "value": -17.280457726190473,
+          "unit": "db",
+          "precision": "estimated"
+        },
+        {
+          "name": "peak",
+          "value": 0.9499999999999998,
+          "unit": "norm",
+          "precision": "exact"
+        },
+        {
+          "name": "rms",
+          "value": 0.14809047076015017,
+          "unit": "norm",
+          "precision": "exact"
+        },
+        {
+          "name": "spectralCentroidHz",
+          "value": 746.5013102711462,
+          "unit": "hz",
+          "precision": "approximate"
+        },
+        {
+          "name": "spectralRolloff85Hz",
+          "value": 521.484375,
+          "unit": "hz",
+          "precision": "approximate"
+        },
+        {
+          "name": "stereoCorrelation",
+          "value": 1,
+          "unit": "norm",
+          "precision": "exact"
+        },
+        {
+          "name": "transientCount",
+          "value": 58,
+          "unit": "count",
+          "precision": "approximate"
+        },
+        {
+          "name": "zeroCrossingRate",
+          "value": 0.06923897807003863,
+          "unit": "ratio",
+          "precision": "approximate"
+        }
+      ],
+      "descriptors": [
+        "sampleRate:48000",
+        "mono",
+        "band energies within 3dB: numerically balanced (not a mix judgement)",
+        "dominantBand=low"
+      ],
+      "warnings": [],
+      "uncertainty": [
+        "LUFS is an RMS-based estimate, not ITU-R BS.1770 gated loudness",
+        "centroid/rolloff from first <=8192-sample window; bands averaged over up to 8 spread windows",
+        "band dominance is a numeric masking-risk estimate, not a mix judgement",
+        "numeric analysis is not hearing or artistic judgement"
+      ]
+    },
+    "graphicsEyes": {
+      "subjectId": "velvet_funk_revb_hero",
+      "framework": "graphics",
+      "kind": "structure",
+      "metrics": [
+        {
+          "name": "elementCount",
+          "value": 351,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "bboxWidth",
+          "value": 512,
+          "unit": "px",
+          "precision": "exact"
+        },
+        {
+          "name": "bboxHeight",
+          "value": 288,
+          "unit": "px",
+          "precision": "exact"
+        },
+        {
+          "name": "uniqueColours",
+          "value": 4,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "textCount",
+          "value": 3,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "minTextSize",
+          "value": 10,
+          "unit": "px",
+          "precision": "exact"
+        },
+        {
+          "name": "contrastMin",
+          "value": 4.15,
+          "unit": "ratio",
+          "precision": "exact"
+        },
+        {
+          "name": "contrastFailures",
+          "value": 1,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "coverageRatio",
+          "value": 1,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "negativeSpace",
+          "value": 0,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "edgeDensity",
+          "value": 0.0937,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "overlapPairs",
+          "value": 743,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "textOverlapPairs",
+          "value": 0,
+          "unit": "count",
+          "precision": "approximate"
+        },
+        {
+          "name": "textObstructions",
+          "value": 6,
+          "unit": "count",
+          "precision": "approximate"
+        },
+        {
+          "name": "symmetryScore",
+          "value": 1,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "weightQ1",
+          "value": 0.045,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "weightQ2",
+          "value": 0.007,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "weightQ3",
+          "value": 0.064,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "weightQ4",
+          "value": 0.884,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "focalQuadrant",
+          "value": 4,
+          "unit": "index",
+          "precision": "estimated"
+        }
+      ],
+      "descriptors": [
+        "dense",
+        "text-contrast-risk",
+        "near-symmetric",
+        "weight-concentrated"
+      ],
+      "warnings": [
+        "smallest text is 10px; below the 12px legibility floor",
+        "1 text element(s) below WCAG AA 4.5:1 against the background",
+        "bbox overlaps are numerous (expected for layered texture); unintended occlusion shows up in textObstructions",
+        "text is crossed by 6 other element(s); check legibility"
+      ],
+      "uncertainty": [
+        "visual weight is a geometric ink proxy (area x opacity); colour salience is not modelled",
+        "coverage comes from a 32x32 occupancy grid over axis-aligned bounding boxes (approximate shapes; overlaps do not double count)",
+        "symmetry compares element centroids only (mirror about the vertical axis)",
+        "text metrics approximate glyph mass from character count and size"
+      ]
+    },
+    "connect": {
+      "topology": {
+        "order": [
+          "maths_trace",
+          "gfx_velvet",
+          "w_lfo_sound__bipolar_to_norm",
+          "sound_velvet"
+        ],
+        "delayFeedbackNodes": []
+      },
+      "adapters": [
+        "bipolar_to_norm"
+      ],
+      "modulationRoutes": 1,
+      "metrics": {
+        "nodeCount": 4,
+        "wireCount": 2,
+        "modulationRouteCount": 1,
+        "adapterCount": 1,
+        "feedbackNodeCount": 0,
+        "totalDelaySteps": 0,
+        "maxFanOut": 1,
+        "queueDefaultCapacity": 1024,
+        "requiredCapabilityCount": 0,
+        "taintedNodeCount": 0,
+        "seed": 77
+      },
+      "descriptors": [
+        "explicit-adapters:bipolar_to_norm",
+        "universal-modulation"
+      ],
+      "uncertainty": [
+        "Execution timing is offline-deterministic only; no real-time performance is verified or claimed.",
+        "Work/queue numbers are deterministic accounting, not wall-clock measurements.",
+        "Cross-engine float determinism is qualified with tolerances, not guaranteed bitwise."
+      ]
+    }
+  },
+  "harmonyEars": {
+    "octaveSteps": 12,
+    "pitchClasses": [
+      0,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      9,
+      11
+    ],
+    "intervalClasses": [
+      0,
+      6,
+      7,
+      7,
+      6,
+      7,
+      3
+    ],
+    "totalPairs": 36,
+    "tensionIndex": 0.25,
+    "note": "9 distinct pcs, ic1+ic6 share 0.25 (heuristic; voice leading and register ignored)"
+  },
+  "spectralSummary": {
+    "kind": "baby.maths.spectrum-analysis.v1",
+    "precision": "approximate",
+    "sampleRateHz": 48000,
+    "window": {
+      "size": 1024,
+      "shape": "hann",
+      "hop": 512
+    },
+    "frames": [
+      {
+        "tStart": 0,
+        "rms": 0.15383571815616007,
+        "dominant": [
+          {
+            "hz": 930.9832766391665,
+            "magnitude": 0.08443505381906682,
+            "binIndex": 20
+          },
+          {
+            "hz": 276.12169983962536,
+            "magnitude": 0.033189671734625996,
+            "binIndex": 6
+          },
+          {
+            "hz": 382.7009637636238,
+            "magnitude": 0.031116059291183825,
+            "binIndex": 8
+          },
+          {
+            "hz": 6388.55881401577,
+            "magnitude": 0.011746686538688825,
+            "binIndex": 136
+          }
+        ]
+      },
+      {
+        "tStart": 0.010666666666666666,
+        "rms": 0.18293974739328092,
+        "dominant": [
+          {
+            "hz": 772.861495519211,
+            "magnitude": 0.10312473355506552,
+            "binIndex": 16
+          },
+          {
+            "hz": 307.81468975148357,
+            "magnitude": 0.06388825539800269,
+            "binIndex": 7
+          },
+          {
+            "hz": 523.603825284598,
+            "magnitude": 0.056331427733877615,
+            "binIndex": 11
+          },
+          {
+            "hz": 7693.7540284478,
+            "magnitude": 0.01415423301106347,
+            "binIndex": 164
+          }
+        ]
+      },
+      {
+        "tStart": 0.021333333333333333,
+        "rms": 0.18524138338933102,
+        "dominant": [
+          {
+            "hz": 644.7206216483984,
+            "magnitude": 0.11337935495732519,
+            "binIndex": 14
+          },
+          {
+            "hz": 585.8884159237729,
+            "magnitude": 0.09655540091884021,
+            "binIndex": 12
+          },
+          {
+            "hz": 93.45625867871762,
+            "magnitude": 0.09236880675554608,
+            "binIndex": 2
+          },
+          {
+            "hz": 294.4793987188497,
+            "magnitude": 0.07762333999226595,
+            "binIndex": 6
+          }
+        ]
+      },
+      {
+        "tStart": 0.032,
+        "rms": 0.17010040384294411,
+        "dominant": [
+          {
+            "hz": 320.8600129891302,
+            "magnitude": 0.07805417561160273,
+            "binIndex": 7
+          },
+          {
+            "hz": 566.3364330278941,
+            "magnitude": 0.06941278737630635,
+            "binIndex": 12
+          },
+          {
+            "hz": 185.41745900467214,
+            "magnitude": 0.06527019408409525,
+            "binIndex": 4
+          },
+          {
+            "hz": 1037.3547846929785,
+            "magnitude": 0.012624961144344365,
+            "binIndex": 22
+          }
+        ]
+      },
+      {
+        "tStart": 0.042666666666666665,
+        "rms": 0.14860396649097077,
+        "dominant": [
+          {
+            "hz": 465.156860655202,
+            "magnitude": 0.08442096690209973,
+            "binIndex": 10
+          },
+          {
+            "hz": 320.4598956037275,
+            "magnitude": 0.07535825975712188,
+            "binIndex": 7
+          },
+          {
+            "hz": 558.0514959775879,
+            "magnitude": 0.036192942502928115,
+            "binIndex": 12
+          },
+          {
+            "hz": 1031.667603945726,
+            "magnitude": 0.017414001991487113,
+            "binIndex": 22
+          }
+        ]
+      },
+      {
+        "tStart": 0.05333333333333334,
+        "rms": 0.16157033034131685,
+        "dominant": [
+          {
+            "hz": 439.022205609687,
+            "magnitude": 0.09328384290978693,
+            "binIndex": 9
+          },
+          {
+            "hz": 493.69925706633114,
+            "magnitude": 0.08884174389908595,
+            "binIndex": 11
+          },
+          {
+            "hz": 325.14805792347425,
+            "magnitude": 0.0760794083515461,
+            "binIndex": 7
+          },
+          {
+            "hz": 1047.7277008989306,
+            "magnitude": 0.01458863410391917,
+            "binIndex": 22
+          }
+        ]
+      },
+      {
+        "tStart": 0.064,
+        "rms": 0.1558185002977126,
+        "dominant": [
+          {
+            "hz": 402.636896895874,
+            "magnitude": 0.08078387434467162,
+            "binIndex": 9
+          },
+          {
+            "hz": 520.9478534406414,
+            "magnitude": 0.080467616353017,
+            "binIndex": 11
+          },
+          {
+            "hz": 101.94423117290957,
+            "magnitude": 0.07816217956600303,
+            "binIndex": 2
+          },
+          {
+            "hz": 283.4923224112246,
+            "magnitude": 0.06296005661305346,
+            "binIndex": 6
+          }
+        ]
+      }
+    ],
+    "method": "1024-point hann windows hopping 512 samples through fftReal; magnitudes normalised 2*|X_k|/sum(w) so a bin-centred sinusoid of amplitude A reads about A; dominant = top-4 non-DC non-Nyquist local magnitude maxima, strongest first, parabolic sub-bin interpolation (windowing shoulders are not claimed as carriers); rms is the raw unwindowed frame RMS; magnitudes at or below 1e-12 are treated as numerical noise and never claimed as dominant",
+    "note": "honesty: dominance is relative within one analysed frame; between-bin attenuation and behaviour outside the analysed windows are unclaimed; silent frames report no dominant bins"
+  }
+}

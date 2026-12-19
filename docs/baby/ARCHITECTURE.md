@@ -429,3 +429,10 @@ let g1 = connect.graph({ tempoBpm: 120, sampleRate: 48000, fps: 24 })
 - Seeded deterministic replay produces identical SHA-256 hashes for WAV, SVG, and `AnalysisReport` across runs and across Console/REPL hosts.
 - Negative paths verified: unit mismatch refusal, rate mismatch refusal, combinational cycle refusal, unauthorized capability refusal, resource exhaustion/cancellation.
 - Human audition (WAV) and visual inspection (SVG/PNG) by Matthew for artistic quality.
+
+---
+
+## 9. Consolidation Notes (`SIMON-CONSOLIDATE-001`)
+
+- **Connect burst delivery (`src/baby/connect/execute.ts`):** `ExecuteRequest["eventDelivery"]` supports `"ordered_queue"` (default), `"timestamp_gated"` (one event per step), and `"timestamp_gated_burst"` (drains all due events at `time.n / time.d <= (step * dtMs) / 1000` up to `limits.maxEvents`, emitting `EventValue` or `EventValue[]`).
+- **MIDI 2.0 UMP/MCF vs Hardware Transport:** Offline UMP Channel Voice encode/decode (`src/host/baby-sound-midi2.ts`, exported via `simon-lang/baby/midi2`) and MIDI Clip File (`src/baby/sound/mcf.ts`) are verified. Live MIDI device transport, port negotiation, and MIDI-CI protocol negotiation remain deferred.

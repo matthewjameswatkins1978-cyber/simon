@@ -1,0 +1,139 @@
+{
+  "schema": "simon.cartridge.v1",
+  "metadata": {
+    "title": "The Expressive Machine",
+    "author": "baby.connect",
+    "license": "MIT",
+    "version": "0.1.0",
+    "frameworks": [
+      "baby.connect"
+    ]
+  },
+  "source": "\non go(step_idx: num) -> { state: num, actions: list<action> } {\n  { state: step_idx, actions: [] }\n}\n",
+  "modules": [],
+  "capabilities": {
+    "required": []
+  },
+  "presentation": {
+    "entryEvent": "go",
+    "role": "pure"
+  },
+  "seed": 2026,
+  "initialState": {
+    "schema": "simon.baby.project.v1",
+    "nodes": [
+      {
+        "id": "maths_drv",
+        "componentId": "baby.demo.expressive_machine.maths_driver",
+        "kind": "processor",
+        "params": {}
+      },
+      {
+        "id": "sound_expr",
+        "componentId": "baby.demo.expressive_machine.sound_expressive",
+        "kind": "processor",
+        "params": {
+          "brightness": 0.6
+        }
+      },
+      {
+        "id": "gfx_plate",
+        "componentId": "baby.demo.expressive_machine.graphics_plate",
+        "kind": "processor",
+        "params": {
+          "tone": 0.5
+        },
+        "seed": 2026
+      },
+      {
+        "id": "w_lfo_sound__bipolar_to_norm",
+        "componentId": "baby.connect.adapter.bipolar_to_norm",
+        "kind": "processor",
+        "params": {}
+      }
+    ],
+    "wires": [
+      {
+        "id": "w_lfo_sound__seg0",
+        "fromNode": "maths_drv",
+        "fromPort": "lfo",
+        "toNode": "w_lfo_sound__bipolar_to_norm",
+        "toPort": "in"
+      },
+      {
+        "id": "w_lfo_sound__seg1",
+        "fromNode": "w_lfo_sound__bipolar_to_norm",
+        "fromPort": "out",
+        "toNode": "sound_expr",
+        "toPort": "brightness"
+      }
+    ],
+    "modulations": [
+      {
+        "id": "mod_lfo_to_tone",
+        "source": {
+          "nodeId": "maths_drv",
+          "port": "lfo"
+        },
+        "target": {
+          "nodeId": "gfx_plate",
+          "port": "tone"
+        },
+        "mode": "bipolar_scale",
+        "depth": 0.35,
+        "outRange": {
+          "min": 0.15,
+          "max": 0.85
+        },
+        "clamp": true
+      }
+    ],
+    "timebase": {
+      "tempoBpm": {
+        "n": 108,
+        "d": 1
+      },
+      "meter": {
+        "num": 4,
+        "den": 4,
+        "beatUnit": "quarter"
+      },
+      "ppq": 960,
+      "sampleRate": 48000,
+      "fps": 10
+    },
+    "seed": 2026,
+    "render": {
+      "steps": 178,
+      "dtMs": 100
+    },
+    "babyPins": [
+      {
+        "componentId": "baby.connect.adapter.bipolar_to_norm",
+        "version": "0.1.0",
+        "creativeDigest": "sha256:cf91d7aefb62f76297c3b7c5bc0063f16b7a590f2232e806a3dd2150dded3839",
+        "implementationDigest": "sha256:17c6eae2a4a3ce915977d0e9044fc841c507344b5b6c8cd009e9fde11fc23e33"
+      },
+      {
+        "componentId": "baby.demo.expressive_machine.graphics_plate",
+        "version": "1.0.0",
+        "creativeDigest": "sha256:86e3d44e1ce84e631a550506bb2726f5c46214136ee2510f45cc9f27fe11b74f",
+        "implementationDigest": "sha256:75b0c0d0238ca1e6ae6f3cd266d6f8575b0a7c55864bd7baf87c566b2cc2cdb4"
+      },
+      {
+        "componentId": "baby.demo.expressive_machine.maths_driver",
+        "version": "1.0.0",
+        "creativeDigest": "sha256:3a54e77608718a13031d113895d230b4844333b5fb276e8be96285999c339458",
+        "implementationDigest": "sha256:6c9d692ba8a706630b73080045cb69bc171d093fd1baaf9739d1faeb154f2fb4"
+      },
+      {
+        "componentId": "baby.demo.expressive_machine.sound_expressive",
+        "version": "1.0.0",
+        "creativeDigest": "sha256:7b4bceae6242525065bdd8e8ce2277f5977e7f6e5bcac1a3b034525497ec43a4",
+        "implementationDigest": "sha256:96785a1e40f5010c15cc7fd9911bf92b3520b9be83e32255c51f0352629af828"
+      }
+    ],
+    "requestedCapabilities": []
+  },
+  "assets": {}
+}

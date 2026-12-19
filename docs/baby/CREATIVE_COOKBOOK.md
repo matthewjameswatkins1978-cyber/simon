@@ -36,9 +36,10 @@ Build editable ink/press/geometry plates, synchronised animations, and Artificia
 Discover ports, repair mismatches, route modulation, enforce handle boundaries, and save/reopen portable cartridges:
 - `describePatch(graph, registry)` -> AI-first discovery of nodes, port mismatches, and suggested adapters.
 - `repairWires(graph, [{ wireId, adapterIds }], registry)` -> inserts explicit adapter nodes (e.g. `bipolar_to_norm`).
-- `executePatch({ graph, registry, kernels, steps, dtMs, events, eventDelivery: "timestamp_gated", mediaHandles })`:
+- `executePatch({ graph, registry, kernels, steps, dtMs, events, eventDelivery: "timestamp_gated" | "timestamp_gated_burst", mediaHandles })`:
   - Validates compatibility, cycles, capabilities, and `MediaHandleRegistry` handles across **all** routes before step 0 and before any host kernel runs.
-  - `eventDelivery: "timestamp_gated"` delivers each queued event only when `(time.n / time.d) <= (step * dtMs) / 1000`.
+  - `eventDelivery: "timestamp_gated"` delivers one queued event per step when `(time.n / time.d) <= (step * dtMs) / 1000`.
+  - `eventDelivery: "timestamp_gated_burst"` drains all due events at `(time.n / time.d) <= (step * dtMs) / 1000` (bounded by queue capacity and `limits.maxEvents`), delivering a single `EventValue` or `EventValue[]` for simultaneous chord/drum bursts.
 - `exportBabyProject({ graph, registry, title, render })` / `importBabyProject(cartridge, { registry })` / `runBabyProject(loaded, { registry, kernels })` -> portable `simon.cartridge.v1` save/reopen with component pin verification and transient handle refusal.
 
 ---
@@ -52,7 +53,21 @@ npm run build
 node examples/baby/harmonic_engraving/generate.mjs
 node examples/baby/harmonic_engraving/replay.mjs examples/baby/harmonic_engraving/out/harmonic_engraving.cartridge.json
 
-# 2. Velvet Funk (98 BPM, 9 bars, ~22.04 s, continuous synced MP4 + WAV + MIDI + SVG/PNG)
+# 2. Velvet Funk — Revision A (98 BPM, 9 bars, ~22.04 s, continuous synced MP4 + WAV + MIDI + SVG/PNG)
 node examples/baby/velvet_funk/generate.mjs
 node examples/baby/velvet_funk/replay.mjs examples/baby/velvet_funk/out/velvet_funk.cartridge.json
+
+# 3. Velvet Funk — Revision B (98 BPM, 9 bars, ~22.04 s, attenuated C keys + final ensemble hit)
+node examples/baby/velvet_funk_revb/generate.mjs
+node examples/baby/velvet_funk_revb/replay.mjs examples/baby/velvet_funk_revb/out/velvet_funk_revb.cartridge.json
+
+# 4. The Expressive Machine (108 BPM, 8 bars, ~17.78 s, MIDI 2.0 UMP/MCF + MIDI 1.0 + WAV + SVG/PNG)
+node examples/baby/expressive_machine/generate.mjs
+node examples/baby/expressive_machine/replay.mjs examples/baby/expressive_machine/out/expressive_machine.cartridge.json
 ```
+
+---
+
+## 6. Known Protocol & Transport Boundaries
+
+- **MIDI 2.0 UMP & MCF vs Hardware Transport:** `simon-lang/baby/midi2` (`src/host/baby-sound-midi2.ts`) and `src/baby/sound/mcf.ts` provide verified offline UMP Channel Voice encode/decode and RIFF `RMID` MIDI Clip File support. Live OS/WebMIDI hardware transport, device enumeration, and MIDI-CI / UMP Endpoint Discovery & Protocol Negotiation remain unimplemented and unqualified.

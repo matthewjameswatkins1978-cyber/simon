@@ -133,6 +133,10 @@
       "types": "./dist/src/baby/sound/index.d.ts",
       "import": "./dist/src/baby/sound/index.js"
     },
+    "./baby/midi2": {
+      "types": "./dist/src/host/baby-sound-midi2.d.ts",
+      "import": "./dist/src/host/baby-sound-midi2.js"
+    },
     "./baby/graphics": {
       "types": "./dist/src/baby/graphics/index.d.ts",
       "import": "./dist/src/baby/graphics/index.js"

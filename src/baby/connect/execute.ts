@@ -96,9 +96,12 @@ export interface ExecuteRequest {
    *   `(time, priority, sourceNodeId, eventIndex)` and pops one item per step.
    * - `"timestamp_gated"`: pops the earliest queued event only when its rational
    *   time (`time.n / time.d` seconds) is <= `(step * dtMs) / 1000`.
+   * - `"timestamp_gated_burst"`: pops all queued events whose rational time
+   *   is <= `(step * dtMs) / 1000` (bounded by queue capacity and `limits.maxEvents`),
+   *   delivering a single `EventValue` if one is due or `EventValue[]` if multiple.
    */
   readonly events?: ReadonlyMap<string, readonly EngineEvent[]>;
-  readonly eventDelivery?: "ordered_queue" | "timestamp_gated";
+  readonly eventDelivery?: "ordered_queue" | "timestamp_gated" | "timestamp_gated_burst";
   readonly steps: number;
   readonly dtMs?: number;
   readonly queue?: { readonly capacity?: number; readonly overflowPolicy?: OverflowPolicy };
@@ -697,23 +700,50 @@ export function executePatch(request: ExecuteRequest): ExecutionResult {
           } else {
             const queue = queues.get(portKey);
             if (queue) {
-              let event;
-              if (request.eventDelivery === "timestamp_gated") {
+              if (request.eventDelivery === "timestamp_gated_burst") {
+                const stepTimeSec = (step * dtMs) / 1000;
+                const due: EventValue[] = [];
+                while (due.length < limits.maxEvents) {
+                  const nextEv = queue.peek();
+                  if (nextEv === undefined || nextEv.key.time.n / nextEv.key.time.d > stepTimeSec + 1e-12) break;
+                  const popped = queue.pop();
+                  if (!popped) break;
+                  due.push({
+                    time: popped.payload.time,
+                    kind: "event",
+                    value: typeof popped.payload.value === "number" ? popped.payload.value : 0,
+                    priority: popped.key.priority,
+                  });
+                }
+                if (due.length === 1) {
+                  value = due[0]!;
+                } else if (due.length > 1) {
+                  value = due;
+                }
+              } else if (request.eventDelivery === "timestamp_gated") {
                 const stepTimeSec = (step * dtMs) / 1000;
                 const nextEv = queue.peek();
                 if (nextEv !== undefined && nextEv.key.time.n / nextEv.key.time.d <= stepTimeSec + 1e-12) {
-                  event = queue.pop();
+                  const event = queue.pop();
+                  if (event) {
+                    value = {
+                      time: event.payload.time,
+                      kind: "event",
+                      value: typeof event.payload.value === "number" ? event.payload.value : 0,
+                      priority: event.key.priority,
+                    };
+                  }
                 }
               } else {
-                event = queue.pop();
-              }
-              if (event) {
-                value = {
-                  time: event.payload.time,
-                  kind: "event",
-                  value: typeof event.payload.value === "number" ? event.payload.value : 0,
-                  priority: event.key.priority,
-                };
+                const event = queue.pop();
+                if (event) {
+                  value = {
+                    time: event.payload.time,
+                    kind: "event",
+                    value: typeof event.payload.value === "number" ? event.payload.value : 0,
+                    priority: event.key.priority,
+                  };
+                }
               }
             }
             if (value === undefined) {

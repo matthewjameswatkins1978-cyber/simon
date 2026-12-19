@@ -140,3 +140,5 @@ export type { SyncopationReport } from "./groovebox.js";
 export type { CarrierSummary, SpectrumFrameView, SpectrumView } from "./ears.js";
 export type { DemoComposition } from "./composition.js";
 export { BABY_SOUND_CREATIVE_CONTRACTS } from "./contracts.js";
+export * from "./expressive.js";
+export * from "./mcf.js";
