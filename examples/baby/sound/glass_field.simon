@@ -1,0 +1,35 @@
+// Simon Baby Sound — Glass Field sketch (SOUND-002 executable example)
+// The full 19-EDO self-sampling arrangement is built by the host-side
+// TypeScript facade (src/baby/sound/glassfield.ts buildGlassField); this Simon
+// program sketches the sparse-bell vocabulary over a slow pad with the same
+// pure baby.sound + std.pattern surface. No raw audio buffers cross the
+// interpreter.
+type Rat = { n: num, d: num }
+type EventVal = { kind: text, step: num, value: num }
+type TimedEvent = { onset: Rat, duration: Rat, value: EventVal }
+type Track = { name: text, instrument: text, tuning: text, events: list<TimedEvent> }
+type Score = { kind: text, tempo: num, tuning: text, tracks: list<Track> }
+
+fn sparse_bells(tuning: text) -> Track {
+  let notes = [pattern.note(11, 0.55, 3/1r), pattern.note(6, 0.45, 2/1r), pattern.note(13, 0.4, 2/1r)]
+  pattern.track("bells", "bell_fm", tuning, pattern.onsets(notes, 0/1r))
+}
+
+fn slow_pad(tuning: text) -> Track {
+  let chord = [pattern.note(0, 0.42, 4/1r), pattern.note(6, 0.42, 4/1r)]
+  pattern.track("pad", "warm_nowhere", tuning, pattern.onsets(chord, 0/1r))
+}
+
+fn build_field(tuning: text) -> Score {
+  pattern.arrange(72, [sparse_bells(tuning), slow_pad(tuning)])
+}
+
+on render(e: { tuning: text }) -> { state: Score, actions: list<action> } = {
+  state: build_field(e.tuning),
+  actions: []
+}
+
+on go() -> { state: num, actions: list<action> } = {
+  state: sound.preset_count() + sound.semantic_cutoff(0.3),
+  actions: []
+}

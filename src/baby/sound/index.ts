@@ -124,5 +124,7 @@ export { buildVelvetFunk, velvetFunkScore } from "./sound002.js";
 export type { FunkComposition } from "./sound002.js";
 export { buildTapeBreak, synthBreakBuffer, tapeBreakScore, TAPE_BREAK_BPM, TAPE_BREAK_SEED, TAPE_BREAK_SLICES } from "./tapebreak.js";
 export type { TapeBreakPlan, TapeVoicePlan } from "./tapebreak.js";
+export { buildGlassField, glassFieldScore, glassSeedScore, GLASS_FIELD_BPM, GLASS_FIELD_SEED, GLASS_FIELD_TUNING } from "./glassfield.js";
+export type { GlassFieldPlan } from "./glassfield.js";
 export type { DemoComposition } from "./composition.js";
 export { BABY_SOUND_CREATIVE_CONTRACTS } from "./contracts.js";
