@@ -65,3 +65,27 @@ analysis section from the shipped modules — byte-identical, or it fails. |
 Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
+
+## Batch 4: path traces (`trace.ts`) and the Velvet Funk cartridge
+
+- **`traceControl`** samples analytic planar paths (circle, logarithmic
+  spiral, Lissajous) on a fixed `dt` grid and emits the x/y position channels
+  as frozen `baby.maths.control-signal.v1` records — the same wire the
+  Connect control adapters read. Radii and amplitudes are validated inside
+  `(0, 1]` before any sample is drawn, so coordinates stay in `[-1, 1]` by
+  construction; the envelope stays 1 because the shape IS the signal.
+- **`fieldAlongPath`** evaluates any validated 2-D field tree at the same
+  points: scalar fields give a value stream, V2 fields give per-frame
+  displacement vectors — recorded exactly as evaluated (no normalisation, no
+  clamping), and one non-finite value refuses the whole record.
+- **`velvet_cartridge.mjs`** is the bespoke record set Pi Graphics requested
+  for the designed-together Velvet Funk composition (issue #4): a triangle
+  LFO aligned to Music's 36 quarter-beats @ 98 bpm on an 80-per-beat push
+  grid (every onset lands on sample `80k`), the underdamped phase-plane
+  spiral as 513 frozen `[x, y]` pairs plus its draw-on `dampedControl` record,
+  an ADSR breathing envelope over the piece, and the radial stipple flow
+  field `sin(3r)` with a hand-checked gradient probe. The script
+  self-verifies on every (re)generation and writes
+  `velvet_cartridge.json` with a canonical fingerprint (this build:
+  `c95b2793`). Timebase assumptions are stated inside the artifact: correct
+  us once and the file regenerates.

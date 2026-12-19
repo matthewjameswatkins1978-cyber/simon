@@ -11,6 +11,7 @@ import {
   dampedControl,
   analyzeSpectrum,
   runOscillator,
+  lfoControl,
 } from "../../../dist/src/baby/maths/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -44,6 +45,25 @@ const agree = file.evidence.analysis.carrierAgreement;
 check("carrier agreement is self-consistent", agree.analyticHz > 0 && agree.estimatedHz > 0);
 console.log("carrier agreement: analytic", agree.analyticHz.toFixed(6),
   "Hz, FFT bin", agree.fftBinHz, "Hz, analyzer", agree.estimatedHz.toFixed(6), "Hz");
+
+// cartridge: the Velvet Funk record set must re-fingerprint identically
+const vcText = readFileSync(join(here, "velvet_cartridge.json"), "utf8");
+const vcFile = JSON.parse(vcText);
+check("cartridge bytes are canonical", vcText.trim() === canonical(vcFile));
+check("cartridge fingerprint matches", vcFile.fingerprint === fingerprint(vcFile.evidence));
+check(
+  "cartridge LFO replays byte-identically from lfoControl",
+  canonical(
+    lfoControl({
+      waveform: "triangle",
+      freqHz: (3 / 36) / (60 / 98),
+      amp: 1,
+      dt: (60 / 98) / 80,
+      steps: 2880,
+      phaseTurns: 0.25,
+    })
+  ) === canonical(vcFile.evidence.signals.tileRotation)
+);
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");
 process.exitCode = ok ? 0 : 1;

@@ -19,6 +19,7 @@ import type { BabyFrameworkContribution } from "../shared/contracts.js";
 // --- engines ---------------------------------------------------------------
 export * from "./field.js";
 export * from "./control.js";
+export * from "./trace.js";
 export * from "./analyze.js";
 export * from "./motion.js";
 export * from "./sample.js";
@@ -52,6 +53,7 @@ export const MATHS_FAILURE_CODES: readonly string[] = Object.freeze([
   "BAD_WAVEFORM",
   "BAD_MODE",
   "BAD_WINDOW",
+  "BAD_PATH",
 ]);
 
 // ---------------------------------------------------------------------------
@@ -154,6 +156,15 @@ const FAMILY_SPECS: readonly FamilyOverlaySpec[] = Object.freeze([
     ],
   },
   {
+    id: "maths.trace",
+    roles: ["generator", "control"],
+    guarantees: [
+      "every trace emits x/y position channels as frozen control-signal.v1 records on the wire Connect adapters already read",
+      "circle, logarithmic-spiral and lissajous paths stay inside [-1, 1] by construction (radii and amplitudes validated before any sample is drawn), never after clamping",
+      "fieldAlongPath records field values exactly as evaluated over the sampled points: no normalisation, no clamping, and non-finite values refuse the whole record",
+    ],
+  },
+  {
     id: "maths.explain",
     roles: ["documentation", "evidence"],
     guarantees: [
@@ -214,6 +225,24 @@ const ORBIT_CONTROL_EXAMPLE: ExecutableExample = {
       let quad = k % 4
       let x = if quad == 0 { 1 } else { if quad == 1 { 0 } else { if quad == 2 { -1 } else { 0 } } }
       let y = if quad == 0 { 0 } else { if quad == 1 { 1 } else { if quad == 2 { 0 } else { -1 } } }
+      { state: x * 100 + y, actions: [] }
+    }
+  `,
+  libraries: [],
+  capabilities: [],
+  event: "go",
+  expectedStatus: "valid",
+};
+
+const TRACE_EXAMPLE: ExecutableExample = {
+  title: "Spiral trace stepper: quarter turns with a shrinking radius",
+  source: `
+    on go(step_idx: num) -> { state: num, actions: list<action> } {
+      let k = step_idx + 1
+      let quad = k % 4
+      let r = 1 - k / 16
+      let x = if quad == 0 { r } else { if quad == 1 { 0 } else { if quad == 2 { -r } else { 0 } } }
+      let y = if quad == 0 { 0 } else { if quad == 1 { r } else { if quad == 2 { 0 } else { -r } } }
       { state: x * 100 + y, actions: [] }
     }
   `,
@@ -299,6 +328,18 @@ const MATHS_DOCS: readonly ExtendedDoc[] = Object.freeze([
     diagnosticsHints: [
       "RANGE: a spec value left the normalised [-1, 1] domain by construction (|offset| + amp > 1, exponential ramp from a non-positive endpoint, overdamped or zero-radius damped cell); restate the spec inside the domain.",
       "BAD_SEED/BAD_COUNT: the jitter walk inherits the std seeded engine safe-integer seed and step-count rules from stats.sampleUniform.",
+    ],
+  },
+  {
+    symbolId: "baby.maths#traceSampling",
+    explanation:
+      "Planar path traces for render coupling: circle, logarithmic-spiral and lissajous paths sampled on a fixed dt grid, each emitted as x and y position channels in the frozen control-signal.v1 shape Connect adapters already read. Radii and amplitudes are validated inside (0, 1] before any sample is drawn, so coordinates stay in [-1, 1] by construction; the envelope stays 1 because the shape IS the signal. fieldAlongPath evaluates any validated 2-D field expression tree at the same points: scalar fields give a value stream, V2 fields give per-frame displacement vectors, recorded exactly as evaluated.",
+    examples: [TRACE_EXAMPLE],
+    compositionNotes:
+      "Drive a sprite along a recorded path, colour by the field values along it, or flow particles by V2 vector samples — all replayable from the frozen record without re-evaluating the field at runtime. Pair with the Connect control adapters exactly like the generator family.",
+    diagnosticsHints: [
+      "BAD_PATH: unknown path name; use circle, spiral or lissajous.",
+      "NON_FINITE: the field hit a non-finite value at a sampled point (e.g. division by a zero coordinate); the whole record is refused rather than dropping the sample.",
     ],
   },
 ]);
