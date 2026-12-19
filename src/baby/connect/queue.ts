@@ -78,6 +78,11 @@ export class BoundedEventQueue<T = unknown> {
     }
   }
 
+  /** Peek at the earliest event without removing it. */
+  peek(): QueuedEvent<T> | undefined {
+    return this.items[0];
+  }
+
   /** Pop the earliest event in canonical order. */
   pop(): QueuedEvent<T> | undefined {
     return this.items.shift();

@@ -657,6 +657,17 @@ export function executePatch(request: ExecuteRequest): ExecutionResult {
           let value: SignalValue | undefined;
           if (upstream !== undefined) {
             value = outputs.get(upstream);
+            // I03 residual: canonicalize/validate media handles from ALL routes.
+            if (value && typeof value === "object" && (value as { kind?: string }).kind === "handle") {
+              if (!request.mediaHandles) {
+                return refusal("HANDLE_REFUSED", "Upstream handle at " + portKey + " refused: no trusted MediaHandleRegistry", { ...base, steps: step, workUnits });
+              }
+              const vh = request.mediaHandles.registry.verify(value as never, request.mediaHandles.sessionId);
+              if (!vh.ok) {
+                return refusal("HANDLE_REFUSED", "Upstream handle at " + portKey + " refused: " + vh.code, { ...base, steps: step, workUnits });
+              }
+              value = vh.handle as unknown as SignalValue;
+            }
           } else {
             const queue = queues.get(portKey);
             if (queue) {
