@@ -120,5 +120,7 @@ export type { GraphicsFoldEvent } from "./groovebox.js";
 export type { ChainedScore } from "./groovebox.js";
 export type { BabyPattern, BabyTrack, BabyStep, BabyEvent, BabyScore } from "./groovebox.js";
 export { buildFourBarDemo, buildChainedDemo } from "./composition.js";
+export { buildVelvetFunk, velvetFunkScore } from "./sound002.js";
+export type { FunkComposition } from "./sound002.js";
 export type { DemoComposition } from "./composition.js";
 export { BABY_SOUND_CREATIVE_CONTRACTS } from "./contracts.js";

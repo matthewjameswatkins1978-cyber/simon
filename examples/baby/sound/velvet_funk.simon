@@ -1,0 +1,35 @@
+// Simon Baby Sound — Velvet Funk sketch (SOUND-002 executable example)
+// The full 9-bar arrangement is built by the host-side TypeScript facade
+// (src/baby/sound/sound002.ts buildVelvetFunk); this Simon program sketches
+// the funk vocabulary — syncopated bass, offbeat stabs, ghosted snare — with
+// the same pure baby.sound + std.pattern surface. No raw audio buffers cross
+// the interpreter.
+type Rat = { n: num, d: num }
+type EventVal = { kind: text, step: num, value: num }
+type TimedEvent = { onset: Rat, duration: Rat, value: EventVal }
+type Track = { name: text, instrument: text, tuning: text, events: list<TimedEvent> }
+type Score = { kind: text, tempo: num, tuning: text, tracks: list<Track> }
+
+fn funk_bass(tuning: text) -> Track {
+  let line = [pattern.note(-12, 0.95, 1/4r), pattern.note(-5, 0.55, 1/4r), pattern.note(0, 0.75, 1/4r), pattern.note(-12, 0.85, 1/4r)]
+  pattern.track("bass", "finger_pluck_bass", tuning, pattern.onsets(line, 0/1r))
+}
+
+fn offbeat_stabs(tuning: text) -> Track {
+  let stabs = [pattern.note(7, 0.6, 1/4r), pattern.note(11, 0.55, 1/4r), pattern.note(7, 0.5, 1/4r), pattern.note(11, 0.62, 1/4r)]
+  pattern.track("keys", "tine_keys", tuning, pattern.onsets(stabs, 1/8r))
+}
+
+fn build_funk(tuning: text) -> Score {
+  pattern.arrange(98, [funk_bass(tuning), offbeat_stabs(tuning)])
+}
+
+on render(e: { tuning: text }) -> { state: Score, actions: list<action> } = {
+  state: build_funk(e.tuning),
+  actions: []
+}
+
+on go() -> { state: num, actions: list<action> } = {
+  state: sound.preset_count() + sound.semantic_cutoff(0.65),
+  actions: []
+}
