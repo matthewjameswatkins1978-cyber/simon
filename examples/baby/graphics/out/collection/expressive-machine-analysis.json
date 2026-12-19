@@ -1,9 +1,9 @@
 {
   "width": 1600,
-  "height": 1000,
-  "elements": 413,
+  "height": 1150,
+  "elements": 445,
   "foldLoaded": true,
-  "dataNote": "fold loaded / velocity(144) / accent(9) / bends(16) / articulations(144)",
+  "dataNote": "fold loaded / groove(3) / velocity(144) / accent(9) / bends(16) / articulations(144)",
   "report": {
     "subjectId": "expressive-machine",
     "framework": "graphics",
@@ -11,7 +11,7 @@
     "metrics": [
       {
         "name": "elementCount",
-        "value": 413,
+        "value": 445,
         "unit": "count",
         "precision": "exact"
       },
@@ -23,7 +23,7 @@
       },
       {
         "name": "bboxHeight",
-        "value": 935.8000000000001,
+        "value": 1085.8,
         "unit": "px",
         "precision": "exact"
       },
@@ -35,13 +35,13 @@
       },
       {
         "name": "textCount",
-        "value": 6,
+        "value": 10,
         "unit": "count",
         "precision": "exact"
       },
       {
         "name": "minTextSize",
-        "value": 13,
+        "value": 12,
         "unit": "px",
         "precision": "exact"
       },
@@ -59,25 +59,25 @@
       },
       {
         "name": "coverageRatio",
-        "value": 0.871,
+        "value": 0.908,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "negativeSpace",
-        "value": 0.129,
+        "value": 0.092,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "edgeDensity",
-        "value": 0.0425,
+        "value": 0.0445,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "overlapPairs",
-        "value": 1152,
+        "value": 1250,
         "unit": "count",
         "precision": "exact"
       },
@@ -89,37 +89,37 @@
       },
       {
         "name": "textObstructions",
-        "value": 5,
+        "value": 11,
         "unit": "count",
         "precision": "approximate"
       },
       {
         "name": "symmetryScore",
-        "value": 0.941,
+        "value": 0.898,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "weightQ1",
-        "value": 0.38,
+        "value": 0.334,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "weightQ2",
-        "value": 0.166,
+        "value": 0.164,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "weightQ3",
-        "value": 0.227,
+        "value": 0.268,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "weightQ4",
-        "value": 0.227,
+        "value": 0.233,
         "unit": "ratio",
         "precision": "approximate"
       },
@@ -137,7 +137,7 @@
     ],
     "warnings": [
       "bbox overlaps are numerous (expected for layered texture); unintended occlusion shows up in textObstructions",
-      "text is crossed by 5 other element(s); check legibility"
+      "text is crossed by 11 other element(s); check legibility"
     ],
     "uncertainty": [
       "visual weight is a geometric ink proxy (area x opacity); colour salience is not modelled",

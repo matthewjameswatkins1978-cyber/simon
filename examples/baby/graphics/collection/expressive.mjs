@@ -32,7 +32,7 @@ const outDir = path.join(here, "../out/collection");
 const FOLD_PATH = path.join(here, "data/expressive_machine.fold.json");
 
 const W = 1600;
-const H = 1000;
+const H = 1150; // groove strip needs its own real estate (v2)
 const INK = "#141312";
 const PAPER = "#e8e0cc";
 const HAIRLINE = "#3a3631";
@@ -102,16 +102,53 @@ bedEls.push(centerText(112, "8 BARS AT 108 - MICROTONAL LEAD / ARTICULATED CHORD
 bedEls.push(centerText(H - 28, "PI MUSIC x PI GRAPHICS - MIDI2-001 section 7", 13, PAPER, 0.6));
 
 /* ---------- expressive layers (data-gated) ---------- */
+// groove push rendering: unit/direction confirmed against Pi Music source (addRat = rational beats) + their reply
+const PUSH_UNIT_BEATS = true; // "1/80" read as beats (their addRat(offset, onset) convention)
+const PUSH_SIGN = 1; // +push = later than grid (addRat adds); flip to -1 if they confirm "ahead"
 const beatAt = (b) => marginX + (beatNum(b) / 32) * (W - 2 * marginX);
 const bassEls = [];
+const grooveEls = [];
 const contourEls = [];
 const drumEls = [];
 const bendEls = [];
 const articEls = [];
 let dataNote = "fold not loaded - machine bed only";
 
+/* groove band: section x-ranges + ghost/pushed downbeat ticks on the tape */
+const parseRat = (s) => { const [n, d] = String(s).split("/").map(Number); return n / (d || 1); };
+const grooveSections = Array.isArray(fold?.groove) ? fold.groove : [];
+const pxPerBeat = (W - 2 * marginX) / 32;
+const groovePushPx = (bar) => {
+  const g = grooveSections.find((s) => bar >= Number(s.fromBar) && bar <= Number(s.toBar));
+  if (!g || !PUSH_UNIT_BEATS) return 0;
+  return PUSH_SIGN * parseRat(g.push) * pxPerBeat * GROOVE_MAG;
+};
+const GROOVE_MAG = 45; // magnification: max push (1/30) -> ~66px; true offsets are sub-pixel at this scale (labeled)
+
 if (fold) {
   dataNote = "fold loaded";
+  if (grooveSections.length > 0) {
+    // ghost grid vs pushed timing: each bar downbeat drawn at grid (faint) and pushed (solid)
+    for (let bar = 1; bar <= 8; bar++) {
+      const xGrid = marginX + ((bar - 1) * 4 * pxPerBeat);
+      const xPush = xGrid + groovePushPx(bar);
+      grooveEls.push(el({ shape: "line", x1: xGrid, y1: tapeY - 26, x2: xGrid, y2: tapeY + 26, stroke: PAPER, strokeWidth: 1, opacity: 0.3 })); // ghost = grid
+      grooveEls.push(el({ shape: "line", x1: xPush, y1: tapeY - 34, x2: xPush, y2: tapeY + 34, stroke: BRASS, strokeWidth: 2.5, opacity: 0.95 })); // pushed
+    }
+    // section step-band: push magnitude per section (magnified, labeled)
+    const bandY = bedBottom - 130;
+    grooveEls.push(el({ shape: "line", x1: marginX, y1: bandY, x2: W - marginX, y2: bandY, stroke: BRASS, strokeWidth: 0.5, opacity: 0.4 }));
+    for (const g of grooveSections) {
+      const x1 = marginX + (Number(g.fromBar) - 1) * 4 * pxPerBeat;
+      const x2 = marginX + (Number(g.toBar)) * 4 * pxPerBeat;
+      const off = PUSH_SIGN * parseRat(g.push) * pxPerBeat * GROOVE_MAG;
+      grooveEls.push(el({ shape: "line", x1, y1: bandY - off, x2, y2: bandY - off, stroke: BRASS, strokeWidth: 3, opacity: 0.9 }));
+      grooveEls.push(el({ shape: "line", x1: x2, y1: bandY, x2: x2, y2: bandY - off, stroke: BRASS, strokeWidth: 1, opacity: 0.5 }));
+      grooveEls.push(el({ shape: "text", x: x1 + 6, y: bandY - off - 8, content: `push ${g.push}`, size: 12, fill: BRASS, opacity: 0.85 }));
+    }
+    grooveEls.push(el({ shape: "text", x: marginX + 6, y: bandY + 26, content: `INTENDED GROOVE PUSH - ${grooveSections.length} sections, x${GROOVE_MAG} (metadata: +push = later than grid; event onsets not yet shifted)`, size: 13, fill: BRASS, opacity: 0.75 }));
+    dataNote += ` / groove(${grooveSections.length})`;
+  }
   if (has("velocity")) {
     // bass band: heavy strokes (velocity-driven weight) at the bed's foot
     for (const e of fold.velocity) {
@@ -180,11 +217,12 @@ if (fold) {
 }
 
 /* ---------- composite ---------- */
-const scene = { kind: "scene", background: INK, elements: [...bedEls, ...contourEls, ...bassEls, ...drumEls, ...bendEls, ...articEls] };
+const scene = { kind: "scene", background: INK, elements: [...bedEls, ...grooveEls, ...contourEls, ...bassEls, ...drumEls, ...bendEls, ...articEls] };
 const art = {
   kind: "art", width: W, height: H, background: INK,
   layers: [
     { name: "machine-bed", scene: { kind: "scene", background: INK, elements: bedEls } },
+    { name: "groove-push", scene: { kind: "scene", background: INK, elements: grooveEls } },
     { name: "dynamic-contour", scene: { kind: "scene", background: INK, elements: contourEls } },
     { name: "bass-dynamics", scene: { kind: "scene", background: INK, elements: bassEls } },
     { name: "drum-accents", scene: { kind: "scene", background: INK, elements: drumEls } },
