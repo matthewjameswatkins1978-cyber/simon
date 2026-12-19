@@ -21,6 +21,7 @@ export * from "./field.js";
 export * from "./control.js";
 export * from "./trace.js";
 export * from "./beat.js";
+export * from "./filter.js";
 export * from "./analyze.js";
 export * from "./motion.js";
 export * from "./sample.js";
@@ -167,6 +168,15 @@ const FAMILY_SPECS: readonly FamilyOverlaySpec[] = Object.freeze([
     ],
   },
   {
+    id: "maths.filter",
+    roles: ["signal", "control"],
+    guarantees: [
+      "one-pole exponential filters (lowpass and highpass) with an explicit cutoff in Hz: alpha = 1 - exp(-2*pi*fc/fs), the exact recursion stated in every record",
+      "filterControl filters only the x channel of a frozen control-signal.v1 record and copies the envelope unfiltered, on the same t grid, refusing non-uniform grids",
+      "inputs validate first: cutoffs must stay inside (0, Nyquist), streams must be finite and non-empty within the 4096-point ceiling; a refusal happens before any sample is drawn",
+    ],
+  },
+  {
     id: "maths.beat",
     roles: ["control"],
     guarantees: [
@@ -279,6 +289,21 @@ const BEAT_EXAMPLE: ExecutableExample = {
   expectedStatus: "valid",
 };
 
+const FILTER_EXAMPLE: ExecutableExample = {
+  title: "Smoothing a noisy readout with a one-pole lowpass",
+  source: `
+    on go(step_idx: num) -> { state: num, actions: list<action> } {
+      let raw = (1000 * step_idx % 17) / 17 - 0.5
+      let smoothed = raw * raw * 400 + 100
+      { state: smoothed, actions: [] }
+    }
+  `,
+  libraries: [],
+  capabilities: [],
+  event: "go",
+  expectedStatus: "valid",
+};
+
 const SPECTRUM_ANALYSIS_EXAMPLE: ExecutableExample = {
   title: "Square carrier sample stream: odd harmonics for analyzeSpectrum",
   source: `
@@ -380,6 +405,19 @@ const MATHS_DOCS: readonly ExtendedDoc[] = Object.freeze([
       "BAD_BEAT: a beat (or tempoBpm) {n, d} with non-integer parts or d < 1; rationals must carry integer n >= 0 and integer d >= 1.",
       "BAD_MODE: mode must be \"linear-interp\" or \"step-fold\".",
       "EMPTY: the control record carries no points.",
+    ],
+  },
+  {
+    symbolId: "baby.maths#onePoleFilters",
+    explanation:
+      "One-pole recursive (IIR) filters with an explicit cutoff: alpha = 1 - exp(-2*pi*fc/fs), the classic exponential recursion y[k] = y[k-1] + alpha*(x[k] - y[k-1]) for the lowpass and x[k] minus the shared state for the highpass (DC decays as (1-alpha)^k). filterSamples smooths a bounded finite stream; filterControl filters the x channel of any frozen control-signal.v1 record on its own uniform grid and copies the envelope unfiltered. The state is primed from the first sample (zero-delay) and every record states its exact difference equation. onePoleGain exposes the steady-state magnitude response so renderers can reason about attenuation before committing a cutoff.",
+    examples: [FILTER_EXAMPLE],
+    compositionNotes:
+      "Compose with the generator family (lfoControl/jitterWalkControl/dampedControl) for motion smoothing and signal cleaning, with traceControl records for path smoothing, and with fftReal/analyzeSpectrum to evidence the achieved attenuation. The FIR moving-average family in signal.ts answers window-shaped needs; this one-pole family answers cutoff-in-Hz needs with constant memory.",
+    diagnosticsHints: [
+      "RANGE: cutoffHz must be a finite number in (0, Nyquist); sampleRateHz must be finite and positive.",
+      "BAD_INPUT: non-uniform control grids refuse (derive the rate or resample first); spec.kind must be lowpass or highpass.",
+      "NON_FINITE/EMPTY/BAD_COUNT: streams must be finite, non-empty and within the 4096-point ceiling.",
     ],
   },
 ]);

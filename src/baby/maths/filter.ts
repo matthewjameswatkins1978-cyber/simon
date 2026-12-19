@@ -1,0 +1,234 @@
+// SIMON-BABY-MATHS-002 batch 6: one-pole recursive (IIR) filters for sample
+// streams and frozen control records.
+//
+// The moving-average convolve family (signal.ts) covers FIR smoothing; the
+// missing piece is the classic one-pole exponential filter with an explicit
+// cutoff in Hz:
+//   alpha  = 1 - exp(-2*pi*fc/fs)
+//   lowpass:  y[k] = y[k-1] + alpha * (x[k] - y[k-1])
+//   highpass: y[k] = x[k] - lowpass-state[k]   (DC -> 0, closed form (1-alpha)^k)
+// The state is primed from the first sample (zero-delay); every record
+// states its exact difference equation and alpha.
+//
+// Honesty: filtering is approximate double arithmetic; the record keeps the
+// ORIGINAL envelope unfiltered (only x is filtered) and says so. Values are
+// never normalised back into the control domain — the lowpass preserves DC,
+// the highpass output is bounded by the input range, but no guarantee is
+// claimed beyond the stated equation.
+//
+// Zero runtime dependencies. Browser + Node pure: no node:* imports, no
+// eval, no dynamic code generation.
+
+import { DataBoundaryError } from "../../core/data.js";
+import { type ControlPoint, type ControlSignalV1 } from "./control.js";
+
+export type FilterKind = "lowpass" | "highpass";
+
+export interface OnePoleSpec {
+  readonly kind: FilterKind;
+  /** Corner frequency in Hz: 0 < cutoffHz < sampleRateHz / 2. */
+  readonly cutoffHz: number;
+  /** Samples per second. filterControl derives it from the record grid when omitted. */
+  readonly sampleRateHz?: number;
+}
+
+/** Point-count ceiling keeps output bounded (mirrors the signal FFT cap). */
+export const FILTER_LIMITS = Object.freeze({
+  maxPoints: 4096,
+});
+
+const fail = (code: string, message: string): never => {
+  throw new DataBoundaryError(code, message);
+};
+
+const isFin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** Validate kind + cutoff against the sampling rate; returns the alpha. */
+const onePoleAlphaFor = (spec: OnePoleSpec, sampleRateHz: number): number => {
+  if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
+  if (spec.kind !== "lowpass" && spec.kind !== "highpass") {
+    fail("BAD_INPUT", `spec.kind must be "lowpass" or "highpass"`);
+  }
+  if (!isFin(spec.cutoffHz) || spec.cutoffHz <= 0) fail("RANGE", "cutoffHz must be a finite number > 0");
+  if (!isFin(sampleRateHz) || sampleRateHz <= 0) fail("RANGE", "sampleRateHz must be a finite number > 0");
+  if (spec.cutoffHz >= sampleRateHz / 2) {
+    fail("RANGE", `cutoffHz ${spec.cutoffHz} must stay below Nyquist (${sampleRateHz / 2} Hz)`);
+  }
+  return 1 - Math.exp((-2 * Math.PI * spec.cutoffHz) / sampleRateHz);
+};
+
+/** Smoothing coefficient for a one-pole filter: alpha = 1 - exp(-2*pi*fc/fs). */
+export function onePoleAlpha(cutoffHz: number, sampleRateHz: number): number {
+  return onePoleAlphaFor({ kind: "lowpass", cutoffHz }, sampleRateHz);
+}
+
+/**
+ * Steady-state magnitude response |H| of the exact discrete recursion at
+ * frequency freqHz (Hz). Independent linear-systems formula, exposed so
+ * renderers can reason about attenuation before they commit a cutoff.
+ */
+export function onePoleGain(freqHz: number, spec: OnePoleSpec): number {
+  const fs = isFin(spec.sampleRateHz)
+    ? (spec.sampleRateHz as number)
+    : fail("BAD_INPUT", "onePoleGain requires an explicit sampleRateHz");
+  const alpha = onePoleAlphaFor(spec, fs);
+  if (!isFin(freqHz) || freqHz < 0) fail("RANGE", "freqHz must be a finite number >= 0");
+  const w = (2 * Math.PI * freqHz) / fs;
+  const beta = 1 - alpha;
+  // H(e^jw) = alpha / (1 - beta e^{-jw}):
+  //   Re = alpha*(1 - beta*cos w)/D, Im = -alpha*beta*sin(w)/D
+  const d = (1 - beta * Math.cos(w)) ** 2 + (beta * Math.sin(w)) ** 2;
+  const hRe = (alpha * (1 - beta * Math.cos(w))) / d;
+  const hIm = (-alpha * beta * Math.sin(w)) / d;
+  if (spec.kind === "lowpass") return Math.sqrt(hRe * hRe + hIm * hIm);
+  const gRe = 1 - hRe;
+  const gIm = -hIm;
+  return Math.sqrt(gRe * gRe + gIm * gIm);
+}
+
+const pos0 = (v: number): number => (v === 0 ? 0 : v);
+
+/** Core recursion over a validated finite x stream. */
+const runOnePole = (x: readonly number[], kind: FilterKind, alpha: number): number[] => {
+  const out = new Array<number>(x.length);
+  if (kind === "lowpass") {
+    let state = x[0]!; // zero-delay priming
+    out[0] = state;
+    for (let k = 1; k < x.length; k++) {
+      state = state + alpha * (x[k]! - state);
+      out[k] = state;
+    }
+  } else {
+    let state = x[0]!; // shared lowpass state
+    out[0] = 0;
+    for (let k = 1; k < x.length; k++) {
+      state = state + alpha * (x[k]! - state);
+      out[k] = x[k]! - state;
+    }
+  }
+  return out;
+};
+
+/** Validate a raw sample stream for filtering. */
+const validateSamples = (x: unknown): readonly number[] => {
+  if (Array.isArray(x) && x.length >= 1) {
+    if (x.length > FILTER_LIMITS.maxPoints) {
+      fail("BAD_COUNT", `samples length ${x.length} exceeds the ${FILTER_LIMITS.maxPoints} point ceiling`);
+    }
+    for (let i = 0; i < x.length; i++) {
+      if (!isFin(x[i])) fail("NON_FINITE", `samples[${i}] is not a finite number`);
+    }
+    return x as readonly number[];
+  }
+  return fail("EMPTY", "samples must be a non-empty array");
+};
+
+/**
+ * Filter a bounded sample stream with the exact one-pole recursion.
+ * Returns a frozen array; the state is primed from the first sample.
+ */
+export function filterSamples(x: readonly number[], spec: OnePoleSpec & { sampleRateHz: number }): readonly number[] {
+  const samples = validateSamples(x);
+  if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
+  const alpha = onePoleAlphaFor(spec, validateSpecRate(spec));
+  return Object.freeze(runOnePole(samples, spec.kind, alpha)) as readonly number[];
+};
+
+const validateSpecRate = (spec: OnePoleSpec): number => {
+  const rate = spec.sampleRateHz;
+  if (isFin(rate)) return rate;
+  return fail("BAD_INPUT", "filterSamples requires a finite explicit sampleRateHz");
+};
+
+/** Per-point validation: finite t, x, envelope, strictly increasing t. Throws. */
+const controlGridOk = (control: readonly unknown[]): void => {
+  let prevT = -Infinity;
+  for (let i = 0; i < control.length; i++) {
+    const p = control[i] as Record<string, unknown>;
+    const t = p.t;
+    const xv = p.x;
+    const env = p.envelope;
+    if (isFin(t) && isFin(xv) && isFin(env)) {
+      if (t <= prevT) fail("BAD_INPUT", `signal.control[${i}].t must be strictly increasing`);
+      prevT = t;
+      continue;
+    }
+    if (typeof t !== "number") fail("BAD_INPUT", `signal.control[${i}].t must be numeric`);
+    if (typeof xv !== "number") fail("BAD_INPUT", `signal.control[${i}].x must be numeric`);
+    if (typeof env !== "number") fail("BAD_INPUT", `signal.control[${i}].envelope must be numeric`);
+    return fail("NON_FINITE", `signal.control[${i}] carries a non-finite t, x or envelope`);
+  }
+};
+
+/** Uniform-spacing check: one-pole filtering assumes a constant dt grid. Throws. */
+const gridSpacing = (control: readonly unknown[]): number => {
+  const t0 = control[0] as Record<string, unknown>;
+  const t1 = control[1] as Record<string, unknown>;
+  const dt = (t1.t as number) - (t0.t as number);
+  if (!isFin(dt) || !(dt > 0)) fail("BAD_INPUT", "signal grid spacing must be finite and > 0");
+  const tol = 1e-9 * (1 + dt);
+  for (let i = 1; i < control.length; i++) {
+    const prev = control[i - 1] as Record<string, unknown>;
+    const cur = control[i] as Record<string, unknown>;
+    if (Math.abs((cur.t as number) - (prev.t as number) - dt) > tol) {
+      fail("BAD_INPUT", "signal grid must be uniformly spaced for one-pole filtering");
+    }
+  }
+  return dt;
+};
+
+/** Validate a control record: kind, non-empty finite strictly-increasing grid. */
+const validateControlRecord = (
+  signal: unknown,
+): { sig: ControlSignalV1; points: readonly ControlPoint[]; sampleRateHz: number } => {
+  if (typeof signal !== "object" || signal === null) return fail("BAD_INPUT", "signal must be a control-signal.v1 record");
+  const s = signal as Record<string, unknown>;
+  if (s.kind !== "baby.maths.control-signal.v1") {
+    return fail("BAD_INPUT", `signal.kind must be "baby.maths.control-signal.v1"`);
+  }
+  const control = s.control;
+  if (!Array.isArray(control)) return fail("BAD_INPUT", "signal.control must be an array");
+  if (control.length < 1) return fail("EMPTY", "signal.control must be a non-empty array");
+  if (control.length > FILTER_LIMITS.maxPoints) {
+    return fail("BAD_COUNT", `record length ${control.length} exceeds the ${FILTER_LIMITS.maxPoints} point ceiling`);
+  }
+  controlGridOk(control);
+  let sampleRateHz = 1; // a single point carries no rate to derive
+  if (control.length >= 2) sampleRateHz = 1 / gridSpacing(control);
+  return { sig: signal as ControlSignalV1, points: control as unknown as readonly ControlPoint[], sampleRateHz };
+};
+
+/**
+ * Filter the x channel of a frozen control-signal.v1 record. The envelope is
+ * copied UNFILTERED (the modulation is the record owner's intent); only the
+ * carrier is smoothed or high-passed. The output is a fresh frozen record on
+ * the same t grid.
+ */
+export function filterControl(signal: ControlSignalV1, spec: OnePoleSpec): ControlSignalV1 {
+  const { sig, points, sampleRateHz } = validateControlRecord(signal);
+  const rate = isFin(spec.sampleRateHz) ? (spec.sampleRateHz as number) : sampleRateHz;
+  const alpha = onePoleAlphaFor(spec, rate);
+  const xs = points.map((p) => p.x);
+  const out = runOnePole(xs, spec.kind, alpha);
+  const control = points.map((p, i) =>
+    Object.freeze({ t: p.t, x: pos0(out[i]!), envelope: pos0(p.envelope) }),
+  );
+  const method =
+    `one-pole ${spec.kind}: y[k] = y[k-1] + alpha*(x[k] - y[k-1]), ` +
+    `alpha = 1 - exp(-2*pi*${spec.cutoffHz}/${rate.toFixed(6)}) = ${alpha}; ` +
+    `${spec.kind === "lowpass" ? "state primed from the first sample (zero-delay)" : "highpass output x[k] minus the shared lowpass state; DC decays as (1-alpha)^k"}; ` +
+    `envelope copied unfiltered`;
+  const rec: Record<string, unknown> = {
+    kind: "baby.maths.control-signal.v1",
+    generator: `${sig.generator} + onePole:${spec.kind}@${spec.cutoffHz}Hz`,
+    precision: "approximate",
+    sampleRateHz: isFin((sig as unknown as Record<string, unknown>).sampleRateHz)
+      ? sampleRateHz
+      : points.length >= 2
+        ? 1 / (points[1]!.t - points[0]!.t)
+        : 1,
+    method,
+    control,
+  };
+  return Object.freeze(rec) as unknown as ControlSignalV1;
+}

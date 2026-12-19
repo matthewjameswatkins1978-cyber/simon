@@ -70,8 +70,25 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
-## Batch 5: beat-domain sampling (`beat.ts`)
+## Batch 6: one-pole recursive filters (`filter.ts`)
 
+- **`filterSamples`** smooths or brightens a bounded finite stream with the
+  classic one-pole recursion `y[k] = y[k-1] + alpha * (x[k] - y[k-1])`,
+  `alpha = 1 - exp(-2*pi*fc/fs)`, lowpass and highpass, cutoff in Hz.
+- **`filterControl`** applies the same filter to the `x` channel of any frozen
+  `control-signal.v1` record on its own uniform grid and copies the envelope
+  through unfiltered; the output is a fresh frozen wire record a Connect or
+  Graphics adapter can consume directly.
+- **`onePoleGain`** exposes the steady-state magnitude response so a consumer
+  can reason about attenuation cheaply before committing a cutoff.
+- Honesty rules: cutoffs must lie in `(0, Nyquist)`; a refusal happens before
+  any sample is drawn; the state is primed from the first sample
+  (zero-delay); every output record states its exact difference equation.
+- Demo §9e smooths the seeded jitter walk (raw max step 0.1985 down to
+  0.0447 at a 1.5 Hz cutoff) and proves the DC-kill exactly; `verify.mjs`
+  replays the filter section byte-for-byte from the shipped modules.
+
+## Batch 5: beat-domain sampling (`beat.ts`)
 - **`sampleAtBeats`** bridges any frozen `control-signal.v1` record to Music's
   exact rational beat clock: probes evaluate the channel at beats `{n, d}`
   through a `{tempoBpm}` rational tempo, in `linear-interp` mode (holding the

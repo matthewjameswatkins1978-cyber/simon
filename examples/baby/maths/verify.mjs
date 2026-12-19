@@ -13,6 +13,10 @@ import {
   runOscillator,
   lfoControl,
   sampleAtBeats,
+  filterControl,
+  filterSamples,
+  onePoleGain,
+  jitterWalkControl,
 } from "../../../dist/src/baby/maths/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -85,6 +89,31 @@ check(
     vcOnsets.some((b) => b.n === 1441 && b.d === 60) &&
     vcOnsets.some((b) => b.n === 34 && b.d === 1)
 );
+
+// batch 6: the bundled filter section must replay from the shipped modules:
+// regenerate the seeded jitter walk, low-pass it, and compare the recorded
+// aggregates; the DC-kill fact must hold exactly on a fresh run
+const flt = file.evidence.filters;
+const walkAgain = jitterWalkControl({ seed: 42, step: 0.2, dt, steps: 32 });
+const smoothAgain = filterControl(walkAgain, { kind: "lowpass", cutoffHz: 1.5 });
+const maxStepAgain = (() => {
+  let m = 0;
+  for (let i = 1; i < smoothAgain.control.length; i++) {
+    m = Math.max(m, Math.abs(smoothAgain.control[i].x - smoothAgain.control[i - 1].x));
+  }
+  return m;
+})();
+check(
+  "filter section replays from the shipped modules",
+  flt.smoothedWalk.generator === smoothAgain.generator &&
+    flt.smoothedWalk.smoothedMaxStep === maxStepAgain
+);
+check(
+  "one-pole lowpass gain agrees with the bundled number",
+  Math.abs(flt.lfoGainAtCarrier - onePoleGain(0.25, { kind: "lowpass", cutoffHz: 1.5, sampleRateHz: 1 / dt })) === 0
+);
+const dcAgain = filterSamples(Array.from({ length: 32 }, () => 1), { kind: "highpass", cutoffHz: 1.5, sampleRateHz: 1 / dt });
+check("bundled DC-kill stays exactly zero", flt.dcKilledMax === 0 && Math.max(...dcAgain.map(Math.abs)) === 0);
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");
 process.exitCode = ok ? 0 : 1;

@@ -43,6 +43,9 @@ import {
   spectrumCsv,
   toCsv,
   toJsonEvidence,
+  filterControl,
+  filterSamples,
+  onePoleGain,
   reportToLatex,
   summaryToLatex,
   fitToLatex,
@@ -145,6 +148,22 @@ const dom0 = analysis.frames[0].dominant[0];
 const circleTrace = traceControl({ path: "circle", radius: 0.6, freqHz: 1, dt, steps: 64 });
 const alongPath = fieldAlongPath(field, { path: "circle", radius: 0.6, freqHz: 1, dt, steps: 64 });
 
+// 9e. One-pole filters: noise shaping on the wire ----------------------------
+// filterControl keeps t and envelope on the wire and filters only x; the
+// highpass annihilates DC exactly (state tracks x[k] == state on constants).
+const smoothedWalk = filterControl(jitterWalk, { kind: "lowpass", cutoffHz: 1.5 });
+const hpWalk = filterControl(jitterWalk, { kind: "highpass", cutoffHz: 1.5 });
+const walkGain = onePoleGain(0.25, { kind: "lowpass", cutoffHz: 1.5, sampleRateHz: 1 / dt });
+const dcKilled = filterSamples(
+  Array.from({ length: 32 }, () => 1),
+  { kind: "highpass", cutoffHz: 1.5, sampleRateHz: 1 / dt },
+);
+const maxStep = (sig) => {
+  let m = 0;
+  for (let i = 1; i < sig.control.length; i++) m = Math.max(m, Math.abs(sig.control[i].x - sig.control[i - 1].x));
+  return m;
+};
+
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
   kind: "baby.maths.lab-run.v1",
@@ -186,6 +205,18 @@ const report = {
       estimatedMagnitude: dom0.magnitude,
     },
   },
+  filters: {
+    smoothedWalk: {
+      generator: smoothedWalk.generator,
+      points: smoothedWalk.control.length,
+      method: smoothedWalk.method,
+      rawMaxStep: maxStep(jitterWalk),
+      smoothedMaxStep: maxStep(smoothedWalk),
+    },
+    hpWalk: { generator: hpWalk.generator, points: hpWalk.control.length },
+    lfoGainAtCarrier: walkGain,
+    dcKilledMax: Math.max(...dcKilled.map(Math.abs)),
+  },
   traces: {
     kind: circleTrace.kind,
     generator: circleTrace.x.generator,
@@ -224,5 +255,6 @@ console.log(`  generators: lfo ${lfo.control.length} pts, adsr ${adsr.control.le
 console.log(`  analysis: ${analysis.frames.length} frames; first carrier ${dom0.hz.toFixed(4)} Hz est, mag ${dom0.magnitude.toFixed(4)}`);
 console.log(`  carrier agreement: analytic ${controlSignal.carrierHz.toFixed(4)} Hz, FFT bin ${carrierHz.toFixed(3)} Hz, analyzer ${dom0.hz.toFixed(4)} Hz`);
 console.log(`  traces: circle ${circleTrace.x.control.length} pts (carrier ${circleTrace.x.carrierHz} Hz), path samples ${alongPath.samples.length} (field ${alongPath.field.sort}, ${alongPath.field.nodes} nodes)`);
+console.log(`  filters: smoothed walk max step ${maxStep(smoothedWalk).toFixed(4)} < raw ${maxStep(jitterWalk).toFixed(4)}; lfo gain at 0.25 Hz ${walkGain.toFixed(4)}; DC-kill ${Math.max(...dcKilled.map(Math.abs))}`);
 console.log(`  evidence: lab_evidence.json (fingerprint ${labFingerprint})`);
 console.log(`  artifacts: spectrum.csv (${spectrumText.split("\n").length} lines), reports.tex`);
