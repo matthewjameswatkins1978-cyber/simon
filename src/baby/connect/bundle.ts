@@ -27,9 +27,10 @@ export interface ConnectBundleSection {
  */
 export function connectBundleSection(
   graph: PatchGraph,
-  registry: ComponentRegistry
+  registry: ComponentRegistry,
+  options?: { drivenInputs?: ReadonlySet<string> }
 ): ConnectBundleSection {
-  const inspection = inspectPatch(graph, registry);
+  const inspection = inspectPatch(graph, registry, options);
   const report = analysePatch(graph, registry);
   const metrics: Record<string, number> = {};
   for (const [key, metric] of Object.entries(report.metrics)) {
