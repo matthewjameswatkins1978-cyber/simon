@@ -50,6 +50,8 @@ import {
   onePoleGain,
   onePoleResponse,
   expSmooth,
+  bandLimitSamples,
+  bandLimitControl,
   biquadControl,
   biquadSamples,
   biquadGain,
@@ -255,6 +257,41 @@ for (let i = 0; i < designX.length; i++) {
 }
 const designNyquistEdge = 1 - Math.exp(-Math.PI);
 
+// 9l. Band-limit cascade: one-pole highpass then lowpass on the control grid
+// Composing the two shipped one-pole sections removes DC drift and smooths
+// fast motion in a single frozen record; a constant stream comes out
+// identically zero because each section is primed from its first input.
+const bandLowHz = 2;
+const bandHighHz = 12;
+const bandWalk = bandLimitControl(jitterWalk, { lowCutoffHz: bandLowHz, highCutoffHz: bandHighHz });
+const bandChained = filterControl(
+  filterControl(jitterWalk, { kind: "highpass", cutoffHz: bandLowHz }),
+  { kind: "lowpass", cutoffHz: bandHighHz },
+);
+let bandChainMaxDiff = 0;
+for (let i = 0; i < jitterWalk.control.length; i++) {
+  const d = Math.abs(bandWalk.control[i].x - bandChained.control[i].x);
+  if (d > bandChainMaxDiff) bandChainMaxDiff = d;
+}
+const bandZeroStream = bandLimitSamples(Array.from({ length: 16 }, () => 3), {
+  lowCutoffHz: bandLowHz,
+  highCutoffHz: bandHighHz,
+  sampleRateHz: 1 / dt,
+});
+const bandZeroAll = bandZeroStream.every((v) => v === 0);
+const bandSineFreq = 6;
+const bandSineN = 2048;
+const bandSine = Array.from({ length: bandSineN }, (_, i) => Math.sin((2 * Math.PI * bandSineFreq * i) / (1 / dt)));
+const bandSineOut = bandLimitSamples(bandSine, { lowCutoffHz: bandLowHz, highCutoffHz: bandHighHz, sampleRateHz: 1 / dt });
+let bandAcc = 0;
+for (let i = 1024; i < bandSineN; i++) bandAcc += bandSineOut[i] * bandSineOut[i];
+const bandMeasuredGain = Math.sqrt((2 * bandAcc) / 1024);
+const bandW = 2 * Math.PI * bandSineFreq * dt;
+const bandAl = 1 - Math.exp(-2 * Math.PI * bandLowHz * dt);
+const bandAh = 1 - Math.exp(-2 * Math.PI * bandHighHz * dt);
+const bandDen = (a) => Math.sqrt(1 + (1 - a) * (1 - a) - 2 * (1 - a) * Math.cos(bandW));
+const bandAnalyticGain = (((1 - bandAl) * 2 * Math.sin(bandW / 2)) / bandDen(bandAl)) * (bandAh / bandDen(bandAh));
+
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
   kind: "baby.maths.lab-run.v1",
@@ -354,6 +391,15 @@ const report = {
     expSmoothMaxDiff: designMaxDiff,
     nyquistEdgeAlpha: designNyquistEdge,
   },
+  bandLimit: {
+    lowCutoffHz: bandLowHz,
+    highCutoffHz: bandHighHz,
+    chainMaxDiff: bandChainMaxDiff,
+    constantAllZero: bandZeroAll,
+    sineFreqHz: bandSineFreq,
+    measuredGain: bandMeasuredGain,
+    analyticGain: bandAnalyticGain,
+  },
   traces: {
     kind: circleTrace.kind,
     generator: circleTrace.x.generator,
@@ -398,6 +444,7 @@ console.log(`  biquad response: lowpass2 at 0.25 Hz phase ${lpResponseAtCarrier.
 console.log(`  one-pole response: lowpass at 0.25 Hz phase ${lpOnePoleResponse.phaseRad.toFixed(4)} rad, delay ${lpOnePoleResponse.groupDelaySamples.toFixed(2)} samples; highpass at 0.25 Hz phase ${hpOnePoleResponse.phaseRad.toFixed(4)} rad, delay ${hpOnePoleResponse.groupDelaySamples.toFixed(2)} samples`);
 console.log(`  biquad design: 2 Hz at 8 Hz -> q ${designQ.toFixed(4)}, back ${designBandwidth.toFixed(6)} Hz, measured -3 dB ${designMeasuredHz.toFixed(4)} Hz; wide 8 Hz at 32 Hz -> q ${designWideQ.toFixed(4)} (measured ${designWideMeasuredHz.toFixed(4)} Hz)`);
 console.log(`  one-pole design: alpha ${designAlpha} -> cutoff ${designCutoffHz.toFixed(4)} Hz -> alpha ${designAlphaBack.toFixed(6)}; expSmooth agreement max diff ${designMaxDiff.toExponential(2)}`);
+console.log(`  band-limit: 2..12 Hz cascade chain max diff ${bandChainMaxDiff}, constant all zero ${bandZeroAll}; 6 Hz gain measured ${bandMeasuredGain.toFixed(4)} vs analytic ${bandAnalyticGain.toFixed(4)}`);
 console.log(`  filters: smoothed walk max step ${maxStep(smoothedWalk).toFixed(4)} < raw ${maxStep(jitterWalk).toFixed(4)}; lfo gain at 0.25 Hz ${walkGain.toFixed(4)}; DC-kill ${Math.max(...dcKilled.map(Math.abs))}`);
 console.log(`  evidence: lab_evidence.json (fingerprint ${labFingerprint})`);
 console.log(`  artifacts: spectrum.csv (${spectrumText.split("\n").length} lines), reports.tex`);

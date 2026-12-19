@@ -336,3 +336,82 @@ export function filterControl(signal: ControlSignalV1, spec: OnePoleSpec): Contr
   };
   return Object.freeze(rec) as unknown as ControlSignalV1;
 }
+
+/** Band-limit cascade spec: one-pole highpass at lowCutoffHz, then lowpass at highCutoffHz. */
+export interface BandLimitSpec {
+  lowCutoffHz: number;
+  highCutoffHz: number;
+  sampleRateHz?: number;
+}
+
+/** Validate both corners and their order against the rate; returns the two alphas. */
+const bandLimitAlphas = (spec: BandLimitSpec, rate: number): { lowAlpha: number; highAlpha: number } => {
+  if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
+  const lowAlpha = onePoleAlphaFor({ kind: "highpass", cutoffHz: spec.lowCutoffHz }, rate);
+  const highAlpha = onePoleAlphaFor({ kind: "lowpass", cutoffHz: spec.highCutoffHz }, rate);
+  if (!(spec.lowCutoffHz < spec.highCutoffHz)) {
+    fail("RANGE", `lowCutoffHz ${spec.lowCutoffHz} must be below highCutoffHz ${spec.highCutoffHz}`);
+  }
+  return { lowAlpha, highAlpha };
+};
+
+/** Band-limit body: one-pole highpass at the low corner, then one-pole lowpass at the high corner. */
+const runBandLimit = (x: readonly number[], lowAlpha: number, highAlpha: number): number[] =>
+  runOnePole(runOnePole(x, "highpass", lowAlpha), "lowpass", highAlpha);
+
+/**
+ * Band-limit a bounded sample stream with a two-section one-pole cascade:
+ * highpass at lowCutoffHz (removes DC and slow drift) followed by lowpass at
+ * highCutoffHz (smooths fast motion). Both corners are validated in
+ * (0, Nyquist) and must satisfy lowCutoffHz < highCutoffHz. Each section is
+ * primed from its first input, so a constant stream comes out identically
+ * zero; overflow to a non-finite value refuses RANGE.
+ */
+export function bandLimitSamples(
+  x: readonly number[],
+  spec: BandLimitSpec & { sampleRateHz: number },
+): readonly number[] {
+  const samples = validateSamples(x);
+  if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
+  const rate = spec.sampleRateHz;
+  if (!isFin(rate)) return fail("BAD_INPUT", "bandLimitSamples requires a finite explicit sampleRateHz");
+  const { lowAlpha, highAlpha } = bandLimitAlphas(spec, rate);
+  return Object.freeze(runBandLimit(samples, lowAlpha, highAlpha)) as readonly number[];
+}
+
+/**
+ * Band-limit the x channel of a frozen control-signal.v1 record with the same
+ * highpass(lowCutoffHz) then lowpass(highCutoffHz) one-pole cascade. The
+ * envelope is copied UNFILTERED; the output is a fresh frozen record on the
+ * same t grid. The grid supplies the sample rate unless spec.sampleRateHz is
+ * given explicitly.
+ */
+export function bandLimitControl(signal: ControlSignalV1, spec: BandLimitSpec): ControlSignalV1 {
+  if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
+  const { sig, points, sampleRateHz } = validateControlRecord(signal);
+  const rate = isFin(spec.sampleRateHz) ? (spec.sampleRateHz as number) : sampleRateHz;
+  const { lowAlpha, highAlpha } = bandLimitAlphas(spec, rate);
+  const xs = points.map((p) => p.x);
+  const out = runBandLimit(xs, lowAlpha, highAlpha);
+  const control = points.map((p, i) =>
+    Object.freeze({ t: p.t, x: pos0(out[i]!), envelope: pos0(p.envelope) }),
+  );
+  const method =
+    `one-pole band-limit cascade: y1[k] = x[k] - lp1[k] with lp1[k] = lp1[k-1] + alphaLow*(x[k] - lp1[k-1]) ` +
+    `(lp1 primed from x[0], so y1[0] = 0), then y2[k] = y2[k-1] + alphaHigh*(y1[k] - y2[k-1]) ` +
+    `(y2 primed from y1[0]); alphaLow = 1 - exp(-2*pi*${spec.lowCutoffHz}/${rate.toFixed(6)}) = ${lowAlpha}; ` +
+    `alphaHigh = 1 - exp(-2*pi*${spec.highCutoffHz}/${rate.toFixed(6)}) = ${highAlpha}; envelope copied unfiltered`;
+  const rec: Record<string, unknown> = {
+    kind: "baby.maths.control-signal.v1",
+    generator: `${sig.generator} + bandLimit:${spec.lowCutoffHz}..${spec.highCutoffHz}Hz`,
+    precision: "approximate",
+    sampleRateHz: isFin((sig as unknown as Record<string, unknown>).sampleRateHz)
+      ? sampleRateHz
+      : points.length >= 2
+        ? 1 / (points[1]!.t - points[0]!.t)
+        : 1,
+    method,
+    control,
+  };
+  return Object.freeze(rec) as unknown as ControlSignalV1;
+}

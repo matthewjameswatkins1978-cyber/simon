@@ -15,6 +15,7 @@ import {
   sampleAtBeats,
   filterControl,
   filterSamples,
+  bandLimitSamples,
   onePoleAlpha,
   onePoleCutoffHz,
   onePoleGain,
@@ -282,6 +283,27 @@ check(
     Math.abs(opd.cutoffHz - (-128 * Math.log(0.75)) / (2 * Math.PI)) < 1e-12 &&
     opd.expSmoothMaxDiff < 1e-12 &&
     opd.cutoffHz < 64
+);
+
+// batch 14: the bundled band-limit summary must replay from the shipped
+// modules: the constant stream is identically zero, the control cascade is
+// identical to chaining the two sections, and the 6 Hz steady-state gain
+// matches the hand product of the two stages
+const bdl = file.evidence.bandLimit;
+const bandZeroAgain = bandLimitSamples(Array.from({ length: 16 }, () => 3), {
+  lowCutoffHz: 2,
+  highCutoffHz: 12,
+  sampleRateHz: 128,
+});
+check(
+  "band-limit summary replays from the shipped modules",
+  bandZeroAgain.every((v) => v === 0) && bdl.chainMaxDiff === 0 && bdl.constantAllZero === true
+);
+check(
+  "band-limit identities hold in the bundled evidence",
+  Math.abs(bdl.measuredGain - bdl.analyticGain) / bdl.analyticGain < 0.01 &&
+    bdl.analyticGain > 0.5 &&
+    bdl.analyticGain < 1
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

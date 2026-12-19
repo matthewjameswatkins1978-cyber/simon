@@ -70,6 +70,53 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 14: band-limit cascade — one-pole highpass then lowpass (`bandLimitSamples`, `bandLimitControl`)
+
+Composing the two shipped one-pole sections removes DC drift and smooths fast
+motion in one call. `bandLimitSamples(x, { lowCutoffHz, highCutoffHz,
+sampleRateHz })` filters a bounded sample stream, and `bandLimitControl(signal,
+{ lowCutoffHz, highCutoffHz })` does the same on the x channel of a
+control-signal.v1 record (grid supplies the rate unless `sampleRateHz` is
+given explicitly; the envelope is copied unfiltered).
+
+- Order: one-pole **highpass at `lowCutoffHz`** first, then one-pole **lowpass
+  at `highCutoffHz`** — the highpass removes DC and slow drift, the lowpass
+  smooths fast motion (an ideal band-limit cascade).
+- Validation: both corners must sit in `(0, Nyquist)` and satisfy
+  `lowCutoffHz < highCutoffHz`; equal or swapped corners refuse `RANGE`.
+  Missing or non-finite explicit rate on the samples path refuses `BAD_INPUT`
+  like `filterSamples`; overflow to a non-finite sample refuses `RANGE` from
+  the shared recursion before any non-finite value escapes.
+- Zero-delay priming: each section is primed from its first input, so a
+  constant stream comes out **identically zero** (the highpass annihilates DC
+  exactly at every sample) — the cascade is a true band-pass on constants.
+
+Evidence from the demo / evidence bundle (128 Hz grid, `jitterWalk`):
+
+- `bandLimitControl(jitterWalk, { lowCutoffHz: 2, highCutoffHz: 12 })` agrees
+  with chaining `filterControl(highpass@2)` then `filterControl(lowpass@12)`
+  to a maximum difference of `0` (same recursions, same order, bit-identical).
+- A constant stream of 16 threes comes out all zeros; all 16 samples exact.
+- 6 Hz steady-state gain measured over the second half of a 2048-sample sine
+  (RMS·√2, 48 exact cycles): `0.8104` versus the hand product of the two
+  stages `0.8104` (relative error < `1e-4`) — where the highpass magnitude is
+  `(1 - alphaLow)·2 sin(w/2) / |D_low|` (the `(1 - alpha)` factor matters) and
+  the lowpass is `alphaHigh / |D_high|`.
+
+Tests T12–T14 (`tests/baby_maths_filter.test.ts`): hand recursion oracle from
+the closed-form alphas, bit-identical equality with the two shipped sections
+chained, constant streams identically zero (including at a 0.001 Hz low
+corner), steady-state gain vs the hand product within 1% (the earlier draft
+missed the `(1 - alpha)` numerator factor of the highpass; the measured 0.8104
+exposed it), refusals (equal/swapped corners, zero low corner, high corner at
+Nyquist, NaN rate as `BAD_INPUT`, missing rate, overflow), and the control
+record contract (same t grid, envelope copied unfiltered, frozen record and
+points, generator/method strings, explicit rate agrees with grid rate). Index
+Layer C docs + diagnostics + contribution `mustExport` updated. Demo §9l adds
+`bandLimit` to the evidence bundle (`lab_evidence.json` fingerprint `c247e54e`,
+superseding `3a6a8f0a`) with two replay gates in `verify.mjs`. `npm test`
+591/591 pass.
+
 ## Batch 13: one-pole design inverse — cutoff from smoothing alpha (`onePoleCutoffHz`)
 
 The one-pole lowpass recursion `y[k] = y[k-1] + alpha (x[k] - y[k-1])` is the

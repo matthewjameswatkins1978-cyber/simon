@@ -12,11 +12,14 @@ import {
   onePoleResponse,
   filterSamples,
   filterControl,
+  bandLimitSamples,
+  bandLimitControl,
   FILTER_LIMITS,
   lfoControl,
   expSmooth,
   type ControlSignalV1,
   type OnePoleSpec,
+  type BandLimitSpec,
 } from "../src/baby/maths/index.js";
 import { DataBoundaryError } from "../src/core/data.js";
 
@@ -332,4 +335,109 @@ test("T11: design inverse: cutoff from alpha matches onePoleAlpha and the expSmo
   for (const [a, fsr] of [[0, fsd], [-0.2, fsd], [Number.NaN, fsd], [0.5, 0], [0.5, -1], [1e-300, fsd], [0.5, Number.NaN]] as const) {
     assert.throws(() => onePoleCutoffHz(a, fsr), throwsCode("RANGE"), `cutoff(${a}, ${fsr}) refuses`);
   }
+});
+test("T12: band-limit cascade matches chained one-pole sections and the hand recursion", () => {
+  const fsd = 128;
+  const x = [0.5, 1.5, -0.25, 0.75, 2.0, 1.0, -1.0, -2.0, -0.5, 0.25, 1.25, 0.0];
+  const spec = { lowCutoffHz: 2, highCutoffHz: 12, sampleRateHz: fsd };
+  const out = bandLimitSamples(x, spec);
+  // hand recursion from the closed-form alphas
+  const al = 1 - Math.exp((-2 * Math.PI * 2) / fsd);
+  const ah = 1 - Math.exp((-2 * Math.PI * 12) / fsd);
+  let lp = x[0]!;
+  const y1: number[] = [0];
+  for (let k = 1; k < x.length; k++) {
+    lp = lp + al * (x[k]! - lp);
+    y1.push(x[k]! - lp);
+  }
+  let y2 = y1[0]!;
+  const hand = [y2];
+  for (let k = 1; k < y1.length; k++) {
+    y2 = y2 + ah * (y1[k]! - y2);
+    hand.push(y2);
+  }
+  for (let i = 0; i < x.length; i++) assert.ok(Math.abs(out[i]! - hand[i]!) < 1e-12, `hand oracle i=${i}`);
+  // equals the two shipped sections chained in order
+  const chained = filterSamples(
+    filterSamples(x, { kind: "highpass", cutoffHz: 2, sampleRateHz: fsd }),
+    { kind: "lowpass", cutoffHz: 12, sampleRateHz: fsd },
+  );
+  for (let i = 0; i < x.length; i++) assert.ok(out[i] === chained[i], `chained equality i=${i}`);
+  // constant streams come out identically zero (zero-delay highpass kills DC)
+  const zeros = bandLimitSamples([1, 1, 1, 1, 1, 1], { lowCutoffHz: 2, highCutoffHz: 12, sampleRateHz: fsd });
+  assert.ok([...zeros].every((v) => v === 0));
+  const zeros2 = bandLimitSamples([7.5, 7.5, 7.5, 7.5], { lowCutoffHz: 0.001, highCutoffHz: 12, sampleRateHz: fsd });
+  assert.ok([...zeros2].every((v) => v === 0));
+});
+
+test("T13: band-limit cascade frequency response matches the hand product of the two stages", () => {
+  const fsd = 128;
+  const low = 2;
+  const high = 12;
+  const al = 1 - Math.exp((-2 * Math.PI * low) / fsd);
+  const ah = 1 - Math.exp((-2 * Math.PI * high) / fsd);
+  const N = 2048;
+  const f = 6;
+  const xs = Array.from({ length: N }, (_, i) => Math.sin((2 * Math.PI * f * i) / fsd));
+  const out = bandLimitSamples(xs, { lowCutoffHz: low, highCutoffHz: high, sampleRateHz: fsd });
+  // steady-state amplitude over the second half via RMS*sqrt(2) (48 exact cycles)
+  let acc = 0;
+  let cnt = 0;
+  for (let i = 1024; i < N; i++) {
+    acc += out[i]! * out[i]!;
+    cnt++;
+  }
+  const meas = Math.sqrt((2 * acc) / cnt);
+  const w = (2 * Math.PI * f) / fsd;
+  const dOf = (a: number): number => Math.sqrt(1 + (1 - a) * (1 - a) - 2 * (1 - a) * Math.cos(w));
+  const analytic = (((1 - al) * 2 * Math.sin(w / 2)) / dOf(al)) * (ah / dOf(ah));
+  assert.ok(analytic > 0.02 && analytic < 1, `analytic gain ${analytic}`);
+  assert.ok(Math.abs(meas - analytic) / analytic < 0.01, `measured ${meas} vs analytic ${analytic}`);
+  // the cascade gain equals the product of the shipped one-pole gains
+  const prod =
+    onePoleGain(f, { kind: "highpass", cutoffHz: low, sampleRateHz: fsd }) *
+    onePoleGain(f, { kind: "lowpass", cutoffHz: high, sampleRateHz: fsd });
+  assert.ok(Math.abs(prod - analytic) < 1e-12, `product vs analytic ${prod} ${analytic}`);
+});
+
+test("T14: band-limit refusals and control-record behaviour", () => {
+  const fsd = 128;
+  const R = throwsCode("RANGE");
+  assert.throws(() => bandLimitSamples([1, 2, 3], { lowCutoffHz: 12, highCutoffHz: 12, sampleRateHz: fsd }), R, "equal corners refuse");
+  assert.throws(() => bandLimitSamples([1, 2, 3], { lowCutoffHz: 20, highCutoffHz: 12, sampleRateHz: fsd }), R, "swapped corners refuse");
+  assert.throws(() => bandLimitSamples([1, 2, 3], { lowCutoffHz: 0, highCutoffHz: 12, sampleRateHz: fsd }), R, "zero low corner refuses");
+  assert.throws(() => bandLimitSamples([1, 2, 3], { lowCutoffHz: 2, highCutoffHz: 64, sampleRateHz: fsd }), R, "high corner at Nyquist refuses");
+  assert.throws(() => bandLimitSamples([1, 2, 3], { lowCutoffHz: 2, highCutoffHz: 12, sampleRateHz: NaN }), throwsCode("BAD_INPUT"), "NaN rate refuses as BAD_INPUT like filterSamples");
+  assert.throws(
+    () => bandLimitSamples([1, 2, 3], { lowCutoffHz: 2, highCutoffHz: 12 } as BandLimitSpec & { sampleRateHz: number }),
+    throwsCode("BAD_INPUT"),
+    "missing explicit rate refuses",
+  );
+  // overflow refusal from extreme finite inputs (highpass state difference overflows at sample 1)
+  assert.throws(
+    () => bandLimitSamples([1.7e308, -1.7e308, 1.7e308], { lowCutoffHz: 2, highCutoffHz: 12, sampleRateHz: fsd }),
+    R,
+    "overflow refuses",
+  );
+  // control contract: same grid, envelope copied unfiltered, frozen record, named in method
+  const sig = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / fsd, steps: 255 });
+  const limited = bandLimitControl(sig, { lowCutoffHz: 2, highCutoffHz: 12 });
+  assert.ok(Object.isFrozen(limited) && Object.isFrozen(limited.control[0]));
+  assert.ok(limited.control.length === sig.control.length);
+  assert.ok(limited.generator.includes("bandLimit:2..12Hz"));
+  const rec = limited as unknown as Record<string, unknown>;
+  assert.ok(typeof rec.method === "string" && (rec.method as string).includes("band-limit cascade"));
+  for (let i = 0; i < sig.control.length; i++) {
+    assert.ok(limited.control[i]!.t === sig.control[i]!.t);
+    assert.ok(limited.control[i]!.envelope === sig.control[i]!.envelope);
+  }
+  // x channel matches chained filterControl
+  const viaChain = filterControl(filterControl(sig, { kind: "highpass", cutoffHz: 2 }), { kind: "lowpass", cutoffHz: 12 });
+  for (let i = 0; i < sig.control.length; i++) {
+    assert.ok(limited.control[i]!.x === viaChain.control[i]!.x, `control x equality i=${i}`);
+  }
+  // refusals on the control path, and explicit rate agrees with the grid rate
+  assert.throws(() => bandLimitControl(sig, { lowCutoffHz: 2, highCutoffHz: 64 }), R, "high corner at Nyquist refuses on control");
+  const withRate = bandLimitControl(sig, { lowCutoffHz: 2, highCutoffHz: 12, sampleRateHz: fsd });
+  for (let i = 0; i < sig.control.length; i++) assert.ok(withRate.control[i]!.x === limited.control[i]!.x);
 });

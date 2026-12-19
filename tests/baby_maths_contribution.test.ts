@@ -102,6 +102,8 @@ test("C3: module surface re-export is complete (index pulls every engine)", asyn
     "onePoleResponse",
     "filterSamples",
     "filterControl",
+    "bandLimitSamples",
+    "bandLimitControl",
     "biquadCoefficients",
     "biquadGain",
     "biquadResponse",
