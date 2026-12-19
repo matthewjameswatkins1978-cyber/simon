@@ -1,0 +1,195 @@
+/*
+ * Simon Baby Graphics — INK personality: engraving, etching, pen drawing.
+ *
+ * Two curated recipes:
+ *   gfx.ink_hatch   — cross-hatching fills honouring tone via layered line
+ *                     directions (engraving/etching), with natural line-weight
+ *                     variation and seeded endpoint irregularity (ink bleed).
+ *   gfx.ink_stipple — stipple/etching linework: seeded dots and short strokes
+ *                     whose density follows tone.
+ *
+ * Both are adjustable procedural processes (tone, spacing, weight, seed),
+ * pure and deterministic. Output is std.scene-compatible graphic_scene.
+ * Clean-room MIT.
+ */
+import { DataBoundaryError } from "../../core/data.js";
+import {
+  PureFnContract,
+  SimonValue,
+  TYPE_NUM,
+  TYPE_TEXT,
+  typeList,
+} from "../../core/types.js";
+import { assertFinite, freezeRec } from "./color.js";
+import { hash2, mulberry32, assertSeed } from "./noise.js";
+import {
+  TYPE_PT,
+  TYPE_SCENE,
+  hatchPolygon,
+  mkEl,
+  mkScene,
+  assertElementCount,
+  ptsFrom,
+} from "./element.js";
+
+function clamp01(x: number): number {
+  return x < 0 ? 0 : x > 1 ? 1 : x;
+}
+
+function assertTone(v: unknown, label: string): number {
+  return clamp01(assertFinite(v, label));
+}
+
+function assertPos(v: unknown, label: string, max: number): number {
+  const n = assertFinite(v, label);
+  if (n <= 0 || n > max) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `${label} must be in (0,${max}], got ${n}`);
+  }
+  return n;
+}
+
+export const INK_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
+  {
+    name: "gfx.ink_hatch",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "tone", type: TYPE_NUM },
+      { name: "angleDeg", type: TYPE_NUM },
+      { name: "spacing", type: TYPE_NUM },
+      { name: "weight", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Engraving cross-hatching: hatch a polygon at tone in [0,1]; tone adds cross-hatch layers at rotating angles; natural line weights and ink-bleed endpoint jitter from the seed",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.ink_hatch.region", 3);
+      const tone = assertTone(args[1], "gfx.ink_hatch.tone");
+      const angleDeg = assertFinite(args[2], "gfx.ink_hatch.angleDeg");
+      const spacing = assertPos(args[3], "gfx.ink_hatch.spacing", 500);
+      const weight = assertPos(args[4], "gfx.ink_hatch.weight", 100);
+      const seed = assertSeed(args[5], "gfx.ink_hatch.seed");
+
+      // Tone 0 -> one loose layer; tone 1 -> three tight crossing layers.
+      const layers = tone <= 0.33 ? 1 : tone <= 0.66 ? 2 : 3;
+      const effSpacing = spacing / (1 + tone * 1.5);
+      const segs: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
+      for (let l = 0; l < layers; l++) {
+        const angle = angleDeg + l * (45 + (hash2(l, 9, seed) * 2 - 1) * 6);
+        for (const [a, b] of hatchPolygon(poly, effSpacing, angle)) {
+          segs.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+        }
+      }
+      assertElementCount(segs.length, "gfx.ink_hatch");
+
+      const rng = mulberry32(seed);
+      const elements = segs.map((s, i) => {
+        // natural line weight: smooth variation around the nominal weight
+        const wVar = weight * (0.75 + rng() * 0.5);
+        // ink bleed: tiny endpoint displacement
+        const j = weight * 0.12;
+        return mkEl({
+          shape: "line",
+          x1: s.x1 + (rng() - 0.5) * j,
+          y1: s.y1 + (rng() - 0.5) * j,
+          x2: s.x2 + (rng() - 0.5) * j,
+          y2: s.y2 + (rng() - 0.5) * j,
+          strokeWidth: Math.max(0.01, wVar),
+          opacity: 0.85 + rng() * 0.15,
+          stroke: "#1a1410",
+          fill: "none",
+        });
+      });
+      return mkScene("#f6f1e7", elements);
+    },
+  },
+  {
+    name: "gfx.ink_stipple",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "tone", type: TYPE_NUM },
+      { name: "dotSize", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Etching/stipple linework: seeded dots and short strokes at density following tone in [0,1]; bounding grid is deterministic from the seed",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.ink_stipple.region", 3);
+      const tone = assertTone(args[1], "gfx.ink_stipple.tone");
+      const dotSize = assertPos(args[2], "gfx.ink_stipple.dotSize", 50);
+      const seed = assertSeed(args[3], "gfx.ink_stipple.seed");
+
+      // deterministic bounding box of the region
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of poly) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      // even-odd point-in-polygon
+      const inside = (x: number, y: number): boolean => {
+        let c = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const a = poly[i]!, b = poly[j]!;
+          if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c;
+        }
+        return c;
+      };
+
+      const cell = dotSize * (1.6 - tone * 0.9); // denser with tone
+      const cols = Math.max(1, Math.ceil((maxX - minX) / cell));
+      const rows = Math.max(1, Math.ceil((maxY - minY) / cell));
+      if (cols * rows > 20000) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.ink_stipple grid too fine (${cols * rows} candidate cells > 20000); raise dotSize`);
+      }
+
+      const rng = mulberry32(seed);
+      const elements: unknown[] = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const jx = (hash2(c, r, seed) - 0.5) * cell * 0.9;
+          const jy = (hash2(c, r, seed + 7) - 0.5) * cell * 0.9;
+          const x = minX + (c + 0.5) * cell + jx;
+          const y = minY + (r + 0.5) * cell + jy;
+          if (!inside(x, y)) continue;
+          // tone-scaled keep probability, streak-like along a preferred direction
+          const keep = hash2(c, r, seed + 13);
+          if (keep > 0.15 + tone * 0.8) continue;
+          const streak = hash2(c, r, seed + 29);
+          if (streak < 0.5 + tone * 0.2) {
+            // short etched stroke
+            const len = dotSize * (0.5 + streak);
+            const ang = (hash2(c, r, seed + 31) * 2 - 1) * 0.5 + -0.7;
+            elements.push(mkEl({
+              shape: "line",
+              x1: x - (Math.cos(ang) * len) / 2,
+              y1: y - (Math.sin(ang) * len) / 2,
+              x2: x + (Math.cos(ang) * len) / 2,
+              y2: y + (Math.sin(ang) * len) / 2,
+              strokeWidth: Math.max(0.02, dotSize * 0.12 * (0.6 + rng() * 0.8)),
+              opacity: 0.7 + rng() * 0.3,
+              stroke: "#221b12",
+            }));
+          } else {
+            elements.push(mkEl({
+              shape: "circle",
+              cx: x,
+              cy: y,
+              r: Math.max(0.02, dotSize * 0.16 * (0.6 + rng() * 0.8)),
+              fill: "#221b12",
+              opacity: 0.6 + rng() * 0.4,
+            }));
+          }
+        }
+      }
+      assertElementCount(elements.length, "gfx.ink_stipple");
+      return mkScene("#f6f1e7", elements);
+    },
+  },
+]);
