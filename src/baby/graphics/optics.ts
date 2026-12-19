@@ -21,7 +21,7 @@ import {
   TYPE_TEXT,
   typeList,
 } from "../../core/types.js";
-import { assertHex, assertFinite, clamp01, freezeRec } from "./color.js";
+import { assertHex, assertFinite, clamp01, freezeRec, relativeLuminance } from "./color.js";
 import { COLOR_FUNCTIONS } from "./color.js";
 import { assertSeed, hash2 } from "./noise.js";
 import {
@@ -32,6 +32,8 @@ import {
   assertElementCount,
   ptsFrom,
 } from "./element.js";
+
+const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
 function call(table: readonly PureFnContract[], name: string, args: SimonValue[]): SimonValue {
   const f = table.find((x) => x.name === name);
@@ -149,6 +151,54 @@ export const OPTICS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
         });
       });
       return mkScene(scene.background, elements);
+    },
+  },
+  {
+    name: "gfx.optics_bloom",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "scene", type: TYPE_SCENE },
+      { name: "amount", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Photographic bloom/halation: bright filled shapes bleed light — a soft translucent halo is laid behind each high-luminance fill (amount in [0,1]); the emulsion glow of overexposed highlights",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const scene = args[0] as unknown as { kind: string; background: string; elements: ReadonlyArray<Record<string, unknown>> };
+      if (!scene || scene.kind !== "scene" || !Array.isArray(scene.elements)) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.optics_bloom.scene must be a graphic_scene");
+      }
+      const amount = clamp01(assertFinite(args[1], "gfx.optics_bloom.amount"));
+      const seed = assertSeed(args[2], "gfx.optics_bloom.seed");
+      const out: unknown[] = [];
+      for (const e of scene.elements) {
+        const fill = e.fill as string;
+        const bright = fill !== "none" && HEX_RE.test(fill) && relativeLuminance(fill) > 0.5;
+        if (bright && amount > 0) {
+          const g = (hash2(out.length, 71, seed) - 0.5) * 0.3;
+          if (e.shape === "circle") {
+            out.push(mkEl({
+              shape: "circle",
+              cx: e.cx as number, cy: e.cy as number,
+              r: (e.r as number) * (1.5 + amount * 1.6),
+              fill, opacity: (0.12 + amount * 0.22) * (1 + g),
+            }));
+          } else if (e.shape === "rect") {
+            const grow = Math.min(e.width as number, e.height as number) * amount * 0.8;
+            out.push(mkEl({
+              shape: "rect",
+              x: (e.x as number) - grow, y: (e.y as number) - grow,
+              width: (e.width as number) + grow * 2, height: (e.height as number) + grow * 2,
+              fill, opacity: (0.1 + amount * 0.18) * (1 + g),
+            }));
+          }
+        }
+        out.push(freezeRec({ ...e }));
+      }
+      assertElementCount(out.length, "gfx.optics_bloom");
+      return mkScene(scene.background, out);
     },
   },
 ]);

@@ -20,7 +20,7 @@ function call(name: string, args: SimonValue[]): SimonValue {
   return f!.impl(args, ctx);
 }
 
-interface ElRec { shape: string; x: number; y: number; width: number; height: number; fill: string; opacity: number; stroke?: string; x1: number; strokeWidth: number; content?: string; size?: number }
+interface ElRec { shape: string; x: number; y: number; width: number; height: number; fill: string; opacity: number; stroke?: string; x1: number; strokeWidth: number; content?: string; size?: number; r: number; cx: number }
 interface SceneRec { kind: string; elements: ReadonlyArray<ElRec> }
 interface ArtRec { kind: string; layers: ReadonlyArray<{ name: string; scene: { elements: ReadonlyArray<ElRec & Record<string, unknown>> } }> }
 
@@ -51,6 +51,33 @@ test("baby.graphics pixel: Bayer threshold properties hold (empty, full, mixed)"
   assert.throws(() => call("gfx.pixel_dither", [square, 0.5, 0.5, 0, 1]), DataBoundaryError);
   assert.throws(() => call("gfx.pixel_dither", [square, 0.5, 0.5, 0.05, 1]), DataBoundaryError); // grid too fine
   assert.throws(() => call("gfx.pixel_dither", [[{ x: 0, y: 0 }, { x: 1, y: 0 }] as unknown as SimonValue, 0.5, 0.5, 10, 1] as unknown as SimonValue[]), DataBoundaryError);
+});
+
+test("baby.graphics pixel: halftone modulates dot AREA with tone (not thresholds)", () => {
+  const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 300 }, { x: 0, y: 300 }];
+  // tone 0 -> no dots at all (zero radius is skipped)
+  const none = call("gfx.pixel_halftone", [region, 0, 0, 20, 0, 1]) as unknown as SceneRec;
+  assert.equal(none.elements.length, 0);
+  // full tone -> every dot near maximum radius (area modulation ceiling)
+  const full = call("gfx.pixel_halftone", [region, 1, 1, 20, 0, 1]) as unknown as SceneRec;
+  assert.ok(full.elements.length > 100);
+  const maxR = 20 * 0.52;
+  for (const el of full.elements) {
+    assert.ok(el.r <= maxR + 1e-9 && el.r >= maxR * Math.sqrt(0.95) - 1e-9,
+      `full tone radius stays in the grain band, got ${el.r}`);
+  }
+  // gradient -> radius grows toward tone1
+  const grad = call("gfx.pixel_halftone", [region, 0.15, 1, 20, 0, 1]) as unknown as SceneRec;
+  // the process modulates AREA (r ~ sqrt(tone)): compare mean areas
+  const meanA = (pred: (e: ElRec) => boolean) => {
+    const sel = grad.elements.filter(pred);
+    return sel.reduce((s, e) => s + e.r * e.r, 0) / Math.max(1, sel.length);
+  };
+  const dark = meanA((e) => e.cx < 120);
+  const light = meanA((e) => e.cx > 180);
+  assert.ok(light > dark * 1.5, `dot area must grow with tone: ${dark} -> ${light}`);
+  assert.deepEqual(grad, call("gfx.pixel_halftone", [region, 0.15, 1, 20, 0, 1]));
+  assert.throws(() => call("gfx.pixel_halftone", [region, 0.5, 0.5, 0, 0, 1]), DataBoundaryError);
 });
 
 test("baby.graphics pigment: charcoal builds tone by layering (count rises with tone)", () => {

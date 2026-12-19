@@ -18,7 +18,7 @@ function call(name: string, args: SimonValue[]): SimonValue {
   return f!.impl(args, ctx);
 }
 
-interface ElRec { shape: string; fill: string; opacity: number; points?: ReadonlyArray<{ x: number; y: number }> }
+interface ElRec { shape: string; fill: string; opacity: number; cx: number; points?: ReadonlyArray<{ x: number; y: number }> }
 interface SceneRec { kind: string; elements: ReadonlyArray<ElRec> }
 
 const square = [
@@ -75,6 +75,36 @@ test("baby.graphics optics: film grain modulates ink opacity reproducibly", () =
   assert.notDeepEqual(g1, call("gfx.optics_grain", [base, 0.6, 6]));
   // refusals
   assert.throws(() => call("gfx.optics_grain", [{ kind: "nope" } as unknown as SimonValue, 0.5, 1]), DataBoundaryError);
+});
+test("baby.graphics optics: bloom halates bright fills only", () => {
+  const mk = (fields: Record<string, unknown>) => ({
+    shape: "circle", x: 0, y: 0, x1: 0, y1: 0, x2: 0, y2: 0, cx: 0, cy: 0, r: 0,
+    width: 0, height: 0, strokeWidth: 1.5, size: 14, opacity: 1,
+    fill: "none", stroke: "none", content: "", transform: "", points: [],
+    ...fields,
+  });
+  const base = {
+    kind: "scene", background: "#ffffff",
+    elements: [
+      mk({ shape: "circle", cx: 50, cy: 50, r: 10, fill: "#ffe9a8" }), // bright -> halo
+      mk({ shape: "rect", x: 100, y: 40, width: 30, height: 30, fill: "#fff6d8" }), // bright -> halo
+      mk({ shape: "circle", cx: 200, cy: 50, r: 10, fill: "#20140c" }), // dark -> none
+    ],
+  } as unknown as SimonValue;
+  const b0 = call("gfx.optics_bloom", [base, 0, 3]) as unknown as SceneRec;
+  assert.equal(b0.elements.length, 3, "zero bloom changes nothing");
+  assert.equal(JSON.stringify(b0), JSON.stringify(base), "zero bloom is identity");
+  const b1 = call("gfx.optics_bloom", [base, 0.8, 3]) as unknown as SceneRec;
+  assert.equal(b1.elements.length, 5, "two bright shapes get two halos");
+  // halos come BEFORE their shapes and are translucent
+  assert.ok(b1.elements[0]!.opacity < 0.5, "halo is soft");
+  assert.ok(b1.elements[1]!.fill === "#ffe9a8");
+  // dark fill produced no halo (find the dark circle; predecessor must not be its halo)
+  const darkIdx = b1.elements.findIndex((e) => e.shape === "circle" && e.cx === 200);
+  assert.ok(darkIdx > 0);
+  assert.deepEqual(b1, call("gfx.optics_bloom", [base, 0.8, 3]));
+  assert.notDeepEqual(b1, call("gfx.optics_bloom", [base, 0.8, 4]));
+  assert.throws(() => call("gfx.optics_bloom", [{ kind: "nope" } as unknown as SimonValue, 0.5, 1]), DataBoundaryError);
 });
 
 test("baby.graphics field: flow traces integrate the noise field deterministically", () => {

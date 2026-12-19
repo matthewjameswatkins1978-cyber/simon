@@ -111,4 +111,77 @@ export const PIXEL_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene("#f2ede2", elements);
     },
   },
+  {
+    name: "gfx.pixel_halftone",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "tone0", type: TYPE_NUM },
+      { name: "tone1", type: TYPE_NUM },
+      { name: "cell", type: TYPE_NUM },
+      { name: "angleDeg", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Amplitude-modulated halftone (the newspaper process): rotated dot grid inside a polygon with dot RADIUS following the tone gradient — tone lives in dot size, distinct from ordered dithering's threshold marks",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.pixel_halftone.region", 3);
+      const tone0 = clamp01(assertFinite(args[1], "gfx.pixel_halftone.tone0"));
+      const tone1 = clamp01(assertFinite(args[2], "gfx.pixel_halftone.tone1"));
+      const cell = assertFinite(args[3], "gfx.pixel_halftone.cell");
+      const angleDeg = assertFinite(args[4], "gfx.pixel_halftone.angleDeg");
+      const seed = assertSeed(args[5], "gfx.pixel_halftone.seed");
+      if (cell <= 0 || cell > 1000) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.pixel_halftone.cell must be in (0,1000], got ${cell}`);
+      }
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of poly) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      const inside = (x: number, y: number): boolean => {
+        let c = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const a = poly[i]!, b = poly[j]!;
+          if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c;
+        }
+        return c;
+      };
+      const cols = Math.max(1, Math.ceil((maxX - minX) / cell));
+      const rows = Math.max(1, Math.ceil((maxY - minY) / cell));
+      if (cols * rows > 20000) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.pixel_halftone grid too fine (${cols * rows} cells > 20000); raise cell`);
+      }
+      const rad = (angleDeg * Math.PI) / 180;
+      const cos = Math.cos(rad), sin = Math.sin(rad);
+      const diag = Math.max(1e-9, (maxX - minX) + (maxY - minY));
+      const elements: unknown[] = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          // grid point in rotated space, rotated back into the region
+          const gx = minX + (c + 0.5) * cell, gy = minY + (r + 0.5) * cell;
+          const x = minX + (gx - minX) * cos - (gy - minY) * sin;
+          const y = minY + (gx - minX) * sin + (gy - minY) * cos;
+          if (!inside(x, y)) continue;
+          const g = ((x - minX) + (y - minY)) / diag;
+          // multiplicative grain: texture scales with ink, zero tone stays zero
+          const tone = clamp01((tone0 + (tone1 - tone0) * g) * (1 + (hash2(c, r, seed) - 0.5) * 0.1));
+          const radius = cell * 0.52 * Math.sqrt(tone); // area modulation
+          if (radius < 0.15) continue;
+          elements.push(mkEl({
+            shape: "circle", cx: x, cy: y, r: radius,
+            fill: "#1a1410", opacity: 0.92,
+          }));
+          if (elements.length > 500) break;
+        }
+        if (elements.length > 500) break;
+      }
+      assertElementCount(elements.length, "gfx.pixel_halftone");
+      return mkScene("#f2ede2", elements);
+    },
+  },
 ]);
