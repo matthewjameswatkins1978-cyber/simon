@@ -70,6 +70,49 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 32: asymmetric smoothing fall response — `AsymSmoothFallResponse`, `asymSmoothFallResponse`
+
+Downward-step characterisation of the asymmetric smoother, closing the
+documented gap that `asymSmoothStepResponse`'s upward step exercises only
+`attackAlpha`. `asymSmoothFallResponse(spec, maxSamples = 512)` applies the
+downward step `[1, 0, 0, ...]` at sample 1 (zero-delay priming holds a
+sample-0 step at steady state); because the target falls below the state at
+every sample the trace is exactly the decaying one-pole
+`y[k] = (1 - releaseAlpha)^k` to final value `0`, so `releaseAlpha` is
+exercised and `attackAlpha` is recorded but not exercised.
+
+Metrics reuse the shipped `stepResponseMetrics` on the complement `1 - y`
+(which rises from 0 to 1), so `fallTimeSamples`/`fallTimeSeconds` are the
+90%-to-10% drop time of `y`, `settlingSamples`/`settlingTimeSeconds` are the
+2% band around `0`, and `monotone` is reported. Returns frozen
+`{ kind: "asymSmoothFall", attackCutoffHz, releaseCutoffHz, sampleRateHz,
+attackAlpha, releaseAlpha, finalValue: 0, fallTimeSamples, fallTimeSeconds,
+settlingSamples, settlingTimeSeconds, monotone }`. Both cutoffs are validated
+in `(0, Nyquist)` before any sample is drawn.
+
+Refusals mirror `asymSmoothStepResponse`: missing/non-finite explicit
+`sampleRateHz`, non-object spec and non-integer `maxSamples` refuse
+`BAD_INPUT`; `maxSamples` outside `[2, 4096]`, unrisen/unsettled windows and
+invalid cutoffs refuse `RANGE`.
+
+**Honesty note:** the fall time is measured by linear interpolation between
+sampled complement values, so it approximates the analytic one-pole
+`ln(9) / (2π · releaseCutoffHz)` within interpolation error; the record
+reports the exact evaluated values.
+
+Evidence from the demo / evidence bundle (`lab_evidence.json` fingerprint
+`2a239677`, superseding `59285cd6`): the batch-29 design (attack `20 ms`,
+release `200 ms` target, release cutoff `1.748496 Hz`) at `128 Hz` gives
+measured 90%-to-10% fall `199.988 ms` (`25.598` samples), settling `46`
+samples (`359.375 ms`), `monotone = true`, `finalValue = 0`.
+
+Tests `tests/baby_maths_filter.test.ts` T31: frozen record, hand closed forms
+for both alphas, analytic fall comparison, exact discrete settling count
+`ceil(ln(50) / -ln(1 - releaseAlpha))`, swapped-corner asymmetry proof,
+upward-vs-downward comparison, and the full `BAD_INPUT`/`RANGE` refusal
+matrix. `mustExport`, Layer C docs extended; demo adds `asymFallDesign`
+evidence with two `verify.mjs` gates. `npm test` **622/622 pass**.
+
 ## Batch 31: slew-limit rise design — `slewLimitRiseTimeSeconds`, `SlewLimitRiseDesign`, `slewLimitRateForRiseTime`
 
 Closed-form rise-time design pair for the slew-rate limiter, with **no new

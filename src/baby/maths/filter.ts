@@ -1167,6 +1167,70 @@ export function asymSmoothStepResponse(spec: AsymSmoothSpec, maxSamples = 512): 
   });
 }
 
+/** Fall-response metrics for the asymmetric smoother (downward unit step). */
+export interface AsymSmoothFallResponse {
+  readonly kind: "asymSmoothFall";
+  readonly attackCutoffHz: number;
+  readonly releaseCutoffHz: number;
+  readonly sampleRateHz: number;
+  readonly attackAlpha: number;
+  readonly releaseAlpha: number;
+  readonly finalValue: 0;
+  readonly fallTimeSamples: number;
+  readonly fallTimeSeconds: number;
+  readonly settlingSamples: number;
+  readonly settlingTimeSeconds: number;
+  readonly monotone: boolean;
+}
+
+/**
+ * Fall-response characterisation of the asymmetric smoother on a downward
+ * step [1, 0, 0, ...] applied at sample 1 (zero-delay priming holds a sample-0
+ * step at steady state). Because the target falls below the state at every
+ * sample, the trace is exactly the decaying one-pole y[k] = (1-releaseAlpha)^k
+ * to final value 0, so releaseAlpha is exercised and attackAlpha is recorded
+ * but not exercised. Metrics are measured through the shipped
+ * stepResponseMetrics on the complement 1 - y (which rises from 0 to 1), so
+ * fallTime is the 90%-to-10% drop time of y and settling is the 2% band
+ * around 0. Both cutoffs are still validated in (0, Nyquist) before any
+ * sample is drawn. maxSamples default 512, allowed [2, 4096]; refusals mirror
+ * asymSmoothStepResponse: missing/non-finite explicit sampleRateHz or
+ * non-integer maxSamples BAD_INPUT, window refusing range/unrisen/unsettled
+ * RANGE, cutoff refusals propagated unchanged.
+ */
+export function asymSmoothFallResponse(spec: AsymSmoothSpec, maxSamples = 512): AsymSmoothFallResponse {
+  if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
+  const rate = spec.sampleRateHz;
+  if (!isFin(rate)) {
+    fail("BAD_INPUT", "asymSmoothFallResponse requires a finite explicit sampleRateHz");
+  }
+  const window = stepWindow(maxSamples);
+  const { attack, release } = asymSmoothAlphas(spec, rate as number);
+  const x = new Array<number>(window).fill(0);
+  x[0] = 1;
+  const y = asymSmoothSamples(x, {
+    attackCutoffHz: spec.attackCutoffHz,
+    releaseCutoffHz: spec.releaseCutoffHz,
+    sampleRateHz: rate as number,
+  });
+  const complement = y.map((v) => 1 - v);
+  const m = stepResponseMetrics(complement, 1, rate as number);
+  return Object.freeze({
+    kind: "asymSmoothFall" as const,
+    attackCutoffHz: spec.attackCutoffHz,
+    releaseCutoffHz: spec.releaseCutoffHz,
+    sampleRateHz: rate as number,
+    attackAlpha: attack,
+    releaseAlpha: release,
+    finalValue: 0 as const,
+    fallTimeSamples: m.riseTimeSamples,
+    fallTimeSeconds: m.riseTimeSeconds,
+    settlingSamples: m.settlingSamples,
+    settlingTimeSeconds: m.settlingSeconds,
+    monotone: m.monotone,
+  });
+}
+
 /** Step-response metrics for the slew-rate limiter. */
 export interface SlewLimitStepResponse extends StepResponseMetrics {
   readonly kind: "slewLimit";

@@ -50,6 +50,7 @@ import {
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
+  asymSmoothFallResponse,
   slewLimitStepResponse,
   slewLimitRateForRiseTime,
 } from "../../../dist/src/baby/maths/index.js";
@@ -856,6 +857,45 @@ check(
     Math.abs(slrEv.maxStep - slrEv.maxRatePerSecond / slrEv.sampleRateHz) <= 1e-15 &&
     Math.abs(slrEv.measuredRiseSeconds - slrEv.riseTimeSeconds) <= 1e-12 &&
     Math.abs(slrEv.measuredRiseSamples - 0.8 / slrEv.maxStep) <= 1e-12
+);
+
+// batch 32: asymSmoothFallResponse replays, exercises releaseAlpha and matches its analytic fall
+const afEv = file.evidence.asymFallDesign;
+const afAgain = asymSmoothFallResponse(
+  {
+    attackCutoffHz: afEv.attackCutoffHz,
+    releaseCutoffHz: afEv.releaseCutoffHz,
+    sampleRateHz: afEv.sampleRateHz,
+  },
+  512
+);
+check(
+  "asymFallDesign replays from the shipped modules",
+  afAgain.kind === afEv.kind &&
+    afAgain.attackCutoffHz === afEv.attackCutoffHz &&
+    afAgain.releaseCutoffHz === afEv.releaseCutoffHz &&
+    afAgain.sampleRateHz === afEv.sampleRateHz &&
+    afAgain.attackAlpha === afEv.attackAlpha &&
+    afAgain.releaseAlpha === afEv.releaseAlpha &&
+    afAgain.finalValue === afEv.finalValue &&
+    afAgain.fallTimeSamples === afEv.fallTimeSamples &&
+    afAgain.fallTimeSeconds === afEv.fallTimeSeconds &&
+    afAgain.settlingSamples === afEv.settlingSamples &&
+    afAgain.settlingTimeSeconds === afEv.settlingTimeSeconds &&
+    afAgain.monotone === afEv.monotone &&
+    Object.isFrozen(afAgain)
+);
+const afAnalytic = Math.log(9) / (2 * Math.PI * afEv.releaseCutoffHz);
+const afSettleHand = Math.ceil(Math.log(50) / -Math.log(1 - afEv.releaseAlpha));
+check(
+  "asymFallDesign identities hold in the bundled evidence",
+  afEv.finalValue === 0 &&
+    afEv.monotone === true &&
+    afEv.releaseAlpha === 1 - Math.exp((-2 * Math.PI * afEv.releaseCutoffHz) / afEv.sampleRateHz) &&
+    afEv.attackAlpha === 1 - Math.exp((-2 * Math.PI * afEv.attackCutoffHz) / afEv.sampleRateHz) &&
+    Math.abs(afEv.fallTimeSeconds - afAnalytic) <= 0.002 &&
+    afEv.settlingSamples === afSettleHand &&
+    afEv.settlingTimeSeconds === afSettleHand / afEv.sampleRateHz
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

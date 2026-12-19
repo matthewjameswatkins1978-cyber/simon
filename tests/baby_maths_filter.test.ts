@@ -33,6 +33,7 @@ import {
   stepResponseMetrics,
   onePoleStepResponse,
   asymSmoothStepResponse,
+  asymSmoothFallResponse,
   slewLimitStepResponse,
   FILTER_LIMITS,
   lfoControl,
@@ -1287,4 +1288,54 @@ test("T30: slewLimitRiseTimeSeconds and slewLimitRateForRiseTime are closed-form
   assert.throws(() => slewLimitRateForRiseTime(1e309, 128), R);
   // tiny rate over high sample rate making maxStep underflow to 0
   assert.throws(() => slewLimitRateForRiseTime(1e100, 1e300), R);
+});
+
+test("T31: asymSmoothFallResponse exercises releaseAlpha on a downward step", () => {
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  const fs = 128;
+  const attackCutoffHz = 20;
+  const releaseCutoffHz = 4;
+  const spec = { attackCutoffHz, releaseCutoffHz, sampleRateHz: fs };
+  const f = asymSmoothFallResponse(spec, 512);
+  assert.ok(Object.isFrozen(f));
+  assert.equal(f.kind, "asymSmoothFall");
+  assert.equal(f.finalValue, 0);
+  assert.equal(f.attackCutoffHz, attackCutoffHz);
+  assert.equal(f.releaseCutoffHz, releaseCutoffHz);
+  assert.equal(f.sampleRateHz, fs);
+  const handReleaseAlpha = 1 - Math.exp((-2 * Math.PI * releaseCutoffHz) / fs);
+  const handAttackAlpha = 1 - Math.exp((-2 * Math.PI * attackCutoffHz) / fs);
+  assert.ok(Math.abs(f.releaseAlpha - handReleaseAlpha) < 1e-15);
+  assert.ok(Math.abs(f.attackAlpha - handAttackAlpha) < 1e-15);
+  // independent analytic fall: time constant of one-pole recursion -> 90-10% span ln(9)/(2*pi*fc)
+  const analyticFall = Math.log(9) / (2 * Math.PI * releaseCutoffHz);
+  assert.ok(Math.abs(f.fallTimeSeconds - analyticFall) < 0.002, `fall ${f.fallTimeSeconds} vs ${analyticFall}`);
+  assert.ok(Math.abs(f.fallTimeSamples - analyticFall * fs) < 0.25);
+  // exact discrete relation: alpha_release <=> onePoleAlpha(releaseCutoffHz)
+  assert.ok(Math.abs(f.releaseAlpha - (1 - Math.exp((-2 * Math.PI * releaseCutoffHz) / fs))) < 1e-15);
+  // settling band around zero matches |y| <= 0.02: k = ceil(ln(50)/(-ln(1-alpha)))
+  const handSettle = Math.ceil(Math.log(50) / -Math.log(1 - f.releaseAlpha));
+  assert.equal(f.settlingSamples, handSettle);
+  assert.ok(Math.abs(f.settlingTimeSeconds - handSettle / fs) < 1e-15);
+  assert.equal(f.monotone, true);
+  // release controls it: swapping attack and release swaps the fall time
+  const swapped = asymSmoothFallResponse({ ...spec, attackCutoffHz: releaseCutoffHz, releaseCutoffHz: attackCutoffHz }, 512);
+  assert.ok(Math.abs(swapped.fallTimeSeconds - Math.log(9) / (2 * Math.PI * attackCutoffHz)) < 0.002);
+  // equal corners collapse to one-pole shape; upward step uses attack instead
+  const up = asymSmoothStepResponse(spec, 512);
+  assert.ok(Math.abs(up.riseTimeSeconds - analyticFall) > 0.001 * 1);
+  assert.ok(Math.abs(up.riseTimeSeconds - Math.log(9) / (2 * Math.PI * attackCutoffHz)) < 0.002);
+  // validations / refusals mirror asymSmoothStepResponse
+  assert.throws(() => asymSmoothFallResponse(null as never), B);
+  assert.throws(() => asymSmoothFallResponse({ attackCutoffHz, releaseCutoffHz } as never), B);
+  assert.throws(() => asymSmoothFallResponse({ ...spec, sampleRateHz: Number.NaN } as never), B);
+  assert.throws(() => asymSmoothFallResponse(spec, 12.5), B);
+  assert.throws(() => asymSmoothFallResponse(spec, 1), R);
+  assert.throws(() => asymSmoothFallResponse(spec, 4097), R);
+  assert.throws(() => asymSmoothFallResponse({ ...spec, releaseCutoffHz: 0 }, 512), R);
+  assert.throws(() => asymSmoothFallResponse({ ...spec, releaseCutoffHz: 64 }, 512), R);
+  assert.throws(() => asymSmoothFallResponse({ ...spec, attackCutoffHz: 0 }, 512), R);
+  // window too short to reach fall 90% / settle -> RANGE
+  assert.throws(() => asymSmoothFallResponse(spec, 2), R);
 });
