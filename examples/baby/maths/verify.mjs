@@ -36,6 +36,7 @@ import {
   stepResponseMetrics,
   filterChainSamples,
   filterChainControl,
+  filterChainResponse,
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
@@ -568,6 +569,39 @@ check(
     tvEv.slewPeakSample === Math.ceil(1 / tvMaxStepHand) &&
     tvEv.slewOvershoot === 0 &&
     tvEv.slewMonotone === true
+);
+
+// batch 23: LTI chain response replays and equals the product/sum of stage responses
+const crEv = file.evidence.chainResponse;
+const crStages = [
+  { op: "highpass", cutoffHz: 3, sampleRateHz: crEv.sampleRateHz },
+  { op: "biquad", kind: "peaking", cutoffHz: 14, q: 2.5, gainDb: 6, sampleRateHz: crEv.sampleRateHz },
+  { op: "lowpass", cutoffHz: 40, sampleRateHz: crEv.sampleRateHz },
+];
+const crAgain = filterChainResponse(crEv.freqHz, crStages);
+const crA = onePoleResponse(crEv.freqHz, { kind: "highpass", cutoffHz: 3, sampleRateHz: crEv.sampleRateHz });
+const crB = biquadResponse(crEv.freqHz, { kind: "peaking", cutoffHz: 14, q: 2.5, gainDb: 6, sampleRateHz: crEv.sampleRateHz });
+const crC = onePoleResponse(crEv.freqHz, { kind: "lowpass", cutoffHz: 40, sampleRateHz: crEv.sampleRateHz });
+const crMagHand = crA.magnitude * crB.magnitude * crC.magnitude;
+let crPhaseHand = (crA.phaseRad + crB.phaseRad + crC.phaseRad) % (2 * Math.PI);
+if (crPhaseHand > Math.PI) crPhaseHand -= 2 * Math.PI;
+if (crPhaseHand <= -Math.PI) crPhaseHand += 2 * Math.PI;
+const crGdHand = crA.groupDelaySamples + crB.groupDelaySamples + crC.groupDelaySamples;
+check(
+  "chainResponse summary replays from the shipped modules",
+  crAgain.magnitude === crEv.magnitude &&
+    crAgain.phaseRad === crEv.phaseRad &&
+    crAgain.groupDelaySamples === crEv.groupDelaySamples &&
+    crAgain.groupDelaySeconds === crEv.groupDelaySeconds
+);
+check(
+  "chainResponse identities hold in the bundled evidence",
+  Math.abs(crEv.magnitude - crMagHand) <= 1e-12 * Math.max(1, crMagHand) &&
+    Math.min(Math.abs(crEv.phaseRad - crPhaseHand), Math.abs(Math.abs(crEv.phaseRad - crPhaseHand) - 2 * Math.PI)) <= 1e-12 &&
+    crEv.phaseRad > -Math.PI &&
+    crEv.phaseRad <= Math.PI &&
+    Math.abs(crEv.groupDelaySamples - crGdHand) <= 1e-12 * Math.max(1, Math.abs(crGdHand)) &&
+    Math.abs(crEv.groupDelaySeconds - crEv.groupDelaySamples / crEv.sampleRateHz) <= 1e-15
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

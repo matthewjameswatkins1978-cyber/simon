@@ -21,8 +21,10 @@ import { type ControlSignalV1 } from "./control.js";
 import {
   filterSamples,
   filterControl,
+  onePoleResponse,
   bandLimitSamples,
   bandLimitControl,
+  bandLimitResponse,
   asymSmoothSamples,
   asymSmoothControl,
   slewLimitSamples,
@@ -32,6 +34,7 @@ import {
   type BiquadKind,
   biquadSamples,
   biquadControl,
+  biquadResponse,
 } from "./biquad.js";
 
 /** Stage count ceiling keeps a pipeline bounded. */
@@ -231,4 +234,103 @@ export function filterChainControl(
     method: `filter chain (${list.length} stage${list.length === 1 ? "" : "s"} in order; final stage equation: ${lastMethod})`,
   };
   return Object.freeze(chained) as unknown as ControlSignalV1;
+}
+
+/** Steady-state response of an all-LTI filter chain at one frequency. */
+export interface FilterChainResponse {
+  readonly magnitude: number;
+  /** Phase of the chain product in radians, in (-pi, pi]. */
+  readonly phaseRad: number;
+  /** True group delay of the chain in samples (sum of stage delays; may be negative near Nyquist). */
+  readonly groupDelaySamples: number;
+  /** Group delay in seconds: groupDelaySamples / sampleRateHz. */
+  readonly groupDelaySeconds: number;
+}
+
+const isFin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const pos0 = (v: number): number => (Object.is(v, -0) ? 0 : v);
+
+/**
+ * Steady-state frequency response of a chain of LTI stages: magnitude is the
+ * product of the shipped stage magnitudes, phase is the sum of stage phases
+ * normalised into (-pi, pi], and group delay is the true sum of the shipped
+ * stage group delays (negative near Nyquist stays negative, as in batch 15).
+ * Defined ONLY for LTI stages (one-pole lowpass/highpass, biquad, bandLimit):
+ * a chain containing asymSmooth or slewLimit refuses RANGE because no
+ * frequency response exists for a time-varying stage. Every LTI stage must
+ * carry the same explicit finite sampleRateHz (BAD_INPUT when missing,
+ * non-finite or mismatched); freqHz must be finite >= 0 (RANGE); stage-level
+ * refusals (for example a zero-gain numerator vanishing at the queried
+ * frequency) propagate unchanged before any aggregation.
+ */
+export function filterChainResponse(
+  freqHz: number,
+  stages: readonly FilterChainStage[],
+): FilterChainResponse {
+  const list = validateStages(stages);
+  for (let i = 0; i < list.length; i++) {
+    const op = stageOp(list[i], i);
+    if (op === "asymSmooth" || op === "slewLimit") {
+      fail(
+        "RANGE",
+        `filterChainResponse is defined only for LTI stages; stages[${i}] is time-varying (${op})`,
+      );
+    }
+  }
+  let rate: number | undefined;
+  for (let i = 0; i < list.length; i++) {
+    const stage = list[i]!;
+    const declared = (stage as { readonly sampleRateHz?: number }).sampleRateHz;
+    if (!isFin(declared)) {
+      fail("BAD_INPUT", `filterChainResponse requires stages[${i}] to carry an explicit finite sampleRateHz`);
+    }
+    if (rate === undefined) rate = declared as number;
+    else if (rate !== (declared as number)) {
+      fail("BAD_INPUT", "all stages in filterChainResponse must share one sampleRateHz");
+    }
+  }
+  const fs = rate as number;
+  if (!isFin(freqHz) || freqHz < 0) fail("RANGE", "freqHz must be a finite number >= 0");
+  let magnitude = 1;
+  let phase = 0;
+  let gd = 0;
+  for (let i = 0; i < list.length; i++) {
+    const stage = list[i]!;
+    const op = stageOp(stage, i);
+    let r: { readonly magnitude: number; readonly phaseRad: number; readonly groupDelaySamples: number };
+    if (op === "lowpass" || op === "highpass") {
+      const os = stage as Extract<FilterChainStage, { op: "lowpass" | "highpass" }>;
+      r = onePoleResponse(freqHz, { kind: os.op, cutoffHz: os.cutoffHz, sampleRateHz: fs });
+    } else if (op === "biquad") {
+      const bs = stage as Extract<FilterChainStage, { op: "biquad" }>;
+      r = biquadResponse(freqHz, {
+        kind: bs.kind,
+        cutoffHz: bs.cutoffHz,
+        q: bs.q,
+        ...(bs.gainDb !== undefined ? { gainDb: bs.gainDb } : {}),
+        sampleRateHz: fs,
+      });
+    } else {
+      const bs = stage as Extract<FilterChainStage, { op: "bandLimit" }>;
+      r = bandLimitResponse(freqHz, {
+        lowCutoffHz: bs.lowCutoffHz,
+        highCutoffHz: bs.highCutoffHz,
+        sampleRateHz: fs,
+      });
+    }
+    magnitude *= r.magnitude;
+    phase += r.phaseRad;
+    gd += r.groupDelaySamples;
+  }
+  // Each stage's magnitude is positive finite and its delay finite; the 16-stage cap keeps the product well inside double range.
+  phase %= 2 * Math.PI;
+  if (phase > Math.PI) phase -= 2 * Math.PI;
+  if (phase <= -Math.PI) phase += 2 * Math.PI;
+  const g = pos0(gd);
+  return Object.freeze({
+    magnitude,
+    phaseRad: pos0(phase),
+    groupDelaySamples: g,
+    groupDelaySeconds: g / fs,
+  });
 }

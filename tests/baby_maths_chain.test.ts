@@ -9,6 +9,10 @@ import {
   CHAIN_LIMITS,
   filterChainSamples,
   filterChainControl,
+  filterChainResponse,
+  onePoleResponse,
+  biquadResponse,
+  bandLimitResponse,
   filterSamples,
   filterControl,
   biquadSamples,
@@ -278,4 +282,101 @@ test("T4: CHAIN_LIMITS and a deterministic pipeline replay", () => {
     assert.ok(at >= cursor, `suffix ${part} out of order`);
     cursor = at + part.length;
   }
+});
+
+test("T5: filterChainResponse is the product/sum of shipped LTI stage responses", () => {
+  const fsd = 128;
+  const stages: FilterChainStage[] = [
+    { op: "highpass", cutoffHz: 3, sampleRateHz: fsd },
+    { op: "biquad", kind: "peaking", cutoffHz: 14, q: 2.5, gainDb: 6, sampleRateHz: fsd },
+    { op: "lowpass", cutoffHz: 40, sampleRateHz: fsd },
+  ];
+  for (const f of [0.5, 3, 7.5, 14, 32, 55]) {
+    const out = filterChainResponse(f, stages);
+    assert.ok(Object.isFrozen(out));
+    const a = onePoleResponse(f, { kind: "highpass", cutoffHz: 3, sampleRateHz: fsd });
+    const b = biquadResponse(f, { kind: "peaking", cutoffHz: 14, q: 2.5, gainDb: 6, sampleRateHz: fsd });
+    const c = onePoleResponse(f, { kind: "lowpass", cutoffHz: 40, sampleRateHz: fsd });
+    const mag = a.magnitude * b.magnitude * c.magnitude;
+    assert.ok(Math.abs(out.magnitude - mag) <= 1e-12 * Math.max(1, mag), `mag at ${f}`);
+    let raw = a.phaseRad + b.phaseRad + c.phaseRad;
+    raw %= 2 * Math.PI;
+    if (raw > Math.PI) raw -= 2 * Math.PI;
+    if (raw <= -Math.PI) raw += 2 * Math.PI;
+    const diff = Math.abs(out.phaseRad - raw);
+    assert.ok(Math.min(diff, Math.abs(diff - 2 * Math.PI)) <= 1e-12, `phase at ${f}`);
+    assert.ok(out.phaseRad > -Math.PI && out.phaseRad <= Math.PI, "phase in (-pi, pi]");
+    const gd = a.groupDelaySamples + b.groupDelaySamples + c.groupDelaySamples;
+    assert.ok(Math.abs(out.groupDelaySamples - gd) <= 1e-9 * Math.max(1, Math.abs(gd)), `gd at ${f}`);
+    assert.ok(Math.abs(out.groupDelaySeconds - out.groupDelaySamples / fsd) <= 1e-15);
+  }
+  // a bandLimit stage reports the true sum including negative delay near Nyquist
+  const bl: FilterChainStage[] = [{ op: "bandLimit", lowCutoffHz: 2, highCutoffHz: 12, sampleRateHz: fsd }];
+  const whole = filterChainResponse(64, bl);
+  const single = bandLimitResponse(64, { lowCutoffHz: 2, highCutoffHz: 12, sampleRateHz: fsd });
+  assert.ok(Math.abs(whole.magnitude - single.magnitude) <= 1e-12 * Math.max(1, single.magnitude));
+  assert.ok(Math.abs(whole.phaseRad - single.phaseRad) <= 1e-12);
+  assert.ok(Math.abs(whole.groupDelaySamples - single.groupDelaySamples) <= 1e-12);
+  assert.ok(whole.groupDelaySamples < 0, "band-limit delay is negative at Nyquist and reported as such");
+  // single lowpass stage equals onePoleResponse exactly
+  const lpOnly: FilterChainStage[] = [{ op: "lowpass", cutoffHz: 5, sampleRateHz: fsd }];
+  const only = filterChainResponse(5, lpOnly);
+  const hand = onePoleResponse(5, { kind: "lowpass", cutoffHz: 5, sampleRateHz: fsd });
+  assert.equal(only.magnitude, hand.magnitude);
+  assert.equal(only.phaseRad, hand.phaseRad);
+  assert.equal(only.groupDelaySamples, hand.groupDelaySamples);
+  // deterministic and frozen
+  assert.deepEqual(filterChainResponse(14, stages), filterChainResponse(14, stages));
+});
+
+test("T6: filterChainResponse refuses time-varying stages, bad rates, frequencies and vanishing numerators", () => {
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  const E = throwsCode("EMPTY");
+  const C = throwsCode("BAD_COUNT");
+  const fsd = 128;
+  const lp: FilterChainStage = { op: "lowpass", cutoffHz: 5, sampleRateHz: fsd };
+  // time-varying stages have no LTI frequency response
+  assert.throws(
+    () => filterChainResponse(4, [lp, { op: "asymSmooth", attackCutoffHz: 2, releaseCutoffHz: 8, sampleRateHz: fsd }]),
+    R,
+    "asymSmooth refuses response",
+  );
+  assert.throws(
+    () => filterChainResponse(4, [{ op: "slewLimit", maxRatePerSecond: 32, sampleRateHz: fsd }]),
+    R,
+    "slewLimit refuses response",
+  );
+  // rates must be explicit, finite and identical
+  assert.throws(() => filterChainResponse(4, [{ op: "lowpass", cutoffHz: 5 }]), B);
+  assert.throws(
+    () => filterChainResponse(4, [{ op: "lowpass", cutoffHz: 5, sampleRateHz: Number.NaN }]),
+    B,
+  );
+  assert.throws(
+    () => filterChainResponse(4, [lp, { op: "lowpass", cutoffHz: 10, sampleRateHz: 96 }]),
+    B,
+    "mismatched rates refuse",
+  );
+  // stage-list and frequency validation
+  assert.throws(() => filterChainResponse(4, []), E);
+  assert.throws(() => filterChainResponse(4, null as never), E);
+  const many = Array.from({ length: CHAIN_LIMITS.maxStages + 1 }, () => lp);
+  assert.throws(() => filterChainResponse(4, many), C);
+  assert.throws(() => filterChainResponse(-1, [lp]), R);
+  assert.throws(() => filterChainResponse(Number.NaN, [lp]), R);
+  assert.throws(() => filterChainResponse(Number.POSITIVE_INFINITY, [lp]), R);
+  assert.throws(() => filterChainResponse(4, [{ op: "bogus" } as never]), B);
+  // stage-level refusals propagate: one-pole highpass numerator vanishes at DC, biquad lowpass at Nyquist
+  assert.throws(
+    () => filterChainResponse(0, [{ op: "highpass", cutoffHz: 5, sampleRateHz: fsd }]),
+    R,
+    "highpass response at DC refuses",
+  );
+  assert.throws(
+    () => filterChainResponse(fsd / 2, [{ op: "biquad", kind: "lowpass2", cutoffHz: 10, q: 1, sampleRateHz: fsd }]),
+    R,
+    "biquad lowpass response at Nyquist refuses",
+  );
+
 });

@@ -70,6 +70,53 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 23: LTI filter-chain frequency response — `filterChainResponse`
+
+Batch 20 shipped chain execution and left one honest limit: no aggregated
+frequency response was claimed for a chain containing a time-varying stage
+(`asymSmooth`, `slewLimit`). Batch 23 closes the complementary case without
+adding any new filtering arithmetic:
+
+`filterChainResponse(freqHz, stages)` returns
+`{ magnitude, phaseRad, groupDelaySamples, groupDelaySeconds }` for a chain
+whose stages are all LTI — one-pole `lowpass`/`highpass`, `biquad` (all eight
+kinds, including shelves with `gainDb`) and `bandLimit` — by calling the
+shipped stage response functions and multiplying their magnitudes, summing
+their phases (normalised into `(-π, π]`, `-0` → `0`) and summing their group
+delays. Near-Nyquist negative group delay from a `bandLimit` stage is
+reported as negative, exactly as in batch 15.
+
+**Contract and refusals:** the stage list follows the batch-20 chain rules
+(non-array/empty → `EMPTY`, more than `CHAIN_LIMITS.maxStages` → `BAD_COUNT`,
+non-object/unknown op → `BAD_INPUT`). Any chain containing `asymSmooth` or
+`slewLimit` refuses `RANGE` because no steady-state frequency response exists
+for a time-varying stage. Every LTI stage must carry the same explicit finite
+`sampleRateHz` (missing, non-finite or mismatched → `BAD_INPUT`), `freqHz`
+must be finite and `>= 0` (`RANGE` otherwise), and stage-level refusals
+propagate unchanged before aggregation (for example one-pole `highpass` at DC
+or `biquad lowpass2` at Nyquist refuse `RANGE` when the numerator vanishes).
+The result is frozen.
+
+Evidence from the demo / evidence bundle (`lab_evidence.json` fingerprint
+`a071e452`, superseding `43a33bfe`): the three-stage LTI chain
+`highpass 3 Hz → biquad peaking 14 Hz Q 2.5 +6 dB → lowpass 40 Hz` at 7.5 Hz,
+128 Hz sample rate:
+`magnitude = 0.899405532965354`, `phaseRad = 0.5017735755055686`,
+`groupDelaySamples = 0.3566161678796342`,
+`groupDelaySeconds = 0.002786063811559642`, matching the hand product/sum of
+`onePoleResponse`/`biquadResponse`/`onePoleResponse` within `1e-12`.
+
+Tests `tests/baby_maths_chain.test.ts` T5–T6: product/sum agreement with the
+shipped stage responses across six frequencies (magnitude within `1e-12`
+relative, phase wrapped, group delay within `1e-9` relative, seconds exact),
+single-stage equality, `bandLimit` negative delay preserved at Nyquist,
+deterministic frozen replay; refusal matrix for time-varying stages,
+missing/NaN/mismatched rates, empty/oversized/unknown stage lists, negative
+or non-finite `freqHz`, and propagated vanishing-numerator stage refusals.
+`mustExport`, Layer C docs and diagnostics extended; demo §9u adds
+`chainResponse` evidence with two `verify.mjs` replay/identity gates.
+`npm test` **612/612 pass**.
+
 ## Batch 22: time-varying step characterisation — `asymSmoothStepResponse`, `slewLimitStepResponse`
 
 Batch 19 characterised the LTI sections on a unit step applied at sample 1
