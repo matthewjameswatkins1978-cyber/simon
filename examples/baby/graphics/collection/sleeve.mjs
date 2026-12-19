@@ -141,7 +141,7 @@ const stipplePanel = call("gfx.ink_stipple", [
 ]);
 const woodcut = call("gfx.press_woodcut", [
   [{ x: 800, y: 860 }, { x: 1080, y: 860 }, { x: 1080, y: 1080 }, { x: 800, y: 1080 }],
-  0.62, 9, 42, 1.8, 1357,
+  0.72, 5, 42, 5.5, 1357,
 ]);
 
 const backArt = {

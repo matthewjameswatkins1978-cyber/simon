@@ -156,9 +156,19 @@ export const EYES_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       let strokeLen = 0;
       const qWeight = [0, 0, 0, 0]; // Q1 top-left, Q2 top-right, Q3 bottom-left, Q4 bottom-right
       const centroids: Array<{ x: number; y: number }> = [];
+      const GRID = 32;
+      const occupancy = new Uint8Array(GRID * GRID);
       for (const e of els) {
         const b = elBox(e);
-        covered += boxArea(b);
+        // 32x32 occupancy grid over bboxes: overlaps do not double count
+        // (the sleeve front exposed bbox-sum saturation on dense tilings)
+        const gx1 = Math.max(0, Math.floor(((b.x1 - sx1) / Math.max(1e-9, sceneW)) * GRID));
+        const gx2 = Math.min(GRID - 1, Math.floor(((b.x2 - sx1) / Math.max(1e-9, sceneW)) * GRID));
+        const gy1 = Math.max(0, Math.floor(((b.y1 - sy1) / Math.max(1e-9, sceneH)) * GRID));
+        const gy2 = Math.min(GRID - 1, Math.floor(((b.y2 - sy1) / Math.max(1e-9, sceneH)) * GRID));
+        for (let gy = gy1; gy <= gy2; gy++) {
+          for (let gx = gx1; gx <= gx2; gx++) occupancy[gy * GRID + gx] = 1;
+        }
         if (e.shape === "line") strokeLen += Math.hypot(e.x2 - e.x1, e.y2 - e.y1);
         const cx = (b.x1 + b.x2) / 2, cy = (b.y1 + b.y2) / 2;
         centroids.push({ x: cx, y: cy });
@@ -166,7 +176,9 @@ export const EYES_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
         const qy = cy < sy1 + sceneH / 2 ? 0 : 1;
         qWeight[qy * 2 + qx] = (qWeight[qy * 2 + qx] ?? 0) + elWeight(e);
       }
-      const coverage = empty ? 0 : Math.min(1, covered / Math.max(1e-9, sceneArea));
+      let coveredCells = 0;
+      for (let i = 0; i < occupancy.length; i++) coveredCells += occupancy[i]!;
+      const coverage = empty ? 0 : coveredCells / (GRID * GRID);
       const edgeDensity = empty ? 0 : strokeLen / Math.max(1e-9, sceneArea);
       const totalWeight = (qWeight[0] ?? 0) + (qWeight[1] ?? 0) + (qWeight[2] ?? 0) + (qWeight[3] ?? 0);
       const normQ = qWeight.map((w) => (totalWeight > 0 ? w / totalWeight : 0));
@@ -237,7 +249,7 @@ export const EYES_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
 
       const uncertainty: string[] = [
         "visual weight is a geometric ink proxy (area x opacity); colour salience is not modelled",
-        "overlaps and coverage use axis-aligned bounding boxes, not exact shapes",
+        "coverage comes from a 32x32 occupancy grid over axis-aligned bounding boxes (approximate shapes; overlaps do not double count)",
         "symmetry compares element centroids only (mirror about the vertical axis)",
         "text metrics approximate glyph mass from character count and size",
       ];

@@ -322,15 +322,11 @@
   <circle data-el="318" cx="965.545" cy="756.819" r="1.856" fill="#221b12" stroke="none" stroke-width="1.5" opacity="0.75"/>
   <line data-el="319" x1="1019.619" y1="760.134" x2="1025.116" y2="755.609" fill="none" stroke="#221b12" stroke-width="0.959" opacity="0.883"/>
   <circle data-el="320" cx="1029.26" cy="755.004" r="2.371" fill="#221b12" stroke="none" stroke-width="1.5" opacity="0.875"/>
-  <line data-el="321" x1="1050.899" y1="859.998" x2="1080.016" y2="886.205" fill="none" stroke="#20140c" stroke-width="2.556" opacity="1"/>
-  <line data-el="322" x1="992.657" y1="860.036" x2="1079.967" y2="938.709" fill="none" stroke="#20140c" stroke-width="2.185" opacity="1"/>
-  <line data-el="323" x1="934.353" y1="860.018" x2="1079.971" y2="991.164" fill="none" stroke="#20140c" stroke-width="2.568" opacity="1"/>
-  <line data-el="324" x1="876.155" y1="860.023" x2="1080.028" y2="1043.569" fill="none" stroke="#20140c" stroke-width="1.909" opacity="1"/>
-  <line data-el="325" x1="817.861" y1="859.977" x2="1062.147" y2="1080.013" fill="none" stroke="#20140c" stroke-width="2.554" opacity="1"/>
-  <line data-el="326" x1="799.965" y1="896.445" x2="1003.938" y2="1080.012" fill="none" stroke="#20140c" stroke-width="2.058" opacity="1"/>
-  <line data-el="327" x1="799.94" y1="948.862" x2="945.724" y2="1080.073" fill="none" stroke="#20140c" stroke-width="1.669" opacity="1"/>
-  <line data-el="328" x1="799.967" y1="1001.288" x2="887.36" y2="1079.985" fill="none" stroke="#20140c" stroke-width="2.541" opacity="1"/>
-  <line data-el="329" x1="800.012" y1="1053.749" x2="829.075" y2="1079.944" fill="none" stroke="#20140c" stroke-width="1.835" opacity="1"/>
+  <line data-el="321" x1="1027.599" y1="859.998" x2="1080.019" y2="907.184" fill="none" stroke="#20140c" stroke-width="8.936" opacity="1"/>
+  <line data-el="322" x1="922.796" y1="860.076" x2="1079.93" y2="1001.682" fill="none" stroke="#20140c" stroke-width="7.619" opacity="1"/>
+  <line data-el="323" x1="817.834" y1="860.02" x2="1062.135" y2="1080.024" fill="none" stroke="#20140c" stroke-width="8.981" opacity="1"/>
+  <line data-el="324" x1="800.151" y1="938.421" x2="957.367" y2="1079.927" fill="none" stroke="#20140c" stroke-width="6.641" opacity="1"/>
+  <line data-el="325" x1="800.033" y1="1032.762" x2="852.41" y2="1080.015" fill="none" stroke="#20140c" stroke-width="8.928" opacity="1"/>
 </g>
 <g id="layer-typography" data-layer="typography">
   <text data-el="0" x="84" y="132" font-size="44" fill="#191410" opacity="1">HARMONIC ENGRAVING</text>

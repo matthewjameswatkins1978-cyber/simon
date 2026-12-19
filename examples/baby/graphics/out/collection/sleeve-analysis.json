@@ -224,7 +224,7 @@
         "metrics": [
           {
             "name": "elementCount",
-            "value": 375,
+            "value": 371,
             "unit": "count",
             "precision": "exact"
           },
@@ -272,25 +272,25 @@
           },
           {
             "name": "coverageRatio",
-            "value": 0.269,
+            "value": 0.198,
             "unit": "ratio",
             "precision": "approximate"
           },
           {
             "name": "negativeSpace",
-            "value": 0.731,
+            "value": 0.802,
             "unit": "ratio",
             "precision": "approximate"
           },
           {
             "name": "edgeDensity",
-            "value": 0.0055,
+            "value": 0.0049,
             "unit": "ratio",
             "precision": "approximate"
           },
           {
             "name": "overlapPairs",
-            "value": 35,
+            "value": 16,
             "unit": "count",
             "precision": "exact"
           },
@@ -302,25 +302,25 @@
           },
           {
             "name": "weightQ1",
-            "value": 0.294,
+            "value": 0.285,
             "unit": "ratio",
             "precision": "approximate"
           },
           {
             "name": "weightQ2",
-            "value": 0.068,
+            "value": 0.066,
             "unit": "ratio",
             "precision": "approximate"
           },
           {
             "name": "weightQ3",
-            "value": 0.534,
+            "value": 0.518,
             "unit": "ratio",
             "precision": "approximate"
           },
           {
             "name": "weightQ4",
-            "value": 0.103,
+            "value": 0.131,
             "unit": "ratio",
             "precision": "approximate"
           },
@@ -332,7 +332,7 @@
           }
         ],
         "descriptors": [
-          "mid-density",
+          "sparse",
           "text-contrast-risk",
           "near-symmetric",
           "weight-concentrated"
@@ -349,9 +349,9 @@
       },
       "clipped": [],
       "stats": [
-        375,
+        371,
         6,
-        7575.346,
+        6885.184,
         1038.535,
         1004
       ]

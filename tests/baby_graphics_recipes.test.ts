@@ -172,7 +172,7 @@ test("baby.graphics eyes: analysis reports labelled metrics, never a single scor
   // there is deliberately NO aggregate quality score
   assert.ok(!names.includes("quality") && !names.includes("score"));
 
-  // empty scene is analysed safely
+  // overlapping elements must not inflate coverage (grid metric; sleeve regression)\n  const dup = {\n    kind: "scene", background: "#ffffff",\n    elements: Array.from({ length: 50 }, () => mkEl({ shape: "rect", x: 0, y: 0, width: 50, height: 100, fill: "#123456" })),\n  } as unknown as SimonValue;\n  const dupRep = call("gfx.analyse_scene", [dup, "dup"]) as unknown as { metrics: Array<{ name: string; value: number }> };\n  const dupNeg = dupRep.metrics.find((m) => m.name === "negativeSpace")!.value;\n  assert.ok(dupNeg > 0.4 && dupNeg < 0.6, `half-covered canvas should read ~0.5 negative space, got ${dupNeg}`);\n\n  // empty scene is analysed safely
   const empty: SimonValue = { kind: "scene", background: "#ffffff", elements: [] } as unknown as SimonValue;
   const rep2 = call("gfx.analyse_scene", [empty, "empty"]) as unknown as { descriptors: string[] };
   assert.ok(rep2.descriptors.includes("empty-scene"));
