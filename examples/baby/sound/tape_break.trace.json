@@ -675,6 +675,31 @@
       "precision": "exact"
     }
   },
+  "harmony": {
+    "octaveSteps": 12,
+    "pitchClasses": [
+      1,
+      2,
+      4,
+      5,
+      6,
+      7,
+      9,
+      11
+    ],
+    "intervalClasses": [
+      0,
+      4,
+      6,
+      5,
+      5,
+      6,
+      2
+    ],
+    "totalPairs": 28,
+    "tensionIndex": 0.21428571428571427,
+    "note": "8 distinct pcs, ic1+ic6 share 0.21 (heuristic; voice leading and register ignored)"
+  },
   "renderedAnalysis": {
     "peak": {
       "value": 0.95,

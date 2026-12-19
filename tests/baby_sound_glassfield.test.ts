@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { check } from "../src/core/checker.js";
 import { AUDIO_RENDER_MANIFEST } from "../src/host/audio-capabilities.js";
 import {
-  analyseScore, BABY_SOUND_CONTRIBUTION, buildGlassField, encodeMidi,
+  analyseHarmony, analyseScore, BABY_SOUND_CONTRIBUTION, buildGlassField, encodeMidi,
   GLASS_FIELD_TUNING, glassFieldScore, glassSeedScore,
 } from "../src/baby/sound/index.js";
 import { createSamplerBank, renderGranularCloud, timeStretchSamples } from "../src/host/baby-sound-sampler.js";
@@ -93,6 +93,7 @@ test("Baby Sound SOUND-002: Glass Field self-sampling render with artifacts", ()
     },
     midi: { bytes: midi.length, sha256: midiSha },
     structure: struct.metrics,
+    harmony: analyseHarmony(score),
     renderedAnalysis: rendered.metrics,
     uncertainty: rendered.uncertainty,
   };
