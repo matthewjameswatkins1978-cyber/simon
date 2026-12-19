@@ -70,6 +70,36 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 37: numerical-quality pass — shared LTI chain validation and Nyquist extremes
+
+Factored the all-LTI chain check out of `filterChainResponse` into one shared
+internal `validateLtiChain` (stage list validation, time-varying `RANGE`
+refusal, required shared explicit finite `sampleRateHz`) used by both
+`filterChainResponse` and `filterChainResponsePoints`, plus internal
+`chainResponseAt` for the accumulation. The grid now validates its chain once
+per call instead of once per point (so a full 4096-point grid is cheap) and
+names `filterChainResponsePoints` in refusal messages; `filterChainResponse`
+messages and results are unchanged.
+
+Added `tests/baby_maths_chain.test.ts` T12 pinning numeric extremes:
+frequencies `0`, `1e-9`, `Nyquist - 1e-6` and exact `Nyquist` on a one-pole
+lowpass plus shelf chain all produce finite positive magnitude, phase in
+`(-π, π]`, finite group delay samples/seconds with `seconds = samples / fs`;
+the DC anchor equals `10^(6/20)` within `1e-12`; exact Nyquist stays within
+`1e-12` magnitude of `Nyquist - 1e-6` with near-zero phase and negative group
+delay (unclamped, as documented). A full 4096-point grid over `[0, Nyquist]`
+evaluates without refusal, every point finite, and validation errors name the
+grid helper.
+
+Evidence (`lab_evidence.json` fingerprint `a729d3ad`, superseding
+`6cc478ca`): the batch-23 LTI chain sampled at `[1e-6, 63.999999, 64]` Hz is
+bundled as `chainResponseExtremes` with two `verify.mjs` gates replaying and
+checking finiteness, phase range, delay consistency and the near-Nyquist
+agreement. **Honesty note:** the one-pole highpass response vanishes at exact
+0 Hz (stage helper refuses `RANGE`), so the extreme grid starts at `1e-6` and
+the exact Nyquist point is finite; the bundled values are reported exactly as
+evaluated. `npm test` **627/627 pass**.
+
 ## Batch 36: sampled LTI chain frequency-response grid — `FilterChainResponsePoint`, `filterChainResponsePoints`
 
 Frozen frequency-response grid for an all-LTI chain:

@@ -273,13 +273,27 @@ export function filterChainResponse(
   freqHz: number,
   stages: readonly FilterChainStage[],
 ): FilterChainResponse {
+  const { list, fs } = validateLtiChain(stages, "filterChainResponse");
+  if (!isFin(freqHz) || freqHz < 0) fail("RANGE", "freqHz must be a finite number >= 0");
+  return chainResponseAt(freqHz, list, fs);
+}
+
+/**
+ * Shared LTI chain validation for the frequency-response helpers: validates
+ * the stage list, refuses time-varying stages RANGE, and requires one shared
+ * explicit finite sampleRateHz (BAD_INPUT), naming the caller in messages.
+ */
+function validateLtiChain(
+  stages: readonly FilterChainStage[],
+  caller: string,
+): { readonly list: readonly FilterChainStage[]; readonly fs: number } {
   const list = validateStages(stages);
   for (let i = 0; i < list.length; i++) {
     const op = stageOp(list[i], i);
     if (op === "asymSmooth" || op === "slewLimit") {
       fail(
         "RANGE",
-        `filterChainResponse is defined only for LTI stages; stages[${i}] is time-varying (${op})`,
+        `${caller} is defined only for LTI stages; stages[${i}] is time-varying (${op})`,
       );
     }
   }
@@ -288,15 +302,26 @@ export function filterChainResponse(
     const stage = list[i]!;
     const declared = (stage as { readonly sampleRateHz?: number }).sampleRateHz;
     if (!isFin(declared)) {
-      fail("BAD_INPUT", `filterChainResponse requires stages[${i}] to carry an explicit finite sampleRateHz`);
+      fail("BAD_INPUT", `${caller} requires stages[${i}] to carry an explicit finite sampleRateHz`);
     }
     if (rate === undefined) rate = declared as number;
     else if (rate !== (declared as number)) {
-      fail("BAD_INPUT", "all stages in filterChainResponse must share one sampleRateHz");
+      fail("BAD_INPUT", `all stages in ${caller} must share one sampleRateHz`);
     }
   }
-  const fs = rate as number;
-  if (!isFin(freqHz) || freqHz < 0) fail("RANGE", "freqHz must be a finite number >= 0");
+  return { list, fs: rate as number };
+}
+
+/**
+ * Evaluates the steady-state response of an already-validated all-LTI chain
+ * at a finite frequency >= 0, as the product of shipped stage magnitudes and
+ * sums of phases and group delays; stage-level refusals propagate unchanged.
+ */
+function chainResponseAt(
+  freqHz: number,
+  list: readonly FilterChainStage[],
+  fs: number,
+): FilterChainResponse {
   let magnitude = 1;
   let phase = 0;
   let gd = 0;
@@ -367,10 +392,14 @@ export function filterChainResponsePoints(
   if (freqsHz.length > 4096) {
     fail("BAD_COUNT", `filterChainResponsePoints accepts at most 4096 frequencies (got ${freqsHz.length})`);
   }
+  const { list, fs } = validateLtiChain(stages, "filterChainResponsePoints");
   const points: FilterChainResponsePoint[] = [];
   for (let i = 0; i < freqsHz.length; i++) {
     const freqHz = freqsHz[i] as number;
-    const r = filterChainResponse(freqHz, stages);
+    if (!isFin(freqHz) || freqHz < 0) {
+      fail("RANGE", `freqsHz[${i}] must be a finite number >= 0`);
+    }
+    const r = chainResponseAt(freqHz, list, fs);
     points.push(Object.freeze({ freqHz, ...r }));
   }
   return Object.freeze(points);

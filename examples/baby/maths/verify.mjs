@@ -1060,5 +1060,42 @@ check(
     crgEv.points.every((p) => Math.abs(p.groupDelaySeconds - p.groupDelaySamples / 128) <= 1e-15)
 );
 
+// batch 37: Nyquist-adjacent frequency-response extremes stay finite and consistent
+const creEv = file.evidence.chainResponseExtremes;
+const creStages = [
+  { op: "highpass", cutoffHz: 3, sampleRateHz: 128 },
+  { op: "biquad", kind: "peaking", cutoffHz: 14, q: 2.5, gainDb: 6, sampleRateHz: 128 },
+  { op: "lowpass", cutoffHz: 40, sampleRateHz: 128 },
+];
+const creAgain = filterChainResponsePoints(creEv.freqsHz, creStages);
+check(
+  "chainResponseExtremes replays from the shipped modules",
+  Object.isFrozen(creAgain) &&
+    creAgain.length === creEv.points.length &&
+    creAgain.every(
+      (p, i) =>
+        Object.isFrozen(p) &&
+        p.freqHz === creEv.points[i].freqHz &&
+        p.magnitude === creEv.points[i].magnitude &&
+        p.phaseRad === creEv.points[i].phaseRad &&
+        p.groupDelaySamples === creEv.points[i].groupDelaySamples &&
+        p.groupDelaySeconds === creEv.points[i].groupDelaySeconds
+    )
+);
+const creNear = creEv.points[1];
+const creNy = creEv.points[2];
+check(
+  "chainResponseExtremes identities hold in the bundled evidence",
+  creEv.points.length === 3 &&
+    creEv.points.every((p) => Number.isFinite(p.magnitude) && p.magnitude > 0) &&
+    creEv.points.every((p) => Number.isFinite(p.phaseRad) && p.phaseRad > -Math.PI && p.phaseRad <= Math.PI) &&
+    creEv.points.every((p) => Number.isFinite(p.groupDelaySamples) && Number.isFinite(p.groupDelaySeconds)) &&
+    creEv.points.every((p) => p.groupDelaySeconds === p.groupDelaySamples / 128) &&
+    Math.abs(creNear.magnitude - creNy.magnitude) <= 1e-12 &&
+    Math.abs(creNy.phaseRad) <= 1e-12 &&
+    creNy.groupDelaySamples < 0 &&
+    creEv.points[0].phaseRad > 0
+);
+
 console.log(ok ? "verification: PASS" : "verification: FAIL");
 process.exitCode = ok ? 0 : 1;

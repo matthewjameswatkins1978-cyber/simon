@@ -687,3 +687,44 @@ test("T11: filterChainResponsePoints samples the shipped LTI chain response over
     R
   );
 });
+
+test("T12: numeric extremes — Nyquist-adjacent frequencies and a full 4096-point grid stay finite", () => {
+  const stages: readonly FilterChainStage[] = [
+    { op: "lowpass", cutoffHz: 8, sampleRateHz: fs },
+    { op: "biquad", kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: fs },
+    { op: "biquad", kind: "highshelf", cutoffHz: 30, q: Math.SQRT1_2, gainDb: -6, sampleRateHz: fs },
+  ];
+  const nyquist = fs / 2;
+  const extremes = filterChainResponsePoints([0, 1e-9, nyquist - 1e-6, nyquist], stages);
+  assert.equal(extremes.length, 4);
+  for (const p of extremes) {
+    assert.ok(Number.isFinite(p.magnitude) && p.magnitude > 0);
+    assert.ok(Number.isFinite(p.phaseRad) && p.phaseRad > -Math.PI && p.phaseRad <= Math.PI);
+    assert.ok(Number.isFinite(p.groupDelaySamples));
+    assert.ok(Number.isFinite(p.groupDelaySeconds));
+    assert.equal(p.groupDelaySeconds, p.groupDelaySamples / fs);
+  }
+  // DC anchor: lowpass DC 1 * lowshelf DC 10^(6/20) * highshelf DC 1
+  assert.ok(Math.abs(extremes[0]!.magnitude - 10 ** (6 / 20)) < 1e-12);
+  assert.equal(extremes[0]!.phaseRad, 0);
+  // at Nyquist the one-pole lowpass stays positive finite and the highshelf
+  // settles at 10^(-6/20); the chain magnitude is positive finite, phase is
+  // 0 within rounding, and group delay is finite (negative near Nyquist).
+  assert.ok(extremes[3]!.magnitude > 0);
+  assert.ok(Math.abs(extremes[3]!.phaseRad) < 1e-12);
+  assert.ok(Math.abs(extremes[2]!.magnitude - extremes[3]!.magnitude) < 1e-12);
+  assert.ok(extremes[3]!.groupDelaySamples < 0);
+  // full bounded grid validates and evaluates without refusal
+  const grid = filterChainResponsePoints(
+    Array.from({ length: 4096 }, (_, i) => (nyquist * i) / 4095),
+    stages
+  );
+  assert.equal(grid.length, 4096);
+  assert.ok(Object.isFrozen(grid));
+  assert.ok(grid.every((p) => Number.isFinite(p.magnitude) && Number.isFinite(p.phaseRad)));
+  // shared validation names the grid helper in messages
+  assert.throws(
+    () => filterChainResponsePoints([4], [{ op: "lowpass", cutoffHz: 4 } as never]),
+    /filterChainResponsePoints/
+  );
+});
