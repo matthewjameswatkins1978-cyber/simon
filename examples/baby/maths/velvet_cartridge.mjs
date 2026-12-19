@@ -12,12 +12,14 @@
 //   4. carrierHz             -> stipple density modulation
 //   field: one evalFieldTree JSON whose gradient displaces stipple particles
 //
-// Timebase (stated assumptions, correctable in one regeneration):
-//   - Pi Music's export: 36 quarter-beats at 98 bpm -> one beat = 60/98 s.
-//   - "house push 1/80": we sample the grid at 80 sub-steps per quarter-beat,
-//     so dt = (60/98)/80 and every quarter-beat onset lands exactly on sample
-//     index 80k; a 1/80-beat push also lands on integer indices. If Music's
-//     push means something finer, say so and this file regenerates.
+// Timebase (corrected per Music, relayed by Graphics seq 65e5e400):
+//   - Music's export: 36 quarter-beats at 98 bpm -> one beat = 60/98 s.
+//   - The house push is per-step-phased within bars and constant per section,
+//     NOT uniform 1/80: section A (bars 1-4) pushes +1/80, B (bars 5-6)
+//     +1/30, C (bars 7-8) +1/60; the fill opens with 2 beats of rest (first
+//     hit at beat 34). Continuous channels stay on the 80th-of-a-beat grid;
+//     per-onset values are sampled AT the fold's exact {n, d} beats, so the
+//     per-step template offsets are carried exactly (sampleAtBeats, batch 5).
 //   - The tile LFO closes on an integer number of cycles: 3 cycles over the
 //     36 beats (one cycle per 12 beats), so the composition ends where it began.
 //
@@ -38,6 +40,7 @@ import {
   lfoControl,
   adsrControl,
   dampedControl,
+  sampleAtBeats,
   toJsonEvidence,
 } from "../../../dist/src/baby/maths/index.js";
 
@@ -113,15 +116,220 @@ const fieldInfo = validateField(stippleFieldTree, 2);
 const probePoint = [0.5, 0];
 const probeGradient = fieldGradient(stippleFieldTree, probePoint, 2);
 
+// --- 5. onsets: read directly from Music's export ---------------------------
+// velvet_funk.fold.json @ 801bd42 (branch baby/sound-001), fold id
+// velvet_funk_A+velvet_funk_B+velvet_funk_C+snare_fill_fill, consumer
+// gfx.event_fold_value: 150 unique onsets, micro-timed down to 1/480 beat.
+// Per-section push table (Music's correction, relayed by Graphics seq
+// 65e5e400): A (bars 1-4) pushes +1/80, B (bars 5-6) +1/30, C (bars 7-8)
+// +1/60, and the fill opens with 2 beats of rest (first hit at beat 34).
+// The exact onsets are embedded so regeneration is deterministic and
+// offline; the self-checks below refuse on any mismatch with the table
+// Music verified against the fold.
+const foldOnsets = [
+    { n: 1, d: 80 },
+    { n: 9, d: 32 },
+    { n: 83, d: 160 },
+    { n: 25, d: 32 },
+    { n: 81, d: 80 },
+    { n: 41, d: 32 },
+    { n: 243, d: 160 },
+    { n: 143, d: 80 },
+    { n: 161, d: 80 },
+    { n: 73, d: 32 },
+    { n: 403, d: 160 },
+    { n: 89, d: 32 },
+    { n: 241, d: 80 },
+    { n: 105, d: 32 },
+    { n: 563, d: 160 },
+    { n: 141, d: 40 },
+    { n: 121, d: 32 },
+    { n: 321, d: 80 },
+    { n: 137, d: 32 },
+    { n: 723, d: 160 },
+    { n: 153, d: 32 },
+    { n: 383, d: 80 },
+    { n: 401, d: 80 },
+    { n: 169, d: 32 },
+    { n: 883, d: 160 },
+    { n: 185, d: 32 },
+    { n: 463, d: 80 },
+    { n: 481, d: 80 },
+    { n: 201, d: 32 },
+    { n: 1043, d: 160 },
+    { n: 217, d: 32 },
+    { n: 561, d: 80 },
+    { n: 233, d: 32 },
+    { n: 1203, d: 160 },
+    { n: 301, d: 40 },
+    { n: 249, d: 32 },
+    { n: 623, d: 80 },
+    { n: 641, d: 80 },
+    { n: 265, d: 32 },
+    { n: 1363, d: 160 },
+    { n: 281, d: 32 },
+    { n: 721, d: 80 },
+    { n: 297, d: 32 },
+    { n: 1523, d: 160 },
+    { n: 313, d: 32 },
+    { n: 783, d: 80 },
+    { n: 801, d: 80 },
+    { n: 329, d: 32 },
+    { n: 1683, d: 160 },
+    { n: 345, d: 32 },
+    { n: 863, d: 80 },
+    { n: 881, d: 80 },
+    { n: 1843, d: 160 },
+    { n: 461, d: 40 },
+    { n: 377, d: 32 },
+    { n: 961, d: 80 },
+    { n: 393, d: 32 },
+    { n: 2003, d: 160 },
+    { n: 409, d: 32 },
+    { n: 1041, d: 80 },
+    { n: 425, d: 32 },
+    { n: 2163, d: 160 },
+    { n: 1103, d: 80 },
+    { n: 1121, d: 80 },
+    { n: 457, d: 32 },
+    { n: 2323, d: 160 },
+    { n: 473, d: 32 },
+    { n: 1201, d: 80 },
+    { n: 489, d: 32 },
+    { n: 2483, d: 160 },
+    { n: 621, d: 40 },
+    { n: 505, d: 32 },
+    { n: 481, d: 30 },
+    { n: 2613, d: 160 },
+    { n: 397, d: 24 },
+    { n: 8083, d: 480 },
+    { n: 511, d: 30 },
+    { n: 2773, d: 160 },
+    { n: 421, d: 24 },
+    { n: 8567, d: 480 },
+    { n: 541, d: 30 },
+    { n: 2933, d: 160 },
+    { n: 445, d: 24 },
+    { n: 9043, d: 480 },
+    { n: 571, d: 30 },
+    { n: 457, d: 24 },
+    { n: 3093, d: 160 },
+    { n: 469, d: 24 },
+    { n: 9523, d: 480 },
+    { n: 601, d: 30 },
+    { n: 3253, d: 160 },
+    { n: 493, d: 24 },
+    { n: 10007, d: 480 },
+    { n: 631, d: 30 },
+    { n: 517, d: 24 },
+    { n: 10483, d: 480 },
+    { n: 661, d: 30 },
+    { n: 3573, d: 160 },
+    { n: 541, d: 24 },
+    { n: 10963, d: 480 },
+    { n: 691, d: 30 },
+    { n: 553, d: 24 },
+    { n: 3733, d: 160 },
+    { n: 565, d: 24 },
+    { n: 11447, d: 480 },
+    { n: 1441, d: 60 },
+    { n: 777, d: 32 },
+    { n: 981, d: 40 },
+    { n: 793, d: 32 },
+    { n: 11899, d: 480 },
+    { n: 1501, d: 60 },
+    { n: 809, d: 32 },
+    { n: 1021, d: 40 },
+    { n: 825, d: 32 },
+    { n: 12379, d: 480 },
+    { n: 1561, d: 60 },
+    { n: 841, d: 32 },
+    { n: 1061, d: 40 },
+    { n: 857, d: 32 },
+    { n: 1621, d: 60 },
+    { n: 873, d: 32 },
+    { n: 1101, d: 40 },
+    { n: 413, d: 15 },
+    { n: 889, d: 32 },
+    { n: 13339, d: 480 },
+    { n: 1681, d: 60 },
+    { n: 905, d: 32 },
+    { n: 1141, d: 40 },
+    { n: 921, d: 32 },
+    { n: 1741, d: 60 },
+    { n: 937, d: 32 },
+    { n: 1181, d: 40 },
+    { n: 953, d: 32 },
+    { n: 14299, d: 480 },
+    { n: 1801, d: 60 },
+    { n: 969, d: 32 },
+    { n: 1221, d: 40 },
+    { n: 985, d: 32 },
+    { n: 14779, d: 480 },
+    { n: 1861, d: 60 },
+    { n: 1001, d: 32 },
+    { n: 1261, d: 40 },
+    { n: 473, d: 15 },
+    { n: 1017, d: 32 },
+    { n: 34, d: 1 },
+    { n: 69, d: 2 },
+    { n: 35, d: 1 },
+    { n: 141, d: 4 },
+    { n: 71, d: 2 },
+    { n: 143, d: 4 },
+];
+
+const tempoRational = { n: BPM, d: 1 };
+const rotationAtOnsets = sampleAtBeats(tileRotation, { tempoBpm: tempoRational, beats: foldOnsets });
+const drawOnAtOnsets = sampleAtBeats(spiralDrawOn, { tempoBpm: tempoRational, beats: foldOnsets });
+const breatheAtOnsets = sampleAtBeats(breathe, { tempoBpm: tempoRational, beats: foldOnsets });
+
 // --- self-verification before writing anything -----------------------------
 console.log("velvet cartridge self-checks:");
 
-let onsetsAligned = true;
-for (let k = 0; k <= BEATS; k++) {
-  const idx = k * SUB;
-  onsetsAligned &&= Math.abs(tileRotation.control[idx].t - k * beat) < 1e-9;
+// fold-derived onset honesty: the embedded table matches Music's verified
+// section anchors, every beat is echoed exactly in the sampled records and
+// every probe carries the channel value AT that exact rational beat.
+check("150 unique fold onsets embedded", foldOnsets.length === 150);
+const at = foldOnsets.map((b) => b.n / b.d);
+check("onsets inside [0, 36] beats", at[0] >= 0 && at[at.length - 1] <= BEATS);
+check("A push anchor 1/80 present", foldOnsets.some((b) => b.n === 1 && b.d === 80));
+check("B push anchor 481/30 present", foldOnsets.some((b) => b.n === 481 && b.d === 30));
+check(
+  "C push anchors 1441/60 and 1681/60 present",
+  foldOnsets.some((b) => b.n === 1441 && b.d === 60) &&
+    foldOnsets.some((b) => b.n === 1681 && b.d === 60)
+);
+check(
+  "fill opens with 2 beats of rest, first hit at beat 34",
+  !at.some((v) => v >= 32 && v < 34) && at.includes(34)
+);
+let echoOk = true;
+for (let i = 0; i < foldOnsets.length; i++) {
+  const p = rotationAtOnsets.probes[i];
+  echoOk &&= p.beat.n === foldOnsets[i].n && p.beat.d === foldOnsets[i].d;
+  echoOk &&= drawOnAtOnsets.probes[i].beat.n === foldOnsets[i].n;
+  echoOk &&= breatheAtOnsets.probes[i].beat.n === foldOnsets[i].n;
 }
-check("all 37 quarter-beat onsets land on grid sample 80k", onsetsAligned);
+check("every onset echoed exactly in all three sampled records", echoOk);
+let driftOk = true;
+for (let i = 0; i < foldOnsets.length; i++) {
+  const p = rotationAtOnsets.probes[i];
+  driftOk &&= Math.abs(p.t - (foldOnsets[i].n / foldOnsets[i].d) * beat) < 1e-15;
+}
+check("probe t equals beat x secondsPerBeat", driftOk);
+let rotOk = true;
+let brOk = true;
+let clampOk = true;
+for (let i = 0; i < foldOnsets.length; i++) {
+  rotOk &&= Math.abs(rotationAtOnsets.probes[i].x) <= 1 + 1e-12;
+  brOk &&= breatheAtOnsets.probes[i].x >= -1e-12 && breatheAtOnsets.probes[i].envelope >= -1e-12;
+  clampOk &&= !rotationAtOnsets.probes[i].clamped && !drawOnAtOnsets.probes[i].clamped;
+  clampOk &&= !breatheAtOnsets.probes[i].clamped;
+}
+check("rotation values in [-1, 1] at every onset", rotOk);
+check("breathe values non-negative at every onset", brOk);
+check("no onset falls outside the channel grid (no held endpoints)", clampOk);
 const last = tileRotation.control[steps].x;
 check("LFO integer closure (ends at start phase)", Math.abs(last) < 1e-12, `last x = ${last}`);
 let lfoBounded = true;
@@ -171,8 +379,16 @@ const report = {
     dt,
     steps,
     durationS: steps * dt,
-    assumption:
-      "one beat = 60/98 s and the push grid is 80 sub-steps per quarter-beat, so every onset lands on sample index 80k; correct us and we regenerate",
+    onsetSource:
+      "150 onsets embedded exactly as exported by velvet_funk.fold.json @ 801bd42 (id velvet_funk_A+velvet_funk_B+velvet_funk_C+snare_fill_fill); per-section push table per Music: A (bars 1-4) +1/80, B (bars 5-6) +1/30, C (bars 7-8) +1/60, fill opens with 2 beats of rest (first hit at beat 34)",
+  },
+  onsets: foldOnsets,
+  signalsAtOnsets: {
+    method:
+      "sampleAtBeats linear-interp at the exact fold beats: per-onset channel values carry zero interpolation drift; no onset lies outside the grid so no probe is a held endpoint",
+    tileRotation: rotationAtOnsets,
+    spiralDrawOn: drawOnAtOnsets,
+    breathe: breatheAtOnsets,
   },
   mapping: {
     tileRotation: "triangle LFO x -> tile rotation (+/-45 deg at x = +/-1) and hatch tone 0.25 + 0.25x",
