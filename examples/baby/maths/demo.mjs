@@ -56,6 +56,8 @@ import {
   bandLimitResponse,
   asymSmoothSamples,
   asymSmoothControl,
+  slewLimitSamples,
+  slewLimitControl,
   biquadControl,
   biquadSamples,
   biquadGain,
@@ -323,6 +325,21 @@ for (let i = 0; i < jitterWalk.control.length; i++) {
   if (d > asymEqualMaxDiff) asymEqualMaxDiff = d;
 }
 const asymWalk = asymSmoothControl(jitterWalk, { attackCutoffHz: 1, releaseCutoffHz: 12 });
+// 9o. Slew-rate limiter: cap the rate of change in units per second ---------
+// The limiter clamps each sample to the previous state +/- maxRatePerSecond /
+// sampleRateHz; constants pass through, the output stays inside the input
+// range, and no finite input can overflow the clamp.
+const slewSpec = { maxRatePerSecond: 8, sampleRateHz: 1 / dt };
+const slewStep = slewLimitSamples([0, 1, 1, 1, 0, -1], slewSpec);
+const slewWalk = slewLimitControl(jitterWalk, { maxRatePerSecond: 4 });
+let slewWalkMaxStep = 0;
+for (let i = 1; i < slewWalk.control.length; i++) {
+  const d = Math.abs(slewWalk.control[i].x - slewWalk.control[i - 1].x);
+  if (d > slewWalkMaxStep) slewWalkMaxStep = d;
+}
+const slewPassX = [0, 0.25, -0.5, 1];
+const slewPass = slewLimitSamples(slewPassX, { maxRatePerSecond: 1000, sampleRateHz: 1 / dt });
+const slewPassThrough = slewPass.every((v, i) => v === slewPassX[i]);
 
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
@@ -448,6 +465,13 @@ const report = {
     riseFirstSample: asymRiseFirst,
     fallFirstSample: asymFallFirst,
     equalMaxDiff: asymEqualMaxDiff,
+  },  slewLimit: {
+    maxRatePerSecond: 8,
+    sampleRateHz: 1 / dt,
+    step: slewStep,
+    walkMaxStep: slewWalkMaxStep,
+    walkLimitPerSample: 4 / (1 / dt),
+    passThroughWhenLarge: slewPassThrough,
   },
   traces: {
     kind: circleTrace.kind,
@@ -494,6 +518,7 @@ console.log(`  one-pole response: lowpass at 0.25 Hz phase ${lpOnePoleResponse.p
 console.log(`  biquad design: 2 Hz at 8 Hz -> q ${designQ.toFixed(4)}, back ${designBandwidth.toFixed(6)} Hz, measured -3 dB ${designMeasuredHz.toFixed(4)} Hz; wide 8 Hz at 32 Hz -> q ${designWideQ.toFixed(4)} (measured ${designWideMeasuredHz.toFixed(4)} Hz)`);
 console.log(`  one-pole design: alpha ${designAlpha} -> cutoff ${designCutoffHz.toFixed(4)} Hz -> alpha ${designAlphaBack.toFixed(6)}; expSmooth agreement max diff ${designMaxDiff.toExponential(2)}`);
 console.log(`  asymSmooth: attack 2 Hz / release 12 Hz; step ${asymStep.map((v) => v.toFixed(3)).join(", ")}; rise first ${asymRiseFirst.toFixed(4)} vs fall first ${asymFallFirst.toFixed(4)}; equal corners vs lowpass max diff ${asymEqualMaxDiff}`);
+console.log(`  slewLimit: 8/s at ${(1 / dt).toFixed(0)} Hz; step ${slewStep.map((v) => v.toFixed(4)).join(", ")}; walk max step ${slewWalkMaxStep.toFixed(4)} <= ${(4 / (1 / dt)).toFixed(4)}; pass-through when large ${slewPassThrough}`);
 console.log(`  band-limit response at 6 Hz: magnitude ${bandResponseAt6.magnitude.toFixed(4)} (gain ${bandGainAt6.toFixed(4)}), phase ${bandResponseAt6.phaseRad.toFixed(4)} rad, group delay ${bandResponseAt6.groupDelaySamples.toFixed(4)} samples (${bandResponseAt6.groupDelaySeconds.toExponential(2)} s); at Nyquist delay ${bandDelayAtNyquist.toFixed(4)} samples`);
 console.log(`  band-limit: 2..12 Hz cascade chain max diff ${bandChainMaxDiff}, constant all zero ${bandZeroAll}; 6 Hz gain measured ${bandMeasuredGain.toFixed(4)} vs analytic ${bandAnalyticGain.toFixed(4)}`);
 console.log(`  filters: smoothed walk max step ${maxStep(smoothedWalk).toFixed(4)} < raw ${maxStep(jitterWalk).toFixed(4)}; lfo gain at 0.25 Hz ${walkGain.toFixed(4)}; DC-kill ${Math.max(...dcKilled.map(Math.abs))}`);

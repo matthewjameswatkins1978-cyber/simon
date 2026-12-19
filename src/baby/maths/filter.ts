@@ -569,3 +569,102 @@ export function asymSmoothControl(signal: ControlSignalV1, spec: AsymSmoothSpec)
   };
   return Object.freeze(rec) as unknown as ControlSignalV1;
 }
+
+/** Slew-rate limiter spec: maximum rate of change in units per second. */
+export interface SlewLimitSpec {
+  /** Maximum rate of change in units per second: finite and > 0. */
+  maxRatePerSecond: number;
+  sampleRateHz?: number;
+}
+
+/** Validate the limit against the rate; returns the per-sample max step. */
+const slewStepFor = (spec: SlewLimitSpec, rate: number): number => {
+  if (!isFin(rate) || rate <= 0) fail("RANGE", "sampleRateHz must be a finite number > 0");
+  if (!isFin(spec.maxRatePerSecond) || spec.maxRatePerSecond <= 0) {
+    fail("RANGE", "maxRatePerSecond must be a finite number > 0");
+  }
+  const maxStep = spec.maxRatePerSecond / rate;
+  if (!isFin(maxStep)) {
+    fail("RANGE", `maxRatePerSecond ${spec.maxRatePerSecond} over sampleRateHz ${rate} overflows the per-sample step`);
+  }
+  if (!(maxStep > 0)) {
+    fail("RANGE", `maxRatePerSecond ${spec.maxRatePerSecond} is too small relative to sampleRateHz ${rate}: max step rounds to 0`);
+  }
+  return maxStep;
+};
+
+/**
+ * Slew-limit body: y[k] clamps x[k] to [y[k-1] - maxStep, y[k-1] + maxStep].
+ * The state is primed from x[0], so y[0] = x[0]; the output is always finite
+ * for finite inputs (clamping never leaves the interval around the previous
+ * finite state) and never overshoots the input range.
+ */
+const runSlewLimit = (x: readonly number[], maxStep: number): number[] => {
+  const out = new Array<number>(x.length);
+  let state = x[0]!;
+  out[0] = state;
+  for (let k = 1; k < x.length; k++) {
+    const target = x[k]!;
+    const hi = state + maxStep;
+    const lo = state - maxStep;
+    state = target > hi ? hi : target < lo ? lo : target;
+    out[k] = state;
+  }
+  return out;
+};
+
+/**
+ * Slew-limit a bounded sample stream: consecutive output changes are capped at
+ * maxRatePerSecond / sampleRateHz. The state is primed from the first sample
+ * (zero-delay), so a constant stream passes unchanged, the output never leaves
+ * the input range, and when the limit exceeds every input step the input
+ * passes through identically. Missing or non-finite explicit rate on the
+ * samples path refuses BAD_INPUT; a non-positive or non-finite limit, or a
+ * limit whose per-sample step overflows or underflows to 0, refuses RANGE.
+ */
+export function slewLimitSamples(
+  x: readonly number[],
+  spec: SlewLimitSpec & { sampleRateHz: number },
+): readonly number[] {
+  const samples = validateSamples(x);
+  if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
+  const rate = spec.sampleRateHz;
+  if (!isFin(rate)) return fail("BAD_INPUT", "slewLimitSamples requires a finite explicit sampleRateHz");
+  const maxStep = slewStepFor(spec, rate);
+  return Object.freeze(runSlewLimit(samples, maxStep)) as readonly number[];
+}
+
+/**
+ * Slew-limit the x channel of a frozen control-signal.v1 record with the same
+ * per-sample clamp. The envelope is copied UNFILTERED; the output is a fresh
+ * frozen record on the same t grid. The grid supplies the sample rate unless
+ * spec.sampleRateHz is given explicitly.
+ */
+export function slewLimitControl(signal: ControlSignalV1, spec: SlewLimitSpec): ControlSignalV1 {
+  if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
+  const { sig, points, sampleRateHz } = validateControlRecord(signal);
+  const rate = isFin(spec.sampleRateHz) ? (spec.sampleRateHz as number) : sampleRateHz;
+  const maxStep = slewStepFor(spec, rate);
+  const xs = points.map((p) => p.x);
+  const out = runSlewLimit(xs, maxStep);
+  const control = points.map((p, i) =>
+    Object.freeze({ t: p.t, x: pos0(out[i]!), envelope: pos0(p.envelope) }),
+  );
+  const method =
+    `slew-rate limiter: y[k] = x[k] clamped to [y[k-1] - maxStep, y[k-1] + maxStep] ` +
+    `(state primed from x[0], so y[0] = x[0]); maxStep = ${spec.maxRatePerSecond}/${rate.toFixed(6)} = ${maxStep} per sample; ` +
+    `envelope copied unfiltered`;
+  const rec: Record<string, unknown> = {
+    kind: "baby.maths.control-signal.v1",
+    generator: `${sig.generator} + slewLimit:${spec.maxRatePerSecond}/s`,
+    precision: "approximate",
+    sampleRateHz: isFin((sig as unknown as Record<string, unknown>).sampleRateHz)
+      ? sampleRateHz
+      : points.length >= 2
+        ? 1 / (points[1]!.t - points[0]!.t)
+        : 1,
+    method,
+    control,
+  };
+  return Object.freeze(rec) as unknown as ControlSignalV1;
+}

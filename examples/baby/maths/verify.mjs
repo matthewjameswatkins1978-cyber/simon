@@ -19,6 +19,7 @@ import {
   bandLimitGain,
   bandLimitResponse,
   asymSmoothSamples,
+  slewLimitSamples,
   onePoleAlpha,
   onePoleCutoffHz,
   onePoleGain,
@@ -359,6 +360,29 @@ check(
     asm.equalMaxDiff === 0 &&
     Math.abs(asm.step[0] - 0) < 1e-15 &&
     Math.abs(asm.step[asm.step.length - 1]) > 1e-6
+);
+
+// batch 17: the bundled slewLimit summary must replay from the shipped
+// module: the step trace is reproduced sample by sample, the walk stays
+// within its per-sample limit, the trace is bounded by its input range,
+// and a limit above every jump reproduces the input exactly
+const slw = file.evidence.slewLimit;
+const slwSpec = { maxRatePerSecond: slw.maxRatePerSecond, sampleRateHz: slw.sampleRateHz };
+const slwStepAgain = slewLimitSamples([0, 1, 1, 1, 0, -1], slwSpec);
+const slwMaxStep = slw.maxRatePerSecond / slw.sampleRateHz;
+check(
+  "slewLimit summary replays from the shipped modules",
+  slwStepAgain.length === slw.step.length &&
+    slwStepAgain.every((v, i) => Math.abs(v - slw.step[i]) < 1e-15) &&
+    slwStepAgain.every((v, i) => i === 0 || Math.abs(v - slwStepAgain[i - 1]) <= slwMaxStep + 1e-15)
+);
+check(
+  "slewLimit identities hold in the bundled evidence",
+  slw.step.every((v) => v >= -1 && v <= 1) &&
+    slw.step[0] === 0 &&
+    slw.walkMaxStep <= slw.walkLimitPerSample + 1e-12 &&
+    slw.walkMaxStep > 0 &&
+    slw.passThroughWhenLarge === true
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

@@ -70,6 +70,62 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 17: slew-rate limiter (`slewLimitSamples`, `slewLimitControl`)
+
+Attack/release smoothing changes how fast a curve approaches its target; the
+slew limiter bounds the rate of change itself, in units per second:
+
+- `slewLimitSamples(x, { maxRatePerSecond, sampleRateHz })`
+- `slewLimitControl(signal, { maxRatePerSecond, sampleRateHz? })`
+
+with the exact clamp stated in every record:
+
+```
+maxStep = maxRatePerSecond / sampleRateHz
+y[k] = clamp(x[k], y[k-1] - maxStep, y[k-1] + maxStep)
+y[0] = x[0] (state primed from the first sample, zero-delay)
+```
+
+- **Contract:** `maxRatePerSecond` must be finite and `> 0` (refuses `RANGE`
+  otherwise, and also when `maxRatePerSecond / sampleRateHz` overflows a
+  finite double or underflows to `0`). Zero/negative/NaN rate refuses `RANGE`;
+  missing or non-finite explicit rate on the samples path refuses `BAD_INPUT`
+  like `filterSamples`.
+- **Honest properties:** no frequency response is claimed (the clamp is a
+  piecewise-linear time-varying map). Because the clamp keeps the state inside
+  `[y[k-1] - maxStep, y[k-1] + maxStep]` and never moves past a finite target,
+  the output is **always finite for finite inputs** — there is no overflow
+  refusal path — and always stays within the input range. Constant streams
+  pass unchanged (`x[k] − y[k-1] = 0`), and when the limit exceeds every input
+  jump the input passes through **identically**.
+- **Control contract:** the x channel is limited; the envelope is copied
+  unfiltered; output is a fresh frozen record on the same `t` grid;
+  `generator` gains the suffix `+ slewLimit:<rate>/s` and `method` records the
+  clamp equation and the calculated `maxStep`.
+
+Evidence from the demo / evidence bundle (`lab_evidence.json` fingerprint
+`a76a3cf6`, superseding `95f40074`; 128 Hz grid):
+
+- Step vector `[0, 1, 1, 1, 0, -1]` at 8 units/s (maxStep `0.0625`):
+  `0.0000, 0.0625, 0.1250, 0.1875, 0.1250, 0.0625` — exact in binary, every
+  jump at most `maxStep`.
+- `jitterWalk` limited at 4 units/s: measured max step `0.03125` equals the
+  per-sample limit `4/128 = 0.03125`.
+- Limit 1000 units/s passes a `[0, 0.25, -0.5, 1]` vector through identically
+  (`passThroughWhenLarge: true`).
+
+Tests T19–T20 (`tests/baby_maths_filter.test.ts`): hand clamp oracle, exact
+binary step trace `deepEqual`, per-step bound, constant pass-through, input
+range containment, identical pass-through when the limit is large, extreme
+finite inputs staying finite and bounded, empty input `EMPTY`, refusal matrix
+(zero/negative/NaN/infinite limit, zero rate, NaN rate as `BAD_INPUT`,
+missing explicit rate, step underflow to 0, step overflow), and the
+control-record contract (grid, unfiltered envelope, frozen record/points,
+generator/method strings, sample-path equality, explicit rate agreement,
+refusal on the control path). Index Layer C docs + diagnostics + contribution
+`mustExport` updated. Demo §9o adds `slewLimit` to the evidence bundle with
+two `verify.mjs` replay gates. `npm test` 597/597 pass.
+
 ## Batch 16: asymmetric one-pole smoothing — attack and release (`asymSmoothSamples`, `asymSmoothControl`)
 
 A symmetric smoother cannot be fast on rises and slow on falls. The asymmetric

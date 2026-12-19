@@ -18,6 +18,8 @@ import {
   bandLimitResponse,
   asymSmoothSamples,
   asymSmoothControl,
+  slewLimitSamples,
+  slewLimitControl,
   FILTER_LIMITS,
   lfoControl,
   expSmooth,
@@ -25,6 +27,7 @@ import {
   type OnePoleSpec,
   type BandLimitSpec,
   type AsymSmoothSpec,
+  type SlewLimitSpec,
 } from "../src/baby/maths/index.js";
 import { DataBoundaryError } from "../src/core/data.js";
 
@@ -620,4 +623,93 @@ test("T18: asymmetric smoothing refusals and control-record behaviour", () => {
   const withRate = asymSmoothControl(sig, { attackCutoffHz: 2, releaseCutoffHz: 12, sampleRateHz: fsd });
   for (let i = 0; i < sig.control.length; i++) assert.ok(withRate.control[i]!.x === smoothed.control[i]!.x);
   assert.throws(() => asymSmoothControl(sig, { attackCutoffHz: 2, releaseCutoffHz: 64 }), R, "Nyquist corner refuses on control");
+});
+test("T19: slew limiter clamps consecutive steps to maxRatePerSecond / sampleRateHz", () => {
+  const fsd = 128;
+  const spec = { maxRatePerSecond: 8, sampleRateHz: fsd };
+  const maxStep = 8 / fsd;
+  const x = [0, 1, 1, 1, 0, -1, -1, 0.5];
+  const out = slewLimitSamples(x, spec);
+  // hand clamp oracle: state moves at most maxStep toward each target
+  let state = x[0]!;
+  const hand = [state];
+  for (let k = 1; k < x.length; k++) {
+    const target = x[k]!;
+    state = target > state + maxStep ? state + maxStep : target < state - maxStep ? state - maxStep : target;
+    hand.push(state);
+  }
+  for (let i = 0; i < x.length; i++) assert.ok(out[i] === hand[i], `hand oracle i=${i}: ${out[i]} vs ${hand[i]}`);
+  // the step vector [0, 1, 1, 1, 0, -1] at maxStep 0.0625 is exact in binary
+  assert.deepEqual([...slewLimitSamples([0, 1, 1, 1, 0, -1], spec)], [0, 0.0625, 0.125, 0.1875, 0.125, 0.0625]);
+  // every consecutive change is at most maxStep (with rounding slack)
+  for (let i = 1; i < out.length; i++) {
+    assert.ok(Math.abs(out[i]! - out[i - 1]!) <= maxStep + 1e-15, `step bound i=${i}`);
+  }
+  // constant stream passes unchanged; output stays within the input range
+  assert.ok([...slewLimitSamples([2.5, 2.5, 2.5, 2.5], spec)].every((v) => v === 2.5));
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of x) {
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  for (const v of out) assert.ok(v >= lo && v <= hi, `range ${v}`);
+  // a limit above every input jump passes the input through identically
+  const pass = slewLimitSamples(x, { maxRatePerSecond: 1000, sampleRateHz: fsd });
+  assert.ok([...pass].every((v, i) => v === x[i]), "pass-through when limit exceeds all jumps");
+  // extreme finite inputs stay finite and respect the step bound (no overflow escape)
+  const extreme = slewLimitSamples([1.7e308, -1.7e308, 1.7e308], spec);
+  assert.ok(extreme.every((v) => Number.isFinite(v)));
+  for (let i = 1; i < extreme.length; i++) {
+    assert.ok(Math.abs(extreme[i]! - extreme[i - 1]!) <= maxStep + 1e-15, `extreme step bound i=${i}`);
+  }
+  // empty input still refuses EMPTY via shared validation
+  assert.throws(() => slewLimitSamples([], spec), throwsCode("EMPTY"), "empty input refuses");
+});
+
+test("T20: slew limiter refusals and control-record behaviour", () => {
+  const fsd = 128;
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  assert.throws(() => slewLimitSamples([1, 2], { maxRatePerSecond: 0, sampleRateHz: fsd }), R, "zero limit refuses");
+  assert.throws(() => slewLimitSamples([1, 2], { maxRatePerSecond: -4, sampleRateHz: fsd }), R, "negative limit refuses");
+  assert.throws(() => slewLimitSamples([1, 2], { maxRatePerSecond: Number.NaN, sampleRateHz: fsd }), R, "NaN limit refuses");
+  assert.throws(
+    () => slewLimitSamples([1, 2], { maxRatePerSecond: Number.POSITIVE_INFINITY, sampleRateHz: fsd }),
+    R,
+    "infinite limit refuses",
+  );
+  assert.throws(() => slewLimitSamples([1, 2], { maxRatePerSecond: 8, sampleRateHz: 0 }), R, "zero rate refuses");
+  assert.throws(() => slewLimitSamples([1, 2], { maxRatePerSecond: 8, sampleRateHz: Number.NaN }), B, "NaN rate refuses as BAD_INPUT like filterSamples");
+  assert.throws(
+    () => slewLimitSamples([1, 2], { maxRatePerSecond: 8 } as SlewLimitSpec & { sampleRateHz: number }),
+    B,
+    "missing explicit rate refuses",
+  );
+  assert.throws(
+    () => slewLimitSamples([1, 2], { maxRatePerSecond: Number.MIN_VALUE, sampleRateHz: fsd }),
+    R,
+    "step underflowing to 0 refuses",
+  );
+  assert.throws(() => slewLimitSamples([1, 2], { maxRatePerSecond: 1e308, sampleRateHz: 1e-10 }), R, "step overflow refuses");
+  // control contract: same grid, envelope copied unfiltered, frozen record/points, method names the clamp
+  const sig = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / fsd, steps: 255 });
+  const limited = slewLimitControl(sig, { maxRatePerSecond: 4 });
+  assert.ok(Object.isFrozen(limited) && Object.isFrozen(limited.control[0]));
+  assert.ok(limited.control.length === sig.control.length);
+  assert.ok(limited.generator.includes("slewLimit:4/s"));
+  const rec = limited as unknown as Record<string, unknown>;
+  assert.ok(typeof rec.method === "string" && (rec.method as string).includes("slew-rate limiter"));
+  for (let i = 0; i < sig.control.length; i++) {
+    assert.ok(limited.control[i]!.t === sig.control[i]!.t);
+    assert.ok(limited.control[i]!.envelope === sig.control[i]!.envelope);
+  }
+  const xs = sig.control.map((p) => p.x);
+  const viaSamples = slewLimitSamples(xs, { maxRatePerSecond: 4, sampleRateHz: fsd });
+  for (let i = 0; i < sig.control.length; i++) {
+    assert.ok(limited.control[i]!.x === viaSamples[i], `control x equality i=${i}`);
+  }
+  const withRate = slewLimitControl(sig, { maxRatePerSecond: 4, sampleRateHz: fsd });
+  for (let i = 0; i < sig.control.length; i++) assert.ok(withRate.control[i]!.x === limited.control[i]!.x);
+  assert.throws(() => slewLimitControl(sig, { maxRatePerSecond: 0 }), R, "zero limit refuses on control");
 });
