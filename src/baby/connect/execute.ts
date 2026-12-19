@@ -18,6 +18,7 @@ import {
   admitBabyWorkload,
   compareTimedEvents,
   type BabyResourceLimits,
+  type MediaHandleRef,
   type ModulationRoute,
   type Timebase,
 } from "../shared/index.js";
@@ -446,6 +447,25 @@ export function executePatch(request: ExecuteRequest): ExecutionResult {
   }
   if (!Number.isFinite(dtMs) || dtMs <= 0) {
     return refusal("INVALID_REQUEST", `dtMs must be positive finite, got ${String(dtMs)}`, base);
+  }
+
+  // I03: verify any media handles in inputs before any kernel sees them.
+  if (request.inputs) {
+    for (const [portKey, values] of request.inputs) {
+      for (let i = 0; i < values.length; i++) {
+        const candidate = values[i] as Partial<MediaHandleRef> | undefined;
+        if (candidate && typeof candidate === "object" && (candidate as { kind?: string }).kind === "handle") {
+          if (!request.mediaHandles) {
+            return refusal("HANDLE_REFUSED", "Handle refused: no trusted MediaHandleRegistry provided", base);
+          }
+          const verified = request.mediaHandles.registry.verify(candidate, request.mediaHandles.sessionId);
+          if (!verified.ok) {
+            return refusal("HANDLE_REFUSED", "Handle refused: " + verified.code + " " + verified.message, base);
+          }
+          (values as unknown[])[i] = verified.handle;
+        }
+      }
+    }
   }
 
   // Deny before effects: full graph validation (compatibility, cycles, taint, capabilities).

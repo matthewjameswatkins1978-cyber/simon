@@ -367,6 +367,49 @@ export function runBabyProject(
     mediaHandles?: { registry: MediaHandleRegistry; sessionId: string };
   }
 ): ExecutionResult {
+  // Resolve host media handles at the run boundary. Handles never persist; they are
+  // host-owned and read-only. Denial before effects: unverified, foreign, forged,
+  // wrong-domain, or absent-registry handles are all refused before any kernel runs.
+  if (request.inputs) {
+    for (const [portKey, values] of request.inputs) {
+      for (let i = 0; i < values.length; i++) {
+        const value = values[i];
+        const candidate = value as Partial<MediaHandleRef> | undefined;
+        if (candidate && typeof candidate === "object" && (candidate as { kind?: string }).kind === "handle") {
+          // I03: handles require a trusted registry; absent registry = refusal.
+          if (!request.mediaHandles) {
+            return {
+              ok: false, code: "HANDLE_REFUSED",
+              message: `Handle at '${portKey}[${i}]' refused: no trusted MediaHandleRegistry provided`,
+              steps: 0, workUnits: 0, eventsAccepted: 0, eventsDropped: 0, overflowCount: 0,
+            };
+          }
+          // I03: expected domain from the port's signalKind (audio_ref -> "audio", raster_ref -> "raster").
+          const expectedDomain = portKey.includes("audio") || portKey.endsWith(".audio") ? "audio" : portKey.includes("raster") ? "raster" : undefined;
+          const verified = request.mediaHandles.registry.verify(candidate, request.mediaHandles.sessionId, expectedDomain as "audio" | "raster" | undefined);
+          if (!verified.ok) {
+            return {
+              ok: false, code: "HANDLE_REFUSED",
+              message: `Handle at '${portKey}[${i}]' refused before effects: ${verified.code} — ${verified.message}`,
+              steps: 0, workUnits: 0, eventsAccepted: 0, eventsDropped: 0, overflowCount: 0,
+            };
+          }
+          // I03: replace caller-supplied input with trusted canonical handle from registry.
+          (values as unknown[])[i] = verified.handle;
+          const budget = request.limits ?? DEFAULT_BABY_RESOURCE_LIMITS;
+          if (request.mediaHandles.registry.totalBytes() > budget.maxSampleMemoryBytes) {
+            return {
+              ok: false, code: "HANDLE_REFUSED",
+              message: `Aggregate media handle memory exceeds maxSampleMemoryBytes (${budget.maxSampleMemoryBytes})`,
+              steps: 0, workUnits: 0, eventsAccepted: 0, eventsDropped: 0, overflowCount: 0,
+            };
+          }
+        }
+      }
+
+    }
+  }
+
   // Re-verify component pins against the active registry at execution time (prevents mutable state bypass).
   const pinMap = new Map((loaded.state.babyPins ?? []).map((p) => [p.componentId, p]));
   for (const n of loaded.graph.nodes) {
@@ -410,6 +453,7 @@ export function runBabyProject(
     hostKernels: request.hostKernels,
     grants: request.grants ?? [],
     inputs: request.inputs,
+    mediaHandles: request.mediaHandles,
     events: request.events,
     steps: request.steps ?? loaded.state.render?.steps ?? 0,
     dtMs: request.dtMs ?? loaded.state.render?.dtMs,
@@ -417,6 +461,5 @@ export function runBabyProject(
     limits: request.limits,
     maxWorkUnits: request.maxWorkUnits,
     signal: request.signal,
-    mediaHandles: request.mediaHandles,
   });
 }
