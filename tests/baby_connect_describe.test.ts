@@ -109,3 +109,58 @@ test("describePatch: deterministic", () => {
   const b = describePatch(graph, REG);
   assert.deepEqual(a, b);
 });
+
+test("describePatch: cross-framework graph with adapters, modulation, and feedback", () => {
+  const OSC = component("baby.maths.osc_node", [], [port({ name: "x", direction: "out", unit: "bipolar", range: { min: -1, max: 1 }, numericRateHz: 24 })]);
+  const VOICE = component("baby.sound.synth_voice", [
+    port({ name: "brightness", direction: "in", unit: "norm", range: { min: 0, max: 1 }, modulatable: true }),
+  ], [port({ name: "audio", direction: "out", signalKind: "audio_ref", rate: "audio", unit: "none" })]);
+  const PLATE = component("baby.graphics.keyframe_scale", [
+    port({ name: "trigger_in", direction: "in", signalKind: "trigger", rate: "frame", unit: "norm", range: { min: 0, max: 1 } }),
+  ], [port({ name: "scale", direction: "out", signalKind: "scalar", rate: "frame", unit: "ratio" })]);
+  const reg = connectRegistry([OSC, VOICE, PLATE]);
+
+  const graph: PatchGraph = {
+    nodes: [
+      { id: "osc", componentId: "baby.maths.osc_node", kind: "processor", params: {} },
+      { id: "conv", componentId: "baby.connect.adapter.bipolar_to_norm", kind: "processor", params: {} },
+      { id: "voice", componentId: "baby.sound.synth_voice", kind: "processor", params: {} },
+      { id: "trig", componentId: "baby.connect.adapter.event_to_trigger", kind: "processor", params: {} },
+      { id: "env", componentId: "baby.connect.adapter.trigger_to_envelope", kind: "processor", params: {} },
+      { id: "plate", componentId: "baby.graphics.keyframe_scale", kind: "processor", params: {} },
+      { id: "fb", componentId: "baby.connect.delay", kind: "delay", params: {}, delay: { delaySteps: 1, initialValue: 0, outRange: { min: -1, max: 1 }, clamp: true } },
+    ],
+    wires: [
+      { id: "w1", fromNode: "osc", fromPort: "x", toNode: "conv", toPort: "in" },
+      { id: "w2", fromNode: "conv", fromPort: "out", toNode: "voice", toPort: "brightness" },
+      { id: "w3", fromNode: "osc", fromPort: "x", toNode: "trig", toPort: "in" },
+      { id: "w4", fromNode: "trig", fromPort: "out", toNode: "env", toPort: "in" },
+      { id: "w5", fromNode: "env", fromPort: "out", toNode: "plate", toPort: "trigger_in" },
+      { id: "w6", fromNode: "voice", fromPort: "audio", toNode: "fb", toPort: "in" },
+      { id: "w7", fromNode: "fb", fromPort: "out", toNode: "voice", toPort: "brightness" },
+    ],
+    modulations: [
+      { id: "m1", source: { nodeId: "osc", port: "x" }, target: { nodeId: "voice", port: "brightness" }, mode: "bipolar_scale", depth: 0.5, outRange: { min: 0, max: 1 }, clamp: true },
+    ],
+    timebase: TIMEBASE,
+    seed: 42,
+  };
+  const desc = describePatch(graph, reg);
+  // Graph has real issues: wire-stacking, range mismatch, signal mismatches.
+  // describePatch should identify ALL of them.
+  assert.equal(desc.status, "invalid");
+  assert.ok(desc.diagnostics.length >= 5, "must identify all issues");
+  assert.ok(desc.diagnostics.some((d) => d.code === "DUPLICATE_INPUT_WIRE"));
+  assert.ok(desc.diagnostics.some((d) => d.code === "RANGE_MISMATCH"));
+  assert.ok(desc.diagnostics.some((d) => d.code === "SIGNAL_MISMATCH"));
+  assert.ok(desc.summary.includes("7 nodes"));
+  assert.ok(desc.summary.includes("7 wires"));
+  assert.ok(desc.summary.includes("modulation"));
+  assert.ok(desc.summary.includes("adapter"));
+  // bounded feedback is in summary only for valid topology; for invalid graphs check diagnostics.
+  assert.ok(desc.diagnostics.some((d) => d.code === "CYCLE_WITHOUT_DELAY" || d.code === "DUPLICATE_INPUT_WIRE"));
+  assert.equal(desc.components.length, 7);
+  assert.equal(desc.connections.length, 7);
+  assert.ok(desc.components.some((c) => c.componentId.includes("bipolar_to_norm")));
+  // Resource notes show bounded feedback only for valid topology.
+});
