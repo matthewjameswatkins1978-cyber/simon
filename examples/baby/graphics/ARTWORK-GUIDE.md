@@ -5,7 +5,7 @@ look for. Regenerate any of it with the commands at the bottom. Measurements
 versus judgement: numbers live in `COLLECTION-REVIEW.md`; the notes below
 are taste, not metrics.
 
-## The six major artworks (`examples/baby/graphics/out/collection/`)
+## The seven major artworks (`examples/baby/graphics/out/collection/`)
 
 | File | What it is | What to look for |
 |---|---|---|
@@ -15,6 +15,7 @@ are taste, not metrics.
 | `growth-study.png` | Twelve L-system specimens from one seed family | variation IS the subject (specimen-plate airiness) |
 | `velvet-funk-hero.png` | The printed groove (318 velocity marks + accent stamps) | the 1/80 house push visible in the mark clustering |
 | `velvet-spiral-hero.png` | Three lanes: Sound fold + Maths cartridge + Graphics | the damped spiral draws itself in; tiles rotate on the LFO |
+| `expressive-machine.png` | The Expressive Machine (three-lane: Pi Music MIDI2-001 §7) | four labelled data bands — articulation kinds as mark character, microtonal bends as deviation from the pitch reference, the dynamic contour, bass weight + drum accents |
 
 ## Animated audiovisual work
 
@@ -25,7 +26,7 @@ are taste, not metrics.
   (`examples/baby/velvet_funk/out/velvet_funk_preview.mp4` + `.wav`, 40ms
   measured A/V sync) — all four frameworks.
 
-## Process samples (one process each — the 50-recipe vocabulary)
+## Process samples (one process each — the 52-recipe vocabulary)
 
 `media-sample` (Bayer dither + charcoal) · `optics-field-sample` (duotone
 ramp + flow traces) · `wash-dla-sample` (watercolour wet-edge + Witten-Sander
