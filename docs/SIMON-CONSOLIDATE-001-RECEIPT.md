@@ -1,116 +1,100 @@
-# SIMON-CONSOLIDATE-001 — Receipt
+# SIMON-CONSOLIDATE-001 — Final Specialist Integration & Qualification Receipt
 
-**Commission:** SIMON-CONSOLIDATE-001 (Semantic Integrity and Computational Resource Discipline)  
-**Commissioner:** Lucy  
-**Authority:** Matthew Watkins  
-**Branch:** `architecture/semantic-foundations`  
-**Baseline:** `evaluation/ai-pilot` @ `67bcc6a830d952f2b7c87581f3d62c6699ca0d03`  
-**Stage 0 Commit:** `d7e2f58` (fail-closed legacy evaluation routes)  
-**Implementation Commit (`<IMPL_SHA>`):** `9d5d2606d754a82f15e78f1b8009d3576caea8e0`  
-**Runtime Dependencies:** `0` (`package.json` has no `dependencies` field)
+**Commission:** `SIMON-CONSOLIDATE-001` (Final Specialist Integration and Qualification)  
+**Issued by:** Matthew Watkins & Lucy  
+**Assigned to:** Antigravity  
+**Branch:** `creative/baby-collection`  
+**Clean Integrated Implementation SHA:** `36efe34254789adca4158986ee7c003dea40acf2`  
+**Historical Receipt Preserved:** Earlier semantic-foundations receipt (`architecture/semantic-foundations`) archived at [SIMON-CONSOLIDATE-001-SEMANTIC-FOUNDATIONS-RECEIPT.md](SIMON-CONSOLIDATE-001-SEMANTIC-FOUNDATIONS-RECEIPT.md).
 
 ---
 
-## 1. Architectural Changes & Eliminated Duplications
+## 1. Final Specialist Revision Pins & Closure Verification
 
-### Stage 0 — Legacy Evaluation Route Closure (`d7e2f58`)
-- Removed `node:vm` and `verifyJsInSandbox` from `benchmarks/eval_tasks.ts`. `verifyTaskForRepresentation` now fails closed with `kind: "isolation_unavailable"` for `js-untyped` and `js-validated` until a qualified external isolation backend is configured.
-- Updated `benchmarks/harness.ts` (`RepresentationMetrics`, `runEvalSuite`) and `benchmarks/ai_pilot.ts` (`PilotConditionSummary`, `runAiPilot`) to separate `attemptedEvaluations` from `unavailableEvaluations`, exclude `isolation_unavailable` from `wilson95Eventual` denominators, and report `decodingConstraint: "prompt_only"` for `D_constrained_gbnf` (GBNF supplied as prompt text is not constrained decoding).
-- Clarified in `benchmarks/ai_pilot.ts` that `killProcessTree` on POSIX kills only the direct PID (`process.kill(pid, "SIGKILL")`) whereas Windows uses `taskkill /T /F`, and `runBoundedChildProcess` enforces `maxOutputBytes` per stream (`stdout` and `stderr` independently) during execution.
-- Preserved `PENDING_MODEL_ACCESS` with zero unauthorized/paid inference.
+All five remote heads were fetched and verified against Lucy's pins, and all four specialist worktrees were confirmed clean (`git status --short` empty) at their exact pushed SHAs:
 
-### Stage 1 — Shared `ResourceBudget` Mechanism (`src/core/budget.ts`)
-- Introduced `ResourceBudget` with validated nonnegative safe-integer limits (`RangeError` on negative, non-integer, `NaN`, `Infinity`, or unsafe integers), explicit `charge(category, amount)` before expensive work/allocation, sticky exhaustion state, and `snapshot()`.
-- Added `ProofOutcome = "PROVEN" | "REFUTED" | "UNKNOWN"` so bounded analyses never confuse exhausted analysis with mathematical proof.
-- Refactored `ExhaustivenessBudget` in `src/core/exhaustiveness.ts` to delegate `stepWork` and `chargeCells` directly to a scoped `ResourceBudget("exhaustiveness", { work, cells })`.
-- Exported `ResourceBudget`, `BudgetOutcome`, and `ProofOutcome` from `src/core/index.ts` and `src/runtime.ts`.
-
-### Stage 2 — REPL Zero-History Repair (`src/repl/session.ts`)
-- Fixed `r5-history-zero-budget`: `pushSnapshot` now retains `Math.max(1, limits.maxHistory)` snapshots so `maxHistory: 0` keeps the current committed revision active while retaining zero historical undo revisions (`canUndo === false`).
-- `export`, `eval`, `inspect`, and `reset` remain functional at `maxHistory: 0`, dependency digests/closure remain intact, and `undo` fails cleanly with `validation_error`.
-
-### Stage 3 — Canonical `TypeId` Representation (`src/core/types.ts`, `checker.ts`, `eval.ts`, `data.ts`)
-- Added `BuiltinTypeFamily = "Option" | "Outcome"`, `TypeId = string`, optional `family?: BuiltinTypeFamily` on variant `SimonType` and `typeVariant(...)`, `variantFamilyId(t)`, `canonicalTypeId(t)`, `isOptionType(t)`, and `isOutcomeType(t)`.
-- Eliminated `Option<` / `Outcome<` string-prefix special casing in `src/core/checker.ts` (`unwrap_or`, `ok_or`) and `src/core/eval.ts` (`valuesEqual`).
-- Added `typeId: TypeId` to `ResolvedCtorMeta` and `typeId?: TypeId` to `VariantValue`.
-- `eval.ts` attaches canonical `typeId` on all constructed variant values (including `at_opt` -> `"<builtin>:Option"`, `ok_or` -> `"<builtin>:Outcome"`), checks `val.typeId` in `matchPattern`, and compares `typeId` in `valuesEqual`.
-- `src/core/data.ts` validates optional incoming `typeId` against `variantFamilyId(expected)` and stamps `typeId` on frozen variant snapshots.
-- Same-named variant types in distinct modules (`mod.a:Box` vs `mod.b:Box`) have distinct `TypeId`s and are never assignable or equal.
-
-### Stage 4 & 5 — Inferred `FunctionSummary` & Content-Addressed `semanticDigest`
-- Added `CostBoundKind = "EXACT" | "CONSERVATIVE" | "UNKNOWN"`, `FunctionParamSummary`, and `FunctionSummary` to `src/core/types.ts`, `src/core/modules.ts`, `src/core/index.ts`, and `src/runtime.ts`.
-- `src/core/checker.ts` computes `FunctionSummary` in acyclic topological order across checked local and imported functions (covering calls, pipelines, named-function combinators, and default-value capability restrictions):
-  - `id`, `moduleId`, `name`, `exported`, `params` (`name`, `typeId`, `hasDefault`), `returnTypeId`
-  - `directDependencies`, `transitiveDependencies`, `capabilities`
-  - `pure` vs `constructsActions` (distinct from host effect execution)
-  - `mayFail` & `failureReasons` (`division_by_zero`, `domain_arithmetic`, `index_bounds`, `parse_failure`, `outcome_return`, `dependency_failure`)
-  - `costBound` (`EXACT` for closed non-list/non-purelib computation, `CONSERVATIVE` for bounded list/higher-order combinators, `UNKNOWN` for cycles or external `PureLibrary` calls)
-  - `cacheEligible` (`pure && !mayFail`) and `parallelEligible` (`pure && !constructsActions`)
-  - `semanticDigest`: `sha256:${sha256Hex(...)}` over canonical function meaning, parameter/return `TypeId`s, default expressions, capabilities, and direct dependency `semanticDigest`s (invariant to comments/whitespace; invalidated by semantic or upstream dependency changes).
-- Surfaced `functionSummaries` on `CheckedProgram`, `LinkedModule`, and `inspect(checked, { kind: "summary" })`.
-
-### Future Content-Addressed Execution Requirements (Documented, Not Implemented Here)
-Any future incremental invalidation, semantic caching, selective test execution, automatic parallelism, or deterministic replay engine built on `FunctionSummary` and `semanticDigest` must preserve:
-1. **Authority non-escalation:** Only functions with `capabilities.length === 0 && !constructsActions` may be memoized or parallelized without host action tracking; action-constructing functions must preserve deterministic action ordering and host capability manifests.
-2. **Resource accounting:** Cache hits must still charge or preserve deterministic resource accounting bounds where required by host policy.
-3. **Revision integrity:** Cache keys must bind `semanticDigest` + canonical `TypeId`s + dependency closure digests, never bare function names or mutable source revisions.
-
----
-
-## 2. Seeded Adversarial & Property Verification (`tests/consolidate_001.test.ts`)
-
-Added deterministic seeded suite (`mulberry32`) covering:
-- `ResourceBudget` limit validation, zero-budget rejection, charge-before-work, and sticky exhaustion.
-- REPL `maxHistory: 0` and `maxHistory: 1` boundary preservation of committed revisions, dependency identity, `export`, `eval`, and `undo` rejection.
-- Cross-module same-named variant `TypeId` collision rejection and `data.ts` boundary `typeId` validation.
-- `FunctionSummary` purity, capability propagation, failure propagation, `costBound` classification (`EXACT` / `CONSERVATIVE`), `semanticDigest` comment invariance, and upstream dependency invalidation.
-- Seeded adversarial diamond module graphs (`seed = 100..109`), deduplicated capability provenance spans, `MATCH_ANALYSIS_LIMIT` budget exhaustion, and transitive default-argument capability restriction.
-
----
-
-## 3. Qualification Results (Clean `<IMPL_SHA>`: `9d5d2606d754a82f15e78f1b8009d3576caea8e0`)
-
-| Check | Result | Scope / Separation |
+| Branch | Verified Remote & Local Head SHA | Specialist Closure Status |
 |---|---|---|
-| `npm test` | **171/171 pass, 0 fail** | Full production TypeScript test suite |
-| `node dist/src/cli.js doctor` | **`ok: true`, 12 modules, 141 symbols, 0 issues** | Production CLI health check |
-| Logic R3 strict oracle (`--strict --sha 9d5d2606...`) | **83/83 fixtures, 55/55 proposal, 19/19 held-out, 0 harness errors** | Production SUT oracle |
-| Logic R5 (`--sha 9d5d2606...`) | **6/6 baseline probes pass; 36/36 reference-model fixtures** | `adapterEnabled: false` (reference model; production REPL/zero-history verified via `npm test`) |
-| Live AI model pilot | **`PENDING_MODEL_ACCESS`** | No paid API calls; untrusted JS/Py fail closed (`isolation_unavailable`) |
-
-*(Note: `F:\Projects\simon-research-logic` was restored via `git checkout -- research/logic/round3/results.json` and `research/logic/round5/results.json` immediately after running the external oracles; no research worktree was modified.)*
+| `creative/baby-collection` (starting base) | `dd284dc7211133e8b5758e3aa0c452190d4ddbd1` | Integrated baseline (`SIMON-BABY-INTEGRATE-004`) |
+| `baby/sound-001` | `89cf1a14f50a031df507b8bb138f2d318ee2f778` | Clean, pushed, 20 commits merged `--no-ff` |
+| `baby/graphics-001` | `cfd26bc788d05f2889c0b9611df024216e5da49d` | Clean, pushed, 35 commits merged `--no-ff` |
+| `baby/maths-001` | `c358c6db3d36ce9949d644721eaa98032ea1ec90` | Clean, pushed, 57 commits merged `--no-ff` |
+| `baby/connect-001` | `520bef2d8ad06a1d37bea03fa6a8183c3f96b678` | Clean, pushed, already incorporated in `dd284dc` |
 
 ---
 
-## 4. Computational Economy (`npm run bench` at `9d5d2606d754a82f15e78f1b8009d3576caea8e0`)
+## 2. Integration Decisions & Resolved Issues
 
-- **Meaningful LOC:** Core `8384` | Host `874` | Experiments `2046`
-- **Browser ESM Bundle Sizes:**
-  - `runtime`: raw `272,797 B`, min `148,742 B`, gzip `40,918 B`, brotli `34,861 B`
-  - `runtimeHost`: min `154,338 B`, gzip `42,409 B`
-  - `core`: min `160,084 B`, gzip `44,803 B`
-  - `treeShakenCheckPlanRun`: min `152,035 B`, gzip `41,665 B`
-  - `capabilities`: min `5,176 B`, gzip `2,004 B`
-  - `stdlibAll`: min `45,423 B`, gzip `11,960 B`
-- **Pocket Reference Token Counts:** Full `describe()` `1411` `o200k` / `1404` `cl100k` (`4170` chars); Turtle-only `1238` `o200k` / `1231` `cl100k`.
-- **Runtime Dependencies:** `0`.
+1. **Non-destructive `--no-ff` integration in isolated worktree (`F:\Projects\simon-consolidate`):**
+   - Merged `origin/baby/sound-001`, `origin/baby/graphics-001`, and `origin/baby/maths-001` cleanly with zero merge conflicts, preserving `F:\Projects\simon` (`embed/greyhound-001`) untouched.
+2. **Baby Connect timestamp-gated burst delivery (`src/baby/connect/execute.ts`):**
+   - Preserved `"ordered_queue"` (default) and `"timestamp_gated"` (single event per step) for full backward compatibility.
+   - Added `"timestamp_gated_burst"` to `ExecuteRequest["eventDelivery"]`: drains all queued events whose rational timestamp satisfies `time.n / time.d <= (step * dtMs) / 1000 + 1e-12` (bounded by queue capacity and `limits.maxEvents`), delivering an `EventValue` (1 due) or `EventValue[]` (>1 due) in canonical `(time, priority, sourceNodeId, eventIndex)` order.
+3. **Central exports & MIDI 2.0 accessibility (`package.json`, `src/baby/sound/index.ts`):**
+   - Added opt-in subpath export `"./baby/midi2"` (`dist/src/host/baby-sound-midi2.js`) without affecting default kernel bundles.
+   - Re-exported `expressive.ts` and `mcf.ts` from `src/baby/sound/index.ts` so `simon-lang/baby/sound` exposes the expressive event model and MIDI Clip File (MCF) codec directly.
+4. **Baby Maths public API review & beat-grid consumer validation:**
+   - Audited `src/baby/maths/index.ts` (157 distinct exported symbols, zero naming collisions; all useful functionality retained).
+   - Validated `sampleAtBeats` (`linear-interp` and `step-fold`) against live `eventsForGraphicsFold(buildVelvetFunk().chained.events)` and `eventsForGraphicsFold(buildVelvetFunkRevB().chained.events)` in `tests/baby_consolidate.test.ts`.
+   - Verified `examples/baby/maths/velvet_cartridge.json` and `examples/baby/graphics/collection/data/velvet_cartridge.json` are byte-identical (`sha256:4F36BCD4E5B946A3F5EA22FA5DB1E3B61872ED74277A30FB490ED775D783454F`).
+5. **Cross-framework creative demos preserved & completed:**
+   - Preserved `examples/baby/velvet_funk/out/*` (Rev A) and `examples/baby/graphics/out/collection/*` untouched.
+   - Added `examples/baby/velvet_funk_revb/` (4-framework Velvet Funk Revision B with MP4/WAV/MIDI/SVG/PNG + cartridge) and `examples/baby/expressive_machine/` (4-framework The Expressive Machine with MIDI 2.0 UMP/MCF + MIDI 1.0 + WAV + SVG/PNG + `timestamp_gated_burst` cartridge).
+6. **Public repository preparation:**
+   - Updated [README.md](../../README.md), [ARCHITECTURE.md](baby/ARCHITECTURE.md), and [CREATIVE_COOKBOOK.md](baby/CREATIVE_COOKBOOK.md) with measured bundle footprints, runnable examples, AI-first usage, MIT attribution, and honest protocol/transport boundaries.
 
 ---
 
-## 5. Research Integration Register
+## 3. Observed Qualification Results (on `36efe34254789adca4158986ee7c003dea40acf2`)
 
-| Research Worktree / Round | Status / Finding | Disposition in `CONSOLIDATE-001` |
+| Check | Result | Notes |
 |---|---|---|
-| `simon-research-logic` Round 6 (`493daf1`) | Closed variants, exhaustive match, `Option`/`Outcome`, module interfaces, resource costs | **Adopted** canonical `TypeId` + family separation (`Option`/`Outcome`) and `ResourceBudget`-backed exhaustiveness limits; **Deferred** user generics (`USER_GENERICS_UNSUPPORTED`). |
-| `simon-research-logic` Round 5 (`1fe4baa`) | Transactional session oracle, `r5-history-zero-budget` | **Adopted** `maxHistory: 0` active-revision retention repair in `src/repl/session.ts`. |
-| `simon-research-mathematics` Round 6 (`de26fe1`) | `field-fit/1` pre-work budget gating, data-level failure values, static cost bound separation | **Adopted** charge-before-work `ResourceBudget` pattern and `mayFail` / `costBound` summary classification; **Deferred** `field-fit/1` runtime kernel addition. |
-| `simon-research-graphics` Round 6 (`a7f2024`) | `simon-cartridge/0.1` content digests, fail-closed verify, zero-authority boundary | **Adopted** content-addressed `semanticDigest` discipline and fail-closed boundary checks (`data.ts` `typeId`); **Deferred** full `CARTRIDGE-001` container format. |
-| `simon-research-music` Round 5 (`a6d7bbe`) | Native musical vocabulary pack, 0-action pure helpers, `SessionManager` dogfood | **Adopted** distinction between pure computation (`pure: true`) and capability-action construction (`constructsActions`) in `FunctionSummary`. |
+| `npm test` | **790 / 790 passed** (0 failed, 0 skipped) | Includes all core, stdlib, REPL, testing, baby_sound, baby_graphics, baby_maths, baby_connect, `baby_integration.test.ts`, and `baby_consolidate.test.ts` |
+| `node dist/src/cli.js doctor` | **`ok: true`** | `modulesChecked: 14`, `symbolsChecked: 164`, `issues: []` |
+| `node dist/src/cli.js test examples/tests/creative_suite.json --seed 42` | **5 / 5 passed** (`46 ms`) | `gfx_turtle_box`, `music_exact_rhythm`, `math_domain_refusal`, `prop_abs_nonneg`, `game_counter_sm` |
+| `node examples/baby/maths/verify.mjs` | **PASS** | All 50-batch Maths lab evidence & cartridge invariants verified |
+| `node --test dist/tests/baby_sound_midi2*.test.js` | **14 / 14 passed** | UMP encode/decode, golden vectors, MIDI 1.0 fallback loss reporting, resource bounds |
+| `node --test dist/tests/baby_consolidate.test.js dist/tests/baby_integration.test.js` | **16 / 16 passed** | Burst delivery, beat-grid consumer, Ears+Eyes, trust boundaries, purity, cartridge replay |
+| `npm run bench` (default bundles, esbuild ESM browser) | `embedded`: `44,220 B` gzip (`37,776 B` brotli); `runtime`: `47,767 B` gzip (`40,715 B` brotli); `coreHost`: `54,552 B` gzip (`46,365 B` brotli); `cartridgeTooling`: `53,130 B` gzip (`45,048 B` brotli) | Zero regression from `SIMON-BABY-INTEGRATE-004`; zero runtime dependencies (`package.json` has no `dependencies`) |
+| Browser ESM bundle check (`esbuild --platform=browser`) | **PASS** (`189 ms`) | `baby/registry.js` (508.3 KB) & `host/baby-sound-midi2.js` (34.0 KB) bundle with zero `node:*` imports |
+| Greyhound compatibility (`embed/greyhound-001` @ `e8c2e38` + `creative/baby-collection` @ `36efe34`) | **PASS** (`11 / 11` `greyhound*.test.js` passed) | `npm run build:greyhound`: active player `91,561 B` gzip (<= `102,400 B` target); verified in detached worktree then removed |
 
 ---
 
-## 6. Known Limitations & Recommendations for `CONSOLIDATE-002` / `TEST-001`
+## 4. Updated Framework Capabilities
 
-1. **Per-stream output limits & POSIX PID termination:** `runBoundedChildProcess` in `benchmarks/ai_pilot.ts` enforces `maxOutputBytes` per stream and kills direct PID on POSIX; full process-group/cgroup isolation awaits an external qualified `IsolationBackend`.
-2. **Scoped `ResourceBudget` coverage:** `ResourceBudget` is now active in `exhaustiveness.ts`; migrating lexer/parser/eval/module-graph counters onto scoped `ResourceBudget` instances can proceed incrementally in `CONSOLIDATE-002` without breaking existing `Limits` contracts.
-3. **Readiness for `TEST-001`:** `FunctionSummary` (`pure`, `mayFail`, `semanticDigest`, `canonicalTypeId`) and seeded adversarial generators provide the foundation needed for native contract-derived boundary tests, seeded property tests, and selective test invalidation in `TEST-001`.
+- **Baby Sound (`simon-lang/baby/sound`, `simon-lang/baby/midi2`):** 48-preset synth bank, 12-bit multivoice sampler with OLA tempo warp & transient slicing, ≤64-step groovebox, expressive note/control event model, MIDI 2.0 UMP Channel Voice codec, RIFF `RMID` MIDI Clip File (MCF) codec, MIDI 1.0 SMF export with explicit loss reporting, Velvet Funk (Rev A & Rev B), Tape Break, Glass Field (19-EDO), The Expressive Machine, and Artificial Ears (score, harmony, contrast, syncopation, pocket, rendered audio, Maths spectrum seam).
+- **Baby Graphics (`simon-lang/baby/graphics`):** 52 seeded procedural recipes across 8 personalities (Ink, Press, Pigment, Pixel, Optics, Field, Vector, Geometry + Pages), rational-time animation & `event_fold_value`, editable SVG & bounded raster PNG preview host, and Artificial Eyes structural/obstruction/contrast analysis.
+- **Baby Maths (`simon-lang/baby/maths`):** 50 development batches complete (157 exports): bounded expression fields & dual-number gradients, damped oscillators, low-discrepancy sampling, damped inverse fitting (`field-fit/1`), 1D radix-2 FFT & `analyzeSpectrum`, one-pole/band-limit/asym-smooth/slew-limit/biquad/filter-chain control filters, `sampleAtBeats` rational beat-domain sampling, and `explain()` narratives.
+- **Baby Connect (`simon-lang/baby/connect`):** Typed patchbay with unit/rate/signal checking, `describePatch` & `repairWires`, `ordered_queue` / `timestamp_gated` / `timestamp_gated_burst` event delivery, bounded queues & delay feedback, host-owned `MediaHandleRegistry` & `FileConnector` prototype, and portable `simon.cartridge.v1` export/import/replay.
+
+---
+
+## 5. Creative Artifact Locations & Reproducibility
+
+All four cross-framework demonstrations were executed and verified in fresh Node processes; re-running `generate.mjs` and `replay.mjs` produces identical SHA-256 digests:
+
+| Demonstration | Locations | Verified Digests & Replay |
+|---|---|---|
+| **Harmonic Engraving** (120 BPM, 4 bars, 8.0 s, seed 42) | `examples/baby/harmonic_engraving/out/` | `traceHash`: `b9cfc8c309d8c4fe955b3e5bc56384833595ac4cfb2ccecc64cb416fe8f56bf3`; WAV `10ea3184...`; MIDI `c90d29ea...`; SVG `b544f7eb...`; PNG `065f1693...` |
+| **Velvet Funk — Rev A** (98 BPM, 9 bars, ~22.04 s, seed 77) | `examples/baby/velvet_funk/out/` (preserved untouched) | `traceHash`: `d744cb1f087091f58dd2cd7817d19dd2e19f5e2074d8983f6307f89a142c21ce`; WAV `6c093c3f...`; MIDI `1a1aff4d...`; SVG `68bd1b01...`; PNG `1f392f14...` |
+| **Velvet Funk — Rev B** (98 BPM, 9 bars, ~22.04 s, seed 77) | `examples/baby/velvet_funk_revb/out/` | `traceHash`: `751c60ee54a9fc0bb2bb2cbe3e5cf1bdb49b3c95260de252f92184ff6c897a6b`; WAV `577b2fa3...`; MIDI `b91f8c94...`; SVG `6f459e36...`; PNG `4ea4f5d6...`; MP4 (`645,219 B`); `reloadMediaMatches: true` |
+| **The Expressive Machine** (108 BPM, 8 bars, ~17.78 s, seed 2026) | `examples/baby/expressive_machine/out/` | `traceHash`: `40b9509c85cce0aaa0f2e2fd7f7def8b0f41e6564187edb4948238f0fecff62b`; WAV `cf6fc066...`; MIDI `d0e4aea6...`; MCF `004dbbced80c640c5bf358aa36d5b631757b5fa038e73bd9eefa95d974394262`; SVG `67f4fe95...`; PNG `36d024c4...`; `reloadMediaMatches: true` |
+
+---
+
+## 6. Remaining Limitations (Honest Boundary)
+
+1. **MIDI 2.0 Hardware Transport & Negotiation:** Offline UMP Channel Voice encode/decode (`baby-sound-midi2.ts`) and MCF (`mcf.ts`) are verified. Live hardware MIDI port I/O, WebMIDI transport, and MIDI-CI / UMP Endpoint Discovery & Protocol Negotiation remain unimplemented and unqualified.
+2. **Real-Time Browser Audio/Canvas Loop:** Current rendering is offline and bounded (`renderBabyScore`, `createBabyGraphicsPreviewHost`). Real-time AudioWorklet / `requestAnimationFrame` scheduling is deferred.
+3. **External Host Connectors:** Only bounded in-memory / host-injected `FileConnector` prototypes are qualified; live network/MCP/OSC/WebSocket connectors remain deferred.
+4. **Live Model Evaluation:** `npm run eval:models` remains `PENDING_MODEL_ACCESS` by default (paid inference disabled without explicit authorization).
+
+---
+
+## 7. Release-Readiness Assessment & Decisions for Matthew
+
+- **Technical Readiness:** **Ready for Lucy's independent qualification.** Zero runtime dependencies, browser + Node purity verified, 790/790 integrated tests passing, default bundle sizes unchanged, and Greyhound compatibility verified.
+- **Decisions Requiring Matthew's Attention:**
+  1. **Artistic Acceptance:** Audition and visually inspect `examples/baby/velvet_funk_revb/out/velvet_funk_revb_preview.mp4` and `examples/baby/expressive_machine/out/` (`expressive_machine.wav`, `expressive_machine_hero.svg`).
+  2. **Public Release Authority:** After Lucy's independent qualification of `creative/baby-collection`, authorize merging `creative/baby-collection` (and `embed/greyhound-001` if releasing together) to `main` and flipping `private: true` in `package.json` if publishing to npm.
