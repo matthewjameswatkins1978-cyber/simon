@@ -531,6 +531,65 @@ export function filterChainAnalysis(
     stepResponse,
   }) as unknown as FilterChainAnalysis;
 }
+/** One uniform per-stage descriptor in a chain footprint. */
+export interface FilterChainStageDescriptor {
+  readonly index: number;
+  readonly op: string;
+  readonly biquadKind?: string;
+  readonly parameters: Readonly<Record<string, number>>;
+  readonly dcGain: number;
+}
+
+/** Frozen uniform stage table for a chain, with per-stage DC gains. */
+export interface FilterChainFootprint {
+  readonly kind: "filterChainFootprint";
+  readonly stageCount: number;
+  readonly sampleRateHz: number;
+  readonly stages: readonly FilterChainStageDescriptor[];
+}
+
+/**
+ * Frozen uniform stage table for a chain: validates the stage list and the
+ * shared explicit finite sampleRateHz exactly as the shipped DC summary does,
+ * then reports one descriptor per stage — { index, op, biquadKind (biquad
+ * stages only), parameters (every numeric stage field except sampleRateHz,
+ * echoed unchanged), dcGain } — where each dcGain comes from the shipped
+ * filterChainDcSummary. No filtering arithmetic of its own; parameters are
+ * echoed, not derived. Refusals propagate unchanged from the DC summary;
+ * the footprint record, stage array, every descriptor and every parameters
+ * object are frozen; deterministic.
+ */
+export function filterChainFootprint(stages: readonly FilterChainStage[]): FilterChainFootprint {
+  const dcSummary = filterChainDcSummary(stages);
+  const list = validateStages(stages);
+  const fs = dcSummary.sampleRateHz;
+  const descriptors: FilterChainStageDescriptor[] = [];
+  for (let i = 0; i < list.length; i++) {
+    const stage = list[i] as Record<string, unknown>;
+    const op = stageOp(list[i]!, i);
+    const parameters: Record<string, number> = {};
+    for (const key of Object.keys(stage)) {
+      const value = stage[key];
+      if (key !== "sampleRateHz" && typeof value === "number") parameters[key] = value;
+    }
+    const gain = dcSummary.stageGains.find((g) => g.index === i);
+    descriptors.push(
+      Object.freeze({
+        index: i,
+        op,
+        ...(op === "biquad" ? { biquadKind: String(stage.kind) } : {}),
+        parameters: Object.freeze(parameters),
+        dcGain: gain !== undefined ? gain.dcGain : Number.NaN,
+      }),
+    );
+  }
+  return Object.freeze({
+    kind: "filterChainFootprint" as const,
+    stageCount: dcSummary.stageCount,
+    sampleRateHz: fs,
+    stages: Object.freeze(descriptors),
+  }) as unknown as FilterChainFootprint;
+}
 
 /** Unit-step response summary of a chain, measured by the shared metrics. */
 export interface FilterChainStepResponse extends StepResponseMetrics {

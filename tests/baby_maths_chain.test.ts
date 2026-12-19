@@ -17,6 +17,7 @@ import {
   filterChainFrequencySummary,
   filterChainCapabilities,
   filterChainAnalysis,
+  filterChainFootprint,
   biquadGain,
   stepResponseMetrics,
   onePoleResponse,
@@ -931,4 +932,70 @@ test("T15: filterChainAnalysis runs only the analyses that apply", () => {
   // deterministic
   assert.deepEqual(filterChainAnalysis(freqs, tv, 256), aTv);
   assert.deepEqual(filterChainAnalysis(freqs, lti, 256), aLti);
+});
+
+test("T16: filterChainFootprint reports a uniform stage table with shipped DC gains", () => {
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  const E = throwsCode("EMPTY");
+  const C = throwsCode("BAD_COUNT");
+  const stages: readonly FilterChainStage[] = [
+    { op: "lowpass", cutoffHz: 4, sampleRateHz: fs },
+    { op: "biquad", kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: fs },
+    { op: "bandLimit", lowCutoffHz: 2, highCutoffHz: 40, sampleRateHz: fs },
+    { op: "asymSmooth", attackCutoffHz: 4, releaseCutoffHz: 1, sampleRateHz: fs },
+    { op: "slewLimit", maxRatePerSecond: 16, sampleRateHz: fs },
+  ];
+  const fp = filterChainFootprint(stages);
+  assert.ok(Object.isFrozen(fp));
+  assert.ok(Object.isFrozen(fp.stages));
+  assert.equal(fp.kind, "filterChainFootprint");
+  assert.equal(fp.stageCount, 5);
+  assert.equal(fp.sampleRateHz, fs);
+  // descriptors: uniform shape, ops in order, parameters echoed unchanged
+  assert.deepEqual(
+    fp.stages.map((s) => s.op),
+    ["lowpass", "biquad", "bandLimit", "asymSmooth", "slewLimit"],
+  );
+  assert.deepEqual(
+    fp.stages.map((s) => s.index),
+    [0, 1, 2, 3, 4],
+  );
+  for (const d of fp.stages) {
+    assert.ok(Object.isFrozen(d), `descriptor ${d.index} frozen`);
+    assert.ok(Object.isFrozen(d.parameters), `parameters ${d.index} frozen`);
+    assert.ok(!("sampleRateHz" in d.parameters), "rate not echoed");
+  }
+  assert.deepEqual(fp.stages[0]!.parameters, { cutoffHz: 4 });
+  assert.deepEqual(fp.stages[1]!.parameters, { cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6 });
+  assert.equal(fp.stages[1]!.biquadKind, "lowshelf");
+  assert.deepEqual(fp.stages[2]!.parameters, { lowCutoffHz: 2, highCutoffHz: 40 });
+  assert.deepEqual(fp.stages[3]!.parameters, { attackCutoffHz: 4, releaseCutoffHz: 1 });
+  assert.deepEqual(fp.stages[4]!.parameters, { maxRatePerSecond: 16 });
+  assert.equal(fp.stages[0]!.biquadKind, undefined);
+  // dcGain per stage equals the shipped DC summary exactly
+  const dc = filterChainDcSummary(stages);
+  for (const d of fp.stages) {
+    assert.equal(d.dcGain, dc.stageGains[d.index]!.dcGain, `dcGain ${d.index}`);
+  }
+  // deterministic
+  assert.deepEqual(filterChainFootprint(stages), fp);
+  // refusal propagation from the shared DC summary validation
+  assert.throws(() => filterChainFootprint([]), E);
+  assert.throws(() => filterChainFootprint(null as never), E);
+  assert.throws(() => filterChainFootprint(new Array(17).fill({ op: "lowpass", cutoffHz: 4, sampleRateHz: fs })), C);
+  assert.throws(() => filterChainFootprint([{ op: "lowpass", cutoffHz: 4 } as never]), B);
+  assert.throws(
+    () =>
+      filterChainFootprint([
+        { op: "lowpass", cutoffHz: 4, sampleRateHz: fs },
+        { op: "lowpass", cutoffHz: 4, sampleRateHz: 64 },
+      ]),
+    B
+  );
+  assert.throws(() => filterChainFootprint([{ op: "lowpass", cutoffHz: 64, sampleRateHz: fs }]), R);
+  assert.throws(
+    () => filterChainFootprint([{ op: "asymSmooth", attackCutoffHz: 4, releaseCutoffHz: 0, sampleRateHz: fs }]),
+    R
+  );
 });

@@ -70,6 +70,36 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 42: uniform stage table — `FilterChainStageDescriptor`, `FilterChainFootprint`, `filterChainFootprint`
+
+Uniform per-stage descriptor table for a chain, composed from the shipped DC
+summary validation with **no filtering arithmetic of its own**:
+`filterChainFootprint(stages)` validates the stage list and the shared
+explicit finite `sampleRateHz` exactly as `filterChainDcSummary` does, then
+reports one frozen descriptor per stage — `{ index, op, biquadKind (biquad
+stages only), parameters, dcGain }` where `parameters` echoes every numeric
+stage field except `sampleRateHz` (echoed, not derived) and each `dcGain`
+comes from the shipped `filterChainDcSummary` stage gains.
+
+Returns frozen `{ kind: "filterChainFootprint", stageCount, sampleRateHz,
+stages }`; the stage array, every descriptor and every parameters object are
+frozen; deterministic. Refusals propagate unchanged from the DC summary
+(`EMPTY`, `BAD_COUNT`, `BAD_INPUT`, stage-parameter `RANGE`).
+
+Evidence (`lab_evidence.json` fingerprint `8f2e94f6`, superseding
+`0f87ec45`): the batch-24 chain reports three descriptors —
+`lowpass{cutoffHz=4} dc 1.000000`, `biquad/lowshelf{cutoffHz=12, q=√½,
+gainDb=6} dc 1.995262`, `slewLimit{maxRatePerSecond=16} dc 1.000000` — with
+`sampleRateHz` absent from every parameters object.
+
+Tests `tests/baby_maths_chain.test.ts` T16: five-stage mixed chain, op/index
+order, parameter echo per stage kind, `biquadKind` only on biquad stages,
+per-stage `dcGain` exact equality with `filterChainDcSummary`, frozen
+record/array/descriptors/parameters, determinism, refusal matrix.
+`mustExport` and Layer C docs extended; demo adds `chainFootprint` evidence
+with two `verify.mjs` gates; receipt filed in `receipts/batch-42.md`.
+`npm test` **632/632 pass**.
+
 ## Batch 41: one-call chain analysis — `FilterChainAnalysis`, `filterChainAnalysis`
 
 Frozen one-call composition of the chain analyses, with **no filtering

@@ -84,6 +84,7 @@ import {
   filterChainFrequencySummary,
   filterChainCapabilities,
   filterChainAnalysis,
+  filterChainFootprint,
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
@@ -482,6 +483,8 @@ const chainCapabilities = filterChainCapabilities(chainStepStages);
 // summary (null); the all-LTI highpass chain has zero DC so step is null.
 const chainAnalysisTv = filterChainAnalysis([4, 7.5, 16], chainStepStages, 256);
 const chainAnalysisZero = filterChainAnalysis([4, 7.5, 16], chainResponseStages, 256);
+const chainFootprint = filterChainFootprint(chainStepStages);
+console.log(`  chain footprint: ${chainFootprint.stageCount} stage(s) at ${chainFootprint.sampleRateHz} Hz — ${chainFootprint.stages.map((s) => `${s.op}${s.biquadKind ? "/" + s.biquadKind : ""}{${Object.entries(s.parameters).map(([k, v]) => `${k}=${v}`).join(",")}} dc ${s.dcGain.toFixed(6)}`).join("; ")}`);
 console.log(`  chain analysis (time-varying): freq summary ${chainAnalysisTv.frequencySummary === null ? "skipped (null)" : "ran"}, step final ${chainAnalysisTv.stepResponse !== null ? chainAnalysisTv.stepResponse.finalValue.toFixed(6) : "null"}; (all-LTI zero-DC): freq points ${chainAnalysisZero.frequencySummary !== null ? chainAnalysisZero.frequencySummary.points.length : "null"}, step ${chainAnalysisZero.stepResponse === null ? "skipped (null)" : "ran"}`);
 const riseCutoffHz = 4;
 const riseDesignSeconds = onePoleRiseTimeSeconds(riseCutoffHz, FS_DESIGN);
@@ -591,6 +594,18 @@ const report = {
       stepResponseNull: chainAnalysisZero.stepResponse === null,
       dcGain: chainAnalysisZero.dcSummary.chainDcGain,
     },
+  },
+  chainFootprint: {
+    kind: chainFootprint.kind,
+    stageCount: chainFootprint.stageCount,
+    sampleRateHz: chainFootprint.sampleRateHz,
+    stages: chainFootprint.stages.map((s) => ({
+      index: s.index,
+      op: s.op,
+      biquadKind: s.biquadKind ?? null,
+      parameters: { ...s.parameters },
+      dcGain: s.dcGain,
+    })),
   },
   filters: {
     smoothedWalk: {

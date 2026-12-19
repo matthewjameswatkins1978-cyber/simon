@@ -54,6 +54,7 @@ import {
   filterChainFrequencySummary,
   filterChainCapabilities,
   filterChainAnalysis,
+  filterChainFootprint,
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
@@ -1286,6 +1287,50 @@ check(
     caEv.zeroDc.pointCount === 3 &&
     caEv.zeroDc.stepResponseNull === true &&
     caEv.zeroDc.dcGain === 0
+);
+
+// batch 42: filterChainFootprint replays a uniform stage table from shipped modules
+const cfEv = file.evidence.chainFootprint;
+const cfStages = [
+  { op: "lowpass", cutoffHz: 4, sampleRateHz: 128 },
+  { op: "biquad", kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: 128 },
+  { op: "slewLimit", maxRatePerSecond: 16, sampleRateHz: 128 },
+];
+const cfAgain = filterChainFootprint(cfStages);
+const cfDc = filterChainDcSummary(cfStages);
+check(
+  "chainFootprint replays from the shipped modules",
+  Object.isFrozen(cfAgain) &&
+    Object.isFrozen(cfAgain.stages) &&
+    cfAgain.kind === cfEv.kind &&
+    cfAgain.stageCount === cfEv.stageCount &&
+    cfAgain.sampleRateHz === cfEv.sampleRateHz &&
+    cfAgain.stages.length === cfEv.stages.length &&
+    cfAgain.stages.every(
+      (s, i) =>
+        Object.isFrozen(s) &&
+        Object.isFrozen(s.parameters) &&
+        s.index === cfEv.stages[i].index &&
+        s.op === cfEv.stages[i].op &&
+        (s.biquadKind ?? null) === cfEv.stages[i].biquadKind &&
+        s.dcGain === cfEv.stages[i].dcGain &&
+        Object.keys(s.parameters).length === Object.keys(cfEv.stages[i].parameters).length &&
+        Object.entries(s.parameters).every(([k, v]) => cfEv.stages[i].parameters[k] === v)
+    )
+);
+check(
+  "chainFootprint identities hold in the bundled evidence",
+  cfEv.kind === "filterChainFootprint" &&
+    cfEv.stageCount === 3 &&
+    cfEv.sampleRateHz === 128 &&
+    cfEv.stages.map((s) => s.op).join(",") === "lowpass,biquad,slewLimit" &&
+    cfEv.stages[1].biquadKind === "lowshelf" &&
+    cfEv.stages[0].biquadKind === null &&
+    cfEv.stages.every((s) => !("sampleRateHz" in s.parameters)) &&
+    cfEv.stages.every(
+      (s, i) => s.dcGain === cfDc.stageGains[i].dcGain
+    ) &&
+    cfEv.stages[1].parameters.gainDb === 6
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");
