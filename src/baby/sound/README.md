@@ -1,4 +1,4 @@
-# Simon Baby Sound (`baby.sound`) — Stage B surface
+# Simon Baby Sound (`baby.sound`) — Stage C surface
 
 Owned by Pi Music (`baby/sound-001`). Antigravity owns central registration in
 `src/library/` and `package.json` exports; this directory exports the local
@@ -12,14 +12,33 @@ contribution (`BABY_SOUND_CONTRIBUTION`) and host modules are in
 | `presets.ts` | 48-preset factory bank (5 bass, 5 lead, 5 keys, 5 pads, 4 plucked, 4 orchestral approximations, 12 drums, 4 effects, 4 experimental), 6 semantic controls, `resolvePresetParams`, `modulateSemantics` |
 | `groovebox.ts` | Pure pattern model (≤64 steps/track, polyrhythm, swing, rational microtiming, ratchets, seeded probability, choke groups), groove templates, arrangement (`chainSections`, `makeFillBar`, `varyTrack`), structural Artificial Ears, bounded SMF MIDI |
 | `composition.ts` | Four-bar demo via unchanged `solveGlobalVoicing`; chained A–B–fill–A arrangement demo |
+| `sound002.ts` | Velvet Funk: 9-bar jazz-funk arrangement (ii–V–I–VI, motif development, breakdown) |
+| `tapebreak.ts` | Tape Break: sampler-led breakbeat reslicing + deterministic break synthesis |
+| `glassfield.ts` | Glass Field: 19-EDO ambient self-sampling piece |
+| `ears.ts` | Spectrum-summary seam: consumes Maths `spectrum-analysis.v1` structurally, carrier/envelope/honesty judgements |
 | `contracts.ts` | `CreativeComponentContract` overlays (groovebox, synth voice, sampler, artificial ears) |
 | `index.ts` | `baby.sound` pure Simon library + `BabyFrameworkContribution` |
 
 Host: `src/host/baby-sound-render.ts` (grant-gated offline ADAA2-LUT renderer
 reusing unchanged `audio-synth.ts`; deterministic headroom normalization;
-rendered Artificial Ears) and `src/host/baby-sound-sampler.ts` (host-owned
-12-bit multivoice sampler ≤8 voices; pitch/reverse/loop/slice; OLA
-time-stretch, granular cloud, stutter, transient detection, linear/hold interpolation character, tempo warp)..
+rendered Artificial Ears incl. band balance, pocket) and
+`src/host/baby-sound-sampler.ts` (host-owned 12-bit multivoice sampler,
+simultaneous-voice polyphony; pitch/reverse/loop/slice; OLA time-stretch,
+tempo warp, granular cloud, stutter, linear/hold interpolation character).
+`samples` cross the host boundary only; `src/host/baby-sound-transients.ts`
+holds time-domain onset detection + transient-anchored slicing.
+
+## Artificial Ears inventory (all labelled estimates, never hearing)
+
+| Where | What |
+|---|---|
+| `analyseScore` (groovebox) | Structural: density, evenness, pitch range, velocity, accents, ratchets |
+| `analyseHarmony` (groovebox) | Set-class interval vectors, tension index (semitone + tritone share) |
+| `analyseContrast` (groovebox) | Per-section density dynamics; `-1` sentinel for fully silent sections |
+| `analyseSamples` (render) | Peak/RMS/crest, LUFS estimate, centroid/rolloff, 4-band balance, masking-risk flags, transients |
+| `analysePocket` (render) | Drum onset groups vs detected render transients (hit rate, mean/sd offset) |
+| `summarizeSpectrum` (ears) | Maths spectrum shape → carrier, envelope trend, carrier-honesty verdict |
+| `eventsForGraphicsFold` (groovebox) | Score events → Graphics `event_fold_value` shape (velocity + accent) |
 
 ## Acceptance mapping (packet checks)
 
@@ -34,5 +53,7 @@ time-stretch, granular cloud, stutter, transient detection, linear/hold interpol
 - Sampler polyphony is enforced as simultaneous voices (scheduled-window sweep), not total scheduled voices; looped/frozen voices count to window end.
 - Transient detection is time-domain energy flux with a -60dBFS floor: sub-LSB flux is ignored by design; non-window-aligned steady tones can false-positive (frequency confirmation is Maths FFT lane).
 - OLA time-stretch is texture-grade, not transient-perfect warp; granular cloud is seeded scatter, not formant-aware.
+- Pocket analysis counts co-timed drum stacks once; detector window-start bias (~-12ms at 512/22050) sits in the mean, the sd is the pocket.
 - Orchestral presets are labelled approximations (phase/FM/sine), never sampled instruments.
 - LUFS values are RMS-based estimates, not BS.1770 gated loudness.
+- Interval tension is a set-class heuristic (semitone + tritone share); 19-EDO tritone is nearest-class by construction.
