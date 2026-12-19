@@ -486,6 +486,51 @@ export function analyseContrast(sections: readonly BabyPattern[]): ArrangementCo
   };
 }
 
+// ---- Syncopation (off-grid share, exact-rational step quantisation) ----
+export interface SyncopationReport {
+  /** Steps per beat of the pattern grid; -1 when the grid is not integral. */
+  readonly stepsPerBeat: number;
+  readonly totalEvents: number;
+  readonly onBeatEvents: number;
+  readonly offBeatEvents: number;
+  /** Share of events landing off the quarter-note grid. Heuristic, not perception. */
+  readonly offBeatShare: number;
+  readonly note: string;
+}
+/**
+ * Syncopation heuristic: each event onset is quantised to the nearest grid
+ * step (exact rational round-half-up) and classified by its within-beat
+ * position. Groove push and microtiming that stay within half a step do not
+ * count as syncopation; deliberate off-grid placement does. Non-integral
+ * grids (steps per beat not an integer) fail closed rather than guessing.
+ */
+export function analyseSyncopation(score: BabyScore): SyncopationReport {
+  const sub = score.pattern.subdivisionBeats;
+  if (sub.d === 0 || (sub.d % sub.n) !== 0) {
+    bad("INVALID_METER", "subdivision must divide one beat evenly, got " + sub.n + "/" + sub.d);
+  }
+  const stepsPerBeat = sub.d / sub.n;
+  let on = 0;
+  let off = 0;
+  for (const e of score.events) {
+    const q = Math.floor(((e.onset.n * sub.d) / (e.onset.d * sub.n)) + 0.5);
+    if ((((q % stepsPerBeat) + stepsPerBeat) % stepsPerBeat) === 0) on++;
+    else off++;
+  }
+  const total = on + off;
+  return {
+    stepsPerBeat,
+    totalEvents: total,
+    onBeatEvents: on,
+    offBeatEvents: off,
+    offBeatShare: total > 0 ? off / total : 0,
+    note:
+      total === 0
+        ? "no events: nothing to classify"
+        : "off-grid share " + (total > 0 ? (off / total).toFixed(2) : "0.00") + " over " + total + " events (heuristic; push within half a step stays on-beat)",
+  };
+}
+
 // ---- Bounded SMF MIDI (format 0) ----
 function vlq(n: number): number[] {
   if (!Number.isSafeInteger(n) || n < 0) bad("INVALID_MIDI", `VLQ requires nonnegative safe integer, got ${n}`);

@@ -131,6 +131,8 @@ export { analyseHarmony } from "./groovebox.js";
 export type { HarmonyAnalysis } from "./groovebox.js";
 export { analyseContrast } from "./groovebox.js";
 export type { ArrangementContrast, SectionDensity } from "./groovebox.js";
+export { analyseSyncopation } from "./groovebox.js";
+export type { SyncopationReport } from "./groovebox.js";
 export type { CarrierSummary, SpectrumFrameView, SpectrumView } from "./ears.js";
 export type { DemoComposition } from "./composition.js";
 export { BABY_SOUND_CREATIVE_CONTRACTS } from "./contracts.js";
