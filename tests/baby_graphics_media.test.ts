@@ -104,7 +104,8 @@ test("baby.graphics field: DLA cluster grows, stays connected, and is seeded", (
   for (const c of cells) {
     if (key(c) === seedKey) continue;
     const k = key(c);
-    const [cx, cy] = k.split(",").map(Number);
+    const parts = k.split(",").map(Number);
+    const cx = parts[0]!, cy = parts[1]!;
     const neighbours = [`${cx + 1},${cy}`, `${cx - 1},${cy}`, `${cx},${cy + 1}`, `${cx},${cy - 1}`];
     assert.ok(neighbours.some((n) => set.has(n)), `cell ${k} must touch the aggregate`);
   }

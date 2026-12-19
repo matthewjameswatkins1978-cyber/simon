@@ -39,11 +39,11 @@
       "breathe": "1.0000",
       "drawOn": "0.9902",
       "stats": [
-        235,
-        4,
-        3786.372,
+        214,
+        6,
+        3575.257,
         1490,
-        1041.864
+        929.514
       ]
     },
     {
@@ -53,11 +53,11 @@
       "breathe": "1.0000",
       "drawOn": "-0.1585",
       "stats": [
-        270,
-        4,
-        5549.831,
+        249,
+        6,
+        5338.716,
         1490,
-        1041.864
+        929.514
       ]
     },
     {
@@ -67,11 +67,11 @@
       "breathe": "1.0000",
       "drawOn": "-0.2462",
       "stats": [
-        307,
-        4,
-        7401.916,
+        286,
+        6,
+        7190.801,
         1490,
-        1041.864
+        929.514
       ]
     },
     {
@@ -81,11 +81,11 @@
       "breathe": "1.0000",
       "drawOn": "0.0865",
       "stats": [
-        343,
-        4,
-        9218.265,
+        322,
+        6,
+        9007.15,
         1490,
-        1041.864
+        929.514
       ]
     },
     {
@@ -95,11 +95,11 @@
       "breathe": "1.0000",
       "drawOn": "0.0531",
       "stats": [
-        381,
-        4,
-        11070.154,
+        360,
+        6,
+        10859.039,
         1490,
-        1041.864
+        929.514
       ]
     },
     {
@@ -109,11 +109,11 @@
       "breathe": "1.0000",
       "drawOn": "-0.0331",
       "stats": [
-        416,
-        4,
-        12833.614,
+        395,
+        6,
+        12622.499,
         1490,
-        1041.864
+        929.514
       ]
     },
     {
@@ -123,11 +123,11 @@
       "breathe": "1.0000",
       "drawOn": "-0.0089",
       "stats": [
-        446,
-        4,
-        14346.22,
+        425,
+        6,
+        14135.105,
         1490,
-        1041.864
+        929.514
       ]
     },
     {
@@ -137,11 +137,11 @@
       "breathe": "1.0000",
       "drawOn": "0.0107",
       "stats": [
-        471,
-        4,
-        15570.089,
+        450,
+        6,
+        15358.974,
         1490,
-        1041.864
+        929.514
       ]
     },
     {
@@ -151,11 +151,11 @@
       "breathe": "1.0000",
       "drawOn": "0.0006",
       "stats": [
-        497,
-        4,
-        16787.894,
+        476,
+        6,
+        16576.779,
         1490,
-        1041.864
+        929.514
       ]
     },
     {
@@ -165,11 +165,11 @@
       "breathe": "1.0000",
       "drawOn": "-0.0031",
       "stats": [
-        532,
-        4,
-        18545.439,
+        511,
+        6,
+        18334.324,
         1490,
-        1041.864
+        929.514
       ]
     },
     {
@@ -179,11 +179,11 @@
       "breathe": "1.0000",
       "drawOn": "0.0004",
       "stats": [
-        568,
-        4,
-        20358.593,
+        547,
+        6,
+        20147.478,
         1490,
-        1041.864
+        929.514
       ]
     },
     {
@@ -193,11 +193,11 @@
       "breathe": "1.0000",
       "drawOn": "0.0008",
       "stats": [
-        579,
-        4,
-        20967.394,
+        558,
+        6,
+        20756.279,
         1490,
-        1041.864
+        929.514
       ]
     }
   ],
@@ -208,7 +208,7 @@
     "metrics": [
       {
         "name": "elementCount",
-        "value": 497,
+        "value": 476,
         "unit": "count",
         "precision": "exact"
       },
@@ -220,13 +220,13 @@
       },
       {
         "name": "bboxHeight",
-        "value": 1041.8637356444663,
+        "value": 861.1139184897135,
         "unit": "px",
         "precision": "exact"
       },
       {
         "name": "uniqueColours",
-        "value": 4,
+        "value": 6,
         "unit": "count",
         "precision": "exact"
       },
@@ -244,37 +244,37 @@
       },
       {
         "name": "contrastMin",
-        "value": 4.15,
+        "value": 5.61,
         "unit": "ratio",
         "precision": "exact"
       },
       {
         "name": "contrastFailures",
-        "value": 1,
+        "value": 0,
         "unit": "count",
         "precision": "exact"
       },
       {
         "name": "coverageRatio",
-        "value": 0.451,
+        "value": 0.494,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "negativeSpace",
-        "value": 0.549,
+        "value": 0.506,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "edgeDensity",
-        "value": 0.0107,
+        "value": 0.0129,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "overlapPairs",
-        "value": 665,
+        "value": 660,
         "unit": "count",
         "precision": "exact"
       },
@@ -286,37 +286,37 @@
       },
       {
         "name": "textObstructions",
-        "value": 4,
+        "value": 0,
         "unit": "count",
         "precision": "approximate"
       },
       {
         "name": "symmetryScore",
-        "value": 0.888,
+        "value": 0.891,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "weightQ1",
-        "value": 0.243,
+        "value": 0.339,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "weightQ2",
-        "value": 0.466,
+        "value": 0.492,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "weightQ3",
-        "value": 0.218,
+        "value": 0.123,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "weightQ4",
-        "value": 0.072,
+        "value": 0.046,
         "unit": "ratio",
         "precision": "approximate"
       },
@@ -329,14 +329,12 @@
     ],
     "descriptors": [
       "mid-density",
-      "text-contrast-risk",
+      "text-legible",
       "near-symmetric",
       "weight-concentrated"
     ],
     "warnings": [
-      "1 text element(s) below WCAG AA 4.5:1 against the background",
-      "bbox overlaps are numerous; check occlusion intent",
-      "text is crossed by 4 other element(s); check legibility"
+      "bbox overlaps are numerous (expected for layered texture); unintended occlusion shows up in textObstructions"
     ],
     "uncertainty": [
       "visual weight is a geometric ink proxy (area x opacity); colour salience is not modelled",
@@ -347,9 +345,6 @@
   },
   "clipped": [
     1,
-    8,
-    70,
-    93,
-    114
+    6
   ]
 }

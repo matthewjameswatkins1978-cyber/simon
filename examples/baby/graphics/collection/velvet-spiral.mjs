@@ -115,7 +115,8 @@ for (let i = 0; i < 120; i++) {
   const mag = Math.hypot(gx, gy) || 1;
   const f = evalNode(E.stippleField.tree, px, py);
   const disp = f * 16;
-  particles.push(toCanvas([px + (gx / mag) * disp * 0.01, py + (gy / mag) * disp * 0.01]));
+  const placed = toCanvas([px + (gx / mag) * disp * 0.01, py + (gy / mag) * disp * 0.01]);
+  if (placed.y > 210) particles.push(placed); // keep the title band clear
 }
 
 const tile = call("gfx.geometry_wallpaper", [
@@ -168,9 +169,9 @@ function frameScene(beatNum) {
       el({ shape: "line", x1: X0, y1: BASE + 6, x2: X0 + 36 * PXB, y2: BASE + 6, strokeWidth: 1.5, stroke: INK }),
       el({ shape: "line", x1: X0 + beatNum * PXB, y1: 210, x2: X0 + beatNum * PXB, y2: BASE + 12, strokeWidth: 1.5, stroke: RUST, opacity: 0.7 }),
       el({ shape: "text", x: 90, y: 110, size: 52, content: "VELVET SPIRAL", fill: INK }),
-      el({ shape: "text", x: 92, y: 152, size: 21, content: "three lanes, one groove — sound · maths · graphics", fill: "#6b5d4d" }),
+      el({ shape: "text", x: 92, y: 152, size: 21, content: "three lanes, one groove — sound · maths · graphics", fill: "#57493a" }),
       el({ shape: "line", x1: 92, y1: 176, x2: 640, y2: 176, strokeWidth: 3, stroke: RUST }),
-      el({ shape: "text", x: X0 + beatNum * PXB + 6, y: 200, size: 17, content: `beat ${beatNum}`, fill: RUST }),
+      el({ shape: "text", x: X0 + beatNum * PXB + 10, y: 196, size: 17, content: `beat ${beatNum}`, fill: "#a33a1c" }),
     ],
   };
 }
