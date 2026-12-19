@@ -102,9 +102,9 @@ bedEls.push(centerText(112, "8 BARS AT 108 - MICROTONAL LEAD / ARTICULATED CHORD
 bedEls.push(centerText(H - 28, "PI MUSIC x PI GRAPHICS - MIDI2-001 section 7", 13, PAPER, 0.6));
 
 /* ---------- expressive layers (data-gated) ---------- */
-// groove push rendering: unit/direction confirmed against Pi Music source (addRat = rational beats) + their reply
-const PUSH_UNIT_BEATS = true; // "1/80" read as beats (their addRat(offset, onset) convention)
-const PUSH_SIGN = 1; // +push = later than grid (addRat adds); flip to -1 if they confirm "ahead"
+// groove push rendering: unit/direction confirmed by Pi Music correction (2026-12-19):
+// push values are QUARTER-BEATS (1/80 = 1.74ms at 108bpm), +push = later than grid (addRat adds)
+const PUSH_SIGN = 1;
 const beatAt = (b) => marginX + (beatNum(b) / 32) * (W - 2 * marginX);
 const bassEls = [];
 const grooveEls = [];
@@ -120,10 +120,10 @@ const grooveSections = Array.isArray(fold?.groove) ? fold.groove : [];
 const pxPerBeat = (W - 2 * marginX) / 32;
 const groovePushPx = (bar) => {
   const g = grooveSections.find((s) => bar >= Number(s.fromBar) && bar <= Number(s.toBar));
-  if (!g || !PUSH_UNIT_BEATS) return 0;
-  return PUSH_SIGN * parseRat(g.push) * pxPerBeat * GROOVE_MAG;
+  if (!g) return 0;
+  return PUSH_SIGN * (parseRat(g.push) / 4) * pxPerBeat * GROOVE_MAG; // quarter-beats -> whole beats
 };
-const GROOVE_MAG = 45; // magnification: max push (1/30) -> ~66px; true offsets are sub-pixel at this scale (labeled)
+const GROOVE_MAG = 180; // magnification: max push (1/30 quarter-beat) -> ~66px; true offsets are ~1.7-4.6ms (sub-pixel, labeled)
 
 if (fold) {
   dataNote = "fold loaded";
@@ -132,8 +132,8 @@ if (fold) {
     for (let bar = 1; bar <= 8; bar++) {
       const xGrid = marginX + ((bar - 1) * 4 * pxPerBeat);
       const xPush = xGrid + groovePushPx(bar);
-      grooveEls.push(el({ shape: "line", x1: xGrid, y1: tapeY - 26, x2: xGrid, y2: tapeY + 26, stroke: PAPER, strokeWidth: 1, opacity: 0.3 })); // ghost = grid
-      grooveEls.push(el({ shape: "line", x1: xPush, y1: tapeY - 34, x2: xPush, y2: tapeY + 34, stroke: BRASS, strokeWidth: 2.5, opacity: 0.95 })); // pushed
+      void xPush; // true push is sub-pixel on this tape; the magnified band below carries the structure
+      grooveEls.push(el({ shape: "line", x1: xGrid, y1: tapeY - 26, x2: xGrid, y2: tapeY + 26, stroke: PAPER, strokeWidth: 1, opacity: 0.35 })); // grid reference
     }
     // section step-band: push magnitude per section (magnified, labeled)
     const bandY = bedBottom - 130;
@@ -141,12 +141,12 @@ if (fold) {
     for (const g of grooveSections) {
       const x1 = marginX + (Number(g.fromBar) - 1) * 4 * pxPerBeat;
       const x2 = marginX + (Number(g.toBar)) * 4 * pxPerBeat;
-      const off = PUSH_SIGN * parseRat(g.push) * pxPerBeat * GROOVE_MAG;
+      const off = PUSH_SIGN * (parseRat(g.push) / 4) * pxPerBeat * GROOVE_MAG; // quarter-beats -> whole beats
       grooveEls.push(el({ shape: "line", x1, y1: bandY - off, x2, y2: bandY - off, stroke: BRASS, strokeWidth: 3, opacity: 0.9 }));
       grooveEls.push(el({ shape: "line", x1: x2, y1: bandY, x2: x2, y2: bandY - off, stroke: BRASS, strokeWidth: 1, opacity: 0.5 }));
       grooveEls.push(el({ shape: "text", x: x1 + 6, y: bandY - off - 8, content: `push ${g.push}`, size: 12, fill: BRASS, opacity: 0.85 }));
     }
-    grooveEls.push(el({ shape: "text", x: marginX + 6, y: bandY + 26, content: `INTENDED GROOVE PUSH - ${grooveSections.length} sections, x${GROOVE_MAG} (metadata: +push = later than grid; event onsets not yet shifted)`, size: 13, fill: BRASS, opacity: 0.75 }));
+    grooveEls.push(el({ shape: "text", x: marginX + 6, y: bandY + 26, content: `GROOVE PUSH APPLIED - ${grooveSections.length} sections, x${GROOVE_MAG} (onsets shifted in fold; true offsets 1.7-4.6ms, +push = later)`, size: 13, fill: BRASS, opacity: 0.75 }));
     dataNote += ` / groove(${grooveSections.length})`;
   }
   if (has("velocity")) {

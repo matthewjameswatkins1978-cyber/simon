@@ -1,7 +1,7 @@
 {
   "width": 1600,
   "height": 1150,
-  "elements": 445,
+  "elements": 437,
   "foldLoaded": true,
   "dataNote": "fold loaded / groove(3) / velocity(144) / accent(9) / bends(16) / articulations(144)",
   "report": {
@@ -11,13 +11,13 @@
     "metrics": [
       {
         "name": "elementCount",
-        "value": 445,
+        "value": 437,
         "unit": "count",
         "precision": "exact"
       },
       {
         "name": "bboxWidth",
-        "value": 1445,
+        "value": 1444.4453125,
         "unit": "px",
         "precision": "exact"
       },
@@ -59,25 +59,25 @@
       },
       {
         "name": "coverageRatio",
-        "value": 0.908,
+        "value": 0.904,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "negativeSpace",
-        "value": 0.092,
+        "value": 0.096,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "edgeDensity",
-        "value": 0.0445,
+        "value": 0.0442,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "overlapPairs",
-        "value": 1250,
+        "value": 1249,
         "unit": "count",
         "precision": "exact"
       },
@@ -95,31 +95,31 @@
       },
       {
         "name": "symmetryScore",
-        "value": 0.898,
+        "value": 0.897,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "weightQ1",
-        "value": 0.334,
+        "value": 0.337,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "weightQ2",
-        "value": 0.164,
+        "value": 0.166,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "weightQ3",
-        "value": 0.268,
+        "value": 0.265,
         "unit": "ratio",
         "precision": "approximate"
       },
       {
         "name": "weightQ4",
-        "value": 0.233,
+        "value": 0.231,
         "unit": "ratio",
         "precision": "approximate"
       },
