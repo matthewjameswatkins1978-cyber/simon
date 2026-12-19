@@ -292,6 +292,54 @@ export const OPTICS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene(scene.background, elements);
     },
   },
+  {
+    name: "gfx.optics_bokeh",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "scene", type: TYPE_SCENE },
+      { name: "amount", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Bokeh defocus: bright highlights scatter into soft-edged discs at seeded offsets - the out-of-focus highlight ghosts of fast lenses (amount in [0,1]; zero is identity)",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const scene = args[0] as unknown as { kind: string; background: string; elements: ReadonlyArray<Record<string, unknown>> };
+      if (!scene || scene.kind !== "scene" || !Array.isArray(scene.elements)) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.optics_bokeh.scene must be a graphic_scene");
+      }
+      const amount = clamp01(assertFinite(args[1], "gfx.optics_bokeh.amount"));
+      const seed = assertSeed(args[2], "gfx.optics_bokeh.seed");
+      if (amount === 0) {
+        return mkScene(scene.background, scene.elements.map((e) => freezeRec({ ...e })));
+      }
+      const out: unknown[] = [];
+      for (const e of scene.elements) {
+        const fill = e.fill as string;
+        const bright = fill !== "none" && HEX_RE.test(fill) && relativeLuminance(fill) > 0.6;
+        if (bright) {
+          const base = (e.r as number) || Math.max(e.width as number, e.height as number) || 10;
+          const ghosts = 1 + Math.floor(hash2(out.length, 37, seed) * 3);
+          for (let g = 0; g < ghosts; g++) {
+            const ang = hash2(out.length, 41 + g, seed) * Math.PI * 2;
+            const dist = base * (1.6 + hash2(out.length, 47 + g, seed) * 3.2) * (0.5 + amount);
+            out.push(mkEl({
+              shape: "circle",
+              cx: ((e.cx as number) || (e.x as number)) + Math.cos(ang) * dist,
+              cy: ((e.cy as number) || (e.y as number)) + Math.sin(ang) * dist,
+              r: base * (0.45 + amount * 0.75),
+              fill, opacity: 0.14 + amount * 0.2,
+            }));
+          }
+        }
+        out.push(freezeRec({ ...e }));
+        if (out.length > 480) break;
+      }
+      assertElementCount(out.length, "gfx.optics_bokeh");
+      return mkScene(scene.background, out);
+    },
+  },
 ]);
 
 

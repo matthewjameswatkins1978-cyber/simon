@@ -313,6 +313,43 @@ test("baby.graphics families: automatic scribble, op-art warping and wet smudge"
   assert.notDeepEqual(sm, call("gfx.pigment_smudge", [base, 0.8, 6]));
   assert.throws(() => call("gfx.pigment_smudge", [{ kind: "nope" } as unknown as SimonValue, 0.5, 1]), DataBoundaryError);
 });
+test("baby.graphics families: maze growth, paper stock and bokeh ghosts", () => {
+  // maze: perfect maze via DFS - one wall set, deterministic, size-bounded
+  const mz = call("gfx.pixel_maze", [12, 16, 5]) as unknown as SceneRec;
+  assert.ok(mz.elements.length > 40, "maze prints walls");
+  assert.ok(mz.elements.length <= 500);
+  assert.deepEqual(mz, call("gfx.pixel_maze", [12, 16, 5]));
+  assert.notDeepEqual(mz, call("gfx.pixel_maze", [12, 16, 6]));
+  // structural: every wall is a unit segment aligned to the grid
+  for (const el of mz.elements) {
+    assert.equal(el.shape, "line");
+    const dx = Math.abs(el.x2 - el.x1), dy = Math.abs(el.y2 - el.y1);
+    assert.ok((dx === 16 && dy === 0) || (dx === 0 && dy === 16), "unit grid wall");
+  }
+  assert.throws(() => call("gfx.pixel_maze", [1, 16, 5]), DataBoundaryError);
+
+  // paper: fibres + speckles on a transparent stock; fibre raises material
+  const pp = call("gfx.press_paper", [400, 300, 0.2, 3]) as unknown as SceneRec;
+  const rough = call("gfx.press_paper", [400, 300, 0.9, 3]) as unknown as SceneRec;
+  assert.equal(pp.background, "none", "paper is an overlay");
+  assert.ok(rough.elements.length > pp.elements.length, "fibre raises material count");
+  assert.deepEqual(pp, call("gfx.press_paper", [400, 300, 0.2, 3]));
+  assert.throws(() => call("gfx.press_paper", [0, 300, 0.2, 3]), DataBoundaryError);
+
+  // bokeh: bright highlights scatter ghosts; zero identity
+  const base = {
+    kind: "scene", background: "#101820",
+    elements: [mkEl({ shape: "circle", cx: 60, cy: 60, r: 8, fill: "#ffe9a8" }), mkEl({ shape: "circle", cx: 200, cy: 60, r: 8, fill: "#20140c" })],
+  } as unknown as SimonValue;
+  const z = call("gfx.optics_bokeh", [base, 0, 5]) as unknown as SceneRec;
+  assert.equal(JSON.stringify(z), JSON.stringify(base), "zero bokeh is identity");
+  const b1 = call("gfx.optics_bokeh", [base, 0.8, 5]) as unknown as SceneRec;
+  assert.ok(b1.elements.length > 3, "bright highlight scatters ghosts");
+  const dark = b1.elements.filter((e) => e.fill === "#20140c");
+  assert.equal(dark.length, 1, "dark shapes scatter nothing");
+  assert.deepEqual(b1, call("gfx.optics_bokeh", [base, 0.8, 5]));
+  assert.notDeepEqual(b1, call("gfx.optics_bokeh", [base, 0.8, 6]));
+});
 test("baby.graphics ink: engrave builds tone by line-weight travel", () => {
   const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 200 }, { x: 0, y: 200 }];
   const e = call("gfx.ink_engrave", [region, 0.1, 1, 0, 24, 3]) as unknown as SceneRec;

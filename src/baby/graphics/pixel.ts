@@ -21,7 +21,7 @@ import {
 } from "../../core/types.js";
 import { assertFinite, assertHex, clamp01, freezeRec } from "./color.js";
 import { COLOR_FUNCTIONS } from "./color.js";
-import { assertSeed, hash2, assertCount, valueNoise2 } from "./noise.js";
+import { assertSeed, hash2, assertCount, valueNoise2, mulberry32 } from "./noise.js";
 import {
   TYPE_PT,
   TYPE_SCENE,
@@ -401,6 +401,67 @@ export const PIXEL_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
         if (elements.length > 500) break;
       }
       assertElementCount(elements.length, "gfx.pixel_plasma");
+      return mkScene("#f2ede2", elements);
+    },
+  },
+  {
+    name: "gfx.pixel_maze",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "size", type: TYPE_NUM },
+      { name: "cell", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Computer-art maze (the 1-bit classics): a perfect maze grown by randomised depth-first search, walls printed as line segments - the 'Amazing' era of maze art as a genuine process",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const size = assertCount(args[0], "gfx.pixel_maze.size", 22);
+      const cell = assertFinite(args[1], "gfx.pixel_maze.cell");
+      const seed = assertSeed(args[2], "gfx.pixel_maze.seed");
+      if (size < 2) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.pixel_maze.size must be >= 2");
+      }
+      if (cell <= 0 || cell > 1000) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.pixel_maze.cell must be in (0,1000], got ${cell}`);
+      }
+      const rng = mulberry32(seed);
+      // randomised DFS: wall[x][y] bit 1 = right wall, bit 2 = bottom wall
+      const wall = new Uint8Array(size * size);
+      wall.fill(3);
+      const seen = new Uint8Array(size * size);
+      const stack: Array<[number, number]> = [[0, 0]];
+      seen[0] = 1;
+      while (stack.length > 0) {
+        const [cx, cy] = stack[stack.length - 1]!;
+        const nbrs: Array<[number, number, number]> = [];
+        if (cx + 1 < size && !seen[cy * size + cx + 1]!) nbrs.push([cx + 1, cy, 0]);
+        if (cx - 1 >= 0 && !seen[cy * size + cx - 1]!) nbrs.push([cx - 1, cy, 0]);
+        if (cy + 1 < size && !seen[(cy + 1) * size + cx]!) nbrs.push([cx, cy + 1, 1]);
+        if (cy - 1 >= 0 && !seen[(cy - 1) * size + cx]!) nbrs.push([cx, cy - 1, 1]);
+        if (nbrs.length === 0) { stack.pop(); continue; }
+        const [nx, ny, dir] = nbrs[Math.floor(rng() * nbrs.length)]!;
+        // carve the shared wall
+        if (dir === 0) {
+          if (nx > cx) wall[cy * size + cx]! &= ~1; else wall[cy * size + nx]! &= ~1;
+        } else {
+          if (ny > cy) wall[cy * size + cx]! &= ~2; else wall[ny * size + cx]! &= ~2;
+        }
+        seen[ny * size + nx] = 1;
+        stack.push([nx, ny]);
+      }
+      const elements: unknown[] = [];
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const w = wall[y * size + x]!;
+          if ((w & 1) === 1) elements.push(mkEl({ shape: "line", x1: (x + 1) * cell, y1: y * cell, x2: (x + 1) * cell, y2: (y + 1) * cell, strokeWidth: 1.6, stroke: "#1a1410" }));
+          if ((w & 2) === 2) elements.push(mkEl({ shape: "line", x1: x * cell, y1: (y + 1) * cell, x2: (x + 1) * cell, y2: (y + 1) * cell, strokeWidth: 1.6, stroke: "#1a1410" }));
+          if (elements.length > 480) break;
+        }
+        if (elements.length > 480) break;
+      }
+      assertElementCount(elements.length, "gfx.pixel_maze");
       return mkScene("#f2ede2", elements);
     },
   },

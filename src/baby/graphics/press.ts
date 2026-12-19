@@ -285,5 +285,53 @@ export const PRESS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene(scene.background, out);
     },
   },
+  {
+    name: "gfx.press_paper",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "width", type: TYPE_NUM },
+      { name: "height", type: TYPE_NUM },
+      { name: "fiber", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Paper material overlay: fibrous strokes and speckles across the sheet - the stock itself as texture (fiber in [0,1] sets how raw the paper feels); lay it over artwork as a top layer",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const width = assertFinite(args[0], "gfx.press_paper.width");
+      const height = assertFinite(args[1], "gfx.press_paper.height");
+      const fiber = clamp01(assertFinite(args[2], "gfx.press_paper.fiber"));
+      const seed = assertSeed(args[3], "gfx.press_paper.seed");
+      if (width <= 0 || width > 10000 || height <= 0 || height > 10000) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.press_paper dimensions must be in (0,10000]");
+      }
+      const rng = mulberry32(seed);
+      const elements: unknown[] = [];
+      const fibers = Math.round(40 + fiber * 160);
+      for (let i = 0; i < fibers && elements.length < 460; i++) {
+        const x = rng() * width, y = rng() * height;
+        const ang = rng() * Math.PI;
+        const len = (2 + rng() * 10) * (0.5 + fiber);
+        elements.push(mkEl({
+          shape: "line",
+          x1: x, y1: y, x2: x + Math.cos(ang) * len, y2: y + Math.sin(ang) * len,
+          strokeWidth: 0.3 + rng() * 0.5,
+          stroke: "#8a7d68", opacity: 0.12 + rng() * 0.22,
+        }));
+      }
+      const speckles = Math.round(20 + fiber * 80);
+      for (let i = 0; i < speckles && elements.length < 500; i++) {
+        elements.push(mkEl({
+          shape: "circle", cx: rng() * width, cy: rng() * height,
+          r: 0.4 + rng() * 1.2,
+          fill: "#6b5d4d", opacity: 0.1 + rng() * 0.25,
+        }));
+      }
+      assertElementCount(elements.length, "gfx.press_paper");
+      return mkScene("none", elements);
+    },
+  },
 ]);
+
 

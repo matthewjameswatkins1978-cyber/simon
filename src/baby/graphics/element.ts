@@ -77,9 +77,10 @@ export function mkEl(fields: Record<string, unknown>): Record<string, unknown> {
 }
 
 export function mkScene(background: string, elements: readonly unknown[]): SimonValue {
+  // std.scene convention: background may be "none" (transparent overlay layers)
   return freezeRec({
     kind: "scene",
-    background: assertHex(background, "scene.background"),
+    background: background === "none" ? "none" : assertHex(background, "scene.background"),
     elements: Object.freeze(elements.slice()),
   }) as unknown as SimonValue;
 }
