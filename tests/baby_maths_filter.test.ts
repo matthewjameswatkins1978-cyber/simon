@@ -12,6 +12,7 @@ import {
   onePoleCutoffForRiseTime,
   onePoleSettlingTimeSeconds,
   onePoleCutoffForSettlingTime,
+  onePoleTimeDesign,
   onePoleGain,
   onePoleResponse,
   filterSamples,
@@ -1060,4 +1061,49 @@ test("T26: one-pole settling-time design helpers are closed-form inverses", () =
   const edge = ln50 / (Math.PI * fs);
   assert.ok(onePoleCutoffForSettlingTime(edge + 1e-9, fs) < fs / 2);
   assert.throws(() => onePoleCutoffForSettlingTime(edge - 1e-9, fs), R);
+});
+
+test("T27: onePoleTimeDesign bundles the closed-form time quantities and refuses like its helpers", () => {
+  const R = throwsCode("RANGE");
+  const fs = 128;
+  const fc = 4;
+  const d = onePoleTimeDesign(fc, fs);
+  assert.ok(Object.isFrozen(d));
+  assert.equal(d.cutoffHz, fc);
+  assert.equal(d.sampleRateHz, fs);
+  assert.equal(d.alpha, onePoleAlpha(fc, fs));
+  assert.equal(d.riseTimeSeconds, onePoleRiseTimeSeconds(fc, fs));
+  assert.equal(d.settlingTimeSeconds, onePoleSettlingTimeSeconds(fc, fs));
+  assert.equal(d.nyquistHz, fs / 2);
+  assert.equal(d.cutoffFractionOfNyquist, fc / (fs / 2));
+  assert.ok(Math.abs(d.tauSeconds - 1 / (2 * Math.PI * fc)) <= 1e-15 * d.tauSeconds);
+  // alpha -> tau identity: -1/(fs ln(1-alpha)) equals 1/(2*pi*fc)
+  assert.ok(Math.abs(-1 / (fs * Math.log(1 - d.alpha)) - d.tauSeconds) <= 1e-12 * d.tauSeconds);
+  assert.ok(Math.abs(d.riseTimeSeconds - d.tauSeconds * Math.log(9)) <= 1e-14 * d.riseTimeSeconds);
+  assert.ok(Math.abs(d.settlingTimeSeconds - d.tauSeconds * Math.log(50)) <= 1e-14 * d.settlingTimeSeconds);
+  assert.ok(d.cutoffFractionOfNyquist > 0 && d.cutoffFractionOfNyquist < 1);
+  // deterministic and rate changes only touch rate-dependent fields
+  assert.deepEqual(onePoleTimeDesign(fc, fs), d);
+  const half = onePoleTimeDesign(fc, fs * 2);
+  assert.equal(half.alpha, onePoleAlpha(fc, fs * 2));
+  assert.equal(half.tauSeconds, d.tauSeconds);
+  assert.equal(half.riseTimeSeconds, d.riseTimeSeconds);
+  assert.equal(half.settlingTimeSeconds, d.settlingTimeSeconds);
+  assert.equal(half.nyquistHz, fs);
+  assert.equal(half.cutoffFractionOfNyquist, fc / fs);
+  // boundary just below Nyquist stays in (0, 1)
+  const edge = onePoleTimeDesign(fs / 2 - 1e-9, fs);
+  assert.ok(edge.cutoffFractionOfNyquist < 1 && edge.cutoffFractionOfNyquist > 0.999999);
+  // refusals propagate as RANGE
+  assert.throws(() => onePoleTimeDesign(0, fs), R);
+  assert.throws(() => onePoleTimeDesign(-1, fs), R);
+  assert.throws(() => onePoleTimeDesign(Number.NaN, fs), R);
+  assert.throws(() => onePoleTimeDesign(fs / 2, fs), R);
+  assert.throws(() => onePoleTimeDesign(fs / 2 + 1e-9, fs), R);
+  assert.throws(() => onePoleTimeDesign(1e-320, fs), R);
+  assert.throws(() => onePoleTimeDesign(fc, 0), R);
+  assert.throws(() => onePoleTimeDesign(fc, -1), R);
+  assert.throws(() => onePoleTimeDesign(fc, Number.NaN), R);
+  assert.throws(() => onePoleTimeDesign(fc, Number.POSITIVE_INFINITY), R);
+  assert.throws(() => onePoleTimeDesign(fc, undefined as never), R);
 });

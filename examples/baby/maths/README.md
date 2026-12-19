@@ -70,6 +70,48 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 27: one-pole time-design summary — `onePoleTimeDesign`
+
+Bundles the shipped one-pole design quantities for a single cutoff/rate pair
+into one frozen, inspectable record for renderers and lab evidence — **no new
+filtering arithmetic**. `onePoleTimeDesign(cutoffHz, sampleRateHz)` composes
+`onePoleAlpha`, `onePoleRiseTimeSeconds` and `onePoleSettlingTimeSeconds`, and
+adds only the continuous time constant `tauSeconds = 1/(2π cutoffHz)` and the
+Nyquist position:
+
+```ts
+interface OnePoleTimeDesign {
+  cutoffHz; sampleRateHz;
+  alpha;                    // 1 − exp(−2π fc/fs)
+  tauSeconds;               // 1/(2π fc)
+  riseTimeSeconds;          // ln(9)/(2π fc), analytic continuous 10–90 %
+  settlingTimeSeconds;      // ln(50)/(2π fc), analytic continuous 2 %
+  nyquistHz;                // fs/2
+  cutoffFractionOfNyquist;  // fc/(fs/2), in (0, 1)
+}
+```
+
+Every refusal propagates as `RANGE` from the shipped helpers: non-positive or
+non-finite rate/cutoff, cutoff at or above Nyquist, alpha underflow; the record
+additionally requires `0 < cutoffFractionOfNyquist < 1`. Values are frozen and
+deterministic.
+
+Evidence from the demo / evidence bundle (`lab_evidence.json` fingerprint
+`56b35c28`, superseding `9706d9a5`): at `4 Hz / 128 Hz`:
+`alpha = 0.17827504196612276`, `tauSeconds = 0.039788735772973836`,
+`riseTimeSeconds = 0.08742478814151496`,
+`settlingTimeSeconds = 0.1556544497007755`, `nyquistHz = 64`,
+`cutoffFractionOfNyquist = 0.0625` (6.25 % of Nyquist).
+
+Tests `tests/baby_maths_filter.test.ts` T27: frozen deterministic record equal
+field-for-field to the shipped helpers, hand `tau = 1/(2π fc)`, alpha→tau
+identity `−1/(fs ln(1 − alpha)) = tau` to `1e-12` relative, `rise = tau ln 9`
+and `settling = tau ln 50`, rate doubling changes only rate-dependent fields,
+boundary just below Nyquist stays inside `(0, 1)`, and full `RANGE` refusal
+matrix. `mustExport`, Layer C docs extended; demo §9y adds `timeDesign`
+evidence with two `verify.mjs` replay/identity gates. `npm test` **617/617
+pass**.
+
 ## Batch 26: one-pole settling-time design helpers — `onePoleSettlingTimeSeconds`, `onePoleCutoffForSettlingTime`
 
 Extends batch 25's closed-form time design to the 2% settling band with **no

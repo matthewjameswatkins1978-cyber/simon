@@ -199,6 +199,59 @@ export function onePoleCutoffForSettlingTime(settlingSeconds: number, sampleRate
   return fc;
 }
 
+/** Frozen summary of the one-pole time-domain design quantities at one cutoff/rate. */
+export interface OnePoleTimeDesign {
+  readonly cutoffHz: number;
+  readonly sampleRateHz: number;
+  /** alpha = 1 - exp(-2*pi*cutoffHz/sampleRateHz). */
+  readonly alpha: number;
+  /** Continuous time constant tau = 1/(2*pi*cutoffHz), in seconds. */
+  readonly tauSeconds: number;
+  /** Analytic continuous 10-90% rise ln(9)/(2*pi*cutoffHz), in seconds. */
+  readonly riseTimeSeconds: number;
+  /** Analytic continuous 2% settling time ln(50)/(2*pi*cutoffHz), in seconds. */
+  readonly settlingTimeSeconds: number;
+  /** Nyquist frequency sampleRateHz/2, in Hz. */
+  readonly nyquistHz: number;
+  /** cutoffHz / nyquistHz, in (0, 1). */
+  readonly cutoffFractionOfNyquist: number;
+}
+
+/**
+ * Compact inspectable design record for one-pole smoothing at a cutoff:
+ * alpha, continuous time constant tau = 1/(2*pi*cutoffHz), analytic 10-90%
+ * rise ln(9)/(2*pi*cutoffHz), analytic 2% settling ln(50)/(2*pi*cutoffHz),
+ * Nyquist frequency and how far the cutoff sits below Nyquist. Composes the
+ * shipped helpers (onePoleAlpha and the two time design functions) with only
+ * tau = 1/(2*pi*cutoffHz) and the Nyquist ratio added; every refusal
+ * propagates as RANGE from those helpers (rate/cutoff non-positive or
+ * non-finite, cutoff at/above Nyquist, alpha underflow). The record is frozen.
+ */
+export function onePoleTimeDesign(cutoffHz: number, sampleRateHz: number): OnePoleTimeDesign {
+  const alpha = onePoleAlpha(cutoffHz, sampleRateHz);
+  const riseTimeSeconds = onePoleRiseTimeSeconds(cutoffHz, sampleRateHz);
+  const settlingTimeSeconds = onePoleSettlingTimeSeconds(cutoffHz, sampleRateHz);
+  const tauSeconds = 1 / (2 * Math.PI * cutoffHz);
+  const nyquistHz = sampleRateHz / 2;
+  const cutoffFractionOfNyquist = cutoffHz / nyquistHz;
+  if (!isFin(tauSeconds) || !(tauSeconds > 0)) {
+    fail("RANGE", `cutoffHz ${cutoffHz} gives a non-finite or zero time constant`);
+  }
+  if (!isFin(cutoffFractionOfNyquist) || !(cutoffFractionOfNyquist > 0) || !(cutoffFractionOfNyquist < 1)) {
+    fail("RANGE", `cutoffFractionOfNyquist ${String(cutoffFractionOfNyquist)} must lie in (0, 1)`);
+  }
+  return Object.freeze({
+    cutoffHz,
+    sampleRateHz,
+    alpha,
+    tauSeconds,
+    riseTimeSeconds,
+    settlingTimeSeconds,
+    nyquistHz,
+    cutoffFractionOfNyquist,
+  });
+}
+
 /**
  * Steady-state magnitude response |H| of the exact discrete recursion at
  * frequency freqHz (Hz). Independent linear-systems formula, exposed so

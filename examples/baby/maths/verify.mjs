@@ -26,6 +26,7 @@ import {
   onePoleCutoffForRiseTime,
   onePoleSettlingTimeSeconds,
   onePoleCutoffForSettlingTime,
+  onePoleTimeDesign,
   onePoleGain,
   onePoleResponse,
   jitterWalkControl,
@@ -695,6 +696,34 @@ check(
     stEv.stepSettleSeconds === stEv.stepSettleSamples / stEv.sampleRateHz &&
     stEv.stepSettleSeconds >= stEv.settlingTimeSeconds &&
     stEv.stepSettleSeconds < stEv.settlingTimeSeconds + 1 / stEv.sampleRateHz
+);
+
+// batch 27: one-pole time-design summary replays and satisfies closed forms
+const tdEv = file.evidence.timeDesign;
+const tdAgain = onePoleTimeDesign(tdEv.cutoffHz, tdEv.sampleRateHz);
+check(
+  "timeDesign summary replays from the shipped modules",
+  tdAgain.cutoffHz === tdEv.cutoffHz &&
+    tdAgain.sampleRateHz === tdEv.sampleRateHz &&
+    tdAgain.alpha === tdEv.alpha &&
+    tdAgain.tauSeconds === tdEv.tauSeconds &&
+    tdAgain.riseTimeSeconds === tdEv.riseTimeSeconds &&
+    tdAgain.settlingTimeSeconds === tdEv.settlingTimeSeconds &&
+    tdAgain.nyquistHz === tdEv.nyquistHz &&
+    tdAgain.cutoffFractionOfNyquist === tdEv.cutoffFractionOfNyquist &&
+    Object.isFrozen(tdAgain)
+);
+const tdTau = 1 / (2 * Math.PI * tdEv.cutoffHz);
+check(
+  "timeDesign identities hold in the bundled evidence",
+  Math.abs(tdEv.tauSeconds - tdTau) <= 1e-15 * tdTau &&
+    Math.abs(tdEv.riseTimeSeconds - tdTau * Math.log(9)) <= 1e-14 * tdEv.riseTimeSeconds &&
+    Math.abs(tdEv.settlingTimeSeconds - tdTau * Math.log(50)) <= 1e-14 * tdEv.settlingTimeSeconds &&
+    Math.abs(-1 / (tdEv.sampleRateHz * Math.log(1 - tdEv.alpha)) - tdTau) <= 1e-12 * tdTau &&
+    tdEv.nyquistHz === tdEv.sampleRateHz / 2 &&
+    tdEv.cutoffFractionOfNyquist === tdEv.cutoffHz / tdEv.nyquistHz &&
+    tdEv.cutoffFractionOfNyquist > 0 &&
+    tdEv.cutoffFractionOfNyquist < 1
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");
