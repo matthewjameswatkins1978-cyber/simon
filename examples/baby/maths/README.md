@@ -70,6 +70,37 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 45: band-limit response anchor summary — `BandLimitResponseSummary`, `bandLimitResponseSummary`
+
+Frozen anchor summary of the band-limit cascade response, composing shipped
+helpers with **no filtering arithmetic of its own**:
+`bandLimitResponseSummary(lowCutoffHz, highCutoffHz, sampleRateHz)` takes
+`spanOctaves` from `bandLimitSpanOctaves` (same corner/rate validation),
+gains from `bandLimitGain` at DC (exactly `0` — the highpass kills DC), the
+geometric centre `sqrt(low*high)` and Nyquist, and the centre
+magnitude/phase/group-delay triple from `bandLimitResponse` (which refuses
+DC because phase and group delay are undefined there, so DC is reported as
+gain only). `centerGain` and `centerMagnitude` come from different shipped
+helpers and agree within `1e-12`, not bit-identically. Refusals propagate
+unchanged as `RANGE`; the record is frozen; deterministic.
+
+**Honesty note:** the geometric centre is a design parameter (batch 28), not
+a claimed peak of the realised cascade response.
+
+Evidence (`lab_evidence.json` fingerprint `ee8d5712`, superseding
+`b23aac48`): the batch-28 design (`4..16 Hz` at `128 Hz`) reports
+`dcGain 0`, centre `8 Hz` gain `0.728551` (magnitude `0.728551`), Nyquist
+gain `0.337116`, centre group delay `1.6189` samples.
+
+Tests `tests/baby_maths_filter.test.ts` T34: frozen record, span/centre hand
+oracles, exact `dcGain === 0`, per-field equality with shipped
+`bandLimitGain`/`bandLimitResponse`, gain-vs-magnitude agreement within
+`1e-12`, `seconds = samples / rate` delay relation, determinism, full
+`RANGE` matrix, and a second corner pair summarising to its own anchors.
+`mustExport` and Layer C docs extended; demo adds `bandRespSummary` evidence
+with two `verify.mjs` gates; receipt filed in `receipts/batch-45.md`.
+`npm test` **635/635 pass**.
+
 ## Batch 44: control-path run summary — `FilterChainControlSummary`, `filterChainControlSummary`
 
 Frozen control-path shape summary of a chain, a pure field projection of the

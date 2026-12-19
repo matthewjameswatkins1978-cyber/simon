@@ -610,6 +610,67 @@ export function bandLimitTimeDesign(
     highCorner,
   }) as unknown as BandLimitTimeDesign;
 }
+/** Frozen anchor summary of the band-limit cascade response. */
+export interface BandLimitResponseSummary {
+  readonly kind: "bandLimitResponseSummary";
+  readonly lowCutoffHz: number;
+  readonly highCutoffHz: number;
+  readonly sampleRateHz: number;
+  readonly spanOctaves: number;
+  readonly centerHz: number;
+  readonly dcGain: number;
+  readonly centerGain: number;
+  readonly nyquistGain: number;
+  readonly centerMagnitude: number;
+  readonly centerPhaseRad: number;
+  readonly centerGroupDelaySamples: number;
+  readonly centerGroupDelaySeconds: number;
+}
+
+/**
+ * Frozen anchor summary of the band-limit cascade response, composing
+ * shipped helpers with no filtering arithmetic of its own: spanOctaves from
+ * bandLimitSpanOctaves (validates both corners in (0, Nyquist), low < high,
+ * finite positive rate), gains from bandLimitGain at DC, the geometric centre
+ * sqrt(low*high) and Nyquist, and the centre triple from
+ * bandLimitResponse (which refuses DC — phase and group delay are undefined
+ * there — so DC is reported as gain only). centreGain and centerMagnitude
+ * come from different shipped helpers and are equal within 1e-12, not
+ * bit-identical. Refusals propagate unchanged as RANGE; record frozen;
+ * deterministic. HONESTY NOTE: the geometric centre is a design parameter
+ * (batch 28), not a claimed peak of the realised cascade response.
+ */
+export function bandLimitResponseSummary(
+  lowCutoffHz: number,
+  highCutoffHz: number,
+  sampleRateHz: number,
+): BandLimitResponseSummary {
+  const spanOctaves = bandLimitSpanOctaves(lowCutoffHz, highCutoffHz, sampleRateHz);
+  const centerHz = Math.sqrt(lowCutoffHz * highCutoffHz);
+  if (!isFin(centerHz) || !(centerHz > 0)) {
+    fail("RANGE", `corner pair ${lowCutoffHz}..${highCutoffHz} Hz gives a non-finite or zero geometric centre`);
+  }
+  const spec = { lowCutoffHz, highCutoffHz, sampleRateHz };
+  const dcGain = bandLimitGain(0, spec);
+  const centerGain = bandLimitGain(centerHz, spec);
+  const nyquistGain = bandLimitGain(sampleRateHz / 2, spec);
+  const center = bandLimitResponse(centerHz, spec);
+  return Object.freeze({
+    kind: "bandLimitResponseSummary" as const,
+    lowCutoffHz,
+    highCutoffHz,
+    sampleRateHz,
+    spanOctaves,
+    centerHz,
+    dcGain,
+    centerGain,
+    nyquistGain,
+    centerMagnitude: center.magnitude,
+    centerPhaseRad: center.phaseRad,
+    centerGroupDelaySamples: center.groupDelaySamples,
+    centerGroupDelaySeconds: center.groupDelaySeconds,
+  }) as unknown as BandLimitResponseSummary;
+}
 
 /** Band-limit body: one-pole highpass at the low corner, then one-pole lowpass at the high corner. */
 const runBandLimit = (x: readonly number[], lowAlpha: number, highAlpha: number): number[] =>

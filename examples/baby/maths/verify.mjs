@@ -21,6 +21,7 @@ import {
   bandLimitSpanOctaves,
   bandLimitCorners,
   bandLimitTimeDesign,
+  bandLimitResponseSummary,
   asymSmoothRiseDesign,
   asymSmoothSamples,
   slewLimitSamples,
@@ -1404,6 +1405,42 @@ check(
     ccsEv.generator === fcEv.generator &&
     ccsEv.methodPrefix.startsWith("filter chain (3 stages in order; final stage") &&
     ccsAgain.pointCount === walkAgain.control.length
+);
+
+// batch 45: bandLimitResponseSummary replays shipped anchor gains and centre response
+const brsEv = file.evidence.bandRespSummary;
+const brsAgain = bandLimitResponseSummary(brsEv.lowCutoffHz, brsEv.highCutoffHz, brsEv.sampleRateHz);
+const brsSpec = { lowCutoffHz: brsEv.lowCutoffHz, highCutoffHz: brsEv.highCutoffHz, sampleRateHz: brsEv.sampleRateHz };
+check(
+  "bandRespSummary replays from the shipped modules",
+  Object.isFrozen(brsAgain) &&
+    brsAgain.kind === brsEv.kind &&
+    brsAgain.lowCutoffHz === brsEv.lowCutoffHz &&
+    brsAgain.highCutoffHz === brsEv.highCutoffHz &&
+    brsAgain.sampleRateHz === brsEv.sampleRateHz &&
+    brsAgain.spanOctaves === brsEv.spanOctaves &&
+    brsAgain.centerHz === brsEv.centerHz &&
+    brsAgain.dcGain === brsEv.dcGain &&
+    brsAgain.centerGain === brsEv.centerGain &&
+    brsAgain.nyquistGain === brsEv.nyquistGain &&
+    brsAgain.centerMagnitude === brsEv.centerMagnitude &&
+    brsAgain.centerPhaseRad === brsEv.centerPhaseRad &&
+    brsAgain.centerGroupDelaySamples === brsEv.centerGroupDelaySamples &&
+    brsAgain.centerGroupDelaySeconds === brsEv.centerGroupDelaySeconds
+);
+check(
+  "bandRespSummary identities hold in the bundled evidence",
+  brsEv.kind === "bandLimitResponseSummary" &&
+    brsEv.spanOctaves === Math.log2(brsEv.highCutoffHz / brsEv.lowCutoffHz) &&
+    brsEv.centerHz === Math.sqrt(brsEv.lowCutoffHz * brsEv.highCutoffHz) &&
+    brsEv.dcGain === 0 &&
+    brsEv.centerGain === bandLimitGain(brsEv.centerHz, brsSpec) &&
+    brsEv.nyquistGain === bandLimitGain(brsEv.sampleRateHz / 2, brsSpec) &&
+    brsEv.centerMagnitude === bandLimitResponse(brsEv.centerHz, brsSpec).magnitude &&
+    Math.abs(brsEv.centerGain - brsEv.centerMagnitude) <= 1e-12 &&
+    brsEv.centerGroupDelaySeconds === brsEv.centerGroupDelaySamples / brsEv.sampleRateHz &&
+    brsEv.centerPhaseRad > -Math.PI && brsEv.centerPhaseRad <= Math.PI &&
+    brsEv.nyquistGain > 0 && brsEv.nyquistGain < 1
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

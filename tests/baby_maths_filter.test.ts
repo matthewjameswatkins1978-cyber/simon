@@ -36,6 +36,7 @@ import {
   asymSmoothFallResponse,
   asymSmoothTimeDesign,
   bandLimitTimeDesign,
+  bandLimitResponseSummary,
   slewLimitStepResponse,
   FILTER_LIMITS,
   lfoControl,
@@ -1453,4 +1454,49 @@ test("T33: bandLimitTimeDesign summarises both corners and the octave span", () 
   // non-object-ish inputs still refuse through the shipped validators
   assert.throws(() => bandLimitTimeDesign(undefined as never, 16, 128), R);
   assert.throws(() => bandLimitTimeDesign(4, 16, undefined as never), R);
+});
+
+test("T34: bandLimitResponseSummary reports shipped anchor gains and centre response", () => {
+  const R = throwsCode("RANGE");
+  const d = bandLimitResponseSummary(2, 24, 128);
+  assert.ok(Object.isFrozen(d));
+  assert.equal(d.kind, "bandLimitResponseSummary");
+  assert.equal(d.lowCutoffHz, 2);
+  assert.equal(d.highCutoffHz, 24);
+  assert.equal(d.sampleRateHz, 128);
+  // span and geometric centre: shipped helper + hand oracle
+  assert.equal(d.spanOctaves, bandLimitSpanOctaves(2, 24, 128));
+  assert.equal(d.spanOctaves, Math.log2(24 / 2));
+  assert.equal(d.centerHz, Math.sqrt(2 * 24));
+  // DC gain is exactly 0 (the highpass kills DC); gains are shipped values
+  assert.equal(d.dcGain, 0);
+  assert.equal(d.centerGain, bandLimitGain(Math.sqrt(48), { lowCutoffHz: 2, highCutoffHz: 24, sampleRateHz: 128 }));
+  assert.equal(d.nyquistGain, bandLimitGain(64, { lowCutoffHz: 2, highCutoffHz: 24, sampleRateHz: 128 }));
+  assert.ok(Number.isFinite(d.nyquistGain) && d.nyquistGain > 0 && d.nyquistGain < 1, `nyquistGain ${d.nyquistGain}`);
+  // centre triple equals the shipped bandLimitResponse exactly, and the gain
+  // helpers agree within 1e-12 (established contract, not bit-identical)
+  const centre = bandLimitResponse(Math.sqrt(48), { lowCutoffHz: 2, highCutoffHz: 24, sampleRateHz: 128 });
+  assert.equal(d.centerMagnitude, centre.magnitude);
+  assert.equal(d.centerPhaseRad, centre.phaseRad);
+  assert.equal(d.centerGroupDelaySamples, centre.groupDelaySamples);
+  assert.equal(d.centerGroupDelaySeconds, centre.groupDelaySeconds);
+  assert.ok(Math.abs(d.centerGain - d.centerMagnitude) < 1e-12, `gain ${d.centerGain} vs magnitude ${d.centerMagnitude}`);
+  assert.equal(d.centerGroupDelaySeconds, d.centerGroupDelaySamples / 128);
+  assert.ok(d.centerPhaseRad > -Math.PI && d.centerPhaseRad <= Math.PI);
+  // deterministic
+  assert.deepEqual(bandLimitResponseSummary(2, 24, 128), d);
+  // refusal matrix through bandLimitSpanOctaves (RANGE family)
+  assert.throws(() => bandLimitResponseSummary(24, 2, 128), R);
+  assert.throws(() => bandLimitResponseSummary(2, 2, 128), R);
+  assert.throws(() => bandLimitResponseSummary(0, 24, 128), R);
+  assert.throws(() => bandLimitResponseSummary(2, 64, 128), R);
+  assert.throws(() => bandLimitResponseSummary(2, 24, 0), R);
+  assert.throws(() => bandLimitResponseSummary(2, 24, Number.NaN), R);
+  assert.throws(() => bandLimitResponseSummary(Number.NaN, 24, 128), R);
+  // a different corner pair summarises to its own shipped anchors
+  const wide = bandLimitResponseSummary(1, 32, 128);
+  assert.equal(wide.spanOctaves, 5);
+  assert.equal(wide.centerHz, Math.sqrt(32));
+  assert.equal(wide.dcGain, 0);
+  assert.notEqual(wide.centerGain, d.centerGain);
 });

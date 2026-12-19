@@ -62,6 +62,7 @@ import {
   bandLimitSpanOctaves,
   bandLimitCorners,
   bandLimitTimeDesign,
+  bandLimitResponseSummary,
   asymSmoothRiseDesign,
   asymSmoothSamples,
   asymSmoothControl,
@@ -510,6 +511,8 @@ const bandDesignSpanBack = bandLimitSpanOctaves(
   FS_DESIGN,
 );
 const bandTimeDesign = bandLimitTimeDesign(bandDesignCorners.lowCutoffHz, bandDesignCorners.highCutoffHz, FS_DESIGN);
+const bandRespSummary = bandLimitResponseSummary(bandDesignCorners.lowCutoffHz, bandDesignCorners.highCutoffHz, FS_DESIGN);
+console.log(`  band response summary: dc ${bandRespSummary.dcGain}, centre ${bandRespSummary.centerHz.toFixed(4)} Hz gain ${bandRespSummary.centerGain.toFixed(6)} (magnitude ${bandRespSummary.centerMagnitude.toFixed(6)}), nyquist ${bandRespSummary.nyquistGain.toFixed(6)}, centre gd ${bandRespSummary.centerGroupDelaySamples.toFixed(4)} samples`);
 const asymDesign = asymSmoothRiseDesign(0.02, 0.2, FS_DESIGN);
 const asymDesignStep = asymSmoothStepResponse(asymDesign, 512);
 const asymFall = asymSmoothFallResponse(asymDesign, 512);
@@ -775,6 +778,21 @@ const report = {
     highSettlingSeconds: bandTimeDesign.highCorner.settlingTimeSeconds,
     highNyquistFraction: bandTimeDesign.highCorner.cutoffFractionOfNyquist,
     nyquistHz: bandTimeDesign.highCorner.nyquistHz,
+  },
+  bandRespSummary: {
+    kind: bandRespSummary.kind,
+    lowCutoffHz: bandRespSummary.lowCutoffHz,
+    highCutoffHz: bandRespSummary.highCutoffHz,
+    sampleRateHz: bandRespSummary.sampleRateHz,
+    spanOctaves: bandRespSummary.spanOctaves,
+    centerHz: bandRespSummary.centerHz,
+    dcGain: bandRespSummary.dcGain,
+    centerGain: bandRespSummary.centerGain,
+    nyquistGain: bandRespSummary.nyquistGain,
+    centerMagnitude: bandRespSummary.centerMagnitude,
+    centerPhaseRad: bandRespSummary.centerPhaseRad,
+    centerGroupDelaySamples: bandRespSummary.centerGroupDelaySamples,
+    centerGroupDelaySeconds: bandRespSummary.centerGroupDelaySeconds,
   },
   asymDesign: {
     attackRiseSeconds: asymDesign.attackRiseSeconds,
