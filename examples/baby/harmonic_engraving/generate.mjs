@@ -31,8 +31,8 @@ fs.writeFileSync(svgPath, result.media.heroSvg, "utf8");
 fs.writeFileSync(pngPath, result.media.png);
 fs.writeFileSync(cartPath, JSON.stringify(result.cartridge, null, 2), "utf8");
 
-for (let i = 0; i < result.media.frames.length; i++) {
-  const f = result.media.frames[i];
+for (let i = 0; i < result.media.storyboardFrames.length; i++) {
+  const f = result.media.storyboardFrames[i];
   fs.writeFileSync(path.join(framesDir, `frame-${String(i).padStart(2, "0")}.svg`), f.svg, "utf8");
 }
 
@@ -52,7 +52,8 @@ const bundle = {
     midi: { file: "out/harmonic_engraving.mid", bytes: result.media.midi.length, sha256: result.media.midiSha256 },
     svg: { file: "out/harmonic_engraving.svg", bytes: Buffer.byteLength(result.media.heroSvg, "utf8"), sha256: result.media.heroSvgSha256 },
     png: { file: "out/harmonic_engraving.png", bytes: result.media.png.length, sha256: result.media.pngSha256 },
-    frames: result.media.frames.map((f, i) => ({
+    samplingMode: result.media.samplingMode,
+    storyboardFrames: result.media.storyboardFrames.map((f, i) => ({
       file: `out/frames/frame-${String(i).padStart(2, "0")}.svg`,
       frameIndex: f.frameIndex,
       sha256: f.sha256,

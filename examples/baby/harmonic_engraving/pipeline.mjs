@@ -21,6 +21,7 @@ import {
   sampleFieldLowDisc,
 } from "../../../dist/src/baby/maths/index.js";
 import {
+  connectBundleSection,
   connectRegistry,
   executePatch,
   exportBabyProject,
@@ -74,18 +75,12 @@ function getRegisteredContract(list, componentId) {
   return found;
 }
 
-function buildContracts() {
+function buildHarmonicEngravingManifest() {
   const synthBase = getRegisteredContract(BABY_SOUND_CREATIVE_CONTRACTS, "baby.sound.synth_voice");
   const hatchBase = BABY_GRAPHICS_CONTRIBUTION.overlays["gfx.ink_hatch"]?.creative;
   if (!hatchBase) throw new Error("Missing registered baby.graphics.ink_hatch contract");
 
-  const mathsOsc = {
-    componentId: "baby.maths.oscillator",
-    version: "1.0.0",
-    implementationDigest: `sha256:${sha256Hex("1.0.0:baby.maths.oscillator")}`,
-    framework: "maths",
-    purpose: "Damped harmonic spiral oscillator stepped at patch fps",
-    status: "experimental",
+  const mathsPorts = {
     inputs: [],
     outputs: [
       {
@@ -100,14 +95,30 @@ function buildContracts() {
         required: true,
       },
     ],
+  };
+  const mathsOsc = {
+    componentId: "baby.demo.harmonic_engraving.maths_osc_adapter",
+    version: "1.0.0",
+    implementationDigest: `sha256:${sha256Hex(
+      JSON.stringify({
+        id: "baby.demo.harmonic_engraving.maths_osc_adapter",
+        version: "1.0.0",
+        role: "damped_harmonic_oscillator_step_adapter",
+        ports: mathsPorts,
+        paramSchema: ["omega0", "gamma", "dtNum", "dtDen", "x0", "v0", "fieldCount", "disableModulation"],
+      })
+    )}`,
+    framework: "maths",
+    purpose: "Damped harmonic spiral oscillator adapter stepped at patch fps",
+    status: "experimental",
+    inputs: mathsPorts.inputs,
+    outputs: mathsPorts.outputs,
     semanticControls: [],
     stateful: false,
     seedPolicy: "none",
   };
 
-  // Adapt registered synth_voice and ink_hatch ports cleanly for control-rate modulation
-  const soundVoice = {
-    ...synthBase,
+  const soundPorts = {
     inputs: [
       {
         name: "brightness",
@@ -137,9 +148,25 @@ function buildContracts() {
       },
     ],
   };
+  const soundVoice = {
+    ...synthBase,
+    componentId: "baby.demo.harmonic_engraving.sound_brightness_adapter",
+    version: "1.0.0",
+    implementationDigest: `sha256:${sha256Hex(
+      JSON.stringify({
+        id: "baby.demo.harmonic_engraving.sound_brightness_adapter",
+        version: "1.0.0",
+        upstreamComponentId: synthBase.componentId,
+        upstreamDigest: synthBase.implementationDigest,
+        ports: soundPorts,
+      })
+    )}`,
+    purpose: "Control-rate brightness adapter wrapping baby.sound.synth_voice",
+    inputs: soundPorts.inputs,
+    outputs: soundPorts.outputs,
+  };
 
-  const gfxHatch = {
-    ...hatchBase,
+  const gfxPorts = {
     inputs: [
       {
         name: "tone",
@@ -169,14 +196,33 @@ function buildContracts() {
       },
     ],
   };
+  const gfxHatch = {
+    ...hatchBase,
+    componentId: "baby.demo.harmonic_engraving.graphics_tone_adapter",
+    version: "1.0.0",
+    implementationDigest: `sha256:${sha256Hex(
+      JSON.stringify({
+        id: "baby.demo.harmonic_engraving.graphics_tone_adapter",
+        version: "1.0.0",
+        upstreamComponentId: hatchBase.componentId,
+        upstreamDigest: hatchBase.implementationDigest,
+        ports: gfxPorts,
+      })
+    )}`,
+    purpose: "Control-rate tone adapter wrapping baby.graphics.ink_hatch",
+    inputs: gfxPorts.inputs,
+    outputs: gfxPorts.outputs,
+  };
 
   return [mathsOsc, soundVoice, gfxHatch];
 }
 
+export const HARMONIC_ENGRAVING_MANIFEST = buildHarmonicEngravingManifest();
+
 function makeKernels(mathsSamples, disableModulation) {
   return new Map([
     [
-      "baby.maths.oscillator",
+      "baby.demo.harmonic_engraving.maths_osc_adapter",
       (_inputs, ctx) => {
         const idx = Math.min(ctx.step, mathsSamples.length - 1);
         const val = disableModulation ? 0 : (mathsSamples[idx] ?? 0);
@@ -184,14 +230,14 @@ function makeKernels(mathsSamples, disableModulation) {
       },
     ],
     [
-      "baby.sound.synth_voice",
+      "baby.demo.harmonic_engraving.sound_brightness_adapter",
       (inputs) => {
         const b = Number(inputs.get("brightness") ?? 0.5);
         return new Map([["brightness_out", Math.max(0, Math.min(1, b))]]);
       },
     ],
     [
-      "baby.graphics.ink_hatch",
+      "baby.demo.harmonic_engraving.graphics_tone_adapter",
       (inputs) => {
         const t = Number(inputs.get("tone") ?? 0.35);
         return new Map([["tone_out", Math.max(0, Math.min(1, t))]]);
@@ -207,7 +253,13 @@ function renderMediaFromTraces({
   fieldSamples,
   brightnessTrace,
   toneTrace,
+  gfxParams = {},
 }) {
+  const width = Number(gfxParams.width ?? 512);
+  const height = Number(gfxParams.height ?? 512);
+  const heroFrameIndex = Number(gfxParams.heroFrameIndex ?? 72);
+  const storyboardIntervalFrames = Number(gfxParams.storyboardIntervalFrames ?? 24);
+  const storyboardCount = Number(gfxParams.storyboardCount ?? 8);
   // 1. Baby Sound at unified 120 BPM (4 bars = 16 quarter-beats = 8.0 s)
   const baseDemo = buildFourBarDemo();
   const score120 = buildScore(baseDemo.pattern, "12-edo", timebase.tempoBpm);
@@ -348,25 +400,25 @@ function renderMediaFromTraces({
     };
   };
 
-  const animFrameIndices = [0, 24, 48, 72, 96, 120, 144, 168];
-  const frames = animFrameIndices.map((f) => {
+  const animFrameIndices = Array.from({ length: storyboardCount }, (_, i) => i * storyboardIntervalFrames);
+  const storyboardFrames = animFrameIndices.map((f) => {
     const sc = buildFrameScene(f);
-    const svg = gfxCall("gfx.art_svg", [{ kind: "art", width: 512, height: 512, background: "#f6f1e7", layers: [{ name: "plate", scene: sc }] }]);
+    const svg = gfxCall("gfx.art_svg", [{ kind: "art", width, height, background: "#f6f1e7", layers: [{ name: "plate", scene: sc }] }]);
     return { frameIndex: f, svg, sha256: sha256Hex(svg) };
   });
 
-  const heroScene = buildFrameScene(72);
+  const heroScene = buildFrameScene(heroFrameIndex);
   const heroArt = {
     kind: "art",
-    width: 512,
-    height: 512,
+    width,
+    height,
     background: "#f6f1e7",
     layers: [{ name: "engraving_plate", scene: heroScene }],
   };
   const heroSvg = gfxCall("gfx.art_svg", [heroArt]);
   const eyesReport = gfxCall("gfx.analyse_scene", [heroScene, "harmonic_engraving"]);
   const previewHost = createBabyGraphicsPreviewHost();
-  previewHost.executors["gfx.render_art_preview_png"](["harmonic_engraving", heroArt, 512, 512]);
+  previewHost.executors["gfx.render_art_preview_png"](["harmonic_engraving", heroArt, width, height]);
   const pngBytes = previewHost.artifacts.get("harmonic_engraving").png;
 
   return {
@@ -378,7 +430,8 @@ function renderMediaFromTraces({
     heroSvgSha256: sha256Hex(heroSvg),
     png: pngBytes,
     pngSha256: sha256BytesHex(pngBytes),
-    frames,
+    samplingMode: "storyboard_1s_interval_8_of_192_frames",
+    storyboardFrames,
     scoreEars,
     audioEars,
     eyesReport,
@@ -389,17 +442,15 @@ function renderMediaFromTraces({
 function collectTraces(graph, registry, kernels, steps) {
   const brightnessTrace = [];
   const toneTrace = [];
-  // Step-by-step capture via executePatch over prefixes [1..steps] would be O(N^2);
-  // instead run single executePatch over full 192 steps AND capture per-step outputs via a small observer wrapper.
   const observedKernels = new Map(kernels);
-  const origSound = kernels.get("baby.sound.synth_voice");
-  const origGfx = kernels.get("baby.graphics.ink_hatch");
-  observedKernels.set("baby.sound.synth_voice", (inputs, ctx) => {
+  const origSound = kernels.get("baby.demo.harmonic_engraving.sound_brightness_adapter");
+  const origGfx = kernels.get("baby.demo.harmonic_engraving.graphics_tone_adapter");
+  observedKernels.set("baby.demo.harmonic_engraving.sound_brightness_adapter", (inputs, ctx) => {
     const out = origSound(inputs, ctx);
     brightnessTrace.push(Number(out.get("brightness_out") ?? 0.5));
     return out;
   });
-  observedKernels.set("baby.graphics.ink_hatch", (inputs, ctx) => {
+  observedKernels.set("baby.demo.harmonic_engraving.graphics_tone_adapter", (inputs, ctx) => {
     const out = origGfx(inputs, ctx);
     toneTrace.push(Number(out.get("tone_out") ?? 0.35));
     return out;
@@ -408,19 +459,16 @@ function collectTraces(graph, registry, kernels, steps) {
   return { res, brightnessTrace, toneTrace };
 }
 
-export function runHarmonicEngravingPipeline(options = {}) {
-  const seed = options.seed ?? 42;
-  const disableModulation = Boolean(options.disableModulation);
-  const timebase = {
-    tempoBpm: makeRat(120, 1),
-    meter: { num: 4, den: 4, beatUnit: "quarter" },
-    ppq: 960,
-    sampleRate: 48000,
-    fps: 24,
-  };
+function computeMathsArtifacts(params, steps, seed) {
+  const omega0 = Number(params.omega0 ?? 2.4);
+  const gamma = Number(params.gamma ?? 0.06);
+  const dtNum = Number(params.dtNum ?? 1);
+  const dtDen = Number(params.dtDen ?? 24);
+  const x0 = Number(params.x0 ?? 1.0);
+  const v0 = Number(params.v0 ?? 0.0);
+  const fieldCount = Number(params.fieldCount ?? 64);
 
-  // 1. Baby Maths: Damped spiral + R2 low-discrepancy SDF samples
-  const traj = runOscillator({ omega0: 2.4, gamma: 0.06, dt: 1 / 24, x0: 1.0, v0: 0.0 }, 192);
+  const traj = runOscillator({ omega0, gamma, dt: dtNum / dtDen, x0, v0 }, steps);
   const mathsSignal = oscControlSignal(traj);
   const field = {
     op: "add",
@@ -430,7 +478,7 @@ export function runHarmonicEngravingPipeline(options = {}) {
     ],
   };
   const fieldSamples = sampleFieldLowDisc(field, 2, {
-    count: 64,
+    count: fieldCount,
     domain: { lo: [-1, -1], hi: [1, 1] },
     indexBase: seed,
   });
@@ -445,15 +493,125 @@ export function runHarmonicEngravingPipeline(options = {}) {
     peakAbsX: { value: peakAbsX, unit: "none", precision: "approximate" },
     decayRatio: { value: peakAbsX > 0 ? Math.abs(xs[xs.length - 1] ?? 0) / peakAbsX : 0, unit: "ratio", precision: "approximate" },
   });
+  return { traj, mathsSignal, fieldSamples, mathsReport };
+}
 
-  // 2. Baby Connect: Real registered components, explicit adapter, modulation route, and execution
-  const components = buildContracts();
+/**
+ * Self-contained portable replay: renders Harmonic Engraving strictly from a
+ * saved cartridge (JSON string or parsed SimonCartridge) with zero outer
+ * in-memory state.
+ */
+export function renderHarmonicEngravingFromCartridge(cartridgeInput) {
+  const freshReg = connectRegistry(buildHarmonicEngravingManifest());
+  const reopened = importBabyProject(cartridgeInput, { registry: freshReg });
+  if (!reopened.ok) {
+    throw new Error(`${reopened.code}: ${reopened.message}`);
+  }
+
+  const seed = reopened.state.seed;
+  const timebase = reopened.state.timebase;
+  const steps = reopened.state.render?.steps ?? 192;
+  const mathsNode = reopened.graph.nodes.find((n) => n.id === "maths_osc");
+  const gfxNode = reopened.graph.nodes.find((n) => n.id === "gfx_hatch");
+  const mathsParams = mathsNode?.params ?? {};
+  const gfxParams = gfxNode?.params ?? {};
+  const disableModulation = Number(mathsParams.disableModulation ?? 0) !== 0;
+
+  const { traj, mathsSignal, fieldSamples, mathsReport } = computeMathsArtifacts(mathsParams, steps, seed);
+  const freshKernels = makeKernels(mathsSignal.samples, disableModulation);
+  const reBrightness = [];
+  const reTone = [];
+  const origS = freshKernels.get("baby.demo.harmonic_engraving.sound_brightness_adapter");
+  const origG = freshKernels.get("baby.demo.harmonic_engraving.graphics_tone_adapter");
+  freshKernels.set("baby.demo.harmonic_engraving.sound_brightness_adapter", (inputs, ctx) => {
+    const out = origS(inputs, ctx);
+    reBrightness.push(Number(out.get("brightness_out") ?? 0.5));
+    return out;
+  });
+  freshKernels.set("baby.demo.harmonic_engraving.graphics_tone_adapter", (inputs, ctx) => {
+    const out = origG(inputs, ctx);
+    reTone.push(Number(out.get("tone_out") ?? 0.35));
+    return out;
+  });
+
+  const rerun = runBabyProject(reopened, { registry: freshReg, kernels: freshKernels });
+  if (!rerun.ok) {
+    throw new Error(`${rerun.code}: ${rerun.message}`);
+  }
+
+  const media = renderMediaFromTraces({
+    seed,
+    timebase,
+    traj,
+    fieldSamples,
+    brightnessTrace: reBrightness,
+    toneTrace: reTone,
+    gfxParams,
+  });
+
+  return {
+    ok: true,
+    seed,
+    timebase,
+    steps,
+    traceHash: rerun.traceHash,
+    pins: reopened.state.babyPins,
+    media,
+    reports: {
+      maths: toSimonAnalysisReport(mathsReport),
+      soundScore: toSimonAnalysisReport(media.scoreEars),
+      soundAudio: toSimonAnalysisReport(media.audioEars),
+      graphicsEyes: media.eyesReport,
+      connect: connectBundleSection(reopened.graph, freshReg),
+    },
+  };
+}
+
+export function runHarmonicEngravingPipeline(options = {}) {
+  const seed = options.seed ?? 42;
+  const disableModulation = Boolean(options.disableModulation);
+  const timebase = {
+    tempoBpm: makeRat(120, 1),
+    meter: { num: 4, den: 4, beatUnit: "quarter" },
+    ppq: 960,
+    sampleRate: 48000,
+    fps: 24,
+  };
+  const mathsParams = {
+    omega0: 2.4,
+    gamma: 0.06,
+    dtNum: 1,
+    dtDen: 24,
+    x0: 1.0,
+    v0: 0.0,
+    fieldCount: 64,
+    disableModulation: disableModulation ? 1 : 0,
+  };
+  const gfxParams = {
+    tone: 0.35,
+    width: 512,
+    height: 512,
+    heroFrameIndex: 72,
+    storyboardIntervalFrames: 24,
+    storyboardCount: 8,
+  };
+
+  // 1. Baby Maths: Damped spiral + R2 low-discrepancy SDF samples
+  const { traj, mathsSignal, fieldSamples, mathsReport } = computeMathsArtifacts(mathsParams, 192, seed);
+
+  // 2. Baby Connect: Distinct versioned manifest adapters, explicit adapter, modulation route, and execution
+  const components = buildHarmonicEngravingManifest();
   const reg = connectRegistry(components);
   const rawGraph = {
     nodes: [
-      { id: "maths_osc", componentId: "baby.maths.oscillator", kind: "processor", params: {} },
-      { id: "sound_voice", componentId: "baby.sound.synth_voice", kind: "processor", params: { brightness: 0.5 } },
-      { id: "gfx_hatch", componentId: "baby.graphics.ink_hatch", kind: "processor", params: { tone: 0.35 }, seed },
+      { id: "maths_osc", componentId: "baby.demo.harmonic_engraving.maths_osc_adapter", kind: "processor", params: mathsParams },
+      {
+        id: "sound_voice",
+        componentId: "baby.demo.harmonic_engraving.sound_brightness_adapter",
+        kind: "processor",
+        params: { brightness: 0.5, scorePreset: "four_bar_demo", tuning: "12-edo" },
+      },
+      { id: "gfx_hatch", componentId: "baby.demo.harmonic_engraving.graphics_tone_adapter", kind: "processor", params: gfxParams, seed },
     ],
     wires: disableModulation
       ? []
@@ -491,9 +649,10 @@ export function runHarmonicEngravingPipeline(options = {}) {
     fieldSamples,
     brightnessTrace: primary.brightnessTrace,
     toneTrace: primary.toneTrace,
+    gfxParams,
   });
 
-  // 3. Save & reopen in a FRESH registry and FRESH kernels, then re-render media
+  // 3. Save & reopen strictly from serialized cartridge JSON with zero outer state
   const exported = exportBabyProject({
     graph: repaired.graph,
     registry: reg,
@@ -502,46 +661,21 @@ export function runHarmonicEngravingPipeline(options = {}) {
   });
   if (!exported.ok) throw new Error(`Export failed: ${exported.code} ${exported.message}`);
 
-  const freshReg = connectRegistry(buildContracts());
-  const reopened = importBabyProject(exported.cartridge.initialState, { registry: freshReg });
-  if (!reopened.ok) throw new Error(`Reopen failed: ${reopened.code} ${reopened.message}`);
-
-  const freshKernels = makeKernels(mathsSignal.samples, disableModulation);
-  const reBrightness = [];
-  const reTone = [];
-  const origS = freshKernels.get("baby.sound.synth_voice");
-  const origG = freshKernels.get("baby.graphics.ink_hatch");
-  freshKernels.set("baby.sound.synth_voice", (inputs, ctx) => {
-    const out = origS(inputs, ctx);
-    reBrightness.push(Number(out.get("brightness_out") ?? 0.5));
-    return out;
-  });
-  freshKernels.set("baby.graphics.ink_hatch", (inputs, ctx) => {
-    const out = origG(inputs, ctx);
-    reTone.push(Number(out.get("tone_out") ?? 0.35));
-    return out;
-  });
-  const rerun = runBabyProject(reopened, { registry: freshReg, kernels: freshKernels });
-  if (!rerun.ok) throw new Error(`Reopened run failed: ${rerun.code} ${rerun.message}`);
-
-  const reopenedMedia = renderMediaFromTraces({
-    seed,
-    timebase,
-    traj,
-    fieldSamples,
-    brightnessTrace: reBrightness,
-    toneTrace: reTone,
-  });
+  const reopened = renderHarmonicEngravingFromCartridge(JSON.stringify(exported.cartridge));
 
   const handleRegistry = new MediaHandleRegistry();
-  const wavHandle = handleRegistry.register("audio", "harmonic-engraving-session", media.wav.length, {
+  handleRegistry.register("audio", "harmonic-engraving-session", media.wav.length, {
     sampleRate: timebase.sampleRate,
     frames: media.totalAudioFrames,
   });
-  const pngHandle = handleRegistry.register("raster", "harmonic-engraving-session", media.png.length, {
-    width: 512,
-    height: 512,
+  handleRegistry.register("raster", "harmonic-engraving-session", media.png.length, {
+    width: gfxParams.width,
+    height: gfxParams.height,
   });
+
+  const storyboardMatches =
+    media.storyboardFrames.length === reopened.media.storyboardFrames.length &&
+    media.storyboardFrames.every((f, i) => f.sha256 === reopened.media.storyboardFrames[i]?.sha256);
 
   return {
     seed,
@@ -549,17 +683,18 @@ export function runHarmonicEngravingPipeline(options = {}) {
     frames: 192,
     steps: 192,
     connectTraceHash: primary.res.traceHash,
-    reopenedTraceHash: rerun.traceHash,
+    reopenedTraceHash: reopened.traceHash,
     reloadMediaMatches:
-      media.wavSha256 === reopenedMedia.wavSha256 &&
-      media.midiSha256 === reopenedMedia.midiSha256 &&
-      media.heroSvgSha256 === reopenedMedia.heroSvgSha256 &&
-      media.pngSha256 === reopenedMedia.pngSha256,
+      primary.res.traceHash === reopened.traceHash &&
+      media.wavSha256 === reopened.media.wavSha256 &&
+      media.midiSha256 === reopened.media.midiSha256 &&
+      media.heroSvgSha256 === reopened.media.heroSvgSha256 &&
+      media.pngSha256 === reopened.media.pngSha256 &&
+      storyboardMatches,
     cartridge: exported.cartridge,
     media,
     hostHandles: {
-      wavHandleId: wavHandle.id,
-      pngHandleId: pngHandle.id,
+      mediaHandlePolicy: "ephemeral_session_only",
       totalRegistryBytes: handleRegistry.totalBytes(),
     },
     reports: {
@@ -567,6 +702,7 @@ export function runHarmonicEngravingPipeline(options = {}) {
       soundScore: toSimonAnalysisReport(media.scoreEars),
       soundAudio: toSimonAnalysisReport(media.audioEars),
       graphicsEyes: media.eyesReport,
+      connect: connectBundleSection(repaired.graph, reg),
     },
   };
 }

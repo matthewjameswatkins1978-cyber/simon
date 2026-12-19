@@ -24,24 +24,40 @@
     "nodes": [
       {
         "id": "maths_osc",
-        "componentId": "baby.maths.oscillator",
+        "componentId": "baby.demo.harmonic_engraving.maths_osc_adapter",
         "kind": "processor",
-        "params": {}
+        "params": {
+          "omega0": 2.4,
+          "gamma": 0.06,
+          "dtNum": 1,
+          "dtDen": 24,
+          "x0": 1,
+          "v0": 0,
+          "fieldCount": 64,
+          "disableModulation": 0
+        }
       },
       {
         "id": "sound_voice",
-        "componentId": "baby.sound.synth_voice",
+        "componentId": "baby.demo.harmonic_engraving.sound_brightness_adapter",
         "kind": "processor",
         "params": {
-          "brightness": 0.5
+          "brightness": 0.5,
+          "scorePreset": "four_bar_demo",
+          "tuning": "12-edo"
         }
       },
       {
         "id": "gfx_hatch",
-        "componentId": "baby.graphics.ink_hatch",
+        "componentId": "baby.demo.harmonic_engraving.graphics_tone_adapter",
         "kind": "processor",
         "params": {
-          "tone": 0.35
+          "tone": 0.35,
+          "width": 512,
+          "height": 512,
+          "heroFrameIndex": 72,
+          "storyboardIntervalFrames": 24,
+          "storyboardCount": 8
         },
         "seed": 42
       },
@@ -114,22 +130,22 @@
         "implementationDigest": "sha256:17c6eae2a4a3ce915977d0e9044fc841c507344b5b6c8cd009e9fde11fc23e33"
       },
       {
-        "componentId": "baby.graphics.ink_hatch",
+        "componentId": "baby.demo.harmonic_engraving.graphics_tone_adapter",
         "version": "1.0.0",
-        "creativeDigest": "sha256:4e391df011454c9334ee882730645fa7e181c142d9d38b8d7fe5e2be9c297827",
-        "implementationDigest": "sha256:0fdbb94bc94d6c577e6d1d259bcddd72650ec0e8ab29354a4ddfa4890516a2b7"
+        "creativeDigest": "sha256:44037afb73f6314627509e1ddfbbfb1c4df1e7cd87812eb1e81da4f7964f0a7e",
+        "implementationDigest": "sha256:23d3eee093367955e21b0c8a81e0daf6dda25a71e6f7b77953437f182533511a"
       },
       {
-        "componentId": "baby.maths.oscillator",
+        "componentId": "baby.demo.harmonic_engraving.maths_osc_adapter",
         "version": "1.0.0",
-        "creativeDigest": "sha256:fb3e10d4548a5f3a2e098c6154b4710c771c4441e741d42358b659bcb9ee12db",
-        "implementationDigest": "sha256:2894830c41b544c063074018910d4b388c10e37b76a38a0a7f895ae49262a54a"
+        "creativeDigest": "sha256:859c110a5bc1eb4e81ec28287e6a8690296652bb536426a3457779ca7a597052",
+        "implementationDigest": "sha256:ae763e5887b36cf3e77724a6d4e3b5a36c484bc7f99646fda3b5f207d5b7dc73"
       },
       {
-        "componentId": "baby.sound.synth_voice",
+        "componentId": "baby.demo.harmonic_engraving.sound_brightness_adapter",
         "version": "1.0.0",
-        "creativeDigest": "sha256:2fbba1c96db691ac766252499a49157c75f53a17a3050fa1125ee6311c93b097",
-        "implementationDigest": "sha256:f945201b06af94e447d860a2f478b701a54eb1dc814ba8c176f5998d6a5057a2"
+        "creativeDigest": "sha256:8a2cf60676814ad0ce2b65ff971c4b5b300e336479ceff2c40ef5ed920569d23",
+        "implementationDigest": "sha256:ea17173520e6c0020014af1a68ea57b6fad1f315a6ceabf4213981074332e703"
       }
     ],
     "requestedCapabilities": []

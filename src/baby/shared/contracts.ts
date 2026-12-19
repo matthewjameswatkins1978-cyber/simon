@@ -904,7 +904,9 @@ function generateUnpredictableSecret(): string {
     }
     return sha256Hex(hex);
   }
-  return sha256Hex(`${Date.now()}:${Math.random()}:${Math.random()}`);
+  throw new Error(
+    "HANDLE_ENTROPY_UNAVAILABLE: MediaHandleRegistry requires WebCrypto crypto.getRandomValues or an explicit trusted sessionSecret"
+  );
 }
 
 export class MediaHandleRegistry {
@@ -929,6 +931,9 @@ export class MediaHandleRegistry {
     }
     if (!Number.isSafeInteger(defaultTtlOps) || defaultTtlOps < 1) {
       throw new Error(`INVALID_HANDLE_REGISTRY_CONFIG: defaultTtlOps must be safe integer >= 1, got ${String(defaultTtlOps)}`);
+    }
+    if (options.sessionSecret !== undefined && (typeof options.sessionSecret !== "string" || options.sessionSecret.trim().length === 0)) {
+      throw new Error("INVALID_HANDLE_REGISTRY_CONFIG: sessionSecret must be a non-empty string");
     }
     this.maxHandles = maxHandles;
     this.maxTotalBytes = maxTotalBytes;

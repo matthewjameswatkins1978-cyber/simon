@@ -6,6 +6,9 @@
  * bounded event queues with explicit overflow policies, universal modulation,
  * workload-derived admission, cancellation at bounded checkpoints, and a
  * deterministic rolling trace hash. Denial happens before any node executes.
+ * Note: `events` feeds operate as ordered non-timed queues (sorted
+ * deterministically by `(time, priority, sourceNodeId, eventIndex)` and popped
+ * one item per step, not timestamp-synchronous event delivery).
  *
  * Browser + Node pure (zero node:*, eval, Function, runtime dependencies).
  */
@@ -87,6 +90,10 @@ export interface ExecuteRequest {
   readonly hostKernels?: ReadonlyMap<string, NodeKernel>;
   readonly grants?: readonly string[];
   readonly inputs?: ReadonlyMap<string, readonly SignalValue[]>;
+  /**
+   * Ordered non-timed event queues per port: sorted deterministically via
+   * BoundedEventQueue and popped one item per step (not timestamp-synchronous delivery).
+   */
   readonly events?: ReadonlyMap<string, readonly EngineEvent[]>;
   readonly steps: number;
   readonly dtMs?: number;
@@ -386,6 +393,28 @@ function expectedDomainForPort(
   return undefined;
 }
 
+function validateMediaHandlesContext(
+  mediaHandles: ExecuteRequest["mediaHandles"]
+): { readonly ok: true } | { readonly ok: false; readonly message: string } {
+  if (mediaHandles === undefined) return { ok: true };
+  if (
+    typeof mediaHandles !== "object" ||
+    mediaHandles === null ||
+    typeof mediaHandles.sessionId !== "string" ||
+    mediaHandles.sessionId.trim().length === 0 ||
+    typeof mediaHandles.registry !== "object" ||
+    mediaHandles.registry === null ||
+    typeof mediaHandles.registry.verify !== "function" ||
+    typeof mediaHandles.registry.totalBytes !== "function"
+  ) {
+    return {
+      ok: false,
+      message: "Malformed mediaHandles context: requires trusted registry and non-empty sessionId",
+    };
+  }
+  return { ok: true };
+}
+
 function canonicalizeHandles(
   value: SignalValue,
   expectedDomain: "audio" | "raster" | undefined,
@@ -447,6 +476,10 @@ export function executePatch(request: ExecuteRequest): ExecutionResult {
   }
   if (!Number.isFinite(dtMs) || dtMs <= 0) {
     return refusal("INVALID_REQUEST", `dtMs must be positive finite, got ${String(dtMs)}`, base);
+  }
+  const mhValid = validateMediaHandlesContext(request.mediaHandles);
+  if (!mhValid.ok) {
+    return refusal("HANDLE_REFUSED", mhValid.message, base);
   }
 
   // I03: verify any media handles in inputs before any kernel sees them.
@@ -675,6 +708,31 @@ export function executePatch(request: ExecuteRequest): ExecutionResult {
               value = ext?.[step];
             }
             if (value === undefined) value = port.defaultValue as SignalValue | undefined;
+          }
+          if (value !== undefined) {
+            const dom: "audio" | "raster" | undefined =
+              port.signalKind === "audio_ref" ? "audio" : port.signalKind === "raster_ref" ? "raster" : undefined;
+            if (dom !== undefined) {
+              if (
+                typeof value !== "object" ||
+                value === null ||
+                Array.isArray(value) ||
+                (value as Record<string, SignalValue>).kind !== "handle"
+              ) {
+                return refusal(
+                  "HANDLE_REFUSED",
+                  `Media port '${portKey}' (${port.signalKind}) requires a verified media handle`,
+                  { ...base, steps: step, workUnits }
+                );
+              }
+            }
+            if (dom !== undefined || (typeof value === "object" && value !== null)) {
+              const checked = canonicalizeHandles(value, dom, request.mediaHandles, limits, portKey);
+              if (!checked.ok) {
+                return refusal("HANDLE_REFUSED", checked.message, { ...base, steps: step, workUnits });
+              }
+              value = checked.value;
+            }
           }
           inputValues.set(port.name, value);
         }

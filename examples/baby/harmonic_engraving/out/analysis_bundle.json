@@ -30,7 +30,8 @@
       "bytes": 1049236,
       "sha256": "065f169339bec638552f648484fe7a70da79561e6ebdb16a37cb1092fde7ee71"
     },
-    "frames": [
+    "samplingMode": "storyboard_1s_interval_8_of_192_frames",
+    "storyboardFrames": [
       {
         "file": "out/frames/frame-00.svg",
         "frameIndex": 0,
@@ -80,8 +81,7 @@
     }
   },
   "hostHandles": {
-    "wavHandleId": "mh_audio_457f9861827b6b06",
-    "pngHandleId": "mh_raster_dd40398ecaaae6dd",
+    "mediaHandlePolicy": "ephemeral_session_only",
     "totalRegistryBytes": 1817280
   },
   "reports": {
@@ -428,6 +428,43 @@
         "overlaps and coverage use axis-aligned bounding boxes, not exact shapes",
         "symmetry compares element centroids only (mirror about the vertical axis)",
         "text metrics approximate glyph mass from character count and size"
+      ]
+    },
+    "connect": {
+      "topology": {
+        "order": [
+          "maths_osc",
+          "gfx_hatch",
+          "w_ms__bipolar_to_norm",
+          "sound_voice"
+        ],
+        "delayFeedbackNodes": []
+      },
+      "adapters": [
+        "bipolar_to_norm"
+      ],
+      "modulationRoutes": 1,
+      "metrics": {
+        "nodeCount": 4,
+        "wireCount": 2,
+        "modulationRouteCount": 1,
+        "adapterCount": 1,
+        "feedbackNodeCount": 0,
+        "totalDelaySteps": 0,
+        "maxFanOut": 1,
+        "queueDefaultCapacity": 1024,
+        "requiredCapabilityCount": 0,
+        "taintedNodeCount": 0,
+        "seed": 42
+      },
+      "descriptors": [
+        "explicit-adapters:bipolar_to_norm",
+        "universal-modulation"
+      ],
+      "uncertainty": [
+        "Execution timing is offline-deterministic only; no real-time performance is verified or claimed.",
+        "Work/queue numbers are deterministic accounting, not wall-clock measurements.",
+        "Cross-engine float determinism is qualified with tolerances, not guaranteed bitwise."
       ]
     }
   }

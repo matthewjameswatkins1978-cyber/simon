@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
@@ -310,17 +313,33 @@ test("Integration: selective framework bundling preserves independence and zero 
 
 test("I01: Harmonic Engraving is genuinely patch-driven, animated, causal, and replays identically", async () => {
   const pipelineUrl = pathToFileURL(path.resolve("examples/baby/harmonic_engraving/pipeline.mjs")).href;
-  const { runHarmonicEngravingPipeline } = (await import(pipelineUrl)) as {
+  const { runHarmonicEngravingPipeline, renderHarmonicEngravingFromCartridge } = (await import(pipelineUrl)) as {
     runHarmonicEngravingPipeline: (opts?: { seed?: number; disableModulation?: boolean }) => {
       reloadMediaMatches: boolean;
       connectTraceHash: string;
       reopenedTraceHash: string;
       frames: number;
+      cartridge: { initialState: Record<string, unknown> };
       media: {
         wavSha256: string;
+        midiSha256: string;
         heroSvgSha256: string;
         pngSha256: string;
-        frames: readonly { sha256: string }[];
+        samplingMode: string;
+        storyboardFrames: readonly { frameIndex: number; sha256: string }[];
+      };
+    };
+    renderHarmonicEngravingFromCartridge: (cartridge: unknown) => {
+      ok: boolean;
+      seed: number;
+      traceHash: string;
+      pins: readonly { componentId: string; version: string; implementationDigest: string }[];
+      media: {
+        wavSha256: string;
+        midiSha256: string;
+        heroSvgSha256: string;
+        pngSha256: string;
+        storyboardFrames: readonly { frameIndex: number; sha256: string }[];
       };
     };
   };
@@ -328,14 +347,77 @@ test("I01: Harmonic Engraving is genuinely patch-driven, animated, causal, and r
   assert.equal(full.reloadMediaMatches, true);
   assert.equal(full.connectTraceHash, full.reopenedTraceHash);
   assert.equal(full.frames, 192);
-  assert.equal(full.media.frames.length, 8);
-  assert.notEqual(full.media.frames[0]?.sha256, full.media.frames[3]?.sha256);
+  assert.equal(full.media.samplingMode, "storyboard_1s_interval_8_of_192_frames");
+  assert.equal(full.media.storyboardFrames.length, 8);
+  assert.notEqual(full.media.storyboardFrames[0]?.sha256, full.media.storyboardFrames[3]?.sha256);
 
   // Causality: disabling routed modulation changes BOTH audio and visual outputs
   const unmodulated = runHarmonicEngravingPipeline({ seed: 42, disableModulation: true });
   assert.notEqual(full.media.wavSha256, unmodulated.media.wavSha256);
   assert.notEqual(full.media.heroSvgSha256, unmodulated.media.heroSvgSha256);
   assert.notEqual(full.media.pngSha256, unmodulated.media.pngSha256);
+
+  // I01 residual: fresh-process portable replay from cartridge JSON matches all hashes
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "simon-he-replay-"));
+  try {
+    const cartPath = path.join(tmpDir, "he.cartridge.json");
+    fs.writeFileSync(cartPath, JSON.stringify(full.cartridge), "utf8");
+    const stdout = execFileSync(process.execPath, [
+      path.resolve("examples/baby/harmonic_engraving/replay.mjs"),
+      cartPath,
+    ], { encoding: "utf8" });
+    const replayed = JSON.parse(stdout) as {
+      ok: boolean;
+      traceHash: string;
+      wavSha256: string;
+      midiSha256: string;
+      heroSvgSha256: string;
+      pngSha256: string;
+      storyboardFrames: readonly { frameIndex: number; sha256: string }[];
+    };
+    assert.equal(replayed.ok, true);
+    assert.equal(replayed.traceHash, full.connectTraceHash);
+    assert.equal(replayed.wavSha256, full.media.wavSha256);
+    assert.equal(replayed.midiSha256, full.media.midiSha256);
+    assert.equal(replayed.heroSvgSha256, full.media.heroSvgSha256);
+    assert.equal(replayed.pngSha256, full.media.pngSha256);
+    assert.deepEqual(
+      replayed.storyboardFrames.map((f) => f.sha256),
+      full.media.storyboardFrames.map((f) => f.sha256)
+    );
+
+    // Mutating saved seed inside cartridge changes output hashes while pins stay intact
+    const mutatedSeedCart = JSON.parse(JSON.stringify(full.cartridge)) as {
+      seed: number;
+      initialState: { seed: number };
+    };
+    mutatedSeedCart.seed = 99;
+    mutatedSeedCart.initialState.seed = 99;
+    const mutatedSeedReplay = renderHarmonicEngravingFromCartridge(mutatedSeedCart);
+    assert.equal(mutatedSeedReplay.seed, 99);
+    assert.notEqual(mutatedSeedReplay.media.heroSvgSha256, full.media.heroSvgSha256);
+    assert.equal(mutatedSeedReplay.pins.length, 4);
+
+    // Mutating saved omega0 param inside cartridge changes traceHash and media
+    const mutatedParamCart = JSON.parse(JSON.stringify(full.cartridge)) as {
+      initialState: { nodes: Array<{ id: string; params: Record<string, number> }> };
+    };
+    const oscNode = mutatedParamCart.initialState.nodes.find((n) => n.id === "maths_osc");
+    assert.ok(oscNode);
+    oscNode.params.omega0 = 3.6;
+    const mutatedParamReplay = renderHarmonicEngravingFromCartridge(mutatedParamCart);
+    assert.notEqual(mutatedParamReplay.traceHash, full.connectTraceHash);
+    assert.notEqual(mutatedParamReplay.media.wavSha256, full.media.wavSha256);
+
+    // Tampering with a component pin digest is refused
+    const tamperedPinCart = JSON.parse(JSON.stringify(full.cartridge)) as {
+      initialState: { babyPins: Array<{ implementationDigest: string }> };
+    };
+    tamperedPinCart.initialState.babyPins[0]!.implementationDigest = "sha256:" + "0".repeat(64);
+    assert.throws(() => renderHarmonicEngravingFromCartridge(tamperedPinCart), /COMPONENT_DIGEST_MISMATCH/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
 
 test("I02: Lossless Maths AnalysisReport conversion and real Simon check/plan of closed wire shapes", () => {
@@ -511,5 +593,160 @@ test("I03: Trusted MediaHandleRegistry hardening, executePatch canonicalization,
       assert.equal(refused.ok, false);
       assert.equal(kernelInvoked, 0);
     }
+  }
+});
+
+test("I03 residual: wired upstream handles validated before host kernel, malformed context, and entropy", () => {
+  const audioInPort = {
+    name: "audio_in",
+    direction: "in" as const,
+    simonType: TYPE_MEDIA_HANDLE_REF,
+    signalKind: "audio_ref" as const,
+    rate: "static" as const,
+    unit: "none" as const,
+    cardinality: "single" as const,
+    required: true,
+  };
+  const audioOutPort = { ...audioInPort, name: "audio_out", direction: "out" as const };
+  const numOutPort = {
+    name: "out",
+    direction: "out" as const,
+    simonType: TYPE_NUM,
+    signalKind: "control" as const,
+    rate: "static" as const,
+    unit: "none" as const,
+    cardinality: "single" as const,
+    required: true,
+  };
+  const srcComp = {
+    componentId: "baby.sound.handle_src",
+    version: "1.0.0",
+    implementationDigest: `sha256:${sha256Hex("baby.sound.handle_src")}`,
+    framework: "sound" as const,
+    purpose: "handle src",
+    status: "experimental" as const,
+    inputs: [],
+    outputs: [audioOutPort],
+    semanticControls: [],
+    stateful: false,
+    seedPolicy: "none" as const,
+  };
+  const hostSinkComp = {
+    componentId: "baby.sound.host_handle_sink",
+    version: "1.0.0",
+    implementationDigest: `sha256:${sha256Hex("baby.sound.host_handle_sink")}`,
+    framework: "sound" as const,
+    purpose: "host handle sink",
+    status: "experimental" as const,
+    inputs: [audioInPort],
+    outputs: [numOutPort],
+    semanticControls: [],
+    stateful: false,
+    seedPolicy: "none" as const,
+    requiredCapability: "audio.host_sink",
+  };
+  const reg = connectRegistry([srcComp, hostSinkComp]);
+  const graph: PatchGraph = {
+    nodes: [
+      { id: "src", componentId: "baby.sound.handle_src", kind: "processor", params: {} },
+      { id: "sink", componentId: "baby.sound.host_handle_sink", kind: "processor", params: {} },
+    ],
+    wires: [{ id: "w1", fromNode: "src", fromPort: "audio_out", toNode: "sink", toPort: "audio_in" }],
+    modulations: [],
+    timebase: { tempoBpm: makeRat(120, 1), meter: { num: 4, den: 4, beatUnit: "quarter" }, ppq: 960, sampleRate: 48000, fps: 24 },
+    seed: 1,
+  };
+
+  const trustedReg = new MediaHandleRegistry({ defaultTtlOps: 10 });
+  const validAudio = trustedReg.register("audio", "s1", 1024);
+  const wrongRaster = trustedReg.register("raster", "s1", 512);
+  let upstreamPayload: unknown = { ...validAudio, bytes: 999999 };
+  let hostInvoked = 0;
+
+  const kernels = new Map<string, NodeKernel>([
+    ["baby.sound.handle_src", () => new Map([["audio_out", upstreamPayload as never]])],
+  ]);
+  const hostKernels = new Map<string, NodeKernel>([
+    [
+      "baby.sound.host_handle_sink",
+      (inputs) => {
+        hostInvoked += 1;
+        const h = inputs.get("audio_in") as { bytes?: number } | undefined;
+        return new Map([["out", h?.bytes ?? -1]]);
+      },
+    ],
+  ]);
+
+  // 1. Wired valid handle with forged bytes -> canonicalized to registry bytes (1024)
+  const goodWired = executePatch({
+    graph,
+    registry: reg,
+    kernels,
+    hostKernels,
+    grants: ["audio.host_sink"],
+    mediaHandles: { registry: trustedReg, sessionId: "s1" },
+    steps: 1,
+  });
+  assert.equal(goodWired.ok, true);
+  assert.equal(hostInvoked, 1);
+  if (goodWired.ok) assert.equal(goodWired.outputs["sink.out"], 1024);
+
+  // 2. Wired wrong-domain handle -> refused before host kernel runs
+  hostInvoked = 0;
+  upstreamPayload = wrongRaster;
+  const wrongWired = executePatch({
+    graph,
+    registry: reg,
+    kernels,
+    hostKernels,
+    grants: ["audio.host_sink"],
+    mediaHandles: { registry: trustedReg, sessionId: "s1" },
+    steps: 1,
+  });
+  assert.equal(wrongWired.ok, false);
+  if (!wrongWired.ok) assert.equal(wrongWired.code, "HANDLE_REFUSED");
+  assert.equal(hostInvoked, 0);
+
+  // 3. Wired non-handle value on audio_ref port -> refused before host kernel runs
+  hostInvoked = 0;
+  upstreamPayload = 42;
+  const rawWired = executePatch({
+    graph,
+    registry: reg,
+    kernels,
+    hostKernels,
+    grants: ["audio.host_sink"],
+    mediaHandles: { registry: trustedReg, sessionId: "s1" },
+    steps: 1,
+  });
+  assert.equal(rawWired.ok, false);
+  if (!rawWired.ok) assert.equal(rawWired.code, "HANDLE_REFUSED");
+  assert.equal(hostInvoked, 0);
+
+  // 4. Malformed mediaHandles context -> refused before step 0
+  hostInvoked = 0;
+  upstreamPayload = validAudio;
+  const badCtx = executePatch({
+    graph,
+    registry: reg,
+    kernels,
+    hostKernels,
+    grants: ["audio.host_sink"],
+    mediaHandles: { registry: trustedReg, sessionId: "   " },
+    steps: 1,
+  });
+  assert.equal(badCtx.ok, false);
+  if (!badCtx.ok) assert.equal(badCtx.code, "HANDLE_REFUSED");
+  assert.equal(hostInvoked, 0);
+
+  // 5. Missing WebCrypto entropy refuses default constructor, while explicit secret succeeds
+  const origCryptoDesc = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+  try {
+    Object.defineProperty(globalThis, "crypto", { value: undefined, configurable: true });
+    assert.throws(() => new MediaHandleRegistry(), /HANDLE_ENTROPY_UNAVAILABLE/);
+    const explicit = new MediaHandleRegistry({ sessionSecret: "trusted-host-secret" });
+    assert.ok(explicit.register("audio", "s1", 64).id.startsWith("mh_audio_"));
+  } finally {
+    if (origCryptoDesc) Object.defineProperty(globalThis, "crypto", origCryptoDesc);
   }
 });
