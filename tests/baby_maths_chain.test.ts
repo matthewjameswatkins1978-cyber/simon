@@ -12,6 +12,7 @@ import {
   filterChainResponse,
   filterChainStepResponse,
   filterChainDcSummary,
+  filterChainTimeDesign,
   biquadGain,
   stepResponseMetrics,
   onePoleResponse,
@@ -555,4 +556,64 @@ test("T9: filterChainDcSummary reports per-stage and total DC gain without refus
     () => filterChainDcSummary([{ op: "asymSmooth", attackCutoffHz: 2, releaseCutoffHz: 0, sampleRateHz: fs }]),
     R
   );
+});
+
+test("T10: filterChainTimeDesign bundles DC summary, step response and allLti flag", () => {
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  const stages: readonly FilterChainStage[] = [
+    { op: "lowpass", cutoffHz: 4, sampleRateHz: fs },
+    { op: "biquad", kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: fs },
+    { op: "slewLimit", maxRatePerSecond: 16, sampleRateHz: fs },
+  ];
+  const td = filterChainTimeDesign(stages, 256);
+  assert.ok(Object.isFrozen(td));
+  assert.ok(Object.isFrozen(td.dcSummary));
+  assert.ok(Object.isFrozen(td.stepResponse));
+  assert.equal(td.kind, "filterChainTimeDesign");
+  assert.equal(td.stageCount, 3);
+  assert.equal(td.sampleRateHz, fs);
+  assert.equal(td.allLti, false); // slewLimit is time-varying
+  // nested records equal the shipped helpers exactly
+  const dc = filterChainDcSummary(stages);
+  const step = filterChainStepResponse(stages, 256);
+  assert.deepEqual(td.dcSummary, dc);
+  assert.deepEqual(td.stepResponse, step);
+  assert.equal(td.dcSummary.chainDcGain, td.stepResponse.finalValue);
+  // all-LTI chain reports true; time-varying kinds each report false
+  const lti = filterChainTimeDesign(
+    [
+      { op: "lowpass", cutoffHz: 4, sampleRateHz: fs },
+      { op: "biquad", kind: "highshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: -6, sampleRateHz: fs },
+      { op: "biquad", kind: "notch", cutoffHz: 20, q: 2, sampleRateHz: fs },
+    ],
+    256
+  );
+  assert.equal(lti.allLti, true);
+  assert.equal(lti.stageCount, 3);
+  const withAsym = filterChainTimeDesign(
+    [
+      { op: "lowpass", cutoffHz: 4, sampleRateHz: fs },
+      { op: "asymSmooth", attackCutoffHz: 2, releaseCutoffHz: 8, sampleRateHz: fs },
+    ],
+    256
+  );
+  assert.equal(withAsym.allLti, false);
+  // determinism
+  assert.deepEqual(filterChainTimeDesign(stages, 256), td);
+  // refusal propagation
+  assert.throws(() => filterChainTimeDesign([], 256), throwsCode("EMPTY"));
+  assert.throws(
+    () => filterChainTimeDesign([{ op: "lowpass", cutoffHz: 4 } as never], 256),
+    B
+  );
+  assert.throws(() => filterChainTimeDesign(stages, 12.5), B);
+  assert.throws(() => filterChainTimeDesign(stages, 1), R);
+  const zeroDc: readonly FilterChainStage[] = [
+    { op: "highpass", cutoffHz: 4, sampleRateHz: fs },
+    { op: "lowpass", cutoffHz: 12, sampleRateHz: fs },
+  ];
+  assert.throws(() => filterChainTimeDesign(zeroDc, 256), R);
+  // the DC summary alone still describes the zero-DC chain
+  assert.equal(filterChainDcSummary(zeroDc).chainDcGain, 0);
 });

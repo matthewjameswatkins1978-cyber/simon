@@ -513,3 +513,44 @@ export interface FilterChainDcSummary {
   readonly stageGains: readonly FilterChainStageDcGain[];
   readonly chainDcGain: number;
 }
+/** Frozen one-call time-design summary for a filter chain. */
+export interface FilterChainTimeDesign {
+  readonly kind: "filterChainTimeDesign";
+  readonly stageCount: number;
+  readonly sampleRateHz: number;
+  readonly allLti: boolean;
+  readonly dcSummary: FilterChainDcSummary;
+  readonly stepResponse: FilterChainStepResponse;
+}
+
+/**
+ * Frozen one-call time-design summary for a chain, composed from shipped
+ * helpers with no new filtering arithmetic: dcSummary = filterChainDcSummary
+ * (per-stage and total DC gains), stepResponse = filterChainStepResponse with
+ * the same maxSamples window (unit-step metrics), and allLti = true exactly
+ * when no stage is asymSmooth or slewLimit (so filterChainResponse applies).
+ * Refusals propagate unchanged from the two helpers: chain list/rate/stage
+ * parameter refusals, maxSamples/window refusals, and the zero-DC RANGE from
+ * filterChainStepResponse (use filterChainDcSummary alone for a zero-DC
+ * chain). Nested dcSummary and stepResponse are frozen; deterministic.
+ * Honesty note: step metrics interpolate linearly between samples and the
+ * record reports the exact evaluated values.
+ */
+export function filterChainTimeDesign(
+  stages: readonly FilterChainStage[],
+  maxSamples = 512,
+): FilterChainTimeDesign {
+  const dcSummary = filterChainDcSummary(stages);
+  const stepResponse = filterChainStepResponse(stages, maxSamples);
+  const allLti = dcSummary.stageGains.every(
+    (g) => g.op !== "asymSmooth" && g.op !== "slewLimit",
+  );
+  return Object.freeze({
+    kind: "filterChainTimeDesign" as const,
+    stageCount: dcSummary.stageCount,
+    sampleRateHz: dcSummary.sampleRateHz,
+    allLti,
+    dcSummary,
+    stepResponse,
+  }) as unknown as FilterChainTimeDesign;
+}

@@ -79,6 +79,7 @@ import {
   filterChainResponse,
   filterChainStepResponse,
   filterChainDcSummary,
+  filterChainTimeDesign,
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
@@ -418,6 +419,7 @@ const chainStepStages = [
 ];
 const chainStepResp = filterChainStepResponse(chainStepStages, 256);
 const chainDcSummary = filterChainDcSummary(chainStepStages);
+const chainTimeDesign = filterChainTimeDesign(chainStepStages, 256);
 const riseCutoffHz = 4;
 const riseDesignSeconds = onePoleRiseTimeSeconds(riseCutoffHz, FS_DESIGN);
 const riseDesignBack = onePoleCutoffForRiseTime(riseDesignSeconds, FS_DESIGN);
@@ -734,6 +736,18 @@ const report = {
     stepRiseSamples: riseDesignStep.riseTimeSamples,
     stepRiseSeconds: riseDesignStep.riseTimeSeconds,
   },
+  chainTimeDesign: {
+    kind: chainTimeDesign.kind,
+    stageCount: chainTimeDesign.stageCount,
+    sampleRateHz: chainTimeDesign.sampleRateHz,
+    allLti: chainTimeDesign.allLti,
+    dcChainDcGain: chainTimeDesign.dcSummary.chainDcGain,
+    finalValue: chainTimeDesign.stepResponse.finalValue,
+    riseTimeSamples: chainTimeDesign.stepResponse.riseTimeSamples,
+    settlingSamples: chainTimeDesign.stepResponse.settlingSamples,
+    overshootFraction: chainTimeDesign.stepResponse.overshootFraction,
+    monotone: chainTimeDesign.stepResponse.monotone,
+  },
   chainDcSummary: {
     kind: chainDcSummary.kind,
     stageCount: chainDcSummary.stageCount,
@@ -868,5 +882,6 @@ console.log(`  band-limit response at 6 Hz: magnitude ${bandResponseAt6.magnitud
 console.log(`  band-limit: 2..12 Hz cascade chain max diff ${bandChainMaxDiff}, constant all zero ${bandZeroAll}; 6 Hz gain measured ${bandMeasuredGain.toFixed(4)} vs analytic ${bandAnalyticGain.toFixed(4)}`);
 console.log(`  filters: smoothed walk max step ${maxStep(smoothedWalk).toFixed(4)} < raw ${maxStep(jitterWalk).toFixed(4)}; lfo gain at 0.25 Hz ${walkGain.toFixed(4)}; DC-kill ${Math.max(...dcKilled.map(Math.abs))}`);
 console.log(`  chain DC summary: ${chainDcSummary.stageCount} stage(s) at ${chainDcSummary.sampleRateHz} Hz; stage DC gains ${chainDcSummary.stageGains.map((g) => g.dcGain.toFixed(6)).join(", ")}; chain DC gain ${chainDcSummary.chainDcGain.toFixed(6)}`);
+console.log(`  chain time design: ${chainTimeDesign.stageCount} stage(s) at ${chainTimeDesign.sampleRateHz} Hz, allLti ${chainTimeDesign.allLti}; chain DC gain ${chainTimeDesign.dcSummary.chainDcGain.toFixed(6)}, step final ${chainTimeDesign.stepResponse.finalValue.toFixed(6)}, rise ${chainTimeDesign.stepResponse.riseTimeSamples.toFixed(3)} samples, settles ${chainTimeDesign.stepResponse.settlingSamples}, overshoot ${chainTimeDesign.stepResponse.overshootFraction}, monotone ${chainTimeDesign.stepResponse.monotone}`);
 console.log(`  evidence: lab_evidence.json (fingerprint ${labFingerprint})`);
 console.log(`  artifacts: spectrum.csv (${spectrumText.split("\n").length} lines), reports.tex`);

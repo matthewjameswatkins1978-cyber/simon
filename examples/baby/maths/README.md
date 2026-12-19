@@ -70,6 +70,42 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 35: chain time-design summary — `FilterChainTimeDesign`, `filterChainTimeDesign`
+
+Frozen one-call time-design summary for a chain, composing shipped helpers
+with no new filtering arithmetic:
+`filterChainTimeDesign(stages, maxSamples = 512)` bundles `dcSummary =
+filterChainDcSummary(stages)` (per-stage and total DC gains), `stepResponse =
+filterChainStepResponse(stages, maxSamples)` (unit-step metrics) and
+`allLti = true` exactly when no stage is `asymSmooth` or `slewLimit` (so
+`filterChainResponse` applies). Returns frozen `{ kind: "filterChainTimeDesign",
+stageCount, sampleRateHz, allLti, dcSummary, stepResponse }`; nested
+`dcSummary` and `stepResponse` are frozen and deterministic.
+
+Refusals propagate unchanged from the two helpers: chain list/rate/stage
+parameter refusals, `maxSamples`/window refusals, and the zero-DC `RANGE`
+from `filterChainStepResponse` (use `filterChainDcSummary` alone for a
+zero-DC chain).
+
+**Honesty note:** step metrics interpolate linearly between samples and the
+record reports the exact evaluated values; `allLti` reflects the declared
+stage ops, not measured linearity.
+
+Evidence (`lab_evidence.json` fingerprint `efc36df3`, superseding
+`e583ee7a`): the batch-24 chain (`lowpass 4 Hz`, `lowshelf 12 Hz q=√½ +6 dB`,
+`slewLimit 16/s`, `128 Hz`) reports `allLti = false`, `dcSummary.chainDcGain =
+1.995262... = stepResponse.finalValue`, rise `12.770` samples, settling `21`
+samples, overshoot `0`, `monotone = true`.
+
+Tests `tests/baby_maths_chain.test.ts` T10: frozen record and nested records,
+exact equality of nested `dcSummary`/`stepResponse` with the shipped helpers
+and `chainDcGain === finalValue`, `allLti` true for all-LTI chains and false
+for both `slewLimit` and `asymSmooth`, determinism, refusal propagation
+(including zero-DC `RANGE` while `filterChainDcSummary` still describes the
+zero-DC chain). `mustExport` and Layer C docs extended; demo adds
+`chainTimeDesign` evidence and console line with two `verify.mjs` gates.
+`npm test` **625/625 pass**.
+
 ## Batch 34: chain DC gain summary — `FilterChainStageDcGain`, `FilterChainDcSummary`, `filterChainDcSummary`
 
 Frozen per-stage and total steady-state (DC) gain summary for a chain,

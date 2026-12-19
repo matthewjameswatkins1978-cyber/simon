@@ -48,6 +48,7 @@ import {
   filterChainResponse,
   filterChainStepResponse,
   filterChainDcSummary,
+  filterChainTimeDesign,
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
@@ -982,6 +983,43 @@ check(
     cdsEv.stageGains[0].dcGain === 1 &&
     Math.abs(cdsEv.stageGains[1].dcGain - cdsShelfDc) <= 1e-12 &&
     cdsEv.stageGains[2].dcGain === 1
+);
+
+// batch 35: filterChainTimeDesign replays and holds nested-summary identities
+const ctdEv = file.evidence.chainTimeDesign;
+const ctdStages = [
+  { op: "lowpass", cutoffHz: 4, sampleRateHz: ctdEv.sampleRateHz },
+  { op: "biquad", kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: ctdEv.sampleRateHz },
+  { op: "slewLimit", maxRatePerSecond: 16, sampleRateHz: ctdEv.sampleRateHz },
+];
+const ctdAgain = filterChainTimeDesign(ctdStages, 256);
+check(
+  "chainTimeDesign replays from the shipped modules",
+  Object.isFrozen(ctdAgain) &&
+    Object.isFrozen(ctdAgain.dcSummary) &&
+    Object.isFrozen(ctdAgain.stepResponse) &&
+    ctdAgain.kind === ctdEv.kind &&
+    ctdAgain.stageCount === ctdEv.stageCount &&
+    ctdAgain.sampleRateHz === ctdEv.sampleRateHz &&
+    ctdAgain.allLti === ctdEv.allLti &&
+    ctdAgain.dcSummary.chainDcGain === ctdEv.dcChainDcGain &&
+    ctdAgain.stepResponse.finalValue === ctdEv.finalValue &&
+    ctdAgain.stepResponse.riseTimeSamples === ctdEv.riseTimeSamples &&
+    ctdAgain.stepResponse.settlingSamples === ctdEv.settlingSamples &&
+    ctdAgain.stepResponse.overshootFraction === ctdEv.overshootFraction &&
+    ctdAgain.stepResponse.monotone === ctdEv.monotone
+);
+check(
+  "chainTimeDesign identities hold in the bundled evidence",
+  ctdEv.stageCount === 3 &&
+    ctdEv.allLti === false &&
+    ctdEv.dcChainDcGain === ctdEv.finalValue &&
+    ctdEv.dcChainDcGain === file.evidence.chainDcSummary.chainDcGain &&
+    ctdEv.finalValue === file.evidence.chainStepResponse.finalValue &&
+    ctdEv.riseTimeSamples === file.evidence.chainStepResponse.riseTimeSamples &&
+    ctdEv.settlingSamples === file.evidence.chainStepResponse.settlingSamples &&
+    ctdEv.overshootFraction === file.evidence.chainStepResponse.overshootFraction &&
+    ctdEv.monotone === file.evidence.chainStepResponse.monotone
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");
