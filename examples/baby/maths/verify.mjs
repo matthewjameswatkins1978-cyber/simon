@@ -41,6 +41,7 @@ import {
   biquadBandwidthHz,
   onePoleStepResponse,
   biquadStepResponse,
+  biquadTimeDesign,
   stepResponseMetrics,
   filterChainSamples,
   filterChainControl,
@@ -784,6 +785,53 @@ check(
     Math.abs(onePoleRiseTimeSeconds(adEv.attackCutoffHz, adEv.sampleRateHz) - adEv.attackRiseSeconds) <= 1e-12 * adEv.attackRiseSeconds &&
     Math.abs(onePoleRiseTimeSeconds(adEv.releaseCutoffHz, adEv.sampleRateHz) - adEv.releaseRiseSeconds) <= 1e-12 * adEv.releaseRiseSeconds &&
     Math.abs(adEv.attackStepRiseSeconds - adEv.attackRiseSeconds) <= 0.05 / adEv.sampleRateHz
+);
+
+// batch 30: biquadTimeDesign replays and satisfies DC/step identities
+const btEv = file.evidence.biquadTimeDesign;
+const btSpec = {
+  kind: btEv.kind,
+  cutoffHz: btEv.cutoffHz,
+  q: btEv.q,
+  sampleRateHz: btEv.sampleRateHz,
+};
+const btAgain = biquadTimeDesign(btSpec, 256);
+const btReplayStep = biquadStepResponse(btSpec, 256);
+check(
+  "biquadTimeDesign replays from the shipped modules",
+  btAgain.kind === btEv.kind &&
+    btAgain.cutoffHz === btEv.cutoffHz &&
+    btAgain.q === btEv.q &&
+    btAgain.sampleRateHz === btEv.sampleRateHz &&
+    btAgain.coefficients.b0 === btEv.coefficients.b0 &&
+    btAgain.coefficients.b1 === btEv.coefficients.b1 &&
+    btAgain.coefficients.b2 === btEv.coefficients.b2 &&
+    btAgain.coefficients.a1 === btEv.coefficients.a1 &&
+    btAgain.coefficients.a2 === btEv.coefficients.a2 &&
+    btAgain.dcGain === btEv.dcGain &&
+    btAgain.stepResponse.finalValue === btEv.stepResponse.finalValue &&
+    btAgain.stepResponse.riseTimeSamples === btEv.stepResponse.riseTimeSamples &&
+    btAgain.stepResponse.settlingSamples === btEv.stepResponse.settlingSamples &&
+    btAgain.stepResponse.overshootFraction === btEv.stepResponse.overshootFraction &&
+    btAgain.stepResponse.monotone === btEv.stepResponse.monotone &&
+    btReplayStep.finalValue === btEv.stepResponse.finalValue &&
+    Object.isFrozen(btAgain) &&
+    Object.isFrozen(btAgain.coefficients) &&
+    Object.isFrozen(btAgain.stepResponse)
+);
+const btDcHand =
+  (btEv.coefficients.b0 + btEv.coefficients.b1 + btEv.coefficients.b2) /
+  (1 + btEv.coefficients.a1 + btEv.coefficients.a2);
+check(
+  "biquadTimeDesign identities hold in the bundled evidence",
+  Math.abs(btEv.dcGain - btDcHand) <= 1e-12 * Math.abs(btDcHand) &&
+    Math.abs(btEv.dcGain - 1) <= 1e-12 &&
+    btEv.stepResponse.finalValue === btEv.dcGain &&
+    btEv.stepResponse.monotone === false &&
+    btEv.stepResponse.overshootFraction > 0 &&
+    btEv.stepResponse.overshootFraction < 0.1 &&
+    btEv.stepResponse.riseTimeSamples > 0 &&
+    btEv.stepResponse.settlingSamples > 0
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

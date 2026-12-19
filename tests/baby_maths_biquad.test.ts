@@ -15,6 +15,7 @@ import {
   biquadQForBandwidth,
   biquadBandwidthHz,
   biquadStepResponse,
+  biquadTimeDesign,
   shelfQForSlope,
   shelfSlopeForQ,
   BIQUAD_LIMITS,
@@ -917,4 +918,58 @@ test("T22: shelf design helpers refuse out-of-domain inputs with RANGE", () => {
   assert.ok(Math.abs(topSlope - 2 * 32 * 32) < 1e-9);
   // tiny q makes slope underflow to 0
   assert.throws(() => shelfSlopeForQ(12, 1e-200), R);
+});
+
+test("T30: biquadTimeDesign bundles coefficients, DC gain and step metrics without new arithmetic", () => {
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  const spec = { kind: "lowpass2" as const, cutoffHz: 8, q, sampleRateHz: fs };
+  const d = biquadTimeDesign(spec, 256);
+  assert.ok(Object.isFrozen(d));
+  assert.ok(Object.isFrozen(d.coefficients));
+  assert.ok(Object.isFrozen(d.stepResponse));
+  assert.equal(d.kind, "lowpass2");
+  assert.equal(d.cutoffHz, 8);
+  assert.equal(d.q, q);
+  assert.equal(d.sampleRateHz, fs);
+  assert.equal(d.gainDb, undefined);
+  // coefficients match independent hand RBJ re-derivation
+  const h = handCoefficients(8, q, "lowpass2");
+  for (const key of ["b0", "b1", "b2", "a1", "a2"] as const) {
+    assert.ok(Math.abs(d.coefficients[key] - h[key]) < 1e-15, `${key}: ${d.coefficients[key]} vs ${h[key]}`);
+  }
+  // DC gain matches hand steady-state algebra and finalValue of the step response
+  const dcHand = biquadDcGain(h);
+  assert.ok(Math.abs(d.dcGain - dcHand) < 1e-15);
+  assert.ok(Math.abs(d.dcGain - 1) < 1e-12);
+  assert.equal(d.stepResponse.finalValue, d.dcGain);
+  // step response replays identically from the shipped helper
+  const replay = biquadStepResponse(spec, 256);
+  assert.equal(d.stepResponse.riseTimeSamples, replay.riseTimeSamples);
+  assert.equal(d.stepResponse.settlingSamples, replay.settlingSamples);
+  assert.equal(d.stepResponse.overshootFraction, replay.overshootFraction);
+  assert.equal(d.stepResponse.monotone, replay.monotone);
+  // deterministic
+  const again = biquadTimeDesign(spec, 256);
+  assert.deepEqual(again, d);
+  // optional gainDb carried for peaking and shelf kinds
+  const pk = biquadTimeDesign({ kind: "peaking", cutoffHz: 8, q: 1, gainDb: 6, sampleRateHz: fs }, 256);
+  assert.equal(pk.gainDb, 6);
+  assert.ok(Math.abs(pk.dcGain - 1) < 1e-12);
+  assert.equal(pk.stepResponse.gainDb, 6);
+  const shelf = biquadTimeDesign({ kind: "lowshelf", cutoffHz: 8, q, gainDb: 12, sampleRateHz: fs }, 256);
+  const A = Math.pow(10, 12 / 40);
+  assert.ok(Math.abs(shelf.dcGain - A * A) < 1e-12 * A * A);
+  assert.equal(shelf.stepResponse.finalValue, shelf.dcGain);
+  // refusals: same family as biquadStepResponse
+  assert.throws(() => biquadTimeDesign(null as never), B);
+  assert.throws(() => biquadTimeDesign({ kind: "lowpass2", cutoffHz: 8, q } as never), B);
+  assert.throws(() => biquadTimeDesign({ kind: "lowpass2", cutoffHz: 8, q, sampleRateHz: Number.NaN } as never), B);
+  assert.throws(() => biquadTimeDesign({ ...spec, kind: "highpass2" }, 256), R); // zero DC gain
+  assert.throws(() => biquadTimeDesign({ ...spec, kind: "bandpass" }, 256), R); // zero DC gain
+  assert.throws(() => biquadTimeDesign(spec, 1), R);
+  assert.throws(() => biquadTimeDesign(spec, 4097), R);
+  assert.throws(() => biquadTimeDesign(spec, 12.5), B);
+  assert.throws(() => biquadTimeDesign({ ...spec, q: 33 }, 256), R);
+  assert.throws(() => biquadTimeDesign({ ...spec, cutoffHz: 64 }, 256), R);
 });

@@ -70,6 +70,43 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 30: biquad time-design summary — `BiquadTimeDesign`, `biquadTimeDesign`
+
+Frozen one-call inspection record for any nonzero-DC-gain biquad section,
+composed from shipped helpers with **no new filtering arithmetic**:
+`biquadCoefficients(spec, sampleRateHz)`, `biquadGain(0, spec)` and
+`biquadStepResponse(spec, maxSamples)`. `biquadTimeDesign(spec, maxSamples = 512)`
+returns `{ kind, cutoffHz, q, sampleRateHz, coefficients, dcGain, stepResponse }`
+plus `gainDb` when the spec supplies it, all frozen. `dcGain` always equals
+`stepResponse.finalValue`; coefficients are the exact normalised RBJ values and
+`stepResponse` carries the batch-19 metrics (`finalValue`, rise, settling,
+peak, overshoot, monotone).
+
+The record carries the same explicit finite `sampleRateHz` requirement,
+`maxSamples` window `[2, 4096]` and refusal family as `biquadStepResponse`:
+zero-DC kinds `highpass2`/`bandpass` refuse `RANGE`, as do unsettled/unrisen
+windows, out-of-range Q or Nyquist cutoffs; non-object specs, missing/non-finite
+rate and non-integer `maxSamples` refuse `BAD_INPUT`.
+
+**Honesty note:** `lowpass2` at Butterworth `q = 1/sqrt2` has a monotone
+magnitude response but its unit-step response still overshoots
+(`0.045554`, `monotone = false` here) — the bundled record reports that
+measured behaviour rather than assuming monotonicity.
+
+Evidence from the demo / evidence bundle (`lab_evidence.json` fingerprint
+`540ed6e0`, superseding `e577f866`): `lowpass2`, `8 Hz`, `q = sqrt(1/2)` at
+`128 Hz` composes to `dcGain = 1`, coefficients `b0 = b2 = 0.02995458`,
+`b1 = 0.05990916`, `a1 = -1.45424359`, `a2 = 0.57406192`, rise
+`5.543461` samples, settling `16` samples, overshoot `0.045554`.
+
+Tests `tests/baby_maths_biquad.test.ts` T30: frozen record/coefficients/step
+response, coefficients match independent hand RBJ re-derivation, `dcGain`
+matches hand steady-state algebra and equals `stepResponse.finalValue`,
+replay identity, determinism, optional `gainDb` for peaking/shelf, and the
+full `BAD_INPUT`/`RANGE` refusal matrix. `mustExport`, Layer C docs extended;
+demo adds `biquadTimeDesign` evidence with two `verify.mjs` gates. `npm test`
+**620/620 pass**.
+
 ## Batch 29: asymmetric smoothing rise design — `asymSmoothRiseDesign`
 
 Design helper for the asymmetric one-pole smoothing pair from analytic

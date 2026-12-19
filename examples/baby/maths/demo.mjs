@@ -73,6 +73,7 @@ import {
   biquadQForBandwidth,
   onePoleStepResponse,
   biquadStepResponse,
+  biquadTimeDesign,
   filterChainSamples,
   filterChainControl,
   filterChainResponse,
@@ -433,6 +434,7 @@ const bandDesignSpanBack = bandLimitSpanOctaves(
 );
 const asymDesign = asymSmoothRiseDesign(0.02, 0.2, FS_DESIGN);
 const asymDesignStep = asymSmoothStepResponse(asymDesign, 512);
+const bqTimeDesign = biquadTimeDesign({ kind: "lowpass2", cutoffHz: 8, q: Math.SQRT1_2, sampleRateHz: FS_DESIGN }, 256);
 
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
@@ -629,6 +631,26 @@ const report = {
     attackAlpha: asymDesign.attackAlpha,
     releaseAlpha: asymDesign.releaseAlpha,
     attackStepRiseSeconds: asymDesignStep.riseTimeSeconds,
+  },  biquadTimeDesign: {
+    kind: bqTimeDesign.kind,
+    cutoffHz: bqTimeDesign.cutoffHz,
+    q: bqTimeDesign.q,
+    sampleRateHz: bqTimeDesign.sampleRateHz,
+    coefficients: {
+      b0: bqTimeDesign.coefficients.b0,
+      b1: bqTimeDesign.coefficients.b1,
+      b2: bqTimeDesign.coefficients.b2,
+      a1: bqTimeDesign.coefficients.a1,
+      a2: bqTimeDesign.coefficients.a2,
+    },
+    dcGain: bqTimeDesign.dcGain,
+    stepResponse: {
+      finalValue: bqTimeDesign.stepResponse.finalValue,
+      riseTimeSamples: bqTimeDesign.stepResponse.riseTimeSamples,
+      settlingSamples: bqTimeDesign.stepResponse.settlingSamples,
+      overshootFraction: bqTimeDesign.stepResponse.overshootFraction,
+      monotone: bqTimeDesign.stepResponse.monotone,
+    },
   },
   timeDesign: {
     cutoffHz: timeDesign.cutoffHz,
@@ -768,6 +790,7 @@ console.log(`  shelf (12 dB @ 8 Hz, q=1/sqrt2): lowshelf DC ${shelfLowDc.toFixed
 console.log(`  step response: one-pole 4 Hz rise ${stepOnePole.riseTimeSamples.toFixed(3)} samples (${(stepOnePole.riseTimeSeconds * 1000).toFixed(1)} ms), settling ${stepOnePole.settlingSamples}, overshoot ${stepOnePole.overshootFraction}, monotone ${stepOnePole.monotone}; lowpass2 q=4 overshoot ${(stepResonant.overshootFraction * 100).toFixed(1)}%, rise ${stepResonant.riseTimeSamples.toFixed(3)} samples, settles at ${stepResonant.settlingSamples}; lowshelf step final ${stepShelf.finalValue.toFixed(4)}, overshoot ${(stepShelf.overshootFraction * 100).toFixed(1)}%`);
 console.log(`  band design around 8 Hz, 2 octaves at 128 Hz: corners ${bandDesignCorners.lowCutoffHz.toFixed(6)}..${bandDesignCorners.highCutoffHz.toFixed(6)} Hz, span back ${bandDesignSpanBack.toFixed(6)} octaves`);
 console.log(`  asym rise design (attack 20 ms / release 200 ms at 128 Hz): attack cutoff ${asymDesign.attackCutoffHz.toFixed(6)} Hz (alpha ${asymDesign.attackAlpha.toFixed(6)}), release cutoff ${asymDesign.releaseCutoffHz.toFixed(6)} Hz (alpha ${asymDesign.releaseAlpha.toFixed(6)}); measured upward step rise ${(asymDesignStep.riseTimeSeconds * 1000).toFixed(4)} ms`);
+console.log(`  biquad time design (lowpass2 8 Hz q=${bqTimeDesign.q.toFixed(6)} at 128 Hz): dc ${bqTimeDesign.dcGain.toFixed(6)}, rise ${bqTimeDesign.stepResponse.riseTimeSamples.toFixed(3)} samples, settles ${bqTimeDesign.stepResponse.settlingSamples}, overshoot ${bqTimeDesign.stepResponse.overshootFraction}, monotone ${bqTimeDesign.stepResponse.monotone}; coefficients b0 ${bqTimeDesign.coefficients.b0.toExponential(3)} b1 ${bqTimeDesign.coefficients.b1.toExponential(3)} b2 ${bqTimeDesign.coefficients.b2.toExponential(3)} a1 ${bqTimeDesign.coefficients.a1.toFixed(6)} a2 ${bqTimeDesign.coefficients.a2.toFixed(6)}`);
 console.log(`  time design at 4 Hz / 128 Hz: alpha ${timeDesign.alpha.toFixed(6)}, tau ${timeDesign.tauSeconds.toFixed(6)} s, rise ${timeDesign.riseTimeSeconds.toFixed(6)} s, settle ${timeDesign.settlingTimeSeconds.toFixed(6)} s, cutoff at ${(timeDesign.cutoffFractionOfNyquist * 100).toFixed(3)}% of Nyquist`);
 console.log(`  settling design: cutoff 4 Hz -> analytic 2% settle ${settleDesignSeconds.toFixed(6)} s (${(settleDesignSeconds * FS_DESIGN).toFixed(3)} samples), cutoff back ${settleDesignBack.toFixed(6)} Hz; one-pole step measured settle ${settleDesignStep.settlingSamples} samples (${settleDesignStep.settlingSeconds.toFixed(6)} s)`);
 console.log(`  rise design: cutoff 4 Hz -> analytic rise ${riseDesignSeconds.toFixed(6)} s (${(riseDesignSeconds * FS_DESIGN).toFixed(3)} samples), cutoff back ${riseDesignBack.toFixed(6)} Hz; one-pole step measured rise ${riseDesignStep.riseTimeSamples.toFixed(3)} samples (${riseDesignStep.riseTimeSeconds.toFixed(6)} s)`);

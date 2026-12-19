@@ -598,3 +598,47 @@ export function biquadStepResponse(
   if (spec.gainDb !== undefined) rec.gainDb = spec.gainDb;
   return Object.freeze(rec) as unknown as BiquadStepResponse;
 }
+
+/** Frozen one-call time-design summary of a biquad section with nonzero DC gain. */
+export interface BiquadTimeDesign {
+  readonly kind: BiquadKind;
+  readonly cutoffHz: number;
+  readonly q: number;
+  readonly sampleRateHz: number;
+  readonly coefficients: BiquadCoefficients;
+  readonly dcGain: number;
+  readonly stepResponse: BiquadStepResponse;
+  readonly gainDb?: number;
+}
+
+/**
+ * Frozen time-design summary for a biquad section with nonzero DC gain,
+ * composed from shipped helpers with no new filtering arithmetic: the exact
+ * normalised coefficients from biquadCoefficients, the DC gain from
+ * biquadGain(0, spec) and the unit-step metrics from biquadStepResponse (same
+ * explicit finite sampleRateHz requirement, maxSamples window and refusals,
+ * including RANGE for zero-DC kinds highpass2 and bandpass). The stepResponse
+ * field is itself frozen and its finalValue equals dcGain. Useful as one
+ * inspectable record for renderers and lab evidence; deterministic.
+ */
+export function biquadTimeDesign(
+  spec: BiquadSpec & { sampleRateHz: number },
+  maxSamples = 512,
+): BiquadTimeDesign {
+  if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
+  if (!isFin(spec.sampleRateHz)) fail("BAD_INPUT", "biquadTimeDesign requires a finite explicit sampleRateHz");
+  const stepResponse = biquadStepResponse(spec, maxSamples);
+  const coefficients = biquadCoefficients(spec, spec.sampleRateHz);
+  const dcGain = biquadGain(0, spec);
+  const rec: Record<string, unknown> = {
+    kind: spec.kind,
+    cutoffHz: spec.cutoffHz,
+    q: spec.q,
+    sampleRateHz: spec.sampleRateHz,
+    coefficients,
+    dcGain,
+    stepResponse,
+  };
+  if (spec.gainDb !== undefined) rec.gainDb = spec.gainDb;
+  return Object.freeze(rec) as unknown as BiquadTimeDesign;
+}
