@@ -1,0 +1,138 @@
+{
+  "analysis": {
+    "subjectId": "growth-study",
+    "framework": "graphics",
+    "kind": "structure",
+    "metrics": [
+      {
+        "name": "elementCount",
+        "value": 453,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "bboxWidth",
+        "value": 1268.1030336973117,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "bboxHeight",
+        "value": 892,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "uniqueColours",
+        "value": 5,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "textCount",
+        "value": 15,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "minTextSize",
+        "value": 17,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "contrastMin",
+        "value": 5.66,
+        "unit": "ratio",
+        "precision": "exact"
+      },
+      {
+        "name": "contrastFailures",
+        "value": 0,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "coverageRatio",
+        "value": 0.307,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "negativeSpace",
+        "value": 0.693,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "edgeDensity",
+        "value": 0.0069,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "overlapPairs",
+        "value": 157,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "symmetryScore",
+        "value": 0.932,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ1",
+        "value": 0.644,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ2",
+        "value": 0.065,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ3",
+        "value": 0.215,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ4",
+        "value": 0.076,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "focalQuadrant",
+        "value": 1,
+        "unit": "index",
+        "precision": "estimated"
+      }
+    ],
+    "descriptors": [
+      "mid-density",
+      "text-legible",
+      "near-symmetric",
+      "weight-concentrated"
+    ],
+    "warnings": [],
+    "uncertainty": [
+      "visual weight is a geometric ink proxy (area x opacity); colour salience is not modelled",
+      "coverage comes from a 32x32 occupancy grid over axis-aligned bounding boxes (approximate shapes; overlaps do not double count)",
+      "symmetry compares element centroids only (mirror about the vertical axis)",
+      "text metrics approximate glyph mass from character count and size"
+    ]
+  },
+  "clipped": [],
+  "stats": [
+    453,
+    5,
+    8435.363,
+    1268.103,
+    842
+  ]
+}
