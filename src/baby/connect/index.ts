@@ -44,6 +44,7 @@ export * from "./execute.js";
 // --- inspection, project boundary, subpatches, recording --------------------
 export * from "./analyse.js";
 export * from "./bundle.js";
+export * from "./describe.js";
 export * from "./demo-runner.js";
 export * from "./project.js";
 export * from "./subpatch.js";
