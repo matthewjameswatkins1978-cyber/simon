@@ -65,6 +65,8 @@ import {
   biquadQForBandwidth,
   onePoleStepResponse,
   biquadStepResponse,
+  filterChainSamples,
+  filterChainControl,
   biquadBandwidthHz,
   reportToLatex,
   summaryToLatex,
@@ -370,6 +372,19 @@ const stepShelf = biquadStepResponse(
   1024,
 );
 
+// 9r. Bounded filter-stage chains --------------------------------------------
+// A chain applies shipped stages in order with no arithmetic of its own.
+// Each stage suffix accumulates in the generator; the envelope is untouched.
+const chainStages = [
+  { op: "bandLimit", lowCutoffHz: 2, highCutoffHz: 24, sampleRateHz: FS_DESIGN },
+  { op: "asymSmooth", attackCutoffHz: 2, releaseCutoffHz: 12, sampleRateHz: FS_DESIGN },
+  { op: "slewLimit", maxRatePerSecond: 24, sampleRateHz: FS_DESIGN },
+];
+const chainStep = filterChainSamples([0, 1, 1, 1, 0, 0, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0], chainStages);
+const chainStepMaxStep = chainStep.reduce((m, v, i) => (i === 0 ? 0 : Math.max(m, Math.abs(v - chainStep[i - 1]))), 0);
+const chainControl = filterChainControl(jitterWalk, chainStages);
+const chainEnvelopeKept = chainControl.control.every((p, i) => p.envelope === jitterWalk.control[i].envelope);
+
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
   kind: "baby.maths.lab-run.v1",
@@ -549,6 +564,17 @@ const report = {
       monotone: stepShelf.monotone,
     },
   },
+  filterChain: {
+    sampleRateHz: FS_DESIGN,
+    stageCount: chainStages.length,
+    step: chainStep.map((v) => Number(v.toFixed(6))),
+    stepMaxStep: chainStepMaxStep,
+    controlStepCeiling: 24 / FS_DESIGN,
+    controlEnvelopeKept: chainEnvelopeKept,
+    controlPoints: chainControl.control.length,
+    generator: chainControl.generator,
+    methodPrefix: chainControl.method.slice(0, 48),
+  },
   traces: {
     kind: circleTrace.kind,
     generator: circleTrace.x.generator,
@@ -597,6 +623,7 @@ console.log(`  asymSmooth: attack 2 Hz / release 12 Hz; step ${asymStep.map((v) 
 console.log(`  slewLimit: 8/s at ${(1 / dt).toFixed(0)} Hz; step ${slewStep.map((v) => v.toFixed(4)).join(", ")}; walk max step ${slewWalkMaxStep.toFixed(4)} <= ${(4 / (1 / dt)).toFixed(4)}; pass-through when large ${slewPassThrough}`);
 console.log(`  shelf (12 dB @ 8 Hz, q=1/sqrt2): lowshelf DC ${shelfLowDc.toFixed(4)} fc ${shelfLowFc.toFixed(4)} Nyq ${shelfLowNyq.toFixed(4)}; highshelf DC ${shelfHighDc.toFixed(4)} fc ${shelfHighFc.toFixed(4)} Nyq ${shelfHighNyq.toFixed(4)}; constant primed ${shelfFlatFirst.toFixed(4)}`);
 console.log(`  step response: one-pole 4 Hz rise ${stepOnePole.riseTimeSamples.toFixed(3)} samples (${(stepOnePole.riseTimeSeconds * 1000).toFixed(1)} ms), settling ${stepOnePole.settlingSamples}, overshoot ${stepOnePole.overshootFraction}, monotone ${stepOnePole.monotone}; lowpass2 q=4 overshoot ${(stepResonant.overshootFraction * 100).toFixed(1)}%, rise ${stepResonant.riseTimeSamples.toFixed(3)} samples, settles at ${stepResonant.settlingSamples}; lowshelf step final ${stepShelf.finalValue.toFixed(4)}, overshoot ${(stepShelf.overshootFraction * 100).toFixed(1)}%`);
+console.log(`  filter chain (3 stages): step ${chainStep.map((v) => v.toFixed(3)).join(", ")}; max step ${chainStepMaxStep.toFixed(4)}; control generator "${chainControl.generator}"; envelope kept ${chainEnvelopeKept}`);
 console.log(`  band-limit response at 6 Hz: magnitude ${bandResponseAt6.magnitude.toFixed(4)} (gain ${bandGainAt6.toFixed(4)}), phase ${bandResponseAt6.phaseRad.toFixed(4)} rad, group delay ${bandResponseAt6.groupDelaySamples.toFixed(4)} samples (${bandResponseAt6.groupDelaySeconds.toExponential(2)} s); at Nyquist delay ${bandDelayAtNyquist.toFixed(4)} samples`);
 console.log(`  band-limit: 2..12 Hz cascade chain max diff ${bandChainMaxDiff}, constant all zero ${bandZeroAll}; 6 Hz gain measured ${bandMeasuredGain.toFixed(4)} vs analytic ${bandAnalyticGain.toFixed(4)}`);
 console.log(`  filters: smoothed walk max step ${maxStep(smoothedWalk).toFixed(4)} < raw ${maxStep(jitterWalk).toFixed(4)}; lfo gain at 0.25 Hz ${walkGain.toFixed(4)}; DC-kill ${Math.max(...dcKilled.map(Math.abs))}`);

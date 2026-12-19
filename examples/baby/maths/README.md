@@ -70,6 +70,71 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 20: bounded filter-stage chains — `filterChainSamples`, `filterChainControl`
+
+A renderer or controller often needs a short pipeline (band-limit, then
+attack/release smooth, then tame slew) rather than one filter call per stage.
+`filterChainSamples(samples, stages)` and
+`filterChainControl(signal, stages)` apply a declared, bounded list of shipped
+filter stages **in order**, forwarding each stage's parameters unchanged to
+its own shipped function. The chain adds no arithmetic of its own: every
+stage validates and refuses exactly as it does alone, and the first refusal
+aborts the whole call before any result is returned.
+
+**Stage union (`FilterChainStage`):**
+- `{ op: "lowpass" | "highpass", cutoffHz, sampleRateHz? }` — one-pole
+  `filterSamples` / `filterControl`;
+- `{ op: "biquad", kind, cutoffHz, q, gainDb?, sampleRateHz? }` — any of the
+  eight biquad kinds;
+- `{ op: "bandLimit", lowCutoffHz, highCutoffHz, sampleRateHz? }`;
+- `{ op: "asymSmooth", attackCutoffHz, releaseCutoffHz, sampleRateHz? }`;
+- `{ op: "slewLimit", maxRatePerSecond, sampleRateHz? }`.
+
+**Contract details:**
+- Bounded: `CHAIN_LIMITS = { maxStages: 16 }`. Non-array or empty `stages`
+  refuses `EMPTY`; more than 16 refuses `BAD_COUNT`; missing/unknown `op` or
+  non-object stage refuses `BAD_INPUT`; stage parameter failures propagate
+  the stage's own code before any output exists.
+- Sample path: every stage must carry an explicit finite `sampleRateHz`
+  (missing/non-finite → `BAD_INPUT` from the stage), inputs remain untouched,
+  each intermediate and final array is frozen.
+- Control path: the source `control-signal.v1` record is never mutated; the
+  envelope is copied unfiltered at every stage; rates derive from the grid
+  unless a stage states them. Each stage appends its own suffix to
+  `generator` in order (e.g. `jitter-walk + bandLimit:2..24Hz +
+  asymSmooth:2/12Hz + slewLimit:24/s`), and the returned frozen record's
+  `method` becomes `filter chain (N stages in order; final stage equation:
+  …)`, preserving the final stage's exact equation while the generator trail
+  carries full provenance.
+- Honesty: no aggregated frequency response or attenuation is claimed for a
+  chain that contains a time-varying stage (`asymSmooth`, `slewLimit`); the
+  caller reads the per-stage suffixes and each stage's documented domain.
+
+Evidence from the demo / evidence bundle (`lab_evidence.json` fingerprint
+`31fd2423`, superseding `92428514`):
+- 3-stage chain `bandLimit 2..24 Hz → asymSmooth 2/12 Hz → slewLimit 24/s`
+  at 128 Hz on the step `[0,1,1,1,0,0,-1,-1,-1,0,…]`:
+  `0.000, 0.059, 0.124, 0.183, 0.133, 0.019, -0.169, -0.356, -0.544, -0.693,
+  -0.629, -0.566, -0.507, -0.454, -0.406, -0.364`; largest consecutive jump
+  `0.1875` = exactly `24/128`, the slew ceiling.
+- Control chain on `jitterWalk` reproduces the generator trail
+  `jitter-walk + bandLimit:2..24Hz + asymSmooth:2/12Hz + slewLimit:24/s`,
+  envelope preserved pointwise, method prefix `filter chain (3 stages in
+  order; final stage equation: …)`.
+
+Tests `tests/baby_maths_chain.test.ts` (T1–T4): exact byte-level equality
+against manual stage-by-stage composition of the shipped functions (including
+highpass + shelf, and a one-stage chain equal to the bare stage); order
+sensitivity (slew→lowpass differs from lowpass→slew on steps); control wire
+contract (grid, envelope, x equality with the sample path within `1e-15`,
+frozen record, source untouched, generator suffix order, singular/plural
+method grammar); refusal matrix (empty, over ceiling, at ceiling allowed,
+unknown op, non-object stage, propagated stage codes, missing sample rate,
+empty/oversized streams, non-uniform/empty control record); deterministic
+replay. Index exports `chain.ts`, `mustExport` updated, Layer C docs +
+diagnostics extended. Demo §9r adds `filterChain` evidence with two
+`verify.mjs` replay gates. `npm test` 606/606 pass.
+
 ## Batch 19: step-response characterisation — `stepResponseMetrics`, `onePoleStepResponse`, `biquadStepResponse`
 
 Answers "what does this section do to a step?" with a bounded, frozen,

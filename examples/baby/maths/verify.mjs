@@ -33,6 +33,8 @@ import {
   biquadBandwidthHz,
   onePoleStepResponse,
   biquadStepResponse,
+  filterChainSamples,
+  filterChainControl,
 } from "../../../dist/src/baby/maths/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -455,6 +457,49 @@ check(
     stp.lowshelf.overshootFraction > 0 &&
     stp.lowshelf.overshootFraction < 0.1 &&
     stp.lowshelf.monotone === false
+);
+
+// batch 20: the bundled filter-chain summary must replay from the shipped
+// chain functions, and the identities (stage order in generator, envelope
+// copied unfiltered, slew ceiling respected) must hold
+const fcEv = file.evidence.filterChain;
+const fcFs = fcEv.sampleRateHz;
+const fcStages = [
+  { op: "bandLimit", lowCutoffHz: 2, highCutoffHz: 24, sampleRateHz: fcFs },
+  { op: "asymSmooth", attackCutoffHz: 2, releaseCutoffHz: 12, sampleRateHz: fcFs },
+  { op: "slewLimit", maxRatePerSecond: 24, sampleRateHz: fcFs },
+];
+const fcStep = filterChainSamples(
+  [0, 1, 1, 1, 0, 0, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0],
+  fcStages,
+);
+const fcControl = filterChainControl(walkAgain, fcStages);
+const fcStepClose = fcStep.every(
+  (v, i) => Math.abs(Number(v.toFixed(6)) - fcEv.step[i]) < 1e-12,
+);
+const fcGenParts = ["+ bandLimit:2..24Hz", "+ asymSmooth:2/12Hz", "+ slewLimit:24/s"];
+let fcCursor = 0;
+let fcOrder = true;
+for (const part of fcGenParts) {
+  const at = fcEv.generator.indexOf(part);
+  if (at < fcCursor) fcOrder = false;
+  else fcCursor = at + part.length;
+}
+check(
+  "filterChain summary replays from the shipped modules",
+  fcStepClose &&
+    fcControl.control.length === fcEv.controlPoints &&
+    fcControl.generator === fcEv.generator &&
+    fcControl.method.slice(0, 48) === fcEv.methodPrefix &&
+    fcEv.stageCount === fcStages.length
+);
+check(
+  "filterChain identities hold in the bundled evidence",
+  fcOrder &&
+    fcEv.generator.startsWith("jitter-walk") &&
+    fcEv.stepMaxStep <= fcEv.controlStepCeiling + 1e-12 &&
+    fcEv.controlEnvelopeKept === true &&
+    fcEv.methodPrefix.startsWith("filter chain (3 stages in order; final stage")
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");
