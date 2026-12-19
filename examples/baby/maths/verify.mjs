@@ -24,6 +24,8 @@ import {
   onePoleCutoffHz,
   onePoleRiseTimeSeconds,
   onePoleCutoffForRiseTime,
+  onePoleSettlingTimeSeconds,
+  onePoleCutoffForSettlingTime,
   onePoleGain,
   onePoleResponse,
   jitterWalkControl,
@@ -668,6 +670,31 @@ check(
     Math.abs(rdEv.riseTimeSeconds * rdEv.cutoffHz - Math.log(9) / (2 * Math.PI)) <= 1e-15 &&
     Math.abs(rdEv.stepRiseSamples - rdEv.analyticRiseSamples) <= 0.05 &&
     rdEv.stepRiseSeconds === rdEv.stepRiseSamples / rdEv.sampleRateHz
+);
+
+// batch 26: one-pole settling-time design helpers replay and satisfy closed forms
+const stEv = file.evidence.settleDesign;
+const stTime = onePoleSettlingTimeSeconds(stEv.cutoffHz, stEv.sampleRateHz);
+const stBack = onePoleCutoffForSettlingTime(stTime, stEv.sampleRateHz);
+const stStep = onePoleStepResponse({ kind: "lowpass", cutoffHz: stEv.cutoffHz, sampleRateHz: stEv.sampleRateHz }, 256);
+const stHand = Math.log(50) / (2 * Math.PI * stEv.cutoffHz);
+check(
+  "settleDesign summary replays from the shipped modules",
+  stTime === stEv.settlingTimeSeconds &&
+    stBack === stEv.cutoffBack &&
+    stEv.analyticSettleSamples === stEv.settlingTimeSeconds * stEv.sampleRateHz &&
+    stEv.stepSettleSamples === stStep.settlingSamples &&
+    stEv.stepSettleSeconds === stStep.settlingSeconds
+);
+check(
+  "settleDesign identities hold in the bundled evidence",
+  Math.abs(stEv.settlingTimeSeconds - stHand) <= 1e-15 * stHand &&
+    Math.abs(stEv.cutoffBack - stEv.cutoffHz) <= 1e-12 * stEv.cutoffHz &&
+    Math.abs(stEv.settlingTimeSeconds * stEv.cutoffHz - Math.log(50) / (2 * Math.PI)) <= 1e-15 &&
+    stEv.stepSettleSamples === Math.ceil(stEv.analyticSettleSamples) &&
+    stEv.stepSettleSeconds === stEv.stepSettleSamples / stEv.sampleRateHz &&
+    stEv.stepSettleSeconds >= stEv.settlingTimeSeconds &&
+    stEv.stepSettleSeconds < stEv.settlingTimeSeconds + 1 / stEv.sampleRateHz
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

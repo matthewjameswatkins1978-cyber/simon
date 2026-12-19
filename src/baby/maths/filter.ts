@@ -96,8 +96,6 @@ export function onePoleCutoffHz(alpha: number, sampleRateHz: number): number {
 }
 
 /**
- * Steady-state magnitude response |H| of the exact discrete recursion at
-/**
  * Analytic 10-90% rise time in SECONDS of the continuous exponential
  * y(t) = 1 - exp(-t/tau) whose exact sampled one-pole recursion is
  * y[k] = 1 - (1 - alpha)^k with alpha = 1 - exp(-2*pi*cutoffHz/fs):
@@ -141,6 +139,60 @@ export function onePoleCutoffForRiseTime(riseSeconds: number, sampleRateHz: numb
     fail(
       "RANGE",
       `riseSeconds ${riseSeconds} needs cutoffHz ${fc}, at or above Nyquist (${sampleRateHz / 2} Hz)`,
+    );
+  }
+  onePoleAlpha(fc, sampleRateHz);
+  return fc;
+}
+
+/**
+ * Steady-state magnitude response |H| of the exact discrete recursion at
+ * frequency freqHz (Hz). Independent linear-systems formula, exposed so
+/**
+ * Analytic 2% settling time in SECONDS of the continuous exponential
+ * y(t) = 1 - exp(-t/tau) whose exact sampled one-pole recursion is
+ * y[k] = 1 - (1 - alpha)^k with alpha = 1 - exp(-2*pi*cutoffHz/fs):
+ * the remaining distance (1 - y) falls to 2% at t = tau * ln(50) =
+ * ln(50)/(2*pi*cutoffHz). cutoffHz must be a representable one-pole cutoff
+ * in (0, Nyquist) with alpha > 0 (validated through onePoleAlpha; RANGE
+ * otherwise). NOTE: stepResponseMetrics reports settling as the integer
+ * sample index k with (1 - alpha)^k <= 0.02, so its settlingSeconds is that
+ * integer divided by fs: at least this analytic time and less than one
+ * sample longer (ceil of the analytic time in samples, except at exact band
+ * boundaries).
+ */
+export function onePoleSettlingTimeSeconds(cutoffHz: number, sampleRateHz: number): number {
+  onePoleAlpha(cutoffHz, sampleRateHz);
+  const t = Math.log(50) / (2 * Math.PI * cutoffHz);
+  if (!isFin(t) || !(t > 0)) {
+    fail("RANGE", `cutoffHz ${cutoffHz} gives a non-finite or zero settling time`);
+  }
+  return t;
+}
+
+/**
+ * Design inverse of onePoleSettlingTimeSeconds: the one-pole cutoff whose
+ * analytic 2% settling time is settlingSeconds, so
+ * onePoleSettlingTimeSeconds(onePoleCutoffForSettlingTime(t, fs), fs) === t
+ * up to rounding. cutoffHz = ln(50)/(2*pi*settlingSeconds); requires finite
+ * settlingSeconds > 0, finite sampleRateHz > 0 and the result below Nyquist
+ * with representable alpha > 0 (RANGE otherwise). The cutoff is independent
+ * of sampleRateHz; the rate only bounds how fast a settling the discrete
+ * recursion can represent.
+ */
+export function onePoleCutoffForSettlingTime(settlingSeconds: number, sampleRateHz: number): number {
+  if (!isFin(sampleRateHz) || sampleRateHz <= 0) fail("RANGE", "sampleRateHz must be a finite number > 0");
+  if (!isFin(settlingSeconds) || settlingSeconds <= 0) {
+    fail("RANGE", "settlingSeconds must be a finite number > 0");
+  }
+  const fc = Math.log(50) / (2 * Math.PI * settlingSeconds);
+  if (!isFin(fc) || !(fc > 0)) {
+    fail("RANGE", `settlingSeconds ${settlingSeconds} gives a cutoff underflowing to 0`);
+  }
+  if (fc >= sampleRateHz / 2) {
+    fail(
+      "RANGE",
+      `settlingSeconds ${settlingSeconds} needs cutoffHz ${fc}, at or above Nyquist (${sampleRateHz / 2} Hz)`,
     );
   }
   onePoleAlpha(fc, sampleRateHz);

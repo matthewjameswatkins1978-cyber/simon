@@ -10,6 +10,8 @@ import {
   onePoleCutoffHz,
   onePoleRiseTimeSeconds,
   onePoleCutoffForRiseTime,
+  onePoleSettlingTimeSeconds,
+  onePoleCutoffForSettlingTime,
   onePoleGain,
   onePoleResponse,
   filterSamples,
@@ -1011,4 +1013,51 @@ test("T25: one-pole rise-time design helpers are closed-form inverses", () => {
   const edgeFc = onePoleCutoffForRiseTime(edgeRise, fs);
   assert.ok(edgeFc > 0 && edgeFc < fs / 2);
   assert.throws(() => onePoleCutoffForRiseTime(ln9 / (Math.PI * fs) - 1e-9, fs), R);
+});
+
+test("T26: one-pole settling-time design helpers are closed-form inverses", () => {
+  const R = throwsCode("RANGE");
+  const fs = 128;
+  const ln50 = Math.log(50);
+  for (const fc of [0.5, 4, 12, 40]) {
+    const t = onePoleSettlingTimeSeconds(fc, fs);
+    assert.ok(Math.abs(t - ln50 / (2 * Math.PI * fc)) <= 1e-15 * t, `settle ${fc}`);
+    assert.ok(Math.abs(t * fc - ln50 / (2 * Math.PI)) <= 1e-15, `invariant ${fc}`);
+    const back = onePoleCutoffForSettlingTime(t, fs);
+    assert.ok(Math.abs(back - fc) <= 1e-12 * fc, `roundtrip ${fc}`);
+    assert.equal(onePoleSettlingTimeSeconds(fc, 256), t, "settling seconds are rate-independent");
+    // measured settling sample is ceil of analytic time in samples for these non-boundary points
+    const sp = onePoleStepResponse({ kind: "lowpass", cutoffHz: fc, sampleRateHz: fs }, 256);
+    const analyticSamples = t * fs;
+    assert.equal(sp.settlingSamples, Math.ceil(analyticSamples), `settle sample ${fc}`);
+    assert.ok(sp.settlingSeconds >= t && sp.settlingSeconds < t + 1 / fs, "within one sample of analytic");
+  }
+  // rise vs settling closed forms: same tau, constants ln(9) and ln(50)
+  assert.ok(
+    Math.abs(onePoleSettlingTimeSeconds(4, fs) / onePoleRiseTimeSeconds(4, fs) - Math.log(50) / Math.log(9)) <=
+      1e-14,
+  );
+  // refusals: rate, cutoff and settling validation
+  assert.throws(() => onePoleSettlingTimeSeconds(4, 0), R);
+  assert.throws(() => onePoleSettlingTimeSeconds(4, -1), R);
+  assert.throws(() => onePoleSettlingTimeSeconds(4, Number.NaN), R);
+  assert.throws(() => onePoleSettlingTimeSeconds(4, Number.POSITIVE_INFINITY), R);
+  assert.throws(() => onePoleSettlingTimeSeconds(4, undefined as never), R);
+  assert.throws(() => onePoleSettlingTimeSeconds(0, fs), R);
+  assert.throws(() => onePoleSettlingTimeSeconds(-1, fs), R);
+  assert.throws(() => onePoleSettlingTimeSeconds(Number.NaN, fs), R);
+  assert.throws(() => onePoleSettlingTimeSeconds(fs / 2, fs), R);
+  assert.throws(() => onePoleSettlingTimeSeconds(1e-320, fs), R);
+  assert.throws(() => onePoleCutoffForSettlingTime(0.05, 0), R);
+  assert.throws(() => onePoleCutoffForSettlingTime(0.05, Number.NaN), R);
+  assert.throws(() => onePoleCutoffForSettlingTime(0, fs), R);
+  assert.throws(() => onePoleCutoffForSettlingTime(-0.05, fs), R);
+  assert.throws(() => onePoleCutoffForSettlingTime(Number.NaN, fs), R);
+  assert.throws(() => onePoleCutoffForSettlingTime(Number.POSITIVE_INFINITY, fs), R);
+  assert.throws(() => onePoleCutoffForSettlingTime(1e-4, fs), R);
+  assert.throws(() => onePoleCutoffForSettlingTime(1e300, fs), R);
+  // Nyquist edge for settling requires t > ln(50)/(pi*fs)
+  const edge = ln50 / (Math.PI * fs);
+  assert.ok(onePoleCutoffForSettlingTime(edge + 1e-9, fs) < fs / 2);
+  assert.throws(() => onePoleCutoffForSettlingTime(edge - 1e-9, fs), R);
 });

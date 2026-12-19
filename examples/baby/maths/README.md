@@ -70,6 +70,46 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 26: one-pole settling-time design helpers — `onePoleSettlingTimeSeconds`, `onePoleCutoffForSettlingTime`
+
+Extends batch 25's closed-form time design to the 2% settling band with **no
+new filtering arithmetic**. For the exact sampled one-pole recursion
+`y[k] = 1 − (1 − alpha)^k`, `alpha = 1 − exp(−2π fc/fs)`, the continuous
+exponential `y(t) = 1 − exp(−t/τ)` (`τ = 1/(2π fc)`) has remaining distance
+`1 − y = exp(−t/τ)` falling to 2% at `t = τ ln(50) = ln(50)/(2π fc)`.
+`onePoleSettlingTimeSeconds(cutoffHz, sampleRateHz)` returns that analytic
+settling time in **seconds**; `onePoleCutoffForSettlingTime(settlingSeconds,
+sampleRateHz)` is its inverse `fc = ln(50)/(2π settlingSeconds)`. Values are
+rate-independent; the explicit finite rate validates representability through
+the shipped `onePoleAlpha` rules (cutoff in `(0, Nyquist)`, alpha `> 0`).
+Refusals are all `RANGE`: non-positive/non-finite rate, cutoff or settling
+seconds; cutoff at/above Nyquist; alpha underflow; a settling target too fast
+for the rate (needs cutoff ≥ Nyquist); a target so slow the cutoff underflows
+to 0.
+
+**Honesty note:** unlike rise (linear interpolation between samples),
+`stepResponseMetrics` reports `settlingSamples` as the integer sample index
+`k` with `(1 − alpha)^k ≤ 0.02`, i.e. the ceiling of the analytic settling
+time in samples (except at exact band boundaries). Its `settlingSeconds` is
+therefore at least this analytic time and less than one sample longer.
+
+Evidence from the demo / evidence bundle (`lab_evidence.json` fingerprint
+`9706d9a5`, superseding `a1916201`): cutoff `4 Hz` at `128 Hz` gives
+`settlingTimeSeconds = 0.1556544497007755` (`19.923769561699263` analytic
+samples), `cutoffBack = 4` (exact round-trip); `onePoleStepResponse` measures
+`settlingSamples = 20`, `settlingSeconds = 0.15625` (`20/128`), within one
+sample of analytic.
+
+Tests `tests/baby_maths_filter.test.ts` T26: hand closed-form `ln(50)/(2π fc)`
+and invariant `t · fc = ln(50)/(2π)` across cutoffs `0.5, 4, 12, 40 Hz`,
+exact inverse round-trip to `1e-12` relative, rate-independence of the
+seconds value, measured settling sample equals `ceil(analytic samples)` and
+within one sample of analytic, rise/settling constant ratio `ln(50)/ln(9)`,
+and the full `RANGE` refusal matrix including the Nyquist settling edge
+`ln(50)/(π fs)`. `mustExport`, Layer C docs extended; demo §9x adds
+`settleDesign` evidence with two `verify.mjs` replay/identity gates.
+`npm test` **616/616 pass**.
+
 ## Batch 25: one-pole rise-time design helpers — `onePoleRiseTimeSeconds`, `onePoleCutoffForRiseTime`
 
 Bridges a sound/control target ("I want a 10–90 % smoothing rise of…) to the
