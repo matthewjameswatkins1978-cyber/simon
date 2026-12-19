@@ -83,6 +83,7 @@ import {
   filterChainResponsePoints,
   filterChainFrequencySummary,
   filterChainCapabilities,
+  filterChainAnalysis,
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
@@ -477,6 +478,11 @@ const chainStepResp = filterChainStepResponse(chainStepStages, 256);
 const chainDcSummary = filterChainDcSummary(chainStepStages);
 const chainTimeDesign = filterChainTimeDesign(chainStepStages, 256);
 const chainCapabilities = filterChainCapabilities(chainStepStages);
+// Batch 41: one-call analysis — time-varying chain skips the frequency
+// summary (null); the all-LTI highpass chain has zero DC so step is null.
+const chainAnalysisTv = filterChainAnalysis([4, 7.5, 16], chainStepStages, 256);
+const chainAnalysisZero = filterChainAnalysis([4, 7.5, 16], chainResponseStages, 256);
+console.log(`  chain analysis (time-varying): freq summary ${chainAnalysisTv.frequencySummary === null ? "skipped (null)" : "ran"}, step final ${chainAnalysisTv.stepResponse !== null ? chainAnalysisTv.stepResponse.finalValue.toFixed(6) : "null"}; (all-LTI zero-DC): freq points ${chainAnalysisZero.frequencySummary !== null ? chainAnalysisZero.frequencySummary.points.length : "null"}, step ${chainAnalysisZero.stepResponse === null ? "skipped (null)" : "ran"}`);
 const riseCutoffHz = 4;
 const riseDesignSeconds = onePoleRiseTimeSeconds(riseCutoffHz, FS_DESIGN);
 const riseDesignBack = onePoleCutoffForRiseTime(riseDesignSeconds, FS_DESIGN);
@@ -561,6 +567,30 @@ const report = {
     anchorWorstRel,
     anchorWorstAt,
     refusals: extremeRefusals,
+  },
+  chainAnalysis: {
+    tv: {
+      kind: chainAnalysisTv.kind,
+      stageCount: chainAnalysisTv.stageCount,
+      sampleRateHz: chainAnalysisTv.sampleRateHz,
+      allLti: chainAnalysisTv.capabilities.allLti,
+      supportsResponse: chainAnalysisTv.capabilities.supportsResponse,
+      supportsStepResponse: chainAnalysisTv.capabilities.supportsStepResponse,
+      frequencySummaryNull: chainAnalysisTv.frequencySummary === null,
+      stepFinalValue: chainAnalysisTv.stepResponse !== null ? chainAnalysisTv.stepResponse.finalValue : null,
+      dcGain: chainAnalysisTv.dcSummary.chainDcGain,
+    },
+    zeroDc: {
+      kind: chainAnalysisZero.kind,
+      stageCount: chainAnalysisZero.stageCount,
+      sampleRateHz: chainAnalysisZero.sampleRateHz,
+      supportsResponse: chainAnalysisZero.capabilities.supportsResponse,
+      supportsStepResponse: chainAnalysisZero.capabilities.supportsStepResponse,
+      frequencySummaryNull: chainAnalysisZero.frequencySummary === null,
+      pointCount: chainAnalysisZero.frequencySummary !== null ? chainAnalysisZero.frequencySummary.points.length : null,
+      stepResponseNull: chainAnalysisZero.stepResponse === null,
+      dcGain: chainAnalysisZero.dcSummary.chainDcGain,
+    },
   },
   filters: {
     smoothedWalk: {

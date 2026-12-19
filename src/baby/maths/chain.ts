@@ -483,6 +483,54 @@ export function filterChainCapabilities(
     supportsStepResponse: dcSummary.chainDcGain !== 0,
   }) as unknown as FilterChainCapabilities;
 }
+/** Frozen one-call analysis of every applicable chain analysis. */
+export interface FilterChainAnalysis {
+  readonly kind: "filterChainAnalysis";
+  readonly stageCount: number;
+  readonly sampleRateHz: number;
+  readonly capabilities: FilterChainCapabilities;
+  readonly dcSummary: FilterChainDcSummary;
+  readonly frequencySummary: FilterChainFrequencySummary | null;
+  readonly stepResponse: FilterChainStepResponse | null;
+}
+
+/**
+ * Frozen one-call analysis of a chain: validates the stage list through the
+ * shipped DC summary, reports its capabilities, then runs only the analyses
+ * that apply — filterChainFrequencySummary when supportsResponse (all-LTI)
+ * and filterChainStepResponse when supportsStepResponse (nonzero DC) —
+ * leaving the other null. No filtering arithmetic of its own.
+ *
+ * Capability-first parameter semantics: freqsHz is validated only when the
+ * frequency summary runs, and maxSamples only when the step response runs;
+ * parameters for analyses that do not apply are ignored (documented, not an
+ * oversight). Stage list/rate/stage-parameter refusals always propagate from
+ * the DC summary first; when an analysis runs, its own refusals propagate
+ * unchanged. Nested records are frozen and deterministic.
+ */
+export function filterChainAnalysis(
+  freqsHz: readonly number[],
+  stages: readonly FilterChainStage[],
+  maxSamples = 512,
+): FilterChainAnalysis {
+  const dcSummary = filterChainDcSummary(stages);
+  const capabilities = filterChainCapabilities(stages);
+  const frequencySummary = capabilities.supportsResponse
+    ? filterChainFrequencySummary(freqsHz, stages)
+    : null;
+  const stepResponse = capabilities.supportsStepResponse
+    ? filterChainStepResponse(stages, maxSamples)
+    : null;
+  return Object.freeze({
+    kind: "filterChainAnalysis" as const,
+    stageCount: dcSummary.stageCount,
+    sampleRateHz: dcSummary.sampleRateHz,
+    capabilities,
+    dcSummary,
+    frequencySummary,
+    stepResponse,
+  }) as unknown as FilterChainAnalysis;
+}
 
 /** Unit-step response summary of a chain, measured by the shared metrics. */
 export interface FilterChainStepResponse extends StepResponseMetrics {

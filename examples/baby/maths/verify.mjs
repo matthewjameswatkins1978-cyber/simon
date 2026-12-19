@@ -53,6 +53,7 @@ import {
   filterChainResponsePoints,
   filterChainFrequencySummary,
   filterChainCapabilities,
+  filterChainAnalysis,
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
@@ -1230,6 +1231,61 @@ check(
     bxEv.refusals.highpassAtDc === "RANGE" &&
     bxEv.refusals.notchAtCutoff === "RANGE" &&
     bxEv.refusals.bandpassAtNyquist === "RANGE"
+);
+
+// batch 41: filterChainAnalysis replays both capability branches from shipped modules
+const caEv = file.evidence.chainAnalysis;
+const caTvStages = [
+  { op: "lowpass", cutoffHz: 4, sampleRateHz: 128 },
+  { op: "biquad", kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: 128 },
+  { op: "slewLimit", maxRatePerSecond: 16, sampleRateHz: 128 },
+];
+const caZeroStages = [
+  { op: "highpass", cutoffHz: 3, sampleRateHz: 128 },
+  { op: "biquad", kind: "peaking", cutoffHz: 14, q: 2.5, gainDb: 6, sampleRateHz: 128 },
+  { op: "lowpass", cutoffHz: 40, sampleRateHz: 128 },
+];
+const caTv = filterChainAnalysis([4, 7.5, 16], caTvStages, 256);
+const caZero = filterChainAnalysis([4, 7.5, 16], caZeroStages, 256);
+check(
+  "chainAnalysis replays from the shipped modules",
+  Object.isFrozen(caTv) &&
+    Object.isFrozen(caTv.capabilities) &&
+    Object.isFrozen(caTv.dcSummary) &&
+    caTv.kind === caEv.tv.kind &&
+    caTv.stageCount === caEv.tv.stageCount &&
+    caTv.sampleRateHz === caEv.tv.sampleRateHz &&
+    caTv.capabilities.allLti === caEv.tv.allLti &&
+    caTv.capabilities.supportsResponse === caEv.tv.supportsResponse &&
+    caTv.capabilities.supportsStepResponse === caEv.tv.supportsStepResponse &&
+    (caTv.frequencySummary === null) === caEv.tv.frequencySummaryNull &&
+    caTv.stepResponse !== null &&
+    caTv.stepResponse.finalValue === caEv.tv.stepFinalValue &&
+    caTv.dcSummary.chainDcGain === caEv.tv.dcGain &&
+    caZero.kind === caEv.zeroDc.kind &&
+    caZero.stageCount === caEv.zeroDc.stageCount &&
+    caZero.sampleRateHz === caEv.zeroDc.sampleRateHz &&
+    caZero.capabilities.supportsResponse === caEv.zeroDc.supportsResponse &&
+    caZero.capabilities.supportsStepResponse === caEv.zeroDc.supportsStepResponse &&
+    (caZero.frequencySummary === null) === caEv.zeroDc.frequencySummaryNull &&
+    caZero.frequencySummary !== null &&
+    caZero.frequencySummary.points.length === caEv.zeroDc.pointCount &&
+    (caZero.stepResponse === null) === caEv.zeroDc.stepResponseNull &&
+    caZero.dcSummary.chainDcGain === caEv.zeroDc.dcGain
+);
+check(
+  "chainAnalysis identities hold in the bundled evidence",
+  caEv.tv.allLti === false &&
+    caEv.tv.supportsResponse === false &&
+    caEv.tv.supportsStepResponse === true &&
+    caEv.tv.frequencySummaryNull === true &&
+    caEv.tv.stepFinalValue === caEv.tv.dcGain &&
+    caEv.zeroDc.supportsResponse === true &&
+    caEv.zeroDc.supportsStepResponse === false &&
+    caEv.zeroDc.frequencySummaryNull === false &&
+    caEv.zeroDc.pointCount === 3 &&
+    caEv.zeroDc.stepResponseNull === true &&
+    caEv.zeroDc.dcGain === 0
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

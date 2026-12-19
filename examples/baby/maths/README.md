@@ -70,6 +70,40 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 41: one-call chain analysis — `FilterChainAnalysis`, `filterChainAnalysis`
+
+Frozen one-call composition of the chain analyses, with **no filtering
+arithmetic of its own**:
+`filterChainAnalysis(freqsHz, stages, maxSamples = 512)` validates the stage
+list through the shipped `filterChainDcSummary`, reports the shipped
+`FilterChainCapabilities`, then runs only the analyses that apply —
+`filterChainFrequencySummary` when `supportsResponse` (all-LTI) and
+`filterChainStepResponse` when `supportsStepResponse` (nonzero DC) — leaving
+the other field `null`. Returns frozen `{ kind: "filterChainAnalysis",
+stageCount, sampleRateHz, capabilities, dcSummary, frequencySummary,
+stepResponse }`; nested records frozen; deterministic.
+
+**Capability-first parameter semantics:** `freqsHz` is validated only when the
+frequency summary runs and `maxSamples` only when the step response runs;
+parameters for analyses that do not apply are ignored (documented behaviour,
+tested). Stage list/rate/stage-parameter refusals always propagate from the
+DC summary first; when an analysis runs, its own refusals propagate unchanged.
+
+Evidence (`lab_evidence.json` fingerprint `0f87ec45`, superseding
+`2084f264`): the time-varying batch-24 chain reports `frequencySummary null`,
+step final `1.995262...` equal to `dcSummary.chainDcGain`; the all-LTI
+highpass chain reports 3 frequency points and `stepResponse null` with
+`dcGain 0`.
+
+Tests `tests/baby_maths_chain.test.ts` T15: both capability branches (both
+run, step-only, frequency-only), frozen nested records, exact equality with
+the shipped helpers, capability-first parameter semantics (empty grid/bad
+window ignored when skipped, validated when run), stage-list refusals,
+determinism. `mustExport` and Layer C docs extended; demo adds
+`chainAnalysis` evidence with two `verify.mjs` gates. Receipt filed in
+`receipts/batch-41.md` (no issue #4 comment — cadence change).
+`npm test` **631/631 pass**.
+
 ## Batch 40: biquad extreme Q/cutoff numerics — half-angle numerators, bounded anchors
 
 Numerical-quality pass on the two-pole section at extreme Q and cutoff.

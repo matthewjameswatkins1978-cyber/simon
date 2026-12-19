@@ -16,6 +16,7 @@ import {
   filterChainResponsePoints,
   filterChainFrequencySummary,
   filterChainCapabilities,
+  filterChainAnalysis,
   biquadGain,
   stepResponseMetrics,
   onePoleResponse,
@@ -852,4 +853,82 @@ test("T14: filterChainCapabilities reports which chain analyses apply", () => {
     () => filterChainCapabilities([{ op: "asymSmooth", attackCutoffHz: 2, releaseCutoffHz: 0, sampleRateHz: fs }]),
     R
   );
+});
+
+test("T15: filterChainAnalysis runs only the analyses that apply", () => {
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  const E = throwsCode("EMPTY");
+  const C = throwsCode("BAD_COUNT");
+  const freqs = [4, 7.5, 16];
+  // time-varying, nonzero DC: frequency summary skipped (null), step runs
+  const tv: readonly FilterChainStage[] = [
+    { op: "lowpass", cutoffHz: 4, sampleRateHz: fs },
+    { op: "biquad", kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: fs },
+    { op: "slewLimit", maxRatePerSecond: 16, sampleRateHz: fs },
+  ];
+  const aTv = filterChainAnalysis(freqs, tv, 256);
+  assert.ok(Object.isFrozen(aTv));
+  assert.ok(Object.isFrozen(aTv.capabilities));
+  assert.ok(Object.isFrozen(aTv.dcSummary));
+  assert.equal(aTv.kind, "filterChainAnalysis");
+  assert.equal(aTv.stageCount, 3);
+  assert.equal(aTv.sampleRateHz, fs);
+  assert.equal(aTv.capabilities.allLti, false);
+  assert.equal(aTv.frequencySummary, null);
+  assert.ok(Object.isFrozen(aTv.stepResponse!));
+  assert.deepEqual(aTv.stepResponse, filterChainStepResponse(tv, 256));
+  assert.equal(aTv.stepResponse!.finalValue, aTv.dcSummary.chainDcGain);
+  assert.deepEqual(aTv.capabilities, filterChainCapabilities(tv));
+  assert.deepEqual(aTv.dcSummary, filterChainDcSummary(tv));
+  // all-LTI, zero DC: frequency summary runs, step skipped (null)
+  const zeroDc: readonly FilterChainStage[] = [
+    { op: "highpass", cutoffHz: 4, sampleRateHz: fs },
+    { op: "lowpass", cutoffHz: 12, sampleRateHz: fs },
+  ];
+  const aZero = filterChainAnalysis(freqs, zeroDc, 256);
+  assert.equal(aZero.capabilities.supportsResponse, true);
+  assert.equal(aZero.capabilities.supportsStepResponse, false);
+  assert.ok(Object.isFrozen(aZero.frequencySummary!));
+  assert.deepEqual(aZero.frequencySummary, filterChainFrequencySummary(freqs, zeroDc));
+  assert.equal(aZero.stepResponse, null);
+  assert.equal(aZero.dcSummary.chainDcGain, 0);
+  // all-LTI, nonzero DC: both run
+  const lti: readonly FilterChainStage[] = [
+    { op: "lowpass", cutoffHz: 4, sampleRateHz: fs },
+    { op: "biquad", kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: fs },
+  ];
+  const aLti = filterChainAnalysis(freqs, lti, 256);
+  assert.ok(aLti.frequencySummary !== null && aLti.stepResponse !== null);
+  assert.deepEqual(aLti.frequencySummary, filterChainFrequencySummary(freqs, lti));
+  assert.deepEqual(aLti.stepResponse, filterChainStepResponse(lti, 256));
+  // capability-first parameter semantics: params for skipped analyses ignored
+  assert.deepEqual(filterChainAnalysis([], tv, 256), aTv); // empty grid ignored when frequency summary skipped
+  assert.equal(filterChainAnalysis(freqs, zeroDc, 12.5).stepResponse, null); // bad window ignored when step skipped
+  // ...but validated when the analysis runs
+  assert.throws(() => filterChainAnalysis([], lti, 256), E);
+  assert.throws(() => filterChainAnalysis([-1], lti, 256), R);
+  assert.throws(() => filterChainAnalysis(freqs, lti, 12.5), B);
+  assert.throws(() => filterChainAnalysis(freqs, lti, 1), R);
+  // stage list/rate refusals always propagate from the DC summary first
+  assert.throws(() => filterChainAnalysis(freqs, [], 256), E);
+  assert.throws(() => filterChainAnalysis(freqs, null as never, 256), E);
+  assert.throws(() => filterChainAnalysis(freqs, new Array(17).fill({ op: "lowpass", cutoffHz: 4, sampleRateHz: fs })), C);
+  assert.throws(() => filterChainAnalysis(freqs, [{ op: "lowpass", cutoffHz: 4 } as never], 256), B);
+  assert.throws(
+    () =>
+      filterChainAnalysis(
+        freqs,
+        [
+          { op: "lowpass", cutoffHz: 4, sampleRateHz: fs },
+          { op: "lowpass", cutoffHz: 4, sampleRateHz: 64 },
+        ],
+        256
+      ),
+    B
+  );
+  assert.throws(() => filterChainAnalysis(freqs, [{ op: "lowpass", cutoffHz: 64, sampleRateHz: fs }], 256), R);
+  // deterministic
+  assert.deepEqual(filterChainAnalysis(freqs, tv, 256), aTv);
+  assert.deepEqual(filterChainAnalysis(freqs, lti, 256), aLti);
 });
