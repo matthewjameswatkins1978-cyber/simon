@@ -59,6 +59,8 @@ import {
   bandLimitControl,
   bandLimitGain,
   bandLimitResponse,
+  bandLimitSpanOctaves,
+  bandLimitCorners,
   asymSmoothSamples,
   asymSmoothControl,
   slewLimitSamples,
@@ -422,6 +424,12 @@ const settleDesignStep = onePoleStepResponse(
   { kind: "lowpass", cutoffHz: settleCutoffHz, sampleRateHz: FS_DESIGN },
   256,
 );const timeDesign = onePoleTimeDesign(4, FS_DESIGN);
+const bandDesignCorners = bandLimitCorners(8, 2, FS_DESIGN);
+const bandDesignSpanBack = bandLimitSpanOctaves(
+  bandDesignCorners.lowCutoffHz,
+  bandDesignCorners.highCutoffHz,
+  FS_DESIGN,
+);
 
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
@@ -602,6 +610,14 @@ const report = {
       monotone: stepShelf.monotone,
     },
   },
+  bandDesign: {
+    centerHz: bandDesignCorners.centerHz,
+    spanOctaves: bandDesignCorners.spanOctaves,
+    sampleRateHz: bandDesignCorners.sampleRateHz,
+    lowCutoffHz: bandDesignCorners.lowCutoffHz,
+    highCutoffHz: bandDesignCorners.highCutoffHz,
+    spanBackOctaves: bandDesignSpanBack,
+  },
   timeDesign: {
     cutoffHz: timeDesign.cutoffHz,
     sampleRateHz: timeDesign.sampleRateHz,
@@ -738,6 +754,7 @@ console.log(`  asymSmooth: attack 2 Hz / release 12 Hz; step ${asymStep.map((v) 
 console.log(`  slewLimit: 8/s at ${(1 / dt).toFixed(0)} Hz; step ${slewStep.map((v) => v.toFixed(4)).join(", ")}; walk max step ${slewWalkMaxStep.toFixed(4)} <= ${(4 / (1 / dt)).toFixed(4)}; pass-through when large ${slewPassThrough}`);
 console.log(`  shelf (12 dB @ 8 Hz, q=1/sqrt2): lowshelf DC ${shelfLowDc.toFixed(4)} fc ${shelfLowFc.toFixed(4)} Nyq ${shelfLowNyq.toFixed(4)}; highshelf DC ${shelfHighDc.toFixed(4)} fc ${shelfHighFc.toFixed(4)} Nyq ${shelfHighNyq.toFixed(4)}; constant primed ${shelfFlatFirst.toFixed(4)}`);
 console.log(`  step response: one-pole 4 Hz rise ${stepOnePole.riseTimeSamples.toFixed(3)} samples (${(stepOnePole.riseTimeSeconds * 1000).toFixed(1)} ms), settling ${stepOnePole.settlingSamples}, overshoot ${stepOnePole.overshootFraction}, monotone ${stepOnePole.monotone}; lowpass2 q=4 overshoot ${(stepResonant.overshootFraction * 100).toFixed(1)}%, rise ${stepResonant.riseTimeSamples.toFixed(3)} samples, settles at ${stepResonant.settlingSamples}; lowshelf step final ${stepShelf.finalValue.toFixed(4)}, overshoot ${(stepShelf.overshootFraction * 100).toFixed(1)}%`);
+console.log(`  band design around 8 Hz, 2 octaves at 128 Hz: corners ${bandDesignCorners.lowCutoffHz.toFixed(6)}..${bandDesignCorners.highCutoffHz.toFixed(6)} Hz, span back ${bandDesignSpanBack.toFixed(6)} octaves`);
 console.log(`  time design at 4 Hz / 128 Hz: alpha ${timeDesign.alpha.toFixed(6)}, tau ${timeDesign.tauSeconds.toFixed(6)} s, rise ${timeDesign.riseTimeSeconds.toFixed(6)} s, settle ${timeDesign.settlingTimeSeconds.toFixed(6)} s, cutoff at ${(timeDesign.cutoffFractionOfNyquist * 100).toFixed(3)}% of Nyquist`);
 console.log(`  settling design: cutoff 4 Hz -> analytic 2% settle ${settleDesignSeconds.toFixed(6)} s (${(settleDesignSeconds * FS_DESIGN).toFixed(3)} samples), cutoff back ${settleDesignBack.toFixed(6)} Hz; one-pole step measured settle ${settleDesignStep.settlingSamples} samples (${settleDesignStep.settlingSeconds.toFixed(6)} s)`);
 console.log(`  rise design: cutoff 4 Hz -> analytic rise ${riseDesignSeconds.toFixed(6)} s (${(riseDesignSeconds * FS_DESIGN).toFixed(3)} samples), cutoff back ${riseDesignBack.toFixed(6)} Hz; one-pole step measured rise ${riseDesignStep.riseTimeSamples.toFixed(3)} samples (${riseDesignStep.riseTimeSeconds.toFixed(6)} s)`);

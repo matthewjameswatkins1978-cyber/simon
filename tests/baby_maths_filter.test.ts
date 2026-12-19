@@ -13,6 +13,8 @@ import {
   onePoleSettlingTimeSeconds,
   onePoleCutoffForSettlingTime,
   onePoleTimeDesign,
+  bandLimitSpanOctaves,
+  bandLimitCorners,
   onePoleGain,
   onePoleResponse,
   filterSamples,
@@ -1106,4 +1108,74 @@ test("T27: onePoleTimeDesign bundles the closed-form time quantities and refuses
   assert.throws(() => onePoleTimeDesign(fc, Number.NaN), R);
   assert.throws(() => onePoleTimeDesign(fc, Number.POSITIVE_INFINITY), R);
   assert.throws(() => onePoleTimeDesign(fc, undefined as never), R);
+});
+
+test("T28: band-limit octave-span design helpers are closed-form inverses", () => {
+  const R = throwsCode("RANGE");
+  const fs = 128;
+  const c = bandLimitCorners(8, 2, fs);
+  assert.ok(Object.isFrozen(c));
+  assert.equal(c.centerHz, 8);
+  assert.equal(c.spanOctaves, 2);
+  assert.equal(c.sampleRateHz, fs);
+  assert.ok(Math.abs(c.lowCutoffHz - 4) <= 1e-12);
+  assert.ok(Math.abs(c.highCutoffHz - 16) <= 1e-12);
+  // geometric identities
+  assert.ok(Math.abs(Math.sqrt(c.lowCutoffHz * c.highCutoffHz) - c.centerHz) <= 1e-12 * c.centerHz);
+  assert.ok(Math.abs(c.lowCutoffHz / c.centerHz - c.centerHz / c.highCutoffHz) <= 1e-12);
+  // inverse and round-trips
+  const back = bandLimitSpanOctaves(c.lowCutoffHz, c.highCutoffHz, fs);
+  assert.ok(Math.abs(back - c.spanOctaves) <= 1e-12 * c.spanOctaves);
+  for (const [center, span] of [
+    [4, 0.5],
+    [8, 2],
+    [20, 1.25],
+    [30, 0.25],
+  ] as const) {
+    const cc = bandLimitCorners(center, span, fs);
+    assert.ok(cc.lowCutoffHz < center && center < cc.highCutoffHz);
+    const sBack = bandLimitSpanOctaves(cc.lowCutoffHz, cc.highCutoffHz, fs);
+    assert.ok(Math.abs(sBack - span) <= 1e-12 * span);
+    assert.ok(Math.abs(Math.sqrt(cc.lowCutoffHz * cc.highCutoffHz) - center) <= 1e-12 * center);
+    const again = bandLimitCorners(center, Math.log2(cc.highCutoffHz / cc.lowCutoffHz), fs);
+    assert.ok(Math.abs(again.lowCutoffHz - cc.lowCutoffHz) <= 1e-12 * cc.lowCutoffHz);
+  }
+  // span value is rate-independent; rate doubling only allows a wider range
+  const wide = bandLimitCorners(8, 2, fs * 2);
+  assert.ok(Math.abs(wide.lowCutoffHz - c.lowCutoffHz) <= 1e-12);
+  assert.ok(Math.abs(wide.highCutoffHz - c.highCutoffHz) <= 1e-12);
+  assert.equal(bandLimitSpanOctaves(4, 16, fs * 2), bandLimitSpanOctaves(4, 16, fs));
+  // corners record is directly a valid BandLimitSpec
+  const out = bandLimitSamples([0, 1, 1, 0], c);
+  assert.equal(out.length, 4);
+  assert.ok(out.every((v) => Number.isFinite(v)));
+  // refusals: corners/span helpers
+  assert.throws(() => bandLimitCorners(0, 2, fs), R);
+  assert.throws(() => bandLimitCorners(-1, 2, fs), R);
+  assert.throws(() => bandLimitCorners(Number.NaN, 2, fs), R);
+  assert.throws(() => bandLimitCorners(8, 0, fs), R);
+  assert.throws(() => bandLimitCorners(8, -1, fs), R);
+  assert.throws(() => bandLimitCorners(8, Number.NaN, fs), R);
+  assert.throws(() => bandLimitCorners(8, Number.POSITIVE_INFINITY, fs), R);
+  assert.throws(() => bandLimitCorners(8, 2, 0), R);
+  assert.throws(() => bandLimitCorners(8, 2, -1), R);
+  assert.throws(() => bandLimitCorners(8, 2, Number.NaN), R);
+  assert.throws(() => bandLimitCorners(8, 2, undefined as never), R);
+  assert.throws(() => bandLimitCorners(60, 2, fs), R); // high corner 120 Hz >= Nyquist 64
+  assert.throws(() => bandLimitCorners(1e-320, 2, fs), R); // low corner underflows / alpha 0
+  assert.throws(() => bandLimitCorners(8, 1e6, fs), R); // unrepresentable corners
+  assert.throws(() => bandLimitSpanOctaves(0, 16, fs), R);
+  assert.throws(() => bandLimitSpanOctaves(-4, 16, fs), R);
+  assert.throws(() => bandLimitSpanOctaves(Number.NaN, 16, fs), R);
+  assert.throws(() => bandLimitSpanOctaves(4, 0, fs), R);
+  assert.throws(() => bandLimitSpanOctaves(4, -16, fs), R);
+  assert.throws(() => bandLimitSpanOctaves(4, Number.NaN, fs), R);
+  assert.throws(() => bandLimitSpanOctaves(4, 64, fs), R); // high at Nyquist
+  assert.throws(() => bandLimitSpanOctaves(4, 16, 0), R);
+  assert.throws(() => bandLimitSpanOctaves(4, 16, -1), R);
+  assert.throws(() => bandLimitSpanOctaves(4, 16, Number.NaN), R);
+  assert.throws(() => bandLimitSpanOctaves(4, 16, undefined as never), R);
+  assert.throws(() => bandLimitSpanOctaves(16, 4, fs), R); // reversed corners
+  assert.throws(() => bandLimitSpanOctaves(4, 4, fs), R); // equal corners
+  assert.throws(() => bandLimitSpanOctaves(1e-320, 16, fs), R); // low alpha underflow
 });

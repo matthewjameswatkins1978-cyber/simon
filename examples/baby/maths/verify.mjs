@@ -18,6 +18,8 @@ import {
   bandLimitSamples,
   bandLimitGain,
   bandLimitResponse,
+  bandLimitSpanOctaves,
+  bandLimitCorners,
   asymSmoothSamples,
   slewLimitSamples,
   onePoleAlpha,
@@ -724,6 +726,34 @@ check(
     tdEv.cutoffFractionOfNyquist === tdEv.cutoffHz / tdEv.nyquistHz &&
     tdEv.cutoffFractionOfNyquist > 0 &&
     tdEv.cutoffFractionOfNyquist < 1
+);
+
+// batch 28: band-limit octave-span design helpers replay and satisfy geometric identities
+const bdEv = file.evidence.bandDesign;
+const bdAgain = bandLimitCorners(bdEv.centerHz, bdEv.spanOctaves, bdEv.sampleRateHz);
+const bdBack = bandLimitSpanOctaves(bdEv.lowCutoffHz, bdEv.highCutoffHz, bdEv.sampleRateHz);
+check(
+  "bandDesign summary replays from the shipped modules",
+  bdAgain.centerHz === bdEv.centerHz &&
+    bdAgain.spanOctaves === bdEv.spanOctaves &&
+    bdAgain.sampleRateHz === bdEv.sampleRateHz &&
+    bdAgain.lowCutoffHz === bdEv.lowCutoffHz &&
+    bdAgain.highCutoffHz === bdEv.highCutoffHz &&
+    bdBack === bdEv.spanBackOctaves &&
+    Object.isFrozen(bdAgain)
+);
+const bdLowHand = bdEv.centerHz * 2 ** (-bdEv.spanOctaves / 2);
+const bdHighHand = bdEv.centerHz * 2 ** (bdEv.spanOctaves / 2);
+check(
+  "bandDesign identities hold in the bundled evidence",
+  Math.abs(bdEv.lowCutoffHz - bdLowHand) <= 1e-12 * bdLowHand &&
+    Math.abs(bdEv.highCutoffHz - bdHighHand) <= 1e-12 * bdHighHand &&
+    Math.abs(Math.sqrt(bdEv.lowCutoffHz * bdEv.highCutoffHz) - bdEv.centerHz) <= 1e-12 * bdEv.centerHz &&
+    Math.abs(bdEv.spanBackOctaves - bdEv.spanOctaves) <= 1e-12 * bdEv.spanOctaves &&
+    Math.abs(bdEv.spanBackOctaves - Math.log2(bdEv.highCutoffHz / bdEv.lowCutoffHz)) <= 1e-12 * bdEv.spanOctaves &&
+    bdEv.lowCutoffHz > 0 &&
+    bdEv.lowCutoffHz < bdEv.highCutoffHz &&
+    bdEv.highCutoffHz < bdEv.sampleRateHz / 2
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

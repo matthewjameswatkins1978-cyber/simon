@@ -512,6 +512,64 @@ const bandLimitAlphas = (spec: BandLimitSpec, rate: number): { lowAlpha: number;
   return { lowAlpha, highAlpha };
 };
 
+/**
+ * Design inverse of bandLimitCorners: the octave span log2(high/low) between
+ * two band-limit corner cutoffs, so
+ * bandLimitSpanOctaves(c.lowCutoffHz, c.highCutoffHz, fs) === c.spanOctaves up
+ * to rounding. Both corners must be valid band-limit corners at sampleRateHz
+ * (each in (0, Nyquist) with alpha > 0 and low < high; RANGE otherwise). The
+ * span itself is independent of sampleRateHz; the rate only bounds which
+ * corner pairs the cascade can represent.
+ */
+export function bandLimitSpanOctaves(lowCutoffHz: number, highCutoffHz: number, sampleRateHz: number): number {
+  if (!isFin(lowCutoffHz) || lowCutoffHz <= 0) fail("RANGE", "lowCutoffHz must be a finite number > 0");
+  if (!isFin(highCutoffHz) || highCutoffHz <= 0) fail("RANGE", "highCutoffHz must be a finite number > 0");
+  if (!isFin(sampleRateHz) || sampleRateHz <= 0) fail("RANGE", "sampleRateHz must be a finite number > 0");
+  bandLimitAlphas({ lowCutoffHz, highCutoffHz }, sampleRateHz);
+  const span = Math.log2(highCutoffHz / lowCutoffHz);
+  if (!isFin(span) || !(span > 0)) {
+    fail("RANGE", `corner pair ${lowCutoffHz}..${highCutoffHz} Hz gives a non-finite or zero octave span`);
+  }
+  return span;
+}
+
+/** Frozen geometric band-limit design record: centre, octave span and its two corners. */
+export interface BandLimitCorners {
+  readonly centerHz: number;
+  readonly spanOctaves: number;
+  readonly lowCutoffHz: number;
+  readonly highCutoffHz: number;
+  readonly sampleRateHz: number;
+}
+
+/**
+ * Design band-limit cascade corners around a geometric centre: with
+ * half = spanOctaves/2, lowCutoffHz = centerHz * 2^(-half) and
+ * highCutoffHz = centerHz * 2^half, so sqrt(low*high) = centerHz and
+ * log2(high/low) = spanOctaves up to rounding. Requires finite centerHz > 0,
+ * spanOctaves > 0 and sampleRateHz > 0, representable corners, and both
+ * corners valid band-limit cutoffs at sampleRateHz (in (0, Nyquist), ordered,
+ * alpha > 0; RANGE otherwise). Values are rate-independent apart from that
+ * representability check. The returned record is frozen and carries
+ * lowCutoffHz/highCutoffHz/sampleRateHz, so it can be passed directly as a
+ * BandLimitSpec. HONESTY NOTE: the geometric centre of the corner cutoffs is
+ * a design parameter, not a guarantee of the peak frequency or unity-gain
+ * centre of the cascaded one-pole response.
+ */
+export function bandLimitCorners(centerHz: number, spanOctaves: number, sampleRateHz: number): BandLimitCorners {
+  if (!isFin(centerHz) || centerHz <= 0) fail("RANGE", "centerHz must be a finite number > 0");
+  if (!isFin(spanOctaves) || spanOctaves <= 0) fail("RANGE", "spanOctaves must be a finite number > 0");
+  if (!isFin(sampleRateHz) || sampleRateHz <= 0) fail("RANGE", "sampleRateHz must be a finite number > 0");
+  const half = spanOctaves / 2;
+  const lowCutoffHz = centerHz * 2 ** -half;
+  const highCutoffHz = centerHz * 2 ** half;
+  if (!isFin(lowCutoffHz) || !isFin(highCutoffHz) || !(lowCutoffHz > 0) || !(lowCutoffHz < highCutoffHz)) {
+    fail("RANGE", `centerHz ${centerHz} with spanOctaves ${spanOctaves} gives unrepresentable corners`);
+  }
+  bandLimitAlphas({ lowCutoffHz, highCutoffHz }, sampleRateHz);
+  return Object.freeze({ centerHz, spanOctaves, lowCutoffHz, highCutoffHz, sampleRateHz });
+}
+
 /** Band-limit body: one-pole highpass at the low corner, then one-pole lowpass at the high corner. */
 const runBandLimit = (x: readonly number[], lowAlpha: number, highAlpha: number): number[] =>
   runOnePole(runOnePole(x, "highpass", lowAlpha), "lowpass", highAlpha);

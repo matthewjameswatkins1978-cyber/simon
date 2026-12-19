@@ -70,6 +70,50 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 28: band-limit octave-span design helpers — `bandLimitSpanOctaves`, `bandLimitCorners`
+
+Adds the geometric octave-span design pair for the band-limit cascade, with
+**no new filtering arithmetic** and the same design-helper discipline as the
+Q/bandwidth and one-pole time pairs. For corner cutoffs `low < high`:
+
+- `bandLimitSpanOctaves(lowCutoffHz, highCutoffHz, sampleRateHz)` returns
+  `log2(highCutoffHz / lowCutoffHz)`.
+- `bandLimitCorners(centerHz, spanOctaves, sampleRateHz)` is its inverse:
+  `lowCutoffHz = centerHz · 2^(−span/2)`,
+  `highCutoffHz = centerHz · 2^(span/2)`, so
+  `sqrt(low · high) = centerHz` and `log2(high/low) = spanOctaves` up to
+  rounding. Returns frozen `BandLimitCorners`
+  `{ centerHz, spanOctaves, lowCutoffHz, highCutoffHz, sampleRateHz }`, which
+  carries `lowCutoffHz`/`highCutoffHz`/`sampleRateHz` and can be passed
+  directly as a `BandLimitSpec`.
+
+Both helpers validate through the shipped `bandLimitAlphas` corner rules:
+each corner in `(0, Nyquist)` with `alpha > 0` and `low < high`; span helpers
+also require finite positive `centerHz`, `spanOctaves` (strictly > 0, since a
+zero-width band is degenerate), finite positive `sampleRateHz`, and
+representable corners. Refusals are all `RANGE`: non-finite or non-positive
+arguments, unrepresentable corners (overflow/underflow or `low >= high`),
+reversed or equal corners, corners at/above Nyquist, alpha underflow, and
+non-finite or zero span. Values are rate-independent apart from that
+representability check.
+
+**Honesty note:** the geometric centre of the corner cutoffs is a design
+parameter, not a guarantee of the peak frequency or unity-gain centre of the
+cascaded one-pole response.
+
+Evidence from the demo / evidence bundle (`lab_evidence.json` fingerprint
+`c35b1a27`, superseding `56b35c28`): centre `8 Hz`, span `2 octaves` at
+`128 Hz` gives corners `4` and `16 Hz`, `spanBackOctaves = 2`, geometric mean
+`8 Hz`.
+
+Tests `tests/baby_maths_filter.test.ts` T28: frozen record at hand corners,
+geometric identities `sqrt(low·high) = centre` and `low/centre = centre/high`,
+exact inverse round-trips across span/corner combinations, rate-independent
+corner values, corners record accepted directly by `bandLimitSamples`, and
+the full `RANGE` refusal matrix. `mustExport`, Layer C docs extended; demo
+§9z adds `bandDesign` evidence with two `verify.mjs` replay/identity gates.
+`npm test` **618/618 pass**.
+
 ## Batch 27: one-pole time-design summary — `onePoleTimeDesign`
 
 Bundles the shipped one-pole design quantities for a single cutoff/rate pair
