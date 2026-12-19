@@ -178,6 +178,12 @@ const bqDcKilled = biquadSamples(
 );
 const bqGainAtCarrier = biquadGain(0.25, { kind: "lowpass2", cutoffHz: 1.5, q: Math.SQRT1_2, sampleRateHz: 1 / dt });
 
+// 9g. Notch and peaking: the remaining RBJ section kinds -------------------
+const peakingWalk = biquadControl(jitterWalk, { kind: "peaking", cutoffHz: 1.5, q: 1, gainDb: 6 });
+const notchWalk = biquadControl(jitterWalk, { kind: "notch", cutoffHz: 1.5, q: 1 });
+const peakingGainAtCarrier = biquadGain(0.25, { kind: "peaking", cutoffHz: 1.5, q: 1, gainDb: 6, sampleRateHz: 1 / dt });
+const notchGainAtCutoff = biquadGain(1.5, { kind: "notch", cutoffHz: 1.5, q: 1, sampleRateHz: 1 / dt });
+
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
   kind: "baby.maths.lab-run.v1",
@@ -242,6 +248,12 @@ const report = {
     bqGainAtCarrier,
     bqDcKilledMax: Math.max(...bqDcKilled.map(Math.abs)),
   },
+  biquadKinds: {
+    peakingWalk: { generator: peakingWalk.generator, points: peakingWalk.control.length },
+    notchWalk: { generator: notchWalk.generator, points: notchWalk.control.length },
+    peakingGainAtCarrier,
+    notchGainAtCutoff,
+  },
   traces: {
     kind: circleTrace.kind,
     generator: circleTrace.x.generator,
@@ -281,6 +293,7 @@ console.log(`  analysis: ${analysis.frames.length} frames; first carrier ${dom0.
 console.log(`  carrier agreement: analytic ${controlSignal.carrierHz.toFixed(4)} Hz, FFT bin ${carrierHz.toFixed(3)} Hz, analyzer ${dom0.hz.toFixed(4)} Hz`);
 console.log(`  traces: circle ${circleTrace.x.control.length} pts (carrier ${circleTrace.x.carrierHz} Hz), path samples ${alongPath.samples.length} (field ${alongPath.field.sort}, ${alongPath.field.nodes} nodes)`);
 console.log(`  biquad: second-order lowpass max step ${maxStep(bqSmoothed).toFixed(4)} (one-pole ${maxStep(smoothedWalk).toFixed(4)}); bandpass DC-kill ${Math.max(...bqDcKilled.map(Math.abs))}; lowpass2 lfo gain at 0.25 Hz ${bqGainAtCarrier.toFixed(4)}`);
+console.log(`  biquad kinds: peaking (6 dB) carrier gain ${peakingGainAtCarrier.toFixed(4)}; notch at cutoff ${notchGainAtCutoff}`);
 console.log(`  filters: smoothed walk max step ${maxStep(smoothedWalk).toFixed(4)} < raw ${maxStep(jitterWalk).toFixed(4)}; lfo gain at 0.25 Hz ${walkGain.toFixed(4)}; DC-kill ${Math.max(...dcKilled.map(Math.abs))}`);
 console.log(`  evidence: lab_evidence.json (fingerprint ${labFingerprint})`);
 console.log(`  artifacts: spectrum.csv (${spectrumText.split("\n").length} lines), reports.tex`);

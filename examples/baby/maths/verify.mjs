@@ -151,5 +151,34 @@ const bqDcAgain = biquadSamples(Array.from({ length: 32 }, () => 1), {
 });
 check("bundled bandpass DC-kill stays exactly zero", bq.bqDcKilledMax === 0 && Math.max(...bqDcAgain.map(Math.abs)) === 0);
 
+// batch 8: notch and peaking sections replay from the shipped modules: the
+// peaking gain at the carrier is a pure function of the spec, the notch has a
+// true zero at its cutoff, and both bundled walks regenerate byte-identical
+// generators from the same seeded walk
+const bqk = file.evidence.biquadKinds;
+const peakingAgain = biquadControl(walkAgain, { kind: "peaking", cutoffHz: 1.5, q: 1, gainDb: 6 });
+const notchAgain = biquadControl(walkAgain, { kind: "notch", cutoffHz: 1.5, q: 1 });
+check(
+  "peaking and notch walks replay from the shipped modules",
+  bqk.peakingWalk.generator === peakingAgain.generator &&
+    bqk.peakingWalk.points === 33 &&
+    bqk.notchWalk.generator === notchAgain.generator &&
+    bqk.notchWalk.points === 33
+);
+check(
+  "peaking carrier gain matches the analytic number",
+  Math.abs(
+    bqk.peakingGainAtCarrier -
+      biquadGain(0.25, { kind: "peaking", cutoffHz: 1.5, q: 1, gainDb: 6, sampleRateHz: 1 / dt })
+  ) === 0 &&
+    bqk.peakingGainAtCarrier > 1
+);
+check(
+  "notch has a unit DC gain and a zero at its cutoff",
+  bqk.notchGainAtCutoff < 1e-12 &&
+    bqk.notchGainAtCutoff === biquadGain(1.5, { kind: "notch", cutoffHz: 1.5, q: 1, sampleRateHz: 1 / dt }) &&
+    Math.abs(biquadGain(0, { kind: "notch", cutoffHz: 1.5, q: 1, sampleRateHz: 1 / dt }) - 1) < 1e-12
+);
+
 console.log(ok ? "verification: PASS" : "verification: FAIL");
 process.exitCode = ok ? 0 : 1;

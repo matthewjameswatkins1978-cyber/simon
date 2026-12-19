@@ -175,7 +175,7 @@ const FAMILY_SPECS: readonly FamilyOverlaySpec[] = Object.freeze([
       "one-pole exponential filters (lowpass and highpass) with an explicit cutoff in Hz: alpha = 1 - exp(-2*pi*fc/fs), the exact recursion stated in every record",
       "filterControl filters only the x channel of a frozen control-signal.v1 record and copies the envelope unfiltered, on the same t grid, refusing non-uniform grids",
       "inputs validate first: cutoffs must stay inside (0, Nyquist), streams must be finite and non-empty within the 4096-point ceiling; a refusal happens before any sample is drawn",
-      "second-order resonant sections (biquad, RBJ cookbook): lowpass2/highpass2/bandpass with an explicit Q <= 32, exact difference equation in every record, steady-DC priming so a constant is steady from the first sample (within double rounding) and DC is annihilated exactly",
+      "second-order sections (biquad, RBJ cookbook): lowpass2, highpass2, bandpass, notch, allpass and peaking (gainDb +/-36) with an explicit Q <= 32, exact difference equation in every record, steady-DC priming so a constant is steady from the first sample (within double rounding) and DC is annihilated exactly by highpass2/bandpass",
     ],
   },
   {
@@ -440,13 +440,13 @@ const MATHS_DOCS: readonly ExtendedDoc[] = Object.freeze([
   {
     symbolId: "baby.maths#biquadFilters",
     explanation:
-      "Second-order resonant (biquad) filters via the RBJ cookbook bilinear transform: lowpass2, highpass2 and bandpass (constant 0 dB peak) with an explicit Q. The exact difference equation y[k] = b0*x[k] + b1*x[k-1] + b2*x[k-2] - a1*y[k-1] - a2*y[k-2] runs in direct form II transposed with steady-DC priming: a constant is steady from the first sample within double rounding and DC is annihilated exactly by highpass2/bandpass. biquadSamples filters a bounded finite stream; biquadControl filters the x channel of any frozen control-signal.v1 record on its own uniform grid and copies the envelope unfiltered. biquadGain exposes the steady-state magnitude so renderers can reason about resonance before committing a cutoff; resonance is capped at Q <= 32 and stability is checked (pole radius) before any sample is drawn. The bilinear transform prewarps frequency: exact at fc, approximately analog elsewhere — every record says so.",
+      "Second-order (biquad) filters via the RBJ cookbook bilinear transform: lowpass2, highpass2, bandpass (constant 0 dB peak), notch (band-stop zero at fc), allpass (unit magnitude) and peaking (gainDb boost/cut, |H(fc)| = A^2) with an explicit Q. The exact difference equation y[k] = b0*x[k] + b1*x[k-1] + b2*x[k-2] - a1*y[k-1] - a2*y[k-2] runs in direct form II transposed with steady-DC priming: a constant is steady from the first sample within double rounding and DC is annihilated exactly by highpass2/bandpass. biquadSamples filters a bounded finite stream; biquadControl filters the x channel of any frozen control-signal.v1 record on its own uniform grid and copies the envelope unfiltered. biquadGain exposes the steady-state magnitude so renderers can reason about resonance before committing a cutoff; resonance is capped at Q <= 32 and stability is checked (pole radius) before any sample is drawn. The bilinear transform prewarps frequency: exact at fc, approximately analog elsewhere — every record says so.",
     examples: [BIQUAD_EXAMPLE],
     compositionNotes:
       "Compose with the one-pole family for cascade comparisons (a 12 dB/octave resonant slope against the 6 dB/octave exponential), with the generator family for motion with overshoot, and with fftReal/analyzeSpectrum to evidence the achieved band emphasis. biquadControl observes the same wire contracts as the one-pole family: same t grid, envelope unfiltered, refusal before any sample is drawn.",
     diagnosticsHints: [
-      "RANGE: cutoffHz must be a finite number in (0, Nyquist); q must be finite, positive and <= 32; unstable sections refuse.",
-      "BAD_INPUT: non-uniform control grids refuse; spec.kind must be lowpass2, highpass2 or bandpass; biquadGain needs an explicit sampleRateHz.",
+      "RANGE: cutoffHz must be a finite number in (0, Nyquist); q must be finite, positive and <= 32; gainDb must lie in +/-36 dB for peaking; unstable sections refuse.",
+      "BAD_INPUT: non-uniform control grids refuse; spec.kind must be lowpass2, highpass2, bandpass, notch, allpass or peaking; peaking requires a finite gainDb and non-peaking refuses gainDb; biquadGain needs an explicit sampleRateHz.",
       "NON_FINITE/EMPTY/BAD_COUNT: streams must be finite, non-empty and within the 4096-point ceiling.",
     ],
   },

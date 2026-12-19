@@ -26,27 +26,45 @@ const fc = 8; // Hz cutoff
 const q = Math.SQRT1_2; // Butterworth
 
 // hand re-derivation of the RBJ cookbook, independent of the module
-const handCoefficients = (fcHz: number, qv: number, kind: "lowpass2" | "highpass2" | "bandpass") => {
+type HandKind = "lowpass2" | "highpass2" | "bandpass" | "notch" | "allpass" | "peaking";
+const handCoefficients = (fcHz: number, qv: number, kind: HandKind, gainDb = 0) => {
   const w0 = (2 * Math.PI * fcHz) / fs;
   const alpha = Math.sin(w0) / (2 * qv);
-  const a0 = 1 + alpha;
   const c0 = Math.cos(w0);
+  let a0 = 1 + alpha;
+  const a1n = -2 * c0;
+  let a2n = 1 - alpha;
   let b0 = 0;
   let b1 = 0;
   let b2 = 0;
   if (kind === "lowpass2") {
-    b0 = ((1 - c0) / 2) / a0;
-    b1 = (1 - c0) / a0;
-    b2 = ((1 - c0) / 2) / a0;
+    b0 = (1 - c0) / 2;
+    b1 = 1 - c0;
+    b2 = (1 - c0) / 2;
   } else if (kind === "highpass2") {
-    b0 = ((1 + c0) / 2) / a0;
-    b1 = -(1 + c0) / a0;
-    b2 = ((1 + c0) / 2) / a0;
+    b0 = (1 + c0) / 2;
+    b1 = -(1 + c0);
+    b2 = (1 + c0) / 2;
+  } else if (kind === "bandpass") {
+    b0 = alpha;
+    b2 = -alpha;
+  } else if (kind === "notch") {
+    b0 = 1;
+    b1 = -2 * c0;
+    b2 = 1;
+  } else if (kind === "allpass") {
+    b0 = 1 - alpha;
+    b1 = -2 * c0;
+    b2 = 1 + alpha;
   } else {
-    b0 = alpha / a0;
-    b2 = -alpha / a0;
+    const A = Math.pow(10, gainDb / 40);
+    a0 = 1 + alpha / A;
+    b0 = 1 + alpha * A;
+    b1 = -2 * c0;
+    b2 = 1 - alpha * A;
+    a2n = 1 - alpha / A;
   }
-  return { b0, b1, b2, a1: (-2 * c0) / a0, a2: (1 - alpha) / a0 };
+  return { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: a1n / a0, a2: a2n / a0 };
 };
 
 test("T1: coefficients match the published RBJ cookbook re-derived by hand", () => {
@@ -162,7 +180,7 @@ test("T6: refusal matrix for specs, samples and records", () => {
     ["empty samples", () => biquadSamples([], { kind: "lowpass2", cutoffHz: fc, q, sampleRateHz: fs }), "EMPTY"],
     ["too many samples", () => biquadSamples(Array.from({ length: BIQUAD_LIMITS.maxPoints + 1 }, () => 1), { kind: "lowpass2", cutoffHz: fc, q, sampleRateHz: fs }), "BAD_COUNT"],
     ["non-finite sample", () => biquadSamples([1, Number.NaN, 3], { kind: "lowpass2", cutoffHz: fc, q, sampleRateHz: fs }), "NON_FINITE"],
-    ["bogus kind", () => biquadSamples(good, { kind: "notch", cutoffHz: fc, q, sampleRateHz: fs } as unknown as BiquadSpec & { sampleRateHz: number }), "BAD_INPUT"],
+    ["bogus kind", () => biquadSamples(good, { kind: "lowShelf", cutoffHz: fc, q, sampleRateHz: fs } as unknown as BiquadSpec & { sampleRateHz: number }), "BAD_INPUT"],
     ["zero q", () => biquadCoefficients({ kind: "lowpass2", cutoffHz: fc, q: 0 }, fs), "RANGE"],
     ["negative q", () => biquadCoefficients({ kind: "lowpass2", cutoffHz: fc, q: -1 }, fs), "RANGE"],
     ["q over cap", () => biquadCoefficients({ kind: "lowpass2", cutoffHz: fc, q: BIQUAD_LIMITS.maxQ + 1 }, fs), "RANGE"],
@@ -232,4 +250,104 @@ test("T7: control wire preservation, documented-priming oracle, determinism", ()
   const back = JSON.parse(JSON.stringify(out)) as typeof out;
   assert.deepEqual(back.control, out.control);
   assert.equal(back.precision, "approximate");
+});
+
+test("T8: notch, allpass and peaking coefficients match the hand cookbook", () => {
+  for (const [kind, gainDb] of [["notch", 0], ["allpass", 0], ["peaking", 6], ["peaking", -9]] as const) {
+    const spec: BiquadSpec = kind === "peaking" ? { kind, cutoffHz: fc, q, gainDb } : { kind, cutoffHz: fc, q };
+    const c = biquadCoefficients(spec, fs);
+    const h = handCoefficients(fc, q, kind, gainDb);
+    for (const key of ["b0", "b1", "b2", "a1", "a2"] as const) {
+      assert.ok(Math.abs(c[key] - h[key]) < 1e-15, `${kind}(${gainDb}dB).${key}: ${c[key]} vs ${h[key]}`);
+    }
+    assert.ok(Object.isFrozen(c));
+  }
+});
+
+test("T9: notch and allpass shapes, allpass unit magnitude, peaking gain A^2", () => {
+  const notchSpec: BiquadSpec & { sampleRateHz: number } = { kind: "notch", cutoffHz: fc, q: 2, sampleRateHz: fs };
+  assert.ok(biquadGain(fc, notchSpec) < 1e-12, `notch zero at fc: ${biquadGain(fc, notchSpec)}`);
+  assert.ok(Math.abs(biquadGain(0, notchSpec) - 1) < 1e-12, "notch passes DC");
+  assert.ok(Math.abs(biquadGain(fs / 2, notchSpec) - 1) < 1e-12, "notch passes Nyquist");
+  const apSpec: BiquadSpec & { sampleRateHz: number } = { kind: "allpass", cutoffHz: fc, q: 2, sampleRateHz: fs };
+  for (const f of [0, 2, 8, 20, fs / 2]) {
+    assert.ok(Math.abs(biquadGain(f, apSpec) - 1) < 1e-12, `allpass |H(${f})| = 1: ${biquadGain(f, apSpec)}`);
+  }
+  // peaking: |H(fc)| = A^2 = 10^(gainDb/20), DC/Nyquist unity
+  for (const gainDb of [6, -9]) {
+    const pk: BiquadSpec & { sampleRateHz: number } = { kind: "peaking", cutoffHz: fc, q: 2, gainDb, sampleRateHz: fs };
+    const want = Math.pow(10, gainDb / 20);
+    assert.ok(Math.abs(biquadGain(fc, pk) - want) < 1e-12 * want, `peaking ${gainDb}dB gain ${biquadGain(fc, pk)} vs ${want}`);
+    assert.ok(Math.abs(biquadGain(0, pk) - 1) < 1e-12, "peaking passes DC");
+    assert.ok(Math.abs(biquadGain(fs / 2, pk) - 1) < 1e-12, "peaking passes Nyquist");
+    // time-domain demodulation agrees with the analytic gain at fc
+    const n = 4000;
+    const sine = Array.from({ length: n }, (_, i) => Math.sin((2 * Math.PI * fc * i) / fs));
+    const y = biquadSamples(sine, pk);
+    const w = (2 * Math.PI * fc) / fs;
+    let re = 0;
+    let im = 0;
+    for (let i = 2000; i < n; i++) {
+      re += y[i]! * Math.cos(w * i);
+      im -= y[i]! * Math.sin(w * i);
+    }
+    const got = (2 * Math.hypot(re, im)) / (n - 2000);
+    assert.ok(Math.abs(got - want) < 0.02 * want, `peaking ${gainDb}dB demodulated ${got} vs ${want}`);
+  }
+});
+
+test("T10: constants pass unchanged through notch/allpass/peaking (DC gain 1)", () => {
+  const ones = Array.from({ length: 64 }, () => 1);
+  const specs: Array<BiquadSpec & { sampleRateHz: number }> = [
+    { kind: "notch", cutoffHz: fc, q, sampleRateHz: fs },
+    { kind: "allpass", cutoffHz: fc, q, sampleRateHz: fs },
+    { kind: "peaking", cutoffHz: fc, q, gainDb: 9, sampleRateHz: fs },
+  ];
+  for (const spec of specs) {
+    const y = biquadSamples(ones, spec);
+    for (let k = 0; k < ones.length; k++) {
+      assert.ok(Math.abs(y[k]! - 1) < 1e-12, `${spec.kind} constant drift at k=${k}: ${y[k]}`);
+    }
+  }
+});
+
+test("T11: peaking gainDb validation refuses, and records carry dB in generator", () => {
+  assert.throws(
+    () => biquadCoefficients({ kind: "peaking", cutoffHz: fc, q }, fs),
+    throwsCode("BAD_INPUT"),
+    "peaking without gainDb refuses",
+  );
+  assert.throws(
+    () => biquadCoefficients({ kind: "peaking", cutoffHz: fc, q, gainDb: Number.NaN }, fs),
+    throwsCode("BAD_INPUT"),
+    "peaking gainDb NaN refuses",
+  );
+  assert.throws(
+    () => biquadCoefficients({ kind: "peaking", cutoffHz: fc, q, gainDb: BIQUAD_LIMITS.maxGainDb + 1 }, fs),
+    throwsCode("RANGE"),
+    "peaking gainDb over cap refuses",
+  );
+  assert.throws(
+    () => biquadCoefficients({ kind: "peaking", cutoffHz: fc, q, gainDb: -BIQUAD_LIMITS.maxGainDb - 1 }, fs),
+    throwsCode("RANGE"),
+    "peaking gainDb under cap refuses",
+  );
+  assert.throws(
+    () => biquadCoefficients({ kind: "lowpass2", cutoffHz: fc, q, gainDb: 3 }, fs),
+    throwsCode("BAD_INPUT"),
+    "gainDb on non-peaking refuses",
+  );
+  const sig = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / fs, steps: 255 });
+  const out = biquadControl(sig, { kind: "peaking", cutoffHz: fc, q: 2, gainDb: 6 });
+  assert.ok(out.generator.includes(`+ biquad:peaking@${fc}Hz Q2 dB6`), out.generator);
+  assert.ok(out.method.includes("biquad peaking"));
+  assert.ok(out.method.includes("envelope copied unfiltered"));
+  for (let i = 0; i < out.control.length; i++) {
+    assert.equal(out.control[i]!.t, sig.control[i]!.t);
+    assert.equal(out.control[i]!.envelope, sig.control[i]!.envelope);
+  }
+  const again = biquadControl(sig, { kind: "peaking", cutoffHz: fc, q: 2, gainDb: 6 });
+  assert.equal(JSON.stringify(again), JSON.stringify(out));
+  const notchOut = biquadControl(sig, { kind: "notch", cutoffHz: fc, q: 2 });
+  assert.ok(notchOut.generator.endsWith("Q2"), "non-peaking generator has no dB tag");
 });

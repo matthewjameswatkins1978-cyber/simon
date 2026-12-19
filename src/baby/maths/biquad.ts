@@ -8,6 +8,10 @@
 //   lowpass2:  b = [(1-cos w0)/2, 1-cos w0, (1-cos w0)/2] / a0
 //   highpass2: b = [(1+cos w0)/2, -(1+cos w0), (1+cos w0)/2] / a0
 //   bandpass (constant 0 dB peak gain): b = [alpha, 0, -alpha] / a0
+//   notch:     b = [1, -2*cos w0, 1] / a0 (band-stop)
+//   allpass:   b = [1-alpha, -2*cos w0, 1+alpha] / a0 (unit magnitude)
+//   peaking:   A = 10^(gainDb/40); b = [1+alpha*A, -2*cos w0, 1-alpha*A] / a0,
+//              a = [1+alpha/A, -2*cos w0, 1-alpha/A] / a0  (|H(fc)| = A^2)
 //   a = [1 + alpha, -2*cos w0, 1 - alpha] / a0
 // The recursion is the exact difference equation
 //   y[k] = b0*x[k] + b1*x[k-1] + b2*x[k-2] - a1*y[k-1] - a2*y[k-2]
@@ -28,7 +32,7 @@
 import { DataBoundaryError } from "../../core/data.js";
 import { type ControlSignalV1 } from "./control.js";
 
-export type BiquadKind = "lowpass2" | "highpass2" | "bandpass";
+export type BiquadKind = "lowpass2" | "highpass2" | "bandpass" | "notch" | "allpass" | "peaking";
 
 export interface BiquadSpec {
   readonly kind: BiquadKind;
@@ -36,6 +40,8 @@ export interface BiquadSpec {
   readonly cutoffHz: number;
   /** Resonance: finite, 0 < q <= 32 (pure Butterworth is q = 0.7071). */
   readonly q: number;
+  /** Peak boost/cut in dB, only for kind "peaking": finite, |gainDb| <= 36. */
+  readonly gainDb?: number;
   /** Samples per second. biquadControl copies the source record's rate when present. */
   readonly sampleRateHz?: number;
 }
@@ -53,6 +59,7 @@ export interface BiquadCoefficients {
 export const BIQUAD_LIMITS = Object.freeze({
   maxPoints: 4096,
   maxQ: 32,
+  maxGainDb: 36,
 });
 
 const fail = (code: string, message: string): never => {
@@ -66,13 +73,30 @@ const pos0 = (v: number): number => (v === 0 ? 0 : v);
 /** Validate spec against the sampling rate and return the RBJ coefficients. */
 export function biquadCoefficients(spec: BiquadSpec, sampleRateHz: number): BiquadCoefficients {
   if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
-  if (spec.kind !== "lowpass2" && spec.kind !== "highpass2" && spec.kind !== "bandpass") {
-    fail("BAD_INPUT", `spec.kind must be "lowpass2", "highpass2" or "bandpass"`);
+  const kind = spec.kind;
+  if (
+    kind !== "lowpass2" &&
+    kind !== "highpass2" &&
+    kind !== "bandpass" &&
+    kind !== "notch" &&
+    kind !== "allpass" &&
+    kind !== "peaking"
+  ) {
+    fail("BAD_INPUT", `spec.kind must be lowpass2, highpass2, bandpass, notch, allpass or peaking`);
   }
   if (!isFin(spec.cutoffHz) || spec.cutoffHz <= 0) fail("RANGE", "cutoffHz must be a finite number > 0");
   if (!isFin(spec.q) || spec.q <= 0) fail("RANGE", "q must be a finite number > 0");
   if (spec.q > BIQUAD_LIMITS.maxQ) {
     fail("RANGE", `q ${spec.q} exceeds the resonance cap ${BIQUAD_LIMITS.maxQ}`);
+  }
+  if (kind === "peaking") {
+    const g = spec.gainDb;
+    if (!isFin(g)) return fail("BAD_INPUT", "peaking requires a finite gainDb");
+    if (g < -BIQUAD_LIMITS.maxGainDb || g > BIQUAD_LIMITS.maxGainDb) {
+      return fail("RANGE", `gainDb ${g} exceeds the +/-${BIQUAD_LIMITS.maxGainDb} dB bound`);
+    }
+  } else if (spec.gainDb !== undefined) {
+    fail("BAD_INPUT", `gainDb is only valid for kind peaking`);
   }
   if (!isFin(sampleRateHz) || sampleRateHz <= 0) fail("RANGE", "sampleRateHz must be a finite number > 0");
   if (spec.cutoffHz >= sampleRateHz / 2) {
@@ -82,25 +106,58 @@ export function biquadCoefficients(spec: BiquadSpec, sampleRateHz: number): Biqu
   const cosW0 = Math.cos(w0);
   const sinW0 = Math.sin(w0);
   const alpha = sinW0 / (2 * spec.q);
-  const a0 = 1 + alpha;
   let b0: number;
   let b1: number;
   let b2: number;
-  if (spec.kind === "lowpass2") {
+  let a0: number;
+  let a1n: number;
+  let a2n: number;
+  if (kind === "lowpass2") {
+    a0 = 1 + alpha;
     b0 = (1 - cosW0) / 2;
     b1 = 1 - cosW0;
     b2 = (1 - cosW0) / 2;
-  } else if (spec.kind === "highpass2") {
+    a1n = -2 * cosW0;
+    a2n = 1 - alpha;
+  } else if (kind === "highpass2") {
+    a0 = 1 + alpha;
     b0 = (1 + cosW0) / 2;
     b1 = -(1 + cosW0);
     b2 = (1 + cosW0) / 2;
-  } else {
+    a1n = -2 * cosW0;
+    a2n = 1 - alpha;
+  } else if (kind === "bandpass") {
+    a0 = 1 + alpha;
     b0 = alpha; // constant 0 dB peak gain variant (|H(fc)| == 1)
     b1 = 0;
     b2 = -alpha;
+    a1n = -2 * cosW0;
+    a2n = 1 - alpha;
+  } else if (kind === "notch") {
+    a0 = 1 + alpha;
+    b0 = 1;
+    b1 = -2 * cosW0;
+    b2 = 1;
+    a1n = -2 * cosW0;
+    a2n = 1 - alpha;
+  } else if (kind === "allpass") {
+    a0 = 1 + alpha;
+    b0 = 1 - alpha;
+    b1 = -2 * cosW0;
+    b2 = 1 + alpha;
+    a1n = -2 * cosW0;
+    a2n = 1 - alpha;
+  } else {
+    const A = Math.pow(10, (spec.gainDb as number) / 40);
+    a0 = 1 + alpha / A;
+    b0 = 1 + alpha * A;
+    b1 = -2 * cosW0;
+    b2 = 1 - alpha * A;
+    a1n = -2 * cosW0;
+    a2n = 1 - alpha / A;
   }
-  const a1 = (-2 * cosW0) / a0;
-  const a2 = (1 - alpha) / a0;
+  const a1 = a1n / a0;
+  const a2 = a2n / a0;
   // stability: both poles strictly inside the unit circle (z-plane test, not
   // the analog prototype); refuse rather than ring if this ever fails
   if (!isFin(a1 + a2) || Math.abs(a2) >= 1 || Math.abs(a1) >= 1 + a2) {
@@ -253,7 +310,8 @@ export function biquadControl(signal: ControlSignalV1, spec: BiquadSpec): Contro
     `with b0=${c.b0.toPrecision(17)}, b1=${c.b1.toPrecision(17)}, b2=${c.b2.toPrecision(17)}, ` +
     `a1=${c.a1.toPrecision(17)}, a2=${c.a2.toPrecision(17)}; steady-DC priming (zero-delay, ` +
     `DC gain ${g0.toPrecision(17)}); x only filtered, envelope copied unfiltered; approximate double arithmetic`;
-  const generator = `${(s.generator as string | undefined) ?? "control-signal.v1"} + biquad:${spec.kind}@${spec.cutoffHz}Hz Q${spec.q}`;
+  const gainTag = spec.kind === "peaking" ? ` dB${spec.gainDb}` : "";
+  const generator = `${(s.generator as string | undefined) ?? "control-signal.v1"} + biquad:${spec.kind}@${spec.cutoffHz}Hz Q${spec.q}${gainTag}`;
   return Object.freeze({
     kind: "baby.maths.control-signal.v1",
     precision: "approximate",

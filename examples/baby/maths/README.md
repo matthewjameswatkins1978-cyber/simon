@@ -70,6 +70,36 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 8: notch, allpass and peaking sections (`biquad.ts`)
+
+The RBJ cookbook section now covers the remaining response shapes on the same
+"second-order" wire and honesty rules, with no new module and no new export:
+
+- `notch` — band-stop with a true zero at `cutoffHz`: `b = [1, -2cos w0, 1] / a0`,
+  still `a = [1 + alpha, -2cos w0, 1 - alpha] / a0` (measured `|H(fc)| = 2.2e-14`,
+  DC and Nyquist unity).
+- `allpass` — `b = [1 - alpha, -2cos w0, 1 + alpha] / a0`: unit magnitude at
+  every frequency, phase shifts through the cutoff. Test-pinned `|H(f)| = 1`
+  to 1e-12 across 0–Nyquist.
+- `peaking` — boost/cut around `cutoffHz` with an explicit `gainDb`:
+  `A = 10^(gainDb/40)`, `b = [1 + alpha*A, -2cos w0, 1 - alpha*A] / a0`,
+  `a = [1 + alpha/A, -2cos w0, 1 - alpha/A] / a0`, so `|H(fc)| = A^2 = 10^(gainDb/20)`.
+  `gainDb` is required for peaking, capped at +/-36 dB, and refused on every
+  other kind. The gain is exact at the cutoff and returns to unity at DC and
+  Nyquist (bilinear prewarping caveat applies away from `cutoffHz` as before).
+
+Same contracts as batch 7: `biquadCoefficients` (with a z-plane pole stability
+check before any sample is drawn), `biquadGain`, `biquadSamples`,
+`biquadControl` (filters `x` only, copies the envelope unfiltered, states the
+exact coefficients to 17 digits; peaking generator suffix adds `dB<gainDb>`).
+Steady-DC priming means a constant passes notch, allpass and peaking unchanged
+to within double rounding. Demo `9g` adds a 6 dB peaking walk and a notch walk
+over the same seeded jitter field; `lab_evidence.json` fingerprint `452caa88`.
+Tests T8–T11 (hand-derived cookbook coefficients for all new kinds, notch
+zero / allpass unit magnitude / peaking `A^2` including time-domain
+demodulation, constant streams unchanged, refusal of missing/NaN/over-cap/
+misplaced `gainDb`, dB-tagged generators). `npm test` 578/578 pass.
+
 ## Batch 7: resonant two-pole sections (`biquad.ts`)
 
 - **`biquadSamples`** filters a bounded finite stream through the RBJ cookbook
