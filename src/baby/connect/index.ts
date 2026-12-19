@@ -31,6 +31,7 @@ export {
   deriveWorkload,
   findPort,
   insertAdapter,
+  repairWires,
   validatePatchGraph,
 } from "./graph.js";
 
