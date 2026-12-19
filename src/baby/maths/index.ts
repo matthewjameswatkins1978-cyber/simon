@@ -19,6 +19,7 @@ import type { BabyFrameworkContribution } from "../shared/contracts.js";
 // --- engines ---------------------------------------------------------------
 export * from "./field.js";
 export * from "./control.js";
+export * from "./analyze.js";
 export * from "./motion.js";
 export * from "./sample.js";
 export * from "./fit.js";
@@ -50,6 +51,7 @@ export const MATHS_FAILURE_CODES: readonly string[] = Object.freeze([
   "BAD_DT",
   "BAD_WAVEFORM",
   "BAD_MODE",
+  "BAD_WINDOW",
 ]);
 
 // ---------------------------------------------------------------------------
@@ -134,6 +136,15 @@ const FAMILY_SPECS: readonly FamilyOverlaySpec[] = Object.freeze([
     ],
   },
   {
+    id: "maths.spectrum",
+    roles: ["estimator", "analysis"],
+    guarantees: [
+      "bounded offline spectral analysis of rendered sample arrays: window at most 2048 points, at most 64 frames, all bounds refused explicitly",
+      "dominance ranks local magnitude maxima with parabolic sub-bin interpolation inside one analysed frame only; windowing shoulders, DC, Nyquist and anything below the 1e-12 noise floor are never claimed",
+      "DC and Nyquist are excluded from dominance; silent and DC-only frames report an empty dominant list rather than a fabricated argmax",
+    ],
+  },
+  {
     id: "maths.control",
     roles: ["generator", "control"],
     guarantees: [
@@ -212,6 +223,21 @@ const ORBIT_CONTROL_EXAMPLE: ExecutableExample = {
   expectedStatus: "valid",
 };
 
+const SPECTRUM_ANALYSIS_EXAMPLE: ExecutableExample = {
+  title: "Square carrier sample stream: odd harmonics for analyzeSpectrum",
+  source: `
+    on go(step_idx: num) -> { state: num, actions: list<action> } {
+      let phase = step_idx % 8
+      let high = phase < 4
+      { state: if high { 1 } else { -1 }, actions: [] }
+    }
+  `,
+  libraries: [],
+  capabilities: [],
+  event: "go",
+  expectedStatus: "valid",
+};
+
 const MATHS_EXAMPLES: readonly ExecutableExample[] = Object.freeze([GRADIENT_VALUE_EXAMPLE, ORBIT_CONTROL_EXAMPLE]);
 
 const MATHS_DOCS: readonly ExtendedDoc[] = Object.freeze([
@@ -249,6 +275,18 @@ const MATHS_DOCS: readonly ExtendedDoc[] = Object.freeze([
     diagnosticsHints: [
       "NOT_POWER_OF_TWO: FFT lengths must be powers of two; pad or resample explicitly.",
       "NON_FINITE: the stream must be finite; encode refused regions outside the transform.",
+    ],
+  },
+  {
+    symbolId: "baby.maths#spectrumAnalysis",
+    explanation:
+      "Bounded offline spectral analysis for rendered sample arrays (Sound-facing): a Hann (or boxcar) window of at most 2048 points hops across the samples through the bounded radix-2 FFT, and every frame reports raw RMS plus the dominant local magnitude maxima (non-DC, non-Nyquist, windowing shoulders excluded) with window-normalised amplitudes (a bin-centred sinusoid of amplitude A reads about A) and parabolic sub-bin interpolation. Silent frames and DC-only content honestly report an empty dominant list under either window; magnitudes at or below the 1e-12 noise floor are never claimed.",
+    examples: [SPECTRUM_ANALYSIS_EXAMPLE],
+    compositionNotes:
+      "Renders become evidence: analyse a rendered clip, read its dominant carriers and envelope, then compare successive takes without listening. Out-of-window behaviour and between-bin attenuation are unclaimed by contract.",
+    diagnosticsHints: [
+      "BAD_COUNT: samples shorter than the window; render more samples or pass a smaller windowSize.",
+      "SIZE_LIMIT: more than 64 frames needed for the hop/window choice; increase hop or shrink the window, or analyse a shorter render.",
     ],
   },
   {
