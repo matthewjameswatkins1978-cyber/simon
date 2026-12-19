@@ -122,5 +122,7 @@ export type { BabyPattern, BabyTrack, BabyStep, BabyEvent, BabyScore } from "./g
 export { buildFourBarDemo, buildChainedDemo } from "./composition.js";
 export { buildVelvetFunk, velvetFunkScore } from "./sound002.js";
 export type { FunkComposition } from "./sound002.js";
+export { buildTapeBreak, synthBreakBuffer, tapeBreakScore, TAPE_BREAK_BPM, TAPE_BREAK_SEED, TAPE_BREAK_SLICES } from "./tapebreak.js";
+export type { TapeBreakPlan, TapeVoicePlan } from "./tapebreak.js";
 export type { DemoComposition } from "./composition.js";
 export { BABY_SOUND_CREATIVE_CONTRACTS } from "./contracts.js";

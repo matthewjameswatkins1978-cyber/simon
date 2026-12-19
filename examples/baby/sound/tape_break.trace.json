@@ -1,0 +1,740 @@
+{
+  "id": "tape_break",
+  "sections": [
+    "tape_back_A",
+    "tape_back_B",
+    "tape_back_C"
+  ],
+  "tempoBpm": "100/1",
+  "totalBeats": "32/1",
+  "tuning": "12-edo",
+  "voicingCost": 110,
+  "synthEvents": 30,
+  "sampler": {
+    "slots": [
+      {
+        "id": "tape_break",
+        "frames": 105840
+      },
+      {
+        "id": "tape_stutter",
+        "frames": 19845
+      },
+      {
+        "id": "tape_stretch",
+        "frames": 52922
+      },
+      {
+        "id": "tape_grains",
+        "frames": 52920
+      }
+    ],
+    "sliceCount": 16,
+    "orders": {
+      "A": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "B": [
+        0,
+        1,
+        4,
+        5,
+        2,
+        3,
+        6,
+        7,
+        12,
+        13,
+        8,
+        9,
+        14,
+        15,
+        10,
+        11
+      ],
+      "C": [
+        12,
+        13,
+        14,
+        15,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    "voices": [
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 0,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 0,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 1,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 1,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 2,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 2,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 3,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 3,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 4,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 4,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 5,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 5,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 6,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 6,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 7,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 7,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 8,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 8,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 9,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 9,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 10,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 10,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 11,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 11,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 12,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 12,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 13,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 13,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 14,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 14,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 15,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 15,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 16,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 0,
+        "reverse": false,
+        "gain": 0.48
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 17,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 1,
+        "reverse": false,
+        "gain": 0.48
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 18,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 4,
+        "reverse": false,
+        "gain": 0.48
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 19,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 5,
+        "reverse": false,
+        "gain": 0.48
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 20,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 2,
+        "reverse": false,
+        "gain": 0.48
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 21,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 3,
+        "reverse": false,
+        "gain": 0.48
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 22,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 6,
+        "reverse": false,
+        "gain": 0.48
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 23,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 7,
+        "reverse": false,
+        "gain": 0.48
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 24,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 12,
+        "reverse": false,
+        "gain": 0.48
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 25,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 13,
+        "reverse": false,
+        "gain": 0.48
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 26,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 8,
+        "reverse": false,
+        "gain": 0.48
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 27,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 9,
+        "reverse": false,
+        "gain": 0.48
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 28,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 14,
+        "reverse": false,
+        "gain": 0.48
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 29,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 15,
+        "reverse": true,
+        "gain": 0.48
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 30,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 10,
+        "reverse": true,
+        "gain": 0.48
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 31,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 11,
+        "reverse": false,
+        "gain": 0.48
+      },
+      {
+        "slotId": "tape_stretch",
+        "beat": {
+          "n": 16,
+          "d": 1
+        },
+        "rate": 1,
+        "gain": 0.22
+      },
+      {
+        "slotId": "tape_grains",
+        "beat": {
+          "n": 16,
+          "d": 1
+        },
+        "rate": 1,
+        "gain": 0.18
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 48,
+          "d": 2
+        },
+        "rate": 1.122,
+        "slice": 12,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 49,
+          "d": 2
+        },
+        "rate": 1.122,
+        "slice": 13,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 50,
+          "d": 2
+        },
+        "rate": 1.122,
+        "slice": 14,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 51,
+          "d": 2
+        },
+        "rate": 1.122,
+        "slice": 15,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 52,
+          "d": 2
+        },
+        "rate": 1.122,
+        "slice": 8,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 53,
+          "d": 2
+        },
+        "rate": 1.122,
+        "slice": 9,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 54,
+          "d": 2
+        },
+        "rate": 1.122,
+        "slice": 10,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 55,
+          "d": 2
+        },
+        "rate": 1.122,
+        "slice": 11,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 24,
+          "d": 1
+        },
+        "rate": 0.5,
+        "slice": 11,
+        "loopFrac": {
+          "start": 0.4,
+          "end": 0.6
+        },
+        "gain": 0.18
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 56,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 0,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 57,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 1,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 58,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 2,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 59,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 3,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 60,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 4,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_break",
+        "beat": {
+          "n": 61,
+          "d": 2
+        },
+        "rate": 1,
+        "slice": 5,
+        "gain": 0.5
+      },
+      {
+        "slotId": "tape_stutter",
+        "beat": {
+          "n": 61,
+          "d": 2
+        },
+        "rate": 1,
+        "gain": 0.5
+      }
+    ],
+    "scheduledPolyphonyPeak": 4,
+    "derivations": {
+      "stutter": "slice 6 x3 repeats",
+      "stretch": "break beats 6-8, OLA factor 2",
+      "grains": "whole break, 4 beats out, seed 909, rate 0.9",
+      "freeze": "slice 11 fragment 0.4-0.6, rate 0.5, drones from beat 24"
+    }
+  },
+  "renderSettings": {
+    "sampleRate": 22050,
+    "maxSeconds": 30
+  },
+  "render": {
+    "sha256": "4ccd21ae2384d9e053caebcb3e5d64435db9e550c93c567e5fbf647b6ccac15b",
+    "frames": 423360,
+    "peak": 0.95,
+    "rms": 0.1595434909209649,
+    "clippedSamples": 0,
+    "gainReductionDb": -2.2576834047885095,
+    "polyphonyPeak": 2,
+    "wavBytes": 846764
+  },
+  "midi": {
+    "bytes": 294,
+    "sha256": "5841460d4390efd1d0ca291c7e574f0bbff940ee7ccc3aa04d5d71a00132c023"
+  },
+  "structure": {
+    "eventCount": {
+      "value": 30,
+      "unit": "count",
+      "precision": "exact"
+    },
+    "densityPerSec": {
+      "value": 1.5625,
+      "unit": "count",
+      "precision": "approximate"
+    },
+    "distinctOnsets": {
+      "value": 28,
+      "unit": "count",
+      "precision": "exact"
+    },
+    "onsetEvenness": {
+      "value": 0.9333333333333333,
+      "unit": "norm",
+      "precision": "approximate"
+    },
+    "pitchMinStep": {
+      "value": -20,
+      "unit": "step",
+      "precision": "exact"
+    },
+    "pitchMaxStep": {
+      "value": 9,
+      "unit": "step",
+      "precision": "exact"
+    },
+    "averageVelocity": {
+      "value": 0.5871466666666668,
+      "unit": "norm",
+      "precision": "approximate"
+    },
+    "accentCount": {
+      "value": 0,
+      "unit": "count",
+      "precision": "exact"
+    },
+    "ratchetCount": {
+      "value": 0,
+      "unit": "count",
+      "precision": "exact"
+    },
+    "durationSec": {
+      "value": 19.2,
+      "unit": "sec",
+      "precision": "exact"
+    }
+  },
+  "renderedAnalysis": {
+    "peak": {
+      "value": 0.95,
+      "unit": "norm",
+      "precision": "exact"
+    },
+    "rms": {
+      "value": 0.1595434909209649,
+      "unit": "norm",
+      "precision": "exact"
+    },
+    "crestFactorDb": {
+      "value": 15.49689029617311,
+      "unit": "db",
+      "precision": "approximate"
+    },
+    "loudnessLufsApprox": {
+      "value": -16.633418190396153,
+      "unit": "db",
+      "precision": "estimated"
+    },
+    "spectralCentroidHz": {
+      "value": 67.53187324546482,
+      "unit": "hz",
+      "precision": "approximate"
+    },
+    "spectralRolloff85Hz": {
+      "value": 83.441162109375,
+      "unit": "hz",
+      "precision": "approximate"
+    },
+    "zeroCrossingRate": {
+      "value": 0.03646778155706727,
+      "unit": "ratio",
+      "precision": "approximate"
+    },
+    "transientCount": {
+      "value": 374,
+      "unit": "count",
+      "precision": "approximate"
+    },
+    "clippedSamples": {
+      "value": 0,
+      "unit": "count",
+      "precision": "exact"
+    },
+    "channels": {
+      "value": 1,
+      "unit": "count",
+      "precision": "exact"
+    },
+    "stereoCorrelation": {
+      "value": 1,
+      "unit": "norm",
+      "precision": "exact"
+    }
+  },
+  "uncertainty": [
+    "LUFS is an RMS-based estimate, not ITU-R BS.1770 gated loudness",
+    "centroid/rolloff from first <=8192-sample window",
+    "numeric analysis is not hearing or artistic judgement"
+  ]
+}

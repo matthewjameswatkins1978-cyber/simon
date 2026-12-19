@@ -102,7 +102,32 @@ export function renderSamplerVoices(
   maxVoices = SAMPLER_LIMITS.maxVoices,
 ): { samples: Float64Array; clipped: number; peak: number } {
   if (!isInt(totalFrames) || totalFrames < 1 || totalFrames > 48_000 * 30) bad("INVALID_TIMING", "totalFrames out of bounds");
-  if (!Array.isArray(voices) || voices.length > maxVoices) bad("POLYPHONY_LIMIT", `sampler voices exceed max ${maxVoices}`);
+  if (!Array.isArray(voices)) bad("INVALID_TIMING", "voices must be an array");
+  // Packet bound is simultaneous voices: sweep scheduled windows first so a
+  // long resequenced arrangement (many sequential slices) is legal while a
+  // genuinely over-polyphonic stack still refuses. Voice end is estimated
+  // from slice length / rate (+8 interpolation margin); looped voices drone
+  // to the window end, matching the render loop below.
+  {
+    const marks: { f: number; d: number }[] = [];
+    for (const v of voices) {
+      const slotGot = bank.slots.get(v.slotId);
+      if (slotGot === undefined) throw new BabySoundError("UNKNOWN_SLOT", `unknown sampler slot '${v.slotId}'`);
+      if (typeof v.rate !== "number" || !Number.isFinite(v.rate) || v.rate < 0.125 || v.rate > 8) bad("INVALID_RATE", "rate must be finite in [0.125, 8]");
+      const slice = v.slice ?? { start: 0, end: slotGot.frames };
+      if (slice.start < 0 || slice.end > slotGot.frames || slice.end <= slice.start) bad("INVALID_SLICE", "slice out of range");
+      if (v.loop && (v.loop.start < slice.start || v.loop.end > slice.end || v.loop.end <= v.loop.start)) bad("INVALID_LOOP", "loop must lie within slice");
+      if (!isInt(v.startFrame) || v.startFrame < 0 || v.startFrame >= totalFrames) bad("INVALID_TIMING", "startFrame out of range");
+      const end = v.loop
+        ? totalFrames
+        : Math.min(totalFrames, v.startFrame + Math.ceil((slice.end - slice.start) / v.rate) + 8);
+      marks.push({ f: v.startFrame, d: 1 }, { f: end, d: -1 });
+    }
+    marks.sort((x, y) => x.f - y.f || x.d - y.d);
+    let cur = 0, peak = 0;
+    for (const m of marks) { cur += m.d; peak = Math.max(peak, cur); }
+    if (peak > maxVoices) bad("POLYPHONY_LIMIT", `sampler voices exceed max ${maxVoices} (scheduled simultaneous peak ${peak})`);
+  }
   const mix = new Float64Array(totalFrames);
   for (const v of voices) {
     const slotGot = bank.slots.get(v.slotId);

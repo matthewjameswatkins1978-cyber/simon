@@ -31,6 +31,6 @@ time-stretch, granular cloud, stutter).
 ## Known simplifications (honest)
 
 - Space send = max resolved `spaceMix` across presets in the score (one global feedback delay), not per-track sends.
-- OLA time-stretch is texture-grade, not transient-perfect warp; granular cloud is seeded scatter, not formant-aware.
+- Sampler polyphony is enforced as simultaneous voices (scheduled-window sweep), not total scheduled voices; looped/frozen voices count to window end.`n- OLA time-stretch is texture-grade, not transient-perfect warp; granular cloud is seeded scatter, not formant-aware.
 - Orchestral presets are labelled approximations (phase/FM/sine), never sampled instruments.
 - LUFS values are RMS-based estimates, not BS.1770 gated loudness.
