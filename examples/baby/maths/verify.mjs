@@ -51,6 +51,7 @@ import {
   shelfSlopeForQ,
   asymSmoothStepResponse,
   slewLimitStepResponse,
+  slewLimitRateForRiseTime,
 } from "../../../dist/src/baby/maths/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -832,6 +833,29 @@ check(
     btEv.stepResponse.overshootFraction < 0.1 &&
     btEv.stepResponse.riseTimeSamples > 0 &&
     btEv.stepResponse.settlingSamples > 0
+);
+
+// batch 31: slewLimitRateForRiseTime replays and satisfies 0.8/rate identities
+const slrEv = file.evidence.slewRiseDesign;
+const slrAgain = slewLimitRateForRiseTime(slrEv.riseTimeSeconds, slrEv.sampleRateHz);
+const slrStep = slewLimitStepResponse(slrAgain, 64);
+check(
+  "slewRiseDesign replays from the shipped modules",
+  slrAgain.maxRatePerSecond === slrEv.maxRatePerSecond &&
+    slrAgain.sampleRateHz === slrEv.sampleRateHz &&
+    slrAgain.riseTimeSeconds === slrEv.riseTimeSeconds &&
+    slrAgain.maxStep === slrEv.maxStep &&
+    slrStep.riseTimeSeconds === slrEv.measuredRiseSeconds &&
+    slrStep.riseTimeSamples === slrEv.measuredRiseSamples &&
+    Object.isFrozen(slrAgain)
+);
+check(
+  "slewRiseDesign identities hold in the bundled evidence",
+  Math.abs(slrEv.maxRatePerSecond - 0.8 / slrEv.riseTimeSeconds) <= 1e-12 * slrEv.maxRatePerSecond &&
+    Math.abs(slrEv.riseTimeSeconds - 0.8 / slrEv.maxRatePerSecond) <= 1e-15 &&
+    Math.abs(slrEv.maxStep - slrEv.maxRatePerSecond / slrEv.sampleRateHz) <= 1e-15 &&
+    Math.abs(slrEv.measuredRiseSeconds - slrEv.riseTimeSeconds) <= 1e-12 &&
+    Math.abs(slrEv.measuredRiseSamples - 0.8 / slrEv.maxStep) <= 1e-12
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

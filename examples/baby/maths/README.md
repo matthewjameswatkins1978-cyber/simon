@@ -70,6 +70,43 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 31: slew-limit rise design — `slewLimitRiseTimeSeconds`, `SlewLimitRiseDesign`, `slewLimitRateForRiseTime`
+
+Closed-form rise-time design pair for the slew-rate limiter, with **no new
+filtering arithmetic**. A slew-limited linear ramp advances at
+`maxStep = maxRatePerSecond / sampleRateHz` per sample, so its 10–90% span is
+`0.8` units and its analytic rise is `0.8 / maxRatePerSecond` seconds —
+independent of sample rate:
+
+- `slewLimitRiseTimeSeconds(maxRatePerSecond)` returns `0.8 / maxRatePerSecond`.
+- `slewLimitRateForRiseTime(riseSeconds, sampleRateHz)` is its inverse:
+  `maxRatePerSecond = 0.8 / riseSeconds`, validated through the shipped
+  `slewStepFor` per-sample limit. Returns frozen `SlewLimitRiseDesign`
+  `{ maxRatePerSecond, sampleRateHz, riseTimeSeconds, maxStep }`, directly
+  usable as a `SlewLimitSpec`.
+
+Requires finite positive rate/rise/target and rate, with finite positive
+per-sample step; overflow or underflow to 0 refuses `RANGE`, as do
+non-positive/non-finite arguments. Values are rate-independent apart from that
+representability check.
+
+**Honesty note:** the measured 10–90% rise from `slewLimitStepResponse` uses
+linear interpolation between ramp samples and equals the analytic `0.8/rate`
+within rounding whenever the window covers 90%; the record reports the exact
+evaluated values.
+
+Evidence from the demo / evidence bundle (`lab_evidence.json` fingerprint
+`59285cd6`, superseding `540ed6e0`): target `50 ms` at `128 Hz` gives rate
+`16/s`, `maxStep = 0.125`, analytic rise `0.05 s`, measured step rise
+`0.05 s` (`6.4` samples).
+
+Tests `tests/baby_maths_filter.test.ts` T30: hand closed forms, frozen record,
+inverse round-trips across targets, rate-independent values, direct use as a
+`SlewLimitSpec` on both the runner and step response, and the full `RANGE`
+refusal matrix (including rate overflow and per-sample-step underflow).
+`mustExport`, Layer C docs extended; demo adds `slewRiseDesign` evidence with
+two `verify.mjs` gates. `npm test` **621/621 pass**.
+
 ## Batch 30: biquad time-design summary — `BiquadTimeDesign`, `biquadTimeDesign`
 
 Frozen one-call inspection record for any nonzero-DC-gain biquad section,

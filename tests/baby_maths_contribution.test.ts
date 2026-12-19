@@ -106,6 +106,8 @@ test("C3: module surface re-export is complete (index pulls every engine)", asyn
     "bandLimitSpanOctaves",
     "bandLimitCorners",
     "asymSmoothRiseDesign",
+    "slewLimitRiseTimeSeconds",
+    "slewLimitRateForRiseTime",
     "onePoleGain",
     "onePoleResponse",
     "filterSamples",

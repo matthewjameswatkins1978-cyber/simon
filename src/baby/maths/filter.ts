@@ -834,6 +834,55 @@ export function asymSmoothRiseDesign(
   });
 }
 
+/**
+ * Analytic 10-90% rise time in seconds of a slew-rate limiter: for a linear
+ * ramp clamped at maxRatePerSecond the 10-90% span is 0.8 units, so the rise is
+ * 0.8 / maxRatePerSecond. Rate-independent; requires finite positive rate.
+ * Refuses RANGE when the rise is non-finite or rounds to 0.
+ */
+export function slewLimitRiseTimeSeconds(maxRatePerSecond: number): number {
+  if (!isFin(maxRatePerSecond) || maxRatePerSecond <= 0) {
+    fail("RANGE", "maxRatePerSecond must be a finite number > 0");
+  }
+  const rise = 0.8 / maxRatePerSecond;
+  if (!isFin(rise) || !(rise > 0)) {
+    fail("RANGE", `maxRatePerSecond ${maxRatePerSecond} gives a non-finite or zero rise time`);
+  }
+  return rise;
+}
+
+/** Frozen slew-limiter design record, directly usable as a SlewLimitSpec. */
+export interface SlewLimitRiseDesign {
+  readonly maxRatePerSecond: number;
+  readonly sampleRateHz: number;
+  readonly riseTimeSeconds: number;
+  readonly maxStep: number;
+}
+
+/**
+ * Design a slew-rate limiter from an analytic target 10-90% rise time:
+ * maxRatePerSecond = 0.8 / riseSeconds (inverse of slewLimitRiseTimeSeconds),
+ * then validated through the shipped slewStepFor per-sample limit. Returns
+ * frozen { maxRatePerSecond, sampleRateHz, riseTimeSeconds, maxStep } whose
+ * maxRatePerSecond/sampleRateHz make it directly usable as a SlewLimitSpec.
+ * No new filtering arithmetic; values are rate-independent apart from the
+ * representability check. All refusals are RANGE.
+ */
+export function slewLimitRateForRiseTime(
+  riseSeconds: number,
+  sampleRateHz: number,
+): SlewLimitRiseDesign {
+  if (!isFin(sampleRateHz) || sampleRateHz <= 0) fail("RANGE", "sampleRateHz must be a finite number > 0");
+  if (!isFin(riseSeconds) || riseSeconds <= 0) fail("RANGE", "riseSeconds must be a finite number > 0");
+  const maxRatePerSecond = 0.8 / riseSeconds;
+  if (!isFin(maxRatePerSecond) || maxRatePerSecond <= 0) {
+    fail("RANGE", `riseSeconds ${riseSeconds} gives a non-finite or zero maxRatePerSecond`);
+  }
+  const maxStep = slewStepFor({ maxRatePerSecond }, sampleRateHz);
+  const riseTimeSeconds = slewLimitRiseTimeSeconds(maxRatePerSecond);
+  return Object.freeze({ maxRatePerSecond, sampleRateHz, riseTimeSeconds, maxStep });
+}
+
 /** Slew-rate limiter spec: maximum rate of change in units per second. */
 export interface SlewLimitSpec {
   /** Maximum rate of change in units per second: finite and > 0. */

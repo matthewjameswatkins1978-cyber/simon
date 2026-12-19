@@ -16,6 +16,8 @@ import {
   bandLimitSpanOctaves,
   bandLimitCorners,
   asymSmoothRiseDesign,
+  slewLimitRiseTimeSeconds,
+  slewLimitRateForRiseTime,
   onePoleGain,
   onePoleResponse,
   filterSamples,
@@ -1229,4 +1231,60 @@ test("T29: asymSmoothRiseDesign maps analytic 10-90% times to a usable asymmetri
   assert.throws(() => asymSmoothRiseDesign(attackSec, releaseSec, undefined as never), R);
   assert.throws(() => asymSmoothRiseDesign(1e-4, releaseSec, fs), R); // needs cutoff >= Nyquist
   assert.throws(() => asymSmoothRiseDesign(attackSec, 1e300, fs), R); // cutoff underflows to 0
+});
+
+
+test("T30: slewLimitRiseTimeSeconds and slewLimitRateForRiseTime are closed-form inverses", () => {
+  const R = throwsCode("RANGE");
+  // analytic 10-90% span of a linear ramp is 0.8 units: rate 16/s -> 0.05 s
+  assert.ok(Math.abs(slewLimitRiseTimeSeconds(16) - 0.05) < 1e-15);
+  assert.ok(Math.abs(slewLimitRiseTimeSeconds(64) - 0.0125) < 1e-15);
+  assert.ok(Math.abs(slewLimitRiseTimeSeconds(1e-3) - 800) < 1e-12);
+  // design at 0.05 s / 128 Hz -> rate 16/s, maxStep 0.125, frozen record usable as spec
+  const d = slewLimitRateForRiseTime(0.05, 128);
+  assert.ok(Object.isFrozen(d));
+  assert.ok(Math.abs(d.maxRatePerSecond - 16) < 1e-12);
+  assert.equal(d.sampleRateHz, 128);
+  assert.ok(Math.abs(d.riseTimeSeconds - 0.05) < 1e-15);
+  assert.ok(Math.abs(d.maxStep - 0.125) < 1e-15);
+  assert.ok(Math.abs(slewLimitRiseTimeSeconds(d.maxRatePerSecond) - d.riseTimeSeconds) < 1e-15);
+  // direct use as a SlewLimitSpec on the shipped runner and step response
+  const ramp = slewLimitSamples([0, 1, 1, 1], d);
+  assert.ok(Array.isArray(ramp) || typeof ramp === "object");
+  assert.equal(ramp[0], 0);
+  assert.equal(ramp[1], 0.125);
+  assert.equal(ramp[2], 0.25);
+  assert.equal(ramp[3], 0.375);
+  const step = slewLimitStepResponse(d, 64);
+  assert.equal(step.maxStep, 0.125);
+  // linear interpolation between ramp samples gives the exact analytic 0.8/rate
+  assert.ok(Math.abs(step.riseTimeSeconds - 0.05) < 1e-12, `measured rise ${step.riseTimeSeconds}`);
+  assert.ok(Math.abs(step.riseTimeSamples - 6.4) < 1e-12);
+  // rate-independent values: same target/rate gives same rate and rise, maxStep scales with 1/fs
+  const d2 = slewLimitRateForRiseTime(0.05, 256);
+  assert.equal(d2.maxRatePerSecond, d.maxRatePerSecond);
+  assert.equal(d2.riseTimeSeconds, d.riseTimeSeconds);
+  assert.ok(Math.abs(d2.maxStep - 0.0625) < 1e-15);
+  // inverse round-trips across targets
+  for (const target of [0.001, 0.02, 0.25, 1.5, 10]) {
+    const rate = 0.8 / target;
+    assert.ok(Math.abs(slewLimitRiseTimeSeconds(rate) - target) < 1e-12 * target + 1e-15);
+    const dd = slewLimitRateForRiseTime(target, 128);
+    assert.ok(Math.abs(dd.maxRatePerSecond - rate) < 1e-12 * rate + 1e-15);
+  }
+  // refusal matrix: all RANGE
+  for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, 1e-320]) {
+    assert.throws(() => slewLimitRiseTimeSeconds(bad), R, `rate ${bad}`);
+  }
+  for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.throws(() => slewLimitRateForRiseTime(bad, 128), R, `rise ${bad}`);
+    assert.throws(() => slewLimitRateForRiseTime(0.05, bad), R, `rate ${bad}`);
+  }
+  // rise too fast -> rate overflows / non-finite; rise too tiny -> rate overflow
+  assert.throws(() => slewLimitRateForRiseTime(1e-320, 128), R);
+  assert.throws(() => slewLimitRateForRiseTime(1e-309, 1e308), R); // maxStep underflows to 0? or representable
+  // rise so large that rate underflows to 0
+  assert.throws(() => slewLimitRateForRiseTime(1e309, 128), R);
+  // tiny rate over high sample rate making maxStep underflow to 0
+  assert.throws(() => slewLimitRateForRiseTime(1e100, 1e300), R);
 });
