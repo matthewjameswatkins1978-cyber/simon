@@ -75,7 +75,6 @@ export function buildVelvetFunk(): FunkComposition {
     });
     const hatSteps: BabyStep[] = Array.from({ length: 16 }, (_, i) =>
       i % 2 === 0 ? on(0, i % 4 === 0 ? 0.7 : dense ? 0.45 : 0.35) : off);
-    void seed;
     return {
       seed,
       tracks: [
@@ -112,7 +111,7 @@ export function buildVelvetFunk(): FunkComposition {
 
   // Lead motif: 2-bar 12-step phrase, developed per section.
   const motif = [12, 14, 16, 19, 16, 14, 12, 14, 16, 21, 19, 16];
-  const leadTrack = (notes: readonly number[], preset: string, seed: number): BabyPattern["tracks"][number] => ({
+  const leadTrack = (notes: readonly number[], preset: string): BabyPattern["tracks"][number] => ({
     id: "lead", presetId: preset, kind: "synth", lengthSteps: 12,
     steps: notes.map((n, i) =>
       i === 4 ? on(n, 0.72, { ratchet: 2 }) : i === 9 ? on(n, 0.5, { probability: 0.7 }) : on(n, 0.62)),
@@ -139,7 +138,7 @@ export function buildVelvetFunk(): FunkComposition {
       }
     });
     const drums = mkDrums(opts.dense, opts.seed);
-    const lead = leadTrack(motif.map((m) => m + opts.leadShift), opts.leadPreset, opts.seed);
+    const lead = leadTrack(motif.map((m) => m + opts.leadShift), opts.leadPreset);
     let pattern: BabyPattern = {
       id, bars, stepsPerBar: 16, subdivisionBeats: rat(1, 4), swing: 0.125, seed: opts.seed,
       tracks: [
