@@ -164,3 +164,49 @@ test("describePatch: cross-framework graph with adapters, modulation, and feedba
   assert.ok(desc.components.some((c) => c.componentId.includes("bipolar_to_norm")));
   // Resource notes show bounded feedback only for valid topology.
 });
+test("describePatch: capability-gated graph shows permission requirements", () => {
+  const HOST = component("demo.host_proc", [port({ name: "in", direction: "in" })], [port({ name: "out", direction: "out" })]);
+  const HOST2: ConnectComponentContract = { ...HOST, componentId: "demo.host_proc", requiredCapability: "audio.render_wav" };
+  const reg = connectRegistry([HOST2]);
+  const graph: PatchGraph = {
+    nodes: [{ id: "h", componentId: "demo.host_proc", kind: "processor", params: {} }],
+    wires: [],
+    modulations: [],
+    timebase: TIMEBASE,
+    seed: 0,
+  };
+  const desc = describePatch(graph, reg);
+  assert.equal(desc.status, "invalid");
+  assert.ok(desc.diagnostics.some((d) => d.code === "UNAUTHORIZED_CAPABILITY"));
+  assert.ok(desc.suggestions.some((s) => s.includes("capability") || s.includes("granted")));
+});
+
+test("describePatch: empty graph is valid with minimal summary", () => {
+  const graph: PatchGraph = { nodes: [], wires: [], modulations: [], timebase: TIMEBASE, seed: 0 };
+  const desc = describePatch(graph, REG);
+  assert.equal(desc.status, "valid");
+  assert.ok(desc.summary.includes("0 nodes"));
+  assert.equal(desc.components.length, 0);
+  assert.equal(desc.connections.length, 0);
+  assert.ok(desc.resources.withinBudget);
+});
+
+test("describePatch: tainted source shows authority diagnostic", () => {
+  const TAINTED: ConnectComponentContract = { ...component("demo.tainted", [], [port({ name: "out", direction: "out" })]), };
+  const PRIV: ConnectComponentContract = { ...component("demo.priv", [port({ name: "in", direction: "in", required: true })], []), privilegedInputPorts: ["in"] };
+  const reg = connectRegistry([TAINTED, PRIV]);
+  const graph: PatchGraph = {
+    nodes: [
+      { id: "t", componentId: "demo.tainted", kind: "processor", params: {}, tainted: true },
+      { id: "p", componentId: "demo.priv", kind: "processor", params: {} },
+    ],
+    wires: [{ id: "w1", fromNode: "t", fromPort: "out", toNode: "p", toPort: "in" }],
+    modulations: [],
+    timebase: TIMEBASE,
+    seed: 0,
+  };
+  const desc = describePatch(graph, reg);
+  assert.equal(desc.status, "invalid");
+  assert.ok(desc.diagnostics.some((d) => d.code === "TAINTED_INPUT_REFUSED"));
+  assert.ok(desc.suggestions.some((s) => s.includes("sanitize")));
+});

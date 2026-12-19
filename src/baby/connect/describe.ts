@@ -98,6 +98,12 @@ export function describePatch(
   if (inspection.diagnostics.some((d) => d.code === "CYCLE_WITHOUT_DELAY")) {
     suggestions.push("Insert a bounded delay/state node to break combinational cycles");
   }
+  if (inspection.diagnostics.some((d) => d.code === "UNAUTHORIZED_CAPABILITY")) {
+    suggestions.push("Host capability required: provide grants at run time (capability declarations are requests, not authority)");
+  }
+  if (inspection.diagnostics.some((d) => d.code === "TAINTED_INPUT_REFUSED")) {
+    suggestions.push("Insert explicit sanitiser adapter to clear taint before privileged sinks");
+  }
   if (suggestions.length === 0 && validated.ok) {
     suggestions.push("Patch is valid; execute with executePatch or runConnectDemo");
   }
