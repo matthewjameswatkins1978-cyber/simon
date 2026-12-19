@@ -16,6 +16,7 @@ import {
   filterControl,
   filterSamples,
   onePoleGain,
+  onePoleResponse,
   jitterWalkControl,
   biquadControl,
   biquadSamples,
@@ -207,6 +208,34 @@ check(
     Math.abs(Math.abs(bqr.allpassAtCutoff.phaseRad) - Math.PI) < 1e-9 &&
     Math.abs(bqr.allpassAtCutoff.magnitude - 1) < 1e-12 &&
     bqr.peakingAtCarrier.magnitude === biquadGain(0.25, { kind: "peaking", cutoffHz: 1.5, q: 1, gainDb: 6, sampleRateHz: 1 / dt })
+);
+
+// batch 10: the bundled one-pole response summary must replay from the
+// shipped modules and agree with onePoleGain; the highpass phase sits near
+// +pi/2 at low frequency and both delays are positive at the carrier
+const opr = file.evidence.onePoleResponse;
+const lpOneAgain = onePoleResponse(0.25, { kind: "lowpass", cutoffHz: 1.5, sampleRateHz: 1 / dt });
+const hpOneAgain = onePoleResponse(0.25, { kind: "highpass", cutoffHz: 1.5, sampleRateHz: 1 / dt });
+check(
+  "one-pole response summary replays from the shipped modules",
+  opr.lowpassAtCarrier.magnitude === lpOneAgain.magnitude &&
+    opr.lowpassAtCarrier.phaseRad === lpOneAgain.phaseRad &&
+    opr.lowpassAtCarrier.groupDelaySamples === lpOneAgain.groupDelaySamples &&
+    opr.lowpassAtCarrier.groupDelaySeconds === lpOneAgain.groupDelaySeconds &&
+    opr.highpassAtCarrier.magnitude === hpOneAgain.magnitude &&
+    opr.highpassAtCarrier.phaseRad === hpOneAgain.phaseRad &&
+    opr.highpassAtCarrier.groupDelaySamples === hpOneAgain.groupDelaySamples &&
+    opr.highpassAtCarrier.groupDelaySeconds === hpOneAgain.groupDelaySeconds
+);
+check(
+  "one-pole response identities hold in the bundled evidence",
+  Math.abs(opr.lowpassAtCarrier.magnitude - onePoleGain(0.25, { kind: "lowpass", cutoffHz: 1.5, sampleRateHz: 1 / dt })) < 1e-12 &&
+    opr.lowpassAtCarrier.magnitude < 1 &&
+    opr.lowpassAtCarrier.phaseRad < 0 &&
+    opr.lowpassAtCarrier.groupDelaySamples > 0 &&
+    opr.highpassAtCarrier.phaseRad > 1 &&
+    opr.highpassAtCarrier.phaseRad < Math.PI &&
+    opr.highpassAtCarrier.groupDelaySamples > 0
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

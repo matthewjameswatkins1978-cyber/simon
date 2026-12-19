@@ -86,6 +86,70 @@ export function onePoleGain(freqHz: number, spec: OnePoleSpec): number {
   return Math.sqrt(gRe * gRe + gIm * gIm);
 }
 
+/** Discrete-time response at one frequency: magnitude, phase and group delay. */
+export interface OnePoleResponse {
+  readonly magnitude: number;
+  /** Phase of H(e^jw) in radians, in (-pi, pi]. */
+  readonly phaseRad: number;
+  /** Group delay -d(phase)/dw in samples (positive means the output lags the input). */
+  readonly groupDelaySamples: number;
+  /** Group delay in seconds: groupDelaySamples / sampleRateHz. */
+  readonly groupDelaySeconds: number;
+}
+
+/**
+ * Steady-state response summary of the exact discrete recursion at frequency
+ * freqHz (Hz): magnitude (matching onePoleGain), phase and analytic group
+ * delay -d(phase)/dw in samples and seconds. Refuses RANGE when the highpass
+ * numerator vanishes (DC and integer multiples of the sample rate), where
+ * phase and group delay are undefined.
+ */
+export function onePoleResponse(freqHz: number, spec: OnePoleSpec): OnePoleResponse {
+  const fs = isFin(spec.sampleRateHz)
+    ? (spec.sampleRateHz as number)
+    : fail("BAD_INPUT", "onePoleResponse requires an explicit sampleRateHz");
+  const alpha = onePoleAlphaFor(spec, fs);
+  if (!isFin(freqHz) || freqHz < 0) fail("RANGE", "freqHz must be a finite number >= 0");
+  const w = (2 * Math.PI * freqHz) / fs;
+  const beta = 1 - alpha;
+  const cw = Math.cos(w);
+  const sw = Math.sin(w);
+  // D(w) = 1 - beta e^{-jw} = (1 - beta cos w) + j beta sin w
+  const dRe = 1 - beta * cw;
+  const dIm = beta * sw;
+  const d2 = dRe * dRe + dIm * dIm;
+  // Im(D'/D) = beta (cos w - beta) / |D|^2, which is the lowpass group delay
+  const tauD = (beta * (cw - beta)) / d2;
+  if (spec.kind === "lowpass") {
+    // H = alpha / D: phase = -arg D, delay = tauD
+    const gd = pos0(tauD);
+    return Object.freeze({
+      magnitude: alpha / Math.sqrt(d2),
+      phaseRad: pos0(-Math.atan2(dIm, dRe)),
+      groupDelaySamples: gd,
+      groupDelaySeconds: gd / fs,
+    }) as OnePoleResponse;
+  }
+  // highpass: H = beta (1 - e^{-jw}) / D; arg N = (pi - w)/2, so delay = 1/2 + tauD
+  const nRe = beta * (1 - cw);
+  const nIm = beta * sw;
+  const numMag = Math.hypot(nRe, nIm);
+  if (numMag <= 1e-12 * (2 * beta)) {
+    return fail("RANGE", `phase and group delay undefined: highpass response vanishes at ${freqHz} Hz`);
+  }
+  const hRe = (nRe * dRe + nIm * dIm) / d2;
+  const hIm = (nIm * dRe - nRe * dIm) / d2;
+  const rawPhase = Math.atan2(hIm, hRe);
+  const phase = rawPhase <= -Math.PI ? Math.PI : pos0(rawPhase);
+  const gd = pos0(0.5 + tauD);
+  return Object.freeze({
+    magnitude: numMag / Math.sqrt(d2),
+    phaseRad: phase,
+    groupDelaySamples: gd,
+    groupDelaySeconds: gd / fs,
+  }) as OnePoleResponse;
+}
+
 const pos0 = (v: number): number => (v === 0 ? 0 : v);
 
 /** Core recursion over a validated finite x stream. */

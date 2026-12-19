@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import {
   onePoleAlpha,
   onePoleGain,
+  onePoleResponse,
   filterSamples,
   filterControl,
   FILTER_LIMITS,
@@ -200,4 +201,79 @@ test("T7: determinism and JSON round-trip", () => {
   const s1 = filterSamples([0.2, -0.4, 0.9, 0.1, -0.7], { kind: "lowpass", cutoffHz: fc, sampleRateHz: fs });
   const s2 = filterSamples([0.2, -0.4, 0.9, 0.1, -0.7], { kind: "lowpass", cutoffHz: fc, sampleRateHz: fs });
   assert.deepEqual([...s1], [...s2]);
+});
+
+// hand response from the closed-form recursion, independent of the module
+const wrapPi = (a: number): number => {
+  let x = a;
+  while (x > Math.PI) x -= 2 * Math.PI;
+  while (x <= -Math.PI) x += 2 * Math.PI;
+  return x;
+};
+const handResponse = (kind: "lowpass" | "highpass", fHz: number) => {
+  const w = (2 * Math.PI * fHz) / fs;
+  const beta = 1 - alpha;
+  // H_lp = alpha / D, D = 1 - beta e^{-jw}; H_hp = beta(1 - e^{-jw}) / D
+  const dRe = 1 - beta * Math.cos(w);
+  const dIm = beta * Math.sin(w);
+  const d2 = dRe * dRe + dIm * dIm;
+  const lRe = (alpha * dRe) / d2;
+  const lIm = (-alpha * dIm) / d2;
+  if (kind === "lowpass") {
+    return { mag: Math.hypot(lRe, lIm), phase: Math.atan2(lIm, lRe) };
+  }
+  const hRe = 1 - lRe;
+  const hIm = -lIm;
+  return { mag: Math.hypot(hRe, hIm), phase: Math.atan2(hIm, hRe) };
+};
+
+test("T8: response phase and group delay match the hand central-difference oracle", () => {
+  for (const kind of ["lowpass", "highpass"] as const) {
+    const spec: OnePoleSpec & { sampleRateHz: number } = { kind, cutoffHz: fc, sampleRateHz: fs };
+    for (const f of [0.5, 2, 8, 16, 31]) {
+      const resp = onePoleResponse(f, spec);
+      const hand = handResponse(kind, f);
+      assert.ok(Math.abs(resp.magnitude - hand.mag) < 1e-12, `${kind} mag at ${f} Hz: ${resp.magnitude} vs ${hand.mag}`);
+      assert.ok(Math.abs(resp.magnitude - onePoleGain(f, spec)) < 1e-12, `${kind} mag vs onePoleGain at ${f} Hz`);
+      assert.ok(Math.abs(wrapPi(resp.phaseRad - hand.phase)) < 1e-12, `${kind} phase at ${f} Hz: ${resp.phaseRad} vs ${hand.phase}`);
+      const dw = 1e-6;
+      const df = (dw * fs) / (2 * Math.PI);
+      const dphi = wrapPi(handResponse(kind, f + df).phase - handResponse(kind, f - df).phase) / (2 * dw);
+      const tau = -dphi;
+      assert.ok(Math.abs(resp.groupDelaySamples - tau) < 1e-3, `${kind} delay at ${f} Hz: ${resp.groupDelaySamples} vs ${tau}`);
+      assert.equal(resp.groupDelaySeconds, resp.groupDelaySamples / fs);
+    }
+  }
+  const specLp: OnePoleSpec & { sampleRateHz: number } = { kind: "lowpass", cutoffHz: fc, sampleRateHz: fs };
+  assert.ok(Object.isFrozen(onePoleResponse(2, specLp)));
+});
+
+test("T9: structural response identities and refusals", () => {
+  // lowpass: DC is +1 with phase 0 and delay beta/(1-beta) = (1-alpha)/alpha
+  const lp: OnePoleSpec & { sampleRateHz: number } = { kind: "lowpass", cutoffHz: fc, sampleRateHz: fs };
+  const rDc = onePoleResponse(0, lp);
+  const beta = 1 - alpha;
+  assert.ok(Math.abs(rDc.magnitude - 1) < 1e-12 && Math.abs(rDc.phaseRad) < 1e-12);
+  assert.ok(Math.abs(rDc.groupDelaySamples - beta / alpha) < 1e-9, `lowpass DC delay ${rDc.groupDelaySamples}`);
+  // lowpass at Nyquist: magnitude alpha/(2-alpha), phase 0, delay -beta/(1+beta)
+  const rNy = onePoleResponse(fs / 2, lp);
+  assert.ok(Math.abs(rNy.magnitude - alpha / (2 - alpha)) < 1e-12);
+  assert.ok(Math.abs(rNy.phaseRad) < 1e-12);
+  assert.ok(Math.abs(rNy.groupDelaySamples + beta / (1 + beta)) < 1e-9, `lowpass Nyquist delay ${rNy.groupDelaySamples}`);
+  // highpass: unit gain and phase 0 at Nyquist, delay alpha/(2(1+beta))
+  const hp: OnePoleSpec & { sampleRateHz: number } = { kind: "highpass", cutoffHz: fc, sampleRateHz: fs };
+  const rHp = onePoleResponse(fs / 2, hp);
+  assert.ok(Math.abs(rHp.magnitude - 2 * beta / (1 + beta)) < 1e-12, `highpass Nyquist mag ${rHp.magnitude}`);
+  assert.ok(Math.abs(rHp.phaseRad) < 1e-12);
+  assert.ok(Math.abs(rHp.groupDelaySamples - alpha / (2 * (1 + beta))) < 1e-9, `highpass Nyquist delay ${rHp.groupDelaySamples}`);
+  // refusals: highpass vanishes at DC and at the sample rate; bad freq; missing rate
+  assert.throws(() => onePoleResponse(0, hp), throwsCode("RANGE"), "highpass at DC refuses");
+  assert.throws(() => onePoleResponse(fs, hp), throwsCode("RANGE"), "highpass at fs refuses");
+  assert.throws(() => onePoleResponse(-1, lp), throwsCode("RANGE"), "negative frequency refuses");
+  assert.throws(() => onePoleResponse(Number.NaN, lp), throwsCode("RANGE"), "NaN frequency refuses");
+  assert.throws(
+    () => onePoleResponse(2, { kind: "lowpass", cutoffHz: fc }),
+    throwsCode("BAD_INPUT"),
+    "missing explicit sample rate refuses",
+  );
 });

@@ -427,13 +427,13 @@ const MATHS_DOCS: readonly ExtendedDoc[] = Object.freeze([
   {
     symbolId: "baby.maths#onePoleFilters",
     explanation:
-      "One-pole recursive (IIR) filters with an explicit cutoff: alpha = 1 - exp(-2*pi*fc/fs), the classic exponential recursion y[k] = y[k-1] + alpha*(x[k] - y[k-1]) for the lowpass and x[k] minus the shared state for the highpass (DC decays as (1-alpha)^k). filterSamples smooths a bounded finite stream; filterControl filters the x channel of any frozen control-signal.v1 record on its own uniform grid and copies the envelope unfiltered. The state is primed from the first sample (zero-delay) and every record states its exact difference equation. onePoleGain exposes the steady-state magnitude response so renderers can reason about attenuation before committing a cutoff.",
+      "One-pole recursive (IIR) filters with an explicit cutoff: alpha = 1 - exp(-2*pi*fc/fs), the classic exponential recursion y[k] = y[k-1] + alpha*(x[k] - y[k-1]) for the lowpass and x[k] minus the shared state for the highpass (DC decays as (1-alpha)^k). filterSamples smooths a bounded finite stream; filterControl filters the x channel of any frozen control-signal.v1 record on its own uniform grid and copies the envelope unfiltered. The state is primed from the first sample (zero-delay) and every record states its exact difference equation. onePoleGain exposes the steady-state magnitude response and onePoleResponse exposes magnitude, phase and analytic group delay (-d(phase)/dw in samples and seconds; the one-pole lowpass delay turns negative near Nyquist as its phase returns to zero) so renderers can reason about attenuation and lag before committing a cutoff; onePoleResponse refuses RANGE where the highpass numerator vanishes (DC and integer multiples of the sample rate).",
     examples: [FILTER_EXAMPLE],
     compositionNotes:
       "Compose with the generator family (lfoControl/jitterWalkControl/dampedControl) for motion smoothing and signal cleaning, with traceControl records for path smoothing, and with fftReal/analyzeSpectrum to evidence the achieved attenuation. The FIR moving-average family in signal.ts answers window-shaped needs; this one-pole family answers cutoff-in-Hz needs with constant memory.",
     diagnosticsHints: [
-      "RANGE: cutoffHz must be a finite number in (0, Nyquist); sampleRateHz must be finite and positive.",
-      "BAD_INPUT: non-uniform control grids refuse (derive the rate or resample first); spec.kind must be lowpass or highpass.",
+      "RANGE: cutoffHz must be a finite number in (0, Nyquist); sampleRateHz must be finite and positive; onePoleResponse refuses where the highpass response vanishes (DC and integer multiples of the sample rate).",
+      "BAD_INPUT: non-uniform control grids refuse (derive the rate or resample first); spec.kind must be lowpass or highpass; onePoleGain and onePoleResponse need an explicit sampleRateHz.",
       "NON_FINITE/EMPTY/BAD_COUNT: streams must be finite, non-empty and within the 4096-point ceiling.",
     ],
   },

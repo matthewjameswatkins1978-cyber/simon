@@ -70,6 +70,40 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 10: one-pole phase and group delay (`onePoleResponse`)
+
+`onePoleResponse(freqHz, spec)` gives the one-pole family the same frozen
+response triple that batch 9 added for biquad sections (same spec plus
+explicit `sampleRateHz` contract as `onePoleGain`):
+
+- `magnitude` — `|H(e^jw)|` (matches `onePoleGain` to 1e-12)
+- `phaseRad` — phase of `H(e^jw)` in `(-pi, pi]`
+- `groupDelaySamples` — `-d(phase)/dw` in samples, analytic: the lowpass delay
+  is `Im(D'/D) = beta (cos w - beta) / |D|^2` with `D = 1 - beta e^{-jw}`,
+  `beta = 1 - alpha`; the highpass is the complement `H = beta (1 - e^{-jw}) / D`
+  whose numerator contributes `1/2`, giving `1/2 + tau_lp`
+- `groupDelaySeconds` — `groupDelaySamples / sampleRateHz`
+
+The one-pole lowpass delay is positive at low frequency (`beta/(1-beta)` at DC,
+17.75 samples here) and turns negative near Nyquist (`-beta/(1+beta)`, phase
+returning to 0) — a true property of the discrete recursion, not a defect.
+The highpass delay at Nyquist is `alpha/(2(1+beta))`. At the demo carrier
+(0.25 Hz, cutoff 1.5 Hz, 128 Hz grid) the lowpass lags 0.1591 rad / 12.72
+samples and the highpass leads with phase +1.4056 rad and 13.22 samples delay.
+
+Refusal before value: `freqHz` finite and `>= 0`; missing explicit rate
+`BAD_INPUT`; where the highpass numerator vanishes (DC and integer multiples
+of the sample rate) `RANGE`, since phase and group delay are undefined at that
+zero.
+
+Tests T8–T9 (`tests/baby_maths_filter.test.ts`, 9 tests now): central-difference
+oracle on the hand-derived phase (both kinds × five frequencies, 1e-12 phase /
+1e-3 sample tolerance), agreement with `onePoleGain`, structural identities
+(DC +1 / delay `beta/alpha`; Nyquist closed forms; highpass DC refusal), and
+refusals. Demo `9i` records the responses; `verify.mjs` gains 2 batch-10
+replay gates; `lab_evidence.json` regenerated (fingerprint `d5a9ec21`).
+`npm test` 583/583 pass.
+
 ## Batch 9: phase and group delay (`biquadResponse`)
 
 `biquadResponse(freqHz, spec)` returns a frozen response summary at one
