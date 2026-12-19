@@ -68,7 +68,7 @@ Simon is being developed towards a shared creative environment in which musical 
 
 [![Velvet Funk — a procedurally generated musical engraving](https://raw.githubusercontent.com/matthewjameswatkins1978-cyber/simon/dd284dc7211133e8b5758e3aa0c452190d4ddbd1/examples/baby/velvet_funk/out/velvet_funk_hero.svg)](https://github.com/matthewjameswatkins1978-cyber/simon/tree/dd284dc7211133e8b5758e3aa0c452190d4ddbd1/examples/baby/velvet_funk/out)
 
-*Velvet Funk, a nine-bar jazz-funk experiment generated with the four Baby frameworks. The development exhibit includes WAV and MIDI audio data, editable graphics, a continuous video preview and a portable cartridge. [Explore the artifacts](https://github.com/matthewjameswatkins1978-cyber/simon/tree/dd284dc7211133e8b5758e3aa0c452190d4ddbd1/examples/baby/velvet_funk/out).*
+*Velvet Funk, a nine-bar jazz-funk experiment generated with the four Baby frameworks. The development exhibit includes WAV audio, MIDI event data, editable graphics, a continuous video preview and a portable cartridge. [Explore the artifacts](https://github.com/matthewjameswatkins1978-cyber/simon/tree/dd284dc7211133e8b5758e3aa0c452190d4ddbd1/examples/baby/velvet_funk/out).*
 
 The creative development branches contain four small, cooperating frameworks, collectively called the **Simon Baby Collection**.
 
