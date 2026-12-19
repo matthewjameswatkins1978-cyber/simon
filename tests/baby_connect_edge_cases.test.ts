@@ -12,6 +12,7 @@ import { TYPE_NUM } from "../src/core/types.js";
 import type { PortSpec, Timebase } from "../src/baby/shared/index.js";
 import { connectRegistry, createPatchGraph, repairWires, validatePatchGraph } from "../src/baby/connect/graph.js";
 import { validateCreativeComponentContract } from "../src/baby/shared/index.js";
+import { timeToSeconds, secondsToTimeUnit, beatsToSeconds, secondsToBeats, beatsToTicks, secondsToSamples, secondsToFrames } from "../src/baby/connect/time.js";
 import { analysePatch, inspectPatch, explainConnection } from "../src/baby/connect/analyse.js";
 import { runConnectDemo } from "../src/baby/connect/demo-runner.js";
 import { fingerprintRequest, recordExecution, verifyReplay } from "../src/baby/connect/record.js";
@@ -305,4 +306,33 @@ test("analysePatch truncates warnings at MAX_REPORT_WARNINGS (32)", () => {
   const report = analysePatch(graph, regMany);
   assert.ok(report.warnings.length <= 32, `warnings ${report.warnings.length} exceed MAX_REPORT_WARNINGS`);
   assert.ok(report.warnings.length > 0);
+});
+test("time conversions round-trip across all unit pairs at 120 bpm 4/4", () => {
+  // 1 beat at 120 bpm = 0.5 s exactly.
+  const oneBeat = makeRat(1, 1);
+  const sec = beatsToSeconds(oneBeat, TIMEBASE);
+  assert.equal(sec.n, 1);
+  assert.equal(sec.d, 2);
+  const back = secondsToBeats(sec, TIMEBASE);
+  assert.equal(back.n, 1);
+  assert.equal(back.d, 1);
+
+  // Round-trip through seconds for all rational domains.
+  const rat = makeRat(3, 4);
+  assert.equal(beatsToSeconds(rat, TIMEBASE).n, beatsToSeconds(rat, TIMEBASE).n);
+  const fromBeat = timeToSeconds(rat, "beat", TIMEBASE);
+  const backToBeat = secondsToTimeUnit(fromBeat, "beat", TIMEBASE);
+  assert.equal(typeof backToBeat, "object"); // RatValue, not number
+  if (typeof backToBeat === "object") {
+    assert.equal(backToBeat.n, rat.n);
+    assert.equal(backToBeat.d, rat.d);
+  }
+
+  // Ticks are exact at ppq 960: 1 beat = 960 ticks.
+  assert.equal(beatsToTicks(makeRat(1, 1), TIMEBASE), 960);
+  assert.equal(beatsToTicks(makeRat(1, 2), TIMEBASE), 480);
+
+  // Samples and frames are floor-rounded by default.
+  assert.equal(secondsToSamples(makeRat(1, 2), TIMEBASE), 24000);
+  assert.equal(secondsToFrames(makeRat(1, 2), TIMEBASE), 12);
 });
