@@ -288,4 +288,61 @@ export const VECTOR_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       }) as unknown as SimonValue;
     },
   },
+  {
+    name: "gfx.vector_poster",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "title", type: TYPE_TEXT },
+      { name: "subtitle", type: TYPE_TEXT },
+      { name: "accentHex", type: TYPE_TEXT },
+      { name: "inkHex", type: TYPE_TEXT },
+      { name: "paperHex", type: TYPE_TEXT },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_ART,
+    summary:
+      "Poster composition: one dominant seeded geometric form, bold title lockup, accent bar and footer - the printed poster as layered editable art (the print-object set: sleeve, editorial, specimen, poster)",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const title = assertText(args[0], "gfx.vector_poster.title", 40);
+      const subtitle = assertText(args[1], "gfx.vector_poster.subtitle", 72);
+      const accent = assertHex(args[2], "gfx.vector_poster.accentHex");
+      const ink = assertHex(args[3], "gfx.vector_poster.inkHex");
+      const paper = assertHex(args[4], "gfx.vector_poster.paperHex");
+      const seed = assertSeed(args[5], "gfx.vector_poster.seed");
+      const W = 900, H = 1200;
+      const rng = mulberry32(seed);
+      // dominant form: seeded choice among three geometric families
+      const kind = hash2(1, 2, seed);
+      const cx = W * (0.5 + (rng() - 0.5) * 0.16), cy = H * 0.42;
+      const size = Math.min(W, H) * (0.34 + hash2(3, 4, seed) * 0.12);
+      const form =
+        kind < 0.34 ? mkEl({ shape: "circle", cx, cy, r: size * 0.62, fill: accent, opacity: 0.94 })
+        : kind < 0.67 ? mkEl({
+            shape: "polygon",
+            points: Object.freeze([
+              freezeRec({ x: cx, y: cy - size * 0.7 }),
+              freezeRec({ x: cx + size * 0.62, y: cy + size * 0.5 }),
+              freezeRec({ x: cx - size * 0.62, y: cy + size * 0.5 }),
+            ]),
+            fill: accent, opacity: 0.94,
+          })
+        : mkEl({ shape: "rect", x: cx - size * 0.55, y: cy - size * 0.4, width: size * 1.1, height: size * 0.8, fill: accent, opacity: 0.94 });
+      // one thin orbit line for tension
+      const orbit = mkEl({ shape: "circle", cx, cy, r: size * 0.86, stroke: ink, strokeWidth: 1.6, opacity: 0.7 });
+      return freezeRec({
+        kind: "art", width: W, height: H, background: paper,
+        layers: Object.freeze([
+          freezeRec({ name: "form", scene: mkScene(paper, Object.freeze([form, orbit])) }),
+          freezeRec({ name: "typography", scene: mkScene(paper, Object.freeze([
+            mkEl({ shape: "text", x: W * 0.08, y: H * 0.82, size: H * 0.085, content: title, fill: ink }),
+            mkEl({ shape: "line", x1: W * 0.082, y1: H * 0.85, x2: W * 0.78, y2: H * 0.85, strokeWidth: 6, stroke: accent }),
+            mkEl({ shape: "text", x: W * 0.082, y: H * 0.895, size: H * 0.026, content: subtitle, fill: ink, opacity: 0.8 }),
+            mkEl({ shape: "text", x: W * 0.082, y: H * 0.965, size: H * 0.017, content: "printed in the machine's hand", fill: ink, opacity: 0.6 }),
+          ])) }),
+        ]),
+      }) as unknown as SimonValue;
+    },
+  },
 ]);
+

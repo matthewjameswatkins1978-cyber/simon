@@ -11,10 +11,11 @@ import { PIGMENT_FUNCTIONS } from "../src/baby/graphics/pigment.js";
 import { FIELD_FUNCTIONS } from "../src/baby/graphics/field.js";
 import { INK_FUNCTIONS } from "../src/baby/graphics/ink.js";
 import { PRESS_FUNCTIONS } from "../src/baby/graphics/press.js";
+import { OPTICS_FUNCTIONS } from "../src/baby/graphics/optics.js";
 import { VECTOR_FUNCTIONS } from "../src/baby/graphics/vector.js";
 
 const ctx = {} as PureFnContext;
-const ALL = [...PIXEL_FUNCTIONS, ...PIGMENT_FUNCTIONS, ...FIELD_FUNCTIONS, ...INK_FUNCTIONS, ...VECTOR_FUNCTIONS, ...PRESS_FUNCTIONS];
+const ALL = [...PIXEL_FUNCTIONS, ...PIGMENT_FUNCTIONS, ...FIELD_FUNCTIONS, ...INK_FUNCTIONS, ...VECTOR_FUNCTIONS, ...PRESS_FUNCTIONS, ...OPTICS_FUNCTIONS];
 function call(name: string, args: SimonValue[]): SimonValue {
   const f = ALL.find((x) => x.name === name);
   assert.ok(f, `missing ${name}`);
@@ -202,6 +203,38 @@ test("baby.graphics families: guilloche stacks, dry brush and posterize hold the
   assert.ok(inks.size <= 4 && inks.size >= 3, `exactly the band inks, got ${inks.size}`);
   assert.deepEqual(po, call("gfx.pixel_posterize", [region, 0, 1, 4, "#102030", "#c0d0e0", 12, 3]));
   assert.throws(() => call("gfx.pixel_posterize", [region, 0, 1, 1, "#102030", "#c0d0e0", 12, 3]), DataBoundaryError);
+});
+test("baby.graphics families: charset printing, vignette falloff and poster form", () => {
+  // charset: density characters only from the classic ramp, gradient increases char density
+  const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 200 }, { x: 0, y: 200 }];
+  const cs = call("gfx.pixel_charset", [region, 0.1, 1, 22, 3]) as unknown as SceneRec;
+  assert.ok(cs.elements.length > 20, "charset prints");
+  const chars = new Set(cs.elements.map((e) => e.content));
+  for (const ch of chars) assert.ok(" .:-=+*#%@".includes(ch!), `off-ramp character '${ch}'`);
+  assert.ok(!chars.has(" "), "blank cells are skipped");
+  assert.deepEqual(cs, call("gfx.pixel_charset", [region, 0.1, 1, 22, 3]));
+  assert.throws(() => call("gfx.pixel_charset", [region, 0.1, 1, 2, 3]), DataBoundaryError); // grid too fine
+
+  // vignette: four corner ramps over the content, amount 0 = identity
+  const base = {
+    kind: "scene", background: "#ffffff",
+    elements: [{ shape: "circle", x: 0, y: 0, x1: 0, y1: 0, x2: 0, y2: 0, cx: 50, cy: 50, r: 10, width: 0, height: 0, strokeWidth: 1, size: 10, opacity: 1, fill: "#123456", stroke: "none", content: "", transform: "", points: [] }],
+  } as unknown as SimonValue;
+  const v0 = call("gfx.optics_vignette", [base, 0, 5]) as unknown as SceneRec;
+  assert.equal(v0.elements.length, 1, "zero vignette adds nothing");
+  const v1 = call("gfx.optics_vignette", [base, 0.8, 5]) as unknown as SceneRec;
+  assert.equal(v1.elements.length, 13, "three nested discs per corner");
+  assert.ok(v1.elements[0]!.opacity < 0.3, "fall-off ramp is translucent");
+  assert.deepEqual(v1, call("gfx.optics_vignette", [base, 0.8, 5]));
+
+  // poster: seeded form choice among three families, layered type block
+  const p1 = call("gfx.vector_poster", ["TITLE", "sub", "#c24a22", "#191410", "#f6f1e7", 7]) as unknown as ArtRec;
+  assert.equal(p1.kind, "art");
+  assert.deepEqual(p1.layers.map((l) => l.name).join(","), "form,typography");
+  assert.deepEqual(p1, call("gfx.vector_poster", ["TITLE", "sub", "#c24a22", "#191410", "#f6f1e7", 7]));
+  const p2 = call("gfx.vector_poster", ["TITLE", "sub", "#c24a22", "#191410", "#f6f1e7", 8]) as unknown as ArtRec;
+  assert.notDeepEqual(p1, p2);
+  assert.throws(() => call("gfx.vector_poster", ["", "s", "#c24a22", "#191410", "#f6f1e7", 1]), DataBoundaryError);
 });
 test("baby.graphics ink: engrave builds tone by line-weight travel", () => {
   const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 200 }, { x: 0, y: 200 }];

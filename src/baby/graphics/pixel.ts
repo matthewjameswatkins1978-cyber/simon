@@ -269,5 +269,72 @@ export const PIXEL_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene("#f2ede2", elements);
     },
   },
+  {
+    name: "gfx.pixel_charset",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "tone0", type: TYPE_NUM },
+      { name: "tone1", type: TYPE_NUM },
+      { name: "cell", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Character-matrix rendering (line-printer/teletype art, 1960s-70s): the tone gradient printed as density characters from the classic ramp ' .:-=+*#%@' at a grid inside the region",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.pixel_charset.region", 3);
+      const tone0 = clamp01(assertFinite(args[1], "gfx.pixel_charset.tone0"));
+      const tone1 = clamp01(assertFinite(args[2], "gfx.pixel_charset.tone1"));
+      const cell = assertFinite(args[3], "gfx.pixel_charset.cell");
+      const seed = assertSeed(args[4], "gfx.pixel_charset.seed");
+      if (cell <= 0 || cell > 1000) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.pixel_charset.cell must be in (0,1000], got ${cell}`);
+      }
+      const RAMP = " .:-=+*#%@";
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of poly) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      const inside = (x: number, y: number): boolean => {
+        let c = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const a = poly[i]!, b = poly[j]!;
+          if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c;
+        }
+        return c;
+      };
+      const cols = Math.max(1, Math.ceil((maxX - minX) / cell));
+      const rows = Math.max(1, Math.ceil((maxY - minY) / cell));
+      if (cols * rows > 1200) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.pixel_charset grid too fine (${cols * rows} cells > 1200); raise cell`);
+      }
+      const diag = Math.max(1e-9, (maxX - minX) + (maxY - minY));
+      const elements: unknown[] = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = minX + (c + 0.5) * cell;
+          const y = minY + (r + 0.5) * cell;
+          if (!inside(x, y)) continue;
+          const g = ((x - minX) + (y - minY)) / diag;
+          const tone = clamp01(tone0 + (tone1 - tone0) * g + (hash2(c, r, seed) - 0.5) * 0.06);
+          const ch = RAMP[Math.min(9, Math.floor(tone * 9.999))];
+          if (ch === " ") continue;
+          elements.push(mkEl({
+            shape: "text", x: x - cell * 0.3, y: y + cell * 0.35,
+            size: cell * 0.9, content: ch, fill: "#1a1410",
+          }));
+          if (elements.length > 500) break;
+        }
+        if (elements.length > 500) break;
+      }
+      assertElementCount(elements.length, "gfx.pixel_charset");
+      return mkScene("#f2ede2", elements);
+    },
+  },
 ]);
 

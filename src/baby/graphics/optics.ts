@@ -201,4 +201,53 @@ export const OPTICS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene(scene.background, out);
     },
   },
+  {
+    name: "gfx.optics_vignette",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "scene", type: TYPE_SCENE },
+      { name: "amount", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Photographic vignette: the frame corners fall off - nested translucent corner shapes darken the edges the way a lens does (amount in [0,1]; seeded corner asymmetry like real optics)",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const scene = args[0] as unknown as { kind: string; background: string; elements: ReadonlyArray<Record<string, unknown>> };
+      if (!scene || scene.kind !== "scene" || !Array.isArray(scene.elements)) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.optics_vignette.scene must be a graphic_scene");
+      }
+      const amount = clamp01(assertFinite(args[1], "gfx.optics_vignette.amount"));
+      const seed = assertSeed(args[2], "gfx.optics_vignette.seed");
+      // find the scene extent to place the corners
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const e of scene.elements) {
+        const b = e.shape === "line"
+          ? [Math.min(e.x1 as number, e.x2 as number), Math.min(e.y1 as number, e.y2 as number), Math.max(e.x1 as number, e.x2 as number), Math.max(e.y1 as number, e.y2 as number)]
+          : [e.x as number, e.y as number, (e.x as number) + Math.max(e.width as number, e.r as number), (e.y as number) + Math.max(e.height as number, e.r as number)];
+        minX = Math.min(minX, b[0]!); minY = Math.min(minY, b[1]!);
+        maxX = Math.max(maxX, b[2]!); maxY = Math.max(maxY, b[3]!);
+      }
+      if (!Number.isFinite(minX)) { minX = 0; minY = 0; maxX = 1; maxY = 1; }
+      const w = maxX - minX, h = maxY - minY;
+      const corners: Array<[number, number]> = [[minX, minY], [maxX, minY], [minX, maxY], [maxX, maxY]];
+      const out: unknown[] = [];
+      for (let ci = 0; amount > 0 && ci < 4; ci++) {
+        const [kx, ky] = corners[ci]!;
+        // nested translucent corner discs (fall-off ramp)
+        for (let step = 0; step < 3; step++) {
+          const rr = Math.max(w, h) * (0.55 - step * 0.14) * (1 + (hash2(ci, step, seed) - 0.5) * 0.12);
+          out.push(mkEl({
+            shape: "circle", cx: kx, cy: ky, r: rr,
+            fill: "#1a1410", opacity: amount * (0.05 + step * 0.035),
+          }));
+        }
+      }
+      out.push(...scene.elements.map((e) => freezeRec({ ...e })));
+      assertElementCount(out.length, "gfx.optics_vignette");
+      return mkScene(scene.background, out);
+    },
+  },
 ]);
+
