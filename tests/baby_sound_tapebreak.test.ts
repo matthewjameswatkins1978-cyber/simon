@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { check } from "../src/core/checker.js";
 import { AUDIO_RENDER_MANIFEST } from "../src/host/audio-capabilities.js";
 import {
-  analyseHarmony, analyseScore, BABY_SOUND_CONTRIBUTION, buildTapeBreak, encodeMidi, synthBreakBuffer,
+  analyseContrast, analyseHarmony, analyseScore, BABY_SOUND_CONTRIBUTION, buildTapeBreak, encodeMidi, synthBreakBuffer,
   tapeBreakScore, TAPE_BREAK_SLICES,
 } from "../src/baby/sound/index.js";
 import {
@@ -157,6 +157,7 @@ test("Baby Sound SOUND-002: Tape Break renders deterministically with sampler an
     midi: { bytes: midi.length, sha256: midiSha },
     structure: struct.metrics,
     pocket: analysePocket(score, r1.samples, SR),
+    arrangement: analyseContrast(plan.sectionPatterns),
     harmony: analyseHarmony(score),
     renderedAnalysis: rendered.metrics,
     uncertainty: rendered.uncertainty,

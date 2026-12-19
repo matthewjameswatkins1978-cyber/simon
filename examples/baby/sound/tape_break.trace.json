@@ -685,6 +685,40 @@
     "misses": 0,
     "note": "no drum-kind score events: pocket not applicable (sampler-voice-only pieces score here)"
   },
+  "arrangement": {
+    "sections": [
+      {
+        "id": "tape_back_A",
+        "bars": 4,
+        "beats": 16,
+        "events": 18,
+        "densityPerBeat": 1.125,
+        "silent": false
+      },
+      {
+        "id": "tape_back_B",
+        "bars": 2,
+        "beats": 8,
+        "events": 4,
+        "densityPerBeat": 0.5,
+        "silent": false
+      },
+      {
+        "id": "tape_back_C",
+        "bars": 2,
+        "beats": 8,
+        "events": 8,
+        "densityPerBeat": 1,
+        "silent": false
+      }
+    ],
+    "maxDensity": 1.125,
+    "minDensity": 0.5,
+    "contrastRatio": 2.25,
+    "sparsestId": "tape_back_B",
+    "densestId": "tape_back_A",
+    "note": "densest/sparsest density ratio 2.25 across 3 sections"
+  },
   "harmony": {
     "octaveSteps": 12,
     "pitchClasses": [

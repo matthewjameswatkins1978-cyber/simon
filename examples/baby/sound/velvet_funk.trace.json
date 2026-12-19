@@ -116,6 +116,48 @@
     "misses": 2,
     "note": "matched 70/72 onset groups within tolerance; mean includes detector window-start bias (early), sd is the pocket"
   },
+  "arrangement": {
+    "sections": [
+      {
+        "id": "velvet_funk_A",
+        "bars": 4,
+        "beats": 16,
+        "events": 169,
+        "densityPerBeat": 10.5625,
+        "silent": false
+      },
+      {
+        "id": "velvet_funk_B",
+        "bars": 2,
+        "beats": 8,
+        "events": 59,
+        "densityPerBeat": 7.375,
+        "silent": false
+      },
+      {
+        "id": "velvet_funk_C",
+        "bars": 2,
+        "beats": 8,
+        "events": 84,
+        "densityPerBeat": 10.5,
+        "silent": false
+      },
+      {
+        "id": "snare_fill_fill",
+        "bars": 1,
+        "beats": 4,
+        "events": 6,
+        "densityPerBeat": 1.5,
+        "silent": false
+      }
+    ],
+    "maxDensity": 10.5625,
+    "minDensity": 1.5,
+    "contrastRatio": 7.041666666666667,
+    "sparsestId": "snare_fill_fill",
+    "densestId": "velvet_funk_A",
+    "note": "densest/sparsest density ratio 7.04 across 4 sections"
+  },
   "renderedAnalysis": {
     "peak": {
       "value": 0.95,

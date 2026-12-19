@@ -18,6 +18,7 @@ const off: BabyStep = { on: false };
 
 export interface FunkComposition {
   readonly chained: ChainedScore;
+  readonly sectionPatterns: readonly BabyPattern[];
   readonly voicingCost: number;
   readonly sections: readonly string[];
 }
@@ -164,7 +165,7 @@ export function buildVelvetFunk(): FunkComposition {
   const fill = makeFillBar("snare_fill", "drum_snare", 16, rat(1, 4), 404);
 
   const chained = chainSections([sectionA, sectionB, variedC, fill], "12-edo", rat(98, 1));
-  return { chained, voicingCost, sections: chained.sections };
+  return { chained, voicingCost, sections: chained.sections, sectionPatterns: Object.freeze([sectionA, sectionB, variedC, fill]) };
 }
 
 /** Render-ready score wrapper (ChainedScore already satisfies BabyRenderableScore). */
