@@ -234,6 +234,7 @@ export interface ExpressiveFoldExport {
   readonly accent: readonly { readonly beat: { readonly n: number; readonly d: number }; readonly value: number }[];
   readonly bends: readonly { readonly beat: { readonly n: number; readonly d: number }; readonly semitones: number }[];
   readonly articulations: readonly { readonly beat: { readonly n: number; readonly d: number }; readonly kind: string }[];
+  readonly groove: readonly { readonly fromBar: number; readonly toBar: number; readonly push: string }[];
 }
 
 export function expressiveMachineFold(): ExpressiveFoldExport {
@@ -269,5 +270,10 @@ export function expressiveMachineFold(): ExpressiveFoldExport {
     accent,
     bends,
     articulations,
+    groove: [
+      { fromBar: 1, toBar: 4, push: "1/80" },
+      { fromBar: 5, toBar: 6, push: "1/30" },
+      { fromBar: 7, toBar: 8, push: "1/60" },
+    ],
   };
 }

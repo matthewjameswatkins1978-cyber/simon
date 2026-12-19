@@ -2206,5 +2206,22 @@
    },
    "kind": "percussive"
   }
+ ],
+ "groove": [
+  {
+   "fromBar": 1,
+   "toBar": 4,
+   "push": "1/80"
+  },
+  {
+   "fromBar": 5,
+   "toBar": 6,
+   "push": "1/30"
+  },
+  {
+   "fromBar": 7,
+   "toBar": 8,
+   "push": "1/60"
+  }
  ]
 }
