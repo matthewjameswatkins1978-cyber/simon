@@ -9,17 +9,20 @@ import type { SimonValue, PureFnContext } from "../src/core/types.js";
 import { PIXEL_FUNCTIONS } from "../src/baby/graphics/pixel.js";
 import { PIGMENT_FUNCTIONS } from "../src/baby/graphics/pigment.js";
 import { FIELD_FUNCTIONS } from "../src/baby/graphics/field.js";
+import { INK_FUNCTIONS } from "../src/baby/graphics/ink.js";
+import { VECTOR_FUNCTIONS } from "../src/baby/graphics/vector.js";
 
 const ctx = {} as PureFnContext;
-const ALL = [...PIXEL_FUNCTIONS, ...PIGMENT_FUNCTIONS, ...FIELD_FUNCTIONS];
+const ALL = [...PIXEL_FUNCTIONS, ...PIGMENT_FUNCTIONS, ...FIELD_FUNCTIONS, ...INK_FUNCTIONS, ...VECTOR_FUNCTIONS];
 function call(name: string, args: SimonValue[]): SimonValue {
   const f = ALL.find((x) => x.name === name);
   assert.ok(f, `missing ${name}`);
   return f!.impl(args, ctx);
 }
 
-interface ElRec { shape: string; x: number; y: number; width: number; height: number; fill: string; opacity: number; stroke?: string }
+interface ElRec { shape: string; x: number; y: number; width: number; height: number; fill: string; opacity: number; stroke?: string; x1: number; strokeWidth: number; content?: string; size?: number }
 interface SceneRec { kind: string; elements: ReadonlyArray<ElRec> }
+interface ArtRec { kind: string; layers: ReadonlyArray<{ name: string; scene: { elements: ReadonlyArray<ElRec & Record<string, unknown>> } }> }
 
 const square = [
   { x: 0, y: 0 }, { x: 200, y: 0 }, { x: 200, y: 200 }, { x: 0, y: 200 },
@@ -113,4 +116,33 @@ test("baby.graphics field: DLA cluster grows, stays connected, and is seeded", (
   assert.notDeepEqual(big, call("gfx.field_dla", [48, 240, 6]));
   assert.throws(() => call("gfx.field_dla", [4, 60, 5]), DataBoundaryError);
   assert.throws(() => call("gfx.field_dla", [48, 0, 5]), DataBoundaryError);
+});
+test("baby.graphics ink: engrave builds tone by line-weight travel", () => {
+  const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 200 }, { x: 0, y: 200 }];
+  const e = call("gfx.ink_engrave", [region, 0.1, 1, 0, 24, 3]) as unknown as SceneRec;
+  assert.ok(e.elements.length > 30 && e.elements.length <= 500, `segments bounded, got ${e.elements.length}`);
+  // weight travels with the gradient: heavier segments sit toward tone1
+  const wAt = (f: number) => {
+    const near = e.elements.filter((el) => el.x1 > f * 280 && el.x1 < f * 280 + 60);
+    return Math.max(...near.map((el) => el.strokeWidth));
+  };
+  assert.ok(wAt(0.8) > wAt(0.1) * 1.3, `engraved weight must grow toward tone1: ${wAt(0.1)} -> ${wAt(0.8)}`);
+  assert.deepEqual(e, call("gfx.ink_engrave", [region, 0.1, 1, 0, 24, 3]));
+  assert.notDeepEqual(e, call("gfx.ink_engrave", [region, 0.1, 1, 0, 24, 4]));
+  assert.throws(() => call("gfx.ink_engrave", [region, 0, 1, 0, 0, 3]), DataBoundaryError);
+});
+
+test("baby.graphics vector: specimen sheet builds ladder and density rows", () => {
+  const s = call("gfx.vector_specimen", ["R", "The Roman", "#c24a22", "#191410", "#f6f1e7", 20261219]) as unknown as ArtRec;
+  assert.equal(s.kind, "art");
+  assert.equal(s.layers.length, 1);
+  const els = s.layers[0]!.scene.elements as unknown as Array<{ shape: string; content: string; size: number }>;
+  const texts = els.filter((e) => e.shape === "text");
+  assert.ok(texts.some((t) => t.content === "R" && t.size > 300), "hero letter present");
+  assert.ok(texts.some((t) => t.content.includes("The Roman")), "name present");
+  assert.ok(texts.filter((t) => t.content === "RRR").length >= 7, "size ladder");
+  assert.equal(texts.filter((t) => t.content === "R".repeat(18)).length, 3, "density rows");
+  assert.deepEqual(s, call("gfx.vector_specimen", ["R", "The Roman", "#c24a22", "#191410", "#f6f1e7", 20261219]));
+  assert.throws(() => call("gfx.vector_specimen", ["", "n", "#c24a22", "#191410", "#f6f1e7", 1]), DataBoundaryError);
+  assert.throws(() => call("gfx.vector_specimen", ["R", "n", "red", "#191410", "#f6f1e7", 1]), DataBoundaryError);
 });

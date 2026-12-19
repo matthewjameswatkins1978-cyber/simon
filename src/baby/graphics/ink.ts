@@ -192,4 +192,59 @@ export const INK_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene("#f6f1e7", elements);
     },
   },
+  {
+    name: "gfx.ink_engrave",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "tone0", type: TYPE_NUM },
+      { name: "tone1", type: TYPE_NUM },
+      { name: "angleDeg", type: TYPE_NUM },
+      { name: "spacing", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Line-engraving shading (bank-note/plate engraving): contour lines whose WEIGHT follows the tone gradient — tone is built by engraved line thickness, the way a burin shades; segments split per line for smooth weight travel",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.ink_engrave.region", 3);
+      const tone0 = clamp01(assertFinite(args[1], "gfx.ink_engrave.tone0"));
+      const tone1 = clamp01(assertFinite(args[2], "gfx.ink_engrave.tone1"));
+      const angleDeg = assertFinite(args[3], "gfx.ink_engrave.angleDeg");
+      const spacing = assertPos(args[4], "gfx.ink_engrave.spacing", 500);
+      const seed = assertSeed(args[5], "gfx.ink_engrave.seed");
+
+      const segs = hatchPolygon(poly, spacing, angleDeg);
+      const elements: unknown[] = [];
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of poly) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      const diag = Math.max(1e-9, (maxX - minX) + (maxY - minY));
+      for (const [a, b] of segs) {
+        const K = 5; // weight travels along each contour in segments
+        for (let k = 0; k < K; k++) {
+          const t0 = k / K, t1 = (k + 1) / K;
+          const x1 = a.x + (b.x - a.x) * t0, y1 = a.y + (b.y - a.y) * t0;
+          const x2 = a.x + (b.x - a.x) * t1, y2 = a.y + (b.y - a.y) * t1;
+          const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+          const g = ((mx - minX) + (my - minY)) / diag;
+          const tone = clamp01(tone0 + (tone1 - tone0) * g + (hash2(k, Math.round(my), seed) - 0.5) * 0.06);
+          elements.push(mkEl({
+            shape: "line", x1, y1, x2, y2,
+            strokeWidth: Math.max(0.08, 0.1 + tone * 3.2),
+            stroke: "#1a1410", opacity: 0.95,
+          }));
+          if (elements.length > 500) break;
+        }
+        if (elements.length > 500) break;
+      }
+      assertElementCount(elements.length, "gfx.ink_engrave");
+      return mkScene("#f6f1e7", elements);
+    },
+  },
 ]);

@@ -31,8 +31,16 @@ import {
   mkScene,
   assertElementCount,
 } from "./element.js";
+import { TYPE_ART } from "./svg.js";
 
 export const TYPE_RULE = typeRecord({ from: TYPE_TEXT, to: TYPE_TEXT });
+
+function assertText(v: unknown, label: string, max: number): string {
+  if (typeof v !== "string" || v.length === 0 || v.length > max) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `${label} must be 1..${max} chars`);
+  }
+  return v;
+}
 
 function assertPos(v: unknown, label: string, max: number): number {
   const n = assertFinite(v, label);
@@ -224,6 +232,60 @@ export const VECTOR_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       }
       assertElementCount(elements.length, "gfx.vector_editorial");
       return mkScene(paper, elements);
+    },
+  },
+  {
+    name: "gfx.vector_specimen",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "letter", type: TYPE_TEXT },
+      { name: "name", type: TYPE_TEXT },
+      { name: "accentHex", type: TYPE_TEXT },
+      { name: "inkHex", type: TYPE_TEXT },
+      { name: "paperHex", type: TYPE_TEXT },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_ART,
+    summary:
+      "Type-specimen sheet: hero letterform, a descending size ladder with tracking labels, and density rows — the typographic specimen as layered editable art",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const letter = assertText(args[0], "gfx.vector_specimen.letter", 2);
+      const name = assertText(args[1], "gfx.vector_specimen.name", 48);
+      const accent = assertHex(args[2], "gfx.vector_specimen.accentHex");
+      const ink = assertHex(args[3], "gfx.vector_specimen.inkHex");
+      const paper = assertHex(args[4], "gfx.vector_specimen.paperHex");
+      const seed = assertSeed(args[5], "gfx.vector_specimen.seed");
+      const W = 1000, H = 1250;
+      const els: unknown[] = [];
+      // hero letterform
+      els.push(mkEl({ shape: "text", x: 90, y: 520, size: 430, content: letter, fill: ink }));
+      els.push(mkEl({ shape: "text", x: 640, y: 300, size: 30, content: name, fill: ink }));
+      els.push(mkEl({ shape: "line", x1: 642, y1: 330, x2: 940, y2: 330, strokeWidth: 3, stroke: accent }));
+      els.push(mkEl({ shape: "text", x: 642, y: 372, size: 18, content: "a specimen in one letter", fill: "#57493a" }));
+      // descending size ladder with labels
+      let y = 640;
+      for (const size of [96, 72, 54, 40, 30, 22, 16]) {
+        els.push(mkEl({ shape: "text", x: 90, y, size, content: `${letter}${letter}${letter}`, fill: ink }));
+        els.push(mkEl({ shape: "text", x: 320, y, size: 15, content: `${size}px · tracking ${Math.round(size / 8)}`, fill: "#57493a" }));
+        els.push(mkEl({ shape: "line", x1: 90, y1: y + size * 0.35, x2: 940, y2: y + size * 0.35, strokeWidth: 0.8, stroke: ink, opacity: 0.35 }));
+        y += size * 1.32;
+      }
+      // density rows: repetition at falling opacity (weight emulation)
+      for (let r = 0; r < 3; r++) {
+        els.push(mkEl({
+          shape: "text", x: 90, y: 1130 + r * 34, size: 24,
+          content: Array.from({ length: 18 }, () => letter).join(""),
+          fill: ink, opacity: 0.85 - r * 0.25,
+        }));
+      }
+      els.push(mkEl({ shape: "text", x: 90, y: 1230, size: 15, content: `set in the machine's hand · seed ${seed}`, fill: "#57493a" }));
+      return freezeRec({
+        kind: "art", width: W, height: H, background: paper,
+        layers: Object.freeze([
+          freezeRec({ name: "specimen", scene: mkScene(paper, els) }),
+        ]),
+      }) as unknown as SimonValue;
     },
   },
 ]);
