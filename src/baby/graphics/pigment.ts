@@ -20,7 +20,7 @@ import {
   typeList,
 } from "../../core/types.js";
 import { assertFinite, clamp01, freezeRec } from "./color.js";
-import { assertSeed, mulberry32, hash2, assertCount } from "./noise.js";
+import { assertSeed, mulberry32, hash2, assertCount, valueNoise2 } from "./noise.js";
 import { IMPERFECTION_FUNCTIONS } from "./imperfection.js";
 import {
   TYPE_PT,
@@ -239,7 +239,54 @@ export const PIGMENT_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene("#f2ede2", elements);
     },
   },
+  {
+    name: "gfx.pigment_smudge",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "scene", type: TYPE_SCENE },
+      { name: "amount", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Wet smudge: the whole image drags softly along a smooth noise flow - fingers through wet pigment (amount in [0,1]; zero is identity; displacements are smooth so forms bend rather than break)",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const scene = args[0] as unknown as { kind: string; background: string; elements: ReadonlyArray<Record<string, unknown>> };
+      if (!scene || scene.kind !== "scene" || !Array.isArray(scene.elements)) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.pigment_smudge.scene must be a graphic_scene");
+      }
+      const amount = clamp01(assertFinite(args[1], "gfx.pigment_smudge.amount"));
+      const seed = assertSeed(args[2], "gfx.pigment_smudge.seed");
+      if (amount === 0) {
+        return mkScene(scene.background, scene.elements.map((e) => freezeRec({ ...e })));
+      }
+      const amp = amount * 28;
+      const warp = (x: number, y: number) => {
+        const ang = valueNoise2(x * 0.012, y * 0.012, seed) * Math.PI * 4;
+        return { dx: Math.cos(ang) * amp, dy: Math.sin(ang) * amp };
+      };
+      const elements = scene.elements.map((e) => {
+        const px = (e.cx as number) || (e.x as number) || ((e.x1 as number) + (e.x2 as number)) / 2;
+        const py = (e.cy as number) || (e.y as number) || ((e.y1 as number) + (e.y2 as number)) / 2;
+        const { dx, dy } = warp(px, py);
+        return freezeRec({
+          ...e,
+          x: (e.x as number) + dx, y: (e.y as number) + dy,
+          x1: (e.x1 as number) + dx, y1: (e.y1 as number) + dy,
+          x2: (e.x2 as number) + dx, y2: (e.y2 as number) + dy,
+          cx: (e.cx as number) + dx, cy: (e.cy as number) + dy,
+          points: (e.points as ReadonlyArray<{ x: number; y: number }>).map((p) => {
+            const w = warp(p.x, p.y);
+            return freezeRec({ x: p.x + w.dx, y: p.y + w.dy });
+          }),
+        });
+      });
+      return mkScene(scene.background, elements);
+    },
+  },
 ]);
+
 
 
 function hashLike(i: number): number {

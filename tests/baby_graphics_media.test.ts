@@ -12,10 +12,11 @@ import { FIELD_FUNCTIONS } from "../src/baby/graphics/field.js";
 import { INK_FUNCTIONS } from "../src/baby/graphics/ink.js";
 import { PRESS_FUNCTIONS } from "../src/baby/graphics/press.js";
 import { OPTICS_FUNCTIONS } from "../src/baby/graphics/optics.js";
+import { GEOMETRY_FUNCTIONS } from "../src/baby/graphics/geometry.js";
 import { VECTOR_FUNCTIONS } from "../src/baby/graphics/vector.js";
 
 const ctx = {} as PureFnContext;
-const ALL = [...PIXEL_FUNCTIONS, ...PIGMENT_FUNCTIONS, ...FIELD_FUNCTIONS, ...INK_FUNCTIONS, ...VECTOR_FUNCTIONS, ...PRESS_FUNCTIONS, ...OPTICS_FUNCTIONS];
+const ALL = [...PIXEL_FUNCTIONS, ...PIGMENT_FUNCTIONS, ...FIELD_FUNCTIONS, ...INK_FUNCTIONS, ...VECTOR_FUNCTIONS, ...PRESS_FUNCTIONS, ...OPTICS_FUNCTIONS, ...GEOMETRY_FUNCTIONS];
 function call(name: string, args: SimonValue[]): SimonValue {
   const f = ALL.find((x) => x.name === name);
   assert.ok(f, `missing ${name}`);
@@ -266,6 +267,51 @@ test("baby.graphics families: plasma texture, tone curves and phyllotaxis", () =
   assert.deepEqual(phy, call("gfx.field_phyllotaxis", [150, 150, 300, 90, 3]));
   assert.notDeepEqual(phy, call("gfx.field_phyllotaxis", [150, 150, 300, 90, 4]));
   assert.throws(() => call("gfx.field_phyllotaxis", [150, 150, 0, 90, 3]), DataBoundaryError);
+});
+const mkEl = (fields: Record<string, unknown>) => ({
+  shape: "circle", x: 0, y: 0, x1: 0, y1: 0, x2: 0, y2: 0, cx: 0, cy: 0, r: 0,
+  width: 0, height: 0, strokeWidth: 1.5, size: 14, opacity: 1,
+  fill: "none", stroke: "none", content: "", transform: "", points: [],
+  ...fields,
+});
+
+test("baby.graphics families: automatic scribble, op-art warping and wet smudge", () => {
+  const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 220 }, { x: 0, y: 220 }];
+  // scribble: one continuous wandering polyline, bounded, energy widens the turns
+  const sc = call("gfx.ink_scribble", [region, 0.4, 120, 5]) as unknown as SceneRec;
+  assert.equal(sc.elements.length, 1);
+  assert.ok(sc.elements[0]!.points!.length >= 20 && sc.elements[0]!.points!.length <= 121, "bounded walk");
+  assert.deepEqual(sc, call("gfx.ink_scribble", [region, 0.4, 120, 5]));
+  assert.notDeepEqual(sc, call("gfx.ink_scribble", [region, 0.4, 120, 6]));
+  const wild = call("gfx.ink_scribble", [region, 0.95, 120, 5]) as unknown as SceneRec;
+  assert.notDeepEqual(sc, wild, "energy changes the hand");
+  assert.throws(() => call("gfx.ink_scribble", [region, 0.5, 1, 5]), DataBoundaryError);
+
+  // opart: one warped ring polyline per ring; warp 0 -> perfect circles
+  const op = call("gfx.geometry_opart", [150, 150, 120, 12, 0.8, 9, 3]) as unknown as SceneRec;
+  assert.equal(op.elements.length, 12);
+  for (const el of op.elements) assert.equal(el.points!.length, 97);
+  assert.deepEqual(op, call("gfx.geometry_opart", [150, 150, 120, 12, 0.8, 9, 3]));
+  const flat = call("gfx.geometry_opart", [150, 150, 120, 12, 0, 9, 3]) as unknown as SceneRec;
+  const flatR = Math.hypot(flat.elements[0]!.points![0]!.x - 150, flat.elements[0]!.points![0]!.y - 150);
+  const flatR2 = Math.hypot(flat.elements[0]!.points![24]!.x - 150, flat.elements[0]!.points![24]!.y - 150);
+  assert.ok(Math.abs(flatR - flatR2) < 1e-9, "warp 0 is circular");
+  assert.throws(() => call("gfx.geometry_opart", [150, 150, 120, 0, 0.5, 9, 3]), DataBoundaryError);
+
+  // smudge: zero identity; displacement smooth (points move with their neighbours)
+  const base = {
+    kind: "scene", background: "#ffffff",
+    elements: [mkEl({ shape: "rect", x: 40, y: 40, width: 30, height: 30, fill: "#123456" })],
+  } as unknown as SimonValue;
+  const z = call("gfx.pigment_smudge", [base, 0, 5]) as unknown as SceneRec;
+  assert.equal(JSON.stringify(z), JSON.stringify(base), "zero smudge is identity");
+  const sm = call("gfx.pigment_smudge", [base, 0.8, 5]) as unknown as SceneRec;
+  const e = sm.elements[0]!;
+  assert.ok(Math.abs(e.x - 40) > 0.5 || Math.abs(e.y - 40) > 0.5, "smudge displaces");
+  assert.ok(Math.hypot(e.x - 40, e.y - 40) <= 28.01, "displacement bounded by the flow amplitude");
+  assert.deepEqual(sm, call("gfx.pigment_smudge", [base, 0.8, 5]));
+  assert.notDeepEqual(sm, call("gfx.pigment_smudge", [base, 0.8, 6]));
+  assert.throws(() => call("gfx.pigment_smudge", [{ kind: "nope" } as unknown as SimonValue, 0.5, 1]), DataBoundaryError);
 });
 test("baby.graphics ink: engrave builds tone by line-weight travel", () => {
   const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 200 }, { x: 0, y: 200 }];

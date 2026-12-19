@@ -21,7 +21,7 @@ import {
   typeList,
 } from "../../core/types.js";
 import { assertFinite, freezeRec } from "./color.js";
-import { hash2, mulberry32, assertSeed, assertCount } from "./noise.js";
+import { hash2, mulberry32, assertSeed, assertCount, valueNoise2 } from "./noise.js";
 import {
   TYPE_PT,
   TYPE_SCENE,
@@ -352,6 +352,69 @@ export const INK_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       }
       assertElementCount(elements.length, "gfx.ink_guilloche_family");
       return mkScene("#f6f1e7", elements);
+    },
+  },
+  {
+    name: "gfx.ink_scribble",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "energy", type: TYPE_NUM },
+      { name: "steps", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Automatic drawing (surrealist automatism): one continuous scribble that wanders on momentum-carrying noise inside the region - energy in [0,1] sets how wildly the hand travels",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.ink_scribble.region", 3);
+      const energy = clamp01(assertFinite(args[1], "gfx.ink_scribble.energy"));
+      const steps = assertCount(args[2], "gfx.ink_scribble.steps", 240);
+      const seed = assertSeed(args[3], "gfx.ink_scribble.seed");
+      if (steps < 2) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.ink_scribble.steps must be >= 2");
+      }
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of poly) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      const inside = (x: number, y: number): boolean => {
+        let c = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const a = poly[i]!, b = poly[j]!;
+          if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c;
+        }
+        return c;
+      };
+      const rng = mulberry32(seed);
+      let x = minX + (maxX - minX) * (0.3 + rng() * 0.4);
+      let y = minY + (maxY - minY) * (0.3 + rng() * 0.4);
+      let heading = rng() * Math.PI * 2;
+      const stepLen = Math.max(1, Math.min(maxX - minX, maxY - minY) * (0.02 + energy * 0.06));
+      const points: Array<{ x: number; y: number }> = [{ x, y }];
+      for (let s = 0; s < steps; s++) {
+        // momentum + noise: the hand curves, it does not teleport
+        const turn = (valueNoise2(s * 0.14, 3.7, seed) - 0.5) * (0.5 + energy * 2.6);
+        heading += turn;
+        const nx = x + Math.cos(heading) * stepLen;
+        const ny = y + Math.sin(heading) * stepLen;
+        if (!inside(nx, ny)) {
+          heading += Math.PI * (0.6 + rng() * 0.8); // bounce back inside
+          continue;
+        }
+        x = nx; y = ny;
+        points.push(freezeRec({ x, y }));
+      }
+      return mkScene("#f6f1e7", Object.freeze([
+        mkEl({
+          shape: "polyline", points: Object.freeze(points),
+          stroke: "#1a1410", strokeWidth: 1.6, opacity: 0.85,
+        }),
+      ]));
     },
   },
 ]);
