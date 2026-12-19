@@ -78,6 +78,7 @@ import {
   filterChainControl,
   filterChainResponse,
   filterChainStepResponse,
+  filterChainDcSummary,
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
@@ -416,6 +417,7 @@ const chainStepStages = [
   { op: "slewLimit", maxRatePerSecond: 16, sampleRateHz: FS_DESIGN },
 ];
 const chainStepResp = filterChainStepResponse(chainStepStages, 256);
+const chainDcSummary = filterChainDcSummary(chainStepStages);
 const riseCutoffHz = 4;
 const riseDesignSeconds = onePoleRiseTimeSeconds(riseCutoffHz, FS_DESIGN);
 const riseDesignBack = onePoleCutoffForRiseTime(riseDesignSeconds, FS_DESIGN);
@@ -732,6 +734,13 @@ const report = {
     stepRiseSamples: riseDesignStep.riseTimeSamples,
     stepRiseSeconds: riseDesignStep.riseTimeSeconds,
   },
+  chainDcSummary: {
+    kind: chainDcSummary.kind,
+    stageCount: chainDcSummary.stageCount,
+    sampleRateHz: chainDcSummary.sampleRateHz,
+    stageGains: chainDcSummary.stageGains.map((g) => ({ index: g.index, op: g.op, dcGain: g.dcGain })),
+    chainDcGain: chainDcSummary.chainDcGain,
+  },
   chainStepResponse: {
     kind: chainStepResp.kind,
     stageCount: chainStepResp.stageCount,
@@ -858,5 +867,6 @@ console.log(`  filter chain (3 stages): step ${chainStep.map((v) => v.toFixed(3)
 console.log(`  band-limit response at 6 Hz: magnitude ${bandResponseAt6.magnitude.toFixed(4)} (gain ${bandGainAt6.toFixed(4)}), phase ${bandResponseAt6.phaseRad.toFixed(4)} rad, group delay ${bandResponseAt6.groupDelaySamples.toFixed(4)} samples (${bandResponseAt6.groupDelaySeconds.toExponential(2)} s); at Nyquist delay ${bandDelayAtNyquist.toFixed(4)} samples`);
 console.log(`  band-limit: 2..12 Hz cascade chain max diff ${bandChainMaxDiff}, constant all zero ${bandZeroAll}; 6 Hz gain measured ${bandMeasuredGain.toFixed(4)} vs analytic ${bandAnalyticGain.toFixed(4)}`);
 console.log(`  filters: smoothed walk max step ${maxStep(smoothedWalk).toFixed(4)} < raw ${maxStep(jitterWalk).toFixed(4)}; lfo gain at 0.25 Hz ${walkGain.toFixed(4)}; DC-kill ${Math.max(...dcKilled.map(Math.abs))}`);
+console.log(`  chain DC summary: ${chainDcSummary.stageCount} stage(s) at ${chainDcSummary.sampleRateHz} Hz; stage DC gains ${chainDcSummary.stageGains.map((g) => g.dcGain.toFixed(6)).join(", ")}; chain DC gain ${chainDcSummary.chainDcGain.toFixed(6)}`);
 console.log(`  evidence: lab_evidence.json (fingerprint ${labFingerprint})`);
 console.log(`  artifacts: spectrum.csv (${spectrumText.split("\n").length} lines), reports.tex`);

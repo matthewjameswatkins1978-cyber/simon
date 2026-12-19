@@ -47,6 +47,7 @@ import {
   filterChainControl,
   filterChainResponse,
   filterChainStepResponse,
+  filterChainDcSummary,
   shelfQForSlope,
   shelfSlopeForQ,
   asymSmoothStepResponse,
@@ -944,6 +945,43 @@ check(
     atdEv.downwardFinalValue === 0 &&
     atdEv.upwardRiseSeconds > 0 &&
     atdEv.downwardFallSeconds > 0
+);
+
+// batch 34: filterChainDcSummary replays and holds per-stage/product identities
+const cdsEv = file.evidence.chainDcSummary;
+const cdsStages = [
+  { op: "lowpass", cutoffHz: 4, sampleRateHz: cdsEv.sampleRateHz },
+  { op: "biquad", kind: "lowshelf", cutoffHz: 12, q: Math.SQRT1_2, gainDb: 6, sampleRateHz: cdsEv.sampleRateHz },
+  { op: "slewLimit", maxRatePerSecond: 16, sampleRateHz: cdsEv.sampleRateHz },
+];
+const cdsAgain = filterChainDcSummary(cdsStages);
+check(
+  "chainDcSummary replays from the shipped modules",
+  Object.isFrozen(cdsAgain) &&
+    Object.isFrozen(cdsAgain.stageGains) &&
+    cdsAgain.kind === cdsEv.kind &&
+    cdsAgain.stageCount === cdsEv.stageCount &&
+    cdsAgain.sampleRateHz === cdsEv.sampleRateHz &&
+    cdsAgain.chainDcGain === cdsEv.chainDcGain &&
+    cdsAgain.stageGains.length === cdsEv.stageGains.length &&
+    cdsAgain.stageGains.every(
+      (g, i) =>
+        Object.isFrozen(g) &&
+        g.index === cdsEv.stageGains[i].index &&
+        g.op === cdsEv.stageGains[i].op &&
+        g.dcGain === cdsEv.stageGains[i].dcGain
+    )
+);
+const cdsProduct = cdsEv.stageGains.reduce((a, g) => a * g.dcGain, 1);
+const cdsShelfDc = 10 ** (6 / 20);
+check(
+  "chainDcSummary identities hold in the bundled evidence",
+  cdsEv.stageCount === 3 &&
+    cdsEv.chainDcGain === cdsProduct &&
+    cdsEv.chainDcGain === file.evidence.chainStepResponse.finalValue &&
+    cdsEv.stageGains[0].dcGain === 1 &&
+    Math.abs(cdsEv.stageGains[1].dcGain - cdsShelfDc) <= 1e-12 &&
+    cdsEv.stageGains[2].dcGain === 1
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

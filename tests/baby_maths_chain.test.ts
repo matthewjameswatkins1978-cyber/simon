@@ -11,6 +11,7 @@ import {
   filterChainControl,
   filterChainResponse,
   filterChainStepResponse,
+  filterChainDcSummary,
   biquadGain,
   stepResponseMetrics,
   onePoleResponse,
@@ -474,5 +475,84 @@ test("T8: filterChainStepResponse refusals propagate before output", () => {
     () => filterChainStepResponse([{ op: "lowpass", cutoffHz: 1, sampleRateHz: fsd }], 4),
     R,
     "unsettled window refuses",
+  );
+});
+
+
+test("T9: filterChainDcSummary reports per-stage and total DC gain without refusing zero DC", () => {
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  const E = throwsCode("EMPTY");
+  const C = throwsCode("BAD_COUNT");
+  const stages: readonly FilterChainStage[] = [
+    { op: "lowpass", cutoffHz: 4, sampleRateHz: fs },
+    { op: "biquad", kind: "lowshelf", cutoffHz: 8, q: Math.SQRT1_2, gainDb: 12, sampleRateHz: fs },
+    { op: "biquad", kind: "peaking", cutoffHz: 12, q: 2, gainDb: 6, sampleRateHz: fs },
+    { op: "asymSmooth", attackCutoffHz: 2, releaseCutoffHz: 12, sampleRateHz: fs },
+    { op: "slewLimit", maxRatePerSecond: 16, sampleRateHz: fs },
+    { op: "biquad", kind: "notch", cutoffHz: 16, q: 2, sampleRateHz: fs },
+  ];
+  const s = filterChainDcSummary(stages);
+  assert.ok(Object.isFrozen(s));
+  assert.ok(Object.isFrozen(s.stageGains));
+  for (const g of s.stageGains) assert.ok(Object.isFrozen(g));
+  assert.equal(s.kind, "filterChainDcSummary");
+  assert.equal(s.stageCount, stages.length);
+  assert.equal(s.sampleRateHz, fs);
+  assert.deepEqual(s.stageGains.map((g) => g.index), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(
+    s.stageGains.map((g) => g.op),
+    ["lowpass", "biquad", "biquad", "asymSmooth", "slewLimit", "biquad"]
+  );
+  const shelfDc = 10 ** (12 / 20); // lowshelf DC = A^2 = 10^(gainDb/20)
+  const expected = [1, shelfDc, 1, 1, 1, 1];
+  for (let i = 0; i < expected.length; i++) {
+    assert.ok(Math.abs(s.stageGains[i]!.dcGain - expected[i]!) < 1e-12, `stage ${i}`);
+  }
+  // hand product equals chainDcGain and step response's product finalValue
+  const handProduct = expected.reduce((a, b) => a * b, 1);
+  assert.ok(Math.abs(s.chainDcGain - handProduct) < 1e-12);
+  assert.equal(s.chainDcGain, s.stageGains.reduce((a, g) => a * g.dcGain, 1));
+  const step = filterChainStepResponse(stages, 512);
+  assert.equal(s.chainDcGain, step.finalValue);
+  // zero-DC chains are defined for the DC summary (but step response refuses)
+  const zero = filterChainDcSummary([
+    { op: "highpass", cutoffHz: 4, sampleRateHz: fs },
+    { op: "biquad", kind: "peaking", cutoffHz: 8, q: 2, gainDb: 6, sampleRateHz: fs },
+  ]);
+  assert.equal(zero.stageGains[0]!.dcGain, 0);
+  assert.ok(Math.abs(zero.stageGains[1]!.dcGain - 1) < 1e-12);
+  assert.equal(zero.chainDcGain, 0);
+  assert.throws(
+    () => filterChainStepResponse([{ op: "highpass", cutoffHz: 4, sampleRateHz: fs }], 512),
+    R
+  );
+  // deterministic
+  assert.deepEqual(filterChainDcSummary(stages), s);
+  // refusals: list rules, explicit shared rate and stage parameter propagation
+  assert.throws(() => filterChainDcSummary([]), E);
+  assert.throws(() => filterChainDcSummary(null as never), E);
+  assert.throws(
+    () => filterChainDcSummary(Array.from({ length: 17 }, () => ({ op: "lowpass", cutoffHz: 4, sampleRateHz: fs })) as never),
+    C
+  );
+  assert.throws(() => filterChainDcSummary([{ op: "nope", sampleRateHz: fs } as never]), B);
+  assert.throws(() => filterChainDcSummary([{ op: "lowpass", cutoffHz: 4 } as never]), B);
+  assert.throws(
+    () =>
+      filterChainDcSummary([
+        { op: "lowpass", cutoffHz: 4, sampleRateHz: fs },
+        { op: "lowpass", cutoffHz: 4, sampleRateHz: 64 },
+      ]),
+    B
+  );
+  assert.throws(() => filterChainDcSummary([{ op: "lowpass", cutoffHz: 64, sampleRateHz: fs }]), R);
+  assert.throws(
+    () => filterChainDcSummary([{ op: "biquad", kind: "lowpass2", cutoffHz: 8, q: 33, sampleRateHz: fs }]),
+    R
+  );
+  assert.throws(
+    () => filterChainDcSummary([{ op: "asymSmooth", attackCutoffHz: 2, releaseCutoffHz: 0, sampleRateHz: fs }]),
+    R
   );
 });

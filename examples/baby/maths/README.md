@@ -70,6 +70,48 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 34: chain DC gain summary — `FilterChainStageDcGain`, `FilterChainDcSummary`, `filterChainDcSummary`
+
+Frozen per-stage and total steady-state (DC) gain summary for a chain,
+composing shipped DC gain helpers with no new filtering arithmetic:
+`filterChainDcSummary(stages)` validates the stage list and one shared explicit
+finite `sampleRateHz` exactly as `filterChainStepResponse` does, then reports
+each stage as `{ index, op, dcGain }` (shipped `onePoleGain`, `biquadGain`,
+`bandLimitGain` at 0 Hz; time-varying `asymSmooth`/`slewLimit` stages are
+validated through their shipped runners and report steady-state unit gain 1)
+plus `chainDcGain` as the product of the stage gains. Inner helpers were
+factored into a shared `stageDcGain` so the summary and the step response use
+one identical gain path.
+
+Returns frozen `{ kind: "filterChainDcSummary", stageCount, sampleRateHz,
+stageGains, chainDcGain }` with `stageGains` frozen and each entry frozen;
+deterministic.
+
+Unlike `filterChainStepResponse`, the DC summary is defined for zero-DC
+chains: a stage gain and the product may be 0 (for example a one-pole
+highpass), while the step response still refuses such chains `RANGE`. Refusals
+follow the chain list contract (`EMPTY` for empty/non-array, `BAD_COUNT` above
+`CHAIN_LIMITS.maxStages`, `BAD_INPUT` for unknown/malformed stages, missing or
+mismatched rates), stage parameter refusals propagate unchanged, and
+non-finite stage/chain gains refuse `RANGE` defensively.
+
+**Honesty note:** biquad DC gains are exact products of the shipped
+coefficients rather than symbolic 1, so a peaking/notch stage at 0 Hz can
+report `0.9999999999999992`; the record reports exact evaluated values.
+
+Evidence (`lab_evidence.json` fingerprint `e583ee7a`, superseding
+`c11000c1`): the batch-24 chain (`lowpass 4 Hz`, `lowshelf 12 Hz q=√½ +6 dB`,
+`slewLimit 16/s`, all at `128 Hz`) reports stage DC gains `1.000000`,
+`1.995262`, `1.000000` and `chainDcGain = 1.995262...` matching
+`filterChainStepResponse.finalValue` exactly.
+
+Tests `tests/baby_maths_chain.test.ts` T9: frozen summary/array/entries,
+indexes and ops, hand shelf DC `10^(gainDb/20)`, product equals `chainDcGain`
+and equals step `finalValue`, zero-DC chain defined while step still refuses,
+determinism, and the full refusal matrix. `mustExport` and Layer C docs
+extended; demo adds `chainDcSummary` evidence with two `verify.mjs` gates.
+`npm test` **624/624 pass**.
+
 ## Batch 33: asymmetric smoothing time-design summary — `AsymSmoothTimeDesign`, `asymSmoothTimeDesign`
 
 Frozen one-call time-design summary for the asymmetric smoother, composing

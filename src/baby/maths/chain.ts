@@ -348,6 +348,43 @@ export interface FilterChainStepResponse extends StepResponseMetrics {
   readonly sampleRateHz: number;
 }
 
+function stageDcGain(stage: FilterChainStage, op: string, fs: number): number {
+  if (op === "lowpass" || op === "highpass") {
+    const os = stage as Extract<FilterChainStage, { op: "lowpass" | "highpass" }>;
+    return onePoleGain(0, { kind: os.op, cutoffHz: os.cutoffHz, sampleRateHz: fs });
+  }
+  if (op === "biquad") {
+    const bs = stage as Extract<FilterChainStage, { op: "biquad" }>;
+    return biquadGain(0, {
+      kind: bs.kind,
+      cutoffHz: bs.cutoffHz,
+      q: bs.q,
+      ...(bs.gainDb !== undefined ? { gainDb: bs.gainDb } : {}),
+      sampleRateHz: fs,
+    });
+  }
+  if (op === "bandLimit") {
+    const bs = stage as Extract<FilterChainStage, { op: "bandLimit" }>;
+    return bandLimitGain(0, {
+      lowCutoffHz: bs.lowCutoffHz,
+      highCutoffHz: bs.highCutoffHz,
+      sampleRateHz: fs,
+    });
+  }
+  if (op === "asymSmooth") {
+    const bs = stage as Extract<FilterChainStage, { op: "asymSmooth" }>;
+    asymSmoothSamples([0], {
+      attackCutoffHz: bs.attackCutoffHz,
+      releaseCutoffHz: bs.releaseCutoffHz,
+      sampleRateHz: fs,
+    });
+    return 1;
+  }
+  const bs = stage as Extract<FilterChainStage, { op: "slewLimit" }>;
+  slewLimitSamples([0], { maxRatePerSecond: bs.maxRatePerSecond, sampleRateHz: fs });
+  return 1;
+}
+
 /**
  * Unit-step response of a chain: the batch-19 sample-1 unit step
  * ([0, 1, 1, ...]) is run through filterChainSamples and measured by the
@@ -388,40 +425,7 @@ export function filterChainStepResponse(
   for (let i = 0; i < list.length; i++) {
     const stage = list[i]!;
     const op = stageOp(stage, i);
-    let dc: number;
-    if (op === "lowpass" || op === "highpass") {
-      const os = stage as Extract<FilterChainStage, { op: "lowpass" | "highpass" }>;
-      dc = onePoleGain(0, { kind: os.op, cutoffHz: os.cutoffHz, sampleRateHz: fs });
-    } else if (op === "biquad") {
-      const bs = stage as Extract<FilterChainStage, { op: "biquad" }>;
-      dc = biquadGain(0, {
-        kind: bs.kind,
-        cutoffHz: bs.cutoffHz,
-        q: bs.q,
-        ...(bs.gainDb !== undefined ? { gainDb: bs.gainDb } : {}),
-        sampleRateHz: fs,
-      });
-    } else if (op === "bandLimit") {
-      const bs = stage as Extract<FilterChainStage, { op: "bandLimit" }>;
-      dc = bandLimitGain(0, {
-        lowCutoffHz: bs.lowCutoffHz,
-        highCutoffHz: bs.highCutoffHz,
-        sampleRateHz: fs,
-      });
-    } else if (op === "asymSmooth") {
-      const bs = stage as Extract<FilterChainStage, { op: "asymSmooth" }>;
-      asymSmoothSamples([0], {
-        attackCutoffHz: bs.attackCutoffHz,
-        releaseCutoffHz: bs.releaseCutoffHz,
-        sampleRateHz: fs,
-      });
-      dc = 1;
-    } else {
-      const bs = stage as Extract<FilterChainStage, { op: "slewLimit" }>;
-      slewLimitSamples([0], { maxRatePerSecond: bs.maxRatePerSecond, sampleRateHz: fs });
-      dc = 1;
-    }
-    finalValue *= dc;
+    finalValue *= stageDcGain(stage, op, fs);
   }
   if (!isFin(finalValue) || finalValue === 0) {
     fail(
@@ -439,4 +443,73 @@ export function filterChainStepResponse(
     sampleRateHz: fs,
     ...m,
   }) as unknown as FilterChainStepResponse;
+}
+/** One stage's steady-state (DC) gain inside a chain summary. */
+export interface FilterChainStageDcGain {
+  readonly index: number;
+  readonly op: FilterChainStage["op"];
+  readonly dcGain: number;
+}
+
+/**
+ * Frozen per-stage DC gain table for a chain. Each LTI stage reports its
+ * shipped DC gain (onePoleGain, biquadGain, bandLimitGain at 0 Hz); each
+ * time-varying stage (asymSmooth, slewLimit) is validated through its shipped
+ * runner and reports its steady-state unit gain 1. chainDcGain is the product
+ * of the stage gains. Unlike filterChainStepResponse this summary is defined
+ * for zero-DC chains too (a stage gain and the product may be 0); every stage
+ * is still validated before any output exists. All stages must carry the same
+ * explicit finite sampleRateHz (BAD_INPUT when missing, non-finite or
+ * mismatched); stage list refusals follow filterChainSamples (EMPTY,
+ * BAD_COUNT, BAD_INPUT); stage parameter refusals propagate unchanged.
+ * Returns a frozen record with a frozen stageGains array of frozen entries.
+ */
+export function filterChainDcSummary(
+  stages: readonly FilterChainStage[],
+): FilterChainDcSummary {
+  const list = validateStages(stages);
+  let rate: number | undefined;
+  for (let i = 0; i < list.length; i++) {
+    const stage = list[i]!;
+    const declared = (stage as { readonly sampleRateHz?: number }).sampleRateHz;
+    if (!isFin(declared)) {
+      fail("BAD_INPUT", `filterChainDcSummary requires stages[${i}] to carry an explicit finite sampleRateHz`);
+    }
+    if (rate === undefined) rate = declared as number;
+    else if (rate !== (declared as number)) {
+      fail("BAD_INPUT", "all stages in filterChainDcSummary must share one sampleRateHz");
+    }
+  }
+  const fs = rate as number;
+  const stageGains: FilterChainStageDcGain[] = [];
+  let chainDcGain = 1;
+  for (let i = 0; i < list.length; i++) {
+    const stage = list[i]!;
+    const op = stageOp(stage, i);
+    const dcGain = stageDcGain(stage, op, fs);
+    if (!isFin(dcGain)) {
+      fail("RANGE", `stage ${i} (${op}) DC gain is non-finite`);
+    }
+    chainDcGain *= dcGain;
+    stageGains.push(Object.freeze({ index: i, op, dcGain }));
+  }
+  if (!isFin(chainDcGain)) {
+    fail("RANGE", `chain DC gain is non-finite`);
+  }
+  return Object.freeze({
+    kind: "filterChainDcSummary" as const,
+    stageCount: list.length,
+    sampleRateHz: fs,
+    stageGains: Object.freeze(stageGains),
+    chainDcGain,
+  }) as unknown as FilterChainDcSummary;
+}
+
+/** Frozen per-stage and total DC gain summary for a filter chain. */
+export interface FilterChainDcSummary {
+  readonly kind: "filterChainDcSummary";
+  readonly stageCount: number;
+  readonly sampleRateHz: number;
+  readonly stageGains: readonly FilterChainStageDcGain[];
+  readonly chainDcGain: number;
 }
