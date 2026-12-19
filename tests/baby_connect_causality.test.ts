@@ -169,3 +169,61 @@ test("I01 causality: runConnectDemo preserves modulation effects through save/re
   assert.equal(result.reloadTraceMatches, true, "save/reopen must preserve modulation effects");
   assert.equal(result.replayVerified, true, "recording must verify replay");
 });
+
+test("I01 causality: event feeds change output; removing events restores baseline", () => {
+  const evt = (t: number, value: number) => ({ time: makeRat(t, 1), kind: "event", value, priority: 0 });
+  const graph: PatchGraph = {
+    nodes: [node("voice", "demo.voice")],
+    wires: [],
+    modulations: [],
+    timebase: TIMEBASE,
+    seed: 0,
+  };
+  const withEvents: ExecuteRequest = {
+    graph,
+    registry: REG,
+    kernels: KERNELS(),
+    events: new Map([["voice.in", [evt(0, 0.9), evt(1, 0.1), evt(2, 0.5)]]]),
+    steps: 4,
+    dtMs: 1000 / 24,
+  };
+  const withoutEvents: ExecuteRequest = {
+    graph,
+    registry: REG,
+    kernels: KERNELS(),
+    steps: 4,
+    dtMs: 1000 / 24,
+  };
+  const withRun = executePatch(withEvents);
+  const withoutRun = executePatch(withoutEvents);
+  assert.ok(withRun.ok && withoutRun.ok, JSON.stringify({ withRun, withoutRun }));
+  if (!withRun.ok || !withoutRun.ok) return;
+  assert.notEqual(
+    withRun.traceHash,
+    withoutRun.traceHash,
+    "events must change the execution trace"
+  );
+  assert.equal(withRun.eventsAccepted, 3);
+});
+
+test("I01 causality: different event payloads produce different traces", () => {
+  const evt = (t: number, value: number) => ({ time: makeRat(t, 1), kind: "event", value, priority: 0 });
+  const graph: PatchGraph = {
+    nodes: [node("voice", "demo.voice")],
+    wires: [],
+    modulations: [],
+    timebase: TIMEBASE,
+    seed: 0,
+  };
+  const runA = executePatch({
+    graph, registry: REG, kernels: KERNELS(),
+    events: new Map([["voice.in", [evt(0, 0.9)]]]), steps: 2, dtMs: 1000 / 24,
+  });
+  const runB = executePatch({
+    graph, registry: REG, kernels: KERNELS(),
+    events: new Map([["voice.in", [evt(0, 0.1)]]]), steps: 2, dtMs: 1000 / 24,
+  });
+  assert.ok(runA.ok && runB.ok);
+  if (!runA.ok || !runB.ok) return;
+  assert.notEqual(runA.traceHash, runB.traceHash, "different event payloads must produce different traces");
+});
