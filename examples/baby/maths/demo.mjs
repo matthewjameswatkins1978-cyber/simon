@@ -91,6 +91,7 @@ import {
   slewLimitStepResponse,
   slewLimitRateForRiseTime,
   biquadBandwidthHz,
+  biquadCoefficients,
   reportToLatex,
   summaryToLatex,
   fitToLatex,
@@ -289,6 +290,55 @@ for (let i = 0; i < designX.length; i++) {
   if (d > designMaxDiff) designMaxDiff = d;
 }
 const designNyquistEdge = 1 - Math.exp(-Math.PI);
+
+// Batch 40: extreme Q/cutoff numerical quality. The half-angle numerator
+// keeps the lowpass2 cutoff coefficient accurate where 1 - cos(w0) cancels.
+const tinyCutoffHz = 1e-6;
+const tinyW0 = (2 * Math.PI * tinyCutoffHz) / FS_DESIGN;
+const tinyClosed = Math.pow(Math.sin(tinyW0 / 2), 2) / (1 + Math.sin(tinyW0) / (2 * Math.SQRT1_2));
+const tinyCoeff = biquadCoefficients({ kind: "lowpass2", cutoffHz: tinyCutoffHz, q: Math.SQRT1_2 }, FS_DESIGN);
+const tinyRel = Math.abs(tinyCoeff.b0 - tinyClosed) / tinyClosed;
+let anchorWorstRel = 0;
+let anchorWorstAt = "";
+for (const ek of ["peaking", "lowshelf", "highshelf"]) {
+  for (const eg of [-36, 0, 36]) {
+    for (const efc of [1e-4, 0.5, 63.999]) {
+      for (const eq of [0.04, 32]) {
+        const es = { kind: ek, cutoffHz: efc, q: eq, gainDb: eg, sampleRateHz: FS_DESIGN };
+        const eA = Math.pow(10, eg / 40);
+        const eAnchors =
+          ek === "peaking"
+            ? [[0, 1], [FS_DESIGN / 2, 1]]
+            : ek === "lowshelf"
+              ? [[0, eA * eA], [FS_DESIGN / 2, 1]]
+              : [[0, 1], [FS_DESIGN / 2, eA * eA]];
+        for (const [ef, ewant] of eAnchors) {
+          const egot = biquadGain(ef, es);
+          const erel = Math.abs(egot - ewant) / Math.max(1, Math.abs(ewant));
+          if (erel > anchorWorstRel) {
+            anchorWorstRel = erel;
+            anchorWorstAt = `${ek} g=${eg} fc=${efc} q=${eq} f=${ef}`;
+          }
+        }
+      }
+    }
+  }
+}
+const extremeCodeOf = (fn) => {
+  try {
+    fn();
+    return "none";
+  } catch (e) {
+    return e && e.code ? e.code : String(e);
+  }
+};
+const extremeRefusals = {
+  lowpassAtNyquist: extremeCodeOf(() => biquadResponse(64, { kind: "lowpass2", cutoffHz: 0.5, q: 32, sampleRateHz: FS_DESIGN })),
+  highpassAtDc: extremeCodeOf(() => biquadResponse(0, { kind: "highpass2", cutoffHz: 0.5, q: 32, sampleRateHz: FS_DESIGN })),
+  notchAtCutoff: extremeCodeOf(() => biquadResponse(0.5, { kind: "notch", cutoffHz: 0.5, q: 32, sampleRateHz: FS_DESIGN })),
+  bandpassAtNyquist: extremeCodeOf(() => biquadResponse(64, { kind: "bandpass", cutoffHz: 0.5, q: 32, sampleRateHz: FS_DESIGN })),
+};
+console.log(`  biquad extreme numerics: tiny lowpass2 b0 ${tinyCoeff.b0.toExponential(6)} vs closed ${tinyClosed.toExponential(6)} (rel ${tinyRel.toExponential(2)}), worst shelf/peaking anchor rel ${anchorWorstRel.toExponential(2)} at ${anchorWorstAt}; refusals ${Object.values(extremeRefusals).join("/")}`);
 
 // 9l. Band-limit cascade: one-pole highpass then lowpass on the control grid
 // Composing the two shipped one-pole sections removes DC drift and smooths
@@ -502,6 +552,15 @@ const report = {
     maxStep: slrDesign.maxStep,
     measuredRiseSeconds: slrDesignStep.riseTimeSeconds,
     measuredRiseSamples: slrDesignStep.riseTimeSamples,
+  },
+  biquadExtremeNumerics: {
+    tinyCutoffHz,
+    tinyB0: tinyCoeff.b0,
+    tinyClosed,
+    tinyRel,
+    anchorWorstRel,
+    anchorWorstAt,
+    refusals: extremeRefusals,
   },
   filters: {
     smoothedWalk: {

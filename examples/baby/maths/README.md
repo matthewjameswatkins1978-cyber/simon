@@ -70,6 +70,44 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 40: biquad extreme Q/cutoff numerics — half-angle numerators, bounded anchors
+
+Numerical-quality pass on the two-pole section at extreme Q and cutoff.
+
+**Source change (`src/baby/maths/biquad.ts`):** `1 - cos w0` and `1 + cos w0`
+in the RBJ numerators are now evaluated through half-angle identities
+(`2 sin^2(w0/2)` / `2 cos^2(w0/2)`), and `cos w0` itself as
+`1 - 2 sin^2(w0/2)`, so the central coefficient stops cancelling to 0 where
+`Math.cos(w0)` rounds to 1. The degenerate guard now tests the half-angle
+term and its refusal message says so. The shelf coefficient formulas keep
+their published RBJ shape (a `d = 1 - cos w0` rewrite measured no anchor
+improvement and was reverted). All existing coefficient, response, step and
+design tests pass unchanged.
+
+**Measured effect:** at `lowpass2`, cutoff `1e-6 Hz`, `q = sqrt(1/2)`, the
+normalised `b0` matches the half-angle closed form
+`sin^2(w0/2) / (1 + alpha)` exactly (relative error `0`, pinned `< 1e-9`);
+the plain `1 - cos(w0)` path is off by ~1.4% there. Cutoffs below the old
+cancellation edge (~`3e-7 Hz` at 128 Hz) are now refused by the z-plane
+stability check instead of the degenerate-coefficient guard — still `RANGE`,
+still before any coefficient escapes.
+
+**Tests (`tests/baby_maths_biquad.test.ts` T31):** every extreme-grid
+coefficient (8 kinds x cutoffs `1e-4`/`0.5`/`63.999` x q `0.01`..`32`) is
+finite and every non-refusing probe returns a finite, phase-normalised,
+delay-consistent response with refusals limited to documented zero-numerator
+`RANGE`; explicit refusal table at `fc = 0.5`, `q = 32` (lowpass2@Nyquist,
+highpass2/bandpass@DC, bandpass@Nyquist, notch@fc) with finite anchors for
+the rest; shelf/peaking DC and Nyquist anchors within `1e-3` relative
+(measured worst on this grid `8.46e-5`, highshelf `-36 dB`, `fc 1e-4`,
+`q 0.04`); tiny-cutoff half-angle numerator accuracy; determinism.
+
+Evidence (`lab_evidence.json` fingerprint `2084f264`, superseding
+`f4ce79e4`): `biquadExtremeNumerics` bundles `tinyRel = 0`,
+`anchorWorstRel = 8.46e-5` with its witness, and the four documented
+`RANGE` refusal codes, replayed by two `verify.mjs` gates.
+`npm test` **630/630 pass**.
+
 ## Batch 39: chain capability descriptor — `FilterChainCapabilities`, `filterChainCapabilities`
 
 Frozen capability descriptor for a chain stage list, composed from the shipped

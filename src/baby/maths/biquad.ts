@@ -113,16 +113,23 @@ export function biquadCoefficients(spec: BiquadSpec, sampleRateHz: number): Biqu
     fail("RANGE", `cutoffHz ${spec.cutoffHz} must stay below Nyquist (${sampleRateHz / 2} Hz)`);
   }
   const w0 = (2 * Math.PI * spec.cutoffHz) / sampleRateHz;
-  const cosW0 = Math.cos(w0);
+  // Half-angle identities keep (1 - cos w0) and (1 + cos w0) accurate when
+  // w0 is tiny or close to pi, avoiding cancellation in the RBJ numerators.
+  const sinHalfW0 = Math.sin(w0 / 2);
+  const cosHalfW0 = Math.cos(w0 / 2);
+  const oneMinusCosW0 = 2 * sinHalfW0 * sinHalfW0;
+  const onePlusCosW0 = 2 * cosHalfW0 * cosHalfW0;
+  const cosW0 = 1 - oneMinusCosW0;
   const sinW0 = Math.sin(w0);
   const alpha = sinW0 / (2 * spec.q);
-  // Central coefficient (1 - cos w0) must be representable: when it rounds
-  // to 0 the section degenerates (zero numerator, poles at z = 1) and the
-  // steady-DC prime would divide by 0.
-  if (!(alpha > 0) || !(1 - cosW0 > 0)) {
+  // The half-angle form keeps the central coefficient representable far below
+  // the point where 1 - cos w0 cancels to 0 in double precision; the guard
+  // still refuses if it ever underflows (zero numerator, poles at z = 1) or
+  // if alpha underflows, so the steady-DC prime can never divide by 0.
+  if (!(alpha > 0) || !(oneMinusCosW0 > 0)) {
     fail(
       "RANGE",
-      `cutoffHz ${spec.cutoffHz} is too small relative to sampleRateHz ${sampleRateHz}: 1 - cos w0 rounds to 0 (coefficients degenerate)`,
+      `cutoffHz ${spec.cutoffHz} is too small relative to sampleRateHz ${sampleRateHz}: the half-angle numerator underflows to 0 (coefficients degenerate)`,
     );
   }
   let b0: number;
@@ -133,16 +140,16 @@ export function biquadCoefficients(spec: BiquadSpec, sampleRateHz: number): Biqu
   let a2n: number;
   if (kind === "lowpass2") {
     a0 = 1 + alpha;
-    b0 = (1 - cosW0) / 2;
-    b1 = 1 - cosW0;
-    b2 = (1 - cosW0) / 2;
+    b0 = oneMinusCosW0 / 2;
+    b1 = oneMinusCosW0;
+    b2 = oneMinusCosW0 / 2;
     a1n = -2 * cosW0;
     a2n = 1 - alpha;
   } else if (kind === "highpass2") {
     a0 = 1 + alpha;
-    b0 = (1 + cosW0) / 2;
-    b1 = -(1 + cosW0);
-    b2 = (1 + cosW0) / 2;
+    b0 = onePlusCosW0 / 2;
+    b1 = -onePlusCosW0;
+    b2 = onePlusCosW0 / 2;
     a1n = -2 * cosW0;
     a2n = 1 - alpha;
   } else if (kind === "bandpass") {

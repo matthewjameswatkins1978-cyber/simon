@@ -39,6 +39,7 @@ import {
   biquadResponse,
   biquadQForBandwidth,
   biquadBandwidthHz,
+  biquadCoefficients,
   onePoleStepResponse,
   biquadStepResponse,
   biquadTimeDesign,
@@ -1176,6 +1177,59 @@ check(
     ccpEv.allLti === false &&
     ccpEv.supportsResponse === false &&
     ccpEv.supportsStepResponse === true
+);
+
+// batch 40: extreme Q/cutoff numerics replay and hold bounded-anchor identities
+const bxEv = file.evidence.biquadExtremeNumerics;
+const bxW0 = (2 * Math.PI * bxEv.tinyCutoffHz) / 128;
+const bxClosed = Math.pow(Math.sin(bxW0 / 2), 2) / (1 + Math.sin(bxW0) / (2 * Math.SQRT1_2));
+const bxTiny = biquadCoefficients({ kind: "lowpass2", cutoffHz: bxEv.tinyCutoffHz, q: Math.SQRT1_2 }, 128);
+const bxRel = Math.abs(bxTiny.b0 - bxClosed) / bxClosed;
+let bxWorst = 0;
+let bxAt = "";
+for (const ek of ["peaking", "lowshelf", "highshelf"]) {
+  for (const eg of [-36, 0, 36]) {
+    for (const efc of [1e-4, 0.5, 63.999]) {
+      for (const eq of [0.04, 32]) {
+        const es = { kind: ek, cutoffHz: efc, q: eq, gainDb: eg, sampleRateHz: 128 };
+        const eA = Math.pow(10, eg / 40);
+        const eAnchors =
+          ek === "peaking"
+            ? [[0, 1], [128 / 2, 1]]
+            : ek === "lowshelf"
+              ? [[0, eA * eA], [128 / 2, 1]]
+              : [[0, 1], [128 / 2, eA * eA]];
+        for (const [ef, ewant] of eAnchors) {
+          const erel = Math.abs(biquadGain(ef, es) - ewant) / Math.max(1, Math.abs(ewant));
+          if (erel > bxWorst) {
+            bxWorst = erel;
+            bxAt = `${ek} g=${eg} fc=${efc} q=${eq} f=${ef}`;
+          }
+        }
+      }
+    }
+  }
+}
+check(
+  "biquadExtremeNumerics replays from the shipped modules",
+  bxTiny.b0 === bxEv.tinyB0 &&
+    bxClosed === bxEv.tinyClosed &&
+    bxRel === bxEv.tinyRel &&
+    bxWorst === bxEv.anchorWorstRel &&
+    bxAt === bxEv.anchorWorstAt
+);
+check(
+  "biquadExtremeNumerics identities hold in the bundled evidence",
+  bxEv.tinyCutoffHz === 1e-6 &&
+    bxEv.tinyRel < 1e-9 &&
+    bxEv.anchorWorstRel < 1e-3 &&
+    bxTiny.b0 > 0 &&
+    Number.isFinite(bxTiny.a1) &&
+    Math.abs(bxTiny.a2) < 1 &&
+    bxEv.refusals.lowpassAtNyquist === "RANGE" &&
+    bxEv.refusals.highpassAtDc === "RANGE" &&
+    bxEv.refusals.notchAtCutoff === "RANGE" &&
+    bxEv.refusals.bandpassAtNyquist === "RANGE"
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

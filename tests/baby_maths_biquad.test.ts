@@ -973,3 +973,112 @@ test("T30: biquadTimeDesign bundles coefficients, DC gain and step metrics witho
   assert.throws(() => biquadTimeDesign({ ...spec, q: 33 }, 256), R);
   assert.throws(() => biquadTimeDesign({ ...spec, cutoffHz: 64 }, 256), R);
 });
+
+
+test("T31: extreme Q/cutoff numerics — half-angle numerators, bounded anchors, finite responses", () => {
+  const R = throwsCode("RANGE");
+  const allKinds: readonly BiquadSpec["kind"][] = [
+    "lowpass2",
+    "highpass2",
+    "bandpass",
+    "notch",
+    "allpass",
+    "peaking",
+    "lowshelf",
+    "highshelf",
+  ];
+  const gainKinds = new Set(["peaking", "lowshelf", "highshelf"]);
+  const extremeFc = [1e-4, 0.5, 63.999];
+  const extremeQ = [0.01, 0.04, Math.SQRT1_2, 2, 32];
+  const probeF = [0, 1e-6, 63.999, 64];
+  // 1) every extreme-grid coefficient is finite and every non-refusing probe
+  //    returns a finite, phase-normalised, delay-consistent response; any
+  //    refusal is the documented zero-numerator RANGE, never a crash.
+  for (const kind of allKinds) {
+    for (const cutoffHz of extremeFc) {
+      for (const qv of extremeQ) {
+        const spec: BiquadSpec & { sampleRateHz: number } = gainKinds.has(kind)
+          ? { kind, cutoffHz, q: qv, gainDb: kind === "peaking" ? 6 : -6, sampleRateHz: fs }
+          : { kind, cutoffHz, q: qv, sampleRateHz: fs };
+        const c = biquadCoefficients(spec, fs);
+        assert.ok(
+          [c.b0, c.b1, c.b2, c.a1, c.a2].every(Number.isFinite),
+          `${kind} fc=${cutoffHz} q=${qv} coefficients ${JSON.stringify(c)}`,
+        );
+        for (const f of probeF) {
+          try {
+            const r = biquadResponse(f, spec);
+            assert.ok(
+              [r.magnitude, r.phaseRad, r.groupDelaySamples, r.groupDelaySeconds].every(Number.isFinite),
+              `${kind} fc=${cutoffHz} q=${qv} f=${f} response ${JSON.stringify(r)}`,
+            );
+            assert.ok(r.phaseRad > -Math.PI && r.phaseRad <= Math.PI, `${kind} f=${f} phase ${r.phaseRad}`);
+            assert.ok(
+              Math.abs(r.groupDelaySeconds - r.groupDelaySamples / fs) < 1e-15,
+              `${kind} f=${f} delay relation`,
+            );
+          } catch (e) {
+            assert.ok(
+              e instanceof DataBoundaryError && e.code === "RANGE",
+              `${kind} fc=${cutoffHz} q=${qv} f=${f} unexpected error ${String(e)}`,
+            );
+          }
+        }
+      }
+    }
+  }
+  // 2) documented zero-numerator refusals at fc = 0.5 Hz, q = 32 stay RANGE,
+  //    and the corresponding finite anchors are exact where claimed.
+  const rep = (kind: BiquadSpec["kind"], gainDb?: number): BiquadSpec & { sampleRateHz: number } =>
+    gainDb === undefined
+      ? { kind, cutoffHz: 0.5, q: 32, sampleRateHz: fs }
+      : { kind, cutoffHz: 0.5, q: 32, gainDb, sampleRateHz: fs };
+  assert.throws(() => biquadResponse(64, rep("lowpass2")), R, "lowpass2 at Nyquist");
+  assert.throws(() => biquadResponse(0, rep("highpass2")), R, "highpass2 at DC");
+  assert.throws(() => biquadResponse(0, rep("bandpass")), R, "bandpass at DC");
+  assert.throws(() => biquadResponse(64, rep("bandpass")), R, "bandpass at Nyquist");
+  assert.throws(() => biquadResponse(0.5, rep("notch")), R, "notch at fc");
+  const lp = biquadResponse(0, rep("lowpass2"));
+  assert.ok(Math.abs(lp.magnitude - 1) < 1e-12, `lowpass2 DC ${lp.magnitude}`);
+  const ap = biquadResponse(0.5, rep("allpass"));
+  assert.ok(Math.abs(ap.magnitude - 1) < 1e-9, `allpass unit magnitude ${ap.magnitude}`);
+  for (const kind of ["peaking", "lowshelf", "highshelf"] as const) {
+    const r = biquadResponse(0.5, rep(kind, 6));
+    assert.ok(Number.isFinite(r.magnitude) && r.magnitude > 0, `${kind} fc magnitude ${r.magnitude}`);
+  }
+  // 3) anchor accuracy at cutoffs >= 1e-4 Hz stays within 1e-3 relative
+  //    (measured worst on this grid: 8.5e-5 at highshelf -36 dB, fc 1e-4, q 0.04).
+  for (const kind of ["peaking", "lowshelf", "highshelf"] as const) {
+    for (const g of [-36, 0, 36]) {
+      for (const cutoffHz of [1e-4, 0.5, 63.999]) {
+        for (const qv of [0.04, 32]) {
+          const spec = { kind, cutoffHz, q: qv, gainDb: g, sampleRateHz: fs };
+          const A = Math.pow(10, g / 40);
+          const anchors: readonly (readonly [number, number])[] =
+            kind === "peaking"
+              ? [[0, 1], [fs / 2, 1]]
+              : kind === "lowshelf"
+                ? [[0, A * A], [fs / 2, 1]]
+                : [[0, 1], [fs / 2, A * A]];
+          for (const [f, want] of anchors) {
+            const got = biquadGain(f, spec);
+            const rel = Math.abs(got - want) / Math.max(1, Math.abs(want));
+            assert.ok(rel < 1e-3, `${kind} g=${g} fc=${cutoffHz} q=${qv} f=${f} got ${got} want ${want} rel ${rel}`);
+          }
+        }
+      }
+    }
+  }
+  // 4) tiny-cutoff lowpass2 numerator uses the half-angle form: it matches the
+  //    closed form sin^2(w0/2) / (1 + alpha) to 1e-9, where the plain
+  //    1 - cos(w0) expression loses ~1.4% at this cutoff.
+  const tinyFc = 1e-6;
+  const w0 = (2 * Math.PI * tinyFc) / fs;
+  const closed = Math.pow(Math.sin(w0 / 2), 2) / (1 + Math.sin(w0) / (2 * Math.SQRT1_2));
+  const tiny = biquadCoefficients({ kind: "lowpass2", cutoffHz: tinyFc, q: Math.SQRT1_2 }, fs);
+  assert.ok(tiny.b0 > 0, `tiny-cutoff b0 ${tiny.b0}`);
+  const rel = Math.abs(tiny.b0 - closed) / closed;
+  assert.ok(rel < 1e-9, `tiny-cutoff b0 ${tiny.b0} vs closed ${closed} rel ${rel}`);
+  // deterministic
+  assert.deepEqual(biquadCoefficients({ kind: "lowpass2", cutoffHz: tinyFc, q: Math.SQRT1_2 }, fs), tiny);
+});
