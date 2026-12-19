@@ -280,3 +280,29 @@ test("validateCreativeComponentContract catches malformed contracts", () => {
   const valid = { ...SRC, componentId: "baby.connect.test_valid" };
   assert.deepEqual(validateCreativeComponentContract(valid), []);
 });
+test("analysePatch truncates warnings at MAX_REPORT_WARNINGS (32)", () => {
+  // Build a graph with many incompatible wires to exceed 32 diagnostics.
+  const MANY = Array.from({ length: 40 }, (_, i) =>
+    node(`m${i}`, "demo.src")
+  );
+  const SINK_MANY = component("demo.sink_many", [port({ name: "in", direction: "in", unit: "hz" })], []);
+  const regMany = connectRegistry([SRC, SINK_MANY]);
+  const wires = Array.from({ length: 40 }, (_, i) => ({
+    id: `w${i}`,
+    fromNode: `m${i}`,
+    fromPort: "out",
+    toNode: "sink",
+    toPort: "in",
+  }));
+  // All 40 wires target the same input (DUPLICATE_INPUT_WIRE) + unit mismatch.
+  const graph: PatchGraph = {
+    nodes: [...MANY, node("sink", "demo.sink_many")],
+    wires,
+    modulations: [],
+    timebase: TIMEBASE,
+    seed: 0,
+  };
+  const report = analysePatch(graph, regMany);
+  assert.ok(report.warnings.length <= 32, `warnings ${report.warnings.length} exceed MAX_REPORT_WARNINGS`);
+  assert.ok(report.warnings.length > 0);
+});
