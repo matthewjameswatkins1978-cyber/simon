@@ -313,6 +313,20 @@ const BUILTIN_KERNELS = new Map<string, NodeKernel>([
   ],
   ["baby.connect.adapter.wrap_list", (inputs, _ctx) => new Map<string, SignalValue>([["out", [asNumber(inputs.get("in"))]]])],
   ["baby.connect.adapter.sanitize_data", (inputs, _ctx) => new Map<string, SignalValue>([["out", inputs.get("in") ?? null]])],
+  [
+    "baby.connect.adapter.control_signal_to_control",
+    (inputs, ctx) => {
+      const raw = inputs.get("in");
+      const signal = raw as { carrierHz?: number; control?: readonly { x?: number; envelope?: number }[] } | undefined;
+      const points = signal?.control ?? [];
+      const point = points[ctx.step % Math.max(1, points.length)];
+      const x = typeof point?.x === "number" ? point.x : 0;
+      const env = typeof point?.envelope === "number" ? point.envelope : 1;
+      const gain = numParam(ctx.params, "gain", 1);
+      const out = x * env * gain;
+      return new Map<string, SignalValue>([["out", Math.max(-1, Math.min(1, out))]]);
+    },
+  ],
 ]);
 
 export function builtinKernelFor(componentId: string): NodeKernel | undefined {

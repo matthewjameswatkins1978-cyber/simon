@@ -248,6 +248,17 @@ function adapter(
 
 const NUM = TYPE_NUM;
 
+/** Provisional control-signal wire type (mirrors baby.maths.control-signal.v1). */
+export const TYPE_CONTROL_SIGNAL_POINT: SimonType = typeRecord({
+  t: TYPE_NUM,
+  x: TYPE_NUM,
+  envelope: TYPE_NUM,
+});
+export const TYPE_CONTROL_SIGNAL_V1: SimonType = typeRecord({
+  carrierHz: TYPE_NUM,
+  control: typeList(TYPE_CONTROL_SIGNAL_POINT),
+});
+
 export const ADAPTER_CATALOG: readonly AdapterCatalogEntry[] = Object.freeze([
   adapter("event_to_trigger", "Impulse trigger per event record", { simonType: TYPE_CONNECT_EVENT, signalKind: "event", rate: "event", unit: "none" }, { simonType: NUM, signalKind: "trigger", rate: "event", unit: "norm" }),
   adapter(
@@ -278,6 +289,12 @@ export const ADAPTER_CATALOG: readonly AdapterCatalogEntry[] = Object.freeze([
   adapter("range_map_clamp", "Explicit bounded range map with clamp", { simonType: NUM, signalKind: "control", rate: "control", unit: "none" }, { simonType: NUM, signalKind: "control", rate: "control", unit: "none" }),
   adapter("wrap_list", "Wrap a single value into a one-element list", { simonType: NUM, signalKind: "scalar", rate: "static", unit: "none" }, { simonType: typeList(NUM), signalKind: "scalar", rate: "static", unit: "none", cardinality: "list" }),
   adapter("sanitize_data", "Explicit sanitiser: clears taint on structured data", { simonType: TYPE_TEXT, signalKind: "data", rate: "event", unit: "none" }, { simonType: TYPE_TEXT, signalKind: "data", rate: "event", unit: "none" }, { sanitizes: true }),
+  adapter(
+    "control_signal_to_control",
+    "Bridge baby.maths.control-signal.v1 (carrierHz + per-step {t, x, envelope}) to a control-rate numeric output: x * envelope * gain at each step",
+    { simonType: TYPE_CONTROL_SIGNAL_V1, signalKind: "data", rate: "static", unit: "none", cardinality: "single" },
+    { simonType: NUM, signalKind: "control", rate: "control", unit: "norm", numericRateHz: 24, range: { min: -1, max: 1 } }
+  ),
 ]);
 
 export const ADAPTER_BY_ID: ReadonlyMap<string, AdapterCatalogEntry> = new Map(
