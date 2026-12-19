@@ -385,5 +385,35 @@ check(
     slw.passThroughWhenLarge === true
 );
 
+// batch 18: the bundled shelf summary must replay from the shipped biquad
+// family: DC/fc/Nyquist gains are A^2, A, 1 (swapped for highshelf) and a
+// constant stream is primed to the lowshelf DC gain exactly within rounding
+const shf = file.evidence.shelf;
+const shfA = Math.pow(10, shf.gainDb / 40);
+const shfLowSpec = { kind: "lowshelf", cutoffHz: shf.cutoffHz, q: shf.q, gainDb: shf.gainDb, sampleRateHz: shf.sampleRateHz };
+const shfHighSpec = { ...shfLowSpec, kind: "highshelf" };
+const shfVals = {
+  lowDc: biquadGain(0, shfLowSpec),
+  lowFc: biquadGain(shf.cutoffHz, shfLowSpec),
+  lowNyq: biquadGain(shf.sampleRateHz / 2, shfLowSpec),
+  highDc: biquadGain(0, shfHighSpec),
+  highFc: biquadGain(shf.cutoffHz, shfHighSpec),
+  highNyq: biquadGain(shf.sampleRateHz / 2, shfHighSpec),
+};
+check(
+  "shelf summary replays from the shipped modules",
+  Object.entries(shfVals).every(([k, v]) => Math.abs(v - shf[k]) < 1e-12 * shfA * shfA)
+);
+check(
+  "shelf identities hold in the bundled evidence",
+  Math.abs(shf.lowDc - shfA * shfA) < 1e-12 * shfA * shfA &&
+    Math.abs(shf.highNyq - shfA * shfA) < 1e-12 * shfA * shfA &&
+    Math.abs(shf.lowNyq - 1) < 1e-12 &&
+    Math.abs(shf.highDc - 1) < 1e-12 &&
+    Math.abs(shf.lowFc - shfA) < 1e-12 * shfA &&
+    Math.abs(shf.highFc - shfA) < 1e-12 * shfA &&
+    Math.abs(shf.constantFirst - shf.lowDc) < 1e-12 * shfA * shfA
+);
+
 console.log(ok ? "verification: PASS" : "verification: FAIL");
 process.exitCode = ok ? 0 : 1;

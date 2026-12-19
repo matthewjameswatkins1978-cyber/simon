@@ -70,6 +70,62 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 18: shelving biquads — `lowshelf` and `highshelf`
+
+Two new `BiquadKind` members roll off a plateau boost or cut instead of
+forming a peak: `lowshelf` (gain on the low side, unity at Nyquist) and
+`highshelf` (unity at DC, gain on the high side). Both use the **RBJ
+cookbook shelf formulas in their Q-variant** (`alpha = sin(w0)/(2Q)`) with the
+existing spec shape `{ kind, cutoffHz, q, gainDb, sampleRateHz? }`:
+
+```
+A  = 10^(gainDb/40),  s = 2*sqrt(A)*alpha,  c = cos(w0),  w0 = 2*pi*fc/fs
+lowshelf:  b = A*[(A+1)-(A-1)c + s, 2((A-1)-(A+1)c), (A+1)-(A-1)c - s] / a0
+           a = [(A+1)+(A-1)c + s, -2((A-1)+(A+1)c), (A+1)+(A-1)c - s] / a0
+highshelf: same with c negated (b1/a1 signs flip accordingly)
+```
+
+- **Exact anchor gains:** `lowshelf` has DC gain `A^2 = 10^(gainDb/20)`
+  (the plateau), Nyquist gain `1`, and gain `A = 10^(gainDb/40)` at `fc`
+  (half the plateau in dB). `highshelf` swaps DC and Nyquist. Verified by
+  probe and tests to within `1e-12` relative.
+- **Shape:** with the Butterworth value `q = 1/sqrt(2)` the shelf transition
+  is monotone with **no overshoot** beyond the plateau gain (checked across a
+  13-frequency sweep in T18). Larger `q` steepens the transition at the cost
+  of resonant overshoot near the corner; the shared `q <= 32` cap and z-plane
+  stability check still apply.
+- **Shared contract unchanged:** `gainDb` is required (missing/NaN →
+  `BAD_INPUT`) and bounded `|gainDb| <= 36` (`RANGE`); other kinds still
+  refuse `gainDb`; cutoff in `(0, Nyquist)`, degenerate-cutoff refusal,
+  steady-DC priming (a constant stream starts at the exact DC gain from
+  sample 0), overflow refusal, and the control-record path (envelope copied
+  unfiltered, record + **control array** frozen — note `biquadControl` does
+  not freeze the individual points, unlike the one-pole family's
+  `filterControl`) all inherit. Generator gains the `dB<gainDb>` tag for
+  shelves (`+ biquad:lowshelf@8Hz Q2 dB6`) and `method` names the shelf kind.
+- **Honesty:** the bilinear transform prewarps frequency — exact at `fc`,
+  approximately analog elsewhere; approximate double arithmetic throughout.
+
+Evidence from the demo / evidence bundle (`lab_evidence.json` fingerprint
+`766368c1`, superseding `a76a3cf6`; 128 Hz grid, 12 dB at 8 Hz, q =
+`1/sqrt(2)`):
+- `lowshelf`: DC `3.9811` (= `10^(12/20)`), fc `1.9953` (= `10^(12/40)`),
+  Nyquist `1.0000`.
+- `highshelf`: DC `1.0000`, fc `1.9953`, Nyquist `3.9811`.
+- Constant stream `[1, 1, 1, 1]` through the lowshelf: first sample `3.9811`
+  (steady-DC priming exact within rounding).
+
+Tests T18–T19 (`tests/baby_maths_biquad.test.ts`): independent hand RBJ
+shelf coefficient oracle across both kinds × gains `[-9, 0, 6, 12]` × q
+`[0.5, 1/sqrt(2), 2]` × cutoffs `[4, 8, 20]`; DC/fc/Nyquist gain checks;
+Butterworth monotonicity and bound sweep for both shelves; constant-stream
+priming; refusal matrix (missing/NaN/over-cap gainDb, gainDb on lowpass2,
+q cap, Nyquist cutoff, q = 0, unknown kind); `±36 dB` boundary stability;
+control-record generator/method/envelope/grid/frozen checks and sample-path
+equality. Index Layer C docs + diagnostics updated. Demo §9p adds `shelf` to
+the evidence bundle with two `verify.mjs` replay gates. `npm test` 599/599
+pass.
+
 ## Batch 17: slew-rate limiter (`slewLimitSamples`, `slewLimitControl`)
 
 Attack/release smoothing changes how fast a curve approaches its target; the

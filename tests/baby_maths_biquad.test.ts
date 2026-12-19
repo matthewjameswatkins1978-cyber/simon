@@ -558,3 +558,139 @@ test("T17: design helper refusals", () => {
     assert.throws(() => biquadBandwidthHz(q, fcv, fsr), R, `bandwidthHz(${q}, ${fcv}, ${fsr}) refuses`);
   }
 });
+test("T18: shelf coefficients match the hand RBJ Q-variant and hit DC, fc and Nyquist gains", () => {
+  const fsd = 128;
+  for (const kind of ["lowshelf", "highshelf"] as const) {
+    for (const gainDb of [-9, 0, 6, 12]) {
+      for (const qv of [0.5, Math.SQRT1_2, 2]) {
+        for (const fcv of [4, 8, 20]) {
+          const spec: BiquadSpec = { kind, cutoffHz: fcv, q: qv, gainDb };
+          const got = biquadCoefficients(spec, fsd);
+          // hand RBJ Q-variant shelf formulas
+          const A = Math.pow(10, gainDb / 40);
+          const w0 = (2 * Math.PI * fcv) / fsd;
+          const c = Math.cos(w0);
+          const alpha = Math.sin(w0) / (2 * qv);
+          const s = 2 * Math.sqrt(A) * alpha;
+          const ap1 = A + 1;
+          const am1 = A - 1;
+          let b0: number, b1: number, b2: number, a0: number, a1n: number, a2n: number;
+          if (kind === "lowshelf") {
+            a0 = ap1 + am1 * c + s;
+            b0 = A * (ap1 - am1 * c + s);
+            b1 = 2 * A * (am1 - ap1 * c);
+            b2 = A * (ap1 - am1 * c - s);
+            a1n = -2 * (am1 + ap1 * c);
+            a2n = ap1 + am1 * c - s;
+          } else {
+            a0 = ap1 - am1 * c + s;
+            b0 = A * (ap1 + am1 * c + s);
+            b1 = -2 * A * (am1 + ap1 * c);
+            b2 = A * (ap1 + am1 * c - s);
+            a1n = 2 * (am1 - ap1 * c);
+            a2n = ap1 - am1 * c - s;
+          }
+          const want = { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: a1n / a0, a2: a2n / a0 };
+          for (const key of ["b0", "b1", "b2", "a1", "a2"] as const) {
+            assert.ok(
+              Math.abs(got[key] - want[key]) < 1e-12 * Math.max(1, Math.abs(want[key])),
+              `${kind} ${gainDb}dB q=${qv} fc=${fcv} ${key}: ${got[key]} vs ${want[key]}`,
+            );
+          }
+          const full: BiquadSpec & { sampleRateHz: number } = { ...spec, sampleRateHz: fsd };
+          const g0 = biquadGain(0, full);
+          const gc = biquadGain(fcv, full);
+          const gn = biquadGain(fsd / 2, full);
+          const wantDC = kind === "lowshelf" ? A * A : 1;
+          const wantNyq = kind === "lowshelf" ? 1 : A * A;
+          assert.ok(Math.abs(g0 - wantDC) < 1e-12 * A * A, `${kind} ${gainDb}dB DC gain ${g0} vs ${wantDC}`);
+          assert.ok(Math.abs(gc - A) < 1e-12 * A, `${kind} ${gainDb}dB fc gain ${gc} vs A=${A}`);
+          assert.ok(Math.abs(gn - wantNyq) < 1e-12 * A * A, `${kind} ${gainDb}dB Nyquist gain ${gn} vs ${wantNyq}`);
+        }
+      }
+    }
+  }
+  // Butterworth-q shelf (q = 1/sqrt2): monotone transition with no overshoot
+  // beyond the plateau gain, and constant streams primed to the exact DC gain
+  const bw: BiquadSpec & { sampleRateHz: number } = {
+    kind: "lowshelf",
+    cutoffHz: 8,
+    q: Math.SQRT1_2,
+    gainDb: 12,
+    sampleRateHz: 128,
+  };
+  const A = Math.pow(10, 12 / 40);
+  let prev = biquadGain(0, bw);
+  assert.ok(Math.abs(prev - A * A) < 1e-9 * A * A, `low shelf DC ${prev} vs ${A * A}`);
+  for (const f of [0.5, 1, 2, 4, 6, 8, 10, 12, 16, 24, 32, 48, 64]) {
+    const g = biquadGain(f, bw);
+    assert.ok(g <= prev + 1e-12, `low shelf monotone nonincreasing at ${f} Hz: ${g} vs ${prev}`);
+    assert.ok(g >= 1 - 1e-12 && g <= A * A + 1e-12, `low shelf bounded at ${f} Hz: ${g}`);
+    prev = g;
+  }
+  const flat = [1, 1, 1, 1, 1, 1, 1, 1];
+  const lowOut = biquadSamples(flat, bw);
+  assert.ok(Math.abs(lowOut[0]! - A * A) < 1e-9, `low shelf constant primed to DC gain: ${lowOut[0]} vs ${A * A}`);
+  const hi: BiquadSpec & { sampleRateHz: number } = { ...bw, kind: "highshelf" };
+  let prevHi = biquadGain(0, hi);
+  for (const f of [0.5, 1, 2, 4, 6, 8, 10, 12, 16, 24, 32, 48, 64]) {
+    const g = biquadGain(f, hi);
+    assert.ok(g + 1e-12 >= prevHi, `high shelf monotone nondecreasing at ${f} Hz: ${g} vs ${prevHi}`);
+    assert.ok(g >= 1 - 1e-12 && g <= A * A + 1e-12, `high shelf bounded at ${f} Hz: ${g}`);
+    prevHi = g;
+  }
+  const hiOut = biquadSamples(flat, hi);
+  assert.ok(Math.abs(hiOut[0]! - 1) < 1e-9, `high shelf constant primed to DC gain 1: ${hiOut[0]}`);
+});
+
+test("T19: shelf refusals, boundary acceptance, and control-record records", () => {
+  const fsd = 128;
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  // requiring a finite gainDb, the shared +/-36 dB cap, and the shared Q cap
+  assert.throws(() => biquadCoefficients({ kind: "lowshelf", cutoffHz: 8, q: 1 }, fsd), B, "lowshelf without gainDb");
+  assert.throws(() => biquadCoefficients({ kind: "highshelf", cutoffHz: 8, q: 1 }, fsd), B, "highshelf without gainDb");
+  assert.throws(
+    () => biquadCoefficients({ kind: "lowshelf", cutoffHz: 8, q: 1, gainDb: Number.NaN }, fsd),
+    B,
+    "shelf NaN gainDb",
+  );
+  assert.throws(
+    () => biquadCoefficients({ kind: "lowshelf", cutoffHz: 8, q: 1, gainDb: BIQUAD_LIMITS.maxGainDb + 1 }, fsd),
+    R,
+    "lowshelf gainDb over cap",
+  );
+  assert.throws(
+    () => biquadCoefficients({ kind: "highshelf", cutoffHz: 8, q: 1, gainDb: -BIQUAD_LIMITS.maxGainDb - 1 }, fsd),
+    R,
+    "highshelf gainDb under cap",
+  );
+  assert.throws(() => biquadCoefficients({ kind: "lowpass2", cutoffHz: 8, q: 1, gainDb: 6 }, fsd), B, "gainDb still refused on lowpass2");
+  assert.throws(() => biquadCoefficients({ kind: "lowshelf", cutoffHz: 8, q: 33, gainDb: 6 }, fsd), R, "shelf q over cap");
+  assert.throws(() => biquadCoefficients({ kind: "lowshelf", cutoffHz: 64, q: 1, gainDb: 6 }, fsd), R, "shelf at Nyquist");
+  assert.throws(() => biquadCoefficients({ kind: "lowshelf", cutoffHz: 8, q: 0, gainDb: 6 }, fsd), R, "shelf q zero");
+  assert.throws(
+    () => biquadCoefficients({ kind: "shelf" as never, cutoffHz: 8, q: 1, gainDb: 6 }, fsd),
+    B,
+    "unknown shelf kind refuses",
+  );
+  // boundary acceptance: +/-36 dB at Butterworth q is stable and finite
+  const edge = biquadCoefficients({ kind: "lowshelf", cutoffHz: 8, q: Math.SQRT1_2, gainDb: BIQUAD_LIMITS.maxGainDb }, fsd);
+  for (const v of [edge.b0, edge.b1, edge.b2, edge.a1, edge.a2]) assert.ok(Number.isFinite(v));
+  // control record: generator carries the dB tag, method names the shelf kind,
+  // envelope is copied unfiltered, record and points are frozen
+  const sig = lfoControl({ waveform: "sine", freqHz: 4, amp: 1, dt: 1 / fsd, steps: 255 });
+  const out = biquadControl(sig, { kind: "lowshelf", cutoffHz: 8, q: 2, gainDb: 6 });
+  assert.ok(out.generator.includes("+ biquad:lowshelf@8Hz Q2 dB6"), out.generator);
+  assert.ok(out.method.includes("biquad lowshelf"));
+  assert.ok(Object.isFrozen(out) && Object.isFrozen(out.control));
+  for (let i = 0; i < sig.control.length; i++) {
+    assert.ok(out.control[i]!.t === sig.control[i]!.t);
+    assert.ok(out.control[i]!.envelope === sig.control[i]!.envelope);
+  }
+  const viaSamples = biquadSamples(
+    sig.control.map((p) => p.x),
+    { kind: "lowshelf", cutoffHz: 8, q: 2, gainDb: 6, sampleRateHz: fsd },
+  );
+  for (let i = 0; i < sig.control.length; i++) assert.ok(out.control[i]!.x === viaSamples[i], `shelf control x i=${i}`);
+});

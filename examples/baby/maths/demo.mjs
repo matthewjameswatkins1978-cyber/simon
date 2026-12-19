@@ -340,6 +340,19 @@ for (let i = 1; i < slewWalk.control.length; i++) {
 const slewPassX = [0, 0.25, -0.5, 1];
 const slewPass = slewLimitSamples(slewPassX, { maxRatePerSecond: 1000, sampleRateHz: 1 / dt });
 const slewPassThrough = slewPass.every((v, i) => v === slewPassX[i]);
+// 9p. Shelving biquads: plateau boost with the midpoint gain at fc -----------
+// The lowshelf/highshelf sections use the RBJ Q-variant; DC and Nyquist gains
+// are A^2 and 1 (or swapped), the gain at fc is A, and at q = 1/sqrt2 the
+// transition is monotone with no overshoot.
+const shelfLowSpec = { kind: "lowshelf", cutoffHz: 8, q: Math.SQRT1_2, gainDb: 12, sampleRateHz: FS_DESIGN };
+const shelfHighSpec = { ...shelfLowSpec, kind: "highshelf" };
+const shelfLowDc = biquadGain(0, shelfLowSpec);
+const shelfLowFc = biquadGain(8, shelfLowSpec);
+const shelfLowNyq = biquadGain(FS_DESIGN / 2, shelfLowSpec);
+const shelfHighDc = biquadGain(0, shelfHighSpec);
+const shelfHighFc = biquadGain(8, shelfHighSpec);
+const shelfHighNyq = biquadGain(FS_DESIGN / 2, shelfHighSpec);
+const shelfFlatFirst = biquadSamples([1, 1, 1, 1], shelfLowSpec)[0];
 
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
@@ -472,6 +485,18 @@ const report = {
     walkMaxStep: slewWalkMaxStep,
     walkLimitPerSample: 4 / (1 / dt),
     passThroughWhenLarge: slewPassThrough,
+  },  shelf: {
+    cutoffHz: 8,
+    gainDb: 12,
+    q: Math.SQRT1_2,
+    sampleRateHz: FS_DESIGN,
+    lowDc: shelfLowDc,
+    lowFc: shelfLowFc,
+    lowNyq: shelfLowNyq,
+    highDc: shelfHighDc,
+    highFc: shelfHighFc,
+    highNyq: shelfHighNyq,
+    constantFirst: shelfFlatFirst,
   },
   traces: {
     kind: circleTrace.kind,
@@ -519,6 +544,7 @@ console.log(`  biquad design: 2 Hz at 8 Hz -> q ${designQ.toFixed(4)}, back ${de
 console.log(`  one-pole design: alpha ${designAlpha} -> cutoff ${designCutoffHz.toFixed(4)} Hz -> alpha ${designAlphaBack.toFixed(6)}; expSmooth agreement max diff ${designMaxDiff.toExponential(2)}`);
 console.log(`  asymSmooth: attack 2 Hz / release 12 Hz; step ${asymStep.map((v) => v.toFixed(3)).join(", ")}; rise first ${asymRiseFirst.toFixed(4)} vs fall first ${asymFallFirst.toFixed(4)}; equal corners vs lowpass max diff ${asymEqualMaxDiff}`);
 console.log(`  slewLimit: 8/s at ${(1 / dt).toFixed(0)} Hz; step ${slewStep.map((v) => v.toFixed(4)).join(", ")}; walk max step ${slewWalkMaxStep.toFixed(4)} <= ${(4 / (1 / dt)).toFixed(4)}; pass-through when large ${slewPassThrough}`);
+console.log(`  shelf (12 dB @ 8 Hz, q=1/sqrt2): lowshelf DC ${shelfLowDc.toFixed(4)} fc ${shelfLowFc.toFixed(4)} Nyq ${shelfLowNyq.toFixed(4)}; highshelf DC ${shelfHighDc.toFixed(4)} fc ${shelfHighFc.toFixed(4)} Nyq ${shelfHighNyq.toFixed(4)}; constant primed ${shelfFlatFirst.toFixed(4)}`);
 console.log(`  band-limit response at 6 Hz: magnitude ${bandResponseAt6.magnitude.toFixed(4)} (gain ${bandGainAt6.toFixed(4)}), phase ${bandResponseAt6.phaseRad.toFixed(4)} rad, group delay ${bandResponseAt6.groupDelaySamples.toFixed(4)} samples (${bandResponseAt6.groupDelaySeconds.toExponential(2)} s); at Nyquist delay ${bandDelayAtNyquist.toFixed(4)} samples`);
 console.log(`  band-limit: 2..12 Hz cascade chain max diff ${bandChainMaxDiff}, constant all zero ${bandZeroAll}; 6 Hz gain measured ${bandMeasuredGain.toFixed(4)} vs analytic ${bandAnalyticGain.toFixed(4)}`);
 console.log(`  filters: smoothed walk max step ${maxStep(smoothedWalk).toFixed(4)} < raw ${maxStep(jitterWalk).toFixed(4)}; lfo gain at 0.25 Hz ${walkGain.toFixed(4)}; DC-kill ${Math.max(...dcKilled.map(Math.abs))}`);
