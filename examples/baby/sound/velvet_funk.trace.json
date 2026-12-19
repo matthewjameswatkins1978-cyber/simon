@@ -158,6 +158,14 @@
     "densestId": "velvet_funk_A",
     "note": "densest/sparsest density ratio 7.04 across 4 sections"
   },
+  "syncopation": {
+    "stepsPerBeat": 4,
+    "totalEvents": 318,
+    "onBeatEvents": 118,
+    "offBeatEvents": 200,
+    "offBeatShare": 0.6289308176100629,
+    "note": "off-grid share 0.63 over 318 events (heuristic; push within half a step stays on-beat)"
+  },
   "renderedAnalysis": {
     "peak": {
       "value": 0.95,

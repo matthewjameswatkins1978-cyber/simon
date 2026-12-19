@@ -137,6 +137,14 @@
     "densestId": "glass_A",
     "note": "densest/sparsest density ratio 4.00 across 3 sections"
   },
+  "syncopation": {
+    "stepsPerBeat": 4,
+    "totalEvents": 26,
+    "onBeatEvents": 14,
+    "offBeatEvents": 12,
+    "offBeatShare": 0.46153846153846156,
+    "note": "off-grid share 0.46 over 26 events (heuristic; push within half a step stays on-beat)"
+  },
   "harmony": {
     "octaveSteps": 19,
     "pitchClasses": [

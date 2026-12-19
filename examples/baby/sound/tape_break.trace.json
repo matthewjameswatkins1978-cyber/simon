@@ -719,6 +719,14 @@
     "densestId": "tape_back_A",
     "note": "densest/sparsest density ratio 2.25 across 3 sections"
   },
+  "syncopation": {
+    "stepsPerBeat": 4,
+    "totalEvents": 30,
+    "onBeatEvents": 22,
+    "offBeatEvents": 8,
+    "offBeatShare": 0.26666666666666666,
+    "note": "off-grid share 0.27 over 30 events (heuristic; push within half a step stays on-beat)"
+  },
   "harmony": {
     "octaveSteps": 12,
     "pitchClasses": [

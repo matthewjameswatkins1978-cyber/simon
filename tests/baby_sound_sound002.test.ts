@@ -10,7 +10,7 @@ import { BABY_SOUND_CONTRIBUTION } from "../src/baby/sound/index.js";
 import { STD_PATTERN } from "../src/stdlib/pattern.js";
 import { makeRat } from "../src/core/rational.js";
 import {
-  analyseContrast, analyseHarmony, analyseScore, buildVelvetFunk, encodeMidi, velvetFunkScore,
+  analyseContrast, analyseHarmony, analyseScore, analyseSyncopation, buildVelvetFunk, encodeMidi, velvetFunkScore,
 } from "../src/baby/sound/index.js";
 import { analysePocket, analyseSamples, renderBabyScore } from "../src/host/baby-sound-render.js";
 import type { HostGrants } from "../src/host/runner.js";
@@ -84,6 +84,7 @@ test("Baby Sound SOUND-002: Velvet Funk renders deterministically with analysis 
     harmony: analyseHarmony(score),
     pocket: analysePocket(score, r1.samples, settings.sampleRate),
     arrangement: analyseContrast(buildVelvetFunk().sectionPatterns),
+    syncopation: analyseSyncopation(score),
     renderedAnalysis: rendered.metrics,
     uncertainty: rendered.uncertainty,
   };
