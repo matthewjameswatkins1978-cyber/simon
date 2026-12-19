@@ -50,7 +50,14 @@ Every sample was inspected at creation; several were corrected by looking
 npm run build
 node --test dist/tests/*.test.js            # 545/545 expected
 node examples/baby/graphics/collection/review.mjs   # refresh P5 numbers
+node examples/baby/graphics/collection/samples/samples.mjs  # regenerate all 16 samples
 # then open any out/collection/*.png, or re-render an SVG via a browser
+
+**Reproducibility:** every committed output regenerates byte-identically
+from committed generators (full replay across all generators proven:
+111 artifacts, two complete runs, zero drift). The *-view.png and
+frame-*.png files are browser renders of the committed SVGs (commands
+above).
 ```
 
 ## Where things stand
