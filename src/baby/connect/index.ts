@@ -46,6 +46,7 @@ export * from "./analyse.js";
 export * from "./bundle.js";
 export * from "./describe.js";
 export * from "./connector.js";
+export * from "./file-connector.js";
 export * from "./demo-runner.js";
 export * from "./project.js";
 export * from "./subpatch.js";
