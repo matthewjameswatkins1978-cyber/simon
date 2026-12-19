@@ -11,7 +11,7 @@ import {
   GLASS_FIELD_TUNING, glassFieldScore, glassSeedScore,
 } from "../src/baby/sound/index.js";
 import { createSamplerBank, renderGranularCloud, timeStretchSamples } from "../src/host/baby-sound-sampler.js";
-import { analyseSamples, renderBabyScore } from "../src/host/baby-sound-render.js";
+import { analysePocket, analyseSamples, renderBabyScore } from "../src/host/baby-sound-render.js";
 import type { HostGrants } from "../src/host/runner.js";
 import { STD_PATTERN } from "../src/stdlib/pattern.js";
 
@@ -93,6 +93,7 @@ test("Baby Sound SOUND-002: Glass Field self-sampling render with artifacts", ()
     },
     midi: { bytes: midi.length, sha256: midiSha },
     structure: struct.metrics,
+    pocket: analysePocket(score, r1.samples, SR),
     harmony: analyseHarmony(score),
     renderedAnalysis: rendered.metrics,
     uncertainty: rendered.uncertainty,

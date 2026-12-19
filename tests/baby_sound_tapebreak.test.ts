@@ -13,7 +13,7 @@ import {
 import {
   createSamplerBank, renderGranularCloud, renderStutter, sliceSlot, timeStretchSamples,
 } from "../src/host/baby-sound-sampler.js";
-import { analyseSamples, renderBabyScore } from "../src/host/baby-sound-render.js";
+import { analysePocket, analyseSamples, renderBabyScore } from "../src/host/baby-sound-render.js";
 import type { HostGrants } from "../src/host/runner.js";
 import { STD_PATTERN } from "../src/stdlib/pattern.js";
 
@@ -156,6 +156,7 @@ test("Baby Sound SOUND-002: Tape Break renders deterministically with sampler an
     },
     midi: { bytes: midi.length, sha256: midiSha },
     structure: struct.metrics,
+    pocket: analysePocket(score, r1.samples, SR),
     harmony: analyseHarmony(score),
     renderedAnalysis: rendered.metrics,
     uncertainty: rendered.uncertainty,

@@ -106,6 +106,16 @@
     "tensionIndex": 0.25,
     "note": "9 distinct pcs, ic1+ic6 share 0.25 (heuristic; voice leading and register ignored)"
   },
+  "pocket": {
+    "expectedGroups": 72,
+    "hits": 70,
+    "hitRate": 0.9722222222222222,
+    "meanOffsetMs": -12.419825072886297,
+    "sdOffsetMs": 5.3821289619263215,
+    "maxAbsOffsetMs": 19.002267573696145,
+    "misses": 2,
+    "note": "matched 70/72 onset groups within tolerance; mean includes detector window-start bias (early), sd is the pocket"
+  },
   "renderedAnalysis": {
     "peak": {
       "value": 0.95,

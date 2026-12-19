@@ -675,6 +675,16 @@
       "precision": "exact"
     }
   },
+  "pocket": {
+    "expectedGroups": 0,
+    "hits": 0,
+    "hitRate": 0,
+    "meanOffsetMs": 0,
+    "sdOffsetMs": 0,
+    "maxAbsOffsetMs": 0,
+    "misses": 0,
+    "note": "no drum-kind score events: pocket not applicable (sampler-voice-only pieces score here)"
+  },
   "harmony": {
     "octaveSteps": 12,
     "pitchClasses": [
