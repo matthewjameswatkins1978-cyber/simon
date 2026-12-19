@@ -227,3 +227,19 @@ test("I01 causality: different event payloads produce different traces", () => {
   if (!runA.ok || !runB.ok) return;
   assert.notEqual(runA.traceHash, runB.traceHash, "different event payloads must produce different traces");
 });
+test("I01 causality: save/reopen with fresh kernel instances reproduces identical output", () => {
+  // Construct kernels twice (fresh instances) and verify identical results.
+  const graph = { ...baseGraph(), modulations: [modulationRoute()] };
+  const requestA: ExecuteRequest = { graph, registry: REG, kernels: KERNELS(), steps: 16, dtMs: 1000 / 24 };
+  const requestB: ExecuteRequest = { graph, registry: REG, kernels: KERNELS(), steps: 16, dtMs: 1000 / 24 };
+  const runA = executePatch(requestA);
+  const runB = executePatch(requestB);
+  assert.ok(runA.ok && runB.ok);
+  if (!runA.ok || !runB.ok) return;
+  assert.equal(runA.traceHash, runB.traceHash, "fresh kernel instances must reproduce identical traces");
+
+  // Recording from A verifies against B (cross-instance replay).
+  const recording = recordExecution(requestA, runA);
+  assert.ok(recording);
+  assert.equal(verifyReplay(recording, requestB).ok, true, "recording from one instance must verify replay on another");
+});
