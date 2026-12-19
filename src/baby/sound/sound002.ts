@@ -181,3 +181,70 @@ export function velvetFunkScore(): { score: BabyScore; tempo: RatValue } {
   };
   return { score, tempo: chained.tempoBpm };
 }
+
+
+// ---------------------------------------------------------------------------
+// Rev B — targeted creative revision per Matthew's listening verdict (19 Dec).
+// Shortens alternating keys stabs for breathing room, drops keys level under
+// the high lead in section C, keeps bass and drums byte-identical for A/B,
+// and adds a decisive final ensemble hit. Original buildVelvetFunk is untouched.
+// ---------------------------------------------------------------------------
+
+function shortenAlternatingStabs(steps: readonly BabyStep[]): readonly BabyStep[] {
+  return steps.map((s, i) => {
+    if (!s.on) return s;
+    if (i === 2 || i === 11) return { ...s, gateBeats: rat(1, 8) };
+    return s;
+  });
+}
+
+function quietKeysInC(steps: readonly BabyStep[]): readonly BabyStep[] {
+  return steps.map((s) => (s.on ? { ...s, velocity: (s.velocity ?? 0.8) * 0.7 } : s));
+}
+
+export function buildVelvetFunkRevB(): FunkComposition {
+  const orig = buildVelvetFunk();
+  const [pA, pB, pC, pFill] = orig.sectionPatterns;
+  if (!pA || !pB || !pC || !pFill) throw new BabySoundError("INTERNAL", "expected 4 section patterns");
+  const modSection = (pat: BabyPattern, fn: (steps: readonly BabyStep[]) => readonly BabyStep[]): BabyPattern => ({
+    ...pat,
+    tracks: pat.tracks.map((t) => (t.id === "keys" ? { ...t, steps: fn(t.steps) } : t)),
+  });
+  const revA = modSection(pA, shortenAlternatingStabs);
+  const revB = modSection(pB, (s) => s);
+  const revC = modSection(pC, (s) => quietKeysInC(shortenAlternatingStabs(s)));
+  // Decisive final ensemble hit: snare accent + bass root + keys stab on the
+  // very last step of the fill bar, all with extended gate.
+  const fillSteps = (pFill.tracks.find((t) => t.id === "snare_fill")?.steps ?? []).map((s, i) =>
+    i === 15 ? { ...s, on: true as const, step: 0, velocity: 1, accent: true, gateBeats: rat(1, 1) } : s);
+  const revFill: BabyPattern = {
+    ...pFill,
+    tracks: [
+      ...pFill.tracks.map((t) => (t.id === "snare_fill" ? { ...t, steps: fillSteps } : t)),
+      { id: "bass_hit", presetId: "bass_finger_pluck", kind: "synth" as const, lengthSteps: 16,
+        steps: Array.from({ length: 16 }, (_, i) => (i === 15 ? { on: true as const, step: 0, velocity: 1, accent: true, gateBeats: rat(1, 1) } : { on: false as const })), channel: 0 },
+      { id: "keys_hit", presetId: "keys_tine_fm", kind: "synth" as const, lengthSteps: 16,
+        steps: Array.from({ length: 16 }, (_, i) => (i === 15 ? { on: true as const, step: 12, velocity: 1, accent: true, gateBeats: rat(1, 1) } : { on: false as const })), channel: 1 },
+    ],
+  };
+  const chained = chainSections([revA, revB, revC, revFill], "12-edo", rat(98, 1));
+  return {
+    chained, voicingCost: orig.voicingCost, sections: chained.sections,
+    sectionPatterns: Object.freeze([revA, revB, revC, revFill]),
+  };
+}
+
+/** Render-ready score wrapper for Velvet Funk Rev B. */
+export function velvetFunkRevBScore(): { score: BabyScore } {
+  const { chained } = buildVelvetFunkRevB();
+  return {
+    score: {
+      id: chained.id, tempoBpm: chained.tempoBpm, tuning: chained.tuning,
+      pattern: {
+        id: chained.id, bars: 9, stepsPerBar: 16, subdivisionBeats: rat(1, 4),
+        swing: 0.125, seed: 101, tracks: [],
+      },
+      events: chained.events, totalBeats: chained.totalBeats,
+    },
+  };
+}
