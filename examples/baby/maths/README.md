@@ -4,7 +4,11 @@ A deterministic, inspectable run of the whole Simon Baby Maths lane:
 field expression tree → gradient → damped oscillator trajectory →
 low-discrepancy coverage → seeded stream → field-fit/1 parameter recovery →
 FFT spectrum → descriptive summary → `explain()` narratives → CSV/LaTeX/JSON
-evidence → a frozen control signal for Baby Sound / Baby Graphics.
+evidence → a frozen control signal for Baby Sound / Baby Graphics → the
+one-call generator family showcase (LFO / ADSR / ramp / seeded jitter walk /
+damped oscillation) → bounded offline spectral analysis of the same window
+via `analyzeSpectrum`, cross-checking the FFT carrier claim against the
+analytic one.
 
 ## Run
 
@@ -22,6 +26,14 @@ node examples/baby/maths/verify.mjs   # re-checks the evidence bundle invariants
 | `spectrum.csv` | `bin,magnitude,re,im` rows for the 256-point window of the damped trajectory. |
 | `reports.tex` | The five narratives plus a summary tabular and the fit's aligned block, ready to `\input` into a LaTeX document. |
 | `demo.simon` | A checked Simon-language sample of the rotation-cell control pattern (validated by `tests/baby_maths_contribution.test.ts` via `check()`). |
+
+Since the generator + analysis batches, the same run also emits, inside the
+bundle: the **generator family** section (one line per frozen
+`control-signal.v1` record) and the **analysis** section
+(`baby.maths.spectrum-analysis.v1` over the damped window, with the
+three-way carrier agreement: analytic `dampedControl` Hz vs raw FFT bin vs
+the analyzer estimate). `verify.mjs` replays the control signal and the
+analysis section from the shipped modules — byte-identical, or it fails. |
 
 ## The pipeline, honestly numbered
 

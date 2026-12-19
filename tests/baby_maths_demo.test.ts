@@ -18,6 +18,8 @@ import {
   explainFit,
   explainGradient,
   explainTrajectory,
+  dampedControl,
+  analyzeSpectrum,
   canonical,
   fingerprint,
   type FieldNode,
@@ -136,4 +138,51 @@ test("D6: demo summary numbers stay honest", () => {
   // damped cos starts at 1 and stays <= 1 in magnitude; mean must be within the range
   assert.ok(s.min <= s.mean && s.mean <= s.max, "mean inside [min, max]");
   assert.ok(s.max <= 1 + 1e-12, "no amplitude invention");
+});
+
+test("D7: demo control signal is the one-call generator record, closed-form checked", () => {
+  const dt = 1 / 128;
+  const steps = 256;
+  const signal = dampedControl({ omega0: 2.5, gamma: 0.35, dt, steps, x0: 1, v0: 0 });
+  assert.equal(signal.kind, "baby.maths.control-signal.v1");
+  assert.ok(Object.isFrozen(signal));
+  // independent oracle: closed-form underdamped solution for x(t)/r0.
+  // The rotation cell bakes the quadrature state y0 = (v0 + gamma*x0)/wd, so
+  // x(t) = e^(-gamma*t) * (x0*cos(wd*t) + y0*sin(wd*t)) and r0 = hypot(x0, y0).
+  const gamma = 0.35;
+  const omega0 = 2.5;
+  const wd = Math.sqrt(omega0 * omega0 - gamma * gamma);
+  const y0 = (0 + gamma * 1) / wd;
+  const r0 = Math.hypot(1, y0);
+  assert.equal(signal.control.length, steps + 1);
+  for (let i = 0; i <= 8; i++) {
+    const t = i * dt;
+    const closed = (Math.exp(-gamma * t) * (Math.cos(wd * t) + y0 * Math.sin(wd * t))) / r0;
+    const p = signal.control[i]!;
+    assert.ok(Math.abs(p.x - closed) < 1e-9, `x[${i}] ${p.x} vs closed form ${closed}`);
+    assert.ok(Math.abs(p.envelope - Math.exp(-gamma * t)) < 1e-12, "analytic envelope");
+  }
+  // carrier honesty: analytic underdamped frequency, not an FFT bin guess
+  assert.ok(signal.carrierHz !== undefined, "dampedControl always carries a carrier");
+  assert.ok(Math.abs(signal.carrierHz! - wd / (2 * Math.PI)) < 1e-12);
+});
+
+test("D8: demo analysis section — the bounded analyzer agrees with the demo carrier", () => {
+  const dt = 1 / 128;
+  const traj = runOscillator({ omega0: 2.5, gamma: 0.35, dt, x0: 1, v0: 0 }, 256);
+  const window = traj.xs.slice(0, 256);
+  const analysis = analyzeSpectrum(window, { sampleRateHz: 128, windowSize: 256, topK: 2 });
+  assert.equal(analysis.kind, "baby.maths.spectrum-analysis.v1");
+  assert.equal(analysis.frames.length, 1, "hop 128 stays inside one FULL window: no partial-tail claims");
+  const first = analysis.frames[0]!;
+  assert.ok(Math.abs(first.tStart) < 1e-12);
+  assert.ok(first.rms > 0.2, "decaying cosine carries real energy");
+  const dom0 = first.dominant[0]!;
+  const analyticHz = Math.sqrt(2.5 * 2.5 - 0.35 * 0.35) / (2 * Math.PI);
+  const binHz = 128 / 256;
+  // the estimate must land between the FFT argmax bin and the analytic carrier:
+  // within one bin width of the analytic value on either side
+  assert.ok(Math.abs(dom0.hz - analyticHz) <= binHz, `estimate ${dom0.hz} vs analytic ${analyticHz}, bin ${binHz}`);
+  assert.ok(dom0.magnitude > 0.5 && dom0.magnitude < 1.05, `r0-normalised magnitude ${dom0.magnitude}`);
+  assert.ok(first.dominant[1] === undefined || first.dominant.length <= 2, "topK caps, not pads");
 });
