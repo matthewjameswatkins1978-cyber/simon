@@ -15,6 +15,8 @@ import {
   biquadQForBandwidth,
   biquadBandwidthHz,
   biquadStepResponse,
+  shelfQForSlope,
+  shelfSlopeForQ,
   BIQUAD_LIMITS,
   lfoControl,
   type ControlSignalV1,
@@ -797,4 +799,122 @@ test("T20: biquadStepResponse matches a hand recursion and names zero-DC refusal
     R,
     "high-q ring does not settle in 64 samples",
   );
+});
+
+// batch 21 tests appended below
+test("T21: shelfQForSlope matches the hand S-variant radicand and shelf coefficients", () => {
+  const R = throwsCode("RANGE");
+  const rel = (a: number, b: number) => Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(b));
+  const gains = [-24, -9, 0, 6, 12, 36];
+  const slopes = [0.25, 0.5, 1, 1.5, 2, 3];
+  for (const g of gains) {
+    const A = Math.pow(10, g / 40);
+    const ainv = A + 1 / A;
+    for (const s of slopes) {
+      const handRad = ainv * (1 / s - 1) + 2;
+      if (handRad > 0 && 1 / Math.sqrt(handRad) <= BIQUAD_LIMITS.maxQ) {
+        const q = shelfQForSlope(g, s);
+        assert.ok(rel(q, 1 / Math.sqrt(handRad)), `q gain ${g} slope ${s}: ${q} vs ${1 / Math.sqrt(handRad)}`);
+        // inverse identity back to slope
+        const back = shelfSlopeForQ(g, q);
+        assert.ok(rel(back, s), `round-trip slope gain ${g} slope ${s}: ${back}`);
+      } else if (handRad <= 0) {
+        assert.throws(() => shelfQForSlope(g, s), R, `non-positive radicand g=${g} s=${s}`);
+      } else {
+        assert.throws(() => shelfQForSlope(g, s), R, `cap exceeded g=${g} s=${s}`);
+      }
+    }
+    // slope 1 is Butterworth q = 1/sqrt2 at every gain
+    assert.ok(Math.abs(shelfQForSlope(g, 1) - Math.SQRT1_2) < 1e-15, `slope 1 gain ${g}`);
+  }
+  // gain 0: hand closed forms Q = sqrt(slope/2), slope = 2 q^2
+  for (const s of [0.1, 0.5, 1, 2, 5]) {
+    assert.ok(rel(shelfQForSlope(0, s), Math.sqrt(s / 2)));
+  }
+  for (const q of [0.1, 0.5, Math.SQRT1_2, 1, 3, 10]) {
+    assert.ok(rel(shelfSlopeForQ(0, q), 2 * q * q));
+  }
+  // coefficient equivalence: Q-variant at shelfQForSlope(g, S) equals the
+  // cookbook S-variant coefficients computed by hand (both shelf kinds)
+  const fsd = 128;
+  for (const kind of ["lowshelf", "highshelf"] as const) {
+    for (const g of [6, 12, -9]) {
+      for (const S of [0.5, 1, 2]) {
+        const A = Math.pow(10, g / 40);
+        const ainv = A + 1 / A;
+        const w0 = (2 * Math.PI * 8) / fsd;
+        const sinw = Math.sin(w0);
+        const cosw = Math.cos(w0);
+        const alpha = (sinw / 2) * Math.sqrt(ainv * (1 / S - 1) + 2);
+        const ap1 = A + 1;
+        const am1 = A - 1;
+        // cookbook S-variant shelf coefficients (normalised by a0)
+        let a0: number, b0n: number, b1n: number, b2n: number, a1n: number, a2n: number;
+        if (kind === "lowshelf") {
+          // RBJ S-variant: alpha_S = sin(w0)/2 * sqrt((A+1/A)(1/S-1)+2),
+          // beta = 2*sqrt(A)*alpha_S; at our q, alpha_Q = sin(w0)/(2q) = alpha_S
+          const beta = 2 * Math.sqrt(A) * alpha;
+          a0 = ap1 + am1 * cosw + beta;
+          b0n = A * (ap1 - am1 * cosw + beta);
+          b1n = 2 * A * (am1 - ap1 * cosw);
+          b2n = A * (ap1 - am1 * cosw - beta);
+          a1n = -2 * (am1 + ap1 * cosw);
+          a2n = ap1 + am1 * cosw - beta;
+        } else {
+          const beta = 2 * Math.sqrt(A) * alpha;
+          a0 = ap1 - am1 * cosw + beta;
+          b0n = A * (ap1 + am1 * cosw + beta);
+          b1n = -2 * A * (am1 + ap1 * cosw);
+          b2n = A * (ap1 + am1 * cosw - beta);
+          a1n = 2 * (am1 - ap1 * cosw);
+          a2n = ap1 - am1 * cosw - beta;
+        }
+        // our Q-variant shelf uses s = 2*sqrt(A)*alpha_Q where alpha_Q = sin(w0)/(2Q)
+        // With S-variant alpha equal to alpha_Q, beta above already equals our s.
+        const q = shelfQForSlope(g, S);
+        const c = biquadCoefficients({ kind, cutoffHz: 8, q, gainDb: g }, fsd);
+        assert.ok(rel(c.b0, b0n / a0), `${kind} ${g} ${S} b0`);
+        assert.ok(rel(c.b1, b1n / a0), `${kind} ${g} ${S} b1`);
+        assert.ok(rel(c.b2, b2n / a0), `${kind} ${g} ${S} b2`);
+        assert.ok(rel(c.a1, a1n / a0), `${kind} ${g} ${S} a1`);
+        assert.ok(rel(c.a2, a2n / a0), `${kind} ${g} ${S} a2`);
+      }
+    }
+  }
+});
+
+test("T22: shelf design helpers refuse out-of-domain inputs with RANGE", () => {
+  const R = throwsCode("RANGE");
+  // shelfQForSlope
+  assert.throws(() => shelfQForSlope(Number.NaN, 1), R);
+  assert.throws(() => shelfQForSlope(36.1, 1), R);
+  assert.throws(() => shelfQForSlope(-36.1, 1), R);
+  assert.throws(() => shelfQForSlope(6, 0), R);
+  assert.throws(() => shelfQForSlope(6, -1), R);
+  assert.throws(() => shelfQForSlope(6, Number.NaN), R);
+  assert.throws(() => shelfQForSlope(6, Number.POSITIVE_INFINITY), R);
+  // 12 dB, slope 6: radicand = 2.496*(1/6 - 1) + 2 < 0
+  assert.throws(() => shelfQForSlope(12, 6), R);
+  // tiny slope overflows the radicand
+  assert.throws(() => shelfQForSlope(0, 1e-320), R);
+  // 0 dB, slope 4096: q = sqrt(2048) > 32 cap
+  assert.throws(() => shelfQForSlope(0, 4096), R);
+  // boundary gains +-36 are admissible at slope 1
+  assert.ok(Math.abs(shelfQForSlope(36, 1) - Math.SQRT1_2) < 1e-15);
+  assert.ok(Math.abs(shelfQForSlope(-36, 1) - Math.SQRT1_2) < 1e-15);
+  // shelfSlopeForQ
+  assert.throws(() => shelfSlopeForQ(Number.NaN, 1), R);
+  assert.throws(() => shelfSlopeForQ(37, 1), R);
+  assert.throws(() => shelfSlopeForQ(-37, 1), R);
+  assert.throws(() => shelfSlopeForQ(6, 0), R);
+  assert.throws(() => shelfSlopeForQ(6, -1), R);
+  assert.throws(() => shelfSlopeForQ(6, Number.NaN), R);
+  assert.throws(() => shelfSlopeForQ(6, Number.POSITIVE_INFINITY), R);
+  assert.throws(() => shelfSlopeForQ(6, 33), R);
+  // q at the cap returns a finite positive slope
+  const topSlope = shelfSlopeForQ(0, BIQUAD_LIMITS.maxQ);
+  assert.ok(Number.isFinite(topSlope) && topSlope > 0);
+  assert.ok(Math.abs(topSlope - 2 * 32 * 32) < 1e-9);
+  // tiny q makes slope underflow to 0
+  assert.throws(() => shelfSlopeForQ(12, 1e-200), R);
 });

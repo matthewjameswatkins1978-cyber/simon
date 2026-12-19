@@ -270,6 +270,75 @@ export function biquadBandwidthHz(q: number, cutoffHz: number, sampleRateHz: num
   return bw;
 }
 
+/**
+ * Shelf design helper: the RBJ cookbook Q-variant resonance q at which the
+ * low/high shelf (gainDb) has the same alpha as the cookbook S-variant shelf
+ * with slope S = slope. The two cookbook shelf alpha expressions
+ *   Q-variant: alpha = sin(w0) / (2Q)
+ *   S-variant: alpha = (sin(w0) / 2) * sqrt((A + 1/A) * (1/S - 1) + 2)
+ * equate exactly when Q = 1 / sqrt((A + 1/A) * (1/S - 1) + 2), with
+ * A = 10^(gainDb/40). Slope 1 gives Q = 1/sqrt2 (Butterworth) for every gain.
+ * Same gain bounds and q cap as the sections; refuses RANGE when the
+ * radicand is non-positive, q underflows to 0, or q exceeds the cap 32.
+ */
+export function shelfQForSlope(gainDb: number, slope: number): number {
+  if (!isFin(gainDb) || Math.abs(gainDb) > BIQUAD_LIMITS.maxGainDb) {
+    fail(
+      "RANGE",
+      `gainDb must be a finite number within +/-${BIQUAD_LIMITS.maxGainDb} dB`,
+    );
+  }
+  if (!isFin(slope) || slope <= 0) fail("RANGE", "slope must be a finite number > 0");
+  const A = Math.pow(10, gainDb / 40);
+  const aPlusInv = A + 1 / A;
+  const radicand = aPlusInv * (1 / slope - 1) + 2;
+  if (!isFin(radicand) || radicand <= 0) {
+    fail(
+      "RANGE",
+      `slope ${slope} at ${gainDb} dB yields a non-positive shelf radicand (${radicand})`,
+    );
+  }
+  const q = 1 / Math.sqrt(radicand);
+  if (!isFin(q) || !(q > 0)) {
+    fail("RANGE", `slope ${slope} at ${gainDb} dB makes q underflow to 0`);
+  }
+  if (q > BIQUAD_LIMITS.maxQ) {
+    fail(
+      "RANGE",
+      `slope ${slope} at ${gainDb} dB needs q ${q}, above the resonance cap ${BIQUAD_LIMITS.maxQ}`,
+    );
+  }
+  return q;
+}
+
+/**
+ * Inverse shelf design helper: the RBJ cookbook S-variant slope described by
+ * a Q-variant resonance q at gainDb, so
+ * shelfQForSlope(gainDb, shelfSlopeForQ(gainDb, q)) === q up to rounding
+ * wherever the forward helper admits the slope. Derived from the same
+ * radicand identity: S = 1 / ((1/q^2 - 2) / (A + 1/A) + 1).
+ * Refuses RANGE outside |gainDb| <= 36, q in (0, 32], or if the slope
+ * underflows to 0.
+ */
+export function shelfSlopeForQ(gainDb: number, q: number): number {
+  if (!isFin(gainDb) || Math.abs(gainDb) > BIQUAD_LIMITS.maxGainDb) {
+    fail(
+      "RANGE",
+      `gainDb must be a finite number within +/-${BIQUAD_LIMITS.maxGainDb} dB`,
+    );
+  }
+  if (!isFin(q) || q <= 0) fail("RANGE", "q must be a finite number > 0");
+  if (q > BIQUAD_LIMITS.maxQ) fail("RANGE", `q ${q} exceeds the resonance cap ${BIQUAD_LIMITS.maxQ}`);
+  const A = Math.pow(10, gainDb / 40);
+  const aPlusInv = A + 1 / A;
+  const denominator = (1 / (q * q) - 2) / aPlusInv + 1;
+  const slope = 1 / denominator;
+  if (!isFin(slope) || !(slope > 0)) {
+    fail("RANGE", `q ${q} at ${gainDb} dB makes the slope underflow to 0`);
+  }
+  return slope;
+}
+
 /** Explicit-rate helper: refuses before any work when no finite rate is given. */
 const specRate = (spec: BiquadSpec, fn: string): number => {
   const rate = spec.sampleRateHz;

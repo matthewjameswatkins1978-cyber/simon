@@ -67,6 +67,8 @@ import {
   biquadStepResponse,
   filterChainSamples,
   filterChainControl,
+  shelfQForSlope,
+  shelfSlopeForQ,
   biquadBandwidthHz,
   reportToLatex,
   summaryToLatex,
@@ -564,6 +566,14 @@ const report = {
       monotone: stepShelf.monotone,
     },
   },
+  shelfDesign: {
+    gainDb: 12,
+    slope: 1,
+    qForSlope1: shelfQForSlope(12, 1),
+    slopeBackForQ: shelfSlopeForQ(12, Math.SQRT1_2),
+    qGain6Slope2: shelfQForSlope(6, 2),
+    slopeGain6Q1: shelfSlopeForQ(6, 1),
+  },
   filterChain: {
     sampleRateHz: FS_DESIGN,
     stageCount: chainStages.length,
@@ -623,6 +633,7 @@ console.log(`  asymSmooth: attack 2 Hz / release 12 Hz; step ${asymStep.map((v) 
 console.log(`  slewLimit: 8/s at ${(1 / dt).toFixed(0)} Hz; step ${slewStep.map((v) => v.toFixed(4)).join(", ")}; walk max step ${slewWalkMaxStep.toFixed(4)} <= ${(4 / (1 / dt)).toFixed(4)}; pass-through when large ${slewPassThrough}`);
 console.log(`  shelf (12 dB @ 8 Hz, q=1/sqrt2): lowshelf DC ${shelfLowDc.toFixed(4)} fc ${shelfLowFc.toFixed(4)} Nyq ${shelfLowNyq.toFixed(4)}; highshelf DC ${shelfHighDc.toFixed(4)} fc ${shelfHighFc.toFixed(4)} Nyq ${shelfHighNyq.toFixed(4)}; constant primed ${shelfFlatFirst.toFixed(4)}`);
 console.log(`  step response: one-pole 4 Hz rise ${stepOnePole.riseTimeSamples.toFixed(3)} samples (${(stepOnePole.riseTimeSeconds * 1000).toFixed(1)} ms), settling ${stepOnePole.settlingSamples}, overshoot ${stepOnePole.overshootFraction}, monotone ${stepOnePole.monotone}; lowpass2 q=4 overshoot ${(stepResonant.overshootFraction * 100).toFixed(1)}%, rise ${stepResonant.riseTimeSamples.toFixed(3)} samples, settles at ${stepResonant.settlingSamples}; lowshelf step final ${stepShelf.finalValue.toFixed(4)}, overshoot ${(stepShelf.overshootFraction * 100).toFixed(1)}%`);
+console.log(`  shelf design: 12 dB slope 1 -> q ${shelfQForSlope(12, 1).toFixed(6)} (slope back ${shelfSlopeForQ(12, Math.SQRT1_2).toFixed(6)}); 6 dB slope 2 -> q ${shelfQForSlope(6, 2).toFixed(6)} (q=1 -> slope ${shelfSlopeForQ(6, 1).toFixed(6)})`);
 console.log(`  filter chain (3 stages): step ${chainStep.map((v) => v.toFixed(3)).join(", ")}; max step ${chainStepMaxStep.toFixed(4)}; control generator "${chainControl.generator}"; envelope kept ${chainEnvelopeKept}`);
 console.log(`  band-limit response at 6 Hz: magnitude ${bandResponseAt6.magnitude.toFixed(4)} (gain ${bandGainAt6.toFixed(4)}), phase ${bandResponseAt6.phaseRad.toFixed(4)} rad, group delay ${bandResponseAt6.groupDelaySamples.toFixed(4)} samples (${bandResponseAt6.groupDelaySeconds.toExponential(2)} s); at Nyquist delay ${bandDelayAtNyquist.toFixed(4)} samples`);
 console.log(`  band-limit: 2..12 Hz cascade chain max diff ${bandChainMaxDiff}, constant all zero ${bandZeroAll}; 6 Hz gain measured ${bandMeasuredGain.toFixed(4)} vs analytic ${bandAnalyticGain.toFixed(4)}`);

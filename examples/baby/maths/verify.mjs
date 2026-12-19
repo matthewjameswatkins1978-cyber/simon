@@ -35,6 +35,8 @@ import {
   biquadStepResponse,
   filterChainSamples,
   filterChainControl,
+  shelfQForSlope,
+  shelfSlopeForQ,
 } from "../../../dist/src/baby/maths/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -500,6 +502,32 @@ check(
     fcEv.stepMaxStep <= fcEv.controlStepCeiling + 1e-12 &&
     fcEv.controlEnvelopeKept === true &&
     fcEv.methodPrefix.startsWith("filter chain (3 stages in order; final stage")
+);
+
+// batch 21: the bundled shelf-design summary must replay exactly from the
+// shipped helpers, with the slope-1 Butterworth identity and round trip
+const sdEv = file.evidence.shelfDesign;
+const sdA12 = Math.pow(10, 12 / 40);
+const sdRad12 = (sdA12 + 1 / sdA12) * (1 / sdEv.slope - 1) + 2;
+const sdQ12 = 1 / Math.sqrt(sdRad12);
+const sdA6 = Math.pow(10, 6 / 40);
+const sdRad6S2 = (sdA6 + 1 / sdA6) * (1 / 2 - 1) + 2;
+const sdQ6 = 1 / Math.sqrt(sdRad6S2);
+const sdSlope6 = 1 / ((1 - 2) / (sdA6 + 1 / sdA6) + 1);
+check(
+  "shelfDesign summary replays from the shipped helpers",
+  shelfQForSlope(sdEv.gainDb, sdEv.slope) === sdEv.qForSlope1 &&
+    shelfSlopeForQ(sdEv.gainDb, Math.SQRT1_2) === sdEv.slopeBackForQ &&
+    shelfQForSlope(6, 2) === sdEv.qGain6Slope2 &&
+    shelfSlopeForQ(6, 1) === sdEv.slopeGain6Q1
+);
+check(
+  "shelfDesign identities hold in the bundled evidence",
+  Math.abs(sdEv.qForSlope1 - sdQ12) < 1e-15 &&
+    Math.abs(sdEv.slopeBackForQ - 1) < 1e-14 &&
+    Math.abs(sdEv.qGain6Slope2 - sdQ6) < 1e-15 &&
+    Math.abs(sdEv.slopeGain6Q1 - sdSlope6) < 1e-15 &&
+    Math.abs(sdEv.qForSlope1 - Math.SQRT1_2) < 1e-15
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

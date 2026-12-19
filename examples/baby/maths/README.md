@@ -70,6 +70,53 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 21: shelf design helpers — `shelfQForSlope`, `shelfSlopeForQ`
+
+Shelving sections shipped in batch 18 use the RBJ cookbook **Q-variant**
+(`alpha = sin(w0)/(2Q)`), while the original cookbook also defines a shelf
+**slope** `S` in its S-variant. The two are exactly related at fixed gain and
+corner frequency: equating
+`alpha_Q = sin(w0)/(2Q)` with
+`alpha_S = (sin(w0)/2) * sqrt((A + 1/A) * (1/S - 1) + 2)`, where
+`A = 10^(gainDb/40)`, yields the closed form
+
+- `shelfQForSlope(gainDb, slope)` = `1 / sqrt((A + 1/A) * (1/S - 1) + 2)`
+- `shelfSlopeForQ(gainDb, q)` = `1 / ((1/q^2 - 2) / (A + 1/A) + 1)`
+
+These are exact inverses to floating-point rounding and add no new filtering
+behaviour: passing the returned `q` into `biquadCoefficients` with kind
+`lowshelf` or `highshelf` reproduces the cookbook S-variant coefficients
+bit-for-bit up to rounding (verified by hand-oracle comparison across both
+kinds, gains 6 / 12 / −9 dB, slopes 0.5 / 1 / 2). Slope `S = 1` gives the
+Butterworth value `Q = 1/sqrt2` at **every** gain; gain 0 dB gives
+`Q = sqrt(S/2)` and `S = 2Q²`. As in batch 18, `S = 1` is a monotone
+*magnitude* response; its unit-step response still overshoots slightly
+(~3.9% at 12 dB, from batch 19).
+
+**Domain and refusals (all `RANGE`, matching the design-helper family):**
+`gainDb` finite within `±36` dB; `slope` finite > 0; `q` finite in `(0, 32]`;
+`RANGE` when the shelf radicand `(A + 1/A)(1/S − 1) + 2` is non-positive
+(e.g. 12 dB with slope 6), when `q` would underflow to 0 (tiny slope), when
+`q` exceeds the cap 32 (e.g. 0 dB slope 4096), or when the inverse slope
+underflows to 0 (tiny `q`).
+
+Evidence from the demo / evidence bundle (`lab_evidence.json` fingerprint
+`4acb812f`, superseding `31fd2423`):
+- 12 dB, slope 1: `q = 0.7071067811865475` (Butterworth), inverse slope
+  `shelfSlopeForQ(12, 1/sqrt2) = 1.0000000000000002` (rounding-level);
+- 6 dB, slope 2: `q = 1.0315538558199033`; `shelfSlopeForQ(6, 1) =
+  1.8924720021370787`.
+
+Tests `tests/baby_maths_biquad.test.ts` T21–T22: hand-oracle radicand
+comparison over six gains × six slopes with the admissible/refused split,
+slope-1 Butterworth identity at every gain, gain-0 closed forms, hand
+S-variant coefficient equivalence for lowshelf and highshelf, bidirectional
+round-trip identities, and the full `RANGE` refusal matrix (bad `gainDb`,
+zero/negative/non-finite slope or `q`, non-positive radicand, underflow,
+cap, boundary ±36 dB admissible). Index docs + diagnostics updated; demo §9s
+adds `shelfDesign` evidence with two `verify.mjs` replay/identity gates.
+`npm test` 608/608 pass.
+
 ## Batch 20: bounded filter-stage chains — `filterChainSamples`, `filterChainControl`
 
 A renderer or controller often needs a short pipeline (band-limit, then
