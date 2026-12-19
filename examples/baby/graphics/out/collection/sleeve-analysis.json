@@ -56,13 +56,13 @@
           },
           {
             "name": "coverageRatio",
-            "value": 1,
+            "value": 0.594,
             "unit": "ratio",
             "precision": "approximate"
           },
           {
             "name": "negativeSpace",
-            "value": 0,
+            "value": 0.406,
             "unit": "ratio",
             "precision": "approximate"
           },
@@ -79,8 +79,20 @@
             "precision": "exact"
           },
           {
+            "name": "textOverlapPairs",
+            "value": 0,
+            "unit": "count",
+            "precision": "approximate"
+          },
+          {
+            "name": "textObstructions",
+            "value": 0,
+            "unit": "count",
+            "precision": "approximate"
+          },
+          {
             "name": "symmetryScore",
-            "value": 0.945,
+            "value": 0.921,
             "unit": "ratio",
             "precision": "approximate"
           },
@@ -116,7 +128,7 @@
           }
         ],
         "descriptors": [
-          "dense",
+          "mid-density",
           "text-legible",
           "near-symmetric",
           "weight-concentrated"
@@ -126,7 +138,7 @@
         ],
         "uncertainty": [
           "visual weight is a geometric ink proxy (area x opacity); colour salience is not modelled",
-          "overlaps and coverage use axis-aligned bounding boxes, not exact shapes",
+          "coverage comes from a 32x32 occupancy grid over axis-aligned bounding boxes (approximate shapes; overlaps do not double count)",
           "symmetry compares element centroids only (mirror about the vertical axis)",
           "text metrics approximate glyph mass from character count and size"
         ]
@@ -272,13 +284,13 @@
           },
           {
             "name": "coverageRatio",
-            "value": 0.198,
+            "value": 0.558,
             "unit": "ratio",
             "precision": "approximate"
           },
           {
             "name": "negativeSpace",
-            "value": 0.802,
+            "value": 0.442,
             "unit": "ratio",
             "precision": "approximate"
           },
@@ -295,8 +307,20 @@
             "precision": "exact"
           },
           {
+            "name": "textOverlapPairs",
+            "value": 0,
+            "unit": "count",
+            "precision": "approximate"
+          },
+          {
+            "name": "textObstructions",
+            "value": 0,
+            "unit": "count",
+            "precision": "approximate"
+          },
+          {
             "name": "symmetryScore",
-            "value": 0.939,
+            "value": 0.832,
             "unit": "ratio",
             "precision": "approximate"
           },
@@ -332,9 +356,8 @@
           }
         ],
         "descriptors": [
-          "sparse",
+          "mid-density",
           "text-contrast-risk",
-          "near-symmetric",
           "weight-concentrated"
         ],
         "warnings": [
@@ -342,7 +365,7 @@
         ],
         "uncertainty": [
           "visual weight is a geometric ink proxy (area x opacity); colour salience is not modelled",
-          "overlaps and coverage use axis-aligned bounding boxes, not exact shapes",
+          "coverage comes from a 32x32 occupancy grid over axis-aligned bounding boxes (approximate shapes; overlaps do not double count)",
           "symmetry compares element centroids only (mirror about the vertical axis)",
           "text metrics approximate glyph mass from character count and size"
         ]

@@ -49,6 +49,13 @@ function assertSceneShape(sc: SimonValue, label: string): SceneRec {
 const tri = [{ x: 10, y: 10 }, { x: 130, y: 18 }, { x: 60, y: 110 }];
 const quad = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 80 }, { x: 0, y: 80 }];
 
+const mkEl = (fields: Record<string, unknown>) => ({
+  shape: "circle", x: 0, y: 0, x1: 0, y1: 0, x2: 0, y2: 0, cx: 0, cy: 0, r: 0,
+  width: 0, height: 0, strokeWidth: 1.5, size: 14, opacity: 1,
+  fill: "none", stroke: "none", content: "", transform: "", points: [],
+  ...fields,
+});
+
 test("baby.graphics ink: hatch and stipple are deterministic, seeded, and shape-valid", () => {
   const h1 = call("gfx.ink_hatch", [tri, 0.7, 30, 5, 1.2, 42]);
   const h2 = call("gfx.ink_hatch", [tri, 0.7, 30, 5, 1.2, 42]);
@@ -167,6 +174,17 @@ test("baby.graphics eyes: analysis reports labelled metrics, never a single scor
   assert.ok(rep.uncertainty.length > 0, "uncertainty must be explicit");
   const sym = rep.metrics.find((m) => m.name === "symmetryScore")!;
   assert.ok(sym.value >= -0.001 && sym.value <= 1.001);
+  // weighted symmetry: one dominant off-centre mass must NOT read near-symmetric
+  const lopsided = {
+    kind: "scene", background: "#ffffff",
+    elements: [
+      mkEl({ shape: "rect", x: 0, y: 0, width: 300, height: 300, fill: "#123456" }),
+      mkEl({ shape: "rect", x: 900, y: 400, width: 30, height: 30, fill: "#654321" }),
+    ],
+  } as unknown as SimonValue;
+  const lopRep = call("gfx.analyse_scene", [lopsided, "lopsided"]) as unknown as { metrics: Array<{ name: string; value: number }> };
+  const lopSym = lopRep.metrics.find((m) => m.name === "symmetryScore")!.value;
+  assert.ok(lopSym < 0.5, `dominant off-centre mass must read asymmetric, got ${lopSym}`);
   const neg = rep.metrics.find((m) => m.name === "negativeSpace")!;
   assert.ok(neg.value >= -0.001 && neg.value <= 1.001);
   // there is deliberately NO aggregate quality score
@@ -176,6 +194,43 @@ test("baby.graphics eyes: analysis reports labelled metrics, never a single scor
   const empty: SimonValue = { kind: "scene", background: "#ffffff", elements: [] } as unknown as SimonValue;
   const rep2 = call("gfx.analyse_scene", [empty, "empty"]) as unknown as { descriptors: string[] };
   assert.ok(rep2.descriptors.includes("empty-scene"));
+});
+
+test("baby.graphics eyes: text obstruction metrics catch collisions (quiet-machine regression)", () => {
+  const mkEl = (fields: Record<string, unknown>) => ({
+    shape: "circle", x: 0, y: 0, x1: 0, y1: 0, x2: 0, y2: 0, cx: 0, cy: 0, r: 0,
+    width: 0, height: 0, strokeWidth: 1.5, size: 14, opacity: 1,
+    fill: "none", stroke: "none", content: "", transform: "", points: [],
+    ...fields,
+  });
+  // footer text sitting on body-copy rules (the quiet-machine collision)
+  const scene = {
+    kind: "scene", background: "#ffffff",
+    elements: [
+      mkEl({ shape: "text", x: 20, y: 200, size: 17, content: "footer caption" }),
+      mkEl({ shape: "line", x1: 10, y1: 196, x2: 300, y2: 196, strokeWidth: 2 }),
+      mkEl({ shape: "text", x: 20, y: 40, size: 30, content: "title" }),
+      mkEl({ shape: "text", x: 22, y: 44, size: 30, content: "title2" }),
+    ],
+  } as unknown as SimonValue;
+  const rep = call("gfx.analyse_scene", [scene, "collision"]) as unknown as {
+    metrics: Array<{ name: string; value: number }>;
+    warnings: string[];
+  };
+  const obstructions = rep.metrics.find((m) => m.name === "textObstructions")!.value;
+  const textPairs = rep.metrics.find((m) => m.name === "textOverlapPairs")!.value;
+  assert.ok(obstructions >= 1, `text crossed by rules must be flagged, got ${obstructions}`);
+  assert.ok(textPairs >= 1, `colliding text pair must be flagged, got ${textPairs}`);
+  assert.ok(rep.warnings.some((w) => w.includes("legibility")));
+  assert.ok(rep.warnings.some((w) => w.includes("collide")));
+  // clean text reports zero
+  const clean = { kind: "scene", background: "#ffffff", elements: [
+    mkEl({ shape: "text", x: 20, y: 40, size: 30, content: "title" }),
+    mkEl({ shape: "text", x: 20, y: 200, size: 17, content: "footer" }),
+  ] } as unknown as SimonValue;
+  const rep2 = call("gfx.analyse_scene", [clean, "clean"]) as unknown as { metrics: Array<{ name: string; value: number }> };
+  assert.equal(rep2.metrics.find((m) => m.name === "textObstructions")!.value, 0);
+  assert.equal(rep2.metrics.find((m) => m.name === "textOverlapPairs")!.value, 0);
 });
 
 test("baby.graphics eyes: clipped_indices detects silent canvas crops (demo regression)", () => {

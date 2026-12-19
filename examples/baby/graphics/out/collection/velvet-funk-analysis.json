@@ -240,8 +240,20 @@
         "precision": "exact"
       },
       {
+        "name": "textOverlapPairs",
+        "value": 0,
+        "unit": "count",
+        "precision": "approximate"
+      },
+      {
+        "name": "textObstructions",
+        "value": 0,
+        "unit": "count",
+        "precision": "approximate"
+      },
+      {
         "name": "symmetryScore",
-        "value": 0.994,
+        "value": 0.973,
         "unit": "ratio",
         "precision": "approximate"
       },

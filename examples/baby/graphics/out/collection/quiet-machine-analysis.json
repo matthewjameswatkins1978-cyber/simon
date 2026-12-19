@@ -77,8 +77,20 @@
         "precision": "exact"
       },
       {
+        "name": "textOverlapPairs",
+        "value": 0,
+        "unit": "count",
+        "precision": "approximate"
+      },
+      {
+        "name": "textObstructions",
+        "value": 0,
+        "unit": "count",
+        "precision": "approximate"
+      },
+      {
         "name": "symmetryScore",
-        "value": 0.945,
+        "value": 0.815,
         "unit": "ratio",
         "precision": "approximate"
       },
@@ -116,7 +128,6 @@
     "descriptors": [
       "mid-density",
       "text-contrast-risk",
-      "near-symmetric",
       "weight-concentrated"
     ],
     "warnings": [
