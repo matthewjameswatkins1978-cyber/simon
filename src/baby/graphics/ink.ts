@@ -21,7 +21,7 @@ import {
   typeList,
 } from "../../core/types.js";
 import { assertFinite, freezeRec } from "./color.js";
-import { hash2, mulberry32, assertSeed } from "./noise.js";
+import { hash2, mulberry32, assertSeed, assertCount } from "./noise.js";
 import {
   TYPE_PT,
   TYPE_SCENE,
@@ -245,6 +245,59 @@ export const INK_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       }
       assertElementCount(elements.length, "gfx.ink_engrave");
       return mkScene("#f6f1e7", elements);
+    },
+  },
+  {
+    name: "gfx.ink_guilloche",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "cx", type: TYPE_NUM },
+      { name: "cy", type: TYPE_NUM },
+      { name: "radius", type: TYPE_NUM },
+      { name: "lobes", type: TYPE_NUM },
+      { name: "turns", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Guilloche rosette (engine-turned security printing, 18th century): an epitrochoid polyline whose precision carries a seeded hand-engraved micro-variation; lobes sets the petal count, turns the winding",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const cx = assertFinite(args[0], "gfx.ink_guilloche.cx");
+      const cy = assertFinite(args[1], "gfx.ink_guilloche.cy");
+      const radius = assertPos(args[2], "gfx.ink_guilloche.radius", 10000);
+      const lobes = assertCount(args[3], "gfx.ink_guilloche.lobes", 24);
+      const turns = assertFinite(args[4], "gfx.ink_guilloche.turns");
+      const seed = assertSeed(args[5], "gfx.ink_guilloche.seed");
+      if (lobes < 2) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.ink_guilloche.lobes must be >= 2");
+      }
+      if (turns <= 0 || turns > 24) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.ink_guilloche.turns must be in (0,24], got ${turns}`);
+      }
+      // epitrochoid: rolling circle radius derived from the lobe count
+      const R = radius, r = radius / lobes;
+      // classic guilloche keeps d near r: d > R/2 tangles the rosette
+      const d = r * (0.35 + hash2(1, 2, seed) * 1.1);
+      const points: Array<{ x: number; y: number }> = [];
+      const N = 250;
+      for (let i = 0; i <= N; i++) {
+        const t = (i / N) * turns * 2 * Math.PI;
+        const k = (R + r) / r;
+        const x = cx + (R + r) * Math.cos(t) - d * Math.cos(k * t);
+        const y = cy + (R + r) * Math.sin(t) - d * Math.sin(k * t);
+        // hand-engraved micro-variation (0.3% — guilloche is precise)
+        points.push(freezeRec({
+          x: x + (hash2(i, 5, seed) - 0.5) * radius * 0.006,
+          y: y + (hash2(i, 9, seed) - 0.5) * radius * 0.006,
+        }));
+      }
+      return mkScene("#f6f1e7", Object.freeze([
+        mkEl({
+          shape: "polyline", points: Object.freeze(points),
+          stroke: "#1a2a52", strokeWidth: 1.1, opacity: 0.85,
+        }),
+      ]));
     },
   },
 ]);

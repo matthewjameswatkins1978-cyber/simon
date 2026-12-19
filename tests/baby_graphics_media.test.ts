@@ -10,17 +10,18 @@ import { PIXEL_FUNCTIONS } from "../src/baby/graphics/pixel.js";
 import { PIGMENT_FUNCTIONS } from "../src/baby/graphics/pigment.js";
 import { FIELD_FUNCTIONS } from "../src/baby/graphics/field.js";
 import { INK_FUNCTIONS } from "../src/baby/graphics/ink.js";
+import { PRESS_FUNCTIONS } from "../src/baby/graphics/press.js";
 import { VECTOR_FUNCTIONS } from "../src/baby/graphics/vector.js";
 
 const ctx = {} as PureFnContext;
-const ALL = [...PIXEL_FUNCTIONS, ...PIGMENT_FUNCTIONS, ...FIELD_FUNCTIONS, ...INK_FUNCTIONS, ...VECTOR_FUNCTIONS];
+const ALL = [...PIXEL_FUNCTIONS, ...PIGMENT_FUNCTIONS, ...FIELD_FUNCTIONS, ...INK_FUNCTIONS, ...VECTOR_FUNCTIONS, ...PRESS_FUNCTIONS];
 function call(name: string, args: SimonValue[]): SimonValue {
   const f = ALL.find((x) => x.name === name);
   assert.ok(f, `missing ${name}`);
   return f!.impl(args, ctx);
 }
 
-interface ElRec { shape: string; x: number; y: number; width: number; height: number; fill: string; opacity: number; stroke?: string; x1: number; strokeWidth: number; content?: string; size?: number; r: number; cx: number }
+interface ElRec { shape: string; x: number; y: number; width: number; height: number; fill: string; opacity: number; stroke?: string; x1: number; strokeWidth: number; content?: string; size?: number; r: number; cx: number; points?: ReadonlyArray<{ x: number; y: number }> }
 interface SceneRec { kind: string; elements: ReadonlyArray<ElRec> }
 interface ArtRec { kind: string; layers: ReadonlyArray<{ name: string; scene: { elements: ReadonlyArray<ElRec & Record<string, unknown>> } }> }
 
@@ -143,6 +144,39 @@ test("baby.graphics field: DLA cluster grows, stays connected, and is seeded", (
   assert.notDeepEqual(big, call("gfx.field_dla", [48, 240, 6]));
   assert.throws(() => call("gfx.field_dla", [4, 60, 5]), DataBoundaryError);
   assert.throws(() => call("gfx.field_dla", [48, 0, 5]), DataBoundaryError);
+});
+test("baby.graphics press+ink: guilloche, letterpress and bleed carry their processes", () => {
+  // guilloche: one precise rosette polyline with micro-variation, lobes preserved
+  const g = call("gfx.ink_guilloche", [200, 200, 150, 7, 3, 4]) as unknown as SceneRec;
+  assert.equal(g.elements.length, 1);
+  const pts = g.elements[0]!.points!;
+  assert.ok(pts.length === 251, "bounded sampling");
+  assert.deepEqual(g, call("gfx.ink_guilloche", [200, 200, 150, 7, 3, 4]));
+  assert.notDeepEqual(g, call("gfx.ink_guilloche", [200, 200, 150, 7, 3, 5]));
+  assert.throws(() => call("gfx.ink_guilloche", [200, 200, 150, 1, 3, 4]), DataBoundaryError);
+  assert.throws(() => call("gfx.ink_guilloche", [200, 200, 150, 7, 0, 4]), DataBoundaryError);
+
+  // letterpress: deboss copy + pressed ink for every element (2x), pressure moves the deboss
+  const base = {
+    kind: "scene", background: "#ffffff",
+    elements: [
+      { shape: "circle", x: 0, y: 0, x1: 0, y1: 0, x2: 0, y2: 0, cx: 50, cy: 50, r: 10, width: 0, height: 0, strokeWidth: 1, size: 10, opacity: 1, fill: "#123456", stroke: "none", content: "", transform: "", points: [] },
+    ],
+  } as unknown as SimonValue;
+  const lp = call("gfx.press_letterpress", [base, 0.7, 5]) as unknown as SceneRec;
+  assert.equal(lp.elements.length, 2);
+  assert.equal(lp.elements[0]!.fill, "#d9d2c2", "deboss is paper-toned");
+  assert.ok(Math.abs(lp.elements[0]!.cx - 52.54) < 0.01, "deboss offset follows pressure");
+  assert.equal(JSON.stringify(call("gfx.press_letterpress", [base, 0, 5])), JSON.stringify(call("gfx.press_letterpress", [base, 0, 6])), "zero pressure is seed-independent");
+
+  // bleed: filled shapes get grown offset halos; stroke-only shapes do not
+  const b = call("gfx.press_bleed", [base, 0.6, 5]) as unknown as SceneRec;
+  assert.equal(b.elements.length, 2);
+  assert.ok(b.elements[0]!.r > 10, "bleed halo grows the shape");
+  assert.ok(b.elements[0]!.opacity < 0.3, "bleed halo is faint");
+  assert.deepEqual(b, call("gfx.press_bleed", [base, 0.6, 5]));
+  assert.notDeepEqual(b, call("gfx.press_bleed", [base, 0.6, 6]));
+  assert.throws(() => call("gfx.press_bleed", [{ kind: "nope" } as unknown as SimonValue, 0.5, 1]), DataBoundaryError);
 });
 test("baby.graphics ink: engrave builds tone by line-weight travel", () => {
   const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 200 }, { x: 0, y: 200 }];

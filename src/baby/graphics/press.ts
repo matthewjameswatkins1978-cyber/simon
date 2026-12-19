@@ -190,4 +190,100 @@ export const PRESS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene("#f4efe4", elements);
     },
   },
+  {
+    name: "gfx.press_letterpress",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "scene", type: TYPE_SCENE },
+      { name: "pressure", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Letterpress impression: each inked element presses into the paper - a paper-toned deboss copy sits behind it, and ink opacity varies with press pressure",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const scene = args[0] as unknown as { kind: string; background: string; elements: ReadonlyArray<Record<string, unknown>> };
+      if (!scene || scene.kind !== "scene" || !Array.isArray(scene.elements)) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.press_letterpress.scene must be a graphic_scene");
+      }
+      const pressure = clamp01(assertFinite(args[1], "gfx.press_letterpress.pressure"));
+      const seed = assertSeed(args[2], "gfx.press_letterpress.seed");
+      const out: unknown[] = [];
+      for (const e of scene.elements) {
+        const offset = 1 + pressure * 2.2;
+        out.push(freezeRec({
+          ...e,
+          x: (e.x as number) + offset, y: (e.y as number) + offset,
+          x1: (e.x1 as number) + offset, y1: (e.y1 as number) + offset,
+          x2: (e.x2 as number) + offset, y2: (e.y2 as number) + offset,
+          cx: (e.cx as number) + offset, cy: (e.cy as number) + offset,
+          fill: e.fill !== "none" ? "#d9d2c2" : "none",
+          stroke: e.stroke !== "none" ? "#d9d2c2" : "none",
+          opacity: 0.55,
+        }));
+        const pull = -offset * 0.35;
+        out.push(freezeRec({
+          ...e,
+          x: (e.x as number) + pull, y: (e.y as number) + pull,
+          x1: (e.x1 as number) + pull, y1: (e.y1 as number) + pull,
+          x2: (e.x2 as number) + pull, y2: (e.y2 as number) + pull,
+          cx: (e.cx as number) + pull, cy: (e.cy as number) + pull,
+          opacity: clamp01((e.opacity as number) * (1 - pressure * 0.15 + hash2(out.length, 17, seed) * pressure * 0.3)),
+        }));
+        if (out.length > 490) break;
+      }
+      assertElementCount(out.length, "gfx.press_letterpress");
+      return mkScene(scene.background, out);
+    },
+  },
+  {
+    name: "gfx.press_bleed",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "scene", type: TYPE_SCENE },
+      { name: "amount", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Riso/screen ink bleed: every filled shape spreads into the stock - a grown, faintly offset halo of its own ink behind it (spread is uneven: offset is seeded)",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const scene = args[0] as unknown as { kind: string; background: string; elements: ReadonlyArray<Record<string, unknown>> };
+      if (!scene || scene.kind !== "scene" || !Array.isArray(scene.elements)) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.press_bleed.scene must be a graphic_scene");
+      }
+      const amount = clamp01(assertFinite(args[1], "gfx.press_bleed.amount"));
+      const seed = assertSeed(args[2], "gfx.press_bleed.seed");
+      const out: unknown[] = [];
+      for (const e of scene.elements) {
+        const filled = e.fill !== "none";
+        if (filled && amount > 0) {
+          const dx = (hash2(out.length, 23, seed) - 0.5) * amount * 6;
+          const dy = (hash2(out.length, 29, seed) - 0.5) * amount * 6;
+          if (e.shape === "circle") {
+            out.push(freezeRec({
+              ...e,
+              cx: (e.cx as number) + dx, cy: (e.cy as number) + dy,
+              r: (e.r as number) * (1 + amount * 0.22),
+              opacity: amount * 0.32,
+            }));
+          } else if (e.shape === "rect" || e.shape === "polygon") {
+            out.push(freezeRec({
+              ...e,
+              x: (e.x as number) + dx - amount * 3, y: (e.y as number) + dy - amount * 3,
+              width: (e.width as number) + amount * 6, height: (e.height as number) + amount * 6,
+              opacity: amount * 0.32,
+            }));
+          }
+        }
+        out.push(freezeRec({ ...e }));
+        if (out.length > 490) break;
+      }
+      assertElementCount(out.length, "gfx.press_bleed");
+      return mkScene(scene.background, out);
+    },
+  },
 ]);
+
