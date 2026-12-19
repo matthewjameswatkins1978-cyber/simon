@@ -1,107 +1,78 @@
-# Simon Baby Graphics (`baby.graphics`) — Stage B
+# Simon Baby Graphics (`baby.graphics`) — the programmable artist's workshop
 
 An AI-first, human-friendly procedural artist's workshop for Simon.
-Eight curated recipes across four artistic families, structured
-imperfection as a first-class capability ("fingerprints, not sterile
-filters"), deterministic editable SVG export, and Artificial Eyes analysis.
+**50 curated recipes across nine family modules and eight artistic
+personalities** — adjustable processes with seeded, medium-appropriate
+imperfection ("fingerprints, not sterile filters"), deterministic editable
+SVG export, bounded host raster previews, and Artificial Eyes analysis.
 
 Clean-room MIT · zero runtime dependencies · browser + Node pure ·
-seed-reproducible · bounded output.
+seed-reproducible · bounded (element AND time: the whole vocabulary
+renders in ~51ms, see `tests/baby_graphics_bench.test.ts`).
 
-## The eight curated recipes
+## The eight artistic personalities
 
-| Family | Recipe | Character |
+| Family | Recipes | What lives there |
 |---|---|---|
-| Ink | `gfx.ink_hatch` | Engraving cross-hatching honouring tone via layered directions; natural line weights; ink-bleed jitter |
-| Ink | `gfx.ink_stipple` | Etching/stipple linework; seeded dots and short strokes at tone-driven density |
-| Press | `gfx.press_woodcut` | Woodcut/linocut block contrast; posterised bands with gouge irregularity |
-| Press | `gfx.press_riso` | Screenprint/riso multi-plate printing; seeded misregistration + uneven ink absorption + paper grain |
-| Vector/Turtle | `gfx.vector_lsystem` | L-system turtle botanical/architectural linework; seeded growth irregularity |
-| Vector/Turtle | `gfx.vector_editorial` | Typographic/grid editorial layout; ragged column massing; deliberate negative space |
-| Geometry | `gfx.geometry_bauhaus` | Constructivist composition; thirds grid with diagonal tension parameter |
-| Geometry | `gfx.geometry_wallpaper` | Wallpaper-group `p4m`/`p6m` symmetry tiling; hand-set tile wobble |
+| **INK** (9) | `ink_hatch`, `ink_stipple`, `ink_stipple_flow`, `ink_engrave`, `ink_guilloche`, `ink_guilloche_family`, `ink_scribble`, `ink_mesh`, `ink_spatter` | engraving, stipple, line-engraving, bank-note rosettes, automatism, woven mesh, flick spatter |
+| **PRESS** (7) | `press_woodcut`, `press_riso`, `press_letterpress`, `press_bleed`, `press_paper`, `press_screen`, `press_emboss` | block contrast, misregistration, impression, ink spread, paper stock, screen separations, relief |
+| **PIGMENT** (5) | `pigment_charcoal`, `pigment_wash`, `pigment_drybrush`, `pigment_smudge`, `pigment_glaze` | layered charcoal, watercolour wet-edge, bristle gaps, wet drag, oil glazing |
+| **PIXEL** (6) | `pixel_dither`, `pixel_halftone`, `pixel_posterize`, `pixel_charset`, `pixel_plasma`, `pixel_maze` | Bayer dither, AM halftone, reduction bands, line-printer characters, noise plasma, 1-bit maze |
+| **OPTICS** (9) | `optics_duotone`, `optics_grain`, `optics_bloom`, `optics_vignette`, `optics_tonecurve`, `optics_bokeh`, `optics_crossstar`, `optics_prism`, `optics_lightleak` | two-ink ramps, film grain, halation, falloff, darkroom curves, defocus, flares, chromatic split, light leaks |
+| **FIELD** (3) | `field_flow`, `field_dla`, `field_phyllotaxis` | noise flow traces, Witten-Sander aggregation, Vogel spirals |
+| **VECTOR** (4) | `vector_lsystem`, `vector_editorial`, `vector_specimen`, `vector_poster` | turtle growth, editorial grids, type specimens, posters |
+| **GEOMETRY** (4) | `geometry_bauhaus`, `geometry_wallpaper`, `geometry_opart`, `geometry_goldenspiral` | constructivism, wallpaper groups, optical vibration, golden spirals |
+| **PAGES** (2) | `editorial_plate`, `sleeve_spread` | the print-object set (also: poster + specimen above) |
+| **3D** | `vector_project3d` | axonometric solids with flat lambert lighting (bounded, no engine) |
 
-Supporting mechanisms: perceptual colour (OKLab/OKLCH, palette harmony,
-WCAG contrast), seeded noise (`gfx.hash2/noise2/rand_seq`), structured
-imperfection (`gfx.line_weight_profile/jitter_pts/paper_grain/misregister_offsets`),
-animation (`gfx.keyframe_value/track_sample/transform_scene`), export
-(`gfx.scene_svg/art_svg/scene_stats`), and Artificial Eyes
-(`gfx.analyse_scene`).
+Supporting: perceptual colour (OKLab/OKLCH + palettes + WCAG contrast),
+seeded noise, structured-imperfection primitives, keyframe/beat-domain
+animation (`beat_to_frame`, `beat_keyframe_value`, `event_fold_value`,
+`track_sample`), scene transforms (affine bake, tone curves, glazes,
+bokeh, prism…), SVG export (`scene_svg`/`art_svg`/`scene_stats`), and
+Artificial Eyes (`analyse_scene`, `clipped_indices` — measurements kept
+strictly separate from artistic judgement).
 
-All recipes are **adjustable procedural processes** (tone, density, weight,
-tension, misregistration…), pure and deterministic for identical
-`(inputs, params, seed)`; every failure is a clean `INVALID_ARGUMENT`
-refusal at explicit bounds (≤500 elements per scene, ≤256 points, bounded
-grids and tracks).
+Every recipe is fail-closed (bounded output, explicit `INVALID_ARGUMENT`
+refusals), deterministic per seed, and follows the zero-identity rule
+(zero amount = exact identity, structurally enforced).
 
 ## Map
 
-- `color.ts` — OKLab/OKLCH (Ottosson 2020 matrices, public domain; ported
-  from research/graphics R1 `geom.js`), palettes, WCAG contrast.
-- `noise.ts` — deterministic hash2/value noise/mulberry32 streams.
-- `imperfection.ts` — structured imperfection primitives (the fingerprints).
-- `ink.ts`, `press.ts`, `vector.ts`, `geometry.ts` — the eight recipes.
-- `element.ts` — canonical `std.scene`-shaped element builders + polygon
-  scanline clipper (single source of truth for scene records).
-- `svg.ts` — deterministic editable SVG export (byte-identical replay;
-  layers are named `<g data-layer>` groups; the art composite owns the
-  background).
-- `animation.ts` — keyframe tracks (linear/hold/cosine) + affine scene baking.
-- `eyes.ts` — Artificial Eyes: separate labelled metrics (never one score),
-  explicit precision/warnings/uncertainty.
+- Family modules: `ink.ts`, `press.ts`, `pigment.ts`, `pixel.ts`,
+  `optics.ts`, `field.ts`, `vector.ts`, `geometry.ts` (+ `pages.ts`,
+  `animation.ts`, `color.ts`, `noise.ts`, `imperfection.ts`, `element.ts`,
+  `svg.ts`, `eyes.ts`).
 - `index.ts` — `BABY_GRAPHICS_CONTRIBUTION` (simon.baby.v1) for Antigravity
-  to register centrally; recipe contracts carry semantic controls
-  (`density`, `weight`, `contrast`, `movement`, `roughness`, `growth`) and
-  real implementation digests.
+  to register centrally; versioned-id `implementationDigest` pins.
+- Host: `src/host/baby-graphics-preview.ts` — granted raster capabilities
+  (`gfx.render_preview_png`, `gfx.render_art_preview_png`; pure-TS PNG
+  encoder, ≤512², 2 MiB bounds).
 
-## Demonstration (`examples/baby/graphics/`)
+## Demonstrations (`examples/baby/graphics/`)
 
-```
-npm run build
-node examples/baby/graphics/generate.mjs   # editorial illustration + signal animation + analysis
-node examples/baby/graphics/preview.mjs    # bounded raster previews (host capability)
-node examples/baby/graphics/swing-demo.mjs # rhythm-driven artwork (Pi Music interop shape)
-```
+- **`generate.mjs`** — the layered editorial illustration (Toolglass) + 24fps
+  signal animation + Artificial Eyes.
+- **`collection/sleeve.mjs`** — the Harmonic Engraving record sleeve
+  (front + back, layered).
+- **`collection/velvet-funk.mjs` / `velvet-spiral.mjs`** — rhythm-driven
+  composition from Pi Music's fold export + Pi Maths' cartridge (three
+  lanes, one grid; the field evaluator REFUSES unless it matches the
+  cartridge's hand-checked probe).
+- **`preview.mjs`** — bounded raster previews; `collection/*.mjs` — the
+  artwork/generator family (Quiet Machine, Growth Study, abstraction,
+  samples).
+- **`collection/review.mjs`** — the P5 collection review
+  (`COLLECTION-REVIEW.md`: measurements vs judgement, strictly separate).
 
-- `out/editorial-illustration.svg` — layered editorial illustration from
-  Ink+Press+Vector recipes (`out/editorial-art.json` keeps the editable
-  layered composite).
-- `out/signal-frames/` — 6 frames at 24 fps driven by an external keyframe
-  signal.
-- `out/swing-frames/` + `out/swing-frame-*.png` — 2-bar swing groove drives
-  ink tone (step `gfx.event_fold_value`) and motif rotation (cosine
-  `gfx.beat_keyframe_value`); the groove is the exact Pi Music
-  `eventsForGraphicsFold` shape.
-- `out/preview-*.png` — bounded host rasterizer output (text renders as
-  glyph-mass blocks, see `src/host/baby-graphics-preview.ts`).
-- `out/analysis.json`, `out/swing-analysis.json` — Artificial Eyes reports
-  and per-frame signal/stats evidence.
+**Review guide: `examples/baby/graphics/ARTWORK-GUIDE.md`** (one place for
+visual review) · consolidated receipt: `RECEIPT-002.md` (the bug ledger
+lives there) · Stage B history: `STAGE-B-ACCEPTANCE.md` + `RECEIPT.md`.
 
-Fixed seeds; reruns are byte-identical. **Stage B review guide:
-`examples/baby/graphics/STAGE-B-ACCEPTANCE.md`.**
+## Provenance
 
-## Integration notes for Antigravity (Stage B handoff)
-
-1. **String limits**: the interpreter's default `maxStringLength` (8192)
-   bounds any SVG exported as Simon `text`. Full-size artwork exports need
-   the host context to raise `limits.maxStringLength` (≥200000, the module's
-   own hard cap). The Layer C examples are deliberately sized to run under
-   default limits.
-2. **Registration**: export `BABY_GRAPHICS_CONTRIBUTION` through the shared
-   registration path; overlays key by function name (`"gfx.ink_hatch"`) and
-   carry `CreativeComponentContract`s that pass
-   `validateCreativeComponentContract` with zero errors.
-3. **Scene interop**: all outputs are exact `std.scene` record shapes
-   (≤500 elements) and pipe through `scene.*` functions unchanged.
-4. **Escalation candidate** (per packet ATTENTION): if font metrics for
-   genuine typesetting are wanted beyond the current approximate text
-   massing, a shared host font-metric capability contract would be needed —
-   not requested here; current text is exact-positioned scene text.
-
-## Artistic notes
-
-Imperfection is medium-appropriate by construction: ink wobble and weight
-variation belong to the Ink family; gouge roughness to Press woodcuts;
-plate misregistration and absorption to Riso; growth irregularity to
-L-systems; hand-set tile wobble to wallpaper groups. Every irregularity is
-seeded — the same seed prints the same plate tomorrow.
+OKLab matrices: Bjorn Ottosson (public domain). L-systems, wallpaper
+groups, Bayer matrix, Witten-Sander, Vogel, guilloche: published
+formalisms, clean-room code. Research anchors: `research/graphics` R1–R7
+(d654d40). Interop: Pi Music fold/cartridge formats (canonical rationals),
+Pi Maths control signals (frozen bundles).
