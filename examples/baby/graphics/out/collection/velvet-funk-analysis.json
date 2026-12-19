@@ -1,0 +1,308 @@
+{
+  "track": {
+    "id": "velvet_funk_A+velvet_funk_B+velvet_funk_C+snare_fill_fill",
+    "tempoBpm": {
+      "n": 98,
+      "d": 1
+    },
+    "totalBeats": {
+      "n": 36,
+      "d": 1
+    },
+    "tuning": "12-edo",
+    "push": "downbeats at 1/80 beat preserved (not quantised)"
+  },
+  "events": {
+    "velocity": 318,
+    "accent": 23
+  },
+  "frames": [
+    {
+      "frame": 0,
+      "beat": 0,
+      "velocityFold": 0,
+      "stats": [
+        164,
+        4,
+        18331.871,
+        1430.065,
+        800.06
+      ]
+    },
+    {
+      "frame": 1,
+      "beat": 3,
+      "velocityFold": 0.5456,
+      "stats": [
+        398,
+        4,
+        51885.495,
+        1430.065,
+        800.065
+      ]
+    },
+    {
+      "frame": 2,
+      "beat": 6,
+      "velocityFold": 0.49060000000000004,
+      "stats": [
+        428,
+        4,
+        55351.067,
+        1430.065,
+        800.065
+      ]
+    },
+    {
+      "frame": 3,
+      "beat": 9,
+      "velocityFold": 0.5456,
+      "stats": [
+        471,
+        4,
+        61396.726,
+        1430.065,
+        800.065
+      ]
+    },
+    {
+      "frame": 4,
+      "beat": 12,
+      "velocityFold": 0.35200000000000004,
+      "stats": [
+        483,
+        4,
+        61591.827,
+        1430.065,
+        800.065
+      ]
+    },
+    {
+      "frame": 5,
+      "beat": 15,
+      "velocityFold": 0.5456,
+      "stats": [
+        543,
+        4,
+        70844.88,
+        1430.065,
+        800.065
+      ]
+    },
+    {
+      "frame": 6,
+      "beat": 18,
+      "velocityFold": 0.5208,
+      "stats": [
+        569,
+        4,
+        74188.856,
+        1430.065,
+        800.065
+      ]
+    },
+    {
+      "frame": 7,
+      "beat": 21,
+      "velocityFold": 0.5208,
+      "stats": [
+        594,
+        4,
+        77327.817,
+        1430.065,
+        800.065
+      ]
+    },
+    {
+      "frame": 8,
+      "beat": 24,
+      "velocityFold": 0.5208,
+      "stats": [
+        619,
+        4,
+        80520.931,
+        1430.065,
+        800.065
+      ]
+    },
+    {
+      "frame": 9,
+      "beat": 27,
+      "velocityFold": 0.5208,
+      "stats": [
+        654,
+        4,
+        85083.31,
+        1430.065,
+        800.065
+      ]
+    },
+    {
+      "frame": 10,
+      "beat": 30,
+      "velocityFold": 0.47080000000000005,
+      "stats": [
+        684,
+        4,
+        88581.066,
+        1430.065,
+        800.065
+      ]
+    },
+    {
+      "frame": 11,
+      "beat": 33,
+      "velocityFold": 0.5208,
+      "stats": [
+        715,
+        4,
+        93079.517,
+        1430.065,
+        800.065
+      ]
+    }
+  ],
+  "analysis": {
+    "subjectId": "velvet-funk-hero",
+    "framework": "graphics",
+    "kind": "structure",
+    "metrics": [
+      {
+        "name": "elementCount",
+        "value": 617,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "bboxWidth",
+        "value": 1340.1263540544228,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "bboxHeight",
+        "value": 716.8652378089548,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "uniqueColours",
+        "value": 3,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "textCount",
+        "value": 11,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "minTextSize",
+        "value": 16,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "contrastMin",
+        "value": 5.41,
+        "unit": "ratio",
+        "precision": "exact"
+      },
+      {
+        "name": "contrastFailures",
+        "value": 0,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "coverageRatio",
+        "value": 0.638,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "negativeSpace",
+        "value": 0.362,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "edgeDensity",
+        "value": 0.0985,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "overlapPairs",
+        "value": 5774,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "textOverlapPairs",
+        "value": 0,
+        "unit": "count",
+        "precision": "approximate"
+      },
+      {
+        "name": "textObstructions",
+        "value": 0,
+        "unit": "count",
+        "precision": "approximate"
+      },
+      {
+        "name": "symmetryScore",
+        "value": 0.973,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ1",
+        "value": 0.163,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ2",
+        "value": 0.021,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ3",
+        "value": 0.456,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ4",
+        "value": 0.359,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "focalQuadrant",
+        "value": 3,
+        "unit": "index",
+        "precision": "estimated"
+      }
+    ],
+    "descriptors": [
+      "mid-density",
+      "text-legible",
+      "near-symmetric",
+      "weight-concentrated"
+    ],
+    "warnings": [
+      "bbox overlaps are numerous; check occlusion intent"
+    ],
+    "uncertainty": [
+      "visual weight is a geometric ink proxy (area x opacity); colour salience is not modelled",
+      "coverage comes from a 32x32 occupancy grid over axis-aligned bounding boxes (approximate shapes; overlaps do not double count)",
+      "symmetry compares element centroids only (mirror about the vertical axis)",
+      "text metrics approximate glyph mass from character count and size"
+    ]
+  },
+  "clipped": []
+}

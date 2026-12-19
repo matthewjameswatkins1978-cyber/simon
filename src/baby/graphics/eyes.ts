@@ -155,46 +155,77 @@ export const EYES_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       let covered = 0;
       let strokeLen = 0;
       const qWeight = [0, 0, 0, 0]; // Q1 top-left, Q2 top-right, Q3 bottom-left, Q4 bottom-right
-      const centroids: Array<{ x: number; y: number }> = [];
+      const centroids: Array<{ x: number; y: number; weight: number }> = [];
+      const GRID = 32;
+      const occupancy = new Uint8Array(GRID * GRID);
       for (const e of els) {
         const b = elBox(e);
-        covered += boxArea(b);
+        // 32x32 occupancy grid over bboxes: overlaps do not double count
+        // (the sleeve front exposed bbox-sum saturation on dense tilings)
+        const gx1 = Math.max(0, Math.floor(((b.x1 - sx1) / Math.max(1e-9, sceneW)) * GRID));
+        const gx2 = Math.min(GRID - 1, Math.floor(((b.x2 - sx1) / Math.max(1e-9, sceneW)) * GRID));
+        const gy1 = Math.max(0, Math.floor(((b.y1 - sy1) / Math.max(1e-9, sceneH)) * GRID));
+        const gy2 = Math.min(GRID - 1, Math.floor(((b.y2 - sy1) / Math.max(1e-9, sceneH)) * GRID));
+        for (let gy = gy1; gy <= gy2; gy++) {
+          for (let gx = gx1; gx <= gx2; gx++) occupancy[gy * GRID + gx] = 1;
+        }
         if (e.shape === "line") strokeLen += Math.hypot(e.x2 - e.x1, e.y2 - e.y1);
         const cx = (b.x1 + b.x2) / 2, cy = (b.y1 + b.y2) / 2;
-        centroids.push({ x: cx, y: cy });
+        centroids.push({ x: cx, y: cy, weight: elWeight(e) });
         const qx = cx < sx1 + sceneW / 2 ? 0 : 1;
         const qy = cy < sy1 + sceneH / 2 ? 0 : 1;
         qWeight[qy * 2 + qx] = (qWeight[qy * 2 + qx] ?? 0) + elWeight(e);
       }
-      const coverage = empty ? 0 : Math.min(1, covered / Math.max(1e-9, sceneArea));
+      let coveredCells = 0;
+      for (let i = 0; i < occupancy.length; i++) coveredCells += occupancy[i]!;
+      const coverage = empty ? 0 : coveredCells / (GRID * GRID);
       const edgeDensity = empty ? 0 : strokeLen / Math.max(1e-9, sceneArea);
       const totalWeight = (qWeight[0] ?? 0) + (qWeight[1] ?? 0) + (qWeight[2] ?? 0) + (qWeight[3] ?? 0);
       const normQ = qWeight.map((w) => (totalWeight > 0 ? w / totalWeight : 0));
       let focalQuadrant = 1;
       for (let i = 1; i < 4; i++) if (qWeight[i]! > qWeight[focalQuadrant - 1]!) focalQuadrant = i + 1;
 
-      // centroid-mirror symmetry score about the vertical centre axis
+      // centroid-mirror symmetry about the vertical axis, over WEIGHT-SIGNIFICANT
+      // elements only: regular texture marks mirror-match and drowned the major
+      // masses (abstraction-01 read 0.93 on deliberate asymmetry)
       let symmetry = 0;
       if (!empty && sceneW > 0) {
+        const maxW = Math.max(...centroids.map((c) => c.weight));
+        const significant = centroids.filter((c) => c.weight >= maxW * 0.05 && maxW > 0);
+        const pool = significant.length > 0 ? significant : centroids;
         let miss = 0;
-        for (const c of centroids) {
+        for (const c of pool) {
           const mirrorX = 2 * (sx1 + sceneW / 2) - c.x;
           let best = Infinity;
-          for (const d of centroids) {
+          for (const d of pool) {
             const dist = Math.hypot(d.x - mirrorX, d.y - c.y);
             if (dist < best) best = dist;
           }
           miss += Math.min(1, best / sceneW);
         }
-        symmetry = 1 - miss / centroids.length;
+        symmetry = 1 - miss / pool.length;
       }
 
-      // bbox overlap pairs
+      // bbox overlap pairs, plus text-aware obstruction metrics (P5:
+      // composition problems must be discoverable, e.g. the quiet-machine
+      // footer/body collision was only caught by eye)
       let overlapPairs = 0;
+      let textOverlapPairs = 0;
+      let textObstructions = 0;
       const boxes = els.map(elBox);
       for (let i = 0; i < boxes.length; i++) {
         for (let j = i + 1; j < boxes.length; j++) {
-          if (intersects(boxes[i]!, boxes[j]!)) overlapPairs += 1;
+          if (!intersects(boxes[i]!, boxes[j]!)) continue;
+          overlapPairs += 1;
+          const ti = els[i]!.shape === "text", tj = els[j]!.shape === "text";
+          if (ti && tj) textOverlapPairs += 1;
+          else if ((ti || tj) && els[ti ? j : i]!.shape !== "line" && els[ti ? j : i]!.opacity > 0.3) {
+            // text crossed by a solid non-text form
+            textObstructions += 1;
+          } else if (ti || tj) {
+            // text crossed by stroked linework (rules, body mass)
+            textObstructions += 1;
+          }
         }
       }
 
@@ -214,6 +245,8 @@ export const EYES_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
         m("negativeSpace", Math.round((1 - coverage) * 1000) / 1000, "ratio", "approximate"),
         m("edgeDensity", Math.round(edgeDensity * 10000) / 10000, "ratio", "approximate"),
         m("overlapPairs", overlapPairs, "count", "exact"),
+        m("textOverlapPairs", textOverlapPairs, "count", "approximate"),
+        m("textObstructions", textObstructions, "count", "approximate"),
         m("symmetryScore", Math.round(symmetry * 1000) / 1000, "ratio", "approximate"),
         m("weightQ1", Math.round(normQ[0]! * 1000) / 1000, "ratio", "approximate"),
         m("weightQ2", Math.round(normQ[1]! * 1000) / 1000, "ratio", "approximate"),
@@ -234,10 +267,12 @@ export const EYES_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       if (textCount > 0 && minTextSize < 12) warnings.push(`smallest text is ${Math.round(minTextSize)}px; below the 12px legibility floor`);
       if (contrastFailures > 0) warnings.push(`${contrastFailures} text element(s) below WCAG AA 4.5:1 against the background`);
       if (overlapPairs > n && n > 0) warnings.push("bbox overlaps are numerous; check occlusion intent");
+      if (textOverlapPairs > 0) warnings.push(`${textOverlapPairs} text pair(s) collide; move one of them`);
+      if (textObstructions > 0) warnings.push(`text is crossed by ${textObstructions} other element(s); check legibility`);
 
       const uncertainty: string[] = [
         "visual weight is a geometric ink proxy (area x opacity); colour salience is not modelled",
-        "overlaps and coverage use axis-aligned bounding boxes, not exact shapes",
+        "coverage comes from a 32x32 occupancy grid over axis-aligned bounding boxes (approximate shapes; overlaps do not double count)",
         "symmetry compares element centroids only (mirror about the vertical axis)",
         "text metrics approximate glyph mass from character count and size",
       ];
