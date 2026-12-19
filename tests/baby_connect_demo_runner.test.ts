@@ -186,3 +186,45 @@ test("runConnectDemo: transient handles in project state are refused before effe
     assert.ok(result.diagnostics?.some((d) => d.code === "TRANSIENT_HANDLE_IN_GRAPH"));
   }
 });
+test("runConnectDemo: host kernels require real grants — denial before effects, then granted execution", () => {
+  const HOST: ConnectComponentContract = {
+    ...component("demo.host_proc", [port({ name: "in", direction: "in" })], [port({ name: "out", direction: "out" })]),
+    requiredCapability: "audio.render_wav",
+  };
+  const reg = connectRegistry([OSC, VOICE, HOST]);
+  let hostCalls = 0;
+  const hostKernels = new Map<string, NodeKernel>([
+    ["demo.host_proc", () => {
+      hostCalls += 1;
+      return new Map<string, SignalValue>([["out", 1]]);
+    }],
+  ]);
+  const plan: ConnectDemoPlan = {
+    title: "Host Kernel",
+    registry: reg,
+    graph: {
+      nodes: [node("h", "demo.host_proc")],
+      wires: [],
+      modulations: [],
+      timebase: TIMEBASE,
+      seed: 0,
+    },
+    kernels: new Map<string, NodeKernel>(),
+    hostKernels,
+    window: { durationSec: makeRat(8, 1) },
+  };
+
+  // Without grants: refused before effects.
+  const denied = runConnectDemo({ ...plan, grants: [] });
+  assert.equal(denied.ok, false);
+  if (!denied.ok) assert.equal(denied.code, "GRAPH_REFUSED");
+  assert.equal(hostCalls, 0, "host kernel must not run without grants");
+
+  // With real host grants: admitted and executed.
+  const granted = runConnectDemo({ ...plan, grants: ["audio.render_wav"] });
+  assert.ok(granted.ok, JSON.stringify(granted));
+  if (granted.ok) {
+    assert.equal(granted.frames, 192);
+    assert.ok(hostCalls > 0);
+  }
+});

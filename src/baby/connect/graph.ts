@@ -319,6 +319,16 @@ export function validatePatchGraph(
     if (contract.seedPolicy === "required_explicit" && n.seed === undefined) {
       diagnostics.push(diagnostic("INVALID_SEED", `Node '${n.id}' requires an explicit seed (seedPolicy: required_explicit)`, [n.id]));
     }
+    // Host capability gates: checked for every node, not only wired ones.
+    if (contract.requiredCapability && !(options.grants ?? []).includes(contract.requiredCapability)) {
+      diagnostics.push(
+        diagnostic(
+          "UNAUTHORIZED_CAPABILITY",
+          `Node '${n.id}' (${n.componentId}) requires host capability '${contract.requiredCapability}' which is not granted to this patch`,
+          [n.id]
+        )
+      );
+    }
   }
 
   // --- modulation routes ------------------------------------------------------
