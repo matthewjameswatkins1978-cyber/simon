@@ -28,6 +28,7 @@ export interface HostInitMessage {
   readonly descriptor: GreyhoundExhibitDescriptor;
   readonly cartridgeJson: string;
   readonly preparedMedia?: readonly PreparedMediaPayload[];
+  readonly workerSource?: string;
 }
 
 export interface FrameReadyMessage {
@@ -55,6 +56,8 @@ export type FramePortEvent =
       readonly state: GreyhoundPlayerState;
       readonly playheadSec: number;
       readonly reducedMotion: boolean;
+      readonly audioState?: "idle" | "running" | "suspended" | "blocked" | "muted";
+      readonly clockSource?: string;
     }
   | {
       readonly protocolVersion: typeof GREYHOUND_PROTOCOL_VERSION;

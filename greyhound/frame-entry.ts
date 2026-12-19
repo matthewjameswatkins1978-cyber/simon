@@ -35,17 +35,11 @@ let disposed = false;
 let hidden = false;
 let droppedFrames = 0;
 let lastSeq = -1;
+let workerBlobUrl: string | null = null;
+let runner: import("../exhibit/lib/bounded-runner.js").BoundedRunner<GreyhoundWorkerRequest, GreyhoundWorkerResponse> | null = null;
 const controlValues: Record<string, number | boolean | string> = {};
 const rateLimiter = createMessageRateLimiter({ maxMessages: 120, windowMs: 1000 });
 const reducedMotion = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-
-const runnerRes = createBoundedRunner<GreyhoundWorkerRequest, GreyhoundWorkerResponse>({
-  createWorker: () => new Worker(workerUrl, { type: "module" }),
-  timeoutMs: 2500,
-  maxPayloadBytes: 327_680,
-  maxStringBytes: 262_144,
-  validateResponse: validateWorkerResponse,
-});
 
 const sceneHost = document.getElementById("scene-host") as (HTMLElement & DomContainerLike) | null;
 const statusEl = document.getElementById("status-text");
@@ -70,6 +64,32 @@ let audioVolume = 0.85;
 let audioClock: AudioMasterClock | null = null;
 let lastClockSource = "host-monotonic";
 let lastSkewMs = 0;
+let audioOpToken = 0;
+let audioBlocked = false;
+let loopPlayback = false;
+
+function currentAudioState(): "idle" | "running" | "suspended" | "blocked" | "muted" {
+  if (!rawAudioBuffer) return "idle";
+  if (audioMuted) return "muted";
+  if (audioBlocked) return "blocked";
+  if (!audioCtx) return "idle";
+  return audioCtx.state === "running" ? "running" : "suspended";
+}
+
+function updateDiagnostics(): void {
+  (window as unknown as Record<string, unknown>).__greyhoundDiagnostics = {
+    state,
+    playheadSec,
+    clockSource: lastClockSource,
+    lastSkewMs,
+    droppedFrames,
+    audioState: currentAudioState(),
+    decodedDurationSec: decodedAudio?.duration ?? null,
+    origin: window.location.origin,
+    workerMode: workerBlobUrl ? "blob" : "url",
+    disposed,
+  };
+}
 
 function emit(ev: FramePortEvent): void {
   if (!port || disposed) return;
@@ -106,7 +126,10 @@ function updateStatus(extra?: string): void {
     state,
     playheadSec,
     reducedMotion,
+    audioState: currentAudioState(),
+    clockSource: lastClockSource,
   });
+  updateDiagnostics();
 }
 
 function renderWorkerPlan(planObj: unknown): boolean {
@@ -152,11 +175,11 @@ function buildPayload(phaseSec: number): Record<string, unknown> {
 }
 
 async function stepAt(phaseSec: number): Promise<void> {
-  if (disposed || !descriptor || !runnerRes.ok || inFlightStep) return;
+  if (disposed || !descriptor || !runner || inFlightStep) return;
   inFlightStep = true;
   const t0 = performance.now();
   try {
-    const res = await runnerRes.runner.run({
+    const res = await runner.run({
       kind: "step",
       incarnation,
       event: "render",
@@ -223,6 +246,7 @@ function stopAudioNode(): void {
 
 async function ensureAudioPlaying(offsetSec: number): Promise<void> {
   if (!rawAudioBuffer || audioMuted) return;
+  const token = ++audioOpToken;
   try {
     if (!audioCtx) {
       const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -235,17 +259,20 @@ async function ensureAudioPlaying(offsetSec: number): Promise<void> {
     if (audioCtx.state === "suspended") {
       await audioCtx.resume();
     }
+    if (token !== audioOpToken || disposed || state !== "playing") return;
     if (audioCtx.state !== "running") {
+      audioBlocked = true;
       if (btnRetryAudio) btnRetryAudio.hidden = false;
       updateStatus("audio blocked — click Retry Audio");
       return;
     }
+    audioBlocked = false;
     if (btnRetryAudio) btnRetryAudio.hidden = true;
     if (!decodedAudio && rawAudioBuffer) {
       const copy = rawAudioBuffer.slice(0);
       decodedAudio = await audioCtx.decodeAudioData(copy);
     }
-    if (!decodedAudio || !gainNode || disposed || state !== "playing") return;
+    if (token !== audioOpToken || !decodedAudio || !gainNode || disposed || state !== "playing") return;
     stopAudioNode();
     const src = audioCtx.createBufferSource();
     src.buffer = decodedAudio;
@@ -258,7 +285,10 @@ async function ensureAudioPlaying(offsetSec: number): Promise<void> {
     src.start(now, safeOffset);
     activeSource = src;
     audioClock?.start(safeOffset);
+    updateDiagnostics();
   } catch {
+    if (token !== audioOpToken || disposed) return;
+    audioBlocked = true;
     if (btnRetryAudio) btnRetryAudio.hidden = false;
     updateStatus("muted fallback");
   }
@@ -283,10 +313,15 @@ function tick(now: number): void {
         stopAudioNode();
         audioClock.reset();
         playheadSec = 0;
-        state = "ready";
-        updateStatus("finished");
-        stopLoop();
-        return;
+        if (loopPlayback) {
+          audioClock.start(0);
+          void ensureAudioPlaying(0);
+        } else {
+          state = "ready";
+          updateStatus("finished");
+          stopLoop();
+          return;
+        }
       }
     } else {
       playheadSec += dt;
@@ -294,6 +329,7 @@ function tick(now: number): void {
         playheadSec = 0;
       }
     }
+    updateDiagnostics();
     if (inFlightStep) {
       droppedFrames += 1;
     } else {
@@ -326,6 +362,7 @@ function startPlay(): void {
 
 function pausePlay(): void {
   if (state !== "playing") return;
+  audioOpToken += 1;
   stopLoop();
   stopAudioNode();
   if (audioClock) {
@@ -336,6 +373,7 @@ function pausePlay(): void {
 }
 
 function stopPlay(): void {
+  audioOpToken += 1;
   stopLoop();
   stopAudioNode();
   audioClock?.stop();
@@ -344,15 +382,16 @@ function stopPlay(): void {
 }
 
 async function resetPlay(): Promise<void> {
+  audioOpToken += 1;
   stopLoop();
   stopAudioNode();
   audioClock?.reset();
   playheadSec = 0;
-  if (!descriptor || !runnerRes.ok) return;
+  if (!descriptor || !runner) return;
   const defaults = buildInitialControlPayload(descriptor.controls);
   Object.assign(controlValues, defaults);
   syncControlInputs();
-  const res = await runnerRes.runner.run({
+  const res = await runner.run({
     kind: "reset",
     incarnation,
     entryEvent: "render",
@@ -453,6 +492,7 @@ function applyControl(id: string, value: number | boolean | string): void {
 
 function disposeFrame(): void {
   if (disposed) return;
+  audioOpToken += 1;
   disposed = true;
   stopLoop();
   stopAudioNode();
@@ -464,9 +504,15 @@ function disposeFrame(): void {
   rawAudioBuffer = null;
   cues = [];
   state = "disposed";
-  if (runnerRes.ok) {
-    runnerRes.runner.dispose();
+  if (runner) {
+    runner.dispose();
+    runner = null;
   }
+  if (workerBlobUrl) {
+    URL.revokeObjectURL(workerBlobUrl);
+    workerBlobUrl = null;
+  }
+  updateDiagnostics();
   emit({ protocolVersion: GREYHOUND_PROTOCOL_VERSION, incarnation, type: "disposed" });
   if (port) {
     port.close();
@@ -609,10 +655,20 @@ async function handleInit(msg: HostInitMessage, transferredPort: MessagePort): P
       case "reset":
         void resetPlay();
         break;
-      case "seek":
-        playheadSec = Math.min(ev.data.tSec, descriptor?.presentation.maxDurationSec ?? ev.data.tSec);
-        void stepAt(playheadSec).then(() => updateStatus());
+      case "seek": {
+        const audioDur = descriptor.preparedMedia?.find((e) => e.kind === "audio")?.durationSec;
+        const maxDur = audioDur ?? descriptor.presentation.maxDurationSec;
+        const targetSec = Math.min(Math.max(0, ev.data.tSec), maxDur);
+        audioOpToken += 1;
+        stopAudioNode();
+        playheadSec = targetSec;
+        audioClock?.seek(targetSec);
+        if (state === "playing") {
+          void ensureAudioPlaying(targetSec);
+        }
+        void stepAt(targetSec).then(() => updateStatus());
         break;
+      }
       case "control":
         applyControl(ev.data.id, ev.data.value);
         break;
@@ -627,14 +683,29 @@ async function handleInit(msg: HostInitMessage, transferredPort: MessagePort): P
   };
   port.start();
 
+  const runnerRes = createBoundedRunner<GreyhoundWorkerRequest, GreyhoundWorkerResponse>({
+    createWorker: () => {
+      if (msg.workerSource) {
+        workerBlobUrl = URL.createObjectURL(new Blob([msg.workerSource], { type: "application/javascript" }));
+        return new Worker(workerBlobUrl);
+      }
+      return new Worker(workerUrl, { type: "module" });
+    },
+    timeoutMs: 2500,
+    maxPayloadBytes: 327_680,
+    maxStringBytes: 262_144,
+    validateResponse: validateWorkerResponse,
+  });
+
   if (!runnerRes.ok) {
     state = "failed";
     updateStatus(runnerRes.error.code);
     emit({ protocolVersion: GREYHOUND_PROTOCOL_VERSION, incarnation, type: "error", code: runnerRes.error.code, message: runnerRes.error.message });
     return;
   }
+  runner = runnerRes.runner;
 
-  const loadRes = await runnerRes.runner.run({
+  const loadRes = await runner.run({
     kind: "load",
     incarnation,
     cartridgeJson: msg.cartridgeJson,
@@ -679,7 +750,8 @@ async function handleInit(msg: HostInitMessage, transferredPort: MessagePort): P
 window.addEventListener("message", (ev: MessageEvent) => {
   if (port !== null) return; // already initialized
   if (ev.source !== window.parent) return;
-  if (expectedParentOrigin && ev.origin !== expectedParentOrigin) return;
+  const isOpaque = window.location.origin === "null";
+  if (!isOpaque && expectedParentOrigin && ev.origin !== expectedParentOrigin) return;
   const data = ev.data as HostInitMessage | null;
   if (!data || typeof data !== "object" || data.type !== "greyhound:init" || data.protocolVersion !== GREYHOUND_PROTOCOL_VERSION) {
     return;
