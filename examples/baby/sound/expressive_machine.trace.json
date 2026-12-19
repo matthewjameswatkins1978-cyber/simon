@@ -37,6 +37,11 @@
     "bytes": 1200,
     "sha256": "74c89b1bcda84e7b9329869308e22329ff9b9727987dc5267f405ae9fb8a7e8b"
   },
+  "midi2": {
+    "mcfBytes": 3265,
+    "umpEvents": 314,
+    "mcfSha256": "37ebb757ccaad8e5b7e71f0350e0c5a4153a4d0a12a13a51dc068180e5ffd600"
+  },
   "pocket": {
     "hitRate": 0.5833333333333334,
     "sdOffsetMs": 14.857618014570622

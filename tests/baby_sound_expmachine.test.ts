@@ -71,7 +71,7 @@ test("Baby Sound Expressive Machine: UMP and MCF round-trip", async () => {
   }
 });
 
-test("Baby Sound Expressive Machine: renders deterministically with all analyses", () => {
+test("Baby Sound Expressive Machine: renders deterministically with all analyses", async () => {
   const { score } = expressiveMachineScore();
   const settings = { sampleRate: 48000, maxSeconds: 30 };
   const r1 = renderBabyScore(score, granted(), settings);
@@ -86,6 +86,16 @@ test("Baby Sound Expressive Machine: renders deterministically with all analyses
   assert.equal(new TextDecoder().decode(midi.subarray(0, 4)), "MThd");
   // Write artifacts
   const piece = buildExpressiveMachine();
+  // MIDI 2.0 Clip File export (before trace so values are available)
+  const { encodeMcf } = await import("../src/baby/sound/mcf.js");
+  const { expressiveToUmp } = await import("../src/baby/sound/expressive.js");
+  const { encodeUmp } = await import("../src/host/baby-sound-midi2.js");
+  const umpMsgs = expressiveToUmp(piece.events);
+  const mcfEvents = umpMsgs.map((m, i) => ({
+    deltaTicks: i * 10,
+    words: encodeUmp(m),
+  }));
+  const mcfBytes = encodeMcf(mcfEvents);
   const trace = {
     id: piece.id,
     description: piece.description,
@@ -101,8 +111,10 @@ test("Baby Sound Expressive Machine: renders deterministically with all analyses
     renderSettings: settings,
     render: { sha256: r1.sha256, frames: r1.frames, peak: r1.peak, rms: r1.rms, clippedSamples: r1.clippedSamples },
     midi1: { bytes: midi.length, sha256: createHash("sha256").update(midi).digest("hex") },
+    midi2: { mcfBytes: mcfBytes.length, umpEvents: umpMsgs.length, mcfSha256: createHash("sha256").update(mcfBytes).digest("hex") },
     pocket: { hitRate: pocket.hitRate, sdOffsetMs: pocket.sdOffsetMs },
   };
   writeFileSync(outUrl("expressive_machine.mid"), midi);
+  writeFileSync(outUrl("expressive_machine.mcf"), mcfBytes);
   writeFileSync(outUrl("expressive_machine.trace.json"), JSON.stringify(trace, null, 2));
 });
