@@ -18,6 +18,9 @@ import type { BabyFrameworkContribution } from "../shared/contracts.js";
 
 // --- engines ---------------------------------------------------------------
 export * from "./field.js";
+export * from "./control.js";
+export * from "./trace.js";
+export * from "./analyze.js";
 export * from "./motion.js";
 export * from "./sample.js";
 export * from "./fit.js";
@@ -43,6 +46,14 @@ export const MATHS_FAILURE_CODES: readonly string[] = Object.freeze([
   "NOT_POWER_OF_TWO",
   "EMPTY",
   "RANGE",
+  "BAD_COUNT",
+  "BAD_SEED",
+  "BAD_STATE",
+  "BAD_DT",
+  "BAD_WAVEFORM",
+  "BAD_MODE",
+  "BAD_WINDOW",
+  "BAD_PATH",
 ]);
 
 // ---------------------------------------------------------------------------
@@ -127,6 +138,33 @@ const FAMILY_SPECS: readonly FamilyOverlaySpec[] = Object.freeze([
     ],
   },
   {
+    id: "maths.spectrum",
+    roles: ["estimator", "analysis"],
+    guarantees: [
+      "bounded offline spectral analysis of rendered sample arrays: window at most 2048 points, at most 64 frames, all bounds refused explicitly",
+      "dominance ranks local magnitude maxima with parabolic sub-bin interpolation inside one analysed frame only; windowing shoulders, DC, Nyquist and anything below the 1e-12 noise floor are never claimed",
+      "DC and Nyquist are excluded from dominance; silent and DC-only frames report an empty dominant list rather than a fabricated argmax",
+    ],
+  },
+  {
+    id: "maths.control",
+    roles: ["generator", "control"],
+    guarantees: [
+      "every generator emits the frozen baby.maths.control-signal.v1 wire shape ({t, x, envelope} points) consumed by the Connect control_signal_to_control adapter",
+      "values stay inside the normalised [-1, 1] domain by construction, never after silent clamping; boundary behaviour is declared up front (reflect or clamp)",
+      "randomness only enters through the std seeded engine and the seed is recorded in the signal",
+    ],
+  },
+  {
+    id: "maths.trace",
+    roles: ["generator", "control"],
+    guarantees: [
+      "every trace emits x/y position channels as frozen control-signal.v1 records on the wire Connect adapters already read",
+      "circle, logarithmic-spiral and lissajous paths stay inside [-1, 1] by construction (radii and amplitudes validated before any sample is drawn), never after clamping",
+      "fieldAlongPath records field values exactly as evaluated over the sampled points: no normalisation, no clamping, and non-finite values refuse the whole record",
+    ],
+  },
+  {
     id: "maths.explain",
     roles: ["documentation", "evidence"],
     guarantees: [
@@ -196,6 +234,39 @@ const ORBIT_CONTROL_EXAMPLE: ExecutableExample = {
   expectedStatus: "valid",
 };
 
+const TRACE_EXAMPLE: ExecutableExample = {
+  title: "Spiral trace stepper: quarter turns with a shrinking radius",
+  source: `
+    on go(step_idx: num) -> { state: num, actions: list<action> } {
+      let k = step_idx + 1
+      let quad = k % 4
+      let r = 1 - k / 16
+      let x = if quad == 0 { r } else { if quad == 1 { 0 } else { if quad == 2 { -r } else { 0 } } }
+      let y = if quad == 0 { 0 } else { if quad == 1 { r } else { if quad == 2 { 0 } else { -r } } }
+      { state: x * 100 + y, actions: [] }
+    }
+  `,
+  libraries: [],
+  capabilities: [],
+  event: "go",
+  expectedStatus: "valid",
+};
+
+const SPECTRUM_ANALYSIS_EXAMPLE: ExecutableExample = {
+  title: "Square carrier sample stream: odd harmonics for analyzeSpectrum",
+  source: `
+    on go(step_idx: num) -> { state: num, actions: list<action> } {
+      let phase = step_idx % 8
+      let high = phase < 4
+      { state: if high { 1 } else { -1 }, actions: [] }
+    }
+  `,
+  libraries: [],
+  capabilities: [],
+  event: "go",
+  expectedStatus: "valid",
+};
+
 const MATHS_EXAMPLES: readonly ExecutableExample[] = Object.freeze([GRADIENT_VALUE_EXAMPLE, ORBIT_CONTROL_EXAMPLE]);
 
 const MATHS_DOCS: readonly ExtendedDoc[] = Object.freeze([
@@ -233,6 +304,42 @@ const MATHS_DOCS: readonly ExtendedDoc[] = Object.freeze([
     diagnosticsHints: [
       "NOT_POWER_OF_TWO: FFT lengths must be powers of two; pad or resample explicitly.",
       "NON_FINITE: the stream must be finite; encode refused regions outside the transform.",
+    ],
+  },
+  {
+    symbolId: "baby.maths#spectrumAnalysis",
+    explanation:
+      "Bounded offline spectral analysis for rendered sample arrays (Sound-facing): a Hann (or boxcar) window of at most 2048 points hops across the samples through the bounded radix-2 FFT, and every frame reports raw RMS plus the dominant local magnitude maxima (non-DC, non-Nyquist, windowing shoulders excluded) with window-normalised amplitudes (a bin-centred sinusoid of amplitude A reads about A) and parabolic sub-bin interpolation. Silent frames and DC-only content honestly report an empty dominant list under either window; magnitudes at or below the 1e-12 noise floor are never claimed.",
+    examples: [SPECTRUM_ANALYSIS_EXAMPLE],
+    compositionNotes:
+      "Renders become evidence: analyse a rendered clip, read its dominant carriers and envelope, then compare successive takes without listening. Out-of-window behaviour and between-bin attenuation are unclaimed by contract.",
+    diagnosticsHints: [
+      "BAD_COUNT: samples shorter than the window; render more samples or pass a smaller windowSize.",
+      "SIZE_LIMIT: more than 64 frames needed for the hop/window choice; increase hop or shrink the window, or analyse a shorter render.",
+    ],
+  },
+  {
+    symbolId: "baby.maths#controlSignals",
+    explanation:
+      "One-call builders for the frozen baby.maths.control-signal.v1 wire shape: analytic LFOs (sine/triangle/square), piecewise-linear ADSR envelopes on a constant carrier, linear/geometric ramps, seeded bounded jitter walks (std Mulberry32 via stats.sampleUniform, reflect or clamp at the boundaries) and the damped-oscillation physics signal normalised by its initial phase-plane radius with the analytic exp(-gamma*t) envelope and underdamped carrier. All points land on a fixed dt grid and every signal records its method and sample rate (and its seed when random). Values stay in [-1, 1] by construction; refusals fire before any value is drawn.",
+    examples: [ORBIT_CONTROL_EXAMPLE],
+    compositionNotes:
+      "Feed control straight into the Connect control_signal_to_control adapter (x * envelope * gain per step); jitter walks replay identically with recorded seeds and dampedControl pairs with fftReal for physics-shaped spectra.",
+    diagnosticsHints: [
+      "RANGE: a spec value left the normalised [-1, 1] domain by construction (|offset| + amp > 1, exponential ramp from a non-positive endpoint, overdamped or zero-radius damped cell); restate the spec inside the domain.",
+      "BAD_SEED/BAD_COUNT: the jitter walk inherits the std seeded engine safe-integer seed and step-count rules from stats.sampleUniform.",
+    ],
+  },
+  {
+    symbolId: "baby.maths#traceSampling",
+    explanation:
+      "Planar path traces for render coupling: circle, logarithmic-spiral and lissajous paths sampled on a fixed dt grid, each emitted as x and y position channels in the frozen control-signal.v1 shape Connect adapters already read. Radii and amplitudes are validated inside (0, 1] before any sample is drawn, so coordinates stay in [-1, 1] by construction; the envelope stays 1 because the shape IS the signal. fieldAlongPath evaluates any validated 2-D field expression tree at the same points: scalar fields give a value stream, V2 fields give per-frame displacement vectors, recorded exactly as evaluated.",
+    examples: [TRACE_EXAMPLE],
+    compositionNotes:
+      "Drive a sprite along a recorded path, colour by the field values along it, or flow particles by V2 vector samples — all replayable from the frozen record without re-evaluating the field at runtime. Pair with the Connect control adapters exactly like the generator family.",
+    diagnosticsHints: [
+      "BAD_PATH: unknown path name; use circle, spiral or lissajous.",
+      "NON_FINITE: the field hit a non-finite value at a sampled point (e.g. division by a zero coordinate); the whole record is refused rather than dropping the sample.",
     ],
   },
 ]);

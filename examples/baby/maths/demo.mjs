@@ -26,6 +26,14 @@ import {
   sampleUniform,
   fitField,
   fftReal,
+  analyzeSpectrum,
+  lfoControl,
+  adsrControl,
+  rampControl,
+  jitterWalkControl,
+  dampedControl,
+  traceControl,
+  fieldAlongPath,
   summarize,
   explainGradient,
   explainSummary,
@@ -116,23 +124,26 @@ for (let k = 1; k < window.length; k++) {
   if (mag > domMag) { domMag = mag; domBin = k; }
 }
 const carrierHz = (domBin * (1 / dt)) / window.length;
-const controlPoints = [];
-for (let i = 0; i <= steps; i += 2) {
-  const t = i * dt;
-  const env = Math.exp(-traj.gamma * t);
-  controlPoints.push({ t: Number(t.toFixed(6)), x: traj.xs[i], envelope: Number(env.toFixed(6)) });
-}
-const controlSignal = Object.freeze({
-  kind: "baby.maths.control-signal.v1",
-  precision: "approximate",
-  source: "examples/baby/maths/demo.mjs",
-  carrierHz,
-  dominantBin: domBin,
-  sampleRateHz: 1 / dt,
-  dampingGamma: traj.gamma,
-  jitterSeed: 42,
-  control: Object.freeze(controlPoints),
-});
+// one call since the generator batch: the lab trajectory as a frozen
+// control-signal.v1 record a Connect/render adapter can consume directly
+const controlSignal = dampedControl({ omega0: 2.5, gamma: 0.35, dt, steps, x0: 1, v0: 0 });
+
+// 9b. Generator family showcase — one line each, frozen wire records -------
+const lfo = lfoControl({ waveform: "triangle", freqHz: 0.25, amp: 0.5, dt, steps: 32 });
+const adsr = adsrControl({ attackT: 0.25, decayT: 0.5, sustainT: 0.5, releaseT: 0.75, sustain: 0.6, dt });
+const ramp = rampControl({ from: -0.8, to: 0.8, dt, steps: 16 });
+const jitterWalk = jitterWalkControl({ seed: 42, step: 0.2, dt, steps: 32 });
+
+// 9c. Offline analysis: the bounded analyzer reads the SAME damped window -
+// the FFT carrier claim above must survive the honest tool round-trip.
+const analysis = analyzeSpectrum(window, { sampleRateHz: 1 / dt, windowSize: 256, topK: 2 });
+const dom0 = analysis.frames[0].dominant[0];
+
+// 9d. Path traces: the analytic circle on the same dt grid, and the demo
+// field f(x, y) = 0.5x^2 + sin(y) evaluated along it — the render-coupling
+// primitive exercised end-to-end (one record from each new family).
+const circleTrace = traceControl({ path: "circle", radius: 0.6, freqHz: 1, dt, steps: 64 });
+const alongPath = fieldAlongPath(field, { path: "circle", radius: 0.6, freqHz: 1, dt, steps: 64 });
 
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
@@ -158,6 +169,35 @@ const report = {
   summary: trajSummary,
   reports,
   controlSignal,
+  generators: {
+    lfo: { generator: lfo.generator, carrierHz: lfo.carrierHz, points: lfo.control.length },
+    adsr: { generator: adsr.generator, points: adsr.control.length },
+    ramp: { generator: ramp.generator, points: ramp.control.length },
+    jitterWalk: { generator: jitterWalk.generator, seed: jitterWalk.seed, points: jitterWalk.control.length },
+  },
+  analysis: {
+    kind: analysis.kind,
+    frames: analysis.frames.length,
+    firstFrame: analysis.frames[0],
+    carrierAgreement: {
+      analyticHz: controlSignal.carrierHz,
+      fftBinHz: carrierHz,
+      estimatedHz: dom0.hz,
+      estimatedMagnitude: dom0.magnitude,
+    },
+  },
+  traces: {
+    kind: circleTrace.kind,
+    generator: circleTrace.x.generator,
+    points: circleTrace.x.control.length,
+    carrierHz: circleTrace.x.carrierHz,
+    pathSamples: {
+      kind: alongPath.kind,
+      samples: alongPath.samples.length,
+      field: alongPath.field,
+      method: alongPath.method,
+    },
+  },
 };
 const labFingerprint = fnv(report);
 const bundle = {
@@ -179,6 +219,10 @@ console.log(`  oscillator: ${steps} steps, radius drift ${traj.radiusDrift}, fin
 console.log(`  low-disc: ${lds.points.length} points, mean ${lds.stats.mean}`);
 console.log(`  fit: status ${fit.status}, params [${fit.params.map((p) => p.toFixed(6)).join(", ")}] (true [2, 1])`);
 console.log(`  spectrum: dominant bin ${domBin} (-${domBin > window.length - domBin ? window.length - domBin : "mirror " + (window.length - domBin)}), carrier ${carrierHz.toFixed(3)} Hz`);
-console.log(`  control signal: ${controlPoints.length} points, carrier ${carrierHz.toFixed(3)} Hz`);
+console.log(`  control signal: ${controlSignal.control.length} points, ${controlSignal.generator} carrier ${controlSignal.carrierHz.toFixed(4)} Hz (analytic)`);
+console.log(`  generators: lfo ${lfo.control.length} pts, adsr ${adsr.control.length} pts, ramp ${ramp.control.length} pts, jitter-walk ${jitterWalk.control.length} pts (seed ${jitterWalk.seed})`);
+console.log(`  analysis: ${analysis.frames.length} frames; first carrier ${dom0.hz.toFixed(4)} Hz est, mag ${dom0.magnitude.toFixed(4)}`);
+console.log(`  carrier agreement: analytic ${controlSignal.carrierHz.toFixed(4)} Hz, FFT bin ${carrierHz.toFixed(3)} Hz, analyzer ${dom0.hz.toFixed(4)} Hz`);
+console.log(`  traces: circle ${circleTrace.x.control.length} pts (carrier ${circleTrace.x.carrierHz} Hz), path samples ${alongPath.samples.length} (field ${alongPath.field.sort}, ${alongPath.field.nodes} nodes)`);
 console.log(`  evidence: lab_evidence.json (fingerprint ${labFingerprint})`);
 console.log(`  artifacts: spectrum.csv (${spectrumText.split("\n").length} lines), reports.tex`);
