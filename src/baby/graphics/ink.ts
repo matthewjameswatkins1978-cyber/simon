@@ -524,6 +524,69 @@ export const INK_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene("#f6f1e7", elements);
     },
   },
+  {
+    name: "gfx.ink_spatter",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "density", type: TYPE_NUM },
+      { name: "size", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Ink spatter (the flicked-pen/etched-plate technique): seeded droplets with power-distributed sizes and occasional flick tails - controlled accident as a drawing process",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.ink_spatter.region", 3);
+      const density = clamp01(assertFinite(args[1], "gfx.ink_spatter.density"));
+      const size = assertPos(args[2], "gfx.ink_spatter.size", 100);
+      const seed = assertSeed(args[3], "gfx.ink_spatter.seed");
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of poly) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      const inside = (x: number, y: number): boolean => {
+        let c = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const a = poly[i]!, b = poly[j]!;
+          if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c;
+        }
+        return c;
+      };
+      const rng = mulberry32(seed);
+      const elements: unknown[] = [];
+      const drops = Math.max(8, Math.round(30 + density * 320));
+      for (let i = 0; i < drops && elements.length < 490; i++) {
+        const x = minX + rng() * (maxX - minX);
+        const y = minY + rng() * (maxY - minY);
+        if (!inside(x, y)) continue;
+        // power-distributed droplet sizes: mostly specks, occasional splats
+        const u = rng();
+        const r = size * 0.05 * (0.35 + u * u * 2.2) * (0.6 + density * 0.7);
+        if (u < 0.22) {
+          // flick tail: a short streak in the flick direction
+          const ang = -0.5 + (rng() - 0.5) * 1.2;
+          const len = r * (2 + rng() * 3);
+          elements.push(mkEl({
+            shape: "line",
+            x1: x, y1: y, x2: x + Math.cos(ang) * len, y2: y + Math.sin(ang) * len,
+            strokeWidth: Math.max(0.3, r * 0.5), stroke: "#1a1410", opacity: 0.6 + rng() * 0.35,
+          }));
+        } else {
+          elements.push(mkEl({
+            shape: "circle", cx: x, cy: y, r: Math.max(0.25, r),
+            fill: "#1a1410", opacity: 0.55 + rng() * 0.4,
+          }));
+        }
+      }
+      assertElementCount(elements.length, "gfx.ink_spatter");
+      return mkScene("none", elements);
+    },
+  },
 ]);
 
 

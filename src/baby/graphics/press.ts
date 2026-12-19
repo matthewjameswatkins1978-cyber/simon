@@ -400,6 +400,56 @@ export const PRESS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene("none", elements);
     },
   },
+  {
+    name: "gfx.press_emboss",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "scene", type: TYPE_SCENE },
+      { name: "amount", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Emboss relief: filled shapes press up out of the stock - a light bevel edge and a dark shadow edge offset behind each form (print finishing as tonal structure; amount in [0,1]; zero is identity)",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const scene = args[0] as unknown as { kind: string; background: string; elements: ReadonlyArray<Record<string, unknown>> };
+      if (!scene || scene.kind !== "scene" || !Array.isArray(scene.elements)) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.press_emboss.scene must be a graphic_scene");
+      }
+      const amount = clamp01(assertFinite(args[1], "gfx.press_emboss.amount"));
+      const seed = assertSeed(args[2], "gfx.press_emboss.seed");
+      if (amount === 0) {
+        return mkScene(scene.background, scene.elements.map((e) => freezeRec({ ...e })));
+      }
+      const out: unknown[] = [];
+      const d = 1 + amount * 3;
+      for (const e of scene.elements) {
+        const filled = e.fill !== "none";
+        if (filled) {
+          // hand-press bevel: seeded per-form variation in the relief depth
+          const dj = d * (0.8 + hash2(out.length, 71, seed) * 0.45);
+          out.push(freezeRec({
+            ...e,
+            x: (e.x as number) + dj, y: (e.y as number) + dj,
+            cx: (e.cx as number) + dj, cy: (e.cy as number) + dj,
+            fill: "#000000", opacity: amount * 0.28,
+          }));
+          out.push(freezeRec({
+            ...e,
+            x: (e.x as number) - dj * 0.7, y: (e.y as number) - dj * 0.7,
+            cx: (e.cx as number) - dj * 0.7, cy: (e.cy as number) - dj * 0.7,
+            fill: "#ffffff", opacity: amount * 0.35,
+          }));
+        }
+        out.push(freezeRec({ ...e }));
+        if (out.length > 480) break;
+      }
+      assertElementCount(out.length, "gfx.press_emboss");
+      return mkScene(scene.background, out);
+    },
+  },
 ]);
+
 
 

@@ -434,7 +434,59 @@ export const OPTICS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       return mkScene(scene.background, out);
     },
   },
+  {
+    name: "gfx.optics_lightleak",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "scene", type: TYPE_SCENE },
+      { name: "amount", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Film light leak: warm halation bleeds in from a seeded frame edge - the accidental exposure of analogue photography as a tonal treatment (amount in [0,1]; zero is identity)",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const scene = args[0] as unknown as { kind: string; background: string; elements: ReadonlyArray<Record<string, unknown>> };
+      if (!scene || scene.kind !== "scene" || !Array.isArray(scene.elements)) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", "gfx.optics_lightleak.scene must be a graphic_scene");
+      }
+      const amount = clamp01(assertFinite(args[1], "gfx.optics_lightleak.amount"));
+      const seed = assertSeed(args[2], "gfx.optics_lightleak.seed");
+      if (amount === 0) {
+        return mkScene(scene.background, scene.elements.map((e) => freezeRec({ ...e })));
+      }
+      // find the frame extent
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const e of scene.elements) {
+        const px = (e.cx as number) ?? (e.x as number) ?? 0;
+        const py = (e.cy as number) ?? (e.y as number) ?? 0;
+        minX = Math.min(minX, px); minY = Math.min(minY, py);
+        maxX = Math.max(maxX, px); maxY = Math.max(maxY, py);
+      }
+      if (!Number.isFinite(minX)) { minX = 0; minY = 0; maxX = 1; maxY = 1; }
+      const w = maxX - minX, h = maxY - minY;
+      const edge = Math.floor(hash2(1, 2, seed) * 2); // 0 = left/top, 1 = right
+      const out: unknown[] = [];
+      for (let i = 0; i < 4; i++) {
+        const t = i / 3;
+        const cy = minY + h * (0.15 + hash2(i, 7, seed) * 0.7);
+        out.push(mkEl({
+          shape: "circle",
+          cx: edge === 0 ? minX + w * t * 0.25 : maxX - w * t * 0.25,
+          cy,
+          r: Math.max(w, h) * (0.18 + hash2(i, 11, seed) * 0.22),
+          fill: "#ff7722",
+          opacity: amount * (0.1 + hash2(i, 13, seed) * 0.12),
+        }));
+      }
+      out.push(...scene.elements.map((e) => freezeRec({ ...e })));
+      assertElementCount(out.length, "gfx.optics_lightleak");
+      return mkScene(scene.background, out);
+    },
+  },
 ]);
+
 
 
 

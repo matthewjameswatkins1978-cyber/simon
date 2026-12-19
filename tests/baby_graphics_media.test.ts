@@ -422,6 +422,41 @@ test("baby.graphics families: golden spiral, engraver mesh, glazing and prism sp
   assert.deepEqual(pr, call("gfx.optics_prism", [base, 0.8, 5]));
   assert.notDeepEqual(pr, call("gfx.optics_prism", [base, 0.8, 6]));
 });
+test("baby.graphics families: ink spatter, light leak and emboss relief (48th recipes)", () => {
+  const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 220 }, { x: 0, y: 220 }];
+  // spatter: droplets + flick tails, density raises material, overlay stock
+  const sp = call("gfx.ink_spatter", [region, 0.3, 30, 3]) as unknown as SceneRec;
+  const dense = call("gfx.ink_spatter", [region, 0.9, 30, 3]) as unknown as SceneRec;
+  assert.equal(sp.background, "none", "spatter is an overlay");
+  assert.ok(dense.elements.length > sp.elements.length, "density raises spatter");
+  assert.ok(sp.elements.length > 5 && sp.elements.length <= 500);
+  assert.deepEqual(sp, call("gfx.ink_spatter", [region, 0.3, 30, 3]));
+  assert.notDeepEqual(sp, call("gfx.ink_spatter", [region, 0.3, 30, 4]));
+  assert.throws(() => call("gfx.ink_spatter", [region, 0.5, 0, 3]), DataBoundaryError);
+
+  // light leak: warm edge bleed; zero identity
+  const base = {
+    kind: "scene", background: "#101820",
+    elements: [mkEl({ shape: "rect", x: 50, y: 50, width: 120, height: 80, fill: "#446688" })],
+  } as unknown as SimonValue;
+  const z = call("gfx.optics_lightleak", [base, 0, 5]) as unknown as SceneRec;
+  assert.equal(JSON.stringify(z), JSON.stringify(base), "zero leak is identity");
+  const ll = call("gfx.optics_lightleak", [base, 0.8, 5]) as unknown as SceneRec;
+  assert.equal(ll.elements.length, 5, "four leak bleeds + content");
+  assert.ok(ll.elements[0]!.fill === "#ff7722", "warm leak");
+  assert.deepEqual(ll, call("gfx.optics_lightleak", [base, 0.8, 5]));
+  assert.notDeepEqual(ll, call("gfx.optics_lightleak", [base, 0.8, 6]));
+
+  // emboss: shadow + bevel behind every filled shape; zero identity
+  const em = call("gfx.press_emboss", [base, 0.8, 5]) as unknown as SceneRec;
+  assert.equal(em.elements.length, 3, "shadow + bevel + form");
+  assert.equal(em.elements[0]!.fill, "#000000", "shadow edge");
+  assert.equal(em.elements[1]!.fill, "#ffffff", "light bevel");
+  const z2 = call("gfx.press_emboss", [base, 0, 5]) as unknown as SceneRec;
+  assert.equal(JSON.stringify(z2), JSON.stringify(base), "zero emboss is identity");
+  assert.deepEqual(em, call("gfx.press_emboss", [base, 0.8, 5]));
+  assert.notDeepEqual(em, call("gfx.press_emboss", [base, 0.8, 6]));
+});
 test("baby.graphics ink: engrave builds tone by line-weight travel", () => {
   const region = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 200 }, { x: 0, y: 200 }];
   const e = call("gfx.ink_engrave", [region, 0.1, 1, 0, 24, 3]) as unknown as SceneRec;
