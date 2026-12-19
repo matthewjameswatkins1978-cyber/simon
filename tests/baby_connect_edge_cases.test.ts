@@ -11,6 +11,7 @@ import { makeRat } from "../src/core/rational.js";
 import { TYPE_NUM } from "../src/core/types.js";
 import type { PortSpec, Timebase } from "../src/baby/shared/index.js";
 import { connectRegistry, createPatchGraph, repairWires, validatePatchGraph } from "../src/baby/connect/graph.js";
+import { validateCreativeComponentContract } from "../src/baby/shared/index.js";
 import { analysePatch, inspectPatch, explainConnection } from "../src/baby/connect/analyse.js";
 import { runConnectDemo } from "../src/baby/connect/demo-runner.js";
 import { fingerprintRequest, recordExecution, verifyReplay } from "../src/baby/connect/record.js";
@@ -245,4 +246,37 @@ test("adapter chain with two adapters validates when the intermediate types matc
     // Three wire segments (src->a1, a1->a2, a2->dst).
     assert.equal(chain.graph.wires.length, 3);
   }
+});
+test("connectRegistry refuses duplicate component registration", () => {
+  assert.throws(
+    () => connectRegistry([SRC, SRC]),
+    /DUPLICATE_COMPONENT/,
+    "registering the same componentId twice must throw"
+  );
+  // Different componentIds are fine.
+  const ok = connectRegistry([SRC, DST]);
+  assert.ok(ok);
+  assert.ok(ok.has("demo.src"));
+  assert.ok(ok.has("demo.dst"));
+});
+
+test("validateCreativeComponentContract catches malformed contracts", () => {
+  // Missing componentId prefix.
+  const bad1 = { ...SRC, componentId: "wrong.prefix" };
+  assert.ok(validateCreativeComponentContract(bad1).length > 0);
+  // Empty version.
+  const bad2 = { ...SRC, version: "" };
+  assert.ok(validateCreativeComponentContract(bad2).length > 0);
+  // Bad digest format.
+  const bad3 = { ...SRC, implementationDigest: "not-a-digest" };
+  assert.ok(validateCreativeComponentContract(bad3).length > 0);
+  // Semantic control default out of range.
+  const bad4: typeof SRC = {
+    ...SRC,
+    semanticControls: [{ control: "x", meaning: "test", range: { min: 0, max: 1 }, defaultValue: 5, targets: [{ param: "p", curve: "linear" as const, outMin: 0, outMax: 1 }] }],
+  };
+  assert.ok(validateCreativeComponentContract(bad4).length > 0);
+  // Valid contract passes (componentId must match baby.<framework>. prefix).
+  const valid = { ...SRC, componentId: "baby.connect.test_valid" };
+  assert.deepEqual(validateCreativeComponentContract(valid), []);
 });
