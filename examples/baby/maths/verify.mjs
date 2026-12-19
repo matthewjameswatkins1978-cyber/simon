@@ -15,6 +15,8 @@ import {
   sampleAtBeats,
   filterControl,
   filterSamples,
+  onePoleAlpha,
+  onePoleCutoffHz,
   onePoleGain,
   onePoleResponse,
   jitterWalkControl,
@@ -261,6 +263,25 @@ check(
     bqd.qForBandwidth < 32 &&
     bqd.capEdgeQ < 32 &&
     bqd.capEdgeQ > 30
+);
+
+// batch 13: the bundled one-pole design summary must replay from the shipped
+// modules: alpha -> cutoff -> alpha round-trips and the filter recursion
+// matches expSmooth within rounding
+const opd = file.evidence.onePoleDesign;
+const cutoffAgain = onePoleCutoffHz(0.25, 128);
+check(
+  "one-pole design summary replays from the shipped modules",
+  opd.cutoffHz === cutoffAgain &&
+    opd.alphaBack === onePoleAlpha(cutoffAgain, 128) &&
+    opd.nyquistEdgeAlpha === 1 - Math.exp(-Math.PI)
+);
+check(
+  "one-pole design identities hold in the bundled evidence",
+  Math.abs(opd.alphaBack - 0.25) < 1e-12 &&
+    Math.abs(opd.cutoffHz - (-128 * Math.log(0.75)) / (2 * Math.PI)) < 1e-12 &&
+    opd.expSmoothMaxDiff < 1e-12 &&
+    opd.cutoffHz < 64
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

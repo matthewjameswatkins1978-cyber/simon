@@ -70,6 +70,39 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 13: one-pole design inverse — cutoff from smoothing alpha (`onePoleCutoffHz`)
+
+The one-pole lowpass recursion `y[k] = y[k-1] + alpha (x[k] - y[k-1])` is the
+same update as `signal.expSmooth` (`alpha v + (1 - alpha) prev`). A renderer
+working with smoothing factors can now convert them to a cutoff that
+`filterControl` and the sample filters accept:
+`onePoleCutoffHz(alpha, sampleRateHz) = -fs ln(1 - alpha) / (2 pi)`, the
+exact inverse of `onePoleAlpha(cutoffHz, sampleRateHz) = 1 - exp(-2 pi fc/fs)`.
+
+Admissible alpha sits in `(0, 1 - exp(-pi))`, where `1 - exp(-pi)` ~ 0.956786
+is the Nyquist edge (alpha at or above it implies a cutoff at or above
+Nyquist and refuses `RANGE`). Alpha = 1 would mean an infinite cutoff; alpha
+so small that `1 - alpha` rounds to 1 and the cutoff underflows to 0 also
+refuses `RANGE`. Non-finite or non-positive sample rates refuse the same way.
+
+Evidence from the demo / evidence bundle (128 Hz grid):
+
+- alpha `0.25` -> cutoff `5.8606` Hz (`-128 ln(0.75) / 2 pi`); back through
+  `onePoleAlpha` to `0.250000` (exact to rounding, error < `1e-12`).
+- On a ten-point test walk the lowpass `filterSamples` run at that cutoff
+  agrees with `expSmooth(x, 0.25)` to a maximum absolute difference of
+  `2.78e-17` (double rounding of the two algebraically equal updates).
+
+Tests T11 (`tests/baby_maths_filter.test.ts`): independent hand inverse oracle
+for six alphas, alpha round trip, `expSmooth` recurrence agreement on a
+non-constant walk, the Nyquist edge admitted just below and refused just
+above, and the refusal matrix (alpha 0, negative, NaN, 1, subnormal 1e-300
+whose cutoff underflows; sample rate 0, negative, NaN). Index Layer C docs
+and diagnostics updated; the contribution `mustExport` list covers the new
+name. Demo §9k adds `onePoleDesign` to the evidence bundle
+(`lab_evidence.json` fingerprint `3a6a8f0a`, superseding `dc1c6ee7`) with two
+replay gates in `verify.mjs`. `npm test` 588/588 pass.
+
 ## Batch 12: design helpers — bandwidth to Q (`biquadQForBandwidth`, `biquadBandwidthHz`)
 
 A renderer can now ask for a resonance width in Hz around a cutoff instead of

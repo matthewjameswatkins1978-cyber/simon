@@ -45,8 +45,11 @@ import {
   toJsonEvidence,
   filterControl,
   filterSamples,
+  onePoleAlpha,
+  onePoleCutoffHz,
   onePoleGain,
   onePoleResponse,
+  expSmooth,
   biquadControl,
   biquadSamples,
   biquadGain,
@@ -236,6 +239,22 @@ const designWideQ = biquadQForBandwidth(8, 32, FS_DESIGN);
 const designWideMeasuredHz = measure3dB(32, designWideQ, FS_DESIGN, 20000);
 const designCapEdgeQ = biquadQForBandwidth(0.25, 8, FS_DESIGN);
 
+// 9k. One-pole design inverse: cutoff from smoothing alpha ----------------
+// Bridges signal.expSmooth and filterControl: asking for smoothing alpha and
+// converting to cutoff gives the same recursion on the control grid.
+const designAlpha = 0.25;
+const designCutoffHz = onePoleCutoffHz(designAlpha, FS_DESIGN);
+const designAlphaBack = onePoleAlpha(designCutoffHz, FS_DESIGN);
+const designX = [0, 1, -0.5, 0.25, 0.75, -1, 0.5, 0.1, -0.3, 0.9];
+const designViaFilter = filterSamples(designX, { kind: "lowpass", cutoffHz: designCutoffHz, sampleRateHz: FS_DESIGN });
+const designViaSmooth = expSmooth(designX, designAlpha);
+let designMaxDiff = 0;
+for (let i = 0; i < designX.length; i++) {
+  const d = Math.abs(designViaFilter[i] - designViaSmooth[i]);
+  if (d > designMaxDiff) designMaxDiff = d;
+}
+const designNyquistEdge = 1 - Math.exp(-Math.PI);
+
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
   kind: "baby.maths.lab-run.v1",
@@ -327,6 +346,14 @@ const report = {
     wideMeasured3dBHz: designWideMeasuredHz,
     capEdgeQ: designCapEdgeQ,
   },
+  onePoleDesign: {
+    fs: FS_DESIGN,
+    alpha: designAlpha,
+    cutoffHz: designCutoffHz,
+    alphaBack: designAlphaBack,
+    expSmoothMaxDiff: designMaxDiff,
+    nyquistEdgeAlpha: designNyquistEdge,
+  },
   traces: {
     kind: circleTrace.kind,
     generator: circleTrace.x.generator,
@@ -370,6 +397,7 @@ console.log(`  biquad kinds: peaking (6 dB) carrier gain ${peakingGainAtCarrier.
 console.log(`  biquad response: lowpass2 at 0.25 Hz phase ${lpResponseAtCarrier.phaseRad.toFixed(4)} rad, delay ${lpResponseAtCarrier.groupDelaySamples.toFixed(2)} samples (${(lpResponseAtCarrier.groupDelaySeconds * 1000).toFixed(2)} ms); allpass at fc phase ${allpassResponseAtCutoff.phaseRad.toFixed(4)} rad, delay ${allpassResponseAtCutoff.groupDelaySamples.toFixed(2)} samples`);
 console.log(`  one-pole response: lowpass at 0.25 Hz phase ${lpOnePoleResponse.phaseRad.toFixed(4)} rad, delay ${lpOnePoleResponse.groupDelaySamples.toFixed(2)} samples; highpass at 0.25 Hz phase ${hpOnePoleResponse.phaseRad.toFixed(4)} rad, delay ${hpOnePoleResponse.groupDelaySamples.toFixed(2)} samples`);
 console.log(`  biquad design: 2 Hz at 8 Hz -> q ${designQ.toFixed(4)}, back ${designBandwidth.toFixed(6)} Hz, measured -3 dB ${designMeasuredHz.toFixed(4)} Hz; wide 8 Hz at 32 Hz -> q ${designWideQ.toFixed(4)} (measured ${designWideMeasuredHz.toFixed(4)} Hz)`);
+console.log(`  one-pole design: alpha ${designAlpha} -> cutoff ${designCutoffHz.toFixed(4)} Hz -> alpha ${designAlphaBack.toFixed(6)}; expSmooth agreement max diff ${designMaxDiff.toExponential(2)}`);
 console.log(`  filters: smoothed walk max step ${maxStep(smoothedWalk).toFixed(4)} < raw ${maxStep(jitterWalk).toFixed(4)}; lfo gain at 0.25 Hz ${walkGain.toFixed(4)}; DC-kill ${Math.max(...dcKilled.map(Math.abs))}`);
 console.log(`  evidence: lab_evidence.json (fingerprint ${labFingerprint})`);
 console.log(`  artifacts: spectrum.csv (${spectrumText.split("\n").length} lines), reports.tex`);

@@ -7,12 +7,14 @@ import assert from "node:assert/strict";
 
 import {
   onePoleAlpha,
+  onePoleCutoffHz,
   onePoleGain,
   onePoleResponse,
   filterSamples,
   filterControl,
   FILTER_LIMITS,
   lfoControl,
+  expSmooth,
   type ControlSignalV1,
   type OnePoleSpec,
 } from "../src/baby/maths/index.js";
@@ -305,4 +307,29 @@ test("T10: numerical quality: overflow refuses, tiny cutoffs refuse, subnormals 
   // a decaying tail from a subnormal stays finite and non-negative
   const tail = filterSamples([tiny, 0, 0, 0, 0, 0, 0, 0], { kind: "lowpass", cutoffHz: fc, sampleRateHz: fs });
   assert.ok([...tail].every((v) => Number.isFinite(v) && v >= 0));
+});
+test("T11: design inverse: cutoff from alpha matches onePoleAlpha and the expSmooth recurrence", () => {
+  const fsd = 128;
+  // hand inverse: fc = -fs ln(1 - alpha) / (2 pi)
+  for (const alpha of [0.01, 0.1, 0.25, 0.5, 0.9, 0.95]) {
+    const fcD = onePoleCutoffHz(alpha, fsd);
+    const hand = (-fsd * Math.log(1 - alpha)) / (2 * Math.PI);
+    assert.ok(Math.abs(fcD - hand) < 1e-12, `cutoff oracle ${alpha}: ${fcD} vs ${hand}`);
+    assert.ok(Math.abs(onePoleAlpha(fcD, fsd) - alpha) < 1e-12, `alpha round trip ${alpha}`);
+    // the recursion on the control grid matches signal.expSmooth within rounding
+    const x = [0, 1, -0.5, 0.25, 0.75, -1, 0.5, 0.1, -0.3, 0.9];
+    const viaFilter = filterSamples(x, { kind: "lowpass", cutoffHz: fcD, sampleRateHz: fsd });
+    const viaSmooth = expSmooth(x, alpha);
+    for (let i = 0; i < x.length; i++) {
+      assert.ok(Math.abs(viaFilter[i]! - viaSmooth[i]!) < 1e-12, `smooth match a=${alpha} i=${i}`);
+    }
+  }
+  // the Nyquist edge 1 - exp(-pi) ~ 0.956786 is the largest admissible alpha
+  const edge = 1 - Math.exp(-Math.PI);
+  assert.ok(onePoleCutoffHz(edge - 1e-9, fsd) < fsd / 2);
+  assert.throws(() => onePoleCutoffHz(edge + 1e-9, fsd), throwsCode("RANGE"), "above Nyquist edge refuses");
+  assert.throws(() => onePoleCutoffHz(1, fsd), throwsCode("RANGE"), "alpha 1 refuses (infinite cutoff)");
+  for (const [a, fsr] of [[0, fsd], [-0.2, fsd], [Number.NaN, fsd], [0.5, 0], [0.5, -1], [1e-300, fsd], [0.5, Number.NaN]] as const) {
+    assert.throws(() => onePoleCutoffHz(a, fsr), throwsCode("RANGE"), `cutoff(${a}, ${fsr}) refuses`);
+  }
 });

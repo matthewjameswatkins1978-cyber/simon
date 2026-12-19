@@ -67,6 +67,35 @@ export function onePoleAlpha(cutoffHz: number, sampleRateHz: number): number {
 }
 
 /**
+ * Design inverse of onePoleAlpha: the cutoff frequency whose one-pole alpha
+ * equals the requested smoothing factor, so
+ * onePoleAlpha(onePoleCutoffHz(alpha, fs), fs) === alpha up to rounding.
+ * The one-pole recursion y[k] = y[k-1] + alpha * (x[k] - y[k-1]) is the same
+ * update as signal.expSmooth, so this lets a control filter reproduce an
+ * expSmooth coefficient on the control grid. Valid alpha values sit in
+ * (0, 1 - exp(-pi)) (~0.956786, the Nyquist edge); alpha = 1 would mean an
+ * infinite cutoff and refuses RANGE.
+ */
+export function onePoleCutoffHz(alpha: number, sampleRateHz: number): number {
+  if (!isFin(sampleRateHz) || sampleRateHz <= 0) fail("RANGE", "sampleRateHz must be a finite number > 0");
+  if (!isFin(alpha) || alpha <= 0) fail("RANGE", "alpha must be a finite number > 0");
+  if (alpha >= 1) {
+    fail("RANGE", `alpha ${alpha} corresponds to an infinite cutoff; alpha must stay below 1 - exp(-pi) ~ 0.956786`);
+  }
+  const fc = (-sampleRateHz * Math.log(1 - alpha)) / (2 * Math.PI);
+  if (!isFin(fc) || !(fc > 0)) {
+    fail("RANGE", `alpha ${alpha} is too small: 1 - alpha rounds to 1 and the cutoff underflows to 0`);
+  }
+  if (fc >= sampleRateHz / 2) {
+    fail(
+      "RANGE",
+      `alpha ${alpha} gives cutoffHz ${fc}, at or above Nyquist (${sampleRateHz / 2} Hz); alpha must stay below 1 - exp(-pi) ~ 0.956786`,
+    );
+  }
+  return fc;
+}
+
+/**
  * Steady-state magnitude response |H| of the exact discrete recursion at
  * frequency freqHz (Hz). Independent linear-systems formula, exposed so
  * renderers can reason about attenuation before they commit a cutoff.
