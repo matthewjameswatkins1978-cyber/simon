@@ -14,6 +14,7 @@ import { connectRegistry, createPatchGraph, repairWires, validatePatchGraph } fr
 import { validateCreativeComponentContract } from "../src/baby/shared/index.js";
 import { timeToSeconds, secondsToTimeUnit, beatsToSeconds, secondsToBeats, beatsToTicks, secondsToSamples, secondsToFrames } from "../src/baby/connect/time.js";
 import { evaluateModulationRoutes } from "../src/baby/connect/modulation.js";
+import { guidanceForPatch } from "../src/baby/connect/guidance.js";
 import { analysePatch, inspectPatch, explainConnection } from "../src/baby/connect/analyse.js";
 import { runConnectDemo } from "../src/baby/connect/demo-runner.js";
 import { fingerprintRequest, recordExecution, verifyReplay } from "../src/baby/connect/record.js";
@@ -376,4 +377,16 @@ test("modulation edge cases: depth=0 passthrough, degenerate outRange, smoothing
   });
   assert.ok(noSmooth.ok);
   if (noSmooth.ok) assert.equal(noSmooth.values.get("dst.cv"), 1.5); // 0.5 + 1*1
+});
+test("guidanceForPatch falls back gracefully for unknown codes", () => {
+  // At runtime, a non-union code could arrive via JSON deserialization.
+  // At runtime, a non-union code could arrive via JSON deserialization.
+  const g = guidanceForPatch({ code: "TOTALLY_UNKNOWN" as never, message: "custom message", nodeIds: ["x"], suggestedAdapters: ["fix_it"] });
+  assert.equal(g.why, "custom message", "unknown code falls back to message");
+  assert.equal(g.repairConfidence, "contract_validated", "unknown code gets safe default confidence");
+  assert.ok(g.suggestedNextSteps.some((s) => s.includes("fix_it")));
+  // With suggested adapters present, the inspectPatch fallback is not added.
+  // Without adapters, the fallback appears.
+  const g2 = guidanceForPatch({ code: "TOTALLY_UNKNOWN" as never, message: "m", nodeIds: [], suggestedAdapters: [] });
+  assert.ok(g2.suggestedNextSteps.some((s) => s.includes("inspectPatch")));
 });
