@@ -151,18 +151,28 @@ for (let i = 0; i < 12; i++) {
 
 // hero: the finished print (full strip, all marks, tile at rest position)
 const heroEls = frameElements(TOTAL);
+const heroPanel = call("gfx.ink_hatch", [[{ x: X0, y: 700 }, { x: X0 + TOTAL * PX_PER_BEAT, y: 700 }, { x: X0 + TOTAL * PX_PER_BEAT, y: 800 }, { x: X0, y: 800 }], 0.45, 7, 10, 1.1, 4242]);
+const heroType = [
+  el({ shape: "text", x: X0, y: 120, size: 46, content: "VELVET FUNK", fill: INK }),
+  el({ shape: "text", x: X0, y: 162, size: 21, content: `a printed groove · ${fold.totalBeats.n} beats · 98 bpm · house push 1/80`, fill: "#6b5d4d" }),
+  el({ shape: "line", x1: X0, y1: 188, x2: X0 + 620, y2: 188, strokeWidth: 3, stroke: RUST }),
+];
 const heroScene = {
   kind: "scene", background: PAPER,
-  elements: [
-    ...call("gfx.ink_hatch", [[{ x: X0, y: 700 }, { x: X0 + TOTAL * PX_PER_BEAT, y: 700 }, { x: X0 + TOTAL * PX_PER_BEAT, y: 800 }, { x: X0, y: 800 }], 0.45, 7, 10, 1.1, 4242]).elements,
-    ...heroEls,
-    el({ shape: "text", x: X0, y: 120, size: 46, content: "VELVET FUNK", fill: INK }),
-    el({ shape: "text", x: X0, y: 162, size: 21, content: `a printed groove · ${fold.totalBeats.n} beats · 98 bpm · house push 1/80`, fill: "#6b5d4d" }),
-    el({ shape: "line", x1: X0, y1: 188, x2: X0 + 620, y2: 188, strokeWidth: 3, stroke: RUST }),
-  ],
+  elements: [...heroPanel.elements, ...heroEls, ...heroType],
 };
 const heroSvg = call("gfx.scene_svg", [heroScene, W, H]);
 fs.writeFileSync(path.join(outDir, "velvet-funk-hero.svg"), heroSvg, "utf8");
+// PNG preview for the review guide (layered art keeps every part under 500)
+{
+  const mkLayer = (name, elements) => ({ name, scene: { kind: "scene", background: PAPER, elements } });
+  const art = { kind: "art", width: 480, height: 270, background: PAPER, layers: [
+    mkLayer("panel", heroPanel.elements), mkLayer("groove", heroEls), mkLayer("type", heroType),
+  ] };
+  const scaledArt = { ...art, layers: art.layers.map((l) => ({ name: l.name, scene: call("gfx.transform_scene", [l.scene, { a: 0.3, b: 0, c: 0, d: 0.3, tx: 0, ty: 0 }]) })) };
+  const png = host.executors["gfx.render_art_preview_png"](["velvet-funk-hero", scaledArt, 480, 270]);
+  fs.writeFileSync(path.join(outDir, "velvet-funk-hero.png"), png.png);
+}
 
 const flatHero = heroScene;
 fs.writeFileSync(path.join(outDir, "velvet-funk-analysis.json"), JSON.stringify({

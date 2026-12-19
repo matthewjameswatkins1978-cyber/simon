@@ -130,7 +130,7 @@
       "weight-concentrated"
     ],
     "warnings": [
-      "bbox overlaps are numerous; check occlusion intent"
+      "bbox overlaps are numerous (expected for layered texture); unintended occlusion shows up in textObstructions"
     ],
     "uncertainty": [
       "visual weight is a geometric ink proxy (area x opacity); colour salience is not modelled",

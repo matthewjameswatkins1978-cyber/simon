@@ -1,0 +1,174 @@
+{
+  "note": "P5 collection review: measurements are machine output; artistic notes are human judgement; the two are never merged",
+  "generatedFrom": "committed analysis records (deterministic)",
+  "pieces": [
+    {
+      "name": "Harmonic Engraving sleeve (front)",
+      "metrics": {
+        "negativeSpace": 0.406,
+        "symmetryScore": 0.921,
+        "textObstructions": 0,
+        "textOverlapPairs": 0,
+        "contrastMin": 8.93,
+        "focalQuadrant": 4,
+        "weightQ": [
+          0.143,
+          0.187,
+          0.124,
+          0.546
+        ],
+        "elementCount": 547
+      },
+      "clippedElements": 75,
+      "warnings": [
+        "bbox overlaps are numerous (expected for layered texture); unintended occlusion shows up in textObstructions"
+      ],
+      "descriptors": [
+        "mid-density",
+        "text-legible",
+        "near-symmetric",
+        "weight-concentrated"
+      ],
+      "artisticNotes": "Strong title lockup over deliberate negative space; the p6m lattice bleed is intentional (recorded as informed art direction). Woodcut colophon on the back reads as carved block after tuning."
+    },
+    {
+      "name": "Constructive Interference No. 1",
+      "metrics": {
+        "negativeSpace": 0.5,
+        "symmetryScore": 0.77,
+        "textObstructions": 0,
+        "textOverlapPairs": 0,
+        "contrastMin": 0,
+        "focalQuadrant": 2,
+        "weightQ": [
+          0.001,
+          0.492,
+          0.305,
+          0.202
+        ],
+        "elementCount": 180
+      },
+      "clippedElements": 167,
+      "warnings": [
+        "bbox overlaps are numerous (expected for layered texture); unintended occlusion shows up in textObstructions"
+      ],
+      "descriptors": [
+        "mid-density",
+        "weight-concentrated"
+      ],
+      "artisticNotes": "Deliberate asymmetry with golden-section horizon; weighted symmetry metric correctly avoids the near-symmetric mislabel. Corner-bleed hatch anchors the composition after the look-fix."
+    },
+    {
+      "name": "Growth Study (specimen sheet)",
+      "metrics": {
+        "negativeSpace": 0.693,
+        "symmetryScore": 0.426,
+        "textObstructions": 0,
+        "textOverlapPairs": 0,
+        "contrastMin": 5.66,
+        "focalQuadrant": 1,
+        "weightQ": [
+          0.644,
+          0.065,
+          0.215,
+          0.076
+        ],
+        "elementCount": 453
+      },
+      "clippedElements": 0,
+      "warnings": [],
+      "descriptors": [
+        "mid-density",
+        "text-legible",
+        "weight-concentrated"
+      ],
+      "artisticNotes": "Family variation is the subject; airy negative space is intentional for a specimen plate. Two render bugs (blank specimens, soil collision) were found and fixed by looking."
+    },
+    {
+      "name": "The Quiet Machine (editorial plate)",
+      "metrics": {
+        "negativeSpace": 0.286,
+        "symmetryScore": 0.815,
+        "textObstructions": 0,
+        "textOverlapPairs": 0,
+        "contrastMin": 5.87,
+        "focalQuadrant": 1,
+        "weightQ": [
+          0.634,
+          0.155,
+          0.126,
+          0.085
+        ],
+        "elementCount": 261
+      },
+      "clippedElements": 0,
+      "warnings": [
+        "bbox overlaps are numerous (expected for layered texture); unintended occlusion shows up in textObstructions"
+      ],
+      "descriptors": [
+        "mid-density",
+        "text-legible",
+        "weight-concentrated"
+      ],
+      "artisticNotes": "Technical-diagram hierarchy works; the footer/body collision was caught by eye and later became the textObstructions metric. Densest page in the collection — appropriate for a mechanism feature."
+    },
+    {
+      "name": "Velvet Funk (printed groove)",
+      "metrics": {
+        "negativeSpace": 0.362,
+        "symmetryScore": 0.973,
+        "textObstructions": 0,
+        "textOverlapPairs": 0,
+        "contrastMin": 5.41,
+        "focalQuadrant": 3,
+        "weightQ": [
+          0.163,
+          0.021,
+          0.456,
+          0.359
+        ],
+        "elementCount": 617
+      },
+      "clippedElements": 0,
+      "warnings": [
+        "bbox overlaps are numerous (expected for layered texture); unintended occlusion shows up in textObstructions"
+      ],
+      "descriptors": [
+        "mid-density",
+        "text-legible",
+        "near-symmetric",
+        "weight-concentrated"
+      ],
+      "artisticNotes": "The 1/80 house push is visible in the mark clustering — the music's fingerprint preserved as image. Value-driven frames (01/04 identical) are by design."
+    },
+    {
+      "name": "Velvet Spiral (three lanes)",
+      "metrics": {
+        "negativeSpace": 0.506,
+        "symmetryScore": 0.891,
+        "textObstructions": 0,
+        "textOverlapPairs": 0,
+        "contrastMin": 5.61,
+        "focalQuadrant": 2,
+        "weightQ": [
+          0.339,
+          0.492,
+          0.123,
+          0.046
+        ],
+        "elementCount": 476
+      },
+      "clippedElements": 2,
+      "warnings": [
+        "bbox overlaps are numerous (expected for layered texture); unintended occlusion shows up in textObstructions"
+      ],
+      "descriptors": [
+        "mid-density",
+        "text-legible",
+        "near-symmetric",
+        "weight-concentrated"
+      ],
+      "artisticNotes": "Sound+Maths+Graphics on one grid; the spiral draws itself in over beats 0-24; field-verified interop (cartridge gradient probe checked at build)."
+    }
+  ]
+}

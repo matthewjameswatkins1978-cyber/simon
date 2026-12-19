@@ -1,0 +1,196 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="1200" viewBox="0 0 1300 1200">
+<rect data-background="true" x="0" y="0" width="1300" height="1200" fill="#f2ede2"/>
+<g id="layer-charset-vignette" data-layer="charset-vignette">
+  <circle data-el="0" cx="35.2" cy="52.1" r="172.151" fill="#1a1410" stroke="none" stroke-width="1.5" opacity="0.035"/>
+  <circle data-el="1" cx="35.2" cy="52.1" r="126.382" fill="#1a1410" stroke="none" stroke-width="1.5" opacity="0.06"/>
+  <circle data-el="2" cx="35.2" cy="52.1" r="79.234" fill="#1a1410" stroke="none" stroke-width="1.5" opacity="0.084"/>
+  <circle data-el="3" cx="347.2" cy="52.1" r="164.01" fill="#1a1410" stroke="none" stroke-width="1.5" opacity="0.035"/>
+  <circle data-el="4" cx="347.2" cy="52.1" r="123.772" fill="#1a1410" stroke="none" stroke-width="1.5" opacity="0.06"/>
+  <circle data-el="5" cx="347.2" cy="52.1" r="89.034" fill="#1a1410" stroke="none" stroke-width="1.5" opacity="0.084"/>
+  <circle data-el="6" cx="35.2" cy="364.1" r="179.346" fill="#1a1410" stroke="none" stroke-width="1.5" opacity="0.035"/>
+  <circle data-el="7" cx="35.2" cy="364.1" r="132.536" fill="#1a1410" stroke="none" stroke-width="1.5" opacity="0.06"/>
+  <circle data-el="8" cx="35.2" cy="364.1" r="81.83" fill="#1a1410" stroke="none" stroke-width="1.5" opacity="0.084"/>
+  <circle data-el="9" cx="347.2" cy="364.1" r="175.778" fill="#1a1410" stroke="none" stroke-width="1.5" opacity="0.035"/>
+  <circle data-el="10" cx="347.2" cy="364.1" r="124.118" fill="#1a1410" stroke="none" stroke-width="1.5" opacity="0.06"/>
+  <circle data-el="11" cx="347.2" cy="364.1" r="83.508" fill="#1a1410" stroke="none" stroke-width="1.5" opacity="0.084"/>
+  <text data-el="12" x="35.2" y="52.1" font-size="23.4" fill="#1a1410" opacity="1">.</text>
+  <text data-el="13" x="61.2" y="52.1" font-size="23.4" fill="#1a1410" opacity="1">:</text>
+  <text data-el="14" x="87.2" y="52.1" font-size="23.4" fill="#1a1410" opacity="1">:</text>
+  <text data-el="15" x="113.2" y="52.1" font-size="23.4" fill="#1a1410" opacity="1">:</text>
+  <text data-el="16" x="139.2" y="52.1" font-size="23.4" fill="#1a1410" opacity="1">:</text>
+  <text data-el="17" x="165.2" y="52.1" font-size="23.4" fill="#1a1410" opacity="1">-</text>
+  <text data-el="18" x="191.2" y="52.1" font-size="23.4" fill="#1a1410" opacity="1">-</text>
+  <text data-el="19" x="217.2" y="52.1" font-size="23.4" fill="#1a1410" opacity="1">-</text>
+  <text data-el="20" x="243.2" y="52.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="21" x="269.2" y="52.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="22" x="295.2" y="52.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="23" x="321.2" y="52.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="24" x="347.2" y="52.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="25" x="35.2" y="78.1" font-size="23.4" fill="#1a1410" opacity="1">.</text>
+  <text data-el="26" x="61.2" y="78.1" font-size="23.4" fill="#1a1410" opacity="1">:</text>
+  <text data-el="27" x="87.2" y="78.1" font-size="23.4" fill="#1a1410" opacity="1">:</text>
+  <text data-el="28" x="113.2" y="78.1" font-size="23.4" fill="#1a1410" opacity="1">:</text>
+  <text data-el="29" x="139.2" y="78.1" font-size="23.4" fill="#1a1410" opacity="1">-</text>
+  <text data-el="30" x="165.2" y="78.1" font-size="23.4" fill="#1a1410" opacity="1">-</text>
+  <text data-el="31" x="191.2" y="78.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="32" x="217.2" y="78.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="33" x="243.2" y="78.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="34" x="269.2" y="78.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="35" x="295.2" y="78.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="36" x="321.2" y="78.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="37" x="347.2" y="78.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="38" x="35.2" y="104.1" font-size="23.4" fill="#1a1410" opacity="1">:</text>
+  <text data-el="39" x="61.2" y="104.1" font-size="23.4" fill="#1a1410" opacity="1">:</text>
+  <text data-el="40" x="87.2" y="104.1" font-size="23.4" fill="#1a1410" opacity="1">:</text>
+  <text data-el="41" x="113.2" y="104.1" font-size="23.4" fill="#1a1410" opacity="1">:</text>
+  <text data-el="42" x="139.2" y="104.1" font-size="23.4" fill="#1a1410" opacity="1">-</text>
+  <text data-el="43" x="165.2" y="104.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="44" x="191.2" y="104.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="45" x="217.2" y="104.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="46" x="243.2" y="104.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="47" x="269.2" y="104.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="48" x="295.2" y="104.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="49" x="321.2" y="104.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="50" x="347.2" y="104.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="51" x="35.2" y="130.1" font-size="23.4" fill="#1a1410" opacity="1">:</text>
+  <text data-el="52" x="61.2" y="130.1" font-size="23.4" fill="#1a1410" opacity="1">:</text>
+  <text data-el="53" x="87.2" y="130.1" font-size="23.4" fill="#1a1410" opacity="1">-</text>
+  <text data-el="54" x="113.2" y="130.1" font-size="23.4" fill="#1a1410" opacity="1">-</text>
+  <text data-el="55" x="139.2" y="130.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="56" x="165.2" y="130.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="57" x="191.2" y="130.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="58" x="217.2" y="130.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="59" x="243.2" y="130.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="60" x="269.2" y="130.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="61" x="295.2" y="130.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="62" x="321.2" y="130.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="63" x="347.2" y="130.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="64" x="35.2" y="156.1" font-size="23.4" fill="#1a1410" opacity="1">-</text>
+  <text data-el="65" x="61.2" y="156.1" font-size="23.4" fill="#1a1410" opacity="1">-</text>
+  <text data-el="66" x="87.2" y="156.1" font-size="23.4" fill="#1a1410" opacity="1">-</text>
+  <text data-el="67" x="113.2" y="156.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="68" x="139.2" y="156.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="69" x="165.2" y="156.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="70" x="191.2" y="156.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="71" x="217.2" y="156.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="72" x="243.2" y="156.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="73" x="269.2" y="156.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="74" x="295.2" y="156.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="75" x="321.2" y="156.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="76" x="347.2" y="156.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="77" x="35.2" y="182.1" font-size="23.4" fill="#1a1410" opacity="1">:</text>
+  <text data-el="78" x="61.2" y="182.1" font-size="23.4" fill="#1a1410" opacity="1">-</text>
+  <text data-el="79" x="87.2" y="182.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="80" x="113.2" y="182.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="81" x="139.2" y="182.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="82" x="165.2" y="182.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="83" x="191.2" y="182.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="84" x="217.2" y="182.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="85" x="243.2" y="182.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="86" x="269.2" y="182.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="87" x="295.2" y="182.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="88" x="321.2" y="182.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="89" x="347.2" y="182.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="90" x="35.2" y="208.1" font-size="23.4" fill="#1a1410" opacity="1">-</text>
+  <text data-el="91" x="61.2" y="208.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="92" x="87.2" y="208.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="93" x="113.2" y="208.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="94" x="139.2" y="208.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="95" x="165.2" y="208.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="96" x="191.2" y="208.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="97" x="217.2" y="208.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="98" x="243.2" y="208.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="99" x="269.2" y="208.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="100" x="295.2" y="208.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="101" x="321.2" y="208.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="102" x="347.2" y="208.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="103" x="35.2" y="234.1" font-size="23.4" fill="#1a1410" opacity="1">-</text>
+  <text data-el="104" x="61.2" y="234.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="105" x="87.2" y="234.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="106" x="113.2" y="234.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="107" x="139.2" y="234.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="108" x="165.2" y="234.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="109" x="191.2" y="234.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="110" x="217.2" y="234.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="111" x="243.2" y="234.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="112" x="269.2" y="234.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="113" x="295.2" y="234.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="114" x="321.2" y="234.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="115" x="347.2" y="234.1" font-size="23.4" fill="#1a1410" opacity="1">%</text>
+  <text data-el="116" x="35.2" y="260.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="117" x="61.2" y="260.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="118" x="87.2" y="260.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="119" x="113.2" y="260.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="120" x="139.2" y="260.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="121" x="165.2" y="260.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="122" x="191.2" y="260.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="123" x="217.2" y="260.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="124" x="243.2" y="260.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="125" x="269.2" y="260.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="126" x="295.2" y="260.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="127" x="321.2" y="260.1" font-size="23.4" fill="#1a1410" opacity="1">%</text>
+  <text data-el="128" x="347.2" y="260.1" font-size="23.4" fill="#1a1410" opacity="1">%</text>
+  <text data-el="129" x="35.2" y="286.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="130" x="61.2" y="286.1" font-size="23.4" fill="#1a1410" opacity="1">=</text>
+  <text data-el="131" x="87.2" y="286.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="132" x="113.2" y="286.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="133" x="139.2" y="286.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="134" x="165.2" y="286.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="135" x="191.2" y="286.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="136" x="217.2" y="286.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="137" x="243.2" y="286.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="138" x="269.2" y="286.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="139" x="295.2" y="286.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="140" x="321.2" y="286.1" font-size="23.4" fill="#1a1410" opacity="1">%</text>
+  <text data-el="141" x="347.2" y="286.1" font-size="23.4" fill="#1a1410" opacity="1">%</text>
+  <text data-el="142" x="35.2" y="312.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="143" x="61.2" y="312.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="144" x="87.2" y="312.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="145" x="113.2" y="312.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="146" x="139.2" y="312.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="147" x="165.2" y="312.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="148" x="191.2" y="312.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="149" x="217.2" y="312.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="150" x="243.2" y="312.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="151" x="269.2" y="312.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="152" x="295.2" y="312.1" font-size="23.4" fill="#1a1410" opacity="1">%</text>
+  <text data-el="153" x="321.2" y="312.1" font-size="23.4" fill="#1a1410" opacity="1">%</text>
+  <text data-el="154" x="347.2" y="312.1" font-size="23.4" fill="#1a1410" opacity="1">%</text>
+  <text data-el="155" x="35.2" y="338.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="156" x="61.2" y="338.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="157" x="87.2" y="338.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="158" x="113.2" y="338.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="159" x="139.2" y="338.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="160" x="165.2" y="338.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="161" x="191.2" y="338.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="162" x="217.2" y="338.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="163" x="243.2" y="338.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="164" x="269.2" y="338.1" font-size="23.4" fill="#1a1410" opacity="1">%</text>
+  <text data-el="165" x="295.2" y="338.1" font-size="23.4" fill="#1a1410" opacity="1">%</text>
+  <text data-el="166" x="321.2" y="338.1" font-size="23.4" fill="#1a1410" opacity="1">@</text>
+  <text data-el="167" x="347.2" y="338.1" font-size="23.4" fill="#1a1410" opacity="1">@</text>
+  <text data-el="168" x="35.2" y="364.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="169" x="61.2" y="364.1" font-size="23.4" fill="#1a1410" opacity="1">+</text>
+  <text data-el="170" x="87.2" y="364.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="171" x="113.2" y="364.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="172" x="139.2" y="364.1" font-size="23.4" fill="#1a1410" opacity="1">*</text>
+  <text data-el="173" x="165.2" y="364.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="174" x="191.2" y="364.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="175" x="217.2" y="364.1" font-size="23.4" fill="#1a1410" opacity="1">#</text>
+  <text data-el="176" x="243.2" y="364.1" font-size="23.4" fill="#1a1410" opacity="1">%</text>
+  <text data-el="177" x="269.2" y="364.1" font-size="23.4" fill="#1a1410" opacity="1">%</text>
+  <text data-el="178" x="295.2" y="364.1" font-size="23.4" fill="#1a1410" opacity="1">@</text>
+  <text data-el="179" x="321.2" y="364.1" font-size="23.4" fill="#1a1410" opacity="1">@</text>
+  <text data-el="180" x="347.2" y="364.1" font-size="23.4" fill="#1a1410" opacity="1">@</text>
+</g>
+<g id="layer-poster" data-layer="poster">
+  <polygon data-el="0" points="419.494,275.456 621.919,667.246 217.069,667.246" fill="#c24a22" stroke="none" stroke-width="1.5" opacity="0.94"/>
+  <circle data-el="1" cx="419.494" cy="504" r="280.783" fill="none" stroke="#191410" stroke-width="1.6" opacity="0.7"/>
+</g>
+<g id="layer-poster-type" data-layer="poster-type">
+  <text data-el="0" x="72" y="984" font-size="102" fill="#191410" opacity="1">NOCTURNE</text>
+  <line data-el="1" x1="73.8" y1="1020" x2="702" y2="1020" fill="none" stroke="#c24a22" stroke-width="6" opacity="1"/>
+  <text data-el="2" x="73.8" y="1074" font-size="31.2" fill="#191410" opacity="0.8">an evening of printed sound</text>
+  <text data-el="3" x="73.8" y="1158" font-size="20.4" fill="#191410" opacity="0.6">printed in the machine's hand</text>
+</g>
+</svg>

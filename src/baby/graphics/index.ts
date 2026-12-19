@@ -30,6 +30,11 @@ import { INK_FUNCTIONS } from "./ink.js";
 import { PRESS_FUNCTIONS } from "./press.js";
 import { VECTOR_FUNCTIONS } from "./vector.js";
 import { GEOMETRY_FUNCTIONS } from "./geometry.js";
+import { PAGES_FUNCTIONS } from "./pages.js";
+import { FIELD_FUNCTIONS } from "./field.js";
+import { OPTICS_FUNCTIONS } from "./optics.js";
+import { PIGMENT_FUNCTIONS } from "./pigment.js";
+import { PIXEL_FUNCTIONS } from "./pixel.js";
 import { SVG_FUNCTIONS } from "./svg.js";
 import { ANIMATION_FUNCTIONS } from "./animation.js";
 import { EYES_FUNCTIONS } from "./eyes.js";
@@ -46,6 +51,11 @@ export const BABY_GRAPHICS_LIBRARY: PureLibrary = Object.freeze({
     ...PRESS_FUNCTIONS,
     ...VECTOR_FUNCTIONS,
     ...GEOMETRY_FUNCTIONS,
+    ...PAGES_FUNCTIONS,
+    ...FIELD_FUNCTIONS,
+    ...OPTICS_FUNCTIONS,
+    ...PIGMENT_FUNCTIONS,
+    ...PIXEL_FUNCTIONS,
     ...SVG_FUNCTIONS,
     ...ANIMATION_FUNCTIONS,
     ...EYES_FUNCTIONS,

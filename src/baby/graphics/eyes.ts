@@ -147,7 +147,9 @@ export const EYES_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
           const bg = HEX_RE.test(scene.background) ? scene.background : "#ffffff";
           const c = contrastOf(HEX_RE.test(e.fill) ? e.fill : "#000000", bg);
           contrastMin = Math.min(contrastMin, c);
-          if (c < 4.5) contrastFailures += 1;
+          // WCAG large text (>= 24px) needs 3:1; body text needs 4.5:1
+          const needed = e.size >= 24 ? 3 : 4.5;
+          if (c < needed) contrastFailures += 1;
         }
       }
 
@@ -266,7 +268,7 @@ export const EYES_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       const warnings: string[] = [];
       if (textCount > 0 && minTextSize < 12) warnings.push(`smallest text is ${Math.round(minTextSize)}px; below the 12px legibility floor`);
       if (contrastFailures > 0) warnings.push(`${contrastFailures} text element(s) below WCAG AA 4.5:1 against the background`);
-      if (overlapPairs > n && n > 0) warnings.push("bbox overlaps are numerous; check occlusion intent");
+      if (overlapPairs > n && n > 0) warnings.push("bbox overlaps are numerous (expected for layered texture); unintended occlusion shows up in textObstructions");
       if (textOverlapPairs > 0) warnings.push(`${textOverlapPairs} text pair(s) collide; move one of them`);
       if (textObstructions > 0) warnings.push(`text is crossed by ${textObstructions} other element(s); check legibility`);
 
