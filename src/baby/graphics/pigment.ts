@@ -1,0 +1,126 @@
+/*
+ * Simon Baby Graphics — PIGMENT personality: charcoal, graphite, gouache,
+ * dry brush and watercolour approximations.
+ *
+ * gfx.pigment_charcoal: charcoal tone is BUILT from layered broken strokes
+ * (the real technique): passes of short jittered marks with smooth
+ * line-weight variation and low per-pass opacity, direction loosely
+ * aligned, density following tone. Reuses the structured-imperfection
+ * primitives (jitter_pts, line_weight_profile) so the material character
+ * is one mechanism across media.
+ *
+ * Pure, deterministic, bounded. Clean-room MIT.
+ */
+import { DataBoundaryError } from "../../core/data.js";
+import {
+  PureFnContract,
+  SimonValue,
+  TYPE_NUM,
+  TYPE_TEXT,
+  typeList,
+} from "../../core/types.js";
+import { assertFinite, clamp01, freezeRec } from "./color.js";
+import { assertSeed, mulberry32 } from "./noise.js";
+import { IMPERFECTION_FUNCTIONS } from "./imperfection.js";
+import {
+  TYPE_PT,
+  TYPE_SCENE,
+  mkEl,
+  mkScene,
+  assertElementCount,
+  ptsFrom,
+} from "./element.js";
+
+function call(table: readonly PureFnContract[], name: string, args: SimonValue[]): SimonValue {
+  const f = table.find((x) => x.name === name);
+  if (!f) throw new Error(`baby.graphics: missing ${name}`);
+  return f.impl(args, {} as never);
+}
+
+export const PIGMENT_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
+  {
+    name: "gfx.pigment_charcoal",
+    library: "baby.graphics",
+    version: "1",
+    params: [
+      { name: "region", type: typeList(TYPE_PT) },
+      { name: "tone", type: TYPE_NUM },
+      { name: "scale", type: TYPE_NUM },
+      { name: "seed", type: TYPE_NUM },
+    ],
+    returnType: TYPE_SCENE,
+    summary:
+      "Charcoal tone built from layered broken strokes: jittered short marks with smooth weight variation and low per-pass opacity, density following tone in [0,1], scale is the stroke length in px",
+    impl: (args: readonly SimonValue[]): SimonValue => {
+      const poly = ptsFrom(args[0], "gfx.pigment_charcoal.region", 3);
+      const tone = clamp01(assertFinite(args[1], "gfx.pigment_charcoal.tone"));
+      const scale = assertFinite(args[2], "gfx.pigment_charcoal.scale");
+      const seed = assertSeed(args[3], "gfx.pigment_charcoal.seed");
+      if (scale <= 0 || scale > 500) {
+        throw new DataBoundaryError("INVALID_ARGUMENT", `gfx.pigment_charcoal.scale must be in (0,500], got ${scale}`);
+      }
+
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of poly) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      const inside = (x: number, y: number): boolean => {
+        let c = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const a = poly[i]!, b = poly[j]!;
+          if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c;
+        }
+        return c;
+      };
+
+      // passes: charcoal builds tone by layering (1..3 passes by tone)
+      const passes = tone <= 0.34 ? 1 : tone <= 0.7 ? 2 : 3;
+      const perPass = Math.max(8, Math.round(40 + tone * 220));
+      const rng = mulberry32(seed);
+      const marks: Array<{ x1: number; y1: number; x2: number; y2: number; weight: number }> = [];
+      for (let pass = 0; pass < passes; pass++) {
+        const placed = call(IMPERFECTION_FUNCTIONS, "gfx.line_weight_profile", [perPass, scale * 0.08, scale * 0.03, seed + pass * 101]) as unknown as number[];
+        for (let i = 0; i < perPass && marks.length < 460; i++) {
+          // candidate mark centre inside the region (bounded rejection)
+          let x = 0, y = 0, ok = false;
+          for (let tries = 0; tries < 24 && !ok; tries++) {
+            x = minX + rng() * (maxX - minX);
+            y = minY + rng() * (maxY - minY);
+            ok = inside(x, y);
+          }
+          if (!ok) continue;
+          // loosely aligned broken stroke (charcoal grain: near-vertical drift)
+          const ang = -Math.PI / 2 + (rng() - 0.5) * 1.1 + pass * 0.35;
+          const len = scale * (0.35 + rng() * 0.5);
+          const pts = call(IMPERFECTION_FUNCTIONS, "gfx.jitter_pts", [
+            Object.freeze([
+              freezeRec({ x: x - (Math.cos(ang) * len) / 2, y: y - (Math.sin(ang) * len) / 2 }),
+              freezeRec({ x, y }),
+              freezeRec({ x: x + (Math.cos(ang) * len) / 2, y: y + (Math.sin(ang) * len) / 2 }),
+            ]),
+            scale * 0.06, seed + i,
+          ]) as unknown as Array<{ x: number; y: number }>;
+          marks.push({ x1: pts[0]!.x, y1: pts[0]!.y, x2: pts[2]!.x, y2: pts[2]!.y, weight: placed[i] ?? scale * 0.07 });
+        }
+      }
+      const elements = marks.map((mk, i) => mkEl({
+        shape: "line",
+        x1: mk.x1, y1: mk.y1, x2: mk.x2, y2: mk.y2,
+        strokeWidth: Math.max(0.3, mk.weight * (0.7 + hashLike(i) * 0.6)),
+        opacity: 0.16 + 0.3 * hashLike(i + 7),
+        stroke: "#241c14",
+      }));
+      assertElementCount(elements.length, "gfx.pigment_charcoal");
+      return mkScene("#f2ede2", elements);
+    },
+  },
+]);
+
+function hashLike(i: number): number {
+  let h = Math.imul(i + 1, 0x9e3779b1) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+}
