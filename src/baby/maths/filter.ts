@@ -668,3 +668,139 @@ export function slewLimitControl(signal: ControlSignalV1, spec: SlewLimitSpec): 
   };
   return Object.freeze(rec) as unknown as ControlSignalV1;
 }
+/** Characterisation of a unit-step response trace toward its final value. */
+export interface StepResponseMetrics {
+  /** Steady-state value the trace is settling to (the filter DC gain for a unit step). */
+  readonly finalValue: number;
+  /** Number of samples in the analysed window. */
+  readonly windowSamples: number;
+  /** 10% -> 90% rise time across the span 0 -> finalValue, in fractional samples (linear interpolation). */
+  readonly riseTimeSamples: number;
+  readonly riseTimeSeconds: number;
+  /** Earliest sample index reaching the extremum in the direction of finalValue. */
+  readonly peakSample: number;
+  readonly peakValue: number;
+  /** Excess of the peak beyond finalValue, relative to |finalValue|; 0 when the trace never overshoots. */
+  readonly overshootFraction: number;
+  /** First sample index from which |y - finalValue| stays within 2% of |finalValue| (integer). */
+  readonly settlingSamples: number;
+  readonly settlingSeconds: number;
+  /** True when every sample moves toward finalValue (within 1e-12 of |finalValue|). */
+  readonly monotone: boolean;
+}
+
+/** Shared (internal) validation for a step-response window size. */
+export const stepWindow = (maxSamples: number): number => {
+  if (!isFin(maxSamples) || !Number.isInteger(maxSamples)) {
+    fail("BAD_INPUT", `maxSamples must be an integer, got ${String(maxSamples)}`);
+  }
+  if (maxSamples < 2) fail("RANGE", `maxSamples ${maxSamples} must be at least 2`);
+  if (maxSamples > FILTER_LIMITS.maxPoints) {
+    fail("RANGE", `maxSamples ${maxSamples} exceeds the ${FILTER_LIMITS.maxPoints} point ceiling`);
+  }
+  return maxSamples;
+};
+
+/**
+ * Characterise a step response: 10-90% rise (linear interpolation between
+ * samples), peak overshoot relative to finalValue, 2% settling sample and
+ * monotonicity. Refuses RANGE when the trace neither reaches 90% nor ends
+ * inside the 2% settling band within the supplied window, and when
+ * finalValue is 0 (a zero-DC-gain section decays back to zero instead of
+ * settling to a plateau). Thresholds are plain conventions, stated here.
+ */
+export function stepResponseMetrics(
+  responseRaw: readonly number[],
+  finalValue: number,
+  sampleRateHz: number,
+): StepResponseMetrics {
+  const y = validateSamples(responseRaw);
+  if (!isFin(finalValue)) fail("BAD_INPUT", "finalValue must be a finite number");
+  if (finalValue === 0) fail("RANGE", "finalValue 0 has no step span to measure against");
+  if (!isFin(sampleRateHz) || sampleRateHz <= 0) fail("RANGE", "sampleRateHz must be a finite number > 0");
+  const n = y.length;
+  const span = Math.abs(finalValue);
+  const dir = finalValue > 0 ? 1 : -1;
+  const crossTime = (frac: number): number => {
+    const level = frac * finalValue;
+    for (let k = 0; k < n; k++) {
+      if (dir * (y[k]! - level) >= 0) {
+        if (k === 0) return 0;
+        const y0 = y[k - 1]!;
+        const y1 = y[k]!;
+        const denom = y1 - y0;
+        if (denom === 0) return k;
+        const t = (level - y0) / denom;
+        return k - 1 + Math.min(1, Math.max(0, t));
+      }
+    }
+    return fail("RANGE", `step response did not reach ${frac * 100}% of finalValue ${finalValue} within ${n} samples`);
+  };
+  const t10 = crossTime(0.1);
+  const t90 = crossTime(0.9);
+  const riseTimeSamples = t90 - t10;
+  let peakSample = 0;
+  let peakValue = y[0]!;
+  for (let k = 1; k < n; k++) {
+    if (dir * y[k]! > dir * peakValue) {
+      peakValue = y[k]!;
+      peakSample = k;
+    }
+  }
+  const overshootFraction = Math.max(0, (dir * (peakValue - finalValue)) / span);
+  const band = 0.02 * span;
+  let lastOutside = -1;
+  let monotone = true;
+  for (let k = 0; k < n; k++) {
+    if (Math.abs(y[k]! - finalValue) > band) lastOutside = k;
+    if (k > 0 && dir * (y[k]! - y[k - 1]!) < -1e-12 * span) monotone = false;
+  }
+  if (lastOutside === n - 1) {
+    fail("RANGE", `step response did not settle within 2% of finalValue ${finalValue} within ${n} samples`);
+  }
+  const settlingSamples = lastOutside + 1;
+  return Object.freeze({
+    finalValue: pos0(finalValue),
+    windowSamples: n,
+    riseTimeSamples: pos0(riseTimeSamples),
+    riseTimeSeconds: pos0(riseTimeSamples / sampleRateHz),
+    peakSample,
+    peakValue: pos0(peakValue),
+    overshootFraction: pos0(overshootFraction),
+    settlingSamples,
+    settlingSeconds: pos0(settlingSamples / sampleRateHz),
+    monotone,
+  });
+}
+
+export interface OnePoleStepResponse extends StepResponseMetrics {
+  readonly kind: "lowpass";
+  readonly cutoffHz: number;
+  readonly sampleRateHz: number;
+  readonly alpha: number;
+}
+
+/**
+ * Unit-step response characterisation of a one-pole lowpass. The step is
+ * applied at sample 1 ([0, 1, 1, ...]) because zero-delay priming holds a
+ * step at sample 0 at its steady state. Only lowpass is characterised: a
+ * highpass has DC gain 0 and decays back to zero rather than settling to a
+ * plateau, so it refuses RANGE.
+ */
+export function onePoleStepResponse(spec: OnePoleSpec, maxSamples = 512): OnePoleStepResponse {
+  if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
+  if (spec.kind !== "lowpass") {
+    if (spec.kind === "highpass") {
+      fail("RANGE", "step response is defined only for nonzero DC gain; highpass decays back to zero");
+    }
+    fail("BAD_INPUT", `spec.kind must be "lowpass" or "highpass"`);
+  }
+  const rate = validateSpecRate(spec);
+  const window = stepWindow(maxSamples);
+  const alpha = onePoleAlphaFor(spec, rate);
+  const x = new Array<number>(window).fill(1);
+  x[0] = 0;
+  const y = filterSamples(x, { kind: "lowpass", cutoffHz: spec.cutoffHz, sampleRateHz: rate });
+  const m = stepResponseMetrics(y, 1, rate);
+  return Object.freeze({ kind: "lowpass" as const, cutoffHz: spec.cutoffHz, sampleRateHz: rate, alpha, ...m });
+}

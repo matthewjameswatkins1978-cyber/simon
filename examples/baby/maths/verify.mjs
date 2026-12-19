@@ -31,6 +31,8 @@ import {
   biquadResponse,
   biquadQForBandwidth,
   biquadBandwidthHz,
+  onePoleStepResponse,
+  biquadStepResponse,
 } from "../../../dist/src/baby/maths/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -413,6 +415,46 @@ check(
     Math.abs(shf.lowFc - shfA) < 1e-12 * shfA &&
     Math.abs(shf.highFc - shfA) < 1e-12 * shfA &&
     Math.abs(shf.constantFirst - shf.lowDc) < 1e-12 * shfA * shfA
+);
+
+// batch 19: the bundled step-response summary must replay from the shipped
+// wrappers, and the identities (settling formula, zero overshoot/monotone
+// one-pole, resonant overshoot, shelf plateau final value) must hold
+const stp = file.evidence.stepResponse;
+const stpFs = stp.sampleRateHz;
+const stpOp = onePoleStepResponse({ kind: "lowpass", cutoffHz: stp.onePoleLowpass.cutoffHz, sampleRateHz: stpFs }, 512);
+const stpRes = biquadStepResponse({ kind: "lowpass2", cutoffHz: stp.resonantLowpass.cutoffHz, q: stp.resonantLowpass.q, sampleRateHz: stpFs }, 1024);
+const stpShf = biquadStepResponse(
+  { kind: "lowshelf", cutoffHz: stp.lowshelf.cutoffHz, q: stp.lowshelf.q, gainDb: stp.lowshelf.gainDb, sampleRateHz: stpFs },
+  1024,
+);
+const stpClose = (a, b) => Math.abs(a - b) < 1e-12 * Math.max(1, Math.abs(b));
+check(
+  "stepResponse summary replays from the shipped modules",
+  stpClose(stpOp.riseTimeSamples, stp.onePoleLowpass.riseTimeSamples) &&
+    stpClose(stpOp.settlingSamples, stp.onePoleLowpass.settlingSamples) &&
+    stpClose(stpOp.alpha, stp.onePoleLowpass.alpha) &&
+    stpClose(stpRes.overshootFraction, stp.resonantLowpass.overshootFraction) &&
+    stpClose(stpRes.settlingSamples, stp.resonantLowpass.settlingSamples) &&
+    stpClose(stpShf.overshootFraction, stp.lowshelf.overshootFraction) &&
+    stpClose(stpShf.finalValue, stp.lowshelf.finalValue)
+);
+const stpAlpha = stp.onePoleLowpass.alpha;
+const stpSettleExpected = Math.floor(Math.log(0.02) / Math.log(1 - stpAlpha)) + 1;
+const stpA = Math.pow(10, stp.lowshelf.gainDb / 20);
+check(
+  "stepResponse identities hold in the bundled evidence",
+  stp.onePoleLowpass.settlingSamples === stpSettleExpected &&
+    stpClose(stp.onePoleLowpass.riseTimeSeconds * stpFs, stp.onePoleLowpass.riseTimeSamples) &&
+    stp.onePoleLowpass.overshootFraction === 0 &&
+    stp.onePoleLowpass.monotone === true &&
+    stpClose(stp.onePoleLowpass.peakValue, 1) &&
+    stp.resonantLowpass.overshootFraction > 0.6 &&
+    stp.resonantLowpass.monotone === false &&
+    stpClose(stp.lowshelf.finalValue, stpA) &&
+    stp.lowshelf.overshootFraction > 0 &&
+    stp.lowshelf.overshootFraction < 0.1 &&
+    stp.lowshelf.monotone === false
 );
 
 console.log(ok ? "verification: PASS" : "verification: FAIL");

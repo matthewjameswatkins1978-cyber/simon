@@ -70,6 +70,79 @@ Everything is frozen JSON-serialisable plain data; no host authority, no
 network, no runtime dependencies. Numbers printed in the narration are the
 same objects written to the artifacts.
 
+## Batch 19: step-response characterisation — `stepResponseMetrics`, `onePoleStepResponse`, `biquadStepResponse`
+
+Answers "what does this section do to a step?" with a bounded, frozen,
+JSON-serialisable metrics record, complementing `biquadGain`/`biquadResponse`
+(frequency view) with the time view.
+
+**Convention — the step starts at sample 1.** Zero-delay priming means a
+filter fed a constant from sample 0 is already at steady state, so a step
+applied at sample 0 would be invisible. Both wrappers therefore synthesise
+the unit step as `[0, 1, 1, ...]` of length `maxSamples` (default 512,
+allowed `[2, 4096]`), run it through the shipped `filterSamples` /
+`biquadSamples`, and characterise the response.
+
+**Metrics (`stepResponseMetrics(response, finalValue, sampleRateHz)`):**
+- `riseTimeSamples` / `riseTimeSeconds` — 10% → 90% crossing of
+  `finalValue` span, linear interpolation between samples.
+- `peakSample` / `peakValue` / `overshootFraction` — earliest extremum in the
+  direction of `finalValue`, excess beyond `finalValue` relative to
+  `|finalValue|` (0 when never exceeding final).
+- `settlingSamples` / `settlingSeconds` — first integer sample index from
+  which `|y − finalValue| ≤ 2%·|finalValue|` for the rest of the window.
+- `monotone` — every step moves toward `finalValue` within
+  `1e-12·|finalValue|`.
+- Refusals: `RANGE` when the trace never reaches 90% or is still outside the
+  2% band at the last sample (explicit — widen the window); `RANGE` when
+  `finalValue` is 0 (no span to measure); `EMPTY`/`NON_FINITE`/`BAD_COUNT`
+  mirror stream validation.
+
+**Wrappers:**
+- `onePoleStepResponse(spec, maxSamples?)` — lowpass only (`finalValue` = 1,
+  records `alpha`). `highpass` refuses `RANGE` because its DC gain is 0 and
+  its unit-step response decays back to zero instead of settling to a
+  plateau. Missing/non-finite explicit rate → `BAD_INPUT`; non-integer
+  `maxSamples` → `BAD_INPUT`, out-of-range → `RANGE`.
+- `biquadStepResponse(spec, maxSamples?)` — any nonzero-DC-gain section:
+  `lowpass2`, `notch`, `allpass`, `peaking`, `lowshelf`, `highshelf`.
+  `finalValue` = `biquadGain(0, spec)` (so `lowshelf` settles to `A²`).
+  `highpass2` and `bandpass` refuse `RANGE` (DC gain 0); explicit
+  `sampleRateHz` required. Records `kind`, `cutoffHz`, `q`, `sampleRateHz`
+  and `gainDb` when present.
+
+**Honest finding from the probe that shaped the tests:** a monotone
+magnitude response does not imply a monotone step response. The Butterworth-q
+`lowshelf` gain curve falls monotonically from `A²` to 1, yet its unit-step
+response overshoots the `A²` plateau by about **3.9%** (peak `4.1377` vs
+`3.9811` at 12 dB, 8 Hz, 128 Hz grid, 1024-sample window). Batch 18's
+monotonicity claim was about the magnitude curve; batch 19's tests state the
+time-domain overshoot explicitly (`overshootFraction` ≈ 0.039, `monotone`
+false) and index docs now say "magnitude response is monotone". Resonant
+`lowpass2` q=4 overshoots 65.8% and takes 82 samples to settle; `allpass`
+q=2 overshoots too; the one-pole lowpass is overshoot-free and settles by the
+closed form `floor(ln 0.02 / ln(1 − alpha)) + 1` (= 20 samples at 4 Hz,
+128 Hz).
+
+Evidence from the demo / evidence bundle (`lab_evidence.json` fingerprint
+`92428514`, superseding `766368c1`, 128 Hz grid):
+- one-pole lowpass 4 Hz: `alpha 0.17828`, rise `11.185` samples (87.4 ms),
+  settling `20` samples (156 ms), overshoot 0, monotone true.
+- lowpass2 q=4 at 8 Hz: rise `3.086` samples, overshoot 65.8%, peak sample 9,
+  settles at 82 samples, monotone false.
+- lowshelf 12 dB q=1/√2 at 8 Hz: `finalValue 3.9811` (= A²), overshoot 3.9%,
+  settles at 19 samples, monotone false.
+
+Tests `T20` (`tests/baby_maths_biquad.test.ts`) and `T21–T22`
+(`tests/baby_maths_filter.test.ts`): synthetic-hand trace oracle for all
+metrics including mirrored negative `finalValue`; hand recrossing oracle for
+one-pole rise and settling; lowpass-biquad peak/overshoot/settling/monotone
+cross-check against an independent hand difference equation over all six
+nonzero-DC kinds; refusal matrices (rise, settle, zero `finalValue`, bad
+window, missing/non-finite rate, highpass/bandpass zero-DC). Index Layer C
+docs + diagnostics updated. Demo §9q adds `stepResponse` with two
+`verify.mjs` replay gates. `npm test` 602/602 pass.
+
 ## Batch 18: shelving biquads — `lowshelf` and `highshelf`
 
 Two new `BiquadKind` members roll off a plateau boost or cut instead of

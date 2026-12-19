@@ -20,6 +20,8 @@ import {
   asymSmoothControl,
   slewLimitSamples,
   slewLimitControl,
+  stepResponseMetrics,
+  onePoleStepResponse,
   FILTER_LIMITS,
   lfoControl,
   expSmooth,
@@ -712,4 +714,115 @@ test("T20: slew limiter refusals and control-record behaviour", () => {
   const withRate = slewLimitControl(sig, { maxRatePerSecond: 4, sampleRateHz: fsd });
   for (let i = 0; i < sig.control.length; i++) assert.ok(withRate.control[i]!.x === limited.control[i]!.x);
   assert.throws(() => slewLimitControl(sig, { maxRatePerSecond: 0 }), R, "zero limit refuses on control");
+});
+// batch 19 tests appended below
+test("T21: stepResponseMetrics hand oracles, mirrored sign, and refusals", () => {
+  // synthetic trace with one overshoot and exact 2% band touch at sample 3
+  const tr = [0, 0.5, 1.2, 0.985, 1.0];
+  const m = stepResponseMetrics(tr, 1, 10);
+  const t10 = 0.1 / 0.5;
+  const t90 = 1 + (0.9 - 0.5) / (1.2 - 0.5);
+  assert.ok(Math.abs(m.riseTimeSamples - (t90 - t10)) < 1e-12, `rise ${m.riseTimeSamples}`);
+  assert.ok(Math.abs(m.riseTimeSeconds - (t90 - t10) / 10) < 1e-12);
+  assert.equal(m.finalValue, 1);
+  assert.equal(m.windowSamples, 5);
+  assert.equal(m.peakSample, 2);
+  assert.equal(m.peakValue, 1.2);
+  assert.ok(Math.abs(m.overshootFraction - 0.2) < 1e-15);
+  assert.equal(m.settlingSamples, 3);
+  assert.ok(Math.abs(m.settlingSeconds - 0.3) < 1e-15);
+  assert.equal(m.monotone, false);
+  assert.ok(Object.isFrozen(m));
+  // mirrored negative final value: identical magnitudes, mirrored peak
+  const mn = stepResponseMetrics(tr.map((v) => -v), -1, 10);
+  assert.ok(Math.abs(mn.riseTimeSamples - m.riseTimeSamples) < 1e-12);
+  assert.equal(mn.peakSample, 2);
+  assert.equal(mn.peakValue, -1.2);
+  assert.ok(Math.abs(mn.overshootFraction - 0.2) < 1e-15);
+  assert.equal(mn.settlingSamples, 3);
+  assert.equal(mn.monotone, false);
+  // monotone trace: hand rise and settling
+  const mono = stepResponseMetrics([0, 0.25, 0.75, 1.0], 1, 10);
+  assert.ok(Math.abs(mono.riseTimeSamples - (2.6 - 0.4)) < 1e-12, `mono rise ${mono.riseTimeSamples}`);
+  assert.equal(mono.peakSample, 3);
+  assert.equal(mono.peakValue, 1);
+  assert.equal(mono.overshootFraction, 0);
+  assert.equal(mono.settlingSamples, 3);
+  assert.equal(mono.monotone, true);
+  // refusal matrix
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  assert.throws(() => stepResponseMetrics([], 1, 10), throwsCode("EMPTY"));
+  assert.throws(() => stepResponseMetrics([0, Number.NaN, 1], 1, 10), throwsCode("NON_FINITE"));
+  assert.throws(() => stepResponseMetrics(new Array(4097).fill(1), 1, 10), throwsCode("BAD_COUNT"));
+  assert.throws(() => stepResponseMetrics([0, 1], Number.NaN, 10), B);
+  assert.throws(() => stepResponseMetrics([0, 1], 0, 10), R);
+  assert.throws(() => stepResponseMetrics([0, 1], 1, 0), R);
+  assert.throws(() => stepResponseMetrics([0, 1], 1, Number.NaN), R);
+  assert.throws(() => stepResponseMetrics([0, 0.5], 1, 10), R, "never reaches 90%");
+  assert.throws(() => stepResponseMetrics([0, 0.5, 1.2], 1, 10), R, "never settles within 2%");
+});
+
+test("T22: onePoleStepResponse matches the closed form and refuses zero-DC sections", () => {
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  const fsd = 128;
+  const fcv = 4;
+  const a = 1 - Math.exp((-2 * Math.PI * fcv) / fsd);
+  const yk = (k: number): number => (k === 0 ? 0 : 1 - Math.pow(1 - a, k));
+  let k90 = 1;
+  while (yk(k90) < 0.9) k90++;
+  const t90 = k90 - 1 + (0.9 - yk(k90 - 1)) / (yk(k90) - yk(k90 - 1));
+  const t10 = 0.1 / yk(1);
+  const kLast = Math.floor(Math.log(0.02) / Math.log(1 - a));
+  const m = onePoleStepResponse({ kind: "lowpass", cutoffHz: fcv, sampleRateHz: fsd });
+  assert.equal(m.kind, "lowpass");
+  assert.equal(m.cutoffHz, fcv);
+  assert.equal(m.sampleRateHz, fsd);
+  assert.equal(m.alpha, a);
+  assert.equal(m.finalValue, 1);
+  assert.equal(m.windowSamples, 512);
+  assert.ok(Math.abs(m.riseTimeSamples - (t90 - t10)) < 1e-12, `rise ${m.riseTimeSamples} vs ${t90 - t10}`);
+  assert.ok(Math.abs(m.riseTimeSeconds - (t90 - t10) / fsd) < 1e-12);
+  assert.ok(Math.abs(m.peakValue - 1) < 1e-12);
+  assert.equal(m.overshootFraction, 0);
+  assert.equal(m.settlingSamples, kLast + 1);
+  assert.ok(Math.abs(m.settlingSeconds - (kLast + 1) / fsd) < 1e-15);
+  assert.equal(m.monotone, true);
+  assert.ok(Object.isFrozen(m));
+  // window option: shorter windows keep the same hand-checked metrics
+  const m2 = onePoleStepResponse({ kind: "lowpass", cutoffHz: fcv, sampleRateHz: fsd }, 256);
+  assert.equal(m2.windowSamples, 256);
+  assert.equal(m2.settlingSamples, m.settlingSamples);
+  assert.equal(m2.riseTimeSamples, m.riseTimeSamples);
+  // refusal matrix
+  assert.throws(
+    () => onePoleStepResponse({ kind: "highpass", cutoffHz: fcv, sampleRateHz: fsd }),
+    R,
+    "highpass has zero DC gain",
+  );
+  assert.throws(
+    () => onePoleStepResponse({ kind: "bogus" as never, cutoffHz: fcv, sampleRateHz: fsd }),
+    B,
+  );
+  assert.throws(() => onePoleStepResponse({ kind: "lowpass", cutoffHz: 0, sampleRateHz: fsd }), R);
+  assert.throws(() => onePoleStepResponse({ kind: "lowpass", cutoffHz: fsd / 2, sampleRateHz: fsd }), R);
+  assert.throws(() => onePoleStepResponse({ kind: "lowpass", cutoffHz: fcv }), B, "missing explicit rate");
+  assert.throws(() => onePoleStepResponse({ kind: "lowpass", cutoffHz: fcv, sampleRateHz: Number.NaN }), B);
+  assert.throws(() => onePoleStepResponse({ kind: "lowpass", cutoffHz: fcv, sampleRateHz: fsd }, 1), R);
+  assert.throws(() => onePoleStepResponse({ kind: "lowpass", cutoffHz: fcv, sampleRateHz: fsd }, 4097), R);
+  assert.throws(() => onePoleStepResponse({ kind: "lowpass", cutoffHz: fcv, sampleRateHz: fsd }, 10.5), B);
+  assert.throws(() => onePoleStepResponse({ kind: "lowpass", cutoffHz: fcv, sampleRateHz: fsd }, Number.NaN), B);
+  // rise refusal: very slow filter cannot reach 90% in a tiny window
+  assert.throws(
+    () => onePoleStepResponse({ kind: "lowpass", cutoffHz: 0.25, sampleRateHz: fsd }, 64),
+    R,
+    "slow filter never reaches 90%",
+  );
+  // settle refusal: 8 Hz reaches 90% by sample 6 (0.675^6 < 0.1) but is still~9.5% from final there
+  assert.throws(
+    () => onePoleStepResponse({ kind: "lowpass", cutoffHz: 8, sampleRateHz: fsd }, 7),
+    R,
+    "reaches 90% but does not settle within 2%",
+  );
 });

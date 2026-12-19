@@ -63,6 +63,8 @@ import {
   biquadGain,
   biquadResponse,
   biquadQForBandwidth,
+  onePoleStepResponse,
+  biquadStepResponse,
   biquadBandwidthHz,
   reportToLatex,
   summaryToLatex,
@@ -354,6 +356,20 @@ const shelfHighFc = biquadGain(8, shelfHighSpec);
 const shelfHighNyq = biquadGain(FS_DESIGN / 2, shelfHighSpec);
 const shelfFlatFirst = biquadSamples([1, 1, 1, 1], shelfLowSpec)[0];
 
+// 9q. Step-response characterisation ----------------------------------------
+// The unit step starts at sample 1 ([0, 1, 1, ...]) because zero-delay
+// priming holds a step at sample 0 at its steady state. Metrics: 10-90%
+// rise (linear interpolation), peak overshoot vs finalValue, 2% settling.
+const stepOnePole = onePoleStepResponse({ kind: "lowpass", cutoffHz: 4, sampleRateHz: FS_DESIGN }, 512);
+const stepResonant = biquadStepResponse(
+  { kind: "lowpass2", cutoffHz: 8, q: 4, sampleRateHz: FS_DESIGN },
+  1024,
+);
+const stepShelf = biquadStepResponse(
+  { kind: "lowshelf", cutoffHz: 8, q: Math.SQRT1_2, gainDb: 12, sampleRateHz: FS_DESIGN },
+  1024,
+);
+
 // 10. Frozen JSON evidence bundle -----------------------------------------
 const report = {
   kind: "baby.maths.lab-run.v1",
@@ -497,6 +513,41 @@ const report = {
     highFc: shelfHighFc,
     highNyq: shelfHighNyq,
     constantFirst: shelfFlatFirst,
+  },  stepResponse: {
+    sampleRateHz: FS_DESIGN,
+    onePoleLowpass: {
+      cutoffHz: 4,
+      alpha: stepOnePole.alpha,
+      finalValue: stepOnePole.finalValue,
+      riseTimeSamples: stepOnePole.riseTimeSamples,
+      riseTimeSeconds: stepOnePole.riseTimeSeconds,
+      peakValue: stepOnePole.peakValue,
+      overshootFraction: stepOnePole.overshootFraction,
+      settlingSamples: stepOnePole.settlingSamples,
+      settlingSeconds: stepOnePole.settlingSeconds,
+      monotone: stepOnePole.monotone,
+    },
+    resonantLowpass: {
+      cutoffHz: 8,
+      q: 4,
+      finalValue: stepResonant.finalValue,
+      riseTimeSamples: stepResonant.riseTimeSamples,
+      peakValue: stepResonant.peakValue,
+      overshootFraction: stepResonant.overshootFraction,
+      settlingSamples: stepResonant.settlingSamples,
+      monotone: stepResonant.monotone,
+    },
+    lowshelf: {
+      cutoffHz: 8,
+      q: Math.SQRT1_2,
+      gainDb: 12,
+      finalValue: stepShelf.finalValue,
+      riseTimeSamples: stepShelf.riseTimeSamples,
+      peakValue: stepShelf.peakValue,
+      overshootFraction: stepShelf.overshootFraction,
+      settlingSamples: stepShelf.settlingSamples,
+      monotone: stepShelf.monotone,
+    },
   },
   traces: {
     kind: circleTrace.kind,
@@ -545,6 +596,7 @@ console.log(`  one-pole design: alpha ${designAlpha} -> cutoff ${designCutoffHz.
 console.log(`  asymSmooth: attack 2 Hz / release 12 Hz; step ${asymStep.map((v) => v.toFixed(3)).join(", ")}; rise first ${asymRiseFirst.toFixed(4)} vs fall first ${asymFallFirst.toFixed(4)}; equal corners vs lowpass max diff ${asymEqualMaxDiff}`);
 console.log(`  slewLimit: 8/s at ${(1 / dt).toFixed(0)} Hz; step ${slewStep.map((v) => v.toFixed(4)).join(", ")}; walk max step ${slewWalkMaxStep.toFixed(4)} <= ${(4 / (1 / dt)).toFixed(4)}; pass-through when large ${slewPassThrough}`);
 console.log(`  shelf (12 dB @ 8 Hz, q=1/sqrt2): lowshelf DC ${shelfLowDc.toFixed(4)} fc ${shelfLowFc.toFixed(4)} Nyq ${shelfLowNyq.toFixed(4)}; highshelf DC ${shelfHighDc.toFixed(4)} fc ${shelfHighFc.toFixed(4)} Nyq ${shelfHighNyq.toFixed(4)}; constant primed ${shelfFlatFirst.toFixed(4)}`);
+console.log(`  step response: one-pole 4 Hz rise ${stepOnePole.riseTimeSamples.toFixed(3)} samples (${(stepOnePole.riseTimeSeconds * 1000).toFixed(1)} ms), settling ${stepOnePole.settlingSamples}, overshoot ${stepOnePole.overshootFraction}, monotone ${stepOnePole.monotone}; lowpass2 q=4 overshoot ${(stepResonant.overshootFraction * 100).toFixed(1)}%, rise ${stepResonant.riseTimeSamples.toFixed(3)} samples, settles at ${stepResonant.settlingSamples}; lowshelf step final ${stepShelf.finalValue.toFixed(4)}, overshoot ${(stepShelf.overshootFraction * 100).toFixed(1)}%`);
 console.log(`  band-limit response at 6 Hz: magnitude ${bandResponseAt6.magnitude.toFixed(4)} (gain ${bandGainAt6.toFixed(4)}), phase ${bandResponseAt6.phaseRad.toFixed(4)} rad, group delay ${bandResponseAt6.groupDelaySamples.toFixed(4)} samples (${bandResponseAt6.groupDelaySeconds.toExponential(2)} s); at Nyquist delay ${bandDelayAtNyquist.toFixed(4)} samples`);
 console.log(`  band-limit: 2..12 Hz cascade chain max diff ${bandChainMaxDiff}, constant all zero ${bandZeroAll}; 6 Hz gain measured ${bandMeasuredGain.toFixed(4)} vs analytic ${bandAnalyticGain.toFixed(4)}`);
 console.log(`  filters: smoothed walk max step ${maxStep(smoothedWalk).toFixed(4)} < raw ${maxStep(jitterWalk).toFixed(4)}; lfo gain at 0.25 Hz ${walkGain.toFixed(4)}; DC-kill ${Math.max(...dcKilled.map(Math.abs))}`);

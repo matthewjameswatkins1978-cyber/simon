@@ -14,6 +14,7 @@ import {
   biquadControl,
   biquadQForBandwidth,
   biquadBandwidthHz,
+  biquadStepResponse,
   BIQUAD_LIMITS,
   lfoControl,
   type ControlSignalV1,
@@ -693,4 +694,107 @@ test("T19: shelf refusals, boundary acceptance, and control-record records", () 
     { kind: "lowshelf", cutoffHz: 8, q: 2, gainDb: 6, sampleRateHz: fsd },
   );
   for (let i = 0; i < sig.control.length; i++) assert.ok(out.control[i]!.x === viaSamples[i], `shelf control x i=${i}`);
+});
+// batch 19 test appended below
+test("T20: biquadStepResponse matches a hand recursion and names zero-DC refusals", () => {
+  const R = throwsCode("RANGE");
+  const B = throwsCode("BAD_INPUT");
+  const fsd = 128;
+  const cases: readonly { spec: BiquadSpec; final: number; oversized?: boolean }[] = [
+    { spec: { kind: "lowpass2", cutoffHz: 8, q: Math.SQRT1_2 }, final: 1 },
+    { spec: { kind: "lowpass2", cutoffHz: 8, q: 4 }, final: 1 },
+    { spec: { kind: "notch", cutoffHz: 8, q: 2 }, final: 1 },
+    { spec: { kind: "allpass", cutoffHz: 8, q: 2 }, final: 1 },
+    { spec: { kind: "peaking", cutoffHz: 8, q: 4, gainDb: 12 }, final: 1 },
+    { spec: { kind: "lowshelf", cutoffHz: 8, q: Math.SQRT1_2, gainDb: 12 }, final: Math.pow(10, 12 / 20) },
+    { spec: { kind: "highshelf", cutoffHz: 8, q: Math.SQRT1_2, gainDb: 12 }, final: 1 },
+  ];
+  for (const { spec, final } of cases) {
+    const full = { ...spec, sampleRateHz: fsd };
+    const m = biquadStepResponse(full, 1024);
+    // independent hand DF2T-free difference equation from the oracle'd coefficients
+    const c = biquadCoefficients(spec, fsd);
+    const n = 1024;
+    const x = new Array<number>(n).fill(1);
+    x[0] = 0;
+    const y = new Array<number>(n).fill(0);
+    let peak = -Infinity;
+    let peakIdx = 0;
+    for (let k = 1; k < n; k++) {
+      const x1 = x[k - 1]!;
+      const x2 = k >= 2 ? x[k - 2]! : 0;
+      const y1 = y[k - 1]!;
+      const y2 = k >= 2 ? y[k - 2]! : 0;
+      y[k] = c.b0 * x[k]! + c.b1 * x1 + c.b2 * x2 - c.a1 * y1 - c.a2 * y2;
+      if (y[k]! > peak) {
+        peak = y[k]!;
+        peakIdx = k;
+      }
+    }
+    assert.ok(Math.abs(m.finalValue - final) < 1e-12 * final, `${spec.kind} final ${m.finalValue} vs ${final}`);
+    assert.equal(m.kind, spec.kind);
+    assert.equal(m.cutoffHz, spec.cutoffHz);
+    assert.equal(m.q, spec.q);
+    assert.equal(m.sampleRateHz, fsd);
+    assert.equal(m.windowSamples, n);
+    assert.equal(m.peakSample, peakIdx, `${spec.kind} peak index`);
+    assert.ok(Math.abs(m.peakValue - peak) < 1e-9 * Math.max(1, Math.abs(peak)), `${spec.kind} peak ${m.peakValue} vs ${peak}`);
+    const handOver = Math.max(0, (peak - final) / final);
+    assert.ok(Math.abs(m.overshootFraction - handOver) < 1e-9, `${spec.kind} overshoot ${m.overshootFraction} vs ${handOver}`);
+    const band = 0.02 * final;
+    let lastOutside = -1;
+    let handMono = true;
+    for (let k = 0; k < n; k++) {
+      if (Math.abs(y[k]! - final) > band) lastOutside = k;
+      if (k > 0 && y[k]! - y[k - 1]! < -1e-12 * final) handMono = false;
+    }
+    assert.equal(m.settlingSamples, lastOutside + 1, `${spec.kind} settling`);
+    assert.equal(m.monotone, handMono, `${spec.kind} monotone`);
+    if (spec.gainDb !== undefined) assert.equal(m.gainDb, spec.gainDb);
+    else assert.ok(!("gainDb" in m) || (m as unknown as Record<string, unknown>).gainDb === undefined);
+    assert.ok(Object.isFrozen(m));
+  }
+  // resonant sections ring: overshoot must be positive and non-monotone
+  const lp4 = biquadStepResponse({ kind: "lowpass2", cutoffHz: 8, q: 4, sampleRateHz: fsd }, 1024);
+  assert.ok(lp4.overshootFraction > 0.6, `resonant overshoot ${lp4.overshootFraction}`);
+  assert.equal(lp4.monotone, false);
+  const ap2 = biquadStepResponse({ kind: "allpass", cutoffHz: 8, q: 2, sampleRateHz: fsd }, 1024);
+  assert.ok(ap2.overshootFraction > 0, `allpass overshoot ${ap2.overshootFraction}`);
+  // honest finding: a monotone shelf magnitude curve still overshoots slightly
+  // in the time domain at Butterworth q (measured ~3.9%)
+  const sh = biquadStepResponse(
+    { kind: "lowshelf", cutoffHz: 8, q: Math.SQRT1_2, gainDb: 12, sampleRateHz: fsd },
+    1024,
+  );
+  assert.ok(sh.overshootFraction > 0 && sh.overshootFraction < 0.1, `shelf step overshoot ${sh.overshootFraction}`);
+  // zero DC gain sections refuse RANGE; missing/non-finite rate and bad window refuse
+  assert.throws(
+    () => biquadStepResponse({ kind: "highpass2", cutoffHz: 8, q: 1, sampleRateHz: fsd }),
+    R,
+    "highpass2 has zero DC gain",
+  );
+  assert.throws(
+    () => biquadStepResponse({ kind: "bandpass", cutoffHz: 8, q: 1, sampleRateHz: fsd }),
+    R,
+    "bandpass has zero DC gain",
+  );
+  assert.throws(() => biquadStepResponse({ kind: "lowpass2", cutoffHz: 8, q: 1 } as never), B, "missing rate");
+  assert.throws(
+    () => biquadStepResponse({ kind: "lowpass2", cutoffHz: 8, q: 1, sampleRateHz: Number.NaN }),
+    B,
+    "NaN rate",
+  );
+  assert.throws(() => biquadStepResponse({ kind: "bogus" as never, cutoffHz: 8, q: 1, sampleRateHz: fsd }), B);
+  assert.throws(() => biquadStepResponse({ kind: "lowpass2", cutoffHz: 8, q: 1, sampleRateHz: fsd }, 1), R);
+  assert.throws(() => biquadStepResponse({ kind: "lowpass2", cutoffHz: 8, q: 1, sampleRateHz: fsd }, 10.5), B);
+  assert.throws(
+    () => biquadStepResponse({ kind: "lowpass2", cutoffHz: 8, q: 1, sampleRateHz: fsd }, BIQUAD_LIMITS.maxPoints + 1),
+    R,
+  );
+  // high q rings long enough to fail settling inside a short window
+  assert.throws(
+    () => biquadStepResponse({ kind: "lowpass2", cutoffHz: 8, q: 32, sampleRateHz: fsd }, 64),
+    R,
+    "high-q ring does not settle in 64 samples",
+  );
 });

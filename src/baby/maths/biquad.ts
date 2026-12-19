@@ -38,6 +38,7 @@
 
 import { DataBoundaryError } from "../../core/data.js";
 import { type ControlSignalV1 } from "./control.js";
+import { stepResponseMetrics, stepWindow, type StepResponseMetrics } from "./filter.js";
 
 export type BiquadKind = "lowpass2" | "highpass2" | "bandpass" | "notch" | "allpass" | "peaking" | "lowshelf" | "highshelf";
 
@@ -483,4 +484,48 @@ export function biquadControl(signal: ControlSignalV1, spec: BiquadSpec): Contro
       })),
     ),
   }) as ControlSignalV1;
+}
+export interface BiquadStepResponse extends StepResponseMetrics {
+  readonly kind: BiquadKind;
+  readonly cutoffHz: number;
+  readonly q: number;
+  readonly sampleRateHz: number;
+  readonly gainDb?: number;
+}
+
+/**
+ * Unit-step response characterisation of a biquad section with nonzero DC
+ * gain (lowpass2, notch, allpass, peaking, lowshelf, highshelf). The step is
+ * applied at sample 1 ([0, 1, 1, ...]) because zero-delay priming holds a
+ * step at sample 0 at its steady state. highpass2 and bandpass have DC gain
+ * 0 — their unit-step response decays back to zero rather than settling to a
+ * plateau — so they refuse RANGE. Final value is the section DC gain
+ * biquadGain(0, spec) (1 for lowpass2/notch/allpass/peaking/highshelf, A^2
+ * for lowshelf); rise, overshoot and 2% settling follow stepResponseMetrics.
+ */
+export function biquadStepResponse(
+  spec: BiquadSpec & { sampleRateHz: number },
+  maxSamples = 512,
+): BiquadStepResponse {
+  if (typeof spec !== "object" || spec === null) fail("BAD_INPUT", "spec must be an object");
+  if (!isFin(spec.sampleRateHz)) fail("BAD_INPUT", "biquadStepResponse requires a finite explicit sampleRateHz");
+  biquadCoefficients(spec, spec.sampleRateHz);
+  if (spec.kind === "highpass2" || spec.kind === "bandpass") {
+    fail("RANGE", `step response is defined only for nonzero DC gain; ${spec.kind} decays back to zero`);
+  }
+  const window = stepWindow(maxSamples);
+  const x = new Array<number>(window).fill(1);
+  x[0] = 0;
+  const y = biquadSamples(x, spec);
+  const dc = biquadGain(0, spec);
+  const m = stepResponseMetrics(y, dc, spec.sampleRateHz);
+  const rec: Record<string, unknown> = {
+    kind: spec.kind,
+    cutoffHz: spec.cutoffHz,
+    q: spec.q,
+    sampleRateHz: spec.sampleRateHz,
+    ...m,
+  };
+  if (spec.gainDb !== undefined) rec.gainDb = spec.gainDb;
+  return Object.freeze(rec) as unknown as BiquadStepResponse;
 }
