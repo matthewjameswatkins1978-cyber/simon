@@ -97,7 +97,7 @@ test("BABY_CONNECT_CONTRIBUTION registers every built-in as a validated overlay"
   assert.equal(contribution.framework, "connect");
   assert.equal(contribution.pureLibraries.length, 0, "no competing registry: facade wiring is Antigravity's");
   assert.equal(Object.keys(contribution.overlays).length, ALL_BUILTIN_COMPONENTS.length);
-  assert.equal(ALL_BUILTIN_COMPONENTS.length, 24, "5 graph components + 19 adapters");
+  assert.equal(ALL_BUILTIN_COMPONENTS.length, 25, "5 graph components + 20 adapters");
   assert.equal(typeof BABY_CONNECT_MANIFEST_DIGEST, "string");
   assert.match(BABY_CONNECT_MANIFEST_DIGEST, /^sha256:[0-9a-f]{64}$/);
 

@@ -216,3 +216,27 @@ test("event queue: insertion order cannot affect drain order (deterministic sche
     assert.deepEqual(queue.drain().map((e) => e.payload), expected, `insertion order ${i}`);
   }
 });
+
+test("adapter conformance: control_signal_to_control bridges Maths control-signal.v1", () => {
+  const signal = {
+    carrierHz: 0.5,
+    control: [
+      { t: 0, x: 0.8, envelope: 1 },
+      { t: 1, x: -0.3, envelope: 0.5 },
+      { t: 2, x: 0.6, envelope: 0.8 },
+    ],
+  };
+  // Step 0: x=0.8 * env=1 * gain=1 = 0.8
+  approx(run("control_signal_to_control", { in: signal }, 0), 0.8);
+  // Step 1: x=-0.3 * env=0.5 * gain=1 = -0.15
+  approx(run("control_signal_to_control", { in: signal }, 1), -0.15);
+  // Step 2: x=0.6 * env=0.8 * gain=1 = 0.48
+  approx(run("control_signal_to_control", { in: signal }, 2), 0.48);
+  // With gain=2, output scales (clamped to [-1, 1]).
+  approx(run("control_signal_to_control", { in: signal }, 0, { gain: 2 }), 1);
+  // Out-of-range values are clamped.
+  const hot = { carrierHz: 0.5, control: [{ t: 0, x: 5, envelope: 1 }] };
+  approx(run("control_signal_to_control", { in: hot }, 0), 1);
+  // Empty control array falls back to 0.
+  approx(run("control_signal_to_control", { in: { carrierHz: 0, control: [] } }, 0), 0);
+});
