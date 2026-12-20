@@ -1,0 +1,111 @@
+{
+  "schema": "simon.visual-maths.host-bench.v1",
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "win32",
+    "arch": "x64",
+    "cpu": "AMD Ryzen 9 3900X 12-Core Processor            ",
+    "note": "Single-process host Node measurement; no Raspberry Pi or browser/GPU claim."
+  },
+  "results": [
+    {
+      "name": "lissajous points",
+      "units": 64,
+      "iterations": 5000,
+      "totalMs": 71.4515,
+      "msPerIteration": 0.01429,
+      "nsPerUnit": 223.29,
+      "checksum": 5000
+    },
+    {
+      "name": "rotor bank positions",
+      "units": 5,
+      "iterations": 5000,
+      "totalMs": 5.1084,
+      "msPerIteration": 0.001022,
+      "nsPerUnit": 204.34,
+      "checksum": 5000
+    },
+    {
+      "name": "bounded hash jitter",
+      "units": 4096,
+      "iterations": 100,
+      "totalMs": 1.8347,
+      "msPerIteration": 0.018347,
+      "nsPerUnit": 4.48,
+      "checksum": 100
+    },
+    {
+      "name": "perturbed lattice build",
+      "units": 4096,
+      "iterations": 200,
+      "totalMs": 135.9142,
+      "msPerIteration": 0.679571,
+      "nsPerUnit": 165.91,
+      "checksum": 200
+    },
+    {
+      "name": "feedback steps",
+      "units": 1000,
+      "iterations": 300,
+      "totalMs": 25.9129,
+      "msPerIteration": 0.086376,
+      "nsPerUnit": 86.38,
+      "checksum": 300
+    },
+    {
+      "name": "arc-length morph points",
+      "units": 256,
+      "iterations": 300,
+      "totalMs": 26.1175,
+      "msPerIteration": 0.087058,
+      "nsPerUnit": 340.07,
+      "checksum": 300
+    },
+    {
+      "name": "arc-length resample",
+      "units": 256,
+      "iterations": 300,
+      "totalMs": 6.5987,
+      "msPerIteration": 0.021996,
+      "nsPerUnit": 85.92,
+      "checksum": 300
+    },
+    {
+      "name": "L-system rewrites",
+      "units": 1,
+      "iterations": 100,
+      "totalMs": 1.7449,
+      "msPerIteration": 0.017449,
+      "nsPerUnit": 17449,
+      "checksum": 100
+    },
+    {
+      "name": "L-system turtle segments",
+      "units": 625,
+      "iterations": 300,
+      "totalMs": 32.406,
+      "msPerIteration": 0.10802,
+      "nsPerUnit": 172.83,
+      "checksum": 300
+    },
+    {
+      "name": "Life cell-steps",
+      "units": 2304,
+      "iterations": 500,
+      "totalMs": 4.1431,
+      "msPerIteration": 0.008286,
+      "nsPerUnit": 3.6,
+      "checksum": 500
+    },
+    {
+      "name": "Gray-Scott cells",
+      "units": 2304,
+      "iterations": 200,
+      "totalMs": 19.2594,
+      "msPerIteration": 0.096297,
+      "nsPerUnit": 41.8,
+      "checksum": 200
+    }
+  ]
+}
