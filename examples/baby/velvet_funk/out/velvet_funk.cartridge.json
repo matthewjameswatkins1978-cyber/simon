@@ -1,0 +1,147 @@
+{
+  "schema": "simon.cartridge.v1",
+  "metadata": {
+    "title": "Velvet Funk",
+    "author": "baby.connect",
+    "license": "MIT",
+    "version": "0.1.0",
+    "frameworks": [
+      "baby.connect"
+    ]
+  },
+  "source": "\non go(step_idx: num) -> { state: num, actions: list<action> } {\n  { state: step_idx, actions: [] }\n}\n",
+  "modules": [],
+  "capabilities": {
+    "required": []
+  },
+  "presentation": {
+    "entryEvent": "go",
+    "role": "pure"
+  },
+  "seed": 77,
+  "initialState": {
+    "schema": "simon.baby.project.v1",
+    "nodes": [
+      {
+        "id": "maths_trace",
+        "componentId": "baby.demo.velvet_funk.maths_trace_adapter",
+        "kind": "processor",
+        "params": {
+          "lfoCycles": 3,
+          "adsrAttackBeats": 2,
+          "adsrDecayBeats": 2,
+          "adsrSustainBeats": 24,
+          "adsrReleaseBeats": 8,
+          "adsrSustain": 0.85,
+          "disableModulation": 0
+        }
+      },
+      {
+        "id": "sound_velvet",
+        "componentId": "baby.demo.velvet_funk.sound_arrangement_adapter",
+        "kind": "processor",
+        "params": {
+          "brightness": 0.5
+        }
+      },
+      {
+        "id": "gfx_velvet",
+        "componentId": "baby.demo.velvet_funk.graphics_stage_adapter",
+        "kind": "processor",
+        "params": {
+          "tone": 0.4
+        },
+        "seed": 77
+      },
+      {
+        "id": "w_lfo_sound__bipolar_to_norm",
+        "componentId": "baby.connect.adapter.bipolar_to_norm",
+        "kind": "processor",
+        "params": {}
+      }
+    ],
+    "wires": [
+      {
+        "id": "w_lfo_sound__seg0",
+        "fromNode": "maths_trace",
+        "fromPort": "lfo",
+        "toNode": "w_lfo_sound__bipolar_to_norm",
+        "toPort": "in"
+      },
+      {
+        "id": "w_lfo_sound__seg1",
+        "fromNode": "w_lfo_sound__bipolar_to_norm",
+        "fromPort": "out",
+        "toNode": "sound_velvet",
+        "toPort": "brightness"
+      }
+    ],
+    "modulations": [
+      {
+        "id": "mod_lfo_to_tone",
+        "source": {
+          "nodeId": "maths_trace",
+          "port": "lfo"
+        },
+        "target": {
+          "nodeId": "gfx_velvet",
+          "port": "tone"
+        },
+        "mode": "bipolar_scale",
+        "depth": 0.4,
+        "outRange": {
+          "min": 0.12,
+          "max": 0.88
+        },
+        "clamp": true
+      }
+    ],
+    "timebase": {
+      "tempoBpm": {
+        "n": 98,
+        "d": 1
+      },
+      "meter": {
+        "num": 4,
+        "den": 4,
+        "beatUnit": "quarter"
+      },
+      "ppq": 960,
+      "sampleRate": 48000,
+      "fps": 10
+    },
+    "seed": 77,
+    "render": {
+      "steps": 221,
+      "dtMs": 100
+    },
+    "babyPins": [
+      {
+        "componentId": "baby.connect.adapter.bipolar_to_norm",
+        "version": "0.1.0",
+        "creativeDigest": "sha256:cf91d7aefb62f76297c3b7c5bc0063f16b7a590f2232e806a3dd2150dded3839",
+        "implementationDigest": "sha256:17c6eae2a4a3ce915977d0e9044fc841c507344b5b6c8cd009e9fde11fc23e33"
+      },
+      {
+        "componentId": "baby.demo.velvet_funk.graphics_stage_adapter",
+        "version": "1.0.0",
+        "creativeDigest": "sha256:a7c1476c0351e98993063ad0853a4c95fdf1d12e770c7c65c0ed1a8103645851",
+        "implementationDigest": "sha256:35f581796455fa65014e89bfce0f7701523b73111cc939a688ecf1ee337b3ce5"
+      },
+      {
+        "componentId": "baby.demo.velvet_funk.maths_trace_adapter",
+        "version": "1.0.0",
+        "creativeDigest": "sha256:c7820793f82c852c376c0d1d9aa22b8483d4ffdbe3c62a3f17062be64b4e6632",
+        "implementationDigest": "sha256:77b965b9c915c2f44522cff4822c608287b97c481710afc4f9cd0f9c31944450"
+      },
+      {
+        "componentId": "baby.demo.velvet_funk.sound_arrangement_adapter",
+        "version": "1.0.0",
+        "creativeDigest": "sha256:1af08871998d3b6a3c3acc9e3429fcf7fef71f81be0b3c76505b066acfcaf4b1",
+        "implementationDigest": "sha256:a6753558d5287d29fae705fa865081b810f995e5993a58d6a4dd62c154ba3cf2"
+      }
+    ],
+    "requestedCapabilities": []
+  },
+  "assets": {}
+}

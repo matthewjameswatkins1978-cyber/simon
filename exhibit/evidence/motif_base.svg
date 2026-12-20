@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-120 -120 240 240" width="360" height="360">
+  <rect x="-120" y="-120" width="240" height="240" fill="#111318"/>
+  <line x1="0.00" y1="0.00" x2="26.00" y2="0.00" stroke="#5a95ed" stroke-width="2.20" stroke-linecap="round"/>
+  <line x1="26.00" y1="0.00" x2="-10.37" y2="-21.00" stroke="#5a95ed" stroke-width="2.20" stroke-linecap="round"/>
+  <line x1="-10.37" y1="-21.00" x2="6.63" y2="8.44" stroke="#5a95ed" stroke-width="2.20" stroke-linecap="round"/>
+  <line x1="6.63" y1="8.44" x2="-33.94" y2="-2.43" stroke="#5a95ed" stroke-width="2.20" stroke-linecap="round"/>
+  <line x1="-33.94" y1="-2.43" x2="-9.90" y2="21.62" stroke="#5a95ed" stroke-width="2.20" stroke-linecap="round"/>
+</svg>

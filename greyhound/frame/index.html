@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
+  <title>Greyhound Player Frame</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 10px; background: #111318; color: #e8ecf2; }
+    .gh-shell { display: flex; flex-direction: column; gap: 10px; max-width: 720px; margin: 0 auto; }
+    #scene-host { width: 100%; background: #111318; border-radius: 6px; overflow: hidden; }
+    #scene-host svg { display: block; width: 100%; height: auto; }
+    .gh-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button { background: #1f2430; color: #e8ecf2; border: 1px solid #394256; border-radius: 4px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+    button:hover:not(:disabled) { background: #2a3142; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #f4b942; outline-offset: 2px; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    #controls-host { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .gh-control { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+    #status-text { margin: 0; font-size: 12px; color: #a7b1c2; font-family: ui-monospace, monospace; }
+  </style>
+</head>
+<body>
+  <main class="gh-shell">
+    <div id="scene-host"></div>
+    <div class="gh-toolbar" role="toolbar" aria-label="Player transport">
+      <button id="btn-play" type="button">Play</button>
+      <button id="btn-stop" type="button">Stop</button>
+      <button id="btn-reset" type="button">Reset</button>
+      <button id="btn-step" type="button">Step</button>
+      <span id="audio-controls" hidden style="display:inline-flex;gap:8px;align-items:center;">
+        <button id="btn-mute" type="button" aria-pressed="false">Mute</button>
+        <label class="gh-control"><span>Vol</span><input id="input-volume" type="range" min="0" max="1" step="0.05" value="0.85" aria-label="Volume" /></label>
+        <button id="btn-retry-audio" type="button" hidden>Retry Audio</button>
+      </span>
+    </div>
+    <div id="controls-host" aria-label="Exhibit controls"></div>
+    <p id="status-text" aria-live="polite">initializing…</p>
+  </main>
+  <script type="module" src="../greyhound-frame.js"></script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+{
+  "id": "the_expressive_machine",
+  "description": "8-bar expressive demonstration: articulated chords, microtonal lead, dynamic bass, per-note modulation, groove push applied",
+  "tempoBpm": "108/1",
+  "totalBeats": "32/1",
+  "events": 160,
+  "expressive": {
+    "microtonalEvents": 6,
+    "pitchBendEvents": 10,
+    "articulations": [
+      "percussive",
+      "accent",
+      "legato",
+      "tenuto",
+      "staccato",
+      "marcato",
+      "portato",
+      "vibrato",
+      "tremolo",
+      "bend",
+      "sfz"
+    ],
+    "controlEvents": 16
+  },
+  "renderSettings": {
+    "sampleRate": 48000,
+    "maxSeconds": 30
+  },
+  "render": {
+    "sha256": "cf6fc066fad47751a2b7dcf7afdc26df9649f69b3acd543d7b9e9ffb7663705a",
+    "frames": 853333,
+    "peak": 0.36147056523574767,
+    "rms": 0.05774282436028985,
+    "clippedSamples": 0
+  },
+  "midi1": {
+    "bytes": 1200,
+    "sha256": "e927608c1fedcb29da5ff9f2da280308eb8c6ebeb4519d06a2f448964bd67b72",
+    "conversionLossesReported": 6
+  },
+  "midi2Ump": {
+    "standard": "M2-104-UM (MT=0x4 64-bit Channel Voice)",
+    "umpPackets": 314,
+    "umpWords": 628,
+    "umpBytes": 2512,
+    "umpSha256": "297d3233ab1f797a802b1e3ea87da1286c51e04648b95c10a97c103f0136865d",
+    "clipFileStatus": "M2-116-U SMF2CLIP deferred; internal timed-UMP fixture quarantined"
+  },
+  "pocket": {
+    "hitRate": 0.5833333333333334,
+    "sdOffsetMs": 15.047393870723976
+  }
+}

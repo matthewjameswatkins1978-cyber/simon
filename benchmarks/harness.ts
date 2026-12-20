@@ -5,7 +5,7 @@ import { build as esbuild } from "esbuild";
 import { encode as encodeCl100k } from "gpt-tokenizer/encoding/cl100k_base";
 import { encode as encodeO200k } from "gpt-tokenizer/encoding/o200k_base";
 import { check, describe, plan } from "../src/core/index.js";
-import { desugarLispSpike, LISP_SPIKE_W1, LISP_SPIKE_W2, LISP_SPIKE_W3, LISP_SPIKE_W4, LISP_SPIKE_W5, runCrossMediaPatternDemo } from "../src/experiments/lisp_spike.js";
+import { LISP_SPIKE_W1, LISP_SPIKE_W2, LISP_SPIKE_W3, LISP_SPIKE_W4, LISP_SPIKE_W5, runCrossMediaPatternDemo } from "../src/experiments/lisp_spike.js";
 import { runSemanticWorkflowDemo } from "../src/experiments/semantic_ops.js";
 import { astToIr, checkIr } from "../src/experiments/structured_ir.js";
 import { formatCompact } from "../src/experiments/syntax_b.js";
@@ -39,6 +39,8 @@ export interface EvalSuiteOptions {
 export interface RepresentationMetrics {
   readonly representation: EvalRepresentation;
   readonly sampleSize: number;
+  readonly attemptedEvaluations: number;
+  readonly unavailableEvaluations: number;
   readonly firstAttemptCorrect: number;
   readonly eventualCorrect: number;
   readonly failedAttempts: number;
@@ -114,6 +116,8 @@ export async function runEvalSuite(
     let modTotal = 0;
     let elapsedMs = 0;
     let sampleSize = 0;
+    let attemptedEvaluations = 0;
+    let unavailableEvaluations = 0;
 
     for (let trial = 0; trial < trials; trial++) {
       const ordered = shuffleSeeded(SIMON_003_TASKS, seed + trial * 101);
@@ -133,6 +137,7 @@ export async function runEvalSuite(
         }
 
         if (task.verifyText) {
+          attemptedEvaluations++;
           const ok = task.verifyText(res.text);
           if (ok) {
             firstAttemptCorrect++;
@@ -145,6 +150,11 @@ export async function runEvalSuite(
         }
 
         let verdict = verifyTaskForRepresentation(task.id, repr, res.text);
+        if (verdict.kind === "isolation_unavailable") {
+          unavailableEvaluations++;
+          continue;
+        }
+        attemptedEvaluations++;
         if (verdict.ok) {
           firstAttemptCorrect++;
           eventualCorrect++;
@@ -190,10 +200,12 @@ export async function runEvalSuite(
     byRepresentation.push({
       representation: repr,
       sampleSize,
+      attemptedEvaluations,
+      unavailableEvaluations,
       firstAttemptCorrect,
       eventualCorrect,
       failedAttempts,
-      wilson95Eventual: wilsonInterval(eventualCorrect, sampleSize),
+      wilson95Eventual: wilsonInterval(eventualCorrect, attemptedEvaluations),
       inputTokens,
       outputTokens,
       referenceOverheadTokens: refTokens,
@@ -310,11 +322,20 @@ export async function collectAllBenchmarks() {
   const expLoc = measureDirectoryLoc("src/experiments");
 
   const bundles = {
+    embedded: await measureBundleSize("src/embedded.ts"),
     runtime: await measureBundleSize("src/runtime.ts"),
     runtimeHost: await measureBundleSize("src/runtime-host.ts"),
+    summaryTooling: await measureBundleSize("src/core/summary.ts"),
+    computeTooling: await measureBundleSize("src/compute/index.ts"),
+    testingTooling: await measureBundleSize("src/testing/index.ts"),
     core: await measureBundleSize("src/core/index.ts"),
     coreHost: await measureBundleSize("src/core-host.ts"),
     capabilities: await measureBundleSize("src/host/reference-capabilities.ts"),
+    edtAtlasTooling: await measureBundleSize("src/host/edt-atlas.ts"),
+    audioRenderTooling: await measureBundleSize("src/host/audio-capabilities.ts"),
+    musicVoicingTooling: await measureBundleSize("src/stdlib/music-voicing.ts"),
+    cartridgeTooling: await measureBundleSize("src/cartridge/index.ts"),
+    stdlibAll: await measureBundleSize("src/stdlib/index.ts"),
     batteriesIncluded: await measureBundleSize("src/index.ts"),
     treeShakenCheckPlanRun: await measureTreeShakeBundle(),
   };
@@ -337,7 +358,11 @@ export async function collectAllBenchmarks() {
     const srcC = checked.ast ? formatSexp(checked.ast) : "";
     const irJson = checked.ast ? JSON.stringify(astToIr(checked.ast)) : "";
     void checkIr(JSON.parse(irJson), { manifest: REFERENCE_MANIFEST });
-    void check(desugarLispSpike(w.lisp, { s: ["count", "min", "max"] }), { manifest: REFERENCE_MANIFEST });
+    // Native A+ check (W1, W2, W4, W5 use pipes/shorthand; W3 uses { ..s, count } + shorthand)
+    const aPlusCheck = check(w.lisp, { manifest: REFERENCE_MANIFEST });
+    if (aPlusCheck.status !== "valid") {
+      throw new Error(`Native A+ failed on ${w.id}: ${JSON.stringify(aPlusCheck.diagnostics)}`);
+    }
 
     const samplesMs: number[] = [];
     let lastPlan = plan(checked, w.event, w.payload, w.state);

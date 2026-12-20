@@ -3,11 +3,16 @@
  * Excludes AI-facing tooling (describe, inspect, patchNode, format, exportGbnf).
  */
 
+export { SIMON_SEMANTICS_VERSION } from "./core/summary.js";
+export { ResourceBudget } from "./core/budget.js";
+export type { BudgetOutcome, ProofOutcome } from "./core/budget.js";
 export { BUILTINS, BUILTIN_MAP } from "./core/builtins.js";
 export type { BuiltinSpec } from "./core/builtins.js";
-export { check, checkAst, isCheckedProgramAuthentic } from "./core/checker.js";
+export { check, checkAst } from "./core/check_with_summary.js";
+export { checkAstCore, checkCore, isCheckedProgramAuthentic } from "./core/checker.js";
 export { DataBoundaryError } from "./core/data.js";
 export { plan } from "./core/eval.js";
+export { createMemoryModuleResolver, isValidModuleId } from "./core/modules.js";
 export {
   DEFAULT_LIMITS,
   FORBIDDEN_KEYS,
@@ -19,19 +24,26 @@ export {
   TYPE_TEXT,
   TYPE_UNIT,
   UNIT_VALUE,
+  canonicalTypeId,
   containsTypeKind,
   isActionValue,
   isAssignable,
+  isOptionType,
+  isOutcomeType,
   isUnitValue,
+  isVariantValue,
   typeList,
   typeRecord,
   typeToString,
+  typeVariant,
   unifyTypes,
+  variantFamilyId,
 } from "./core/types.js";
 export type {
   ActionValue,
   BinaryOp,
   BlockExpr,
+  BuiltinTypeFamily,
   CapabilityContract,
   CapabilityManifest,
   CapabilityParam,
@@ -39,26 +51,58 @@ export type {
   CheckedHandlerSig,
   CheckedProgram,
   Context,
+  CostBoundKind,
+  CostClass,
   Diagnostic,
   Expr,
+  FailureBehavior,
+  ExportedFnInfo,
+  ExportedFnParamInfo,
+  ExportedTypeInfo,
+  FnBinding,
   FnDecl,
+  FunctionParamSummary,
+  FunctionSummary,
   HandlerDecl,
   HoleInfo,
+  ImportDecl,
+  ImportItem,
   LetStmt,
   Limits,
+  LinkedModule,
+  MatchArm,
+  ModuleDecl,
+  NamedArg,
+  ResolvedCallPlan,
+  ModuleDependencyInfo,
+  ModuleGraphMetrics,
+  ModuleInterface,
+  ModuleResolver,
+  ModuleSource,
   NodeMeta,
   Param,
+  Pattern,
   PlanResult,
   PlannedAction,
   Program,
+  PureFnContext,
+  PureFnContract,
+  PureLibrary,
   RequiredCapability,
+  ResolvedCtorMeta,
   ResourceMetrics,
   ScopeBinding,
   SimonType,
   SimonValue,
   Span,
+  SummaryStatus,
   TypeAliasDecl,
   TypeExpr,
+  TypeId,
   UnaryOp,
   UnitValue,
+  VariantCtorDecl,
+  VariantCtorSig,
+  VariantDecl,
+  VariantValue,
 } from "./core/types.js";

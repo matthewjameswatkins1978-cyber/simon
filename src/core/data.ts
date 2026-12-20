@@ -13,12 +13,27 @@ import {
   SimonValue,
   typeToString,
   UNIT_VALUE,
+  variantFamilyId,
 } from "./types.js";
 
 const ENCODER = new TextEncoder();
 
 export function utf8ByteLength(s: string): number {
   return ENCODER.encode(s).byteLength;
+}
+
+export function hasLoneSurrogate(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = i + 1 < s.length ? s.charCodeAt(i + 1) : 0;
+      if (next < 0xdc00 || next > 0xdfff) return true;
+      i++;
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export class DataBoundaryError extends Error {
@@ -65,6 +80,9 @@ export function validateScalarConstraint(
     if (p.maxLength !== undefined && val.length > p.maxLength) {
       return { code: "CAPABILITY_ARG_TOO_LONG", message: `${path}: parameter '${p.name}' exceeds maxLength ${p.maxLength}` };
     }
+    if (p.format === "hex_color" && !/^#[0-9a-fA-F]{6}$/.test(val)) {
+      return { code: "CAPABILITY_ARG_FORMAT", message: `${path}: parameter '${p.name}' must match #rrggbb hex color` };
+    }
     if (p.enum && !p.enum.includes(val)) {
       return { code: "CAPABILITY_ARG_ENUM", message: `${path}: parameter '${p.name}' must be one of: ${p.enum.join(", ")}` };
     }
@@ -96,6 +114,7 @@ export interface SnapshotOptions {
   readonly maxStringLength?: number;
   readonly freeze: boolean;
   readonly onStep?: () => void;
+  readonly onAlloc?: () => void;
 }
 
 function jsonStringBytes(s: string): number {
@@ -121,11 +140,17 @@ export function snapshotPlainValue(
   if (isActionValue(raw)) {
     throw new DataBoundaryError("NESTED_ACTION_FORBIDDEN", `${path}: action value forbidden`);
   }
+  if (typeof raw === "object" && raw !== null && seen.has(raw)) {
+    throw new DataBoundaryError("CYCLIC_INPUT", `${path}: cyclic reference forbidden`);
+  }
 
   switch (expected.kind) {
     case "num": {
-      if (typeof raw !== "number" || !Number.isFinite(raw)) {
+      if (typeof raw !== "number") {
         throw new DataBoundaryError("INVALID_INPUT", `${path} expected finite num`);
+      }
+      if (!Number.isFinite(raw)) {
+        throw new DataBoundaryError("NON_FINITE_NUMBER", `${path}: non-finite number`);
       }
       const n = raw === 0 ? 0 : raw;
       addBytes(budget, String(n).length, path);
@@ -141,6 +166,9 @@ export function snapshotPlainValue(
     case "text": {
       if (typeof raw !== "string") {
         throw new DataBoundaryError("INVALID_INPUT", `${path} expected text`);
+      }
+      if (hasLoneSurrogate(raw)) {
+        throw new DataBoundaryError("INVALID_UNICODE", `${path}: unpaired UTF-16 surrogate forbidden`);
       }
       if (opts.maxStringLength !== undefined && raw.length > opts.maxStringLength) {
         throw new DataBoundaryError("STRING_TOO_LONG", `${path} exceeds maxStringLength (${opts.maxStringLength})`);
@@ -167,6 +195,7 @@ export function snapshotPlainValue(
       }
       seen.add(raw);
       addBytes(budget, 2, path); // []
+      opts.onAlloc?.();
       const arr: SimonValue[] = [];
       try {
         for (let i = 0; i < raw.length; i++) {
@@ -201,6 +230,7 @@ export function snapshotPlainValue(
       }
       seen.add(raw);
       addBytes(budget, 2, path); // {}
+      opts.onAlloc?.();
       const rec: Record<string, SimonValue> = Object.create(null);
       try {
         for (let i = 0; i < expectedKeys.length; i++) {
@@ -215,6 +245,70 @@ export function snapshotPlainValue(
         seen.delete(raw);
       }
       return opts.freeze ? Object.freeze(rec) : rec;
+    }
+    case "variant": {
+      if (!isPlainObject(raw)) {
+        throw new DataBoundaryError("INVALID_INPUT", `${path} expected variant object`);
+      }
+      if (seen.has(raw)) {
+        throw new DataBoundaryError("CYCLIC_INPUT", `${path}: cyclic object reference forbidden`);
+      }
+      const marker = readOwnDataProperty(raw, "__simon", path);
+      if (marker !== "variant") {
+        throw new DataBoundaryError("INVALID_INPUT", `${path} expected __simon='variant'`);
+      }
+      const expectedTypeId = variantFamilyId(expected);
+      const rawTypeId = Object.prototype.hasOwnProperty.call(raw, "typeId")
+        ? readOwnDataProperty(raw, "typeId", path)
+        : undefined;
+      if (rawTypeId !== undefined && rawTypeId !== expectedTypeId) {
+        throw new DataBoundaryError("INVALID_INPUT", `${path} expected variant typeId '${expectedTypeId}', got '${String(rawTypeId)}'`);
+      }
+      const typeName = readOwnDataProperty(raw, "type", path);
+      if (typeName !== expected.name) {
+        throw new DataBoundaryError("INVALID_INPUT", `${path} expected variant type '${expected.name}', got '${String(typeName)}'`);
+      }
+      const tag = readOwnDataProperty(raw, "tag", path);
+      const ctor = typeof tag === "string" ? expected.constructors.find((c) => c.tag === tag) : undefined;
+      if (!ctor) {
+        throw new DataBoundaryError("INVALID_INPUT", `${path} has unknown constructor tag '${String(tag)}' for '${expected.name}'`);
+      }
+      const rawFields = readOwnDataProperty(raw, "fields", path);
+      if (!isPlainObject(rawFields) || seen.has(rawFields)) {
+        throw new DataBoundaryError("INVALID_INPUT", `${path}.fields must be a non-cyclic plain object`);
+      }
+      const fKeys = Object.keys(rawFields);
+      if (fKeys.length !== ctor.fields.length) {
+        throw new DataBoundaryError("INVALID_INPUT", `${path}.fields count mismatch for '${ctor.tag}'`);
+      }
+      for (const k of fKeys) {
+        if (FORBIDDEN_KEYS.has(k)) {
+          throw new DataBoundaryError("FORBIDDEN_KEY", `Forbidden key '${k}' in ${path}.fields`);
+        }
+      }
+      seen.add(raw);
+      seen.add(rawFields);
+      addBytes(budget, 40 + jsonStringBytes(expected.name) + jsonStringBytes(ctor.tag), path);
+      opts.onAlloc?.();
+      const fields: Record<string, SimonValue> = Object.create(null);
+      try {
+        for (const f of ctor.fields) {
+          const val = readOwnDataProperty(rawFields, f.name, `${path}.fields`);
+          addBytes(budget, jsonStringBytes(f.name) + 2, path);
+          fields[f.name] = snapshotPlainValue(val, f.type, budget, `${path}.fields.${f.name}`, opts, seen, depth + 1);
+        }
+      } finally {
+        seen.delete(rawFields);
+        seen.delete(raw);
+      }
+      const out = Object.assign(Object.create(null), {
+        __simon: "variant" as const,
+        type: expected.name,
+        typeId: expectedTypeId,
+        tag: ctor.tag,
+        fields: opts.freeze ? Object.freeze(fields) : fields,
+      });
+      return opts.freeze ? Object.freeze(out) : out;
     }
     default:
       throw new DataBoundaryError("INVALID_INPUT", `${path} has unsupported type '${typeToString(expected)}'`);
@@ -234,7 +328,7 @@ export function snapshotUntypedPlainData(
       return null;
     }
     if (typeof v === "number") {
-      if (!Number.isFinite(v)) throw new DataBoundaryError("INVALID_INPUT", `${path}: non-finite number`);
+      if (!Number.isFinite(v)) throw new DataBoundaryError("NON_FINITE_NUMBER", `${path}: non-finite number`);
       const n = v === 0 ? 0 : v;
       addBytes(budget, String(n).length, path);
       return n;
@@ -244,6 +338,7 @@ export function snapshotUntypedPlainData(
       return v;
     }
     if (typeof v === "string") {
+      if (hasLoneSurrogate(v)) throw new DataBoundaryError("INVALID_UNICODE", `${path}: unpaired UTF-16 surrogate forbidden`);
       addBytes(budget, jsonStringBytes(v), path);
       return v;
     }
@@ -293,6 +388,9 @@ export function exportBoundedJsonWithBudget(
   }
   onStep?.();
   if (typeof v === "number") {
+    if (!Number.isFinite(v)) {
+      throw new DataBoundaryError("NON_FINITE_NUMBER", `Output contains non-finite number (${String(v)})`);
+    }
     const n = v === 0 ? 0 : v;
     addBytes(budget, String(n).length, "output");
     return n;
@@ -302,6 +400,9 @@ export function exportBoundedJsonWithBudget(
     return v;
   }
   if (typeof v === "string") {
+    if (hasLoneSurrogate(v)) {
+      throw new DataBoundaryError("INVALID_UNICODE", "Output contains unpaired UTF-16 surrogate");
+    }
     addBytes(budget, jsonStringBytes(v), "output");
     return v;
   }

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>SIMON // Type-In Creative Playground</title>
+  <style>
+    :root {
+      --bg: #111318;
+      --panel: #191d26;
+      --border: #2f3748;
+      --ink: #eef1f7;
+      --muted: #9aa7bf;
+      --accent: #f4b942;
+      --ok: #6ee7b7;
+      --err: #f87171;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--bg); color: var(--ink); margin: 0; padding: 1.5rem; }
+    header { border-bottom: 2px solid var(--accent); padding-bottom: 0.75rem; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.75rem; }
+    h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.04em; color: var(--accent); }
+    .tagline { font-size: 0.85rem; color: var(--muted); }
+    .layout { display: grid; grid-template-columns: minmax(360px, 1.25fr) minmax(360px, 1fr); gap: 1.25rem; align-items: start; }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
+    button, select, input { background: #0d1016; color: var(--ink); border: 1px solid var(--border); border-radius: 4px; padding: 0.35rem 0.6rem; font-family: inherit; font-size: 0.82rem; }
+    button { cursor: pointer; }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); color: #111318; font-weight: 700; border-color: var(--accent); }
+    .editor-wrap { position: relative; height: 420px; border: 1px solid var(--border); border-radius: 4px; background: #0b0e14; overflow: hidden; }
+    #source-highlight, #source-editor {
+      position: absolute; inset: 0; margin: 0; padding: 0.75rem; width: 100%; height: 100%;
+      font-family: inherit; font-size: 0.82rem; line-height: 1.45; tab-size: 2; white-space: pre; overflow: auto;
+    }
+    #source-highlight { pointer-events: none; color: #d8dee9; z-index: 1; }
+    #source-editor { background: transparent; color: transparent; caret-color: var(--accent); border: none; outline: none; resize: none; z-index: 2; }
+    .tok-kw { color: #81a1c1; font-weight: 700; }
+    .tok-bool { color: #b48ead; }
+    .tok-rat { color: #ebcb8b; font-weight: 700; }
+    .tok-num { color: #d08770; }
+    .tok-str { color: #a3be8c; }
+    .tok-hole { color: #bf616a; font-weight: 700; text-decoration: underline; }
+    .tok-cmt { color: #616e88; font-style: italic; }
+    .tok-op { color: #88c0d0; }
+    .tok-active-span { background: rgba(244, 185, 66, 0.28); outline: 1px solid #f4b942; border-radius: 2px; }
+    .out-active { stroke-width: 5 !important; filter: drop-shadow(0 0 4px #f4b942); }
+    .controls { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem; font-size: 0.8rem; }
+    label { display: flex; gap: 0.35rem; align-items: center; }
+    #svg-stage, #timeline-ribbon { display: flex; justify-content: center; margin: 0.5rem 0; }
+    #svg-stage svg, #timeline-ribbon svg { border: 1px solid var(--border); border-radius: 4px; background: #111318; max-width: 360px; }
+    #status { font-size: 0.78rem; color: var(--muted); margin-top: 0.5rem; }
+    #diagnostics { font-size: 0.78rem; margin-top: 0.5rem; padding: 0.5rem; border-radius: 4px; background: #0d1016; border: 1px solid var(--border); white-space: pre-wrap; max-height: 120px; overflow: auto; }
+    .diag-ok { color: var(--ok); }
+    .diag-err { color: var(--err); }
+    .diag-warn { color: var(--warn); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SIMON // TYPE-IN CREATIVE PLAYGROUND</h1>
+    <div class="tagline">EXPLORE · TINKER · CREATE — Worker-isolated Simon-P pattern engine</div>
+  </header>
+  <div class="layout">
+    <section class="panel">
+      <div class="toolbar">
+        <label>Program
+          <select id="example-select">
+            <option value="simon_p_motif">Simon-P Euclidean Motif</option>
+            <option value="polyrhythm_3_4">3:4 Exact Rational Polyrhythm</option>
+            <option value="cross_media_aplus">A+ Cross-Media Exhibit</option>
+          </select>
+        </label>
+        <button id="check-btn" type="button">Check</button>
+        <button id="format-btn" type="button">Format</button>
+        <button id="cancel-btn" type="button">Cancel</button>
+        <button id="run-btn" class="primary" type="button">Run</button>
+      </div>
+      <div class="editor-wrap">
+        <pre id="source-highlight" aria-hidden="true"></pre>
+        <textarea id="source-editor" spellcheck="false" aria-label="Simon source editor"></textarea>
+      </div>
+      <div id="diagnostics" class="diag-ok">Ready</div>
+    </section>
+
+    <section class="panel">
+      <div class="controls">
+        <label>Hits <input id="hits" type="number" min="0" max="8" value="5" style="width:3.5rem" /></label>
+        <label>Rotate <input id="rotate_k" type="number" min="-8" max="8" value="0" style="width:3.5rem" /></label>
+        <label><input id="reverse_pat" type="checkbox" /> Reverse</label>
+        <label><input id="invert_pitch" type="checkbox" /> Invert</label>
+        <label>Tuning
+          <select id="tuning">
+            <option value="12-edo">12-edo</option>
+            <option value="19-edo">19-edo</option>
+            <option value="31-edo">31-edo</option>
+            <option value="just-5limit">just-5limit</option>
+          </select>
+        </label>
+        <label>Seed <input id="seed" type="number" value="42" style="width:4rem" /></label>
+      </div>
+      <div class="toolbar">
+        <button id="play-btn" class="primary" type="button">Play</button>
+        <button id="pause-btn" type="button">Pause</button>
+        <button id="stop-btn" type="button">Stop</button>
+        <button id="reset-btn" type="button">Reset</button>
+        <label><input id="audio-opt-in" type="checkbox" /> Audio</label>
+      </div>
+      <div id="svg-stage" role="group" aria-label="Pattern motif stage"></div>
+      <div id="timeline-ribbon" role="group" aria-label="Exact rational timeline ribbon"></div>
+      <div id="status" aria-live="polite"></div>
+    </section>
+  </div>
+  <section id="embeds-section" class="panel" style="margin-top:1.25rem">
+    <div class="toolbar">
+      <strong>Independent Accessible Embeds</strong>
+      <button id="dispose-embed-a" type="button">Dispose Embed A</button>
+      <button id="dispose-embed-b" type="button">Dispose Embed B</button>
+    </div>
+    <div class="layout">
+      <div id="embed-motif" class="panel"></div>
+      <div id="embed-ribbon" class="panel"></div>
+    </div>
+  </section>
+  <script type="module" src="./demo.bundle.js"></script>
+</body>
+</html>

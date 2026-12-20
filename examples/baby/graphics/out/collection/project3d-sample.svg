@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="440" viewBox="0 0 800 440">
+<rect data-background="true" x="0" y="0" width="800" height="440" fill="#f6f1e7"/>
+<g id="layer-solids" data-layer="solids">
+  <polygon data-el="0" points="148.662,187.826 100,76.844 275.49,66.164 324.152,177.146" fill="#bb4721" stroke="#221b12" stroke-width="1.2" opacity="1"/>
+  <polygon data-el="1" points="324.152,177.146 275.49,66.164 251.338,212.174 300,323.156" fill="#57210f" stroke="#221b12" stroke-width="1.2" opacity="1"/>
+  <polygon data-el="2" points="148.662,187.826 324.152,177.146 300,323.156 124.51,333.836" fill="#6f2a13" stroke="#221b12" stroke-width="1.2" opacity="1"/>
+  <polygon data-el="3" points="275.49,66.164 100,76.844 75.848,222.854 251.338,212.174" fill="#6f2a13" stroke="#221b12" stroke-width="1.2" opacity="1"/>
+  <polygon data-el="4" points="148.662,187.826 124.51,333.836 75.848,222.854 100,76.844" fill="#57210f" stroke="#221b12" stroke-width="1.2" opacity="1"/>
+  <polygon data-el="5" points="124.51,333.836 300,323.156 251.338,212.174 75.848,222.854" fill="#bb4721" stroke="#221b12" stroke-width="1.2" opacity="1"/>
+  <polygon data-el="6" points="562.296,186.954 646.724,302.722 482.069,153.079" fill="#17345a" stroke="#221b12" stroke-width="1.2" opacity="1"/>
+  <polygon data-el="7" points="389.138,271.12 562.296,186.954 482.069,153.079" fill="#193761" stroke="#221b12" stroke-width="1.2" opacity="1"/>
+  <polygon data-el="8" points="562.296,186.954 646.724,302.722 473.566,386.888 389.138,271.12" fill="#122846" stroke="#221b12" stroke-width="1.2" opacity="1"/>
+  <polygon data-el="9" points="646.724,302.722 473.566,386.888 482.069,153.079" fill="#122948" stroke="#221b12" stroke-width="1.2" opacity="1"/>
+  <polygon data-el="10" points="473.566,386.888 389.138,271.12 482.069,153.079" fill="#112541" stroke="#221b12" stroke-width="1.2" opacity="1"/>
+  <polygon data-el="11" points="548.636,332.134 699.101,339.399 728.239,197.005 577.774,189.74" fill="#a76d27" stroke="#221b12" stroke-width="1.2" opacity="1"/>
+  <polygon data-el="12" points="577.774,189.74 728.239,197.005 696.132,264.234" fill="#b7782a" stroke="#221b12" stroke-width="1.2" opacity="1"/>
+  <polygon data-el="13" points="699.101,339.399 666.994,406.627 696.132,264.234 728.239,197.005" fill="#614016" stroke="#221b12" stroke-width="1.2" opacity="1"/>
+  <polygon data-el="14" points="548.636,332.134 666.994,406.627 699.101,339.399" fill="#b7782a" stroke="#221b12" stroke-width="1.2" opacity="1"/>
+  <polygon data-el="15" points="666.994,406.627 548.636,332.134 577.774,189.74 696.132,264.234" fill="#905e21" stroke="#221b12" stroke-width="1.2" opacity="1"/>
+</g>
+</svg>

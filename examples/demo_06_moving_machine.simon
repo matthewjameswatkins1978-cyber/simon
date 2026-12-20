@@ -1,0 +1,20 @@
+// Demo 06: The Moving Machine — stateful interactive step transition & scene
+type MachineState = { x: num, y: num, heading: num, step_count: num }
+
+on step(s: MachineState, input: { turn: num, speed: num }) -> {
+  state: MachineState,
+  actions: list<action>
+} {
+  let next_heading = (s.heading + input.turn) % 360
+  let rad = (next_heading * math.pi()) / 180
+  let nx = clamp(s.x + cos(rad) * input.speed, 20, 220)
+  let ny = clamp(s.y + sin(rad) * input.speed, 20, 220)
+  let next = { x: nx, y: ny, heading: next_heading, step_count: s.step_count + 1 }
+  {
+    state: next,
+    actions: [
+      console.draw_line(s.x, s.y, nx, ny, "#88c0d0"),
+      console.draw_circle(nx, ny, 8, "#f4b942")
+    ]
+  }
+}

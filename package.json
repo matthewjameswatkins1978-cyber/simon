@@ -33,16 +33,132 @@
       "types": "./dist/src/runtime-host.d.ts",
       "import": "./dist/src/runtime-host.js"
     },
+    "./embedded": {
+      "types": "./dist/src/embedded.d.ts",
+      "import": "./dist/src/embedded.js"
+    },
+    "./summary": {
+      "types": "./dist/src/core/summary.d.ts",
+      "import": "./dist/src/core/summary.js"
+    },
+    "./compute": {
+      "types": "./dist/src/compute/index.d.ts",
+      "import": "./dist/src/compute/index.js"
+    },
     "./capabilities": {
       "types": "./dist/src/host/reference-capabilities.d.ts",
       "import": "./dist/src/host/reference-capabilities.js"
+    },
+    "./edt-atlas": {
+      "types": "./dist/src/host/edt-atlas.d.ts",
+      "import": "./dist/src/host/edt-atlas.js"
+    },
+    "./audio": {
+      "types": "./dist/src/host/audio-capabilities.d.ts",
+      "import": "./dist/src/host/audio-capabilities.js"
+    },
+    "./std": {
+      "types": "./dist/src/stdlib/index.d.ts",
+      "import": "./dist/src/stdlib/index.js"
+    },
+    "./std/text": {
+      "types": "./dist/src/stdlib/text.d.ts",
+      "import": "./dist/src/stdlib/text.js"
+    },
+    "./std/math": {
+      "types": "./dist/src/stdlib/math.d.ts",
+      "import": "./dist/src/stdlib/math.js"
+    },
+    "./std/time": {
+      "types": "./dist/src/stdlib/time.d.ts",
+      "import": "./dist/src/stdlib/time.js"
+    },
+    "./std/rand": {
+      "types": "./dist/src/stdlib/rand.d.ts",
+      "import": "./dist/src/stdlib/rand.js"
+    },
+    "./std/gfx": {
+      "types": "./dist/src/stdlib/gfx.d.ts",
+      "import": "./dist/src/stdlib/gfx.js"
+    },
+    "./std/music": {
+      "types": "./dist/src/stdlib/music.d.ts",
+      "import": "./dist/src/stdlib/music.js"
+    },
+    "./std/music-voicing": {
+      "types": "./dist/src/stdlib/music-voicing.d.ts",
+      "import": "./dist/src/stdlib/music-voicing.js"
+    },
+    "./std/pattern": {
+      "types": "./dist/src/stdlib/pattern.d.ts",
+      "import": "./dist/src/stdlib/pattern.js"
+    },
+    "./std/scene": {
+      "types": "./dist/src/stdlib/scene.d.ts",
+      "import": "./dist/src/stdlib/scene.js"
+    },
+    "./library": {
+      "types": "./dist/src/library/index.d.ts",
+      "import": "./dist/src/library/index.js"
+    },
+    "./library/docs": {
+      "types": "./dist/src/library/docs.d.ts",
+      "import": "./dist/src/library/docs.js"
+    },
+    "./testing": {
+      "types": "./dist/src/testing/index.d.ts",
+      "import": "./dist/src/testing/index.js"
+    },
+    "./repl": {
+      "types": "./dist/src/repl/index.d.ts",
+      "import": "./dist/src/repl/index.js"
+    },
+    "./cartridge": {
+      "types": "./dist/src/cartridge/index.d.ts",
+      "import": "./dist/src/cartridge/index.js"
+    },
+    "./baby/shared": {
+      "types": "./dist/src/baby/shared/index.d.ts",
+      "import": "./dist/src/baby/shared/index.js"
+    },
+    "./baby/maths": {
+      "types": "./dist/src/baby/maths/index.d.ts",
+      "import": "./dist/src/baby/maths/index.js"
+    },
+    "./baby/connect": {
+      "types": "./dist/src/baby/connect/index.d.ts",
+      "import": "./dist/src/baby/connect/index.js"
+    },
+    "./baby/sound": {
+      "types": "./dist/src/baby/sound/index.d.ts",
+      "import": "./dist/src/baby/sound/index.js"
+    },
+    "./baby/graphics": {
+      "types": "./dist/src/baby/graphics/index.d.ts",
+      "import": "./dist/src/baby/graphics/index.js"
+    },
+    "./baby/registry": {
+      "types": "./dist/src/baby/registry.d.ts",
+      "import": "./dist/src/baby/registry.js"
+    },
+    "./baby/sound-host": {
+      "types": "./dist/src/host/baby-sound-render.d.ts",
+      "import": "./dist/src/host/baby-sound-render.js"
+    },
+    "./baby/graphics-host": {
+      "types": "./dist/src/host/baby-graphics-preview.d.ts",
+      "import": "./dist/src/host/baby-graphics-preview.js"
     }
   },
   "scripts": {
     "build": "tsc",
+    "gen:schema": "node scripts/gen-node-schema.mjs",
+    "build:exhibit": "npm run build && node scripts/build-exhibit.mjs",
+    "build:greyhound": "npm run build && node scripts/build-greyhound.mjs",
     "test": "npm run build && node --test dist/tests/*.test.js",
     "bench": "npm run build && node dist/benchmarks/run.js",
-    "eval:models": "npm run build && node dist/benchmarks/eval_cli.js"
+    "eval:models": "npm run build && node dist/benchmarks/eval_cli.js",
+    "simon": "npm run build && node dist/src/cli.js"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

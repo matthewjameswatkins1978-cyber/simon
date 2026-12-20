@@ -1,0 +1,43 @@
+module music.rhythm version "1.0"
+
+export type PulseStep = { active: bool, pitch: num, velocity: num }
+
+export type PulsePattern = list<PulseStep>
+
+fn normalize_velocity(v: num) -> num = clamp(v, 0.1, 1)
+
+export fn make_step(active: bool, pitch: num, velocity: num) -> PulseStep = { active: active, pitch: pitch, velocity: normalize_velocity(velocity) }
+
+fn step_from_index(idx: num, cfg: { steps: num, hits: num, base_pitch: num }) -> PulseStep {
+  let bucket = floor(((idx * cfg.hits) / cfg.steps))
+  let prev_bucket = floor((((idx - 1) * cfg.hits) / cfg.steps))
+  let active = if idx == 0 {
+    (cfg.hits > 0)
+  } else {
+    (bucket != prev_bucket)
+  }
+  let pitch = if active {
+    (cfg.base_pitch + (idx % 5))
+  } else {
+    0
+  }
+  let vel = if (idx % 2) == 0 {
+    0.85
+  } else {
+    0.6
+  }
+  make_step(active, pitch, vel)
+}
+
+export fn euclid_pulse(steps: num, hits: num, base_pitch: num) -> PulsePattern {
+  let cfg = { steps: steps, hits: hits, base_pitch: base_pitch }
+  map_ctx(0..steps, cfg, step_from_index)
+}
+
+fn shift_step(step: PulseStep, semitones: num) -> PulseStep = if step.active {
+  { ..step, pitch: (step.pitch + semitones) }
+} else {
+  step
+}
+
+export fn transpose_steps(pattern: PulsePattern, semitones: num) -> PulsePattern = map_ctx(pattern, semitones, shift_step)

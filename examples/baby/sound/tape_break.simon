@@ -1,0 +1,35 @@
+// Simon Baby Sound — Tape Break sketch (SOUND-002 executable example)
+// The full sampler arrangement is built by the host-side TypeScript facade
+// (src/baby/sound/tapebreak.ts buildTapeBreak); this Simon program sketches
+// the resequencing idea — a straight bar answered by a reordered bar — with
+// the same pure baby.sound + std.pattern surface. No raw audio buffers cross
+// the interpreter.
+type Rat = { n: num, d: num }
+type EventVal = { kind: text, step: num, value: num }
+type TimedEvent = { onset: Rat, duration: Rat, value: EventVal }
+type Track = { name: text, instrument: text, tuning: text, events: list<TimedEvent> }
+type Score = { kind: text, tempo: num, tuning: text, tracks: list<Track> }
+
+fn straight_bar(tuning: text) -> Track {
+  let hits = [pattern.note(0, 0.9, 1/4r), pattern.note(0, 0.8, 1/4r), pattern.note(0, 0.85, 1/4r), pattern.note(0, 0.8, 1/4r)]
+  pattern.track("break_a", "finger_pluck_bass", tuning, pattern.onsets(hits, 0/1r))
+}
+
+fn reordered_bar(tuning: text) -> Track {
+  let hits = [pattern.note(7, 0.8, 1/4r), pattern.note(0, 0.85, 1/4r), pattern.note(12, 0.75, 1/4r), pattern.note(0, 0.9, 1/4r)]
+  pattern.track("break_b", "finger_pluck_bass", tuning, pattern.onsets(hits, 0/1r))
+}
+
+fn build_break(tuning: text) -> Score {
+  pattern.arrange(100, [straight_bar(tuning), reordered_bar(tuning)])
+}
+
+on render(e: { tuning: text }) -> { state: Score, actions: list<action> } = {
+  state: build_break(e.tuning),
+  actions: []
+}
+
+on go() -> { state: num, actions: list<action> } = {
+  state: sound.preset_count() + sound.semantic_cutoff(0.5),
+  actions: []
+}

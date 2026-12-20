@@ -1,0 +1,18 @@
+// 02: Procedural vector artwork using adaptive tolerance-controlled Bezier curves
+// and Roberts R2 low-discrepancy coverage sampling
+
+fn pt_to_move(p: { x: num, y: num }) -> action = turtle.move(clamp(p.x, -500, 500), clamp(p.y, -500, 500))
+
+on render_motif(tol: num) -> list<action> {
+  let j0 = rand.lowdisc_2d(0)
+  let j1 = rand.lowdisc_2d(1)
+  let pts = gfx.bezier_path(
+    { x: 0, y: 0 },
+    { x: 40 + j0.x * 20, y: 120 },
+    { x: 120, y: -90 + j1.y * 20 },
+    { x: 180, y: 10 },
+    clamp(tol, 0.05, 50)
+  )
+  let moves = map(pts, pt_to_move)
+  concat([turtle.color("ink"), turtle.pen(true)], moves)
+}

@@ -348,6 +348,8 @@ export function checkSexp(source: string, context: Context): CheckedProgram {
       requiredCapabilities: Object.freeze([]),
       nodeMap: new Map(),
       manifest: context.manifest,
+      pureFunctions: new Map(),
+      libraryIds: Object.freeze([]),
       limits,
     });
   }
@@ -357,12 +359,16 @@ export function checkSexp(source: string, context: Context): CheckedProgram {
 function fmtType(t: TypeExpr): string {
   if (t.kind === "NamedType") return t.name;
   if (t.kind === "ListType") return `(list ${fmtType(t.item)})`;
+  if (t.kind === "GenericType") return `(${t.name} ${t.args.map(fmtType).join(" ")})`;
   return `(rec ${t.fields.map((f) => `(${f.name} ${fmtType(f.typeExpr)})`).join(" ")})`;
 }
 
 function fmtExpr(e: Expr): string {
   switch (e.kind) {
     case "NumLit": return String(e.value);
+    case "RatLit": return `(rat ${e.num} ${e.den})`;
+    case "RangeExpr": return `(range ${fmtExpr(e.start)} ${fmtExpr(e.end)})`;
+    case "TimedExpr": return `(hold ${fmtExpr(e.value)} ${fmtExpr(e.duration)})`;
     case "BoolLit": return e.value ? "true" : "false";
     case "TextLit": return JSON.stringify(e.value);
     case "UnitLit": return "unit";
@@ -370,12 +376,25 @@ function fmtExpr(e: Expr): string {
     case "HoleExpr": return `?${e.name}`;
     case "ListLit": return `(list${e.items.length ? " " + e.items.map(fmtExpr).join(" ") : ""})`;
     case "RecordLit": return `(rec ${e.fields.map((f) => `(${f.name} ${fmtExpr(f.value)})`).join(" ")})`;
+    case "RecordUpdateExpr": return `(upd ${e.base.name} ${e.fields.map((f) => `(${f.name} ${fmtExpr(f.value)})`).join(" ")})`;
+    case "PipeExpr": return `(pipe ${fmtExpr(e.left)} ${fmtExpr(e.target)})`;
     case "FieldAccess": return e.target.kind === "Ident" ? `${e.target.name}.${e.field}` : `(get ${fmtExpr(e.target)} ${e.field})`;
     case "UnaryExpr": return `(${e.op} ${fmtExpr(e.operand)})`;
     case "BinaryExpr": return `(${e.op} ${fmtExpr(e.left)} ${fmtExpr(e.right)})`;
     case "IfExpr": return `(if ${fmtExpr(e.cond)} ${fmtExpr(e.thenBranch.result)} ${fmtExpr(e.elseBranch.result)})`;
-    case "CallExpr": return `(${e.callee}${e.args.length ? " " + e.args.map(fmtExpr).join(" ") : ""})`;
-    case "CapCallExpr": return `(${e.capability}${e.args.length ? " " + e.args.map(fmtExpr).join(" ") : ""})`;
+    case "CallExpr": {
+      const allArgs = [...e.args.map(fmtExpr), ...(e.namedArgs ?? []).map((na) => `(${na.name}: ${fmtExpr(na.value)})`)];
+      return `(${e.callee}${allArgs.length ? " " + allArgs.join(" ") : ""})`;
+    }
+    case "CapCallExpr": {
+      const allArgs = [...e.args.map(fmtExpr), ...(e.namedArgs ?? []).map((na) => `(${na.name}: ${fmtExpr(na.value)})`)];
+      return `(${e.capability}${allArgs.length ? " " + allArgs.join(" ") : ""})`;
+    }
+    case "VariantCtorExpr": {
+      const head = e.qualifier ? `${e.qualifier}.${e.tag}` : e.tag;
+      return `(${head} ${e.fields.map((f) => `(${f.name} ${fmtExpr(f.value)})`).join(" ")})`;
+    }
+    case "MatchExpr": return `(match ${fmtExpr(e.scrutinee)} ...)`;
   }
 }
 

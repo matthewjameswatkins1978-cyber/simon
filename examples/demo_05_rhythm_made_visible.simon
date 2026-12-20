@@ -1,0 +1,63 @@
+// Demo 05: Rhythm Made Visible — one Euclidean pattern drives music, scene, and animation
+type Rat = { n: num, d: num }
+type EventVal = { kind: text, step: num, value: num }
+type Segment = { value: EventVal, duration: Rat }
+type TimedEvent = { onset: Rat, duration: Rat, value: EventVal }
+type Track = { name: text, instrument: text, tuning: text, events: list<TimedEvent> }
+type Score = { kind: text, tempo: num, tuning: text, tracks: list<Track> }
+
+fn note_pitches(k: num) -> list<num> {
+  let base = [0, 4, 7, 11, 14, 16, 19, 23]
+  slice(base, 0, k)
+}
+
+fn seg_to_bar(ev: TimedEvent) -> {
+  shape: text, x: num, y: num, x1: num, y1: num, x2: num, y2: num,
+  cx: num, cy: num, r: num, width: num, height: num,
+  strokeWidth: num, size: num, opacity: num,
+  fill: text, stroke: text, content: text, transform: text,
+  points: list<{ x: num, y: num }>
+} {
+  let x = 20 + (ev.onset.n / ev.onset.d) * 50
+  let w = max(6, (ev.duration.n / ev.duration.d) * 46)
+  if ev.value.kind == "note" {
+    scene.rect(x, 120 - ev.value.step * 3, w, 18 + ev.value.step * 3, "#f4b942", "#ffffff")
+  } else {
+    scene.rect(x, 134, w, 6, "#2f3748", "none")
+  }
+}
+
+on render(e: { hits: num, rotate_k: num, reverse_pat: bool, tuning: text }) -> {
+  state: {
+    scene: {
+      kind: text,
+      background: text,
+      elements: list<{
+        shape: text, x: num, y: num, x1: num, y1: num, x2: num, y2: num,
+        cx: num, cy: num, r: num, width: num, height: num,
+        strokeWidth: num, size: num, opacity: num,
+        fill: text, stroke: text, content: text, transform: text,
+        points: list<{ x: num, y: num }>
+      }>
+    },
+    score: Score
+  },
+  actions: list<action>
+} {
+  let k = clamp(e.hits, 0, 8)
+  let raw = pattern.euclid(k, 8, 4/1r, note_pitches(k))
+  let rot = pattern.rotate(raw, e.rotate_k)
+  let pat = if e.reverse_pat { pattern.reverse(rot) } else { rot }
+  let evs = pattern.onsets(pat, 0/1r)
+  {
+    state: {
+      scene: {
+        kind: "scene",
+        background: "#111318",
+        elements: evs |> map(seg_to_bar)
+      },
+      score: pattern.arrange(120, [pattern.track("euclid", "triangle", e.tuning, evs)])
+    },
+    actions: []
+  }
+}

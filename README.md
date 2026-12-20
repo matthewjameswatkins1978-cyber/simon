@@ -8,7 +8,7 @@ The ambition is a lightweight environment for making music, drawing, animation, 
 
 Simon is an independent, open-source research and engineering project by Matthew Watkins, developed in collaboration with AI agents.
 
-**Status:** Experimental (`0.1.0-exp`) · MIT licensed · Source available now · Not yet a production release
+**Status:** Simon `0.1` release candidate (`0.1.0-exp`) · MIT licensed · Source available now · Experimental creative & browser runtime
 
 ## Why Simon?
 
@@ -64,36 +64,36 @@ This separation makes it possible to examine what a program intends to do before
 
 ## Creative computing
 
-Simon is being developed towards a shared creative environment in which musical events can drive graphics, mathematical signals can modulate sound, and an interactive artwork can respond to its reader.
+Simon provides a shared creative environment in which musical events drive graphics, mathematical signals modulate sound, and an interactive artwork responds to its reader.
 
-[![Velvet Funk — a procedurally generated musical engraving](https://raw.githubusercontent.com/matthewjameswatkins1978-cyber/simon/dd284dc7211133e8b5758e3aa0c452190d4ddbd1/examples/baby/velvet_funk/out/velvet_funk_hero.svg)](https://github.com/matthewjameswatkins1978-cyber/simon/tree/dd284dc7211133e8b5758e3aa0c452190d4ddbd1/examples/baby/velvet_funk/out)
+[![Velvet Funk — a procedurally generated musical engraving](examples/baby/velvet_funk/out/velvet_funk_hero.svg)](examples/baby/velvet_funk/out)
 
-*Velvet Funk, a nine-bar jazz-funk experiment generated with the four Baby frameworks. The development exhibit includes WAV audio, MIDI event data, editable graphics, a continuous video preview and a portable cartridge. [Explore the artifacts](https://github.com/matthewjameswatkins1978-cyber/simon/tree/dd284dc7211133e8b5758e3aa0c452190d4ddbd1/examples/baby/velvet_funk/out).*
+*Velvet Funk, a nine-bar jazz-funk experiment generated with the four Baby frameworks. The exhibit includes 48 kHz WAV audio, Standard MIDI event data, editable vector graphics, a continuous video preview, a portable replayable project cartridge, and a live interactive Greyhound engraving. [Explore the artifacts](examples/baby/velvet_funk/out).*
 
-The creative development branches contain four small, cooperating frameworks, collectively called the **Simon Baby Collection**.
+Four small, cooperating frameworks — the **Simon Baby Collection** — build on the kernel as optional façades without enlarging the core runtime:
 
 | Framework | Purpose |
 | --- | --- |
-| **Baby Graphics** | Procedural geometry, vector artwork, engraving, animation and structural visual analysis. |
-| **Baby Sound** | Musical patterns, arrangement, synthesis, samples, MIDI and WAV output, and numerical audio analysis. |
-| **Baby Maths** | Mathematical functions, deterministic control signals, oscillators, trajectories and spectral analysis. |
-| **Baby Connect** | Typed composition between components, time-aware event routing, modulation and portable project replay. |
+| **Baby Graphics** (`simon-lang/baby/graphics`) | Procedural geometry, 52 vector/ink/press/optics/field recipes, engraving, rational-time animation and structural visual analysis (*Artificial Eyes*). |
+| **Baby Sound** (`simon-lang/baby/sound`) | Musical patterns, 48 synthesis presets, 12-bit multivoice sampling, microtonal tunings, SMF MIDI 1.0, offline M2-104-UM UMP (`MT=0x2` / `MT=0x4`) packets, WAV rendering and numerical audio analysis (*Artificial Ears*). |
+| **Baby Maths** (`simon-lang/baby/maths`) | Deterministic control signals, recursive one-pole/biquad/chain filters, beat-domain sampling, oscillators, trajectories and bounded FFT spectral analysis. |
+| **Baby Connect** (`simon-lang/baby/connect`) | Typed composition between components, port discovery and adapter repair, timestamp-gated event routing, modulation and portable project replay. |
 
-Separate musical-intelligence work explores constrained voice leading, instrumental ranges, guitar voicings and microtonal pitch systems.
+Standard library modules (`simon-lang/std/*`) also support constrained chord voice leading (`music-voicing`), Euclidean/polymetric pattern algebra (`pattern`), and 2D vector scene construction (`scene`).
 
-For a practical introduction, see the [Creative Cookbook](https://github.com/matthewjameswatkins1978-cyber/simon/blob/dd284dc7211133e8b5758e3aa0c452190d4ddbd1/docs/baby/CREATIVE_COOKBOOK.md) and [cartridge API](https://github.com/matthewjameswatkins1978-cyber/simon/blob/dd284dc7211133e8b5758e3aa0c452190d4ddbd1/docs/CARTRIDGE_API.md). These are development-branch capabilities.
+For working examples across all four frameworks — including a minimal end-to-end route from `.simon` source to a playable browser exhibit — see the [Creative Cookbook](docs/baby/CREATIVE_COOKBOOK.md).
 
 ### Greyhound and Toolglass
 
-[Greyhound](https://github.com/matthewjameswatkins1978-cyber/simon/blob/782927dbee95da12bf0f85897410762f90a702d3/docs/GREYHOUND-0.1-TECHNICAL-SPEC.md) is the planned lightweight browser player for Simon cartridges. Its first intended home is [Toolglass](https://toolglass.co.uk/), an independent magazine about computing, technology and creative culture.
+[Greyhound 0.1](docs/GREYHOUND-0.1-TECHNICAL-SPEC.md) is Simon's lightweight static browser player for interactive cartridges, built for [Toolglass](https://toolglass.co.uk/), an independent magazine about computing, technology and creative culture.
 
-The aim is to let readers play with an interactive illustration, hear and see a musical experiment, or explore a simulation inside an ordinary article. Greyhound is being designed to perform no cartridge computation until the reader chooses to activate it.
+- **Zero idle execution:** An unopened article loads only a static poster image, accessible fallback links, and a **458-byte gzip** activation loader (`greyhound-loader.js`). No iframe, Web Worker, `AudioContext`, cartridge, or WAV fetch runs until the reader clicks **Load & Play Exhibit**.
+- **Isolated execution (Profile B):** On activation, Greyhound verifies SHA-256 content pins and streaming byte bounds on the player bundles, cartridge, and prepared media, then executes checked Simon code inside a classic Blob Web Worker within an opaque `sandbox="allow-scripts"` `srcdoc` iframe (`origin === "null"`, `connect-src 'none'`). Active player transport (`host` + `frame` + `worker`) is **94,238 bytes gzip**.
+- **Scoped browser qualification & accessible fallback:** Greyhound 0.1 is qualified on desktop Chromium (**Chrome** and **Microsoft Edge**) with keyboard controls, `prefers-reduced-motion` manual stepping, and failure-closed restoration of the static poster and downloadable audio fallback. Desktop Firefox, Safari, physical mobile hardware, and wired A/V loopback latency remain unqualified in 0.1.
 
-Greyhound is under development. Its browser performance, isolation and real-time audiovisual behaviour are not yet publicly qualified.
+See the [Greyhound Authoring Guide](docs/GREYHOUND-AUTHORING-GUIDE.md) for the magazine publication workflow.
 
 ## Getting started
-
-The default branch, `main`, contains the original experimental kernel and reference capabilities. The later creative frameworks are currently on public development branches.
 
 You will need Git, Node.js 22 or later and npm.
 
@@ -105,48 +105,56 @@ npm test
 npm run bench
 ```
 
-No AI API key is required to build, run the language or execute the core tests. Model-evaluation experiments are separate and may require an explicitly configured model provider.
+Check or inspect a Simon program from the command line, or build the Greyhound browser bundles and standalone previews:
 
-The package uses the local name `simon-lang`. It is currently marked private for npm publication, so build it from the repository rather than assuming an npm registry release is available.
+```sh
+node dist/src/cli.js doctor
+node dist/src/cli.js check examples/w1_turtle_star.simon
+node dist/src/cli.js check examples/greyhound/velvet_funk/velvet_funk_engraving.simon --std --exhibit
+npm run build:greyhound
+```
 
-### Embedding the kernel
+No AI API key is required to build, run the language, render audio/graphics or execute the automated tests. Model-evaluation experiments (`npm run eval:models`) are separate and disabled for paid APIs unless explicitly configured and authorized.
 
-The original package is split into small entry points, letting a host choose an appropriate subset.
+The package uses the local name `simon-lang` and is currently marked `"private": true` while its public API stabilises; install and build it from a repository checkout rather than the npm registry.
 
-| Package subpath | Contents |
-| --- | --- |
-| `simon-lang/runtime` | Checking, planning, built-ins and types. |
-| `simon-lang/runtime-host` | Runtime and minimal host execution. |
-| `simon-lang/core` | Runtime plus semantic tools such as `describe`, `inspect`, `patchNode` and `format`. |
-| `simon-lang/host` | Host registry and runner. |
-| `simon-lang/core-host` | Core plus host without reference multimedia capabilities. |
-| `simon-lang/capabilities` | Reference turtle, music, UI and data capabilities. |
-| `simon-lang` | Core, host and reference capabilities. |
+### Modular package exports & measured footprint
 
-Consult [Experimental Semantics](docs/SEMANTICS.md) for value types, supported event-handler forms, resource limits and the execution boundary. Run the benchmark command in your checkout for actual footprint and performance figures.
+The package is split into tree-shakeable entry points so an embedding host pays only for the capabilities it imports (measured via `npm run bench`, `esbuild` browser ESM minify + gzip level 9):
 
-## Development and evidence
+| Package subpath | Contents | Browser Gzip |
+| --- | --- | ---: |
+| `simon-lang/embedded` | Minimal embedded runtime (excludes summary and AI authoring tools). | 44,220 B |
+| `simon-lang/runtime` | Checking, planning, built-ins and types. | 47,767 B |
+| `simon-lang/runtime-host` | Runtime and minimal host `run` / `runJson` execution. | 49,312 B |
+| `simon-lang/core` | Runtime plus semantic AI tools (`describe`, `inspect`, `patchNode`, `format`, `exportGbnf`). | 53,030 B |
+| `simon-lang/host` | Minimal host registry and runner (no reference capabilities). | — |
+| `simon-lang/core-host` | Core plus host without reference multimedia capabilities. | 54,552 B |
+| `simon-lang/capabilities` | Reference turtle, music, UI, data and exhibit capabilities. | 2,017 B |
+| `simon-lang/std` | Optional pure standard library (`text`, `math`, `time`, `rand`, `gfx`, `music`, `pattern`, `scene`). | 14,760 B |
+| `simon-lang/cartridge` | Deterministic `simon.cartridge.v1` codec, canonical digest and admission checks. | 53,130 B |
+| `simon-lang` (`.`) | Batteries-included Core, Host, stdlib and Reference Capabilities. | 93,656 B |
+| `simon-lang/baby/*` | Optional creative façades (`shared`, `sound`, `graphics`, `maths`, `connect`, `registry`, `sound-host`, `graphics-host`). | opt-in |
 
-Simon is evolving quickly. The public branches document the work at different stages; their capabilities should not all be attributed to the default branch.
+Consult [Experimental Semantics](docs/SEMANTICS.md) for value types, event-handler forms, resource budgets and the host execution boundary.
 
-| Work | Source and evidence |
-| --- | --- |
-| Original language and embeddable kernel | [main](https://github.com/matthewjameswatkins1978-cyber/simon/tree/main) · [SIMON-003 receipt](docs/SIMON-003-RECEIPT.md) |
-| Musical intelligence and voice leading | [creative/musical-intelligence](https://github.com/matthewjameswatkins1978-cyber/simon/tree/creative/musical-intelligence) · [002B qualification receipt](https://github.com/matthewjameswatkins1978-cyber/simon/blob/20488cf46387adb0a073f7eb702fea4534f33e14/docs/SIMON-CREATIVE-002B-RECEIPT.md) |
-| Integrated Baby frameworks | [creative/baby-collection](https://github.com/matthewjameswatkins1978-cyber/simon/tree/creative/baby-collection) · [INTEGRATE-004 receipt](https://github.com/matthewjameswatkins1978-cyber/simon/blob/dd284dc7211133e8b5758e3aa0c452190d4ddbd1/docs/SIMON-BABY-INTEGRATE-004-RECEIPT.md) |
-| Greyhound cartridge player | [Technical specification](https://github.com/matthewjameswatkins1978-cyber/simon/blob/782927dbee95da12bf0f85897410762f90a702d3/docs/GREYHOUND-0.1-TECHNICAL-SPEC.md) · [Implementation tracker](https://github.com/matthewjameswatkins1978-cyber/simon/issues/5) |
+## Current limitations (Simon 0.1)
 
-The INTEGRATE-004 implementation receipt reports 633 passing tests, zero runtime dependencies and a 47,767-byte gzip runtime bundle for its pinned integrated development revision. These are recorded development measurements; the default branch and future browser player have their own separate qualification.
+- **Experimental status:** Surface syntax, standard-library modules and cartridge schemas (`0.1.0-exp`) may still evolve after real-world authoring feedback.
+- **Browser matrix:** Greyhound 0.1 Profile B is verified on desktop Chrome and Edge; Firefox, Safari, physical Android/iOS devices and physical wired audio/video loopback latency are not yet qualified (exhibits degrade cleanly to static poster and downloadable media).
+- **Offline audio & MIDI boundaries:** Audio synthesis (`renderBabyScore`) is offline/bounded PCM/WAV rendering rather than a real-time `AudioWorklet` synthesizer. `src/host/baby-sound-midi2.ts` implements an offline M2-104-UM Channel Voice UMP subset (`MT=0x2` 32-bit and `MT=0x4` 64-bit); live hardware MIDI drivers, MIDI-CI negotiation, and M2-116-U `SMF2CLIP` file export are not implemented in 0.1.
+- **External connectors:** Baby Connect includes bounded in-memory and fixture file connectors only; live network and hardware device I/O are out of scope for 0.1.
 
-## Further reading
+## Documentation and release records
 
+- [Release Notes — Simon 0.1](docs/RELEASE_NOTES_0.1.md)
+- [Creative Cookbook](docs/baby/CREATIVE_COOKBOOK.md)
+- [Language Guide](docs/LANGUAGE_GUIDE.md)
 - [Founding Design](docs/FOUNDING_DESIGN.md)
 - [Experimental Semantics](docs/SEMANTICS.md)
 - [Multimedia Architecture](docs/MULTIMEDIA_ARCHITECTURE.md)
-- [Research Provenance](docs/RESEARCH.md)
-- [Architectural Decisions](docs/DECISIONS.md)
-- [Experimental Measurements](docs/EXPERIMENTS.md)
-- [SIMON-003 Research Handoff](docs/RESEARCH_HANDOFF_SIMON_003.md)
+- [Greyhound 0.1 Technical Specification](docs/GREYHOUND-0.1-TECHNICAL-SPEC.md) · [Greyhound Authoring Guide](docs/GREYHOUND-AUTHORING-GUIDE.md)
+- [Research Provenance](docs/RESEARCH.md) · [Architectural Decisions](docs/DECISIONS.md) · [Experimental Measurements](docs/EXPERIMENTS.md)
 
 Questions, experiments, reproducible bug reports and thoughtful criticism are welcome through [GitHub Issues](https://github.com/matthewjameswatkins1978-cyber/simon/issues).
 

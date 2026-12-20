@@ -1,5 +1,5 @@
 /**
- * Zero-dependency synchronous SHA-256 implementation (FIPS 180-4) using TextEncoder.
+ * Zero-dependency synchronous SHA-256 implementation (FIPS 180-4).
  */
 
 const K = new Uint32Array([
@@ -22,54 +22,84 @@ function rotr(x: number, n: number): number {
   return (x >>> n) | (x << (32 - n));
 }
 
-export function sha256Hex(input: string): string {
-  const bytes = new TextEncoder().encode(input);
-  const bitLen = bytes.length * 8;
-  const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
-  const padded = new Uint8Array(paddedLen);
-  padded.set(bytes);
-  padded[bytes.length] = 0x80;
-  const view = new DataView(padded.buffer);
-  view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
-  view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+function compressBlock(
+  view: DataView,
+  offset: number,
+  h: Uint32Array,
+  w: Uint32Array
+): void {
+  for (let i = 0; i < 16; i++) {
+    w[i] = view.getUint32(offset + i * 4, false);
+  }
+  for (let i = 16; i < 64; i++) {
+    const s0 = rotr(w[i - 15]!, 7) ^ rotr(w[i - 15]!, 18) ^ (w[i - 15]! >>> 3);
+    const s1 = rotr(w[i - 2]!, 17) ^ rotr(w[i - 2]!, 19) ^ (w[i - 2]! >>> 10);
+    w[i] = (w[i - 16]! + s0 + w[i - 7]! + s1) >>> 0;
+  }
 
+  let a = h[0]!, b = h[1]!, c = h[2]!, d = h[3]!;
+  let e = h[4]!, f = h[5]!, g = h[6]!, hh = h[7]!;
+
+  for (let i = 0; i < 64; i++) {
+    const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+    const ch = (e & f) ^ (~e & g);
+    const temp1 = (hh + S1 + ch + K[i]! + w[i]!) >>> 0;
+    const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+    const maj = (a & b) ^ (a & c) ^ (b & c);
+    const temp2 = (S0 + maj) >>> 0;
+
+    hh = g; g = f; f = e; e = (d + temp1) >>> 0;
+    d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+  }
+
+  h[0] = (h[0]! + a) >>> 0; h[1] = (h[1]! + b) >>> 0;
+  h[2] = (h[2]! + c) >>> 0; h[3] = (h[3]! + d) >>> 0;
+  h[4] = (h[4]! + e) >>> 0; h[5] = (h[5]! + f) >>> 0;
+  h[6] = (h[6]! + g) >>> 0; h[7] = (h[7]! + hh) >>> 0;
+}
+
+/**
+ * Streaming SHA-256 over raw binary bytes using fixed 352-byte scratch buffers
+ * (zero full-buffer padding copy, zero string-array allocation).
+ */
+export function sha256BytesHex(bytes: Uint8Array): string {
   const h = new Uint32Array(INIT_H);
   const w = new Uint32Array(64);
+  const len = bytes.length;
+  const fullBlocksEnd = len - (len % 64);
 
-  for (let offset = 0; offset < paddedLen; offset += 64) {
-    for (let i = 0; i < 16; i++) {
-      w[i] = view.getUint32(offset + i * 4, false);
+  if (fullBlocksEnd > 0) {
+    const inputView = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (let offset = 0; offset < fullBlocksEnd; offset += 64) {
+      compressBlock(inputView, offset, h, w);
     }
-    for (let i = 16; i < 64; i++) {
-      const s0 = rotr(w[i - 15]!, 7) ^ rotr(w[i - 15]!, 18) ^ (w[i - 15]! >>> 3);
-      const s1 = rotr(w[i - 2]!, 17) ^ rotr(w[i - 2]!, 19) ^ (w[i - 2]! >>> 10);
-      w[i] = (w[i - 16]! + s0 + w[i - 7]! + s1) >>> 0;
-    }
-
-    let a = h[0]!, b = h[1]!, c = h[2]!, d = h[3]!;
-    let e = h[4]!, f = h[5]!, g = h[6]!, hh = h[7]!;
-
-    for (let i = 0; i < 64; i++) {
-      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
-      const ch = (e & f) ^ (~e & g);
-      const temp1 = (hh + S1 + ch + K[i]! + w[i]!) >>> 0;
-      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
-      const maj = (a & b) ^ (a & c) ^ (b & c);
-      const temp2 = (S0 + maj) >>> 0;
-
-      hh = g; g = f; f = e; e = (d + temp1) >>> 0;
-      d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
-    }
-
-    h[0] = (h[0]! + a) >>> 0; h[1] = (h[1]! + b) >>> 0;
-    h[2] = (h[2]! + c) >>> 0; h[3] = (h[3]! + d) >>> 0;
-    h[4] = (h[4]! + e) >>> 0; h[5] = (h[5]! + f) >>> 0;
-    h[6] = (h[6]! + g) >>> 0; h[7] = (h[7]! + hh) >>> 0;
   }
+
+  const rem = len - fullBlocksEnd;
+  const tail = new Uint8Array(64);
+  const tailView = new DataView(tail.buffer);
+  if (rem > 0) {
+    tail.set(bytes.subarray(fullBlocksEnd));
+  }
+  tail[rem] = 0x80;
+
+  if (rem >= 56) {
+    compressBlock(tailView, 0, h, w);
+    tail.fill(0);
+  }
+
+  const bitLen = len * 8;
+  tailView.setUint32(56, Math.floor(bitLen / 0x100000000), false);
+  tailView.setUint32(60, bitLen >>> 0, false);
+  compressBlock(tailView, 0, h, w);
 
   let out = "";
   for (let i = 0; i < 8; i++) {
     out += h[i]!.toString(16).padStart(8, "0");
   }
   return out;
+}
+
+export function sha256Hex(input: string): string {
+  return sha256BytesHex(new TextEncoder().encode(input));
 }

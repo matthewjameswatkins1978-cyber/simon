@@ -1,0 +1,154 @@
+{
+  "schema": "simon.cartridge.v1",
+  "metadata": {
+    "title": "Harmonic Engraving",
+    "author": "baby.connect",
+    "license": "MIT",
+    "version": "0.1.0",
+    "frameworks": [
+      "baby.connect"
+    ]
+  },
+  "source": "\non go(step_idx: num) -> { state: num, actions: list<action> } {\n  { state: step_idx, actions: [] }\n}\n",
+  "modules": [],
+  "capabilities": {
+    "required": []
+  },
+  "presentation": {
+    "entryEvent": "go",
+    "role": "pure"
+  },
+  "seed": 42,
+  "initialState": {
+    "schema": "simon.baby.project.v1",
+    "nodes": [
+      {
+        "id": "maths_osc",
+        "componentId": "baby.demo.harmonic_engraving.maths_osc_adapter",
+        "kind": "processor",
+        "params": {
+          "omega0": 2.4,
+          "gamma": 0.06,
+          "dtNum": 1,
+          "dtDen": 24,
+          "x0": 1,
+          "v0": 0,
+          "fieldCount": 64,
+          "disableModulation": 0
+        }
+      },
+      {
+        "id": "sound_voice",
+        "componentId": "baby.demo.harmonic_engraving.sound_brightness_adapter",
+        "kind": "processor",
+        "params": {
+          "brightness": 0.5,
+          "scorePreset": "four_bar_demo",
+          "tuning": "12-edo"
+        }
+      },
+      {
+        "id": "gfx_hatch",
+        "componentId": "baby.demo.harmonic_engraving.graphics_tone_adapter",
+        "kind": "processor",
+        "params": {
+          "tone": 0.35,
+          "width": 512,
+          "height": 512,
+          "heroFrameIndex": 72,
+          "storyboardIntervalFrames": 24,
+          "storyboardCount": 8
+        },
+        "seed": 42
+      },
+      {
+        "id": "w_ms__bipolar_to_norm",
+        "componentId": "baby.connect.adapter.bipolar_to_norm",
+        "kind": "processor",
+        "params": {}
+      }
+    ],
+    "wires": [
+      {
+        "id": "w_ms__seg0",
+        "fromNode": "maths_osc",
+        "fromPort": "x",
+        "toNode": "w_ms__bipolar_to_norm",
+        "toPort": "in"
+      },
+      {
+        "id": "w_ms__seg1",
+        "fromNode": "w_ms__bipolar_to_norm",
+        "fromPort": "out",
+        "toNode": "sound_voice",
+        "toPort": "brightness"
+      }
+    ],
+    "modulations": [
+      {
+        "id": "mod_spiral_to_tone",
+        "source": {
+          "nodeId": "maths_osc",
+          "port": "x"
+        },
+        "target": {
+          "nodeId": "gfx_hatch",
+          "port": "tone"
+        },
+        "mode": "bipolar_scale",
+        "depth": 0.35,
+        "outRange": {
+          "min": 0.12,
+          "max": 0.88
+        },
+        "clamp": true
+      }
+    ],
+    "timebase": {
+      "tempoBpm": {
+        "n": 120,
+        "d": 1
+      },
+      "meter": {
+        "num": 4,
+        "den": 4,
+        "beatUnit": "quarter"
+      },
+      "ppq": 960,
+      "sampleRate": 48000,
+      "fps": 24
+    },
+    "seed": 42,
+    "render": {
+      "steps": 192
+    },
+    "babyPins": [
+      {
+        "componentId": "baby.connect.adapter.bipolar_to_norm",
+        "version": "0.1.0",
+        "creativeDigest": "sha256:cf91d7aefb62f76297c3b7c5bc0063f16b7a590f2232e806a3dd2150dded3839",
+        "implementationDigest": "sha256:17c6eae2a4a3ce915977d0e9044fc841c507344b5b6c8cd009e9fde11fc23e33"
+      },
+      {
+        "componentId": "baby.demo.harmonic_engraving.graphics_tone_adapter",
+        "version": "1.0.0",
+        "creativeDigest": "sha256:44037afb73f6314627509e1ddfbbfb1c4df1e7cd87812eb1e81da4f7964f0a7e",
+        "implementationDigest": "sha256:23d3eee093367955e21b0c8a81e0daf6dda25a71e6f7b77953437f182533511a"
+      },
+      {
+        "componentId": "baby.demo.harmonic_engraving.maths_osc_adapter",
+        "version": "1.0.0",
+        "creativeDigest": "sha256:859c110a5bc1eb4e81ec28287e6a8690296652bb536426a3457779ca7a597052",
+        "implementationDigest": "sha256:ae763e5887b36cf3e77724a6d4e3b5a36c484bc7f99646fda3b5f207d5b7dc73"
+      },
+      {
+        "componentId": "baby.demo.harmonic_engraving.sound_brightness_adapter",
+        "version": "1.0.0",
+        "creativeDigest": "sha256:8a2cf60676814ad0ce2b65ff971c4b5b300e336479ceff2c40ef5ed920569d23",
+        "implementationDigest": "sha256:ea17173520e6c0020014af1a68ea57b6fad1f315a6ceabf4213981074332e703"
+      }
+    ],
+    "requestedCapabilities": []
+  },
+  "assets": {}
+}

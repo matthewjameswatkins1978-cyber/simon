@@ -5,7 +5,8 @@ import test from "node:test";
 import { encode as encodeCl100k } from "gpt-tokenizer/encoding/cl100k_base";
 import { encode as encodeO200k } from "gpt-tokenizer/encoding/o200k_base";
 import { BUILTINS, check, describe, exportGbnf, inspect } from "../src/core/index.js";
-import { createManifest, REFERENCE_MANIFEST, TURTLE_CAPABILITIES } from "../src/host/index.js";
+import { CONSOLE_MANIFEST, createExhibitHost, createManifest, REFERENCE_MANIFEST, TURTLE_CAPABILITIES } from "../src/host/index.js";
+import { ALL_STD_LIBRARIES } from "../src/stdlib/index.js";
 
 test("describe() includes all built-ins, only active capabilities, and fits < 1500 tokens", () => {
   const turtleManifest = createManifest(TURTLE_CAPABILITIES);
@@ -63,10 +64,15 @@ test("exportGbnf() dynamically includes active capabilities and grammar validity
 
 test("all example programs in examples/ check cleanly as expected", () => {
   const files = fs.readdirSync("examples").filter((f) => f.endsWith(".simon")).sort();
-  assert.equal(files.length, 6);
+  assert.equal(files.length, 15);
+  const exhibitHost = createExhibitHost();
   for (const f of files) {
     const src = fs.readFileSync(path.join("examples", f), "utf8");
-    const c = check(src, { manifest: REFERENCE_MANIFEST });
+    const c = f.includes("exhibit")
+      ? check(src, { manifest: exhibitHost.manifest, libraries: ALL_STD_LIBRARIES })
+      : f.startsWith("demo_")
+        ? check(src, { manifest: CONSOLE_MANIFEST, libraries: ALL_STD_LIBRARIES })
+        : check(src, { manifest: REFERENCE_MANIFEST });
     if (f.includes("incomplete")) {
       assert.equal(c.status, "incomplete", `${f} should be incomplete`);
     } else {

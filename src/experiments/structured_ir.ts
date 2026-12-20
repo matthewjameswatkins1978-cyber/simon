@@ -4,7 +4,7 @@
  */
 
 import { checkAst } from "../core/checker.js";
-import { DataBoundaryError, isPlainObject, readOwnDataProperty, utf8ByteLength } from "../core/data.js";
+import { DataBoundaryError, hasLoneSurrogate, isPlainObject, readOwnDataProperty, utf8ByteLength } from "../core/data.js";
 import { format } from "../core/format.js";
 import { sha256Hex } from "../core/hash.js";
 import {
@@ -18,16 +18,23 @@ import {
   FnDecl,
   FORBIDDEN_KEYS,
   HandlerDecl,
+  ImportDecl,
+  ImportItem,
   LetStmt,
   Limits,
+  ModuleDecl,
+  NamedArg,
   Param,
+  Pattern,
   Program,
   Span,
   TypeAliasDecl,
   TypeExpr,
+  VariantCtorDecl,
+  VariantDecl,
 } from "../core/types.js";
 
-export type IrType = string | ["list", IrType] | Readonly<Record<string, unknown>>;
+export type IrType = string | ["list", IrType] | ["generic", string, ...IrType[]] | Readonly<Record<string, unknown>>;
 export type IrExpr =
   | number
   | boolean
@@ -37,16 +44,30 @@ export type IrExpr =
 
 export interface SimonIR {
   readonly v: 1;
+  readonly module?: { readonly id: string; readonly version?: string };
+  readonly imports?: readonly {
+    readonly moduleId: string;
+    readonly hashPin?: string;
+    readonly alias?: string;
+    readonly items?: readonly { readonly name: string; readonly alias?: string }[];
+  }[];
+  readonly exportedTypes?: readonly string[];
   readonly types?: Readonly<Record<string, IrType>>;
+  readonly variants?: readonly {
+    readonly name: string;
+    readonly exported?: boolean;
+    readonly ctors: readonly { readonly tag: string; readonly fields: readonly (readonly [string, IrType])[] }[];
+  }[];
   readonly fns?: readonly {
     readonly name: string;
-    readonly params: readonly (readonly [string, IrType])[];
+    readonly exported?: boolean;
+    readonly params: readonly (readonly [string, IrType] | readonly [string, IrType, IrExpr])[];
     readonly ret: IrType;
     readonly body: readonly IrExpr[];
   }[];
   readonly ons?: readonly {
     readonly event: string;
-    readonly params: readonly (readonly [string, IrType])[];
+    readonly params: readonly (readonly [string, IrType] | readonly [string, IrType, IrExpr])[];
     readonly ret: IrType;
     readonly body: readonly IrExpr[];
   }[];
@@ -58,14 +79,38 @@ const BIN_OPS = new Set<string>(["+", "-", "*", "/", "%", "++", "==", "!=", "<",
 function typeToIr(t: TypeExpr): IrType {
   if (t.kind === "NamedType") return t.name;
   if (t.kind === "ListType") return ["list", typeToIr(t.item)];
+  if (t.kind === "GenericType") return ["generic", t.name, ...t.args.map(typeToIr)];
   const rec: Record<string, IrType> = {};
   for (const f of t.fields) rec[f.name] = typeToIr(f.typeExpr);
   return rec;
 }
 
+function patToIr(p: Pattern): IrExpr {
+  switch (p.kind) {
+    case "WildcardPat": return "_";
+    case "IdentPat": return p.name;
+    case "LitPat": return ["lit", p.value];
+    case "RecordPat": {
+      const obj: Record<string, IrExpr> = {};
+      for (const f of p.fields) obj[f.name] = patToIr(f.pattern);
+      return ["rec_pat", obj];
+    }
+    case "VariantPat": {
+      const head = p.qualifier ? `${p.qualifier}.${p.tag}` : p.tag;
+      if (p.positional) return ["ctor_pat_pos", head, patToIr(p.positional)];
+      const obj: Record<string, IrExpr> = {};
+      for (const f of p.fields) obj[f.name] = patToIr(f.pattern);
+      return ["ctor_pat", head, obj];
+    }
+  }
+}
+
 function exprToIr(e: Expr): IrExpr {
   switch (e.kind) {
     case "NumLit": return e.value;
+    case "RatLit": return ["call", "rat", e.num, e.den];
+    case "RangeExpr": return ["call", "range", exprToIr(e.start), exprToIr(e.end)];
+    case "TimedExpr": return ["call", "hold", exprToIr(e.value), exprToIr(e.duration)];
     case "BoolLit": return e.value;
     case "TextLit": return ["txt", e.value];
     case "UnitLit": return null;
@@ -77,27 +122,73 @@ function exprToIr(e: Expr): IrExpr {
       for (const f of e.fields) obj[f.name] = exprToIr(f.value);
       return ["rec", obj];
     }
+    case "RecordUpdateExpr": {
+      const obj: Record<string, IrExpr> = {};
+      for (const f of e.fields) obj[f.name] = exprToIr(f.value);
+      return ["upd", e.base.name, obj];
+    }
+    case "PipeExpr":
+      return ["pipe", exprToIr(e.left), exprToIr(e.target)];
     case "FieldAccess": return ["get", exprToIr(e.target), e.field];
     case "UnaryExpr": return [e.op, exprToIr(e.operand)];
     case "BinaryExpr": return [e.op, exprToIr(e.left), exprToIr(e.right)];
     case "IfExpr": return ["if", exprToIr(e.cond), blockToIr(e.thenBranch), blockToIr(e.elseBranch)];
-    case "CallExpr": return ["call", e.callee, ...e.args.map(exprToIr)];
-    case "CapCallExpr": return ["cap", e.capability, ...e.args.map(exprToIr)];
+    case "CallExpr": {
+      if (e.namedArgs && e.namedArgs.length > 0) {
+        const named: Record<string, IrExpr> = {};
+        for (const na of e.namedArgs) named[na.name] = exprToIr(na.value);
+        return ["call_named", e.callee, e.args.map(exprToIr), named];
+      }
+      return ["call", e.callee, ...e.args.map(exprToIr)];
+    }
+    case "CapCallExpr": {
+      if (e.namedArgs && e.namedArgs.length > 0) {
+        const named: Record<string, IrExpr> = {};
+        for (const na of e.namedArgs) named[na.name] = exprToIr(na.value);
+        return ["cap_named", e.capability, e.args.map(exprToIr), named];
+      }
+      return ["cap", e.capability, ...e.args.map(exprToIr)];
+    }
+    case "VariantCtorExpr": {
+      const obj: Record<string, IrExpr> = {};
+      for (const f of e.fields) obj[f.name] = exprToIr(f.value);
+      const head = e.qualifier ? `${e.qualifier}.${e.tag}` : e.tag;
+      return ["ctor", head, obj];
+    }
+    case "MatchExpr":
+      return ["match", exprToIr(e.scrutinee), e.arms.map((a) => [patToIr(a.pattern), blockToIr(a.body)])];
   }
 }
 
 function blockToIr(b: BlockExpr): readonly IrExpr[] {
-  const out: IrExpr[] = b.lets.map((l) => ["let", l.name, exprToIr(l.value)]);
+  const out: IrExpr[] = b.lets.map((l) =>
+    l.pattern ? ["let_rec", patToIr(l.pattern), exprToIr(l.value)] : ["let", l.name, exprToIr(l.value)]
+  );
   out.push(exprToIr(b.result));
   return out;
 }
 
 export function astToIr(program: Program): SimonIR {
   const types: Record<string, IrType> = {};
-  for (const ta of program.typeAliases) types[ta.name] = typeToIr(ta.typeExpr);
+  const exportedTypes: string[] = [];
+  for (const ta of program.typeAliases) {
+    types[ta.name] = typeToIr(ta.typeExpr);
+    if (ta.exported) exportedTypes.push(ta.name);
+  }
+  const variants = (program.variants ?? []).map((vd) => ({
+    name: vd.name,
+    ...(vd.exported ? { exported: true } : {}),
+    ctors: vd.constructors.map((c) => ({
+      tag: c.tag,
+      fields: c.fields.map((f) => [f.name, typeToIr(f.typeExpr)] as const),
+    })),
+  }));
   const fns = program.functions.map((fn) => ({
     name: fn.name,
-    params: fn.params.map((p) => [p.name, typeToIr(p.typeExpr)] as const),
+    ...(fn.exported ? { exported: true } : {}),
+    params: fn.params.map((p) =>
+      p.defaultValue ? ([p.name, typeToIr(p.typeExpr), exprToIr(p.defaultValue)] as const) : ([p.name, typeToIr(p.typeExpr)] as const)
+    ),
     ret: typeToIr(fn.returnType),
     body: blockToIr(fn.body),
   }));
@@ -107,9 +198,26 @@ export function astToIr(program: Program): SimonIR {
     ret: typeToIr(h.returnType),
     body: blockToIr(h.body),
   }));
+  const imports = program.imports?.map((imp) => ({
+    moduleId: imp.moduleId,
+    ...(imp.hashPin !== undefined ? { hashPin: imp.hashPin } : {}),
+    ...(imp.alias !== undefined ? { alias: imp.alias } : {}),
+    ...(imp.items ? { items: imp.items.map((it) => ({ name: it.name, ...(it.alias ? { alias: it.alias } : {}) })) } : {}),
+  }));
   return {
     v: 1,
+    ...(program.moduleDecl
+      ? {
+          module: {
+            id: program.moduleDecl.moduleId,
+            ...(program.moduleDecl.version !== undefined ? { version: program.moduleDecl.version } : {}),
+          },
+        }
+      : {}),
+    ...(imports && imports.length > 0 ? { imports } : {}),
+    ...(exportedTypes.length > 0 ? { exportedTypes } : {}),
     ...(Object.keys(types).length > 0 ? { types } : {}),
+    ...(variants.length > 0 ? { variants } : {}),
     ...(fns.length > 0 ? { fns } : {}),
     ...(ons.length > 0 ? { ons } : {}),
   };
@@ -162,8 +270,16 @@ export function irToAst(
       return { id: alloc(), kind: "NamedType", name: raw, span: ZERO_SPAN };
     }
     if (Array.isArray(raw)) {
-      if (raw.length === 2 && readProp(raw, "0", "type") === "list") {
+      const head = readProp(raw, "0", "type");
+      if (raw.length === 2 && head === "list") {
         return { id: alloc(), kind: "ListType", item: lowerType(readProp(raw, "1", "type"), depth + 1), span: ZERO_SPAN };
+      }
+      if (raw.length >= 2 && head === "generic") {
+        const gname = readProp(raw, "1", "type");
+        if (typeof gname !== "string") fail("UNKNOWN_TYPE", "Invalid generic type name");
+        const args: TypeExpr[] = [];
+        for (let i = 2; i < raw.length; i++) args.push(lowerType(readProp(raw, String(i), "type"), depth + 1));
+        return { id: alloc(), kind: "GenericType", name: gname, args, span: ZERO_SPAN };
       }
       fail("UNKNOWN_TYPE", "Invalid IR list type");
     }
@@ -191,15 +307,86 @@ export function irToAst(
     try {
       return arr.map((_, idx) => {
         const item = readProp(arr, String(idx), "params");
-        if (!Array.isArray(item) || item.length !== 2) fail("EXPECTED_PARAM", "Expected [name, type] tuple");
+        if (!Array.isArray(item) || (item.length !== 2 && item.length !== 3)) {
+          fail("EXPECTED_PARAM", "Expected [name, type] or [name, type, default] tuple");
+        }
         const name = readProp(item, "0", "param");
         const t = readProp(item, "1", "param");
         if (typeof name !== "string") fail("INVALID_PARAM", "Param name must be string");
-        return { id: alloc(), name, typeExpr: lowerType(t, depth + 1), span: ZERO_SPAN };
+        const defaultValue = item.length === 3 ? lowerExpr(readProp(item, "2", "param"), depth + 1) : undefined;
+        return {
+          id: alloc(),
+          name,
+          typeExpr: lowerType(t, depth + 1),
+          ...(defaultValue ? { defaultValue } : {}),
+          span: ZERO_SPAN,
+        };
       });
     } finally {
       seen.delete(arr);
     }
+  };
+
+  const lowerPattern = (raw: unknown, depth: number): Pattern => {
+    checkDepth(depth);
+    if (typeof raw === "string") {
+      if (raw === "_") return { id: alloc(), kind: "WildcardPat", span: ZERO_SPAN };
+      return { id: alloc(), kind: "IdentPat", name: raw, span: ZERO_SPAN };
+    }
+    if (!Array.isArray(raw) || raw.length === 0) fail("EXPECTED_PATTERN", "Invalid IR pattern");
+    const op = readProp(raw, "0", "pattern");
+    if (op === "lit" && raw.length === 2) {
+      const v = readProp(raw, "1", "pattern");
+      if (typeof v !== "number" && typeof v !== "boolean" && typeof v !== "string") fail("EXPECTED_PATTERN", "Invalid lit pattern");
+      return { id: alloc(), kind: "LitPat", value: v, span: ZERO_SPAN };
+    }
+    if (op === "rec_pat" && raw.length === 2) {
+      const obj = readProp(raw, "1", "rec_pat");
+      if (!isPlainObject(obj)) fail("EXPECTED_PATTERN", "rec_pat expects plain object");
+      const fields = Object.keys(obj).map((k) => {
+        if (FORBIDDEN_KEYS.has(k)) fail("FORBIDDEN_KEY", `Reserved key '${k}'`);
+        return { name: k, pattern: lowerPattern(readProp(obj, k, "rec_pat"), depth + 1), span: ZERO_SPAN };
+      });
+      return { id: alloc(), kind: "RecordPat", fields, span: ZERO_SPAN };
+    }
+    if (op === "ctor_pat_pos" && raw.length === 3) {
+      const head = readProp(raw, "1", "ctor_pat_pos");
+      if (typeof head !== "string") fail("EXPECTED_PATTERN", "ctor_pat_pos expects string tag");
+      const dot = head.indexOf(".");
+      const qualifier = dot !== -1 ? head.slice(0, dot) : undefined;
+      const tag = dot !== -1 ? head.slice(dot + 1) : head;
+      return {
+        id: alloc(),
+        kind: "VariantPat",
+        ...(qualifier ? { qualifier } : {}),
+        tag,
+        fields: [],
+        positional: lowerPattern(readProp(raw, "2", "ctor_pat_pos"), depth + 1),
+        span: ZERO_SPAN,
+      };
+    }
+    if (op === "ctor_pat" && raw.length === 3) {
+      const head = readProp(raw, "1", "ctor_pat");
+      if (typeof head !== "string") fail("EXPECTED_PATTERN", "ctor_pat expects string tag");
+      const obj = readProp(raw, "2", "ctor_pat");
+      if (!isPlainObject(obj)) fail("EXPECTED_PATTERN", "ctor_pat expects plain object");
+      const dot = head.indexOf(".");
+      const qualifier = dot !== -1 ? head.slice(0, dot) : undefined;
+      const tag = dot !== -1 ? head.slice(dot + 1) : head;
+      const fields = Object.keys(obj).map((k) => {
+        if (FORBIDDEN_KEYS.has(k)) fail("FORBIDDEN_KEY", `Reserved key '${k}'`);
+        return { name: k, pattern: lowerPattern(readProp(obj, k, "ctor_pat"), depth + 1), span: ZERO_SPAN };
+      });
+      return {
+        id: alloc(),
+        kind: "VariantPat",
+        ...(qualifier ? { qualifier } : {}),
+        tag,
+        fields,
+        span: ZERO_SPAN,
+      };
+    }
+    return fail("EXPECTED_PATTERN", `Unknown pattern op '${String(op)}'`);
   };
 
   const lowerBlock = (raw: unknown, depth: number): BlockExpr => {
@@ -211,12 +398,21 @@ export function irToAst(
       const lets: LetStmt[] = [];
       for (let i = 0; i < arr.length - 1; i++) {
         const stmt = readProp(arr, String(i), "block");
-        if (!Array.isArray(stmt) || stmt.length !== 3 || readProp(stmt, "0", "let") !== "let") {
+        if (!Array.isArray(stmt) || stmt.length !== 3) {
+          fail("EXPECTED_LET", "Block statements before result must be ['let', name, expr] or ['let_rec', pat, expr]");
+        }
+        const op = readProp(stmt, "0", "let");
+        if (op === "let_rec") {
+          const pat = lowerPattern(readProp(stmt, "1", "let_rec"), depth + 1);
+          if (pat.kind !== "RecordPat") fail("EXPECTED_PATTERN", "let_rec requires record pattern");
+          lets.push({ id: alloc(), name: "", pattern: pat, value: lowerExpr(readProp(stmt, "2", "let_rec"), depth + 1), span: ZERO_SPAN });
+        } else if (op === "let") {
+          const name = readProp(stmt, "1", "let");
+          if (typeof name !== "string") fail("INVALID_LET", "Let variable name must be string");
+          lets.push({ id: alloc(), name, value: lowerExpr(readProp(stmt, "2", "let"), depth + 1), span: ZERO_SPAN });
+        } else {
           fail("EXPECTED_LET", "Block statements before result must be ['let', name, expr]");
         }
-        const name = readProp(stmt, "1", "let");
-        if (typeof name !== "string") fail("INVALID_LET", "Let variable name must be string");
-        lets.push({ id: alloc(), name, value: lowerExpr(readProp(stmt, "2", "let"), depth + 1), span: ZERO_SPAN });
       }
       const result = lowerExpr(readProp(arr, String(arr.length - 1), "block"), depth + 1);
       return { id: alloc(), lets, result, span: ZERO_SPAN };
@@ -258,6 +454,7 @@ export function irToAst(
       if (op === "txt" && arr.length === 2) {
         const s = readProp(arr, "1", "txt");
         if (typeof s !== "string") fail("INVALID_TEXT", "['txt', s] expects string");
+        if (hasLoneSurrogate(s)) fail("INVALID_UNICODE", "['txt', s] contains unpaired UTF-16 surrogate");
         if (s.length > limits.maxStringLength) fail("STRING_TOO_LONG", "Text literal exceeds maxStringLength");
         return { id: alloc(), kind: "TextLit", value: s, span: ZERO_SPAN };
       }
@@ -318,6 +515,43 @@ export function irToAst(
           span: ZERO_SPAN,
         };
       }
+      if (op === "pipe" && arr.length === 3) {
+        return {
+          id: alloc(),
+          kind: "PipeExpr",
+          left: lowerExpr(readProp(arr, "1", "pipe"), depth + 1),
+          target: lowerExpr(readProp(arr, "2", "pipe"), depth + 1),
+          span: ZERO_SPAN,
+        };
+      }
+      if (op === "call_named" && arr.length === 4) {
+        const callee = readProp(arr, "1", "call_named");
+        if (typeof callee !== "string") fail("INVALID_CALL", "Callee must be string");
+        const rawPos = readProp(arr, "2", "call_named");
+        if (!Array.isArray(rawPos)) fail("INVALID_CALL", "Positional args must be array");
+        const args = rawPos.map((a) => lowerExpr(a, depth + 1));
+        const rawNamed = readProp(arr, "3", "call_named");
+        if (!isPlainObject(rawNamed)) fail("INVALID_CALL", "Named args must be plain object");
+        const namedArgs: NamedArg[] = Object.keys(rawNamed).map((k) => {
+          if (FORBIDDEN_KEYS.has(k)) fail("FORBIDDEN_KEY", `Reserved key '${k}'`);
+          return { name: k, value: lowerExpr(readProp(rawNamed, k, "call_named"), depth + 1), span: ZERO_SPAN };
+        });
+        return { id: alloc(), kind: "CallExpr", callee, args, namedArgs, span: ZERO_SPAN };
+      }
+      if (op === "cap_named" && arr.length === 4) {
+        const cap = readProp(arr, "1", "cap_named");
+        if (typeof cap !== "string") fail("INVALID_CAP", "Capability must be string");
+        const rawPos = readProp(arr, "2", "cap_named");
+        if (!Array.isArray(rawPos)) fail("INVALID_CAP", "Positional args must be array");
+        const args = rawPos.map((a) => lowerExpr(a, depth + 1));
+        const rawNamed = readProp(arr, "3", "cap_named");
+        if (!isPlainObject(rawNamed)) fail("INVALID_CAP", "Named args must be plain object");
+        const namedArgs: NamedArg[] = Object.keys(rawNamed).map((k) => {
+          if (FORBIDDEN_KEYS.has(k)) fail("FORBIDDEN_KEY", `Reserved key '${k}'`);
+          return { name: k, value: lowerExpr(readProp(rawNamed, k, "cap_named"), depth + 1), span: ZERO_SPAN };
+        });
+        return { id: alloc(), kind: "CapCallExpr", capability: cap, args, namedArgs, span: ZERO_SPAN };
+      }
       if (op === "call" && arr.length >= 2) {
         const callee = readProp(arr, "1", "call");
         if (typeof callee !== "string") fail("INVALID_CALL", "Callee must be string");
@@ -332,6 +566,43 @@ export function irToAst(
         for (let i = 2; i < arr.length; i++) args.push(lowerExpr(readProp(arr, String(i), "cap"), depth + 1));
         return { id: alloc(), kind: "CapCallExpr", capability: cap, args, span: ZERO_SPAN };
       }
+      if (op === "ctor" && arr.length === 3) {
+        const head = readProp(arr, "1", "ctor");
+        if (typeof head !== "string") fail("INVALID_CTOR", "ctor tag must be string");
+        const obj = readProp(arr, "2", "ctor");
+        if (!isPlainObject(obj)) fail("INVALID_CTOR", "ctor fields must be plain object");
+        const dot = head.indexOf(".");
+        const qualifier = dot !== -1 ? head.slice(0, dot) : undefined;
+        const tag = dot !== -1 ? head.slice(dot + 1) : head;
+        const fields = Object.keys(obj).map((k) => {
+          if (FORBIDDEN_KEYS.has(k)) fail("FORBIDDEN_KEY", `Reserved key '${k}'`);
+          return { name: k, value: lowerExpr(readProp(obj, k, "ctor"), depth + 1), span: ZERO_SPAN };
+        });
+        return {
+          id: alloc(),
+          kind: "VariantCtorExpr",
+          ...(qualifier ? { qualifier } : {}),
+          tag,
+          fields,
+          span: ZERO_SPAN,
+        };
+      }
+      if (op === "match" && arr.length === 3) {
+        const scrutinee = lowerExpr(readProp(arr, "1", "match"), depth + 1);
+        const rawArms = readProp(arr, "2", "match");
+        if (!Array.isArray(rawArms)) fail("INVALID_MATCH", "match arms must be array");
+        const arms = rawArms.map((_, idx) => {
+          const armTuple = readProp(rawArms, String(idx), "match.arms");
+          if (!Array.isArray(armTuple) || armTuple.length !== 2) fail("INVALID_MATCH", "match arm must be [pat, body]");
+          return {
+            id: alloc(),
+            pattern: lowerPattern(readProp(armTuple, "0", "match.arm"), depth + 1),
+            body: lowerBlock(readProp(armTuple, "1", "match.arm"), depth + 1),
+            span: ZERO_SPAN,
+          };
+        });
+        return { id: alloc(), kind: "MatchExpr", scrutinee, arms, span: ZERO_SPAN };
+      }
       return fail("EXPECTED_EXPR", `Unknown IR opcode '${op}'`);
     } finally {
       seen.delete(arr);
@@ -344,6 +615,76 @@ export function irToAst(
     const v = readProp(ir, "v", "ir");
     if (v !== 1) fail("UNSUPPORTED_IR_VERSION", `Unsupported IR version ${String(v)}`);
 
+    let moduleDecl: ModuleDecl | undefined;
+    if (Object.prototype.hasOwnProperty.call(ir, "module")) {
+      const modObj = readProp(ir, "module", "ir.module");
+      if (!isPlainObject(modObj)) fail("INVALID_IR", "ir.module must be plain object");
+      enterObj(modObj);
+      const id = readProp(modObj, "id", "ir.module");
+      if (typeof id !== "string") fail("INVALID_IR", "ir.module.id must be string");
+      const version = Object.prototype.hasOwnProperty.call(modObj, "version") ? readProp(modObj, "version", "ir.module") : undefined;
+      if (version !== undefined && typeof version !== "string") fail("INVALID_IR", "ir.module.version must be string");
+      moduleDecl = { id: alloc(), moduleId: id, ...(version !== undefined ? { version } : {}), span: ZERO_SPAN };
+      seen.delete(modObj);
+    }
+
+    const imports: ImportDecl[] = [];
+    if (Object.prototype.hasOwnProperty.call(ir, "imports")) {
+      const impsArr = readProp(ir, "imports", "ir.imports");
+      if (!Array.isArray(impsArr)) fail("INVALID_IR", "ir.imports must be array");
+      enterObj(impsArr);
+      for (let i = 0; i < impsArr.length; i++) {
+        const impObj = readProp(impsArr, String(i), "ir.imports");
+        if (!isPlainObject(impObj)) fail("INVALID_IR", "Import entry must be plain object");
+        enterObj(impObj);
+        const modId = readProp(impObj, "moduleId", "import");
+        if (typeof modId !== "string") fail("INVALID_IR", "import.moduleId must be string");
+        const hashPin = Object.prototype.hasOwnProperty.call(impObj, "hashPin") ? readProp(impObj, "hashPin", "import") : undefined;
+        if (hashPin !== undefined && typeof hashPin !== "string") fail("INVALID_IR", "import.hashPin must be string");
+        const alias = Object.prototype.hasOwnProperty.call(impObj, "alias") ? readProp(impObj, "alias", "import") : undefined;
+        if (alias !== undefined && typeof alias !== "string") fail("INVALID_IR", "import.alias must be string");
+        let items: ImportItem[] | undefined;
+        if (Object.prototype.hasOwnProperty.call(impObj, "items")) {
+          const itemsArr = readProp(impObj, "items", "import.items");
+          if (!Array.isArray(itemsArr)) fail("INVALID_IR", "import.items must be array");
+          enterObj(itemsArr);
+          items = [];
+          for (let j = 0; j < itemsArr.length; j++) {
+            const itObj = readProp(itemsArr, String(j), "import.items");
+            if (!isPlainObject(itObj)) fail("INVALID_IR", "Import item must be plain object");
+            enterObj(itObj);
+            const itName = readProp(itObj, "name", "import.item");
+            if (typeof itName !== "string") fail("INVALID_IR", "import.item.name must be string");
+            const itAlias = Object.prototype.hasOwnProperty.call(itObj, "alias") ? readProp(itObj, "alias", "import.item") : undefined;
+            if (itAlias !== undefined && typeof itAlias !== "string") fail("INVALID_IR", "import.item.alias must be string");
+            items.push({ id: alloc(), name: itName, ...(itAlias !== undefined ? { alias: itAlias } : {}), span: ZERO_SPAN });
+            seen.delete(itObj);
+          }
+          seen.delete(itemsArr);
+        }
+        imports.push({
+          id: alloc(),
+          moduleId: modId,
+          ...(hashPin !== undefined ? { hashPin } : {}),
+          ...(alias !== undefined ? { alias } : {}),
+          ...(items !== undefined ? { items } : {}),
+          span: ZERO_SPAN,
+        });
+        seen.delete(impObj);
+      }
+      seen.delete(impsArr);
+    }
+
+    const exportedTypeSet = new Set<string>();
+    if (Object.prototype.hasOwnProperty.call(ir, "exportedTypes")) {
+      const expArr = readProp(ir, "exportedTypes", "ir.exportedTypes");
+      if (!Array.isArray(expArr)) fail("INVALID_IR", "ir.exportedTypes must be array");
+      for (const n of expArr) {
+        if (typeof n !== "string") fail("INVALID_IR", "exportedTypes entries must be strings");
+        exportedTypeSet.add(n);
+      }
+    }
+
     const typeAliases: TypeAliasDecl[] = [];
     if (Object.prototype.hasOwnProperty.call(ir, "types")) {
       const typesObj = readProp(ir, "types", "ir.types");
@@ -351,9 +692,51 @@ export function irToAst(
       enterObj(typesObj);
       for (const name of Object.keys(typesObj)) {
         if (FORBIDDEN_KEYS.has(name)) fail("FORBIDDEN_KEY", `Reserved type name '${name}'`);
-        typeAliases.push({ id: alloc(), name, typeExpr: lowerType(readProp(typesObj, name, "ir.types"), 1), span: ZERO_SPAN });
+        typeAliases.push({
+          id: alloc(),
+          name,
+          typeExpr: lowerType(readProp(typesObj, name, "ir.types"), 1),
+          ...(exportedTypeSet.has(name) ? { exported: true } : {}),
+          span: ZERO_SPAN,
+        });
       }
       seen.delete(typesObj);
+    }
+
+    const variants: VariantDecl[] = [];
+    if (Object.prototype.hasOwnProperty.call(ir, "variants")) {
+      const varsArr = readProp(ir, "variants", "ir.variants");
+      if (!Array.isArray(varsArr)) fail("INVALID_IR", "ir.variants must be array");
+      enterObj(varsArr);
+      for (let i = 0; i < varsArr.length; i++) {
+        const vObj = readProp(varsArr, String(i), "ir.variants");
+        if (!isPlainObject(vObj)) fail("INVALID_IR", "Variant entry must be plain object");
+        enterObj(vObj);
+        const vName = readProp(vObj, "name", "variant");
+        if (typeof vName !== "string") fail("INVALID_VARIANT", "variant.name must be string");
+        const exported = Object.prototype.hasOwnProperty.call(vObj, "exported") ? readProp(vObj, "exported", "variant") === true : false;
+        const ctorsArr = readProp(vObj, "ctors", "variant");
+        if (!Array.isArray(ctorsArr)) fail("INVALID_VARIANT", "variant.ctors must be array");
+        const constructors: VariantCtorDecl[] = ctorsArr.map((_, ci) => {
+          const cObj = readProp(ctorsArr, String(ci), "variant.ctors");
+          if (!isPlainObject(cObj)) fail("INVALID_VARIANT", "ctor entry must be plain object");
+          const tag = readProp(cObj, "tag", "ctor");
+          if (typeof tag !== "string") fail("INVALID_VARIANT", "ctor.tag must be string");
+          const fieldsArr = readProp(cObj, "fields", "ctor");
+          if (!Array.isArray(fieldsArr)) fail("INVALID_VARIANT", "ctor.fields must be array");
+          const fields = fieldsArr.map((_, fi) => {
+            const ft = readProp(fieldsArr, String(fi), "ctor.fields");
+            if (!Array.isArray(ft) || ft.length !== 2) fail("INVALID_VARIANT", "ctor field must be [name, type]");
+            const fn = readProp(ft, "0", "ctor.field");
+            if (typeof fn !== "string") fail("INVALID_VARIANT", "ctor field name must be string");
+            return { name: fn, typeExpr: lowerType(readProp(ft, "1", "ctor.field"), 1), span: ZERO_SPAN };
+          });
+          return { id: alloc(), tag, fields, span: ZERO_SPAN };
+        });
+        variants.push({ id: alloc(), name: vName, constructors, ...(exported ? { exported: true } : {}), span: ZERO_SPAN });
+        seen.delete(vObj);
+      }
+      seen.delete(varsArr);
     }
 
     const functions: FnDecl[] = [];
@@ -367,12 +750,14 @@ export function irToAst(
         enterObj(fnObj);
         const name = readProp(fnObj, "name", "fn");
         if (typeof name !== "string") fail("INVALID_FN", "fn.name must be string");
+        const exported = Object.prototype.hasOwnProperty.call(fnObj, "exported") ? readProp(fnObj, "exported", "fn") === true : false;
         functions.push({
           id: alloc(),
           name,
           params: lowerParams(readProp(fnObj, "params", "fn"), 1),
           returnType: lowerType(readProp(fnObj, "ret", "fn"), 1),
           body: lowerBlock(readProp(fnObj, "body", "fn"), 1),
+          ...(exported ? { exported: true } : {}),
           span: ZERO_SPAN,
         });
         seen.delete(fnObj);
@@ -404,7 +789,18 @@ export function irToAst(
       seen.delete(onsArr);
     }
 
-    return { ast: { typeAliases, functions, handlers, nodeCount: nextId - 1 }, diagnostics };
+    return {
+      ast: {
+        ...(moduleDecl ? { moduleDecl } : {}),
+        ...(imports.length > 0 ? { imports } : {}),
+        typeAliases,
+        ...(variants.length > 0 ? { variants } : {}),
+        functions,
+        handlers,
+        nodeCount: nextId - 1,
+      },
+      diagnostics,
+    };
   } catch (e) {
     if (e instanceof IrAbort) return { ast: null, diagnostics };
     throw e;
@@ -430,6 +826,8 @@ export function checkIr(ir: unknown, context: Context): CheckedProgram {
       requiredCapabilities: Object.freeze([]),
       nodeMap: new Map(),
       manifest: context.manifest,
+      pureFunctions: new Map(),
+      libraryIds: Object.freeze([]),
       limits,
     });
   }
@@ -448,6 +846,8 @@ export function checkIr(ir: unknown, context: Context): CheckedProgram {
       requiredCapabilities: Object.freeze([]),
       nodeMap: new Map(),
       manifest: context.manifest,
+      pureFunctions: new Map(),
+      libraryIds: Object.freeze([]),
       limits,
     });
   }
@@ -466,6 +866,8 @@ export function checkIr(ir: unknown, context: Context): CheckedProgram {
       requiredCapabilities: Object.freeze([]),
       nodeMap: new Map(),
       manifest: context.manifest,
+      pureFunctions: new Map(),
+      libraryIds: Object.freeze([]),
       limits,
     });
   }

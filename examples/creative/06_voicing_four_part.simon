@@ -1,0 +1,35 @@
+// 06: Four-part 12-EDO harmonic progression solved globally via std.music_voicing
+// Renders a 4-track ADAA2-LUT WAV via host-granted audio.render_wav.
+
+type AudioEv = {
+  track: text, wave: text, param: num, ratio: num, step: num, startSec: num, durSec: num, gain: num
+}
+
+fn chord_events_at(idx: num, steps_list: list<list<num>>) -> list<AudioEv> {
+  let steps = at(steps_list, idx)
+  let t0 = idx * 0.6
+  [
+    { track: "bass",    wave: "pd",   param: 0.20, ratio: 1, step: at(steps, 0), startSec: t0, durSec: 0.55, gain: 0.20 },
+    { track: "tenor",   wave: "fm",   param: 1.2,  ratio: 2, step: at(steps, 1), startSec: t0, durSec: 0.55, gain: 0.14 },
+    { track: "alto",    wave: "fm",   param: 1.0,  ratio: 2, step: at(steps, 2), startSec: t0, durSec: 0.55, gain: 0.14 },
+    { track: "soprano", wave: "sine", param: 0,    ratio: 1, step: at(steps, 3), startSec: t0, durSec: 0.55, gain: 0.16 }
+  ]
+}
+
+on compose() -> list<action> {
+  let voices = [
+    voicing.voice("bass", -24, 0, 7),
+    voicing.voice("tenor", -12, 12, 7),
+    voicing.voice("alto", -5, 19, 7),
+    voicing.voice("soprano", 0, 24, 7)
+  ]
+  let style = voicing.default_style([7, 0], 12)
+  let chords = [[0, 4, 7], [9, 0, 4], [5, 9, 0], [7, 11, 2], [0, 4, 7]]
+  match voicing.solve(chords, voices, "12-edo", style) {
+    Ok(sol) => {
+      let events = flatten(map_ctx(range(0, len(sol.steps)), sol.steps, chord_events_at))
+      [audio.render_wav("voicing_four_part_12edo", "adaa2-lut", "12-edo", 48000, 3.0, events)]
+    },
+    Err(_) => []
+  }
+}

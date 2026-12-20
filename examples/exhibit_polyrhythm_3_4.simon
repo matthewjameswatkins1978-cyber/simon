@@ -1,0 +1,61 @@
+// SIMON-P 3:4 Polyrhythm Cross-Media Exhibit:
+// Stacks a 3-against-4 exact rational polyrhythm over 1/1r, coinciding at 0/1r.
+
+type Config = {
+  hits: num,
+  steps: num,
+  rotate_k: num,
+  reverse_pat: bool,
+  invert_pitch: bool,
+  tuning: text,
+  seed: num
+}
+
+type Rat = { n: num, d: num }
+type EventVal = { kind: text, step: num, value: num }
+type TimedEvent = { onset: Rat, duration: Rat, value: EventVal }
+type MediaCtx = { tuning: text, hue_base: num }
+
+fn voice_a_pitch(i: num) -> num = i * 4
+fn voice_b_pitch(i: num) -> num = 7 - i * 2
+
+fn seg_to_action(seg: { x1: num, y1: num, x2: num, y2: num }, color: text) -> action =
+  gfx.segment(seg.x1, seg.y1, seg.x2, seg.y2, color, 2.0)
+
+fn ev_to_cmd(ev: TimedEvent, dummy: num) -> list<{ kind: text, val: num }> =
+  if ev.value.kind == "note" {
+    [{ kind: "fwd", val: 32 }, { kind: "turn", val: 105 }]
+  } else {
+    [{ kind: "turn", val: 15 }]
+  }
+
+fn ev_to_media(ev: TimedEvent, ctx: MediaCtx) -> list<action> {
+  let is_note = ev.value.kind == "note"
+  let t = ev.onset.n / ev.onset.d
+  let angle = t * 360
+  let rad = angle * math.pi() / 180
+  let radius = if is_note { 60 } else { 20 }
+  let color = gfx.hsl_hex(math.mod(ctx.hue_base + ev.value.step * 20, 360), 0.85, 0.62)
+  let kf = anim.keyframe(ev.onset.n, ev.onset.d, cos(rad) * radius, sin(rad) * radius, if is_note { 1.25 } else { 0.5 }, angle, color)
+  if is_note {
+    let hz = music.step_to_hz(ev.value.step, ctx.tuning)
+    [music.tone(hz, ev.onset.n, ev.onset.d, ev.duration.n, ev.duration.d, 0.78, ev.value.step, ctx.tuning), kf]
+  } else {
+    [kf]
+  }
+}
+
+on compose(e: Config) -> list<action> {
+  let p3 = pattern.euclid(3, 3, 2/1r, 0..3 |> map(voice_a_pitch)) |> pattern.rotate(e.rotate_k)
+  let p4 = pattern.euclid(4, 4, 2/1r, 0..4 |> map(voice_b_pitch))
+  let p4b = if e.reverse_pat { p4 |> pattern.reverse() } else { p4 }
+  let p4c = if e.invert_pitch { p4b |> pattern.invert(4) } else { p4b }
+  let stacked = pattern.stack(pattern.onsets(p3, 0/1r), pattern.onsets(p4c, 0/1r))
+  let cmds = stacked |> map_ctx(0, ev_to_cmd) |> flatten()
+  let segs = gfx.turtle_path(cmds, gfx.mat_id())
+  let r0 = rand.next(e.seed)
+  let hue_base = floor(r0.value * 360)
+  let gfx_actions = segs |> map_ctx(gfx.hsl_hex(hue_base, 0.82, 0.64), seg_to_action)
+  let media_actions = stacked |> map_ctx({ tuning: e.tuning, hue_base }, ev_to_media) |> flatten()
+  concat(gfx_actions, media_actions)
+}

@@ -485,6 +485,8 @@ export function checkCompact(source: string, context: Context): CheckedProgram {
       requiredCapabilities: [],
       nodeMap: new Map(),
       manifest: context.manifest,
+      pureFunctions: new Map(),
+      libraryIds: Object.freeze([]),
       limits,
     };
   }
@@ -494,12 +496,16 @@ export function checkCompact(source: string, context: Context): CheckedProgram {
 function fmtType(t: TypeExpr): string {
   if (t.kind === "NamedType") return t.name;
   if (t.kind === "ListType") return `list<${fmtType(t.item)}>`;
+  if (t.kind === "GenericType") return `${t.name}<${t.args.map(fmtType).join(", ")}>`;
   return `{ ${t.fields.map((f) => `${f.name}: ${fmtType(f.typeExpr)}`).join(", ")} }`;
 }
 
 function fmtExpr(e: Expr, indent: number): string {
   switch (e.kind) {
     case "NumLit": return String(e.value);
+    case "RatLit": return e.raw;
+    case "RangeExpr": return `${fmtExpr(e.start, indent)}..${fmtExpr(e.end, indent)}`;
+    case "TimedExpr": return `${fmtExpr(e.value, indent)} @ ${fmtExpr(e.duration, indent)}`;
     case "BoolLit": return e.value ? "true" : "false";
     case "TextLit": return JSON.stringify(e.value);
     case "UnitLit": return "()";
@@ -507,6 +513,8 @@ function fmtExpr(e: Expr, indent: number): string {
     case "HoleExpr": return `?${e.name}`;
     case "ListLit": return `[${e.items.map((it) => fmtExpr(it, indent)).join(", ")}]`;
     case "RecordLit": return `{ ${e.fields.map((f) => `${f.name}: ${fmtExpr(f.value, indent)}`).join(", ")} }`;
+    case "RecordUpdateExpr": return `{ ..${e.base.name}, ${e.fields.map((f) => `${f.name}: ${fmtExpr(f.value, indent)}`).join(", ")} }`;
+    case "PipeExpr": return `${fmtExpr(e.left, indent)} |> ${fmtExpr(e.target, indent)}`;
     case "FieldAccess": return `${fmtExpr(e.target, indent)}.${e.field}`;
     case "UnaryExpr": return `${e.op}${fmtExpr(e.operand, indent)}`;
     case "BinaryExpr": return `(${fmtExpr(e.left, indent)} ${e.op} ${fmtExpr(e.right, indent)})`;
@@ -515,8 +523,19 @@ function fmtExpr(e: Expr, indent: number): string {
         return `if ${fmtExpr(e.cond, indent)} then ${fmtExpr(e.thenBranch.result, indent)} else ${fmtExpr(e.elseBranch.result, indent)}`;
       }
       return `if ${fmtExpr(e.cond, indent)}:\n${fmtBlock(e.thenBranch, indent + 1)}\n${"  ".repeat(indent)}else:\n${fmtBlock(e.elseBranch, indent + 1)}`;
-    case "CallExpr": return `${e.callee}(${e.args.map((a) => fmtExpr(a, indent)).join(", ")})`;
-    case "CapCallExpr": return `${e.capability}(${e.args.map((a) => fmtExpr(a, indent)).join(", ")})`;
+    case "CallExpr": {
+      const allArgs = [...e.args.map((a) => fmtExpr(a, indent)), ...(e.namedArgs ?? []).map((na) => `${na.name}: ${fmtExpr(na.value, indent)}`)];
+      return `${e.callee}(${allArgs.join(", ")})`;
+    }
+    case "CapCallExpr": {
+      const allArgs = [...e.args.map((a) => fmtExpr(a, indent)), ...(e.namedArgs ?? []).map((na) => `${na.name}: ${fmtExpr(na.value, indent)}`)];
+      return `${e.capability}(${allArgs.join(", ")})`;
+    }
+    case "VariantCtorExpr": {
+      const head = e.qualifier ? `${e.qualifier}.${e.tag}` : e.tag;
+      return e.fields.length === 0 ? head : `${head} { ${e.fields.map((f) => `${f.name}: ${fmtExpr(f.value, indent)}`).join(", ")} }`;
+    }
+    case "MatchExpr": return `match ${fmtExpr(e.scrutinee, indent)} { ... }`;
   }
 }
 

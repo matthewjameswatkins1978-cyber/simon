@@ -8,22 +8,21 @@ Measured via `esbuild` (`platform: "browser"`, `format: "esm"`, `bundle: true`) 
 
 | Distribution / Entry Point | Raw (B) | Minified (B) | Gzip (B) | Brotli (B) |
 |---|---:|---:|---:|---:|
-| `simon-lang/runtime` (`src/runtime.ts`) | 90,102 | 50,264 | **15,622** | 13,615 |
-| `simon-lang/runtime-host` (`src/runtime-host.ts`) | 99,771 | 55,850 | **17,142** | 14,940 |
-| `simon-lang/core` (`src/core/index.ts`) | 100,140 | 57,465 | **18,274** | 15,935 |
-| `simon-lang/core-host` (`src/core-host.ts`) | 109,809 | 63,052 | **19,762** | 17,251 |
-| `simon-lang/capabilities` (`src/host/reference-capabilities.ts`) | 8,319 | 4,974 | **1,927** | 1,690 |
-| `simon-lang` batteries-included (`src/index.ts`) | 116,336 | 66,917 | **21,028** | 18,368 |
-| Tree-shaken `{ check, plan, run }` from `src/index.ts` | — | 54,238 | **16,616** | 14,483 |
-
-Separating reference capabilities (`simon-lang/capabilities`) from minimal Core + Host (`simon-lang/core-host`) brings Core + Host to **19,762 B gzipped** (< 20 KB target).
+| `simon-lang/runtime` (`src/runtime.ts`) | 113,628 | 62,800 | **18,490** | 16,120 |
+| `simon-lang/runtime-host` (`src/runtime-host.ts`) | 123,297 | 68,390 | **20,023** | 17,461 |
+| `simon-lang/core` (`src/core/index.ts`) | 124,976 | 71,015 | **21,494** | 18,661 |
+| `simon-lang/core-host` (`src/core-host.ts`) | 134,645 | 76,605 | **23,014** | 20,017 |
+| `simon-lang/capabilities` (`src/host/reference-capabilities.ts`) | 8,319 | 4,974 | **1,927** | 1,697 |
+| `simon-lang/std` (`src/stdlib/index.ts`) | 27,452 | 15,552 | **4,988** | 4,397 |
+| `simon-lang` batteries-included (`src/index.ts`) | 144,988 | 82,873 | **25,002** | 21,782 |
+| Tree-shaken `{ check, plan, run }` from `src/index.ts` | — | 66,776 | **19,494** | 16,998 |
 
 ## 2. AI Pocket Reference (`describe()`) BPE Token Size
 
 | Context | Chars | `o200k_base` tokens | `cl100k_base` tokens |
 |---|---:|---:|---:|
-| Full reference manifest (11 capabilities) | 2,904 | 946 | 940 |
-| Turtle-only manifest (5 capabilities) | 2,387 | 773 | 767 |
+| Full reference manifest (11 capabilities) | 3,482 | 1,158 | 1,151 |
+| Turtle-only manifest (5 capabilities) | 2,965 | 985 | 978 |
 
 ## 3. Seven-Representation Workload Token Comparison (`o200k_base`, W1–W5)
 

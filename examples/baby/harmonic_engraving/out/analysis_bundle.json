@@ -1,0 +1,471 @@
+{
+  "title": "Harmonic Engraving",
+  "seed": 42,
+  "timebase": {
+    "tempoBpm": "120/1",
+    "meter": "4/4",
+    "sampleRate": 48000,
+    "fps": 24,
+    "frames": 192,
+    "steps": 192
+  },
+  "artifacts": {
+    "wav": {
+      "file": "out/harmonic_engraving.wav",
+      "bytes": 768044,
+      "sha256": "10ea3184e3f1c8aea580abb56f2d3f6ad93b3e9b8e9d0ac3f65bff3a896afa45"
+    },
+    "midi": {
+      "file": "out/harmonic_engraving.mid",
+      "bytes": 1306,
+      "sha256": "c90d29ead9215bee33433ca2955f74f9d8f1e35660026fd675a7c5bf4ce2bdbe"
+    },
+    "svg": {
+      "file": "out/harmonic_engraving.svg",
+      "bytes": 44538,
+      "sha256": "b544f7eb3c8200a5106bfe561e4ef55d55c01a31ec17bf826a169c252cbdcb49"
+    },
+    "png": {
+      "file": "out/harmonic_engraving.png",
+      "bytes": 1049236,
+      "sha256": "065f169339bec638552f648484fe7a70da79561e6ebdb16a37cb1092fde7ee71"
+    },
+    "samplingMode": "storyboard_1s_interval_8_of_192_frames",
+    "storyboardFrames": [
+      {
+        "file": "out/frames/frame-00.svg",
+        "frameIndex": 0,
+        "sha256": "6420386a5e96d30026e3362ec956c3c8622594c6f18cc6e8ef5faec99bf429f1"
+      },
+      {
+        "file": "out/frames/frame-01.svg",
+        "frameIndex": 24,
+        "sha256": "66ad4b78db92904a0caf2c636bed0f143dc97500cd1d4b342fdca2a3da71dcdb"
+      },
+      {
+        "file": "out/frames/frame-02.svg",
+        "frameIndex": 48,
+        "sha256": "21a7a301ad2f3ab82589390e80984b3a8e42a8640b86355cc10188517fc3118f"
+      },
+      {
+        "file": "out/frames/frame-03.svg",
+        "frameIndex": 72,
+        "sha256": "c0b8b14c7a5bf10de27f8c10443b66cece3a306b0ec5aa51505de00e209ceed3"
+      },
+      {
+        "file": "out/frames/frame-04.svg",
+        "frameIndex": 96,
+        "sha256": "d2e0db1e17d949e87d27cc333a2af1f5b0b8e2c501248076d31d12a9636af80e"
+      },
+      {
+        "file": "out/frames/frame-05.svg",
+        "frameIndex": 120,
+        "sha256": "8288e8935865218c6f19e67ab8de172b231e0dfe4a9674fc2a57d5c34feae2a5"
+      },
+      {
+        "file": "out/frames/frame-06.svg",
+        "frameIndex": 144,
+        "sha256": "5f61e3bdbeea3e30e7b0ceb63ba205009a86cdd849348a8356148c4a8b05e9a4"
+      },
+      {
+        "file": "out/frames/frame-07.svg",
+        "frameIndex": 168,
+        "sha256": "446b0ca5de28df09982a18f269a2e9ef7880f94742156cd7d70367646d670192"
+      }
+    ],
+    "cartridge": {
+      "file": "out/harmonic_engraving.cartridge.json",
+      "connectTraceHash": "b9cfc8c309d8c4fe955b3e5bc56384833595ac4cfb2ccecc64cb416fe8f56bf3",
+      "reopenedTraceHash": "b9cfc8c309d8c4fe955b3e5bc56384833595ac4cfb2ccecc64cb416fe8f56bf3",
+      "reloadMediaMatches": true
+    }
+  },
+  "hostHandles": {
+    "mediaHandlePolicy": "ephemeral_session_only",
+    "totalRegistryBytes": 1817280
+  },
+  "reports": {
+    "maths": {
+      "subjectId": "oscillator trajectory",
+      "framework": "maths",
+      "kind": "numerical",
+      "metrics": [
+        {
+          "name": "decayRatio",
+          "value": 0.587663592179128,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "durationSec",
+          "value": 8.041666666666666,
+          "unit": "sec",
+          "precision": "approximate"
+        },
+        {
+          "name": "finalX",
+          "value": 0.587663592179128,
+          "unit": "none",
+          "precision": "approximate"
+        },
+        {
+          "name": "initialX",
+          "value": 1,
+          "unit": "none",
+          "precision": "exact"
+        },
+        {
+          "name": "peakAbsX",
+          "value": 1,
+          "unit": "none",
+          "precision": "approximate"
+        },
+        {
+          "name": "steps",
+          "value": 193,
+          "unit": "step",
+          "precision": "exact"
+        }
+      ],
+      "descriptors": [
+        "192 step(s) of damped oscillation, final radius drift 4.552e-15",
+        "precisionClass=approximate",
+        "193 samples at dt 0.0416667 (horizon 8), natural frequency omega0 2.4",
+        "damping gamma 0.06: the envelope decays to 0.618977 (factor exp(-gamma*t))",
+        "measured final radius drift from the envelope: 4.552e-15",
+        "the drift is at floating-point rounding: the radius tracked the envelope exactly to working precision",
+        "method: runOscillator: closed-form rotation cell (std.math.osc_bake/osc_step, src/baby/maths/motion.ts)"
+      ],
+      "warnings": [],
+      "uncertainty": [
+        "closed-form stepping renormalises only when so configured; long horizons accumulate error linearly, not exponentially, thanks to the rotation cell"
+      ]
+    },
+    "soundScore": {
+      "subjectId": "baby_sound_four_bar_demo",
+      "framework": "sound",
+      "kind": "structure",
+      "metrics": [
+        {
+          "name": "accentCount",
+          "value": 12,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "averageVelocity",
+          "value": 0.6691159553424626,
+          "unit": "norm",
+          "precision": "approximate"
+        },
+        {
+          "name": "densityPerSec",
+          "value": 18.875,
+          "unit": "count",
+          "precision": "approximate"
+        },
+        {
+          "name": "distinctOnsets",
+          "value": 63,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "durationSec",
+          "value": 8,
+          "unit": "sec",
+          "precision": "exact"
+        },
+        {
+          "name": "eventCount",
+          "value": 151,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "onsetEvenness",
+          "value": 0.41721854304635764,
+          "unit": "norm",
+          "precision": "approximate"
+        },
+        {
+          "name": "pitchMaxStep",
+          "value": 24,
+          "unit": "step",
+          "precision": "exact"
+        },
+        {
+          "name": "pitchMinStep",
+          "value": -17,
+          "unit": "step",
+          "precision": "exact"
+        },
+        {
+          "name": "ratchetCount",
+          "value": 5,
+          "unit": "count",
+          "precision": "exact"
+        }
+      ],
+      "descriptors": [
+        "tuning:12-edo",
+        "tracks:6",
+        "tempo:120/1"
+      ],
+      "warnings": [],
+      "uncertainty": [
+        "structural measurements only; not a perceptual judgement",
+        "syncopation/harmonic tension are not scored here"
+      ]
+    },
+    "soundAudio": {
+      "subjectId": "baby-sound-render",
+      "framework": "sound",
+      "kind": "render",
+      "metrics": [
+        {
+          "name": "channels",
+          "value": 1,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "clippedSamples",
+          "value": 0,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "crestFactorDb",
+          "value": 17.567035715185646,
+          "unit": "db",
+          "precision": "approximate"
+        },
+        {
+          "name": "loudnessLufsApprox",
+          "value": -18.703563609408693,
+          "unit": "db",
+          "precision": "estimated"
+        },
+        {
+          "name": "peak",
+          "value": 0.95,
+          "unit": "norm",
+          "precision": "exact"
+        },
+        {
+          "name": "rms",
+          "value": 0.12571057693150722,
+          "unit": "norm",
+          "precision": "exact"
+        },
+        {
+          "name": "spectralCentroidHz",
+          "value": 556.6528365926023,
+          "unit": "hz",
+          "precision": "approximate"
+        },
+        {
+          "name": "spectralRolloff85Hz",
+          "value": 1048.828125,
+          "unit": "hz",
+          "precision": "approximate"
+        },
+        {
+          "name": "stereoCorrelation",
+          "value": 1,
+          "unit": "norm",
+          "precision": "exact"
+        },
+        {
+          "name": "transientCount",
+          "value": 1,
+          "unit": "count",
+          "precision": "approximate"
+        },
+        {
+          "name": "zeroCrossingRate",
+          "value": 0.10933333333333334,
+          "unit": "ratio",
+          "precision": "approximate"
+        }
+      ],
+      "descriptors": [
+        "sampleRate:48000",
+        "mono"
+      ],
+      "warnings": [],
+      "uncertainty": [
+        "LUFS is an RMS-based estimate, not ITU-R BS.1770 gated loudness",
+        "centroid/rolloff from first <=8192-sample window",
+        "numeric analysis is not hearing or artistic judgement"
+      ]
+    },
+    "graphicsEyes": {
+      "subjectId": "harmonic_engraving",
+      "framework": "graphics",
+      "kind": "structure",
+      "metrics": [
+        {
+          "name": "elementCount",
+          "value": 298,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "bboxWidth",
+          "value": 416.12709329471926,
+          "unit": "px",
+          "precision": "exact"
+        },
+        {
+          "name": "bboxHeight",
+          "value": 399.2649273233208,
+          "unit": "px",
+          "precision": "exact"
+        },
+        {
+          "name": "uniqueColours",
+          "value": 4,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "textCount",
+          "value": 1,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "minTextSize",
+          "value": 14,
+          "unit": "px",
+          "precision": "exact"
+        },
+        {
+          "name": "contrastMin",
+          "value": 15.86,
+          "unit": "ratio",
+          "precision": "exact"
+        },
+        {
+          "name": "contrastFailures",
+          "value": 0,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "coverageRatio",
+          "value": 1,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "negativeSpace",
+          "value": 0,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "edgeDensity",
+          "value": 0.3359,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "overlapPairs",
+          "value": 17465,
+          "unit": "count",
+          "precision": "exact"
+        },
+        {
+          "name": "symmetryScore",
+          "value": 0.953,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "weightQ1",
+          "value": 0.316,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "weightQ2",
+          "value": 0.38,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "weightQ3",
+          "value": 0.164,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "weightQ4",
+          "value": 0.14,
+          "unit": "ratio",
+          "precision": "approximate"
+        },
+        {
+          "name": "focalQuadrant",
+          "value": 2,
+          "unit": "index",
+          "precision": "estimated"
+        }
+      ],
+      "descriptors": [
+        "dense",
+        "text-legible",
+        "near-symmetric"
+      ],
+      "warnings": [
+        "bbox overlaps are numerous; check occlusion intent"
+      ],
+      "uncertainty": [
+        "visual weight is a geometric ink proxy (area x opacity); colour salience is not modelled",
+        "overlaps and coverage use axis-aligned bounding boxes, not exact shapes",
+        "symmetry compares element centroids only (mirror about the vertical axis)",
+        "text metrics approximate glyph mass from character count and size"
+      ]
+    },
+    "connect": {
+      "topology": {
+        "order": [
+          "maths_osc",
+          "gfx_hatch",
+          "w_ms__bipolar_to_norm",
+          "sound_voice"
+        ],
+        "delayFeedbackNodes": []
+      },
+      "adapters": [
+        "bipolar_to_norm"
+      ],
+      "modulationRoutes": 1,
+      "metrics": {
+        "nodeCount": 4,
+        "wireCount": 2,
+        "modulationRouteCount": 1,
+        "adapterCount": 1,
+        "feedbackNodeCount": 0,
+        "totalDelaySteps": 0,
+        "maxFanOut": 1,
+        "queueDefaultCapacity": 1024,
+        "requiredCapabilityCount": 0,
+        "taintedNodeCount": 0,
+        "seed": 42
+      },
+      "descriptors": [
+        "explicit-adapters:bipolar_to_norm",
+        "universal-modulation"
+      ],
+      "uncertainty": [
+        "Execution timing is offline-deterministic only; no real-time performance is verified or claimed.",
+        "Work/queue numbers are deterministic accounting, not wall-clock measurements.",
+        "Cross-engine float determinism is qualified with tolerances, not guaranteed bitwise."
+      ]
+    }
+  }
+}

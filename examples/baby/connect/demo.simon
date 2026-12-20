@@ -1,0 +1,8 @@
+// Checked Simon example (Layer C): shared timebase exactness over a half-open window.
+// Verified by tests/baby_connect_contribution.test.ts via check() with std.time.
+
+on go() -> { state: num, actions: list<action> } {
+  let t = time.add(time.rat(1, 4), time.rat(1, 4))
+  let ok = time.in_window(t, time.rat(0, 1), time.rat(1, 1))
+  { state: if ok { time.to_ticks(t, 960) } else { 0 }, actions: [] }
+}

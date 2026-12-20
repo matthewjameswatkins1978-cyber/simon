@@ -1,0 +1,14 @@
+// 10: Deliberately infeasible musical constraint returning an actionable diagnostic
+// max_leap = 0 forbids moving from I [0, 4, 7] to ii [2, 5, 9] because no voice can change pitch.
+
+on compose() -> list<action> {
+  let voices = [
+    voicing.voice("bass", -12, 0, 0),
+    voicing.voice("soprano", 0, 12, 0)
+  ]
+  let style = voicing.default_style([7, 0], -1)
+  match voicing.solve([[0, 4, 7], [2, 5, 9]], voices, "12-edo", style) {
+    Ok(_) => [ui.text("diagnostic", "unexpectedly feasible")],
+    Err(msg) => [ui.text("diagnostic", msg)]
+  }
+}

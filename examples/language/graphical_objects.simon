@@ -1,0 +1,39 @@
+// Graphical objects: Circle, Path, Label, and Group variants.
+
+type Graphic =
+  | Circle { radius: num, color: text }
+  | Path { steps: num, angle: num, color: text }
+  | Label { id: text, message: text }
+  | Group { count: num, scale: num }
+
+fn describe_graphic(g: Graphic) -> text {
+  match g {
+    Circle { radius, color } => "circle",
+    Path { steps, angle, color } => "path",
+    Label { id, message } => message,
+    Group { count, scale } => "group"
+  }
+}
+
+fn render_graphic(g: Graphic) -> list<action> {
+  match g {
+    Circle { radius, color } =>
+      [turtle.color(color), turtle.forward(radius), turtle.turn(90), turtle.forward(radius)],
+    Path { steps, angle, color } =>
+      [turtle.color(color), turtle.forward(steps), turtle.turn(angle)],
+    Label { id, message } =>
+      [ui.text(id, message)],
+    Group { count, scale } =>
+      [turtle.forward(count * scale)]
+  }
+}
+
+on init() -> list<action> {
+  let scene = [
+    Circle { radius: 25, color: "blue" },
+    Path { steps: 40, angle: 60, color: "rust" },
+    Label { id: "title", message: "Scene Ready" },
+    Group { count: 3, scale: 12 }
+  ]
+  flatten(map(scene, render_graphic))
+}

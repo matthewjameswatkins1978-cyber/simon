@@ -1,0 +1,9 @@
+// Consumer exercising cross-module positional, named, default, and piped calls.
+import examples.ergonomics.ergonomic_lib as lib
+
+on init() -> list<action> {
+  let a = lib.scaled_step(5)
+  let b = lib.scaled_step(dist: 5, offset: 3)
+  let c = 4 |> lib.scaled_step(scale: 3)
+  [turtle.forward(a), turtle.turn(90), turtle.forward(b), turtle.turn(90), turtle.forward(c)]
+}

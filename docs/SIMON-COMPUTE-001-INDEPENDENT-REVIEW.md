@@ -1,0 +1,17 @@
+# SIMON-COMPUTE-001 independent review — 2026-12-18
+
+Reviewed clean HEAD 5596a9bfba57e058a157cd3168f8b52ef0bf3fa2, implementation c60ac5686840230b32705e841a17ad71674e4558. Fresh Windows npm test 220/220 exit 0; creative_suite seed 42 5/5 in 35ms. Existing serial path usable. HOLD acceptance of opt-in memoisation and slice completeness; no production optimisation activation.
+
+## F01 — warm memo result sharing changes resource semantics
+Independent actual SUT:
+```simon
+fn make(n: num) -> list<num> = range(0,n)
+on run(n: num) -> list<action> = [turtle.forward(if make(n) == make(n) {1} else {0})]
+```
+check valid, valueReuseEligible true. For event run payload 10, fresh serial fuelUsed=48, first cached plan=48, warm plan=38 (hits=3). At override maxFuel=47, serial fails FUEL_EXHAUSTED, cached succeeds and emits turtle.forward(1). Cause: evaluator valuesEqual short-circuits on object identity; returning shared frozen cached values changes subsequent structural equality fuel. Likewise argument aliasing may alter fuel within a function; serialisation alone doesn't distinguish shared vs equal-but-distinct structures. Compound records can also have observable traversal order; freezeCloneSimonValue uses normal objects (special property keys need care). Most economical repair: restrict opt-in reusable calls to scalar primitive arguments/results, including nested-call safety, or prove full structural/alias-aware equivalence. Do not change serial logical fuel silently. Add counterexample plus alias/record/order/limits negative controls; distinguish encoded payload bytes from actual heap footprint. Also review trustworthy host callback/limit inputs and retain max budget constraints. Remeasure crossover on eligible real workloads.
+
+## F02 — incomplete dependency slice falsely appears complete
+Independent actual SUT: module opt.helper contains 'export fn keep_pos(x: num) -> num = x+1'; source 'import opt.helper as h\non run(x: num) -> list<action> = [turtle.forward(h.keep_pos(x))]'. check valid; describeSlice(targets:['run']) declarations only handler:run, truncated false/false, omitted 0. Also local helper(x) called by handler run, maxDepth=0 returns only run with no truncation. Unknown target yields empty/no truncation. Current walker uses raw names while imported table uses moduleId:name; skips depth cut without flag, doesn't visit RecordUpdateExpr base; repair text claims patchNode(checked,nodeId,replacement) though actual signature requires revision as second arg. Use authoritative resolved identities (including scoped imports/callbacks) and dependency contracts; explicit incomplete/unresolved/depth metadata; include actual relevant callable/library/type contracts, correct patch signature; do not equate tiny signature-only slice with comparable complete prompt. Preserve authority and deterministic byte caps (define compact vs structured payload/coreReference budget explicitly). Port meaningful closure oracles requiring actual dependencies, not just target present; rerun token measurements with equivalent informational content. No live-model claims.
+
+## Next
+Targeted COMPUTE-001A on architecture/intelligent-compute. Preserve default unoptimised path; no workers, no release/merge to main, no creative implementation until acceptance. Keep Pi lanes untouched. Evidence: tests pass, but original benchmark and token benefits remain experimental and not qualified for unrestricted use.

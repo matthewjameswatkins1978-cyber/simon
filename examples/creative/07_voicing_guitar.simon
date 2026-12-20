@@ -1,0 +1,36 @@
+// 07: Globally optimised 4-string guitar chord progression (I-vi-IV-V-I)
+// Uses voicing.solve_guitar with explicit fretboard span and hand-shift costs.
+
+type AudioEv = {
+  track: text, wave: text, param: num, ratio: num, step: num, startSec: num, durSec: num, gain: num
+}
+
+fn strum_events_at(idx: num, steps_list: list<list<num>>) -> list<AudioEv> {
+  let steps = at(steps_list, idx)
+  let t0 = idx * 0.6
+  [
+    { track: "d", wave: "pd", param: 0.30, ratio: 1, step: at(steps, 0), startSec: t0,        durSec: 0.54, gain: 0.16 },
+    { track: "g", wave: "pd", param: 0.25, ratio: 1, step: at(steps, 1), startSec: t0 + 0.02, durSec: 0.52, gain: 0.15 },
+    { track: "b", wave: "fm", param: 1.1,  ratio: 2, step: at(steps, 2), startSec: t0 + 0.04, durSec: 0.50, gain: 0.14 },
+    { track: "e", wave: "fm", param: 0.9,  ratio: 2, step: at(steps, 3), startSec: t0 + 0.06, durSec: 0.48, gain: 0.14 }
+  ]
+}
+
+on compose() -> list<action> {
+  let voices = [
+    voicing.voice("d", -10, 20, 8),
+    voicing.voice("g", -5, 25, 8),
+    voicing.voice("b", -1, 28, 8),
+    voicing.voice("e", 4, 32, 8)
+  ]
+  let style = voicing.default_style([7, 0], -1)
+  let guitar = voicing.guitar([-10, -5, -1, 4], 15, 4)
+  let chords = [[0, 4, 7], [9, 0, 4], [5, 9, 0], [7, 11, 2], [0, 4, 7]]
+  match voicing.solve_guitar(chords, voices, "12-edo", style, guitar) {
+    Ok(sol) => {
+      let events = flatten(map_ctx(range(0, len(sol.steps)), sol.steps, strum_events_at))
+      [audio.render_wav("voicing_guitar_12edo", "adaa2-lut", "12-edo", 48000, 3.0, events)]
+    },
+    Err(_) => []
+  }
+}

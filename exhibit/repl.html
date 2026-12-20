@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>SIMON // Transactional Browser REPL</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #111318; color: #eef1f7; margin: 0; padding: 1.5rem; }
+    h1 { margin: 0 0 1rem; font-size: 1.2rem; color: #f4b942; }
+    h2 { margin: 0 0 0.5rem; font-size: 1rem; color: #88c0d0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
+    .panel { background: #191d26; border: 1px solid #2f3748; border-radius: 6px; padding: 1rem; }
+    .rev { font-size: 0.78rem; color: #9aa7bf; margin-bottom: 0.5rem; }
+    textarea { width: 100%; background: #0b0e14; color: #eef1f7; border: 1px solid #2f3748; border-radius: 4px; padding: 0.5rem; font-family: inherit; font-size: 0.85rem; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; }
+    button { background: #0d1016; color: #eef1f7; border: 1px solid #2f3748; border-radius: 4px; padding: 0.3rem 0.6rem; font-family: inherit; cursor: pointer; }
+    button:hover { border-color: #f4b942; }
+    .output { background: #0d1016; border: 1px solid #2f3748; border-radius: 4px; padding: 0.5rem; min-height: 4rem; white-space: pre-wrap; margin: 0; font-size: 0.82rem; }
+  </style>
+</head>
+<body>
+  <h1>SIMON // TRANSACTIONAL BROWSER REPL (PROOF OF ARCHITECTURE)</h1>
+  <div class="grid">
+    <section id="repl-a" class="panel" role="group" aria-label="Session A"></section>
+    <section id="repl-b" class="panel" role="group" aria-label="Session B"></section>
+  </div>
+  <script type="module" src="./repl.bundle.js"></script>
+</body>
+</html>

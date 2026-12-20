@@ -1,5 +1,7 @@
 # Simon Modular Multimedia Architecture
 
+> **Current creative product direction (18 December 2026):** [SIMON-BABY-001 — the Simon Baby Collection](SIMON-BABY-001.md), tracked in [GitHub issue #4](https://github.com/matthewjameswatkins1978-cyber/simon/issues/4). The four optional façades build on the three-layer architecture below; this brief governs the next design/reuse audit. Existing accepted semantics and authority boundaries remain unchanged.
+
 ## 1. Three-Layer Separation
 
 Simon is structured as three separable layers so embedding applications only load and expose what they need:

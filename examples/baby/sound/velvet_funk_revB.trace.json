@@ -1,0 +1,93 @@
+{
+  "id": "velvet_funk_revB",
+  "revision": "B — per listening verdict 19 Dec",
+  "changes": [
+    "alternating keys stabs shortened to 1/8 gate (breathing room)",
+    "keys velocity × 0.7 in section C under high lead",
+    "decisive final ensemble hit (bass + keys + snare accent)",
+    "bass and drums unchanged for A/B comparison"
+  ],
+  "renderSettings": {
+    "sampleRate": 22050,
+    "maxSeconds": 30
+  },
+  "render": {
+    "sha256": "c32cdc75ccf1291526c41eea5f2bb706f01beb1019b0ec5c4bbe86594eec5ddc",
+    "frames": 486000,
+    "peak": 0.95,
+    "rms": 0.15119335674284232,
+    "clippedSamples": 0
+  },
+  "midi": {
+    "bytes": 2595,
+    "sha256": "a05f0c9c6d7c6f8bc887192ce9e78a30b88f86362a6e06962e2b62008201ee50"
+  },
+  "structure": {
+    "eventCount": {
+      "value": 320,
+      "unit": "count",
+      "precision": "exact"
+    },
+    "densityPerSec": {
+      "value": 14.518518518518517,
+      "unit": "count",
+      "precision": "approximate"
+    },
+    "distinctOnsets": {
+      "value": 150,
+      "unit": "count",
+      "precision": "exact"
+    },
+    "onsetEvenness": {
+      "value": 0.46875,
+      "unit": "norm",
+      "precision": "approximate"
+    },
+    "pitchMinStep": {
+      "value": -22,
+      "unit": "step",
+      "precision": "exact"
+    },
+    "pitchMaxStep": {
+      "value": 33,
+      "unit": "step",
+      "precision": "exact"
+    },
+    "averageVelocity": {
+      "value": 0.6459383437499997,
+      "unit": "norm",
+      "precision": "approximate"
+    },
+    "accentCount": {
+      "value": 25,
+      "unit": "count",
+      "precision": "exact"
+    },
+    "ratchetCount": {
+      "value": 11,
+      "unit": "count",
+      "precision": "exact"
+    },
+    "durationSec": {
+      "value": 22.040816326530614,
+      "unit": "sec",
+      "precision": "exact"
+    }
+  },
+  "harmony": {
+    "tensionIndex": 0.25,
+    "pcs": 9
+  },
+  "syncopation": {
+    "offBeatShare": 0.63125
+  },
+  "pocket": {
+    "hitRate": 0.9722222222222222,
+    "sdOffsetMs": 5.3821289619263215
+  },
+  "contrast": {
+    "maxDensity": 10.5625,
+    "minDensity": 2,
+    "ratio": 5.28125
+  }
+}
