@@ -35,12 +35,16 @@
   },
   "midi1": {
     "bytes": 1200,
-    "sha256": "e927608c1fedcb29da5ff9f2da280308eb8c6ebeb4519d06a2f448964bd67b72"
+    "sha256": "e927608c1fedcb29da5ff9f2da280308eb8c6ebeb4519d06a2f448964bd67b72",
+    "conversionLossesReported": 6
   },
-  "midi2": {
-    "mcfBytes": 3265,
-    "umpEvents": 314,
-    "mcfSha256": "37ebb757ccaad8e5b7e71f0350e0c5a4153a4d0a12a13a51dc068180e5ffd600"
+  "midi2Ump": {
+    "standard": "M2-104-UM (MT=0x4 64-bit Channel Voice)",
+    "umpPackets": 314,
+    "umpWords": 628,
+    "umpBytes": 2512,
+    "umpSha256": "297d3233ab1f797a802b1e3ea87da1286c51e04648b95c10a97c103f0136865d",
+    "clipFileStatus": "M2-116-U SMF2CLIP deferred; internal timed-UMP fixture quarantined"
   },
   "pocket": {
     "hitRate": 0.5833333333333334,

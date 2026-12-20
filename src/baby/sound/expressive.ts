@@ -269,17 +269,23 @@ export function expressiveToUmp(events: readonly ExpressiveEvent[], ppq = 480): 
       msgs.push({ kind: "controlChange", group: e.group, channel: e.channel, controller: e.controller, data: e.value });
       continue;
     }
-    // Note event → Note On + (implicit) Note Off at onset + duration
-    // Pitch bend: attribute type 2 (pitch 7.25) carries per-note bend
-    const attrType = e.pitchBend !== 0x80000000 ? 2 : 0;
-    const attr = attrType === 2 ? (e.pitchBend >>> 16) & 0xffff : 0;
+    // Note event → Note On + optional Poly Pressure + Note Off + optional Channel Pitch Bend
+    // Microtonal tuningCents uses M2-104-UM Attribute Type 0x03 (Pitch 7.9: 7-bit semitone + 9-bit fraction)
+    let attrType = 0;
+    let attr = 0;
+    if (e.tuningCents !== 0) {
+      attrType = 0x03;
+      const pitchSemis = Math.min(127.998046875, Math.max(0, e.note + e.tuningCents / 100));
+      attr = Math.min(0xffff, Math.max(0, Math.round(pitchSemis * 512)));
+    }
     msgs.push({
       kind: "noteOn", group: e.group, channel: e.channel,
       note: e.note, velocity: e.velocity,
       attributeType: attrType, attribute: attr,
     });
     if (e.pressure > 0) {
-      msgs.push({ kind: "polyPressure", group: e.group, channel: e.channel, note: e.note, pressure: e.pressure });
+      const pressure32 = (((e.pressure & 0xffff) << 16) | (e.pressure & 0xffff)) >>> 0;
+      msgs.push({ kind: "polyPressure", group: e.group, channel: e.channel, note: e.note, pressure: pressure32 });
     }
     msgs.push({
       kind: "noteOff", group: e.group, channel: e.channel,

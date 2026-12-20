@@ -6,7 +6,11 @@ import {
   articulationToId, expressiveToUmp, makeControlEvent, makeNoteEvent,
   resolveOverlaps, sortExpressiveEvents, type ExpressiveEvent,
 } from "../src/baby/sound/expressive.js";
-import { decodeMcf, encodeMcf } from "../src/baby/sound/mcf.js";
+import {
+  decodeExperimentalTimedUmp,
+  encodeExperimentalTimedUmp,
+  EXPERIMENTAL_TIMED_UMP_QUARANTINED,
+} from "../src/baby/sound/mcf.js";
 
 const rat = (n: number, d = 1) => makeRat(n, d, undefined, "DIVISION_BY_ZERO");
 
@@ -85,27 +89,30 @@ test("Baby Sound expressive: UMP conversion produces correct messages", () => {
   assert.ok(kinds.includes("pitchBend"), "has pitchBend");
 });
 
-test("Baby Sound MCF: encode/decode round-trip preserves events", () => {
+test("Baby Sound quarantined timed-UMP container: round-trip preserves MT=0x2 and MT=0x4 packets", () => {
+  assert.equal(EXPERIMENTAL_TIMED_UMP_QUARANTINED, true);
   const events = [
-    { deltaTicks: 0, words: [0x20950000, 0x3C000000] }, // dummy Note On
-    { deltaTicks: 240, words: [0x20850000, 0x3C000000] }, // dummy Note Off
-    { deltaTicks: 0, words: [0x20B50000, 0x4A000000, 0xDEADBEEF] }, // CC
+    { deltaTicks: 0, words: [0x40953c00, 0x80000000] },   // MT=0x4 64-bit Note On (2 words)
+    { deltaTicks: 240, words: [0x40853c00, 0x00000000] }, // MT=0x4 64-bit Note Off (2 words)
+    { deltaTicks: 0, words: [0x20934864] },               // MT=0x2 32-bit MIDI 1.0 Note On (1 word)
   ];
-  const encoded = encodeMcf(events);
-  const decoded = decodeMcf(encoded);
-  assert.equal(decoded.format, 2);
+  const encoded = encodeExperimentalTimedUmp(events);
+  const decoded = decodeExperimentalTimedUmp(encoded);
+  assert.equal(decoded.experimentalQuarantined, true);
   assert.equal(decoded.ppq, 480);
   assert.equal(decoded.events.length, 3);
-  assert.deepEqual(decoded.events[0]!.words, [0x20950000, 0x3C000000]);
-  assert.deepEqual(decoded.events[1]!.words, [0x20850000, 0x3C000000]);
-  assert.deepEqual(decoded.events[2]!.words, [0x20B50000, 0x4A000000, 0xDEADBEEF]);
+  assert.deepEqual(decoded.events[0]!.words, [0x40953c00, 0x80000000]);
+  assert.deepEqual(decoded.events[1]!.words, [0x40853c00, 0x00000000]);
+  assert.deepEqual(decoded.events[2]!.words, [0x20934864]);
   assert.equal(decoded.events[0]!.deltaTicks, 0);
   assert.equal(decoded.events[1]!.deltaTicks, 240);
 });
 
-test("Baby Sound MCF: malformed data fails closed", () => {
-  assert.throws(() => decodeMcf(new Uint8Array(5)), /too small|at least/);
-  assert.throws(() => decodeMcf(new Uint8Array([0x58, 0x58, 0x58, 0x58, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])), /RMID/);
-  assert.throws(() => encodeMcf([{ deltaTicks: -1, words: [0] }]), /deltaTicks/);
-  assert.throws(() => encodeMcf([{ deltaTicks: 0, words: [] }]), /words/);
+test("Baby Sound quarantined timed-UMP container: malformed data and wrong word counts fail closed", () => {
+  assert.throws(() => decodeExperimentalTimedUmp(new Uint8Array(5)), /at least 12 bytes/);
+  assert.throws(() => decodeExperimentalTimedUmp(new Uint8Array(12)), /SUMP/);
+  assert.throws(() => encodeExperimentalTimedUmp([{ deltaTicks: -1, words: [0x20903c64] }]), /deltaTicks/);
+  assert.throws(() => encodeExperimentalTimedUmp([{ deltaTicks: 0, words: [] }]), /words/);
+  // MT=0x4 with 3 words must be rejected (M2-104-UM MT=0x4 is strictly 2 words)
+  assert.throws(() => encodeExperimentalTimedUmp([{ deltaTicks: 0, words: [0x40903c00, 0x80000000, 0] }]), /word count mismatch/);
 });

@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { check, DEFAULT_LIMITS, format, inspect, isValidModuleId, ModuleResolver, patchNode, plan } from "./core/index.js";
+import { EXHIBIT_MANIFEST } from "./host/exhibit-capabilities.js";
 import { REFERENCE_MANIFEST } from "./host/reference-capabilities.js";
 import { createDefaultEcosystem, validateLibraryEcosystem } from "./library/index.js";
 import { startTerminalRepl } from "./repl/terminal.js";
@@ -149,7 +150,7 @@ if (cmd === "repl") {
   startTerminalRepl({ withStdlib: useStd, ...(moduleResolver ? { moduleResolver } : {}) });
 } else {
   if (!cmd || !filePath) {
-    console.error("Usage: simon <repl|doctor|check|format|inspect|plan|patch> [file.simon] [--std] [--module-dir dir] [--module id=path] [--event ev] [--payload json] [--state json] [--holes|--caps|--modules|--at N] [--rev sha] [--node id] [--replace expr]");
+    console.error("Usage: simon <repl|doctor|check|format|inspect|plan|patch> [file.simon] [--std] [--exhibit] [--module-dir dir] [--module id=path] [--event ev] [--payload json] [--state json] [--holes|--caps|--modules|--at N] [--rev sha] [--node id] [--replace expr]");
     process.exit(1);
   }
 
@@ -173,8 +174,9 @@ if (rootStat.size > DEFAULT_LIMITS.maxSourceBytes) {
 }
 const source = fs.readFileSync(filePath, "utf8");
 const useStd = process.argv.includes("--std");
+const useExhibit = process.argv.includes("--exhibit");
 const checked = check(source, {
-  manifest: REFERENCE_MANIFEST,
+  manifest: useExhibit ? EXHIBIT_MANIFEST : REFERENCE_MANIFEST,
   libraries: useStd ? ALL_STD_LIBRARIES : [],
   ...(moduleResolver ? { moduleResolver } : {}),
 });
