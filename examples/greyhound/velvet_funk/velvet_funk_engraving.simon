@@ -1,5 +1,6 @@
-// Greyhound 0.1 Stage B Featured Exhibit: Velvet Funk Living Musical Engraving
-// Driven by actual checked Simon computation and Velvet Funk's 98 BPM cue timeline.
+// Greyhound 0.1 Featured Exhibit: Velvet Funk Living Musical Engraving
+// Driven by checked Simon computation synchronized to Velvet Funk's 98 BPM score cues,
+// structural sections, rhythmic impulses, RMS energy, and WAV spectral centroid.
 
 type VelvetFrame = {
   t_sec: num,
@@ -13,6 +14,8 @@ type VelvetFrame = {
   lead_pitch: num,
   lead_vel: num,
   chord_energy: num,
+  rms_energy: num,
+  spectral_brightness: num,
   density: num,
   palette: text
 }
@@ -29,6 +32,8 @@ type VelvetCtx = {
   lead_pitch: num,
   lead_vel: num,
   chord_energy: num,
+  rms_energy: num,
+  spectral_brightness: num,
   density: num,
   c_bass: text,
   c_kick: text,
@@ -37,7 +42,8 @@ type VelvetCtx = {
   c_lead: text,
   sides: num,
   hat_count: num,
-  lead_pts: num
+  lead_pts: num,
+  corona_rays: num
 }
 
 fn palette_bass(p: text) -> text {
@@ -68,15 +74,15 @@ fn section_sides(sec: text, bass_pitch: num) -> num {
 fn bass_ring_seg(idx: num, ctx: VelvetCtx) -> list<action> {
   let two_pi = 2 * math.pi()
   let rot = ctx.beat * 0.14 + ctx.bass_pitch * 0.05
-  let r_base = if ctx.section == "B" { 44 } else { 54 }
-  let r = r_base + ctx.bass_vel * 16 + ctx.chord_energy * 8
+  let r_base = if ctx.section == "B" { 42 } else { 52 }
+  let r = r_base + ctx.bass_vel * 14 + ctx.chord_energy * 7 + ctx.rms_energy * 9
   let a0 = (idx / ctx.sides) * two_pi + rot
   let a1 = ((idx + 1) / ctx.sides) * two_pi + rot
   let x1 = cos(a0) * r
   let y1 = sin(a0) * r
   let x2 = cos(a1) * r
   let y2 = sin(a1) * r
-  let w = 1.4 + ctx.bass_vel * 2.4
+  let w = 1.3 + ctx.bass_vel * 2.0 + ctx.rms_energy * 0.9
   [gfx.segment(x1, y1, x2, y2, ctx.c_bass, w)]
 }
 
@@ -85,7 +91,7 @@ fn kick_spoke_seg(idx: num, ctx: VelvetCtx) -> list<action> {
     let two_pi = 2 * math.pi()
     let a = (idx / ctx.sides) * two_pi + ctx.beat * 0.14 + ctx.bass_pitch * 0.05
     let r_in = 14 + ctx.kick * 10
-    let r_out = 36 + ctx.kick * 28
+    let r_out = 36 + ctx.kick * 26 + ctx.rms_energy * 8
     [gfx.segment(cos(a) * r_in, sin(a) * r_in, cos(a) * r_out, sin(a) * r_out, ctx.c_kick, 1.2 + ctx.kick * 2.2)]
   }
 }
@@ -105,19 +111,34 @@ fn snare_hatch_seg(idx: num, ctx: VelvetCtx) -> list<action> {
 
 fn hat_tick_seg(idx: num, ctx: VelvetCtx) -> list<action> {
   let two_pi = 2 * math.pi()
-  let a = (idx / ctx.hat_count) * two_pi - ctx.beat * 0.06
-  let r0 = 86
-  let tick_len = 4 + ctx.hihat * 12
+  let a = (idx / ctx.hat_count) * two_pi - ctx.beat * (0.06 + ctx.spectral_brightness * 0.05)
+  let r0 = 86 + ctx.rms_energy * 4
+  let tick_len = 3.5 + ctx.hihat * 10 + ctx.spectral_brightness * 6
   let r1 = r0 + tick_len
-  let w = 0.7 + ctx.hihat * 1.3
+  let w = 0.7 + ctx.hihat * 1.1 + ctx.spectral_brightness * 0.5
   [gfx.segment(cos(a) * r0, sin(a) * r0, cos(a) * r1, sin(a) * r1, ctx.c_hat, w)]
+}
+
+fn spectral_corona_seg(idx: num, ctx: VelvetCtx) -> list<action> {
+  let two_pi = 2 * math.pi()
+  let a0 = (idx / ctx.corona_rays) * two_pi + ctx.beat * 0.22
+  let flare = 6 + ctx.spectral_brightness * 22 + ctx.rms_energy * 8
+  let r_inner = 22 + ctx.rms_energy * 6
+  let r_outer = r_inner + flare
+  let skew = (ctx.spectral_brightness - 0.3) * 0.18
+  let x1 = cos(a0) * r_inner
+  let y1 = sin(a0) * r_inner
+  let x2 = cos(a0 + skew) * r_outer
+  let y2 = sin(a0 + skew) * r_outer
+  let w = 0.65 + ctx.spectral_brightness * 1.35
+  [gfx.segment(x1, y1, x2, y2, ctx.c_snare, w)]
 }
 
 fn lead_wave_seg(idx: num, ctx: VelvetCtx) -> list<action> {
   let u0 = (idx / ctx.lead_pts) * 2 - 1
   let u1 = ((idx + 1) / ctx.lead_pts) * 2 - 1
-  let amp = 8 + ctx.lead_vel * 24
-  let freq = 2.2 + (ctx.lead_pitch + 12) * 0.08
+  let amp = 7 + ctx.lead_vel * 22 + ctx.spectral_brightness * 6
+  let freq = 2.2 + (ctx.lead_pitch + 12) * 0.08 + ctx.spectral_brightness * 0.9
   let y_shift = -ctx.lead_pitch * 0.9
   let x1 = u0 * 78
   let x2 = u1 * 78
@@ -132,6 +153,7 @@ on render(e: VelvetFrame) -> list<action> {
   let hat_count = 12 + e.density * 8
   let lead_pts = 10 + e.density * 6
   let snare_count = if e.section == "fill" { 7 } else { 3 + e.density }
+  let corona_rays = 6 + e.density * 4
   let ctx = {
     t_sec: e.t_sec,
     beat: e.beat,
@@ -144,6 +166,8 @@ on render(e: VelvetFrame) -> list<action> {
     lead_pitch: e.lead_pitch,
     lead_vel: e.lead_vel,
     chord_energy: e.chord_energy,
+    rms_energy: e.rms_energy,
+    spectral_brightness: e.spectral_brightness,
     density: e.density,
     c_bass: palette_bass(e.palette),
     c_kick: palette_kick(e.palette),
@@ -152,14 +176,16 @@ on render(e: VelvetFrame) -> list<action> {
     c_lead: palette_lead(e.palette),
     sides: sides,
     hat_count: hat_count,
-    lead_pts: lead_pts
+    lead_pts: lead_pts,
+    corona_rays: corona_rays
   }
   let bass_segs = range(0, sides) |> map_ctx(ctx, bass_ring_seg) |> flatten()
   let kick_segs = range(0, sides) |> map_ctx(ctx, kick_spoke_seg) |> flatten()
   let snare_segs = range(0, snare_count) |> map_ctx(ctx, snare_hatch_seg) |> flatten()
   let hat_segs = range(0, hat_count) |> map_ctx(ctx, hat_tick_seg) |> flatten()
+  let corona_segs = range(0, corona_rays) |> map_ctx(ctx, spectral_corona_seg) |> flatten()
   let lead_segs = range(0, lead_pts) |> map_ctx(ctx, lead_wave_seg) |> flatten()
-  let kf_bass = anim.keyframe(0, 1, cos(e.beat * 0.7) * (24 + e.bass_vel * 20), sin(e.beat * 0.7) * (24 + e.bass_vel * 20), 0.9 + e.kick * 0.8, 0, ctx.c_kick)
-  let kf_lead = anim.keyframe(0, 1, sin(e.beat * 1.1) * 42, -e.lead_pitch * 0.9, 0.7 + e.lead_vel * 0.9, 0, ctx.c_lead)
-  concat(concat(concat(bass_segs, kick_segs), concat(snare_segs, hat_segs)), concat(lead_segs, [kf_bass, kf_lead]))
+  let kf_bass = anim.keyframe(0, 1, cos(e.beat * 0.7) * (24 + e.bass_vel * 20), sin(e.beat * 0.7) * (24 + e.bass_vel * 20), 0.9 + e.kick * 0.8 + e.rms_energy * 0.3, 0, ctx.c_kick)
+  let kf_lead = anim.keyframe(0, 1, sin(e.beat * 1.1) * 42, -e.lead_pitch * 0.9, 0.7 + e.lead_vel * 0.9 + e.spectral_brightness * 0.4, 0, ctx.c_lead)
+  concat(concat(concat(bass_segs, kick_segs), concat(snare_segs, hat_segs)), concat(corona_segs, concat(lead_segs, [kf_bass, kf_lead])))
 }

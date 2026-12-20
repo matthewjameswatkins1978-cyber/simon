@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import test from "node:test";
-import { createAudioMasterClock, GREYHOUND_PROTOCOL_VERSION, validateFrameEvent } from "../src/greyhound/index.js";
+import { exportCartridge } from "../src/cartridge/codec.js";
+import { CARTRIDGE_SCHEMA_VERSION } from "../src/cartridge/schema.js";
+import {
+  admitExhibitDescriptor,
+  createAudioMasterClock,
+  createGreyhoundWorkerCore,
+  GREYHOUND_PROTOCOL_VERSION,
+  planToSafeSvgScene,
+  validateFrameEvent,
+} from "../src/greyhound/index.js";
+import { ALL_STD_LIBRARIES } from "../src/stdlib/index.js";
 
 test("R03 protocol: accepts state event with audioState and clockSource", () => {
   assert.equal(
@@ -80,4 +91,74 @@ test("R03 async audio token guard: stale async completions after pause/stop/rese
   state = "disposed";
   assert.equal(await p2, false);
   assert.equal(startedCount, 0);
+});
+
+test("Cookbook §8 Pulse Ring minimal example: compiles, exports cartridge, admits descriptor, and steps in Greyhound worker", () => {
+  const source = `
+fn spoke(i: num, ctx: { n: num, phase: num, radius: num, ink: text }) -> list<action> {
+  let a = (i / ctx.n) * 2 * math.pi() + ctx.phase
+  [gfx.segment(0, 0, cos(a) * ctx.radius, sin(a) * ctx.radius, ctx.ink, 1.8)]
+}
+
+on render(e: { phase: num, spokes: num, radius: num }) -> list<action> {
+  let ctx = { n: e.spokes, phase: e.phase, radius: e.radius, ink: "#f4b942" }
+  range(0, e.spokes) |> map_ctx(ctx, spoke) |> flatten()
+}
+`;
+  const cart = exportCartridge({
+    schema: CARTRIDGE_SCHEMA_VERSION,
+    metadata: { title: "Pulse Ring", author: "Your Name", license: "MIT" },
+    source,
+    modules: [],
+    libraries: ALL_STD_LIBRARIES.map((l) => l.id),
+    capabilities: { required: ["gfx.segment"] },
+    presentation: { entryEvent: "render", canvas: { width: 480, height: 480, background: "#111318" }, role: "exhibit" },
+    seed: 1,
+    initialState: null,
+    assets: {},
+  });
+  assert.equal(cart.ok, true);
+  if (!cart.ok) return;
+
+  const cartBytes = Buffer.from(cart.json, "utf8");
+  const rawSha256 = `sha256:${crypto.createHash("sha256").update(cartBytes).digest("hex")}`;
+  const descriptor = {
+    schema: "greyhound.exhibit.v1",
+    id: "pulse-ring",
+    title: "Pulse Ring",
+    description: "Interactive radial spoke engraving computed in checked Simon.",
+    attribution: { author: "Your Name", license: "MIT" },
+    poster: { path: "pulse_ring.poster.svg", width: 480, height: 480, alt: "Twelve radial golden spokes on dark paper." },
+    fallback: { summary: "Radial spoke engraving with adjustable spoke count and radius.", mediaPath: "pulse_ring.poster.svg" },
+    profile: "basic",
+    playerVersion: "0.1.0",
+    cartridge: {
+      path: "pulse_ring.cartridge.json",
+      rawSha256,
+      canonicalDigest: cart.digest,
+      bytes: cartBytes.byteLength,
+    },
+    controls: [
+      { id: "spokes", type: "number", label: "Spokes", event: "render", param: "spokes", min: 4, max: 24, step: 2, initial: 12 },
+      { id: "radius", type: "number", label: "Radius", event: "render", param: "radius", min: 40, max: 110, step: 5, initial: 90 },
+    ],
+    presentation: { mode: "svg", width: 480, height: 480, maxFps: 60, maxDurationSec: 60, reducedMotion: "manual-step" },
+  };
+  assert.equal(admitExhibitDescriptor(descriptor).ok, true);
+
+  const core = createGreyhoundWorkerCore();
+  const loaded = core.handle({
+    kind: "load",
+    incarnation: 1,
+    cartridgeJson: cart.json,
+    expectedCanonicalDigest: cart.digest,
+    entryEvent: "render",
+    initialPayload: { phase: 0, spokes: 12, radius: 90 },
+  });
+  assert.equal(loaded.ok, true);
+  if (loaded.ok && loaded.kind === "loaded") {
+    const scene = planToSafeSvgScene(loaded.plan as never);
+    assert.equal(scene.ok, true);
+    if (scene.ok) assert.equal(scene.scene.elements.length, 12);
+  }
 });

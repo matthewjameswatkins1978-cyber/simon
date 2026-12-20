@@ -115,6 +115,8 @@ test("Stage B velvet_funk_engraving: loads once, renders all sections, and refle
     lead_pitch: 7,
     lead_vel: 0.75,
     chord_energy: 0.4,
+    rms_energy: 0.62,
+    spectral_brightness: 0.48,
     density: 2,
     palette: "toolglass-warm",
   };
@@ -148,6 +150,22 @@ test("Stage B velvet_funk_engraving: loads once, renders all sections, and refle
   if (sceneWarm.ok && sceneCobalt.ok) {
     assert.notDeepEqual(sceneWarm.scene.elements, sceneCobalt.scene.elements);
     assert.ok(sceneCobalt.scene.elements.length > sceneWarm.scene.elements.length);
+  }
+
+  // Spectral brightness & RMS energy modulate engraving geometry deterministically
+  const stepBright = core.handle({
+    kind: "step",
+    incarnation: 1,
+    event: "render",
+    payload: { ...basePayload, rms_energy: 0.95, spectral_brightness: 0.92 },
+  });
+  assert.equal(stepBright.ok, true);
+  if (stepBright.ok && stepBright.kind === "stepped" && sceneWarm.ok) {
+    const sceneBright = planToSafeSvgScene(stepBright.plan as never);
+    assert.equal(sceneBright.ok, true);
+    if (sceneBright.ok) {
+      assert.notDeepEqual(sceneWarm.scene.elements, sceneBright.scene.elements);
+    }
   }
 });
 

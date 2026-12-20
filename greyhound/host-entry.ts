@@ -9,6 +9,18 @@ import {
   validateFrameEvent,
 } from "../src/greyhound/protocol.js";
 
+declare const __GREYHOUND_FRAME_SHA256__: string | undefined;
+declare const __GREYHOUND_FRAME_BYTES__: number | undefined;
+declare const __GREYHOUND_WORKER_SHA256__: string | undefined;
+declare const __GREYHOUND_WORKER_BYTES__: number | undefined;
+
+const PINNED_FRAME_SHA256 = typeof __GREYHOUND_FRAME_SHA256__ === "string" ? __GREYHOUND_FRAME_SHA256__ : "";
+const PINNED_FRAME_BYTES = typeof __GREYHOUND_FRAME_BYTES__ === "number" ? __GREYHOUND_FRAME_BYTES__ : 0;
+const PINNED_WORKER_SHA256 = typeof __GREYHOUND_WORKER_SHA256__ === "string" ? __GREYHOUND_WORKER_SHA256__ : "";
+const PINNED_WORKER_BYTES = typeof __GREYHOUND_WORKER_BYTES__ === "number" ? __GREYHOUND_WORKER_BYTES__ : 0;
+
+const JS_MIME_TYPES = ["application/javascript", "text/javascript"] as const;
+
 export interface GreyhoundMountOptions {
   readonly baseUrl?: string;
   readonly frameUrl: string;
@@ -40,7 +52,6 @@ export function mount(
   const baseUrl = options.baseUrl ?? window.location.href;
   const resolvedFrameUrl = new URL(options.frameUrl, baseUrl);
   const frameOrigin = resolvedFrameUrl.origin;
-  const isDistinctOrigin = frameOrigin !== window.location.origin && frameOrigin !== "null";
 
   let state: GreyhoundPlayerState = "poster";
   let playheadSec = 0;
@@ -48,7 +59,6 @@ export function mount(
   let disposed = false;
   let abortController: AbortController | null = null;
   let iframe: HTMLIFrameElement | null = null;
-  let stagingHost: HTMLElement | null = null;
   let port: MessagePort | null = null;
   let observer: IntersectionObserver | null = null;
   let seq = 0;
@@ -83,8 +93,6 @@ export function mount(
     port = null;
     iframe?.remove();
     iframe = null;
-    stagingHost?.remove();
-    stagingHost = null;
     defaultLeaseManager.release(`${descriptor.id}:${incarnation}`);
     if (!disposed) {
       renderPoster(errorText);
@@ -109,16 +117,46 @@ export function mount(
     img.style.aspectRatio = `${descriptor.poster.width} / ${descriptor.poster.height}`;
 
     const caption = document.createElement("figcaption");
-    caption.textContent = `${descriptor.title} — ${descriptor.description}`;
+    caption.style.marginTop = "0.75rem";
+    caption.style.fontSize = "0.95rem";
+    caption.style.lineHeight = "1.5";
+    caption.textContent = `${descriptor.title} — ${descriptor.description} (${descriptor.attribution.author} · ${descriptor.attribution.license})`;
+
+    const actionsRow = document.createElement("div");
+    actionsRow.className = "gh-poster-actions";
+    actionsRow.style.marginTop = "0.75rem";
+    actionsRow.style.display = "flex";
+    actionsRow.style.flexWrap = "wrap";
+    actionsRow.style.gap = "0.75rem";
+    actionsRow.style.alignItems = "center";
 
     const activateBtn = document.createElement("button");
     activateBtn.type = "button";
     activateBtn.className = "gh-activate-btn";
+    activateBtn.setAttribute("data-greyhound-activate", "");
     activateBtn.textContent = errorText ? "Retry Exhibit" : "Load & Play Exhibit";
     activateBtn.setAttribute("aria-label", `Load and play ${descriptor.title}`);
+    activateBtn.style.background = "#181a1f";
+    activateBtn.style.color = "#f4b942";
+    activateBtn.style.border = "1px solid #394256";
+    activateBtn.style.borderRadius = "4px";
+    activateBtn.style.padding = "0.5rem 1rem";
+    activateBtn.style.fontWeight = "600";
+    activateBtn.style.cursor = "pointer";
     activateBtn.addEventListener("click", () => {
       void handle.play();
     });
+    actionsRow.appendChild(activateBtn);
+
+    if (descriptor.fallback.mediaPath) {
+      const fallbackLink = document.createElement("a");
+      fallbackLink.className = "gh-fallback-link";
+      fallbackLink.href = new URL(descriptor.fallback.mediaPath, baseUrl).href;
+      fallbackLink.style.fontSize = "0.85rem";
+      fallbackLink.style.textDecoration = "underline";
+      fallbackLink.textContent = "Static audio fallback (WAV)";
+      actionsRow.appendChild(fallbackLink);
+    }
 
     figure.appendChild(img);
     figure.appendChild(caption);
@@ -126,10 +164,12 @@ export function mount(
       const errEl = document.createElement("p");
       errEl.className = "gh-error";
       errEl.setAttribute("role", "alert");
-      errEl.textContent = `Could not activate exhibit (${errorText}).`;
+      errEl.style.marginTop = "0.5rem";
+      errEl.style.fontSize = "0.875rem";
+      errEl.textContent = `Could not activate exhibit (${errorText}). ${descriptor.fallback.summary}`;
       figure.appendChild(errEl);
     }
-    figure.appendChild(activateBtn);
+    figure.appendChild(actionsRow);
     container.appendChild(figure);
   }
 
@@ -151,62 +191,92 @@ export function mount(
 
       loadPromise = (async () => {
         try {
-          const fetched = await fetchPinnedBytes({
-            baseUrl,
-            relativePath: descriptor.cartridge.path,
-            expectedSha256: descriptor.cartridge.rawSha256,
-            maxBytes: Math.min(descriptor.cartridge.bytes, effectivePolicy.maxCartridgeBytes),
-            allowedMimeTypes: ["application/json", "text/plain"],
-            signal: abortController!.signal,
-          });
-          if (disposed) return { ok: false, code: "PLAYER_DISPOSED", message: "Disposed during fetch" };
-          if (!fetched.ok) {
+          // Greyhound 0.1 exclusively admits Profile B: same-origin fetch of pinned bundles into an opaque sandbox="allow-scripts" srcdoc frame.
+          if (frameOrigin !== window.location.origin || frameOrigin === "null") {
             setState("refused");
-            lastError = `${fetched.code}: ${fetched.message}`;
-            cleanupFailedActivation(fetched.code);
-            return { ok: false, code: fetched.code, message: fetched.message };
+            lastError = "PROFILE_UNQUALIFIED_ORIGIN: Distinct frame origins are disabled in Greyhound 0.1; use Profile B opaque sandbox";
+            cleanupFailedActivation("PROFILE_UNQUALIFIED_ORIGIN");
+            return { ok: false, code: "PROFILE_UNQUALIFIED_ORIGIN", message: lastError };
           }
-          const decoded = decodeStrictUtf8(fetched.bytes);
-          if (!decoded.ok) {
-            setState("refused");
-            lastError = `${decoded.code}: ${decoded.message}`;
-            cleanupFailedActivation(decoded.code);
-            return { ok: false, code: decoded.code, message: decoded.message };
+          if (!PINNED_FRAME_SHA256 || PINNED_FRAME_BYTES <= 0 || !PINNED_WORKER_SHA256 || PINNED_WORKER_BYTES <= 0) {
+            setState("failed");
+            lastError = "FRAME_PIN_MISSING: Host bundle missing build-time frame/worker pins";
+            cleanupFailedActivation("FRAME_PIN_MISSING");
+            return { ok: false, code: "FRAME_PIN_MISSING", message: lastError };
           }
 
-          let workerSource: string | undefined;
+          const playerRootUrl = new URL("../", resolvedFrameUrl.href).href;
+
+          const [cartFetched, frameFetched, workerFetched] = await Promise.all([
+            fetchPinnedBytes({
+              baseUrl,
+              relativePath: descriptor.cartridge.path,
+              expectedSha256: descriptor.cartridge.rawSha256,
+              maxBytes: Math.min(descriptor.cartridge.bytes, effectivePolicy.maxCartridgeBytes),
+              allowedMimeTypes: ["application/json", "text/plain"],
+              signal: abortController!.signal,
+            }),
+            fetchPinnedBytes({
+              baseUrl: playerRootUrl,
+              relativePath: "greyhound-frame.js",
+              expectedSha256: PINNED_FRAME_SHA256,
+              maxBytes: PINNED_FRAME_BYTES,
+              allowedMimeTypes: JS_MIME_TYPES,
+              signal: abortController!.signal,
+            }),
+            fetchPinnedBytes({
+              baseUrl: playerRootUrl,
+              relativePath: "greyhound-worker.js",
+              expectedSha256: PINNED_WORKER_SHA256,
+              maxBytes: PINNED_WORKER_BYTES,
+              allowedMimeTypes: JS_MIME_TYPES,
+              signal: abortController!.signal,
+            }),
+          ]);
+
+          if (disposed) return { ok: false, code: "PLAYER_DISPOSED", message: "Disposed during fetch" };
+
+          for (const res of [cartFetched, frameFetched, workerFetched]) {
+            if (!res.ok) {
+              setState("refused");
+              lastError = `${res.code}: ${res.message}`;
+              cleanupFailedActivation(res.code);
+              return { ok: false, code: res.code, message: res.message };
+            }
+          }
+          if (!cartFetched.ok || !frameFetched.ok || !workerFetched.ok) {
+            return { ok: false, code: "FETCH_FAILED", message: "Asset verification failed" };
+          }
+
+          const [cartDecoded, frameDecoded, workerDecoded] = [
+            decodeStrictUtf8(cartFetched.bytes),
+            decodeStrictUtf8(frameFetched.bytes),
+            decodeStrictUtf8(workerFetched.bytes),
+          ];
+          for (const dec of [cartDecoded, frameDecoded, workerDecoded]) {
+            if (!dec.ok) {
+              setState("refused");
+              lastError = `${dec.code}: ${dec.message}`;
+              cleanupFailedActivation(dec.code);
+              return { ok: false, code: dec.code, message: dec.message };
+            }
+          }
+          if (!cartDecoded.ok || !frameDecoded.ok || !workerDecoded.ok) {
+            return { ok: false, code: "INVALID_UTF8", message: "UTF-8 decode failed" };
+          }
+
+          const workerSource = workerDecoded.text;
+          const safeFrameCode = frameDecoded.text.replace(/<\/script/gi, "<\\/script");
+
           const frame = document.createElement("iframe");
           frame.title = descriptor.title;
           frame.style.width = "100%";
           frame.style.aspectRatio = `${descriptor.presentation.width} / ${descriptor.presentation.height}`;
           frame.style.border = "0";
           frame.style.display = "block";
-
-          if (isDistinctOrigin) {
-            const frameUrlWithOrigin = new URL(resolvedFrameUrl.href);
-            frameUrlWithOrigin.searchParams.set("parentOrigin", window.location.origin);
-            frame.setAttribute("sandbox", "allow-scripts allow-same-origin");
-            frame.src = frameUrlWithOrigin.href;
-          } else {
-            // Profile B: Opaque sandbox (no allow-same-origin) + self-contained srcdoc + Blob worker
-            const frameScriptUrl = new URL("../greyhound-frame.js", resolvedFrameUrl.href).href;
-            const workerScriptUrl = new URL("../greyhound-worker.js", resolvedFrameUrl.href).href;
-            const [frameRes, workerRes] = await Promise.all([
-              fetch(frameScriptUrl, { credentials: "omit", redirect: "error", signal: abortController!.signal }),
-              fetch(workerScriptUrl, { credentials: "omit", redirect: "error", signal: abortController!.signal }),
-            ]);
-            if (!frameRes.ok || !workerRes.ok) {
-              setState("failed");
-              lastError = "FRAME_BUNDLE_FETCH_FAILED";
-              cleanupFailedActivation(lastError);
-              return { ok: false, code: "FRAME_BUNDLE_FETCH_FAILED", message: "Failed to load isolated player bundle" };
-            }
-            const [frameCode, workerCode] = await Promise.all([frameRes.text(), workerRes.text()]);
-            workerSource = workerCode;
-            const safeFrameCode = frameCode.replace(/<\/script/gi, "<\\/script");
-            frame.setAttribute("sandbox", "allow-scripts");
-            frame.srcdoc = `<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" /><title>Greyhound Player Frame</title><style>:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;}body{margin:0;padding:10px;background:#111318;color:#e8ecf2;}.gh-shell{display:flex;flex-direction:column;gap:10px;max-width:720px;margin:0 auto;}#scene-host{width:100%;background:#111318;border-radius:6px;overflow:hidden;}#scene-host svg{display:block;width:100%;height:auto;}.gh-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}button{background:#1f2430;color:#e8ecf2;border:1px solid #394256;border-radius:4px;padding:6px 12px;cursor:pointer;font-size:13px;}button:hover:not(:disabled){background:#2a3142;}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #f4b942;outline-offset:2px;}button:disabled{opacity:.45;cursor:not-allowed;}#controls-host{display:flex;flex-wrap:wrap;gap:12px;align-items:center;}.gh-control{display:inline-flex;align-items:center;gap:6px;font-size:13px;}#status-text{margin:0;font-size:12px;color:#a7b1c2;font-family:ui-monospace,monospace;}</style></head><body><main class="gh-shell"><div id="scene-host"></div><div class="gh-toolbar" role="toolbar" aria-label="Player transport"><button id="btn-play" type="button">Play</button><button id="btn-stop" type="button">Stop</button><button id="btn-reset" type="button">Reset</button><button id="btn-step" type="button">Step</button><span id="audio-controls" hidden style="display:inline-flex;gap:8px;align-items:center;"><button id="btn-mute" type="button" aria-pressed="false">Mute</button><label class="gh-control"><span>Vol</span><input id="input-volume" type="range" min="0" max="1" step="0.05" value="0.85" aria-label="Volume" /></label><button id="btn-retry-audio" type="button" hidden>Retry Audio</button></span></div><div id="controls-host" aria-label="Exhibit controls"></div><p id="status-text" aria-live="polite">initializing…</p></main><script type="module">${safeFrameCode}</script></body></html>`;
-          }
+          frame.setAttribute("sandbox", "allow-scripts");
+          frame.setAttribute("allow", "autoplay");
+          frame.srcdoc = `<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" /><title>Greyhound Player Frame</title><style>:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;}body{margin:0;padding:10px;background:#111318;color:#e8ecf2;}.gh-shell{display:flex;flex-direction:column;gap:10px;max-width:720px;margin:0 auto;}#scene-host{width:100%;background:#111318;border-radius:6px;overflow:hidden;}#scene-host svg{display:block;width:100%;height:auto;}.gh-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}button{background:#1f2430;color:#e8ecf2;border:1px solid #394256;border-radius:4px;padding:6px 12px;cursor:pointer;font-size:13px;}button:hover:not(:disabled){background:#2a3142;}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #f4b942;outline-offset:2px;}button:disabled{opacity:.45;cursor:not-allowed;}#controls-host{display:flex;flex-wrap:wrap;gap:12px;align-items:center;}.gh-control{display:inline-flex;align-items:center;gap:6px;font-size:13px;}#status-text{margin:0;font-size:12px;color:#a7b1c2;font-family:ui-monospace,monospace;}</style></head><body><main class="gh-shell"><div id="scene-host"></div><div class="gh-toolbar" role="toolbar" aria-label="Player transport"><button id="btn-play" type="button">Play</button><button id="btn-stop" type="button">Stop</button><button id="btn-reset" type="button">Reset</button><button id="btn-step" type="button">Step</button><span id="audio-controls" hidden style="display:inline-flex;gap:8px;align-items:center;"><button id="btn-mute" type="button" aria-pressed="false">Mute</button><label class="gh-control"><span>Vol</span><input id="input-volume" type="range" min="0" max="1" step="0.05" value="0.85" aria-label="Volume" /></label><button id="btn-retry-audio" type="button" hidden>Retry Audio</button></span></div><div id="controls-host" aria-label="Exhibit controls"></div><p id="status-text" aria-live="polite">initializing…</p></main><script type="module">${safeFrameCode}</script></body></html>`;
 
           iframe = frame;
           frame.style.position = "absolute";
@@ -268,8 +338,8 @@ export function mount(
             incarnation,
             nonce: randomNonce(),
             descriptor,
-            cartridgeJson: decoded.text,
-            ...(workerSource ? { workerSource } : {}),
+            cartridgeJson: cartDecoded.text,
+            workerSource,
           };
           const transferables: Transferable[] = [channel.port2];
           if (descriptor.preparedMedia && descriptor.preparedMedia.length > 0) {
@@ -307,8 +377,7 @@ export function mount(
             }
             (initMsg as { preparedMedia?: typeof mediaPayloads }).preparedMedia = mediaPayloads;
           }
-          const targetOrigin = isDistinctOrigin ? frameOrigin : "*";
-          frame.contentWindow.postMessage(initMsg, targetOrigin, transferables);
+          frame.contentWindow.postMessage(initMsg, "*", transferables);
 
           const readyRes = await readyPromise;
           if (!readyRes.ok) {
@@ -409,8 +478,6 @@ export function mount(
       observer = null;
       port?.close();
       port = null;
-      stagingHost?.remove();
-      stagingHost = null;
       iframe?.remove();
       iframe = null;
       defaultLeaseManager.release(`${descriptor.id}:${incarnation}`);

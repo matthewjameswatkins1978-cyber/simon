@@ -141,6 +141,12 @@ export interface MusicalCue {
   readonly section: VelvetSection;
 }
 
+export interface SpectralEnvelope {
+  readonly dtSec: number;
+  readonly rms: readonly number[];
+  readonly brightness: readonly number[];
+}
+
 export interface CueFrameState {
   readonly t_sec: number;
   readonly beat: number;
@@ -153,6 +159,8 @@ export interface CueFrameState {
   readonly lead_pitch: number;
   readonly lead_vel: number;
   readonly chord_energy: number;
+  readonly rms_energy: number;
+  readonly spectral_brightness: number;
 }
 
 function sectionAtBeat(beat: number): VelvetSection {
@@ -167,11 +175,27 @@ function decayImpulse(dt: number, halfLifeSec: number, velocity: number): number
   return velocity * Math.exp(-dt / halfLifeSec);
 }
 
+function sampleEnvelopeArray(values: readonly number[], idxFloat: number): number {
+  if (values.length === 0) return 0;
+  if (idxFloat <= 0) return values[0]!;
+  const maxIdx = values.length - 1;
+  if (idxFloat >= maxIdx) return values[maxIdx]!;
+  const i0 = Math.floor(idxFloat);
+  const frac = idxFloat - i0;
+  return values[i0]! * (1 - frac) + values[i0 + 1]! * frac;
+}
+
 /**
- * Deterministically evaluates all simultaneous & recent musical cues at tSec.
+ * Deterministically evaluates all simultaneous & recent musical cues (plus optional
+ * WAV-derived RMS energy and spectral brightness envelope) at tSec.
  * Handles multiple simultaneous events across parts without dropping cues.
  */
-export function sampleCueFrame(cues: readonly MusicalCue[], tSec: number, bpm = 98): CueFrameState {
+export function sampleCueFrame(
+  cues: readonly MusicalCue[],
+  tSec: number,
+  bpm = 98,
+  spectral?: SpectralEnvelope | null
+): CueFrameState {
   const safeT = Math.max(0, tSec);
   const beat = (safeT * bpm) / 60;
   const section = sectionAtBeat(beat);
@@ -235,6 +259,17 @@ export function sampleCueFrame(cues: readonly MusicalCue[], tSec: number, bpm = 
     }
   }
 
+  let rmsEnergy: number;
+  let spectralBrightness: number;
+  if (spectral && spectral.dtSec > 0 && spectral.rms.length > 0 && spectral.brightness.length > 0) {
+    const idx = safeT / spectral.dtSec;
+    rmsEnergy = Math.min(1, Math.max(0, sampleEnvelopeArray(spectral.rms, idx)));
+    spectralBrightness = Math.min(1, Math.max(0, sampleEnvelopeArray(spectral.brightness, idx)));
+  } else {
+    rmsEnergy = Math.min(1, bassVel * 0.35 + kick * 0.3 + snare * 0.2 + chordEnergy * 0.15 + leadVel * 0.2);
+    spectralBrightness = Math.min(1, hihat * 0.45 + snare * 0.3 + leadVel * 0.25);
+  }
+
   return {
     t_sec: Number(safeT.toFixed(4)),
     beat: Number(beat.toFixed(4)),
@@ -247,5 +282,7 @@ export function sampleCueFrame(cues: readonly MusicalCue[], tSec: number, bpm = 
     lead_pitch: leadPitch,
     lead_vel: Number(leadVel.toFixed(4)),
     chord_energy: Number(chordEnergy.toFixed(4)),
+    rms_energy: Number(rmsEnergy.toFixed(4)),
+    spectral_brightness: Number(spectralBrightness.toFixed(4)),
   };
 }
