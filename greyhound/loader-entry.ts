@@ -5,32 +5,31 @@ interface HostModule {
 let hostModulePromise: Promise<HostModule> | null = null;
 
 function initGreyhoundExhibits(): void {
-  const nodes = document.querySelectorAll<HTMLElement>("[data-greyhound-exhibit]");
-  for (const el of nodes) {
-    const btn = el.querySelector<HTMLElement>("[data-greyhound-activate]");
+  for (const el of document.querySelectorAll<HTMLElement>("[data-greyhound-exhibit]")) {
+    const btn = el.querySelector<HTMLButtonElement>("[data-greyhound-activate]");
     if (!btn) continue;
     btn.addEventListener("click", async () => {
       const descriptorUrl = el.dataset.greyhoundDescriptor;
       const frameUrl = el.dataset.greyhoundFrame;
       const hostUrl = el.dataset.greyhoundHost || "./greyhound-host.js";
-      if (!descriptorUrl || !frameUrl) return;
-      btn.setAttribute("disabled", "true");
+      if (!descriptorUrl || !frameUrl || btn.disabled) return;
+      btn.disabled = true;
       try {
-        hostModulePromise ??= import(hostUrl) as Promise<HostModule>;
-        const resolvedDescUrl = new URL(descriptorUrl, window.location.href).href;
-        const resolvedFrameUrl = new URL(frameUrl, window.location.href).href;
+        hostModulePromise ??= import(new URL(hostUrl, location.href).href) as Promise<HostModule>;
+        const resolvedDescUrl = new URL(descriptorUrl, location.href).href;
+        const resolvedFrameUrl = new URL(frameUrl, location.href).href;
         const [hostMod, descRes] = await Promise.all([
           hostModulePromise,
           fetch(resolvedDescUrl, { credentials: "omit", redirect: "error" }),
         ]);
-        if (!descRes.ok) throw new Error(`HTTP ${descRes.status}`);
-        const descriptor = await descRes.json();
-        const handle = hostMod.mount(el, descriptor, { frameUrl: resolvedFrameUrl, baseUrl: resolvedDescUrl });
-        await handle.play();
+        if (!descRes.ok) throw new Error();
+        await hostMod.mount(el, await descRes.json(), { frameUrl: resolvedFrameUrl, baseUrl: resolvedDescUrl }).play();
       } catch {
-        btn.removeAttribute("disabled");
+        hostModulePromise = null;
+        btn.disabled = false;
+        btn.textContent = "Retry Exhibit";
       }
-    }, { once: true });
+    });
   }
 }
 

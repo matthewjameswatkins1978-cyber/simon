@@ -9,6 +9,7 @@ import { check, plan } from "../dist/src/core/index.js";
 import { createExhibitHost, run } from "../dist/src/host/index.js";
 import { ALL_STD_LIBRARIES } from "../dist/src/stdlib/index.js";
 import { velvetFunkScore } from "../dist/src/baby/sound/index.js";
+import { analyzeSpectrum } from "../dist/src/baby/maths/index.js";
 
 const DIST_DIR = "greyhound/dist";
 fs.mkdirSync(path.join(DIST_DIR, "frame"), { recursive: true });
@@ -16,16 +17,16 @@ fs.mkdirSync(path.join(DIST_DIR, "preview"), { recursive: true });
 fs.mkdirSync(path.join(DIST_DIR, "exhibits/harmonic_orbit"), { recursive: true });
 fs.mkdirSync(path.join(DIST_DIR, "exhibits/velvet_funk"), { recursive: true });
 
-const bundles = [
+// Build loader, frame, and worker first so greyhound-host.js embeds exact build-time SHA-256 & byte-cap pins.
+const preHostBundles = [
   { name: "greyhound-loader.js", entry: "greyhound/loader-entry.ts", out: path.join(DIST_DIR, "greyhound-loader.js") },
-  { name: "greyhound-host.js", entry: "greyhound/host-entry.ts", out: path.join(DIST_DIR, "greyhound-host.js") },
   { name: "greyhound-frame.js", entry: "greyhound/frame-entry.ts", out: path.join(DIST_DIR, "greyhound-frame.js") },
   { name: "greyhound-worker.js", entry: "greyhound/worker-entry.ts", out: path.join(DIST_DIR, "greyhound-worker.js") },
 ];
 
 const manifestArtifacts = {};
 
-for (const b of bundles) {
+async function bundleEntry(b, extraOptions = {}) {
   await esbuild.build({
     entryPoints: [b.entry],
     outfile: b.out,
@@ -35,6 +36,7 @@ for (const b of bundles) {
     platform: "browser",
     target: "es2022",
     legalComments: "none",
+    ...extraOptions,
   });
   const buf = fs.readFileSync(b.out);
   const gzipBytes = zlib.gzipSync(buf, { level: 9 }).byteLength;
@@ -48,6 +50,22 @@ for (const b of bundles) {
     sha256,
   };
 }
+
+for (const b of preHostBundles) {
+  await bundleEntry(b);
+}
+
+await bundleEntry(
+  { name: "greyhound-host.js", entry: "greyhound/host-entry.ts", out: path.join(DIST_DIR, "greyhound-host.js") },
+  {
+    define: {
+      __GREYHOUND_FRAME_SHA256__: JSON.stringify(manifestArtifacts["greyhound-frame.js"].sha256),
+      __GREYHOUND_FRAME_BYTES__: String(manifestArtifacts["greyhound-frame.js"].minifiedBytes),
+      __GREYHOUND_WORKER_SHA256__: JSON.stringify(manifestArtifacts["greyhound-worker.js"].sha256),
+      __GREYHOUND_WORKER_BYTES__: String(manifestArtifacts["greyhound-worker.js"].minifiedBytes),
+    },
+  }
+);
 
 fs.copyFileSync("greyhound/frame/index.html", path.join(DIST_DIR, "frame/index.html"));
 
@@ -245,8 +263,54 @@ const vfCues = vfScore.events
   })
   .sort((a, b) => a.tSec - b.tSec);
 
+// Extract deterministic 10 Hz RMS energy and spectral centroid brightness from pinned 48 kHz PCM16 WAV via Baby Maths FFT
+const pcmSamples = new Float64Array(vfSampleFrames);
+for (let i = 0; i < vfSampleFrames; i++) {
+  const s16 = vfWavBuf.readInt16LE(44 + i * 2);
+  pcmSamples[i] = s16 / 32768;
+}
+const specDtSec = 0.1;
+const fftWin = 2048;
+const specSteps = Math.ceil(vfDurationSec / specDtSec) + 1;
+const rawRms = [];
+const rawCentroid = [];
+let maxRms = 1e-6;
+let maxCentroid = 1e-6;
+for (let step = 0; step < specSteps; step++) {
+  const startFrame = Math.min(Math.max(0, Math.floor(step * specDtSec * vfWavSampleRate)), Math.max(0, vfSampleFrames - fftWin));
+  const winSlice = Array.from(pcmSamples.subarray(startFrame, startFrame + fftWin));
+  let sumSq = 0;
+  for (let j = 0; j < winSlice.length; j++) sumSq += winSlice[j] * winSlice[j];
+  const rms = Math.sqrt(sumSq / Math.max(1, winSlice.length));
+  if (rms > maxRms) maxRms = rms;
+  rawRms.push(rms);
+
+  const spec = analyzeSpectrum(winSlice, { sampleRateHz: vfWavSampleRate, windowSize: fftWin, hop: fftWin, topK: 4 });
+  const frame0 = spec.frames[0];
+  let weightedHz = 0;
+  let weightSum = 0;
+  for (const peak of frame0?.dominant ?? []) {
+    const mag = peak.magnitude ?? 0;
+    weightedHz += (peak.hz ?? 0) * mag;
+    weightSum += mag;
+  }
+  const centroidHz = weightSum > 1e-9 ? weightedHz / weightSum : 0;
+  if (centroidHz > maxCentroid) maxCentroid = centroidHz;
+  rawCentroid.push(centroidHz);
+}
+const vfSpectral = {
+  dtSec: specDtSec,
+  rms: rawRms.map((v) => Number(Math.min(1, v / maxRms).toFixed(4))),
+  brightness: rawCentroid.map((v) => Number(Math.min(1, v / Math.min(maxCentroid, 4500)).toFixed(4))),
+};
+
+const vfCuesPayload = {
+  cues: vfCues,
+  spectral: vfSpectral,
+};
+
 const vfCuesOut = path.join(vfDir, "velvet_funk.cues.json");
-fs.writeFileSync(vfCuesOut, JSON.stringify(vfCues) + "\n", "utf8");
+fs.writeFileSync(vfCuesOut, JSON.stringify(vfCuesPayload) + "\n", "utf8");
 const vfCuesBuf = fs.readFileSync(vfCuesOut);
 const vfCuesSha = `sha256:${crypto.createHash("sha256").update(vfCuesBuf).digest("hex")}`;
 

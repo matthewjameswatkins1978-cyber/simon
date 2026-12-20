@@ -1,7 +1,7 @@
 import { createBoundedRunner } from "../exhibit/lib/bounded-runner.js";
 import { DomContainerLike, DomDocumentLike, renderSceneDom } from "../exhibit/lib/safe-dom.js";
 import { PlanResult } from "../src/core/types.js";
-import { AudioMasterClock, createAudioMasterClock, MusicalCue, sampleCueFrame } from "../src/greyhound/audio-clock.js";
+import { AudioMasterClock, createAudioMasterClock, MusicalCue, sampleCueFrame, SpectralEnvelope } from "../src/greyhound/audio-clock.js";
 import { admitExhibitDescriptor, GreyhoundControlSpec, GreyhoundExhibitDescriptor } from "../src/greyhound/descriptor.js";
 import { decodeStrictUtf8 } from "../src/greyhound/fetch.js";
 import { buildInitialControlPayload, validateControlUpdate } from "../src/greyhound/player-core.js";
@@ -31,6 +31,7 @@ let rafId: number | null = null;
 let lastRafMs = 0;
 let lastRenderMs = 0;
 let inFlightStep = false;
+let activeStepPromise: Promise<void> | null = null;
 let disposed = false;
 let hidden = false;
 let droppedFrames = 0;
@@ -54,6 +55,7 @@ const inputVolume = document.getElementById("input-volume") as HTMLInputElement 
 const btnRetryAudio = document.getElementById("btn-retry-audio") as HTMLButtonElement | null;
 
 let cues: MusicalCue[] = [];
+let spectralEnvelope: SpectralEnvelope | null = null;
 let rawAudioBuffer: ArrayBuffer | null = null;
 let audioCtx: AudioContext | null = null;
 let decodedAudio: AudioBuffer | null = null;
@@ -164,7 +166,7 @@ function renderWorkerPlan(planObj: unknown): boolean {
 function buildPayload(phaseSec: number): Record<string, unknown> {
   if (cues.length > 0) {
     return {
-      ...sampleCueFrame(cues, phaseSec, 98),
+      ...sampleCueFrame(cues, phaseSec, 98, spectralEnvelope),
       ...controlValues,
     };
   }
@@ -177,15 +179,16 @@ function buildPayload(phaseSec: number): Record<string, unknown> {
 async function stepAt(phaseSec: number): Promise<void> {
   if (disposed || !descriptor || !runner || inFlightStep) return;
   inFlightStep = true;
+  const stepToken = audioOpToken;
   const t0 = performance.now();
-  try {
-    const res = await runner.run({
+  const task = (async () => {
+    const res = await runner!.run({
       kind: "step",
       incarnation,
       event: "render",
       payload: buildPayload(phaseSec),
     });
-    if (disposed) return;
+    if (disposed || stepToken !== audioOpToken) return;
     if (!res.ok) {
       state = "failed";
       updateStatus(res.error.code);
@@ -208,12 +211,17 @@ async function stepAt(phaseSec: number): Promise<void> {
       incarnation,
       type: "metrics",
       frameWorkMs: Number(workMs.toFixed(3)),
-      fps: descriptor.presentation.maxFps,
+      fps: descriptor!.presentation.maxFps,
       droppedFrames,
       skewMs: lastSkewMs,
       clockSource: lastClockSource,
     });
+  })();
+  activeStepPromise = task;
+  try {
+    await task;
   } finally {
+    if (activeStepPromise === task) activeStepPromise = null;
     inFlightStep = false;
   }
 }
@@ -285,7 +293,7 @@ async function ensureAudioPlaying(offsetSec: number): Promise<void> {
     src.start(now, safeOffset);
     activeSource = src;
     audioClock?.start(safeOffset);
-    updateDiagnostics();
+    updateStatus();
   } catch {
     if (token !== audioOpToken || disposed) return;
     audioBlocked = true;
@@ -382,22 +390,31 @@ function stopPlay(): void {
 }
 
 async function resetPlay(): Promise<void> {
-  audioOpToken += 1;
+  const token = ++audioOpToken;
   stopLoop();
   stopAudioNode();
   audioClock?.reset();
   playheadSec = 0;
-  if (!descriptor || !runner) return;
+  state = "ready";
+  if (!descriptor || !runner) {
+    updateStatus();
+    return;
+  }
   const defaults = buildInitialControlPayload(descriptor.controls);
   Object.assign(controlValues, defaults);
   syncControlInputs();
+  updateStatus();
+  if (activeStepPromise) {
+    await activeStepPromise;
+  }
+  if (disposed || token !== audioOpToken) return;
   const res = await runner.run({
     kind: "reset",
     incarnation,
     entryEvent: "render",
     initialPayload: buildPayload(0),
   });
-  if (disposed) return;
+  if (disposed || token !== audioOpToken) return;
   if (res.ok && res.value.ok && res.value.kind === "reset") {
     renderWorkerPlan(res.value.plan);
     state = "ready";
@@ -503,6 +520,7 @@ function disposeFrame(): void {
   decodedAudio = null;
   rawAudioBuffer = null;
   cues = [];
+  spectralEnvelope = null;
   state = "disposed";
   if (runner) {
     runner.dispose();
@@ -552,6 +570,7 @@ btnReset?.addEventListener("click", () => void resetPlay());
 btnStep?.addEventListener("click", () => {
   pausePlay();
   playheadSec += 0.25;
+  audioClock?.seek(playheadSec);
   void stepAt(playheadSec).then(() => updateStatus());
 });
 
@@ -569,10 +588,12 @@ document.addEventListener("keydown", (ev) => {
   } else if (ev.key === "ArrowRight") {
     pausePlay();
     playheadSec += 0.25;
+    audioClock?.seek(playheadSec);
     void stepAt(playheadSec).then(() => updateStatus());
   } else if (ev.key === "ArrowLeft") {
     pausePlay();
     playheadSec = Math.max(0, playheadSec - 0.25);
+    audioClock?.seek(playheadSec);
     void stepAt(playheadSec).then(() => updateStatus());
   }
 });
@@ -607,7 +628,21 @@ async function handleInit(msg: HostInitMessage, transferredPort: MessagePort): P
         if (textRes.ok) {
           try {
             const parsed = JSON.parse(textRes.text);
-            if (Array.isArray(parsed)) cues = parsed as MusicalCue[];
+            if (Array.isArray(parsed)) {
+              cues = parsed as MusicalCue[];
+              spectralEnvelope = null;
+            } else if (parsed && typeof parsed === "object" && Array.isArray(parsed.cues)) {
+              cues = parsed.cues as MusicalCue[];
+              if (
+                parsed.spectral &&
+                typeof parsed.spectral === "object" &&
+                typeof parsed.spectral.dtSec === "number" &&
+                Array.isArray(parsed.spectral.rms) &&
+                Array.isArray(parsed.spectral.brightness)
+              ) {
+                spectralEnvelope = parsed.spectral as SpectralEnvelope;
+              }
+            }
           } catch {
             // handled by refusal if invalid
           }
