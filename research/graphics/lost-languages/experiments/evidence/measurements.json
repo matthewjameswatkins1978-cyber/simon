@@ -1,0 +1,98 @@
+{
+  "study01": {
+    "rotors": 7,
+    "period": 6.283185307179586,
+    "maxClosureError": 1.7145055188062944e-15,
+    "lissajous32ClosureError": 8.26859011206092e-16
+  },
+  "study02": {
+    "lsystemStringLength": 1388,
+    "lsystemSegments": 512,
+    "lsystemTruncated": false,
+    "growthSegments": 900,
+    "growthBudget": 900
+  },
+  "study03": {
+    "grid": [
+      11,
+      9
+    ],
+    "configuredMaxAmp": 12,
+    "maxDisplacement": 11.589702688157558
+  },
+  "study04": {
+    "frames": 8,
+    "geometryCycle": 3,
+    "colourCycle": 2,
+    "onsetRuler": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "study05": {
+    "width": 200,
+    "height": 150,
+    "frames": 180,
+    "decay": 0.952,
+    "rotationRad": 0.035,
+    "scale": 0.966,
+    "finalMin": 0,
+    "finalMax": 0.8645879934875517,
+    "finalMean": 0.008607971333274575,
+    "pngs": [
+      "05-persistent-045.png",
+      "05-persistent-100.png",
+      "05-persistent-180.png"
+    ]
+  },
+  "study06": {
+    "performers": 4,
+    "beats": 48,
+    "euclidRulers": [
+      [
+        3,
+        8
+      ],
+      [
+        5,
+        8
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        7,
+        12
+      ]
+    ]
+  },
+  "study07": {
+    "pigmentStrokes": 900,
+    "paperFlecks": 1400,
+    "epitrochoidLayers": 4,
+    "rays": 72
+  },
+  "study08": {
+    "period": 255,
+    "distinctStates": 255,
+    "steps": 48,
+    "notes": 30,
+    "firstStates": [
+      1,
+      184,
+      92,
+      46,
+      23,
+      179,
+      225,
+      200
+    ]
+  }
+}

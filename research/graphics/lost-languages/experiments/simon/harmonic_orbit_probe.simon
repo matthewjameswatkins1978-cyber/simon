@@ -1,0 +1,36 @@
+// SIMON-VISUAL-RESEARCH-001 probe: exercises released v0.1.0 graphics/maths
+// surfaces (std.gfx 2x3 transforms, std.scene circle, std.math oscillator,
+// std.rand hash) to produce a harmonic-orbit scene deterministically.
+type Elem = {
+  shape: text, x: num, y: num, x1: num, y1: num, x2: num, y2: num,
+  cx: num, cy: num, r: num, width: num, height: num,
+  strokeWidth: num, size: num, opacity: num,
+  fill: text, stroke: text, content: text, transform: text,
+  points: list<{ x: num, y: num }>
+}
+type Scene = { kind: text, background: text, elements: list<Elem> }
+type Ctx = { seed: num, n: num }
+
+fn orbit_dot(i: num, ctx: Ctx) -> Elem {
+  let deg = (i * 360) / ctx.n
+  let m = gfx.mat_rotate(deg)
+  let radius = 64 + 16 * (i % 3)
+  let pt = gfx.apply_pt(m, { x: radius, y: 0 })
+  let jitter = (rand.hash(ctx.seed, i) - 0.5) * 8
+  let col = gfx.hsl_hex(i * 30, 0.8, 0.6)
+  scene.circle(180 + pt.x + jitter, 160 + pt.y, 4 + (i % 4) * 1.5, col, "#ffffff")
+}
+
+on render(e: { steps: num, seed: num }) -> { state: Scene, actions: list<action> } {
+  let n = clamp(e.steps, 3, 24)
+  let ctx = { seed: e.seed, n }
+  let dots = map_ctx(0..n, ctx, orbit_dot)
+  {
+    state: {
+      kind: "scene",
+      background: "#10141a",
+      elements: dots
+    },
+    actions: []
+  }
+}

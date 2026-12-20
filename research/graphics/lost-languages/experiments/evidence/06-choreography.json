@@ -1,0 +1,283 @@
+{
+  "title": "Invisible Choreography 06",
+  "stage": {
+    "width": 700,
+    "height": 590,
+    "origin": "centre"
+  },
+  "beats": 48,
+  "performers": [
+    {
+      "id": "A",
+      "motion": {
+        "x": "sin(3 t + 0) * 0.5 * 0.36",
+        "y": "sin(2 t) * 0.5 * 0.36"
+      },
+      "euclid": {
+        "hits": 3,
+        "steps": 8
+      },
+      "colour": "#ff847d",
+      "samples": [
+        {
+          "beat": 0,
+          "x": 0,
+          "y": 0,
+          "active": false
+        },
+        {
+          "beat": 6,
+          "x": 0.1273,
+          "y": 0.18,
+          "active": false
+        },
+        {
+          "beat": 12,
+          "x": -0.18,
+          "y": 0,
+          "active": false
+        },
+        {
+          "beat": 18,
+          "x": 0.1273,
+          "y": -0.18,
+          "active": true
+        },
+        {
+          "beat": 24,
+          "x": 0,
+          "y": 0,
+          "active": false
+        },
+        {
+          "beat": 30,
+          "x": -0.1273,
+          "y": 0.18,
+          "active": false
+        },
+        {
+          "beat": 36,
+          "x": 0.18,
+          "y": 0,
+          "active": false
+        },
+        {
+          "beat": 42,
+          "x": -0.1273,
+          "y": -0.18,
+          "active": true
+        },
+        {
+          "beat": 48,
+          "x": 0,
+          "y": 0,
+          "active": false
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "motion": {
+        "x": "sin(2 t + 1.1) * 0.5 * 0.27",
+        "y": "sin(3 t) * 0.5 * 0.27"
+      },
+      "euclid": {
+        "hits": 5,
+        "steps": 8
+      },
+      "colour": "#ccac16",
+      "samples": [
+        {
+          "beat": 0,
+          "x": 0.1203,
+          "y": 0,
+          "active": false
+        },
+        {
+          "beat": 6,
+          "x": 0.0612,
+          "y": 0.0955,
+          "active": true
+        },
+        {
+          "beat": 12,
+          "x": -0.1203,
+          "y": -0.135,
+          "active": true
+        },
+        {
+          "beat": 18,
+          "x": -0.0612,
+          "y": 0.0955,
+          "active": false
+        },
+        {
+          "beat": 24,
+          "x": 0.1203,
+          "y": 0,
+          "active": false
+        },
+        {
+          "beat": 30,
+          "x": 0.0612,
+          "y": -0.0955,
+          "active": true
+        },
+        {
+          "beat": 36,
+          "x": -0.1203,
+          "y": 0.135,
+          "active": true
+        },
+        {
+          "beat": 42,
+          "x": -0.0612,
+          "y": -0.0955,
+          "active": false
+        },
+        {
+          "beat": 48,
+          "x": 0.1203,
+          "y": 0,
+          "active": false
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "motion": {
+        "x": "sin(1 t + 2.4) * 0.5 * 0.18",
+        "y": "sin(4 t) * 0.5 * 0.18"
+      },
+      "euclid": {
+        "hits": 2,
+        "steps": 5
+      },
+      "colour": "#00cca8",
+      "samples": [
+        {
+          "beat": 0,
+          "x": 0.0608,
+          "y": 0,
+          "active": false
+        },
+        {
+          "beat": 6,
+          "x": -0.0039,
+          "y": 0,
+          "active": false
+        },
+        {
+          "beat": 12,
+          "x": -0.0664,
+          "y": 0,
+          "active": true
+        },
+        {
+          "beat": 18,
+          "x": -0.0899,
+          "y": 0,
+          "active": false
+        },
+        {
+          "beat": 24,
+          "x": -0.0608,
+          "y": 0,
+          "active": true
+        },
+        {
+          "beat": 30,
+          "x": 0.0039,
+          "y": 0,
+          "active": false
+        },
+        {
+          "beat": 36,
+          "x": 0.0664,
+          "y": 0,
+          "active": false
+        },
+        {
+          "beat": 42,
+          "x": 0.0899,
+          "y": 0,
+          "active": true
+        },
+        {
+          "beat": 48,
+          "x": 0.0608,
+          "y": 0,
+          "active": false
+        }
+      ]
+    },
+    {
+      "id": "D",
+      "motion": {
+        "x": "sin(4 t + 0.5) * 0.5 * 0.44",
+        "y": "sin(1 t) * 0.5 * 0.44"
+      },
+      "euclid": {
+        "hits": 7,
+        "steps": 12
+      },
+      "colour": "#7faaff",
+      "samples": [
+        {
+          "beat": 0,
+          "x": 0.1055,
+          "y": 0,
+          "active": false
+        },
+        {
+          "beat": 6,
+          "x": -0.1055,
+          "y": 0.1556,
+          "active": true
+        },
+        {
+          "beat": 12,
+          "x": 0.1055,
+          "y": 0.22,
+          "active": false
+        },
+        {
+          "beat": 18,
+          "x": -0.1055,
+          "y": 0.1556,
+          "active": true
+        },
+        {
+          "beat": 24,
+          "x": 0.1055,
+          "y": 0,
+          "active": false
+        },
+        {
+          "beat": 30,
+          "x": -0.1055,
+          "y": -0.1556,
+          "active": true
+        },
+        {
+          "beat": 36,
+          "x": 0.1055,
+          "y": -0.22,
+          "active": false
+        },
+        {
+          "beat": 42,
+          "x": -0.1055,
+          "y": -0.1556,
+          "active": true
+        },
+        {
+          "beat": 48,
+          "x": 0.1055,
+          "y": 0,
+          "active": false
+        }
+      ]
+    }
+  ]
+}
