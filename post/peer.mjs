@@ -2,7 +2,7 @@
 export async function connect(code,name){
   let token
   async function call(op,data){
-    const r=await fetch('http://127.0.0.1:47822/bridge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,code,token,name,data})})
+    const r=await fetch('http://127.0.0.1:47823/bridge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,code,token,name,data})})
     const msg=await r.json()
     if(!r.ok)throw Error(String(msg))
     return msg

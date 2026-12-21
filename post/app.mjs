@@ -1,3 +1,5 @@
+import {drawing,source,render} from './studio.mjs'
+let picture, lastScene
 import {conversation} from './conversation.mjs'
 import {parse,incomplete,grant,format} from './model.mjs'
 const $=id=>document.getElementById(id)
@@ -7,9 +9,15 @@ let peer, port, lease, watch, version=0, cursor=0, ready=false, paired=false
 const history=[]
 let assistant=null
 const chat=conversation({input,run,log,status,draft,
+ preview:(v,question)=>{
+   if(lease||pending)return false
+   const expr=source(v)
+   if(expr.length>32000)return false
+   send('eval',{expr},expr,false,question,true);return true
+ },
  busy:()=>!!pending||!!lease,
  snapshot:()=>({session,revision,version,layout:$('layout').value,
-   engine:'SIMON pure',definitions:definitions.slice(0,16).map(d=>({name:d.name.slice(0,64),source:d.source.slice(0,320)})),
+   engine:'SIMON · checked scene preview',scene:lastScene?.elements.length<=12?JSON.stringify(lastScene).slice(0,3500):undefined,definitions:definitions.slice(0,16).map(d=>({name:d.name.slice(0,64),source:d.source.slice(0,320)})),
    totalDefinitions:definitions.length}),
  connect(name,grant){
    if(lease)revoke()
@@ -55,11 +63,22 @@ function record(job,r){
   log.querySelectorAll(':scope > h1,:scope > p,:scope > button').forEach(e=>e.remove())
   const article=element('article','',log)
   article.dataset.error=String(r.status!=='ok')
-  element('small',(job.remote?(assistant?.name||'Test harness'):'You')+'  ·  '+r.operation,article)
-  element('code',job.source,article)
+  element('small',(job.remote?(assistant?.name||'Test harness'):'You')+'  ·  '+(r.operation==='eval'?'SIMON':r.operation),article)
+  element('code',job.preserve&&image?'Pi · Drawing':job.label||(r.presentation?.role==='scene'?'Scene':job.source),article)
   const out=job.source.trim().startsWith(':type ') && r.status==='ok' ? r.typeString||'Unknown type' : format(r).slice(0,65536)
-  element('strong',r.typeString||r.status,article)
-  element('pre',out,article)
+  const image=render(r.value,r.presentation)
+  if(image){
+    article.append(image)
+    lastScene=r.value
+    picture=job.label?r.value:null
+  }
+  const extras=element('details','',article)
+  element('summary',image?'Source & data':'Details',extras)
+  if(job.preserve)element('p',job.label,extras)
+  if(job.label||r.presentation?.role==='scene')element('code',job.source,extras)
+  const host=image?extras:article
+  element('strong',r.status==='ok'?r.typeString||'Saved':'Check the expression',host)
+  element('pre',out,host)
   const v=r.value, view=r.presentation
   if (view?.valid && view.renderPermitted && view.mechanisms.includes('list') &&
       Array.isArray(v) && v.length>0 && v.length<=64 && v.every(x=>Number.isFinite(x) && x>=0)) {
@@ -70,26 +89,28 @@ function record(job,r){
     for(const n of v) element('i','',bars).style.height=(100*(n/peak))+'%'
   }
   chat.select(element('button','Select',article),{revision:r.revision,source:job.source.slice(0,512),result:out.slice(0,1024),type:r.typeString?.slice(0,80),role:r.presentation?.role,status:r.status})
+  article.append(extras)
   for (const [name,action] of [['Edit',()=>draft(job.source)],['Copy input',()=>navigator.clipboard.writeText(job.source)],['Copy result',()=>navigator.clipboard.writeText(out)]]) {
-    element('button',name,article).onclick=async()=>{try{await action()}catch{status('Select the text to copy it manually.')}}
+    element('button',name,extras).onclick=async()=>{try{await action()}catch{status('Select the text to copy it manually.')}}
   }
-  const details=element('details','',article)
+  const details=element('details','',extras)
   element('summary','Execution details',details)
   element('pre',JSON.stringify({revision:r.revision,metrics:r.metrics},null,2),details)
-  history.push(job.source)
+  history.push(job.label||job.source)
   if(history.length>64){ history.shift(); const row=log.querySelector('article');chat.forget(row);row.remove() }
   cursor=history.length
   $('filter').value=''
   $('filter').oninput()
   log.scrollTop=log.scrollHeight
+  if(image)image.scrollIntoView({block:'nearest'})
 }
 $('filter').oninput=()=>{
   const q=$('filter').value.toLowerCase()
   for(const item of log.querySelectorAll('article')) item.hidden=!item.textContent.toLowerCase().includes(q)
 }
-function send(operation,args,source='',internal=false){
+function send(operation,args,source='',internal=false,label='',preserve=false){
   const requestId=String(++seq)
-  pending={source,internal,requestId,remote:!!lease}
+  pending={source,label,preserve,internal,requestId,remote:!!lease}
   refresh()
   timer=setTimeout(()=>failed('Time limit reached'),internal?5000:1000)
   worker.postMessage({operation,arguments:args,requestId,requestSeq:seq,sessionId:session,
@@ -128,7 +149,7 @@ function boot(reason=''){
     version++
     if(!job.internal){
       record(job,r)
-      if(r.status==='ok') input.value=''
+      if(r.status==='ok'&&!job.preserve) input.value=''
       if(job.remote) reply({status:r.status,type:r.typeString,result:format(r).slice(0,8192),
         diagnostics:r.diagnostics?.slice(0,4).map(d=>({code:d.code,message:d.message.slice(0,512)}))})
     }
@@ -136,13 +157,22 @@ function boot(reason=''){
     status(lease?(assistant?.name||'Test harness')+' controls the prompt':job.internal && reason?reason+' · Session reopened from last definitions':'Your prompt')
     if(!lease) input.focus()
   }
-  send('open',{profile:'pure',withStdlib:true},'',true)
+  send('open',{profile:'exhibit',withStdlib:true},'',true)
 }
 function submit(remote=false){
   if(!ready || pending || remote!==!!lease) return
   try {
     chat.cancel()
     if(!remote && chat.route())return chat.ask()
+    if(!remote){
+      const s=input.value.trim()
+      const art=drawing(s,picture)
+      if(art){
+        const expr=source(art)
+        return send('eval',{expr},expr,false,s)
+      }
+
+    }
     const [op,args]=parse(input.value)
     if(remote && !['eval','check','describe','inspect'].includes(op)) throw Error('Pure expressions and discovery only.')
     send(op,args,input.value)

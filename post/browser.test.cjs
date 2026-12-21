@@ -26,7 +26,7 @@ server.listen(0,'127.0.0.1',async()=>{
  assert.match(await send('unknown + 1'),/Undefined/)
  await send('['+Array(512).fill('1').join(',')+']')
  await p.selectOption('#layout','Split')
- const [h]=await Promise.all([p.waitForEvent('popup'),p.click('#pair')])
+ await p.click('footer summary'); const [h]=await Promise.all([p.waitForEvent('popup'),p.click('#pair')])
  h.setDefaultTimeout(3000)
  await p.click('#control')
  await h.waitForFunction(()=>document.querySelector('#result').innerText.includes('version'))

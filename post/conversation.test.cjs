@@ -13,7 +13,7 @@ const assert=require('node:assert/strict')
      abort(){}
    }
  })
- await page.goto('http://127.0.0.1:47822/post/index.html')
+ await page.goto('http://127.0.0.1:47823/post/index.html')
  const input=page.locator('#prompt')
  async function enter(source){
    await input.fill(source)
@@ -30,6 +30,7 @@ const assert=require('node:assert/strict')
  await enter('fn twice(x: num) -> num { x * 2 }')
  await enter('twice(7)')
  await page.click('article:last-child [aria-pressed]')
+ await page.selectOption('#provider','peer')
  await enter('@ Can you use this?')
  assert.match(await input.inputValue(),/Can you/)
  await page.click('#pairAI')
