@@ -1,9 +1,26 @@
+import {conversation} from './conversation.mjs'
 import {parse,incomplete,grant,format} from './model.mjs'
 const $=id=>document.getElementById(id)
 const input=$('prompt'), log=$('log'), run=$('run'), stop=$('stop'), control=$('control')
 let worker, session, incarnation, revision, seq=0, pending, timer, definitions=[]
 let peer, port, lease, watch, version=0, cursor=0, ready=false, paired=false
 const history=[]
+let assistant=null
+const chat=conversation({input,run,log,status,draft,
+ busy:()=>!!pending||!!lease,
+ snapshot:()=>({session,revision,version,layout:$('layout').value,
+   engine:'SIMON pure',definitions:definitions.slice(0,16).map(d=>({name:d.name.slice(0,64),source:d.source.slice(0,320)})),
+   totalDefinitions:definitions.length}),
+ connect(name,grant){
+   if(lease)revoke()
+   assistant={name,grant}
+   peer=null;paired=true
+   $('pair').disabled=true
+   status('@'+name+' connected · Questions share up to 16 definitions and selected results. Handover also shares your draft.')
+   refresh()
+ },
+ disconnect(){if(assistant){assistant=null;revoke()}}
+})
 function status(message){ $('state').textContent=message }
 function refresh(){
   input.readOnly=!!lease || !!pending
@@ -11,7 +28,8 @@ function refresh(){
   stop.disabled=!pending || pending.internal
   control.disabled=!lease && (!paired || run.disabled)
   control.textContent=lease?'Take back control':'Hand over prompt'
-  $('pair').disabled=!!lease
+  $('pair').disabled=!!lease||!!assistant
+  chat.update()
 }
 function layout(){
   const mode=$('layout').value
@@ -31,12 +49,13 @@ function element(tag,text,parent){
   return e
 }
 function draft(s){
-  if (!lease && !pending) { input.value=s; input.focus() }
+  if (!lease && !pending) { input.value=s; chat.update();input.focus() }
 }
 function record(job,r){
+  log.querySelectorAll(':scope > h1,:scope > p,:scope > button').forEach(e=>e.remove())
   const article=element('article','',log)
   article.dataset.error=String(r.status!=='ok')
-  element('small',(job.remote?'Test harness':'You')+'  ·  '+r.operation,article)
+  element('small',(job.remote?(assistant?.name||'Test harness'):'You')+'  ·  '+r.operation,article)
   element('code',job.source,article)
   const out=job.source.trim().startsWith(':type ') && r.status==='ok' ? r.typeString||'Unknown type' : format(r).slice(0,65536)
   element('strong',r.typeString||r.status,article)
@@ -50,6 +69,7 @@ function record(job,r){
     const peak=Math.max(...v)||1
     for(const n of v) element('i','',bars).style.height=(100*(n/peak))+'%'
   }
+  chat.select(element('button','Select',article),{revision:r.revision,source:job.source.slice(0,512),result:out.slice(0,1024),type:r.typeString?.slice(0,80),role:r.presentation?.role,status:r.status})
   for (const [name,action] of [['Edit',()=>draft(job.source)],['Copy input',()=>navigator.clipboard.writeText(job.source)],['Copy result',()=>navigator.clipboard.writeText(out)]]) {
     element('button',name,article).onclick=async()=>{try{await action()}catch{status('Select the text to copy it manually.')}}
   }
@@ -57,7 +77,7 @@ function record(job,r){
   element('summary','Execution details',details)
   element('pre',JSON.stringify({revision:r.revision,metrics:r.metrics},null,2),details)
   history.push(job.source)
-  if(history.length>64){ history.shift(); log.querySelector('article').remove() }
+  if(history.length>64){ history.shift(); const row=log.querySelector('article');chat.forget(row);row.remove() }
   cursor=history.length
   $('filter').value=''
   $('filter').oninput()
@@ -113,7 +133,7 @@ function boot(reason=''){
         diagnostics:r.diagnostics?.slice(0,4).map(d=>({code:d.code,message:d.message.slice(0,512)}))})
     }
     refresh()
-    status(lease?'Test harness controls the prompt':job.internal && reason?reason+' · Session reopened from last definitions':'Your prompt')
+    status(lease?(assistant?.name||'Test harness')+' controls the prompt':job.internal && reason?reason+' · Session reopened from last definitions':'Your prompt')
     if(!lease) input.focus()
   }
   send('open',{profile:'pure',withStdlib:true},'',true)
@@ -121,6 +141,8 @@ function boot(reason=''){
 function submit(remote=false){
   if(!ready || pending || remote!==!!lease) return
   try {
+    chat.cancel()
+    if(!remote && chat.route())return chat.ask()
     const [op,args]=parse(input.value)
     if(remote && !['eval','check','describe','inspect'].includes(op)) throw Error('Pure expressions and discovery only.')
     send(op,args,input.value)
@@ -131,7 +153,7 @@ stop.onclick=()=>failed('Stopped')
 for(const b of document.querySelectorAll('[data-code]')) b.onclick=()=>draft(b.dataset.code)
 input.onkeydown=e=>{
   if(input.readOnly || e.isComposing) return
-  if(e.key==='Enter' && !e.shiftKey && (e.ctrlKey || e.metaKey || (!input.value.includes('\n') && !incomplete(input.value)))){
+  if(e.key==='Enter' && !e.shiftKey && (e.ctrlKey || e.metaKey || (!input.value.includes('\n') && (chat.route()||!incomplete(input.value))))){
     e.preventDefault();submit()
   }
   if(e.altKey && ['ArrowUp','ArrowDown'].includes(e.key)){
@@ -140,7 +162,7 @@ input.onkeydown=e=>{
     draft(history[cursor]??'')
   }
 }
-function live(){return lease?.alive(performance.now()) && peer && !peer.closed}
+function live(){return lease?.alive(performance.now()) && (!!assistant || (peer && !peer.closed))}
 function reply(data){
   port?.postMessage({version,revision,...data})
 }
@@ -150,7 +172,7 @@ function revoke(){
   clearInterval(watch)
   port?.close()
   port=null
-  paired=false
+  paired=!!assistant
   if(pending?.remote) return failed('Assistant interrupted')
   refresh()
   status('Your prompt')
@@ -170,7 +192,8 @@ window.addEventListener('message',e=>{
   }
 })
 control.onclick=()=>{
-  if(lease || !peer || peer.closed) return revoke()
+  if(lease || (!assistant && (!peer || peer.closed))) return revoke()
+  chat.cancel()
   const channel=new MessageChannel()
   let painted=false
   const current=port=channel.port1
@@ -197,10 +220,11 @@ control.onclick=()=>{
       submit(true)
     }
   }
-  peer.postMessage('post-grant',location.origin,[channel.port2])
+  if(assistant)assistant.grant(channel.port2,{version,revision})
+  else peer.postMessage('post-grant',location.origin,[channel.port2])
   reply({draft:input.value.slice(0,4096),symbols:definitions.map(d=>d.name)})
   watch=setInterval(()=>{if(!live()) revoke()},250)
-  status('Test harness controls the prompt · Esc to reclaim')
+  status((assistant?.name||'Test harness')+' controls the prompt · Esc to reclaim')
   refresh()
 }
 window.addEventListener('keydown',e=>{if(e.key==='Escape' && lease) revoke()})

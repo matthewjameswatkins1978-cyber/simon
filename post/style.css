@@ -3,3 +3,23 @@ header,footer{padding:16px 0}header{display:flex;align-items:center;justify-cont
 aside,#log{overflow:auto;padding:12px}aside{background:#17262c}h1{font:normal clamp(26px,4vw,46px) Georgia;margin:5vh 0 0}h2{font-size:16px}button,select,input,textarea{font:inherit;background:#1c3037;color:inherit;border:1px solid #39525b;border-radius:7px;padding:7px 12px}button,select{cursor:pointer;font-size:14px}button:hover{border-color:#83ebc4}button:disabled{opacity:.5}input{margin:12px 0;max-width:100%}textarea,pre,code{font:16px/1.55 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}textarea{width:100%;resize:vertical;max-height:32vh;margin:8px 0}article{border-top:1px solid #34454a;padding:16px 0}article pre,#state{color:#92e7c9}article[data-error=true] pre{color:#ffb4a2}article code{display:block;margin:6px 0}#run,#control:enabled{background:#94ebc6;color:#122923;font-weight:bold}small{display:block;margin-top:6px}:focus-visible{outline:3px solid #f4c373;outline-offset:2px}
 @media(max-width:680px){main[data-mode=Split]{grid-template-columns:1fr;grid-template-rows:2fr 1fr}button,select{padding:5px}header,footer{padding:7px 0}small{font-size:12px}}
 .bars{height:72px;display:flex;align-items:end;gap:3px;max-width:480px;margin-bottom:12px}.bars i{flex:1;background:#94ebc6;border-radius:3px 3px 0 0}
+.speech{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 0;max-width:70ch}
+.speech b{display:block;color:#92e7c9;font-size:14px}
+.speech button{display:block;margin-top:8px}
+[aria-pressed=true],#picked{background:#94ebc6;color:#122923}
+#invite,dialog{background:#1c3037;color:inherit;padding:12px;overflow-wrap:anywhere}
+dialog{width:min(420px,95vw)}
+dialog::backdrop{background:#0009}
+#key{color:#94ebc6}
+#prompt{min-height:46px}
+#state{font-size:14px}
+article button{margin:3px}
+@media(prefers-color-scheme:light){
+body{background:#faf8f0;color:#242826}
+button,select,input,textarea,aside,#invite,dialog{background:#f2eee3;border-color:#aaa79b;color:#242826}
+span,p,small{color:#525b57}
+article pre,#key,#state,.speech b{color:#174eb3}
+article[data-error=true] pre{color:#972813}
+.bars i,#run,#control:enabled,[aria-pressed=true],#picked{background:#1647aa;color:white}
+:focus-visible{outline-color:#1647aa}
+}

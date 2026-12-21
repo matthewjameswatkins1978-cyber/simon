@@ -1,17 +1,20 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>POST · SIMON terminal</title><link rel="stylesheet" href="style.css">
 <header><strong>POST<span> / SIMON</span></strong><div>
 <select id="layout" aria-label="Workspace"><option>Terminal</option><option>Split</option><option>Stacked</option></select>
-<button id="pair">Connect test harness</button><button id="control" disabled>Hand over prompt</button></div></header>
+<button id="pairAI">Connect AI</button> <button id="pair">Test harness</button><button id="control" disabled>Hand over prompt</button></div></header>
 <main><section><input type="search" id="filter" placeholder="Search this session" aria-label="Search history">
 <div id="log" role="log" tabindex="0" aria-label="Session history"><h1>What would you like to try?</h1>
 <p>Start with a calculation or look up a SIMON function.</p>
 <button data-code="6 * 7">6 × 7</button> <button data-code="[2, 5, 3, 8, 4]">A list</button> <button data-code=":help">Explore functions</button></div></section>
 <aside hidden><h2>Session definitions</h2><pre id="defs"></pre></aside></main>
-<footer><details><summary>Prompt guide</summary><p>Enter to evaluate · :help name to search · :type expression to evaluate and show its type · :check expression to validate · :inspect · :export · :replace definition · :delete name · :undo · :redo</p></details><div id="state" role="status">Opening SIMON…</div>
-<textarea id="prompt" rows="3" aria-label="SIMON prompt" placeholder="Enter an expression or definition" spellcheck="false"></textarea>
-<div><button id="run" disabled>Run ↵</button> <button id="stop" disabled>Stop</button> <button data-code=":undo">Undo</button> <button data-code=":redo">Redo</button>
+<footer>
+<dialog id="voice"><h2>Dictate a draft</h2><p>Your browser may send audio to its speech service. POST only puts recognised words in the prompt. Review them before sending.</p><label><input type="checkbox" id="consent"> Allow browser dictation for this page</label> <button id="dismiss">Close</button></dialog>
+<div id="invite" hidden>Give this one-time code only to your trusted local assistant within two minutes. <code id="key"></code> <button id="copyInvite">Copy invitation</button></div>
+<div id="sharing" hidden></div><button id="picked" hidden></button><details><summary>Prompt guide</summary><p>@ sends your question, up to 16 definition excerpts and selected results to the paired local assistant. Escape stops dictation or reclaims control. Enter to evaluate · :help name to search · :type expression to evaluate and show its type · :check expression to validate · :inspect · :export · :replace definition · :delete name · :undo · :redo</p></details><div id="state" role="status">Opening SIMON…</div>
+<textarea id="prompt" rows="1" aria-label="SIMON prompt" placeholder="Write SIMON or @ ask your assistant" spellcheck="false"></textarea>
+<div><button id="who">@ Ask</button> <button id="mic">Dictate</button> <button id="run" disabled>Run ↵</button> <button id="stop" disabled>Stop</button> <button data-code=":undo">Undo</button> <button data-code=":redo">Redo</button>
 <small>Shift + Enter for a new line · Ctrl + Enter to run · Alt + ↑ ↓ for history · Esc to reclaim</small></div></footer>
 <script type="module" src="app.mjs"></script></html>
