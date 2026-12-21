@@ -5,7 +5,8 @@ export function parse(input) {
     const [,op,arg=''] = /^:(\S*)\s*([\s\S]*)$/.exec(s)
     if (['undo','redo','export','inspect'].includes(op) && !arg) return [op,{}]
     if (op === 'help' || op === 'describe') return ['describe',arg ? {query:arg} : {}]
-    if (op === 'type' || op === 'check') return ['check',{expr:arg}]
+    if (op === 'type') return ['eval',{expr:arg}]
+    if (op === 'check') return ['check',{expr:arg}]
     if (op === 'replace') return ['replace',{source:arg}]
     if (op === 'delete') return ['delete',{name:arg}]
     throw Error('Unknown command. Try :help')

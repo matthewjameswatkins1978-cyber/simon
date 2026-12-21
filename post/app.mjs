@@ -38,9 +38,18 @@ function record(job,r){
   article.dataset.error=String(r.status!=='ok')
   element('small',(job.remote?'Test harness':'You')+'  ·  '+r.operation,article)
   element('code',job.source,article)
-  const out=format(r).slice(0,65536)
+  const out=job.source.trim().startsWith(':type ') && r.status==='ok' ? r.typeString||'Unknown type' : format(r).slice(0,65536)
   element('strong',r.typeString||r.status,article)
   element('pre',out,article)
+  const v=r.value, view=r.presentation
+  if (view?.valid && view.renderPermitted && view.mechanisms.includes('list') &&
+      Array.isArray(v) && v.length>0 && v.length<=64 && v.every(x=>Number.isFinite(x) && x>=0)) {
+    const bars=element('div','',article)
+    bars.className='bars'
+    bars.setAttribute('aria-hidden','true')
+    const peak=Math.max(...v)||1
+    for(const n of v) element('i','',bars).style.height=(100*(n/peak))+'%'
+  }
   for (const [name,action] of [['Edit',()=>draft(job.source)],['Copy input',()=>navigator.clipboard.writeText(job.source)],['Copy result',()=>navigator.clipboard.writeText(out)]]) {
     element('button',name,article).onclick=async()=>{try{await action()}catch{status('Select the text to copy it manually.')}}
   }
@@ -92,7 +101,7 @@ function boot(reason=''){
       revision=r.revision
       incarnation=r.incarnationId??incarnation
       if(r.operation==='open' && definitions.length) return send('restore',{definitions},'',true)
-      if(r.definitions) definitions=r.definitions
+      if(r.definitions && ['open','restore','define','replace','undo','redo','delete'].includes(r.operation)) definitions=r.definitions
       $('defs').textContent=definitions.map(d=>d.source).join('\n\n')||'No definitions yet'
     }
     ready=true
@@ -163,6 +172,7 @@ window.addEventListener('message',e=>{
 control.onclick=()=>{
   if(lease || !peer || peer.closed) return revoke()
   const channel=new MessageChannel()
+  let painted=false
   const current=port=channel.port1
   lease=grant(performance.now())
   port.onmessage=({data:m})=>{
@@ -170,9 +180,22 @@ control.onclick=()=>{
     if(!live()) return revoke()
     if(pending || !lease.accept(m,performance.now(),version)) return reply({error:'Busy, stale or denied'})
     if(m.op==='release') return revoke()
-    if(m.op==='draft'){input.value=m.text; version++; reply({draft:input.value})}
+    if(m.op==='draft'){
+      painted=false
+      input.value=m.text
+      version++
+      // Acknowledge after a rendering opportunity so a fast peer cannot hide the edit.
+      const v=version
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        if(port===current && live() && v===version){painted=true;reply({draft:input.value})}
+      }))
+    }
     if(m.op==='inspect') reply({draft:input.value.slice(0,4096),symbols:definitions.map(d=>d.name)})
-    if(m.op==='submit') submit(true)
+    if(m.op==='submit') {
+      if(!painted) return reply({error:'Send a draft and wait for acknowledgement first'})
+      painted=false
+      submit(true)
+    }
   }
   peer.postMessage('post-grant',location.origin,[channel.port2])
   reply({draft:input.value.slice(0,4096),symbols:definitions.map(d=>d.name)})
