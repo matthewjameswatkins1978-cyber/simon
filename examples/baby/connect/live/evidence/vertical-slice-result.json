@@ -1,0 +1,79 @@
+{
+  "title": "SIMON Live Vertical Slice — virtual controller → Sound + Graphics (+ Lighting)",
+  "controller": {
+    "endpointId": "slice.controller",
+    "kind": "virtual"
+  },
+  "midi": {
+    "eventsReceived": 13,
+    "noteOns": 3,
+    "noteOffs": 3,
+    "controls": 1,
+    "pitchBends": 1,
+    "clockTicks": 3,
+    "sysexAccepted": 0,
+    "sysexRefused": 0,
+    "errors": 0
+  },
+  "clock": {
+    "beats": {
+      "n": 97,
+      "d": 25
+    },
+    "hostMs": 1940,
+    "videoFrame": 46,
+    "audioSample": 93120
+  },
+  "sound": {
+    "events": 3,
+    "midiBytes": 60,
+    "midiSha256": "abaf4d7163872ec87b61506b5c2ba508fc942012db31aa2b55b677e5574448e6",
+    "wavBytes": 192044,
+    "wavSha256": "d6318c6347fffdfa2debee6d3c4790afe404ce37b4aa3bfe3a03ce1f26af5a32",
+    "audioFrames": 96000,
+    "peak": 0.8018967749212,
+    "rms": 0.1745008688192014
+  },
+  "graphics": {
+    "tension": 0.9143714328904112,
+    "keyframeValue": 0.9,
+    "svgBytes": 1351,
+    "svgSha256": "95e787967829a24cf6cdbdd4186a3195e3ef053dbb379e59e0787a178a3e7bed"
+  },
+  "mapped": [
+    {
+      "bindingId": "cc1-sweep",
+      "target": "sound.brightness",
+      "value": 0.8051181102362205,
+      "unit": "norm",
+      "normalized": 0.8188976377952756
+    },
+    {
+      "bindingId": "cc1-sweep",
+      "target": "graphics.tension",
+      "value": 0.9134854175220162,
+      "unit": "norm",
+      "normalized": 0.8188976377952756
+    },
+    {
+      "bindingId": "cc1-sweep",
+      "target": "lighting.intensity",
+      "value": 0.6551181102362205,
+      "unit": "norm",
+      "normalized": 0.8188976377952756
+    }
+  ],
+  "lighting": {
+    "dmxBytes": 513,
+    "frameBytes": [
+      0,
+      134,
+      122,
+      53,
+      11,
+      0,
+      0,
+      0
+    ]
+  }
+}
