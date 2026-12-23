@@ -191,8 +191,17 @@ function istft(st: Stft, hopSize: number, outLength: number): IftftResult {
       wsum[off + i]! += win[i]! * win[i]!;
     }
   }
+  // Healthy-coverage normalization. For identity frames (frame = win*x) the
+  // division is exact at any coverage, but masked spectra have full-length
+  // time support, so dividing by tiny single-frame coverage at the signal
+  // edges amplifies them unboundedly. Positions whose window sum is below
+  // half the best coverage are treated as unrecovered: stems are 0 there and
+  // the time-domain residual absorbs the difference.
+  let maxWsum = 0;
+  for (let i = 0; i < outLength; i++) maxWsum = Math.max(maxWsum, wsum[i]!);
+  const floorW = 0.5 * maxWsum;
   for (let i = 0; i < outLength; i++) {
-    if (wsum[i]! > 1e-12) out[i] = out[i]! / wsum[i]!;
+    out[i] = wsum[i]! >= floorW && wsum[i]! > 1e-12 ? out[i]! / wsum[i]! : 0;
   }
   return { out, wsum };
 }
@@ -293,12 +302,14 @@ export function separateHpss(input: ArrayLike<number>, options: HpssOptions = {}
     if (a > peak) peak = a;
   }
 
-  // Reconstruction accuracy over covered positions only (positions where the
-  // analysis/synthesis window sum is ~0 — e.g. the Hann zero-crossing at
-  // sample 0 — are structurally unrecoverable and absorbed by the residual).
+  // Reconstruction accuracy over healthy-coverage positions only (edge
+  // positions with degraded window sum are unrecovered and absorbed by the
+  // residual, matching the istft zeroing rule).
+  let maxWsumRec = 0;
+  for (let i = 0; i < n; i++) maxWsumRec = Math.max(maxWsumRec, harmonicI.wsum[i]!);
   let recErr = 0;
   for (let i = 0; i < n; i++) {
-    if (harmonicI.wsum[i]! <= 1e-12) continue;
+    if (harmonicI.wsum[i]! < 0.5 * maxWsumRec) continue;
     const e = Math.abs(harmonic[i]! + percussive[i]! - input[i]!);
     if (e > recErr) recErr = e;
   }
