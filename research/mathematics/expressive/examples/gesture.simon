@@ -1,0 +1,9 @@
+// THE GESTURE — underdamped impulse response (gamma = 0 special case),
+// followed by a deliberate interruption at sample 60. 120 samples/second.
+on gesture(step_idx: num) -> { state: num, actions: list<action> } {
+  let age = step_idx - 30
+  let after_kick = step_idx >= 30
+  let interrupted = step_idx >= 60
+  let x = if interrupted { 0 } else { if after_kick { (5.8 / 6.4) * sin(6.4 * age / 120) } else { 0 } }
+  { state: x, actions: [] }
+}

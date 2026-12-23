@@ -1,0 +1,8 @@
+// CORRELATED PHASE DRIFT — a bounded AR(1) misregistration update.
+// `z` is a seeded innovation in [-1, 1]; persistence 0.95, innovation 0.04,
+// bound 0.40. The independent visual phase is evaluated separately at
+// 0.137 Hz (seconds, not beats): sin(2 * PI * 0.137 * t).
+on drift(previous: num, z: num) -> { state: num, actions: list<action> } {
+  let next = clamp(0.95 * previous + 0.04 * z, -0.40, 0.40)
+  { state: next, actions: [] }
+}

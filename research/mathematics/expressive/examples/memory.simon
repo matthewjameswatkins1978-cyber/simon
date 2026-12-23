@@ -1,0 +1,7 @@
+// MEMORY — one contractive recurrence per tick. `impulse` is a sparse drive:
+// zero for stillness, a small signed mark when the plate is struck.
+// rho = 0.975 < 1 makes every old mark fade geometrically.
+on memory(retained: num, impulse: num) -> { state: num, actions: list<action> } {
+  let next = 0.975 * retained + impulse
+  { state: next, actions: [] }
+}

@@ -1,0 +1,116 @@
+{
+  "id": "afterimage-counterpoint-sound",
+  "tempoBpm": {
+    "n": 84,
+    "d": 1
+  },
+  "tuning": "12-edo",
+  "pattern": {
+    "id": "afterimage-counterpoint-sound",
+    "bars": 2,
+    "stepsPerBar": 4,
+    "subdivisionBeats": {
+      "n": 1,
+      "d": 1
+    },
+    "swing": 0,
+    "seed": 2026,
+    "tracks": []
+  },
+  "events": [
+    {
+      "trackId": "counterpoint",
+      "presetId": "pad_warm_nowhere",
+      "kind": "synth",
+      "onset": {
+        "n": 0,
+        "d": 1
+      },
+      "duration": {
+        "n": 2,
+        "d": 1
+      },
+      "step": 45,
+      "velocity": 0.575,
+      "accent": true,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "counterpoint",
+      "presetId": "pluck_string",
+      "kind": "synth",
+      "onset": {
+        "n": 13,
+        "d": 4
+      },
+      "duration": {
+        "n": 1,
+        "d": 4
+      },
+      "step": 69,
+      "velocity": 0.5188049,
+      "accent": false,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "counterpoint",
+      "presetId": "pad_warm_nowhere",
+      "kind": "synth",
+      "onset": {
+        "n": 19,
+        "d": 4
+      },
+      "duration": {
+        "n": 3,
+        "d": 4
+      },
+      "step": 57,
+      "velocity": 0.563417,
+      "accent": false,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "counterpoint",
+      "presetId": "pluck_string",
+      "kind": "synth",
+      "onset": {
+        "n": 27,
+        "d": 4
+      },
+      "duration": {
+        "n": 3,
+        "d": 8
+      },
+      "step": 72,
+      "velocity": 0.575,
+      "accent": true,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "counterpoint",
+      "presetId": "keys_tine_fm",
+      "kind": "synth",
+      "onset": {
+        "n": 31,
+        "d": 4
+      },
+      "duration": {
+        "n": 1,
+        "d": 1
+      },
+      "step": 60,
+      "velocity": 0.56264415,
+      "accent": false,
+      "ratchet": 1,
+      "channel": 0
+    }
+  ],
+  "totalBeats": {
+    "n": 8,
+    "d": 1
+  }
+}

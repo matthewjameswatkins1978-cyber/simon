@@ -1,0 +1,376 @@
+{
+  "schema": "simon.expressive.sound-renders.v1",
+  "engine": "existing sibling F:/Projects/simon-baby-sound/dist/src/host/baby-sound-render.js",
+  "grantedCapabilities": [
+    "audio.render_wav"
+  ],
+  "sampleRate": 48000,
+  "renders": [
+    {
+      "name": "gesture",
+      "scoreFile": "gesture-score.json",
+      "wavFile": "gesture.wav",
+      "elapsedMs": 95.916,
+      "sha256": "805854e5c016d7201c302fda2cef5b481ae2333cfdea5fba53e06abeba58a217",
+      "wavBytes": 640044,
+      "frames": 320000,
+      "sampleRate": 48000,
+      "eventsRendered": 6,
+      "polyphonyPeak": 1,
+      "lutBytes": 65536,
+      "peak": 0.13211933696582834,
+      "rms": 0.018762917951946234,
+      "clippedSamples": 0,
+      "gainReductionDb": 0,
+      "workingArrayBytesEstimate": 3200044,
+      "analysis": {
+        "subjectId": "baby-sound-render",
+        "framework": "sound",
+        "kind": "render",
+        "metrics": {
+          "peak": {
+            "value": 0.13211933696582834,
+            "unit": "norm",
+            "precision": "exact"
+          },
+          "rms": {
+            "value": 0.018762917951946234,
+            "unit": "norm",
+            "precision": "exact"
+          },
+          "crestFactorDb": {
+            "value": 16.953320121748657,
+            "unit": "db",
+            "precision": "approximate"
+          },
+          "loudnessLufsApprox": {
+            "value": -35.22499241094705,
+            "unit": "db",
+            "precision": "estimated"
+          },
+          "spectralCentroidHz": {
+            "value": 0,
+            "unit": "hz",
+            "precision": "approximate"
+          },
+          "spectralRolloff85Hz": {
+            "value": 24000,
+            "unit": "hz",
+            "precision": "approximate"
+          },
+          "bandSubDb": {
+            "value": -120,
+            "unit": "db",
+            "precision": "approximate"
+          },
+          "bandLowDb": {
+            "value": -120,
+            "unit": "db",
+            "precision": "approximate"
+          },
+          "bandMidDb": {
+            "value": -120,
+            "unit": "db",
+            "precision": "approximate"
+          },
+          "bandHighDb": {
+            "value": -120,
+            "unit": "db",
+            "precision": "approximate"
+          },
+          "dominantBand": {
+            "value": "none",
+            "unit": "none",
+            "precision": "approximate"
+          },
+          "bandDominanceDb": {
+            "value": 0,
+            "unit": "db",
+            "precision": "approximate"
+          },
+          "zeroCrossingRate": {
+            "value": 0.0522875,
+            "unit": "ratio",
+            "precision": "approximate"
+          },
+          "transientCount": {
+            "value": 1,
+            "unit": "count",
+            "precision": "approximate"
+          },
+          "clippedSamples": {
+            "value": 0,
+            "unit": "count",
+            "precision": "exact"
+          },
+          "channels": {
+            "value": 1,
+            "unit": "count",
+            "precision": "exact"
+          },
+          "stereoCorrelation": {
+            "value": 1,
+            "unit": "norm",
+            "precision": "exact"
+          }
+        },
+        "descriptors": [
+          "sampleRate:48000",
+          "mono"
+        ],
+        "warnings": [],
+        "uncertainty": [
+          "LUFS is an RMS-based estimate, not ITU-R BS.1770 gated loudness",
+          "centroid/rolloff from first <=8192-sample window; bands averaged over up to 8 spread windows",
+          "band dominance is a numeric masking-risk estimate, not a mix judgement",
+          "numeric analysis is not hearing or artistic judgement"
+        ]
+      }
+    },
+    {
+      "name": "imperfect-machine",
+      "scoreFile": "imperfect-machine-score.json",
+      "wavFile": "imperfect-machine.wav",
+      "elapsedMs": 94.087,
+      "sha256": "f8789777593f4e1146f02e4646dfa705949e54debc3a0399ea3054c626e32ce8",
+      "wavBytes": 768044,
+      "frames": 384000,
+      "sampleRate": 48000,
+      "eventsRendered": 12,
+      "polyphonyPeak": 1,
+      "lutBytes": 65536,
+      "peak": 0.06383482575066636,
+      "rms": 0.01120345527127049,
+      "clippedSamples": 0,
+      "gainReductionDb": 0,
+      "workingArrayBytesEstimate": 3840044,
+      "analysis": {
+        "subjectId": "baby-sound-render",
+        "framework": "sound",
+        "kind": "render",
+        "metrics": {
+          "peak": {
+            "value": 0.06383482575066636,
+            "unit": "norm",
+            "precision": "exact"
+          },
+          "rms": {
+            "value": 0.01120345527127049,
+            "unit": "norm",
+            "precision": "exact"
+          },
+          "crestFactorDb": {
+            "value": 15.114113852239752,
+            "unit": "db",
+            "precision": "approximate"
+          },
+          "loudnessLufsApprox": {
+            "value": -39.70396030763081,
+            "unit": "db",
+            "precision": "estimated"
+          },
+          "spectralCentroidHz": {
+            "value": 4073.5069973655536,
+            "unit": "hz",
+            "precision": "approximate"
+          },
+          "spectralRolloff85Hz": {
+            "value": 5279.296875,
+            "unit": "hz",
+            "precision": "approximate"
+          },
+          "bandSubDb": {
+            "value": -11.016472258982791,
+            "unit": "db",
+            "precision": "approximate"
+          },
+          "bandLowDb": {
+            "value": -24.824427721387103,
+            "unit": "db",
+            "precision": "approximate"
+          },
+          "bandMidDb": {
+            "value": -13.25303691613378,
+            "unit": "db",
+            "precision": "approximate"
+          },
+          "bandHighDb": {
+            "value": -0.6033446202942749,
+            "unit": "db",
+            "precision": "approximate"
+          },
+          "dominantBand": {
+            "value": "high",
+            "unit": "none",
+            "precision": "approximate"
+          },
+          "bandDominanceDb": {
+            "value": 10.413127638688517,
+            "unit": "db",
+            "precision": "approximate"
+          },
+          "zeroCrossingRate": {
+            "value": 0.21391927083333334,
+            "unit": "ratio",
+            "precision": "approximate"
+          },
+          "transientCount": {
+            "value": 0,
+            "unit": "count",
+            "precision": "approximate"
+          },
+          "clippedSamples": {
+            "value": 0,
+            "unit": "count",
+            "precision": "exact"
+          },
+          "channels": {
+            "value": 1,
+            "unit": "count",
+            "precision": "exact"
+          },
+          "stereoCorrelation": {
+            "value": 1,
+            "unit": "norm",
+            "precision": "exact"
+          }
+        },
+        "descriptors": [
+          "sampleRate:48000",
+          "mono"
+        ],
+        "warnings": [
+          "high band dominates by 10.4dB: masking risk for parts living in other bands (numeric estimate; rebalance gains/arrangement to taste)"
+        ],
+        "uncertainty": [
+          "LUFS is an RMS-based estimate, not ITU-R BS.1770 gated loudness",
+          "centroid/rolloff from first <=8192-sample window; bands averaged over up to 8 spread windows",
+          "band dominance is a numeric masking-risk estimate, not a mix judgement",
+          "numeric analysis is not hearing or artistic judgement"
+        ]
+      }
+    },
+    {
+      "name": "counterpoint",
+      "scoreFile": "counterpoint-score.json",
+      "wavFile": "counterpoint.wav",
+      "elapsedMs": 46.324,
+      "sha256": "b1e245906ed121920c0e2e808d58e9cb09e091fbbc45c8fac323d87bca7dacdd",
+      "wavBytes": 548614,
+      "frames": 274285,
+      "sampleRate": 48000,
+      "eventsRendered": 5,
+      "polyphonyPeak": 1,
+      "lutBytes": 196608,
+      "peak": 0.1321976412226931,
+      "rms": 0.015574793643868205,
+      "clippedSamples": 0,
+      "gainReductionDb": 0,
+      "workingArrayBytesEstimate": 2742894,
+      "analysis": {
+        "subjectId": "baby-sound-render",
+        "framework": "sound",
+        "kind": "render",
+        "metrics": {
+          "peak": {
+            "value": 0.1321976412226931,
+            "unit": "norm",
+            "precision": "exact"
+          },
+          "rms": {
+            "value": 0.015574793643868205,
+            "unit": "norm",
+            "precision": "exact"
+          },
+          "crestFactorDb": {
+            "value": 18.57602809884133,
+            "unit": "db",
+            "precision": "approximate"
+          },
+          "loudnessLufsApprox": {
+            "value": -36.842553975139,
+            "unit": "db",
+            "precision": "estimated"
+          },
+          "spectralCentroidHz": {
+            "value": 2343.2441164088596,
+            "unit": "hz",
+            "precision": "approximate"
+          },
+          "spectralRolloff85Hz": {
+            "value": 3521.484375,
+            "unit": "hz",
+            "precision": "approximate"
+          },
+          "bandSubDb": {
+            "value": -5.190688763982816,
+            "unit": "db",
+            "precision": "approximate"
+          },
+          "bandLowDb": {
+            "value": -18.61538689023234,
+            "unit": "db",
+            "precision": "approximate"
+          },
+          "bandMidDb": {
+            "value": -4.70419115075352,
+            "unit": "db",
+            "precision": "approximate"
+          },
+          "bandHighDb": {
+            "value": -4.620747704061387,
+            "unit": "db",
+            "precision": "approximate"
+          },
+          "dominantBand": {
+            "value": "high",
+            "unit": "none",
+            "precision": "approximate"
+          },
+          "bandDominanceDb": {
+            "value": 0.083443446692133,
+            "unit": "db",
+            "precision": "approximate"
+          },
+          "zeroCrossingRate": {
+            "value": 0.08005541681098127,
+            "unit": "ratio",
+            "precision": "approximate"
+          },
+          "transientCount": {
+            "value": 1,
+            "unit": "count",
+            "precision": "approximate"
+          },
+          "clippedSamples": {
+            "value": 0,
+            "unit": "count",
+            "precision": "exact"
+          },
+          "channels": {
+            "value": 1,
+            "unit": "count",
+            "precision": "exact"
+          },
+          "stereoCorrelation": {
+            "value": 1,
+            "unit": "norm",
+            "precision": "exact"
+          }
+        },
+        "descriptors": [
+          "sampleRate:48000",
+          "mono",
+          "band energies within 3dB: numerically balanced (not a mix judgement)"
+        ],
+        "warnings": [],
+        "uncertainty": [
+          "LUFS is an RMS-based estimate, not ITU-R BS.1770 gated loudness",
+          "centroid/rolloff from first <=8192-sample window; bands averaged over up to 8 spread windows",
+          "band dominance is a numeric masking-risk estimate, not a mix judgement",
+          "numeric analysis is not hearing or artistic judgement"
+        ]
+      }
+    }
+  ]
+}

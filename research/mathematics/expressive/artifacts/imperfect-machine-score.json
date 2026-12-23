@@ -1,0 +1,242 @@
+{
+  "id": "imperfect-machine",
+  "tempoBpm": {
+    "n": 90,
+    "d": 1
+  },
+  "tuning": "12-edo",
+  "pattern": {
+    "id": "imperfect-machine",
+    "bars": 3,
+    "stepsPerBar": 4,
+    "subdivisionBeats": {
+      "n": 1,
+      "d": 1
+    },
+    "swing": 0,
+    "seed": 991,
+    "tracks": []
+  },
+  "events": [
+    {
+      "trackId": "machine",
+      "presetId": "keys_tine_fm",
+      "kind": "synth",
+      "onset": {
+        "n": 0,
+        "d": 1
+      },
+      "duration": {
+        "n": 1,
+        "d": 6
+      },
+      "step": 64,
+      "velocity": 0.64,
+      "accent": true,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "machine",
+      "presetId": "keys_tine_fm",
+      "kind": "synth",
+      "onset": {
+        "n": 1,
+        "d": 1
+      },
+      "duration": {
+        "n": 1,
+        "d": 6
+      },
+      "step": 64,
+      "velocity": 0.457236452,
+      "accent": false,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "machine",
+      "presetId": "keys_tine_fm",
+      "kind": "synth",
+      "onset": {
+        "n": 1919,
+        "d": 960
+      },
+      "duration": {
+        "n": 1,
+        "d": 6
+      },
+      "step": 64,
+      "velocity": 0.506083727,
+      "accent": false,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "machine",
+      "presetId": "keys_tine_fm",
+      "kind": "synth",
+      "onset": {
+        "n": 2879,
+        "d": 960
+      },
+      "duration": {
+        "n": 1,
+        "d": 6
+      },
+      "step": 64,
+      "velocity": 0.618977216,
+      "accent": false,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "machine",
+      "presetId": "keys_tine_fm",
+      "kind": "synth",
+      "onset": {
+        "n": 4,
+        "d": 1
+      },
+      "duration": {
+        "n": 1,
+        "d": 6
+      },
+      "step": 64,
+      "velocity": 0.465192662,
+      "accent": true,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "machine",
+      "presetId": "keys_tine_fm",
+      "kind": "synth",
+      "onset": {
+        "n": 4801,
+        "d": 960
+      },
+      "duration": {
+        "n": 1,
+        "d": 6
+      },
+      "step": 64,
+      "velocity": 0.532048067,
+      "accent": false,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "machine",
+      "presetId": "keys_tine_fm",
+      "kind": "synth",
+      "onset": {
+        "n": 5759,
+        "d": 960
+      },
+      "duration": {
+        "n": 1,
+        "d": 6
+      },
+      "step": 64,
+      "velocity": 0.623144988,
+      "accent": false,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "machine",
+      "presetId": "keys_tine_fm",
+      "kind": "synth",
+      "onset": {
+        "n": 7,
+        "d": 1
+      },
+      "duration": {
+        "n": 1,
+        "d": 6
+      },
+      "step": 64,
+      "velocity": 0.470776007,
+      "accent": false,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "machine",
+      "presetId": "keys_tine_fm",
+      "kind": "synth",
+      "onset": {
+        "n": 8,
+        "d": 1
+      },
+      "duration": {
+        "n": 1,
+        "d": 6
+      },
+      "step": 64,
+      "velocity": 0.517657017,
+      "accent": true,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "machine",
+      "presetId": "keys_tine_fm",
+      "kind": "synth",
+      "onset": {
+        "n": 8641,
+        "d": 960
+      },
+      "duration": {
+        "n": 1,
+        "d": 6
+      },
+      "step": 64,
+      "velocity": 0.650464758,
+      "accent": false,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "machine",
+      "presetId": "keys_tine_fm",
+      "kind": "synth",
+      "onset": {
+        "n": 10,
+        "d": 1
+      },
+      "duration": {
+        "n": 1,
+        "d": 6
+      },
+      "step": 64,
+      "velocity": 0.460585806,
+      "accent": false,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "machine",
+      "presetId": "keys_tine_fm",
+      "kind": "synth",
+      "onset": {
+        "n": 10561,
+        "d": 960
+      },
+      "duration": {
+        "n": 1,
+        "d": 6
+      },
+      "step": 64,
+      "velocity": 0.527950727,
+      "accent": false,
+      "ratchet": 1,
+      "channel": 0
+    }
+  ],
+  "totalBeats": {
+    "n": 12,
+    "d": 1
+  }
+}

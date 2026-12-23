@@ -1,0 +1,134 @@
+{
+  "id": "gesture-marks",
+  "tempoBpm": {
+    "n": 72,
+    "d": 1
+  },
+  "tuning": "12-edo",
+  "pattern": {
+    "id": "gesture-marks",
+    "bars": 2,
+    "stepsPerBar": 4,
+    "subdivisionBeats": {
+      "n": 1,
+      "d": 1
+    },
+    "swing": 0,
+    "seed": 2026,
+    "tracks": []
+  },
+  "events": [
+    {
+      "trackId": "marks",
+      "presetId": "pluck_string",
+      "kind": "synth",
+      "onset": {
+        "n": 1,
+        "d": 2
+      },
+      "duration": {
+        "n": 1,
+        "d": 2
+      },
+      "step": 69,
+      "velocity": 0.44,
+      "accent": true,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "marks",
+      "presetId": "pluck_string",
+      "kind": "synth",
+      "onset": {
+        "n": 3,
+        "d": 2
+      },
+      "duration": {
+        "n": 1,
+        "d": 2
+      },
+      "step": 72,
+      "velocity": 0.592055389,
+      "accent": true,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "marks",
+      "presetId": "pluck_string",
+      "kind": "synth",
+      "onset": {
+        "n": 11,
+        "d": 4
+      },
+      "duration": {
+        "n": 1,
+        "d": 2
+      },
+      "step": 76,
+      "velocity": 0.491117396,
+      "accent": true,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "marks",
+      "presetId": "pluck_string",
+      "kind": "synth",
+      "onset": {
+        "n": 5,
+        "d": 1
+      },
+      "duration": {
+        "n": 1,
+        "d": 2
+      },
+      "step": 74,
+      "velocity": 0.44,
+      "accent": true,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "marks",
+      "presetId": "pluck_string",
+      "kind": "synth",
+      "onset": {
+        "n": 25,
+        "d": 4
+      },
+      "duration": {
+        "n": 1,
+        "d": 2
+      },
+      "step": 71,
+      "velocity": 0.473843474,
+      "accent": true,
+      "ratchet": 1,
+      "channel": 0
+    },
+    {
+      "trackId": "marks",
+      "presetId": "pluck_string",
+      "kind": "synth",
+      "onset": {
+        "n": 31,
+        "d": 4
+      },
+      "duration": {
+        "n": 1,
+        "d": 2
+      },
+      "step": 76,
+      "velocity": 0.445587042,
+      "accent": true,
+      "ratchet": 1,
+      "channel": 0
+    }
+  ],
+  "totalBeats": {
+    "n": 8,
+    "d": 1
+  }
+}

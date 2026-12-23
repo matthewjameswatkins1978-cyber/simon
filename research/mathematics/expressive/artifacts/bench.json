@@ -1,0 +1,108 @@
+{
+  "schema": "simon.expressive.bench.v1",
+  "runtime": {
+    "node": "v24.22.3",
+    "platform": "win32",
+    "arch": "x64",
+    "cpu": "AMD Ryzen 9 3900X 12-Core Processor            ",
+    "hostNote": "Node host measurement only; no browser, GPU, Raspberry Pi, or live real-time guarantee."
+  },
+  "resourceBounds": {
+    "maxSteps": 4095,
+    "maxPointsPerSignal": 4096,
+    "maxEventsPerMechanism": 64,
+    "memory": "Each dense artifact stores O(steps) frozen JSON points. Sparse trace-level closed form uses O(events) per queried state for memory; drift AR(1) is O(1) state per sample, O(steps) only to materialize the artifact.",
+    "refusal": "All out-of-range parameters, non-finite values, non-contractive memory and out-of-bound control samples refuse before returning a record."
+  },
+  "cases": [
+    {
+      "name": "gesture/study-800",
+      "iterations": 60,
+      "meanMs": 0.364,
+      "medianMs": 0.284,
+      "minMs": 0.198,
+      "maxMs": 1.539,
+      "resultJsonBytes": 102605,
+      "totalPoints": 1602,
+      "channels": 2,
+      "metricPeakX": 0.702779028624209,
+      "pointsPerSecond": 4402006
+    },
+    {
+      "name": "memory/study-960",
+      "iterations": 60,
+      "meanMs": 0.646,
+      "medianMs": 0.545,
+      "minMs": 0.357,
+      "maxMs": 1.695,
+      "resultJsonBytes": 199908,
+      "totalPoints": 2883,
+      "channels": 3,
+      "spectralRadius": 0.980075,
+      "erodedSamples": 581,
+      "pointsPerSecond": 4462158
+    },
+    {
+      "name": "drift-phase/study-960",
+      "iterations": 60,
+      "meanMs": 0.798,
+      "medianMs": 0.683,
+      "minMs": 0.405,
+      "maxMs": 2.57,
+      "resultJsonBytes": 183225,
+      "totalPoints": 2883,
+      "channels": 3,
+      "rms": 0.03424441435816651,
+      "pointsPerSecond": 3613122
+    },
+    {
+      "name": "gesture/max-4095",
+      "iterations": 12,
+      "meanMs": 1.429,
+      "medianMs": 1.278,
+      "minMs": 1.125,
+      "maxMs": 2.449,
+      "resultJsonBytes": 659249,
+      "totalPoints": 8192,
+      "channels": 2,
+      "pointsPerSecond": 5732413
+    },
+    {
+      "name": "memory/max-4095",
+      "iterations": 12,
+      "meanMs": 2.619,
+      "medianMs": 2.263,
+      "minMs": 1.685,
+      "maxMs": 5.495,
+      "resultJsonBytes": 921695,
+      "totalPoints": 12288,
+      "channels": 3,
+      "pointsPerSecond": 4691285
+    },
+    {
+      "name": "drift-phase/max-4095",
+      "iterations": 12,
+      "meanMs": 2.751,
+      "medianMs": 2.766,
+      "minMs": 1.801,
+      "maxMs": 4.06,
+      "resultJsonBytes": 781110,
+      "totalPoints": 12288,
+      "channels": 3,
+      "pointsPerSecond": 4466009
+    },
+    {
+      "name": "shared-bundle-480",
+      "iterations": 30,
+      "meanMs": 3.681,
+      "medianMs": 3.497,
+      "minMs": 2.447,
+      "maxMs": 5.39,
+      "resultJsonBytes": 260954,
+      "totalPoints": 3848,
+      "channels": 8,
+      "jsonBytes": 260833,
+      "pointsPerSecond": 1045262
+    }
+  ]
+}
