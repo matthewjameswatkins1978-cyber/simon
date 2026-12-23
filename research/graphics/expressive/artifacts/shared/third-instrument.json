@@ -1,0 +1,473 @@
+{
+  "id": "the-third-instrument",
+  "title": "THE THIRD INSTRUMENT — AFTERIMAGE / COUNTERPOINT",
+  "bundle": {
+    "source": "mathematics peer frozen fixture (F:\\Projects\\simon-expressive-mathematics\\research\\mathematics\\expressive\\artifacts\\counterpoint-bundle.json)",
+    "schema": "simon.expressive.control-bundle.v1",
+    "seed": 2026,
+    "durationSec": 8,
+    "sampleRateHz": 60,
+    "tempoBpm": {
+      "n": 84,
+      "d": 1
+    },
+    "totalBeats": {
+      "n": 8,
+      "d": 1
+    },
+    "sha256": "0a1a4af80e06f8ca85774b5c8885d711debae455cde00f8cca6251cacabd72ef",
+    "bytes": 504499,
+    "channels": [
+      "gesture",
+      "memory",
+      "drift",
+      "phase"
+    ],
+    "events": 5
+  },
+  "hero": {
+    "stats": {
+      "elements": 488,
+      "byShape": {
+        "line": 192,
+        "polyline": 227,
+        "polygon": 3,
+        "circle": 64,
+        "text": 2
+      },
+      "bbox": {
+        "minX": -1.870747837998782,
+        "minY": 0.8143116734921931,
+        "maxX": 1586.240194820147,
+        "maxY": 1004.1679765496432
+      }
+    },
+    "layers": [
+      {
+        "name": "ground",
+        "elements": 5
+      },
+      {
+        "name": "drift-ghost",
+        "elements": 30
+      },
+      {
+        "name": "ink-field",
+        "elements": 47
+      },
+      {
+        "name": "memory-weight",
+        "elements": 151
+      },
+      {
+        "name": "counterpoint-markers",
+        "elements": 7
+      },
+      {
+        "name": "gesture-marks",
+        "elements": 48
+      },
+      {
+        "name": "grain",
+        "elements": 200
+      }
+    ],
+    "svgBytes": 75977,
+    "svgSha256": "51079dca6691c542327edd63dd7d2a2b251b4bcb1a752a074a4a9c2419fe19a1"
+  },
+  "frames": [
+    {
+      "frame": 0,
+      "beat": {
+        "n": 0,
+        "d": 1
+      },
+      "samples": {
+        "gesture": {
+          "x": 0,
+          "envelope": 1
+        },
+        "memory": {
+          "x": 0,
+          "envelope": 1
+        },
+        "drift": {
+          "x": 0,
+          "envelope": 1
+        },
+        "phase": {
+          "x": 0.6374239897486896,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0,
+          "seven": 0
+        }
+      },
+      "elements": 477,
+      "svgBytes": 74646
+    },
+    {
+      "frame": 1,
+      "beat": {
+        "n": 7,
+        "d": 5
+      },
+      "samples": {
+        "gesture": {
+          "x": -0.33665524006184633,
+          "envelope": 0.4448580662229411
+        },
+        "memory": {
+          "x": 0.65,
+          "envelope": 1
+        },
+        "drift": {
+          "x": 0.1299005631543413,
+          "envelope": 0.7113320818792416
+        },
+        "phase": {
+          "x": 0.999822352380809,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.875,
+          "seven": 0.225
+        }
+      },
+      "elements": 494,
+      "svgBytes": 77898
+    },
+    {
+      "frame": 2,
+      "beat": {
+        "n": 14,
+        "d": 5
+      },
+      "samples": {
+        "gesture": {
+          "x": -0.09286920169659389,
+          "envelope": 0.11532512103806251
+        },
+        "memory": {
+          "x": -0.04493914968606802,
+          "envelope": 0.22094567551886315
+        },
+        "drift": {
+          "x": 0.10977546543835154,
+          "envelope": 0.7560545212481077
+        },
+        "phase": {
+          "x": 0.6660118674342517,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.75,
+          "seven": 0.45
+        }
+      },
+      "elements": 472,
+      "svgBytes": 72205
+    },
+    {
+      "frame": 3,
+      "beat": {
+        "n": 21,
+        "d": 5
+      },
+      "samples": {
+        "gesture": {
+          "x": 0.06740742834117239,
+          "envelope": 0.3395955256449391
+        },
+        "memory": {
+          "x": -0.18554263680752825,
+          "envelope": 0.29883289666484136
+        },
+        "drift": {
+          "x": 0.07159841228740149,
+          "envelope": 0.8408924171391078
+        },
+        "phase": {
+          "x": -0.13156435909228262,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.625,
+          "seven": 0.675
+        }
+      },
+      "elements": 472,
+      "svgBytes": 72263
+    },
+    {
+      "frame": 4,
+      "beat": {
+        "n": 28,
+        "d": 5
+      },
+      "samples": {
+        "gesture": {
+          "x": -0.003567474895422146,
+          "envelope": 0.08803683258237255
+        },
+        "memory": {
+          "x": 0.0033829098017117273,
+          "envelope": 0.066025836220872
+        },
+        "drift": {
+          "x": -0.03320163511465548,
+          "envelope": 0.9262185886340989
+        },
+        "phase": {
+          "x": -0.8375280400421419,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.5,
+          "seven": 0.9
+        }
+      },
+      "elements": 476,
+      "svgBytes": 72979
+    },
+    {
+      "frame": 5,
+      "beat": {
+        "n": 7,
+        "d": 1
+      },
+      "samples": {
+        "gesture": {
+          "x": 0,
+          "envelope": 0.3395955256449391
+        },
+        "memory": {
+          "x": 0.12223798306913655,
+          "envelope": 0.2569549303299549
+        },
+        "drift": {
+          "x": -0.06792591279229028,
+          "envelope": 0.8490535271282438
+        },
+        "phase": {
+          "x": -0.9602936856769431,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.375,
+          "seven": 0.125
+        }
+      },
+      "elements": 483,
+      "svgBytes": 74853
+    },
+    {
+      "frame": 6,
+      "beat": {
+        "n": 42,
+        "d": 5
+      },
+      "samples": {
+        "gesture": {
+          "x": 0.017158644810966045,
+          "envelope": 0.29671001429404525
+        },
+        "memory": {
+          "x": -0.36863579830872395,
+          "envelope": 1
+        },
+        "drift": {
+          "x": -0.011065496405253821,
+          "envelope": 0.9754100079883249
+        },
+        "phase": {
+          "x": -0.4143755809932844,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.25,
+          "seven": 0.35
+        }
+      },
+      "elements": 467,
+      "svgBytes": 71083
+    },
+    {
+      "frame": 7,
+      "beat": {
+        "n": 49,
+        "d": 5
+      },
+      "samples": {
+        "gesture": {
+          "x": 0.04160000068353408,
+          "envelope": 1
+        },
+        "memory": {
+          "x": 0.054097672205220486,
+          "envelope": 0.22094567551886315
+        },
+        "drift": {
+          "x": -0.048114549752256056,
+          "envelope": 0.8930787783283198
+        },
+        "phase": {
+          "x": 0.4200857284118065,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.125,
+          "seven": 0.575
+        }
+      },
+      "elements": 478,
+      "svgBytes": 75393
+    }
+  ],
+  "audio": {
+    "bytes": 705644,
+    "sha256": "665de3f485247f4e0742dcddb43c1bef128e490cb4c150bbf866987c48da6334",
+    "sampleRate": 44100,
+    "durationSec": 8,
+    "peak": 0.4248083260565124,
+    "rms": 0.08770414185987806,
+    "clippedSamples": 0,
+    "polyphonyPeak": 6,
+    "eventsRendered": 10,
+    "score": [
+      {
+        "beat": {
+          "n": 0,
+          "d": 1
+        },
+        "preset": "pad",
+        "step": 0,
+        "velocity": 0.7000000000000001
+      },
+      {
+        "beat": {
+          "n": 0,
+          "d": 1
+        },
+        "preset": "pad",
+        "step": 7,
+        "velocity": 0.475
+      },
+      {
+        "beat": {
+          "n": 13,
+          "d": 4
+        },
+        "preset": "pluck",
+        "step": 3,
+        "velocity": 0.63714748
+      },
+      {
+        "beat": {
+          "n": 19,
+          "d": 4
+        },
+        "preset": "pad",
+        "step": 5,
+        "velocity": 0.6946540000000001
+      },
+      {
+        "beat": {
+          "n": 19,
+          "d": 4
+        },
+        "preset": "pad",
+        "step": 12,
+        "velocity": 0.470545
+      },
+      {
+        "beat": {
+          "n": 27,
+          "d": 4
+        },
+        "preset": "pluck",
+        "step": 19,
+        "velocity": 0.6699999999999999
+      },
+      {
+        "beat": {
+          "n": 31,
+          "d": 4
+        },
+        "preset": "pad",
+        "step": 5,
+        "velocity": 0.58
+      },
+      {
+        "beat": {
+          "n": 31,
+          "d": 4
+        },
+        "preset": "bell",
+        "step": 17,
+        "velocity": 0.5161982
+      },
+      {
+        "beat": {
+          "n": 8,
+          "d": 1
+        },
+        "preset": "pad",
+        "step": 12,
+        "velocity": 0.45
+      },
+      {
+        "beat": {
+          "n": 33,
+          "d": 4
+        },
+        "preset": "bell",
+        "step": 24,
+        "velocity": 0.45214865
+      }
+    ]
+  },
+  "musical_events": [
+    {
+      "beat": {
+        "n": 0,
+        "d": 1
+      },
+      "kind": "enter",
+      "value": 0.5
+    },
+    {
+      "beat": {
+        "n": 13,
+        "d": 4
+      },
+      "kind": "ask",
+      "value": 0.413546
+    },
+    {
+      "beat": {
+        "n": 19,
+        "d": 4
+      },
+      "kind": "suspend",
+      "value": 0.48218
+    },
+    {
+      "beat": {
+        "n": 27,
+        "d": 4
+      },
+      "kind": "turn",
+      "value": 0.5
+    },
+    {
+      "beat": {
+        "n": 31,
+        "d": 4
+      },
+      "kind": "release",
+      "value": 0.480991
+    }
+  ]
+}

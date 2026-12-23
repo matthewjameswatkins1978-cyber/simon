@@ -1,0 +1,97 @@
+{
+  "id": "the-gesture",
+  "title": "THE GESTURE",
+  "width": 1600,
+  "height": 1100,
+  "background": "#f1ece1",
+  "manifest": {
+    "mechanism": "gesture (impulse-driven underdamped response) + memory ghost",
+    "parameters": {
+      "primary": {
+        "omega0": 5.2,
+        "gamma": 1.35,
+        "impulses": 2
+      },
+      "counter": {
+        "omega0": 6.4,
+        "gamma": 1.55,
+        "impulses": 2,
+        "interruptionAt": 0.78
+      },
+      "ghost": {
+        "rho": 0.965,
+        "steps": 117
+      }
+    },
+    "elementCount": 1437,
+    "layers": [
+      {
+        "name": "paper",
+        "elements": 270
+      },
+      {
+        "name": "memory-ghost",
+        "elements": 44
+      },
+      {
+        "name": "gesture-primary",
+        "elements": 520
+      },
+      {
+        "name": "gesture-counter",
+        "elements": 377
+      },
+      {
+        "name": "accent-rust",
+        "elements": 66
+      },
+      {
+        "name": "grain",
+        "elements": 160
+      }
+    ]
+  },
+  "stats": {
+    "elements": 1437,
+    "byShape": {
+      "line": 310,
+      "circle": 128,
+      "polygon": 4,
+      "polyline": 995
+    },
+    "bbox": {
+      "minX": -3.1801540621980955,
+      "minY": 0.4705999745056033,
+      "maxX": 1607.825100996735,
+      "maxY": 1110.4524820294168
+    }
+  },
+  "layers": [
+    {
+      "name": "paper",
+      "elements": 270
+    },
+    {
+      "name": "memory-ghost",
+      "elements": 44
+    },
+    {
+      "name": "gesture-primary",
+      "elements": 520
+    },
+    {
+      "name": "gesture-counter",
+      "elements": 377
+    },
+    {
+      "name": "accent-rust",
+      "elements": 66
+    },
+    {
+      "name": "grain",
+      "elements": 160
+    }
+  ],
+  "svgBytes": 241786,
+  "svgSha256": "cdd5c66257e60f724b7bc29d504fd540d2468e7f9468a9745626ca36a3c980e2"
+}

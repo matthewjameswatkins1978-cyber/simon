@@ -1,0 +1,627 @@
+{
+  "id": "counterpoint-for-the-eye",
+  "title": "COUNTERPOINT FOR THE EYE",
+  "width": 1600,
+  "height": 1000,
+  "background": "#12110f",
+  "bundle": {
+    "source": "local conforming fixture (research/graphics/expressive/fixtures/local-control-bundle.json)",
+    "schema": "simon.expressive.control-bundle.v1",
+    "seed": 20261223,
+    "durationSec": 20,
+    "tempoBpm": {
+      "n": 96,
+      "d": 1
+    }
+  },
+  "hero": {
+    "stats": {
+      "elements": 469,
+      "byShape": {
+        "line": 191,
+        "polyline": 209,
+        "polygon": 3,
+        "circle": 64,
+        "text": 2
+      },
+      "bbox": {
+        "minX": 14.968759483552843,
+        "minY": 9.311472318856977,
+        "maxX": 1600.8285389219182,
+        "maxY": 999.3035716861024
+      }
+    },
+    "layers": [
+      {
+        "name": "ground",
+        "elements": 5
+      },
+      {
+        "name": "drift-ghost",
+        "elements": 30
+      },
+      {
+        "name": "ink-field",
+        "elements": 46
+      },
+      {
+        "name": "memory-weight",
+        "elements": 148
+      },
+      {
+        "name": "counterpoint-markers",
+        "elements": 7
+      },
+      {
+        "name": "gesture-marks",
+        "elements": 33
+      },
+      {
+        "name": "grain",
+        "elements": 200
+      }
+    ],
+    "svgBytes": 72617,
+    "svgSha256": "718b57f875c2be9c5cd2a69de5418bb06a91816891730c8eaf97897ed18d8ec7"
+  },
+  "frames": [
+    {
+      "frame": 0,
+      "elements": 472,
+      "samples": {
+        "gesture": {
+          "x": 0,
+          "envelope": 1
+        },
+        "memory": {
+          "x": 0.08,
+          "envelope": 1
+        },
+        "drift": {
+          "x": 0,
+          "envelope": 1
+        },
+        "phase": {
+          "x": 0.7289686274214116,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0,
+          "seven": 0
+        }
+      },
+      "svgBytes": 73531
+    },
+    {
+      "frame": 1,
+      "elements": 485,
+      "samples": {
+        "gesture": {
+          "x": 0.22440906921287618,
+          "envelope": 0.8105842459701871
+        },
+        "memory": {
+          "x": 0.4076011043786514,
+          "envelope": 0.7221901511812285
+        },
+        "drift": {
+          "x": 0.1614786753091465,
+          "envelope": 0.8385213246908535
+        },
+        "phase": {
+          "x": 0.9450630751798049,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.25,
+          "seven": 0.35
+        }
+      },
+      "svgBytes": 76296
+    },
+    {
+      "frame": 2,
+      "elements": 473,
+      "samples": {
+        "gesture": {
+          "x": 0.07245303411004363,
+          "envelope": 0.28365402649977034
+        },
+        "memory": {
+          "x": 0.2369488586783661,
+          "envelope": 0.41982744951588885
+        },
+        "drift": {
+          "x": 0.09012295208881706,
+          "envelope": 0.909877047911183
+        },
+        "phase": {
+          "x": 0.15022558912075756,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.5,
+          "seven": 0.7
+        }
+      },
+      "svgBytes": 73302
+    },
+    {
+      "frame": 3,
+      "elements": 463,
+      "samples": {
+        "gesture": {
+          "x": 0.022473077479445967,
+          "envelope": 0.09926125155964566
+        },
+        "memory": {
+          "x": 0.13774438053735796,
+          "envelope": 0.2440563431649267
+        },
+        "drift": {
+          "x": -0.22048758063563675,
+          "envelope": 0.7795124193643632
+        },
+        "phase": {
+          "x": -0.8053078857111216,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.75,
+          "seven": 0.05
+        }
+      },
+      "svgBytes": 71060
+    },
+    {
+      "frame": 4,
+      "elements": 431,
+      "samples": {
+        "gesture": {
+          "x": 0.006621930131846228,
+          "envelope": 0.03473525894473855
+        },
+        "memory": {
+          "x": 0.08007430158325897,
+          "envelope": 0.1418761415141394
+        },
+        "drift": {
+          "x": -0.22959584141649825,
+          "envelope": 0.7704041585835018
+        },
+        "phase": {
+          "x": -0.8994052515663714,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0,
+          "seven": 0.4
+        }
+      },
+      "svgBytes": 64234
+    },
+    {
+      "frame": 5,
+      "elements": 475,
+      "samples": {
+        "gesture": {
+          "x": -0.038601742711994944,
+          "envelope": 0.388679570901753
+        },
+        "memory": {
+          "x": 0.26654922218266264,
+          "envelope": 1
+        },
+        "drift": {
+          "x": -0.1716480066027102,
+          "envelope": 0.8283519933972898
+        },
+        "phase": {
+          "x": -0.03141075907812925,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.25,
+          "seven": 0.75
+        }
+      },
+      "svgBytes": 73617
+    },
+    {
+      "frame": 6,
+      "elements": 465,
+      "samples": {
+        "gesture": {
+          "x": -0.01593166159575521,
+          "envelope": 0.13601365416684916
+        },
+        "memory": {
+          "x": 0.15495182250319764,
+          "envelope": 0.5813253598504642
+        },
+        "drift": {
+          "x": 0.03167760014183063,
+          "envelope": 0.9683223998581694
+        },
+        "phase": {
+          "x": 0.8701837546695251,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.5,
+          "seven": 0.1
+        }
+      },
+      "svgBytes": 71536
+    },
+    {
+      "frame": 7,
+      "elements": 433,
+      "samples": {
+        "gesture": {
+          "x": -0.006257199039774244,
+          "envelope": 0.047596311987530296
+        },
+        "memory": {
+          "x": 0.09007742397615659,
+          "envelope": 0.33793917400527174
+        },
+        "drift": {
+          "x": 0.15566892218355904,
+          "envelope": 0.844331077816441
+        },
+        "phase": {
+          "x": 0.8409445822981693,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.75,
+          "seven": 0.45
+        }
+      },
+      "svgBytes": 64574
+    },
+    {
+      "frame": 8,
+      "elements": 432,
+      "samples": {
+        "gesture": {
+          "x": -0.002363149036903622,
+          "envelope": 0.016655746282908647
+        },
+        "memory": {
+          "x": 0.05236429090734206,
+          "envelope": 0.19645261193618324
+        },
+        "drift": {
+          "x": 0.13804919092394488,
+          "envelope": 0.8619508090760551
+        },
+        "phase": {
+          "x": -0.08785119655074267,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0,
+          "seven": 0.8
+        }
+      },
+      "svgBytes": 64271
+    },
+    {
+      "frame": 9,
+      "elements": 430,
+      "samples": {
+        "gesture": {
+          "x": -0.000863060587044108,
+          "envelope": 0.005828474364007551
+        },
+        "memory": {
+          "x": 0.03044069025502502,
+          "envelope": 0.11420288532736533
+        },
+        "drift": {
+          "x": -0.10575305244950517,
+          "envelope": 0.8942469475504948
+        },
+        "phase": {
+          "x": -0.9226727398701146,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.25,
+          "seven": 0.15
+        }
+      },
+      "svgBytes": 63843
+    },
+    {
+      "frame": 10,
+      "elements": 429,
+      "samples": {
+        "gesture": {
+          "x": -0.00030566226697199855,
+          "envelope": 0.0020396031996928756
+        },
+        "memory": {
+          "x": 0.017695945216598948,
+          "envelope": 0.06638903340889195
+        },
+        "drift": {
+          "x": -0.19826379510941133,
+          "envelope": 0.8017362048905887
+        },
+        "phase": {
+          "x": -0.7705132427757898,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.5,
+          "seven": 0.5
+        }
+      },
+      "svgBytes": 63622
+    },
+    {
+      "frame": 11,
+      "elements": 478,
+      "samples": {
+        "gesture": {
+          "x": 0.03467509102645464,
+          "envelope": 0.4317105234290797
+        },
+        "memory": {
+          "x": 0.19028710172093347,
+          "envelope": 1
+        },
+        "drift": {
+          "x": -0.024191909871632368,
+          "envelope": 0.9758080901283677
+        },
+        "phase": {
+          "x": 0.20586260876988038,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.75,
+          "seven": 0.85
+        }
+      },
+      "svgBytes": 74180
+    },
+    {
+      "frame": 12,
+      "elements": 466,
+      "samples": {
+        "gesture": {
+          "x": 0.0123267099590846,
+          "envelope": 0.15107180883637084
+        },
+        "memory": {
+          "x": 0.11061871788282354,
+          "envelope": 0.5813253598504642
+        },
+        "drift": {
+          "x": 0.20786154804686266,
+          "envelope": 0.7921384519531374
+        },
+        "phase": {
+          "x": 0.9620276715860856,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0,
+          "seven": 0.2
+        }
+      },
+      "svgBytes": 71441
+    },
+    {
+      "frame": 13,
+      "elements": 431,
+      "samples": {
+        "gesture": {
+          "x": 0.004252575727243124,
+          "envelope": 0.05286572873835037
+        },
+        "memory": {
+          "x": 0.06430546597942935,
+          "envelope": 0.33793917400527174
+        },
+        "drift": {
+          "x": 0.17406655741110386,
+          "envelope": 0.8259334425888961
+        },
+        "phase": {
+          "x": 0.6891138083873494,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.25,
+          "seven": 0.55
+        }
+      },
+      "svgBytes": 64161
+    },
+    {
+      "frame": 14,
+      "elements": 432,
+      "samples": {
+        "gesture": {
+          "x": 0.0014224925632954286,
+          "envelope": 0.018499714119819242
+        },
+        "memory": {
+          "x": 0.03738239815084354,
+          "envelope": 0.19645261193618324
+        },
+        "drift": {
+          "x": 0.2386186452012911,
+          "envelope": 0.7613813547987089
+        },
+        "phase": {
+          "x": -0.3209436098072065,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.5,
+          "seven": 0.9
+        }
+      },
+      "svgBytes": 64186
+    },
+    {
+      "frame": 15,
+      "elements": 443,
+      "samples": {
+        "gesture": {
+          "x": 0.0004599953429535504,
+          "envelope": 0.0064737483182894
+        },
+        "memory": {
+          "x": 0.44173133605711246,
+          "envelope": 1
+        },
+        "drift": {
+          "x": 0.4246848296238044,
+          "envelope": 0.5753151703761956
+        },
+        "phase": {
+          "x": -0.9876883405951372,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.75,
+          "seven": 0.25
+        }
+      },
+      "svgBytes": 66977
+    },
+    {
+      "frame": 16,
+      "elements": 476,
+      "samples": {
+        "gesture": {
+          "x": -0.07619709522811062,
+          "envelope": 0.388679570901753
+        },
+        "memory": {
+          "x": 0.25678962789062704,
+          "envelope": 0.5813253598504642
+        },
+        "drift": {
+          "x": -0.15933996408994408,
+          "envelope": 0.8406600359100559
+        },
+        "phase": {
+          "x": -0.5979049830575217,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0,
+          "seven": 0.6
+        }
+      },
+      "svgBytes": 73667
+    },
+    {
+      "frame": 17,
+      "elements": 466,
+      "samples": {
+        "gesture": {
+          "x": -0.03088105430952669,
+          "envelope": 0.13601365416684916
+        },
+        "memory": {
+          "x": 0.27886650895461595,
+          "envelope": 0.6479409305761512
+        },
+        "drift": {
+          "x": 0.015446296103465401,
+          "envelope": 0.9845537038965346
+        },
+        "phase": {
+          "x": 0.4314560456809557,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.25,
+          "seven": 0.95
+        }
+      },
+      "svgBytes": 72089
+    },
+    {
+      "frame": 18,
+      "elements": 435,
+      "samples": {
+        "gesture": {
+          "x": -0.011960402715854026,
+          "envelope": 0.047596311987530296
+        },
+        "memory": {
+          "x": 0.16211217366828484,
+          "envelope": 0.3766644946290258
+        },
+        "drift": {
+          "x": -0.3762125422106527,
+          "envelope": 0.6237874577893473
+        },
+        "phase": {
+          "x": 0.9992894726405891,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.5,
+          "seven": 0.3
+        }
+      },
+      "svgBytes": 65248
+    },
+    {
+      "frame": 19,
+      "elements": 477,
+      "samples": {
+        "gesture": {
+          "x": 0,
+          "envelope": 0.5325918010068971
+        },
+        "memory": {
+          "x": 0.09423991769385659,
+          "envelope": 0.21896462288311166
+        },
+        "drift": {
+          "x": -0.13564637606045155,
+          "envelope": 0.8643536239395484
+        },
+        "phase": {
+          "x": 0.4981851053394942,
+          "envelope": 1
+        },
+        "exactCycles": {
+          "five": 0.75,
+          "seven": 0.65
+        }
+      },
+      "svgBytes": 73679
+    }
+  ],
+  "audio": {
+    "bytes": 1764044,
+    "sha256": "b632b41a1249491c476e4f998534759ed4fc7215df4ea481bd9a857399579f73",
+    "sampleRate": 44100,
+    "durationSec": 20,
+    "peak": 0.49262008239464494,
+    "rms": 0.07079598133517256,
+    "clippedSamples": 0,
+    "polyphonyPeak": 5,
+    "eventsRendered": 33,
+    "scoreEvents": 33,
+    "presets": [
+      "bell",
+      "pad",
+      "pluck",
+      "pluck_soft"
+    ]
+  }
+}

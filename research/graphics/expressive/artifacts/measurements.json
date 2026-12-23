@@ -1,0 +1,272 @@
+{
+  "note": "Machine-local Node v24 timings and memory; not a Pi/GPU/projector performance claim. Artifacts/ hashes above are deterministic; this file is not.",
+  "node": "v24.22.3",
+  "timingsMs": {
+    "theGestureMs": 21.71,
+    "theImperfectMachineMs": 58.53,
+    "counterpointMs": 304.67,
+    "sharedThirdInstrumentMs": 138.48
+  },
+  "memory": {
+    "rssBytes": 122847232,
+    "heapUsedBytes": 27436784,
+    "heapTotalBytes": 47562752,
+    "externalBytes": 16318953
+  },
+  "artifacts": [
+    {
+      "path": "artifacts/counterpoint-for-the-eye.json",
+      "bytes": 13752,
+      "sha256": "83b44dd9358d6b625126d2dd66f9672021bd56407cc9e6a96a52444301c7a7be"
+    },
+    {
+      "path": "artifacts/counterpoint-for-the-eye.svg",
+      "bytes": 72617,
+      "sha256": "718b57f875c2be9c5cd2a69de5418bb06a91816891730c8eaf97897ed18d8ec7"
+    },
+    {
+      "path": "artifacts/counterpoint-for-the-eye.wav",
+      "bytes": 1764044,
+      "sha256": "b632b41a1249491c476e4f998534759ed4fc7215df4ea481bd9a857399579f73"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-00.svg",
+      "bytes": 73531,
+      "sha256": "d484a6df519b8f5eee6f0aea900bee82debf500c0186b839a5a09e520e5bc45e"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-01.svg",
+      "bytes": 76296,
+      "sha256": "6c5dc1d5762bd4be1738e73d73765c025bcf0c51e26ba9a09248fc823b582ad4"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-02.svg",
+      "bytes": 73302,
+      "sha256": "d7cf037c9d577bfbff47b9d1c0ca1598bcb047939a48f77560ce410e4eaa6b8e"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-03.svg",
+      "bytes": 71060,
+      "sha256": "75bbe651f685933b0bbb19ca57c6c379a14f7111cc70ab436a8ecedba34d4fd9"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-04.svg",
+      "bytes": 64234,
+      "sha256": "0e1a75208ce26390de618b09bece7942863c78e82361eae5cc0984669623624c"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-05.svg",
+      "bytes": 73617,
+      "sha256": "c8cfec4552325a30554228595e938461127cc728d87dc6ef8ef3e61d2de796fc"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-06.svg",
+      "bytes": 71536,
+      "sha256": "9d7851648350ccce295a2bba8409369519fffb975c8d68ffe7e05384cd76441d"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-07.svg",
+      "bytes": 64574,
+      "sha256": "78301b997b2fc9534b394376530a9021dcb50fc8cb1a7a17635ef6baa4f13800"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-08.svg",
+      "bytes": 64271,
+      "sha256": "f0c6f20d3e7ca1743f110b82901d5687f7eec3aea2b31283f354a99a5e8eea1b"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-09.svg",
+      "bytes": 63843,
+      "sha256": "730e65a2322056c8a1504c1761a014695c25a08e83d8e46a2fa7f4377feffbc7"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-10.svg",
+      "bytes": 63622,
+      "sha256": "c04c6d12644581065af4ec999efff3eb35fb6a454ee2a514097e5afb9ab97829"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-11.svg",
+      "bytes": 74180,
+      "sha256": "1982db1e6a53363b8bca2a0c8fcbf54cbbbe1c33d95d08879d106a73500314cf"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-12.svg",
+      "bytes": 71441,
+      "sha256": "7219e975aa7435dabfd733842efe92f2ff6f1b784e2198edd8d50a5c3a9b996e"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-13.svg",
+      "bytes": 64161,
+      "sha256": "21676456b823d2a7b64d3d495cb30ee0c274423dd742b0947260e009f8f35bd0"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-14.svg",
+      "bytes": 64186,
+      "sha256": "654ca7fc87bfffdfe7556a47b378386fc366f9f10e7d619e0a2ad3af5486264d"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-15.svg",
+      "bytes": 66977,
+      "sha256": "9726855fd6caee7d557352f61d3c95d709357fb05a461035aa6037829bfac7b0"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-16.svg",
+      "bytes": 73667,
+      "sha256": "b414db567b0d6c8ba292ea9591545de5b1ed492eaa65958ab00401da8c91aae8"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-17.svg",
+      "bytes": 72089,
+      "sha256": "75e0726e13760c3e255851ab4a4be13d00627ab58ff88847c68c6e61ebe8ca57"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-18.svg",
+      "bytes": 65248,
+      "sha256": "603f12b6914386b7260b8d4911bd1c299c819bcf125eaf524861e8c8bd46d1ec"
+    },
+    {
+      "path": "artifacts/frames/counterpoint/frame-19.svg",
+      "bytes": 73679,
+      "sha256": "2babdc9783cb040a083395062ea3080904834218e748790d41f23e2ed2a19757"
+    },
+    {
+      "path": "artifacts/frames/imperfect-machine/frame-00.svg",
+      "bytes": 77589,
+      "sha256": "053230e5622758e7131553b1eccfbb46d9effe29ee9489f7842fb9ad388ed4df"
+    },
+    {
+      "path": "artifacts/frames/imperfect-machine/frame-01.svg",
+      "bytes": 76627,
+      "sha256": "fb00dafe74e8fe9e8c3120e313cd614a04a6d35dc0f06dc6334bc32ffaa11904"
+    },
+    {
+      "path": "artifacts/frames/imperfect-machine/frame-02.svg",
+      "bytes": 74781,
+      "sha256": "54e0cceba4648fb57145bda74834b2b18ea730cce97f3d62de31bfc13ff45800"
+    },
+    {
+      "path": "artifacts/frames/imperfect-machine/frame-03.svg",
+      "bytes": 75364,
+      "sha256": "1ce0d362e6c3316ef6a71b269a019eb44746c882e2be7bc531c5464b868ac0cb"
+    },
+    {
+      "path": "artifacts/frames/imperfect-machine/frame-04.svg",
+      "bytes": 73396,
+      "sha256": "406c4fda557830e27f33fbb3b83dc2e39a3658e2be9e1bfc7c824f20a9aea7b1"
+    },
+    {
+      "path": "artifacts/frames/imperfect-machine/frame-05.svg",
+      "bytes": 70998,
+      "sha256": "769be187959b987a4d6c854c362a6005be1da0e324d78fe4121e210804ff861d"
+    },
+    {
+      "path": "artifacts/frames/imperfect-machine/frame-06.svg",
+      "bytes": 67355,
+      "sha256": "7896a3b47cc71bd27aaca738c03649796815a1ff2e219a04eca483e6dd3b085d"
+    },
+    {
+      "path": "artifacts/frames/imperfect-machine/frame-07.svg",
+      "bytes": 62335,
+      "sha256": "2d129a60848aa40fc463bc0adf68e122ca4af0eb54d0d629649d75a49e7acbe6"
+    },
+    {
+      "path": "artifacts/frames/imperfect-machine/frame-08.svg",
+      "bytes": 58894,
+      "sha256": "a39c0284db3555f67e4068e1f7e9f991fa2c272516d4190c57177804746b0147"
+    },
+    {
+      "path": "artifacts/frames/imperfect-machine/frame-09.svg",
+      "bytes": 56159,
+      "sha256": "adfcf11645268d5a45b5f42043c7dbeff1033dab4f691e0b8e06febb146db05c"
+    },
+    {
+      "path": "artifacts/frames/imperfect-machine/frame-10.svg",
+      "bytes": 52832,
+      "sha256": "aa7922a1165be5adbbbf1d2bb7b02b91292aa6242896ecbe42f1acecf591e558"
+    },
+    {
+      "path": "artifacts/frames/imperfect-machine/frame-11.svg",
+      "bytes": 48198,
+      "sha256": "bb6fba43159f1c48b66f959dcfe8c9db8103de5596cea343303e9469d56f5d59"
+    },
+    {
+      "path": "artifacts/frames/third-instrument/frame-00.svg",
+      "bytes": 74646,
+      "sha256": "ee5404c02b011f05f195ce8f25c5803dd84c6058849c4ff56d8467481077f967"
+    },
+    {
+      "path": "artifacts/frames/third-instrument/frame-01.svg",
+      "bytes": 77898,
+      "sha256": "e2ba242953bb4e4d0f6369fe0403c4856b1b17db8a291f1b7f5426afc9583638"
+    },
+    {
+      "path": "artifacts/frames/third-instrument/frame-02.svg",
+      "bytes": 72205,
+      "sha256": "e04945b0790fef71dd1cb6a0b972ea41f9238305f68f2338ff0f4a9d63616039"
+    },
+    {
+      "path": "artifacts/frames/third-instrument/frame-03.svg",
+      "bytes": 72263,
+      "sha256": "f67710ffa8ae757f0e0c191792058bd827d85d44c8ef1cf5eac5bdbd7267274d"
+    },
+    {
+      "path": "artifacts/frames/third-instrument/frame-04.svg",
+      "bytes": 72979,
+      "sha256": "4f01e284ae75ce0920afcb0bcaad127d755fd49e20c5f07a516768df8c8e4da3"
+    },
+    {
+      "path": "artifacts/frames/third-instrument/frame-05.svg",
+      "bytes": 74853,
+      "sha256": "9ade99c366682e14f2b6f3dce1022699a2e6773a28f5f4f0a653c5da893c90b2"
+    },
+    {
+      "path": "artifacts/frames/third-instrument/frame-06.svg",
+      "bytes": 71083,
+      "sha256": "2b72384e5d7105907a387a2f8e481fcdbfe17a8b8fe71c611352e21e06dcbb02"
+    },
+    {
+      "path": "artifacts/frames/third-instrument/frame-07.svg",
+      "bytes": 75393,
+      "sha256": "060f66777f4e6c1c5eb8758083955d2e8bae5fee613896e9915e72a15aa1f7e2"
+    },
+    {
+      "path": "artifacts/shared/third-instrument.json",
+      "bytes": 9336,
+      "sha256": "cbfb177a23a5aea6368ba62a121d24dd98f3bc282d311eacee063f9232681750"
+    },
+    {
+      "path": "artifacts/shared/third-instrument.svg",
+      "bytes": 75977,
+      "sha256": "51079dca6691c542327edd63dd7d2a2b251b4bcb1a752a074a4a9c2419fe19a1"
+    },
+    {
+      "path": "artifacts/shared/third-instrument.wav",
+      "bytes": 705644,
+      "sha256": "665de3f485247f4e0742dcddb43c1bef128e490cb4c150bbf866987c48da6334"
+    },
+    {
+      "path": "artifacts/the-gesture.json",
+      "bytes": 1812,
+      "sha256": "e1765685318c057be2de35cd033dc080a52ff337d634a4bfc25b12e147a589b6"
+    },
+    {
+      "path": "artifacts/the-gesture.svg",
+      "bytes": 241786,
+      "sha256": "cdd5c66257e60f724b7bc29d504fd540d2468e7f9468a9745626ca36a3c980e2"
+    },
+    {
+      "path": "artifacts/the-imperfect-machine.json",
+      "bytes": 4317,
+      "sha256": "132502c2c4317baa72ba86ed0ccd80e252ecbb372bab085a6a6ed1fc7724ecdf"
+    },
+    {
+      "path": "artifacts/the-imperfect-machine.svg",
+      "bytes": 288497,
+      "sha256": "4811656dbc47d6787c6d0d984c03670cbc097b1476a89ef9793f047a6fa041a1"
+    }
+  ],
+  "totals": {
+    "artifacts": 50,
+    "bytes": 5949144
+  }
+}

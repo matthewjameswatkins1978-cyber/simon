@@ -1,0 +1,222 @@
+{
+  "id": "the-imperfect-machine",
+  "title": "THE IMPERFECT MACHINE",
+  "width": 1600,
+  "height": 1100,
+  "background": "#eee7d6",
+  "manifest": {
+    "mechanism": "controlled imperfection (bounded correlated drift + contractive memory) + interruption",
+    "parameters": {
+      "grid": [
+        8,
+        4
+      ],
+      "drift": {
+        "phi": 0.9,
+        "sigma": 0.052,
+        "bound": 0.5
+      },
+      "memory": {
+        "rho": 0.88
+      },
+      "tearCells": [
+        14,
+        22
+      ]
+    },
+    "elementCount": 2434,
+    "layers": [
+      {
+        "name": "paper",
+        "elements": 240
+      },
+      {
+        "name": "key-plate",
+        "elements": 1329
+      },
+      {
+        "name": "vermilion-plate",
+        "elements": 349
+      },
+      {
+        "name": "blue-plate",
+        "elements": 152
+      },
+      {
+        "name": "ochre-plate",
+        "elements": 66
+      },
+      {
+        "name": "ink-wear",
+        "elements": 142
+      },
+      {
+        "name": "interruption-tear",
+        "elements": 6
+      },
+      {
+        "name": "marks-and-type",
+        "elements": 20
+      },
+      {
+        "name": "grain",
+        "elements": 130
+      }
+    ]
+  },
+  "stats": {
+    "elements": 2434,
+    "byShape": {
+      "line": 1642,
+      "circle": 246,
+      "polygon": 204,
+      "rect": 335,
+      "polyline": 4,
+      "text": 3
+    },
+    "bbox": {
+      "minX": 6.944637888345444,
+      "minY": 2.7710852678865194,
+      "maxX": 1596.2954823370558,
+      "maxY": 1113.236214796988
+    }
+  },
+  "layers": [
+    {
+      "name": "paper",
+      "elements": 240
+    },
+    {
+      "name": "key-plate",
+      "elements": 1329
+    },
+    {
+      "name": "vermilion-plate",
+      "elements": 349
+    },
+    {
+      "name": "blue-plate",
+      "elements": 152
+    },
+    {
+      "name": "ochre-plate",
+      "elements": 66
+    },
+    {
+      "name": "ink-wear",
+      "elements": 142
+    },
+    {
+      "name": "interruption-tear",
+      "elements": 6
+    },
+    {
+      "name": "marks-and-type",
+      "elements": 20
+    },
+    {
+      "name": "grain",
+      "elements": 130
+    }
+  ],
+  "frames": [
+    {
+      "frame": 0,
+      "elements": 656,
+      "drift": 0,
+      "memory": 0.65,
+      "interrupted": false,
+      "svgBytes": 77589
+    },
+    {
+      "frame": 1,
+      "elements": 648,
+      "drift": 0.048122615590691566,
+      "memory": 0.629,
+      "interrupted": false,
+      "svgBytes": 76627
+    },
+    {
+      "frame": 2,
+      "elements": 633,
+      "drift": 0.011455509063601495,
+      "memory": 0.61094,
+      "interrupted": false,
+      "svgBytes": 74781
+    },
+    {
+      "frame": 3,
+      "elements": 640,
+      "drift": -0.09930209213769436,
+      "memory": 0.7204084,
+      "interrupted": false,
+      "svgBytes": 75364
+    },
+    {
+      "frame": 4,
+      "elements": 624,
+      "drift": 0.013555157207112298,
+      "memory": 0.689551224,
+      "interrupted": false,
+      "svgBytes": 73396
+    },
+    {
+      "frame": 5,
+      "elements": 603,
+      "drift": 0.16687041916534098,
+      "memory": 0.66301405264,
+      "interrupted": false,
+      "svgBytes": 70998
+    },
+    {
+      "frame": 6,
+      "elements": 573,
+      "drift": 0.14026506735620906,
+      "memory": 0.6401920852704,
+      "interrupted": false,
+      "svgBytes": 67355
+    },
+    {
+      "frame": 7,
+      "elements": 531,
+      "drift": 0.18985027235487073,
+      "memory": 0.7705651933325439,
+      "interrupted": false,
+      "svgBytes": 62335
+    },
+    {
+      "frame": 8,
+      "elements": 501,
+      "drift": 0.23296447275876853,
+      "memory": 0.7326860662659878,
+      "interrupted": true,
+      "svgBytes": 58894
+    },
+    {
+      "frame": 9,
+      "elements": 479,
+      "drift": 0.28313703476881846,
+      "memory": 0.7001100169887495,
+      "interrupted": true,
+      "svgBytes": 56159
+    },
+    {
+      "frame": 10,
+      "elements": 452,
+      "drift": 0.21891669294075367,
+      "memory": 0.6720946146103246,
+      "interrupted": false,
+      "svgBytes": 52832
+    },
+    {
+      "frame": 11,
+      "elements": 414,
+      "drift": 0.22892638181119462,
+      "memory": 0.6480013685648791,
+      "interrupted": false,
+      "svgBytes": 48198
+    }
+  ],
+  "svgBytes": 288497,
+  "svgSha256": "4811656dbc47d6787c6d0d984c03670cbc097b1476a89ef9793f047a6fa041a1"
+}
