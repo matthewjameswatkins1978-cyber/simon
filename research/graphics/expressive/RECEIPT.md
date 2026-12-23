@@ -6,10 +6,10 @@
 
 **Branch:** `research/expressive-graphics-001`
 **Worktree:** `F:\Projects\simon-expressive-graphics` (baseline `2319cf5a40cd5f5755f67fbda7ddb44b8420f56d`)
-**Tested revision:** `SHA_PENDING` (commit introducing this tree; all tests and
+**Tested revision:** `ff8b90724fd6eb6353b8f73370c297e9d012d982` (commit introducing this tree; all tests and
 replay checks run on this worktree)
-**Final receipt commit:** see branch head after this receipt update; exact SHA
-reported in the final handoff and studio completion.
+**Final receipt commit:** receipt-only child of the tested revision on the same branch
+(pushed and verified; exact head reported in the final handoff and studio completion).
 **Not merged:** no merge to `main`/`research/graphics`; research delivery only.
 
 ## RESULT
