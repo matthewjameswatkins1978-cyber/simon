@@ -4,7 +4,7 @@
 **Owner:** Pi Connect · **Commissioner / Reviewer:** Lucy · **Authority:** Matthew Watkins  
 **Worktree / branch:** `F:\Projects\simon-baby-connect` · `baby/connect-001`  
 **Baseline commit:** `520bef2d8ad06a1d37bea03fa6a8183c3f96b678` (`feat(baby-connect): bounded file connector prototype`)  
-**Final commit:** branch head at delivery, verified in the Studio completion receipt (`studio_complete` records `head_sha` / `pushed_sha`).  
+**Delivery commits:** implementation `efe1f3c833e6a1583751fba15f6d4b28ac0772fc`; final coordination/documentation head is verified in the Studio completion receipt (`studio_complete` records `head_sha` / `pushed_sha`).  
 **Contract:** code · standard tier; no main merge before acceptance; no paid services or hardware purchased.
 
 ---
@@ -185,6 +185,7 @@ The same matrix is exported at runtime as `LIVE_CAPABILITY_MATRIX` (`src/baby/co
 - `npm run bench` — completed successfully; observed browser bundle footprints unchanged in shape (e.g. embedded gzip 44,220 B; runtime gzip 47,767 B; core-host gzip 54,552 B); model eval status `PENDING_MODEL_ACCESS` (paid inference disabled by default, no spend).
 - `node examples/baby/connect/live/vertical-slice.mjs --wav` — ok, deterministic hashes recorded.
 - `node examples/baby/connect/live/measure.mjs` — measurements written to `examples/baby/connect/live/evidence/measurements.json`.
+- `swb_login` / `swb_sync` — identity enrolled and verified (`pi-simon-baby-connect-7b758faf`, project workshop, read/write, READY); endpoint report to `lucy-chat` returned **Sent STORED** (`PI-CONNECT-LIVE-001-CLOCKIN-20261223`).
 
 ## 7. Measurements (observed)
 
@@ -256,7 +257,7 @@ Artifacts written by the demo: `examples/baby/connect/live/out/vertical-slice.{m
 
 ## 11. Coordination record
 
-- **Switchboard:** distinct project identity configured in `.pi/switchboard.json` (`pi-connect` requested; server-derived endpoint `pi-simon-baby-connect-7b758faf`). `swb_login` returned **`enrolment-pending`** — awaiting owner/steward approval through the hosted steward interface. Receiving is **not claimed** until approval + login; endpoint report queued to `lucy-chat` (local outbox; not STORED until credential/approval). No credential borrowed. Workshop Board bridge was also probed and is degraded/unreachable (`bm_read` invalid_response), so it was not used as a delivery claim.
+- **Switchboard:** distinct project identity configured in `.pi/switchboard.json` (`pi-connect` requested; server-derived endpoint `pi-simon-baby-connect-7b758faf`). Owner/steward approval completed; `swb_login` returned **`authenticated`** (endpoint `pi-simon-baby-connect-7b758faf`, project `workshop`, scopes `read,write`, expires never) with **Readiness: READY — receiving**. Endpoint report to `lucy-chat` flushed via `swb_sync` and confirmed **Sent STORED: 1** (`PI-CONNECT-LIVE-001-CLOCKIN-20261223`), inbox 0 unacked. No credential borrowed. Workshop Board bridge was probed and is degraded/unreachable (`bm_read` invalid_response), so it was not used as a delivery claim.
 - **Pi Intercom exchanges (direct, not via Matthew):**
   - **Pi Sound** (`simon-baby-sound`): supplied inventory of implemented MIDI 2.0 UMP codec, MCF, expressive event model, conversion-loss reporting, offline renderer; confirmed no hardware MIDI or live audio path exists there; agreed Sound owns packet/event model, Connect owns live transport/clock seam; no competing UMP representation created.
   - **Pi Graphics** (`simon-research-graphics`): confirmed stable pure APIs (`gfx.beat_keyframe_value`, `gfx.geometry_bauhaus`, `gfx.scene_svg`, etc.), separate structural beat time from presentation frame time; confirmed Connect should own lighting/DMX adapters sampling control channels directly; used in vertical slice.
@@ -272,4 +273,4 @@ Artifacts written by the demo: `examples/baby/connect/live/out/vertical-slice.{m
 4. **Expressive/MPE semantics** currently live in Connect's MPE allocator; mapping to Sound's `ExpressiveEvent` should be done at the host boundary once branches integrate.
 5. **Lighting protocol conformance** for sACN/Art-Net/DDP was validated by structural assertions and round-trips here, not by an external gateway/lighting console or Wireshark capture.
 6. **Browser Web MIDI 1.0 adapter** is not yet implemented; only the transport seam exists.
-7. **Switchboard enrolment** remains pending approval; complete `swb_login` once approved to confirm authentication/receiving and report endpoint to `lucy-chat`.
+7. **Switchboard:** identity is enrolled, authenticated and receiving; endpoint report is STORED for `lucy-chat`. Keep the session's own state/token paths under `~/.pi/switchboard/sessions/pi-simon-baby-connect-7b758faf/`.
