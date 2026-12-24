@@ -60,7 +60,16 @@ test("live envelope v1: mint from ScheduledAudioEvent, validate kind-dependent r
   bad({ kind: "panic", value: 0, key: 0 }, /carries no/);
   bad({ kind: "pitchBend", value: 16384 }, /0\.\.16383/);
   bad({ kind: "parameter", value: NaN }, /finite/);
-  bad({ kind: "noteOn", value: 200 }, /0\.\.127/);
+  bad({ kind: "channelPressure", value: 200 }, /0\.\.127/);
+  bad({ kind: "programChange", key: 3, value: 5 }, /not key/);
+  bad({ kind: "patchChange", value: 5 }, /target \(patch id\)/);
+  // programChange carries value-only; patchChange target-only; parameter target-mode
+  assert.equal(validateLiveEnvelope({ ...ev0, kind: "programChange", key: undefined, value: 12, seq: seq.next() } as LiveEnvelopeEvent), null);
+  assert.equal(validateLiveEnvelope({ ...ev0, kind: "patchChange", key: undefined, value: undefined, target: "org.example.patch.1", seq: seq.next() } as LiveEnvelopeEvent), null);
+  assert.equal(validateLiveEnvelope({ ...ev0, kind: "parameter", key: undefined, value: 0.5, target: "sound.cutoff", seq: seq.next() } as LiveEnvelopeEvent), null);
+  bad({ kind: "parameter", key: 10, value: 0.5, target: "sound.cutoff" }, /must not carry numeric key/);
+  bad({ kind: "parameter", key: undefined, value: 0.5 }, /need key.*or target/);
+  bad({ target: "" }, /target/);
   // zero-data kinds validate clean without key/value
   assert.equal(validateLiveEnvelope({ ...ev0, seq: seq.next(), kind: "panic", key: undefined, value: undefined } as LiveEnvelopeEvent), null);
 });
@@ -76,6 +85,12 @@ test("live envelope v1: deterministic comparator (offset, priority, seq, id) and
   assert.deepEqual(sorted.map((e) => e.seq), [0, 2, 1, 3]);
   const tie = [mk(8, 0, 0, "z"), mk(7, 0, 0, "x")].sort(compareLiveEnvelopes);
   assert.deepEqual(tie.map((e) => e.seq), [7, 8]);
+  // arrivalOrder tiebreak wins over id when both envelopes observed it
+  const arr = [
+    { ...mk(9, 0, 0, "b"), arrivalOrder: 2 },
+    { ...mk(9, 0, 0, "a"), arrivalOrder: 1 },
+  ].sort(compareLiveEnvelopes);
+  assert.equal(arr[0]!.arrivalOrder, 1);
   const seq = new LiveEnvelopeSequencer();
   seq.observe(4);
   assert.equal(seq.accepts(4), false); // replay rejected
@@ -85,10 +100,10 @@ test("live envelope v1: deterministic comparator (offset, priority, seq, id) and
   assert.equal(seq.accepts(0), true);
 });
 
-test("live envelope v1: staleness is measured against the host frame with defaulted budget", () => {
+test("live envelope v1: staleness is measured against the host frame with 4800 default budget", () => {
   const ev: LiveEnvelopeEvent = { schema: LIVE_ENVELOPE_SCHEMA, seq: 1, onsetSample: 1000, kind: "noteOn", channel: 0, key: 60, value: 100, sourceId: "s" };
-  assert.equal(isStale(ev, 1000 + 4096), false); // exactly at budget
-  assert.equal(isStale(ev, 1000 + 4097), true);
+  assert.equal(isStale(ev, 1000 + 4800), false); // exactly at default budget (4800, aligned with Sound)
+  assert.equal(isStale(ev, 1000 + 4801), true);
   assert.equal(isStale({ ...ev, staleAfterFrames: 32 }, 1000 + 33), true);
   assert.equal(isStale(ev, Number.NaN), true);
 });

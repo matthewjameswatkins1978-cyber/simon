@@ -18,6 +18,12 @@
  * field names here are canonical; v2 renames (if ever) get their own schema
  * string, never a silent alias.
  *
+ * v1 field notes (agreed with Sound's worklet before alignment):
+ * - `channelPressure` (not `pressure`); numeric `channel`, `sourceId` required.
+ * - `parameter` carries either numeric `key` 0..127 or a canonical `target`
+ *   control path, never both; `patchChange` carries `target` (patch id) only.
+ * - Default priority ladder in LIVE_ENVELOPE_PRIORITY; stale default 4800.
+ *
  * Browser + Node pure (zero node:*, eval, Function, runtime dependencies).
  */
 
@@ -25,13 +31,13 @@ import type { ScheduledAudioEvent } from "./audio-schedule.js";
 
 export const LIVE_ENVELOPE_SCHEMA = "simon.connect.live-envelope.v1" as const;
 
-/** Capture kinds (same seven as capture) + realtime-only kinds. */
+/** Capture kinds (same seven as capture, incl. channelPressure) + realtime-only kinds. */
 export type LiveEnvelopeKind =
   | "noteOn"
   | "noteOff"
   | "controlChange"
   | "pitchBend"
-  | "pressure"
+  | "channelPressure"
   | "programChange"
   | "polyPressure"
   | "parameter"
@@ -41,15 +47,20 @@ export type LiveEnvelopeKind =
   | "suspend"
   | "resume";
 
-const SEVEN_BIT_KINDS: ReadonlySet<LiveEnvelopeKind> = new Set([
-  "noteOn",
-  "noteOff",
-  "controlChange",
-  "pressure",
-  "programChange",
-  "parameter",
-]);
-const ZERO_DATA_KINDS: ReadonlySet<LiveEnvelopeKind> = new Set(["panic", "mute", "suspend", "resume", "patchChange"]);
+/** Agreed default priority ladder; producers may pass a finer numeric priority (e.g. class*100). */
+export const LIVE_ENVELOPE_PRIORITY = Object.freeze({
+  control: 0, // panic/mute/suspend/resume
+  patch: 1, // parameter/patchChange
+  notes: 2, // noteOn/noteOff
+  expression: 3, // CC/bend/pressure
+  program: 4,
+} as const);
+
+export const LIVE_ENVELOPE_DEFAULT_STALE_FRAMES = 4800;
+
+const SEVEN_BIT_KINDS: ReadonlySet<LiveEnvelopeKind> = new Set(["noteOn", "noteOff", "controlChange", "channelPressure"]);
+/** Kinds whose semantic value could not be represented by a numeric key/value: they carry `target` instead. */
+const VALUELESS_BUTTON_KINDS: ReadonlySet<LiveEnvelopeKind> = new Set(["panic", "mute", "suspend", "resume"]);
 
 export interface LiveEnvelopeEvent {
   readonly schema: typeof LIVE_ENVELOPE_SCHEMA;
@@ -61,10 +72,14 @@ export interface LiveEnvelopeEvent {
   readonly offsetInBlock?: number;
   readonly kind: LiveEnvelopeKind;
   readonly channel: number;
-  /** Note / CC number 0..127 (kind-dependent). */
+  /** Note / CC number 0..127 (kind-dependent); absent for programChange/parameter-with-target/patchChange/tests zero-data. */
   readonly key?: number;
-  /** Kind-dependent: 0..127 seven-bit kinds; 0..16383 pitchBend/polyPressure; finite float for `parameter`; absent for zero-data kinds. */
+  /** Kind-dependent: 0..127 seven-bit kinds; 0..16383 pitchBend/polyPressure; program 0..127 for programChange; finite float for `parameter`; absent for zero-data kinds. */
   readonly value?: number;
+  /** Canonical control path for `parameter` (e.g. "sound.cutoff") and patch identifier for `patchChange`. */
+  readonly target?: string;
+  /** Arrival order at the consumer, when the queue observes it; tiebreak after seq. */
+  readonly arrivalOrder?: number;
   readonly id?: string;
   readonly sourceId: string;
   /** Host-frame staleness budget; consumer rejects when (hostFrame - onsetSample) exceeds it. */
@@ -85,6 +100,12 @@ export function validateLiveEnvelope(ev: LiveEnvelopeEvent): string | null {
   const v = ev.value as number | undefined;
   const k = ev.key as number | undefined;
   const kind = ev.kind;
+  if (ev.target !== undefined && (typeof ev.target !== "string" || ev.target.length === 0 || ev.target.length > 256)) {
+    return "target must be a non-empty string of at most 256 characters";
+  }
+  if (ev.arrivalOrder !== undefined && !Number.isSafeInteger(ev.arrivalOrder)) {
+    return "arrivalOrder must be a safe integer";
+  }
   const intInRange = (x: number | undefined, lo: number, hi: number, label: string): boolean =>
     x !== undefined && Number.isInteger(x) && x >= lo && x <= hi;
   const badInt = (x: number | undefined, lo: number, hi: number, label: string): string | null =>
@@ -95,7 +116,7 @@ export function validateLiveEnvelope(ev: LiveEnvelopeEvent): string | null {
         : x < lo || x > hi
           ? `${label} must be integer ${lo}..${hi}`
           : null;
-  if (ZERO_DATA_KINDS.has(kind)) {
+  if (VALUELESS_BUTTON_KINDS.has(kind)) {
     if (v !== undefined || k !== undefined) return `${kind} carries no key/value`;
     return null;
   }
@@ -104,9 +125,22 @@ export function validateLiveEnvelope(ev: LiveEnvelopeEvent): string | null {
     return intInRange(k, 0, 127, "key") ? badInt(v, 0, 16383, "value") : badInt(k, 0, 127, "key");
   }
   if (kind === "parameter") {
-    if (k === undefined) return "parameter events need key (parameter key 0..127)";
+    if (ev.target !== undefined) {
+      if (k !== undefined) return "parameter with target must not carry numeric key";
+      return v === undefined || !Number.isFinite(v) ? "parameter value must be finite" : null;
+    }
+    if (k === undefined) return "parameter events need key (parameter key 0..127) or target";
     if (!intInRange(k, 0, 127, "key")) return badInt(k, 0, 127, "key");
     return v === undefined || !Number.isFinite(v) ? "parameter value must be finite" : null;
+  }
+  if (kind === "patchChange") {
+    if (ev.target === undefined) return "patchChange needs target (patch id)";
+    if (v !== undefined || k !== undefined) return "patchChange carries target only";
+    return null;
+  }
+  if (kind === "programChange") {
+    if (k !== undefined) return "programChange carries value only (program 0..127), not key";
+    return badInt(v, 0, 127, "value");
   }
   if (SEVEN_BIT_KINDS.has(kind)) {
     const keyProblem = badInt(k, 0, 127, "key");
@@ -116,7 +150,7 @@ export function validateLiveEnvelope(ev: LiveEnvelopeEvent): string | null {
   return `unknown kind '${String(kind)}'`;
 }
 
-/** Deterministic order: offsetInBlock, priority, seq, then id for total order. */
+/** Deterministic order: offsetInBlock, priority, seq, then arrivalOrder (observed) or id for total order. */
 export function compareLiveEnvelopes(a: LiveEnvelopeEvent, b: LiveEnvelopeEvent): number {
   const ao = a.offsetInBlock ?? 0;
   const bo = b.offsetInBlock ?? 0;
@@ -125,6 +159,9 @@ export function compareLiveEnvelopes(a: LiveEnvelopeEvent, b: LiveEnvelopeEvent)
   const bp = b.priority ?? 0;
   if (ap !== bp) return ap - bp;
   if (a.seq !== b.seq) return a.seq - b.seq;
+  const aa = a.arrivalOrder;
+  const ba = b.arrivalOrder;
+  if (aa !== undefined && ba !== undefined && aa !== ba) return aa - ba;
   return (a.id ?? "") < (b.id ?? "") ? -1 : (a.id ?? "") > (b.id ?? "") ? 1 : 0;
 }
 
@@ -145,8 +182,9 @@ export function makeLiveEnvelope(
     kind: options.kind ?? (source.kind as LiveEnvelopeKind),
     channel: source.channel,
     key: source.kind === "programChange" ? undefined : source.key,
-    value: source.kind === "programChange" ? undefined : source.value,
-    id: source.id,
+    // programChange encodes the program number in source.value (see capture fields).
+    value: source.value,
+    ...(source.id !== undefined ? { id: source.id } : {}),
     sourceId: source.sourceId,
     ...(options.staleAfterFrames !== undefined ? { staleAfterFrames: options.staleAfterFrames } : {}),
     ...(options.priority !== undefined ? { priority: options.priority } : {}),
@@ -184,8 +222,8 @@ export class LiveEnvelopeSequencer {
   }
 }
 
-/** Age check against the host frame clock (host-owned time). */
-export function isStale(ev: LiveEnvelopeEvent, hostFrame: number, defaultStaleAfterFrames = 4096): boolean {
+/** Age check against the host frame clock (host-owned time). Default 4800 frames, matching Sound's consumer. */
+export function isStale(ev: LiveEnvelopeEvent, hostFrame: number, defaultStaleAfterFrames = LIVE_ENVELOPE_DEFAULT_STALE_FRAMES): boolean {
   if (!Number.isFinite(hostFrame)) return true;
   if (ev.seq < 0) return true;
   const budget = ev.staleAfterFrames ?? defaultStaleAfterFrames;
