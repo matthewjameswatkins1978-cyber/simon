@@ -1,0 +1,114 @@
+{
+  "schema": "simon.suite.manifest.v0.2",
+  "status": "prep",
+  "baseline": {
+    "ref": "main",
+    "sha": "97940851e41d95d380c350f68196e0b6664bdaec",
+    "version": "0.1.0-exp",
+    "verifiedRemote": true
+  },
+  "integrationBranch": "integration/simon-0.2",
+  "candidateOrder": ["baby-maths", "baby-connect", "baby-sound", "baby-graphics"],
+  "packagingProposal": {
+    "shape": "one monorepo package with independent optional subpath entrypoints; no new package split, no runtime dependencies",
+    "coreEntrypoints": [".", "./runtime", "./core", "./embedded", "./host", "./core-host", "./runtime-host", "./capabilities"],
+    "optionalModuleEntrypoints": ["baby/maths", "baby/connect", "baby/sound", "baby/graphics"],
+    "mandatoryBabyInCore": false
+  },
+  "contracts": {
+    "clockTransportParamRegistry": {
+      "owner": "baby-connect",
+      "source": "src/baby/connect/live/{clock,params,live-envelope}.ts",
+      "schemas": ["simon.connect.live-envelope.v1"],
+      "note": "Connect owns the single clock, ParamRegistry and versioned live envelope; other modules consume, never fork."
+    },
+    "canonicalMaths": {
+      "owner": "baby-maths",
+      "source": "src/baby/maths/*",
+      "dedupe": [
+        "baby-graphics copies of curves.ts, poisson.ts, predicates.ts, spring.ts are byte-identical and must be dropped at consolidation",
+        "baby-graphics stats.ts copy is stale vs canonical (missing quantile/percentiles increment)"
+      ]
+    },
+    "sharedRegistry": {
+      "owner": "baseline shared",
+      "source": "src/baby/shared/* and src/baby/registry.ts",
+      "note": "Reuse existing shared registry and BabyFrameworkContribution; no parallel registry."
+    },
+    "descriptorProjection": {
+      "owner": "baby-connect + mummy",
+      "note": "One projection from CapabilityManifest/describe(); envelope kinds/ranges surface under exact v1 field names; rename only via new schema string."
+    }
+  },
+  "modules": [
+    {
+      "id": "core",
+      "package": "simon-lang",
+      "entrypoints": [".", "./runtime", "./core", "./embedded", "./host", "./core-host", "./runtime-host"],
+      "dependsOn": [],
+      "pin": "97940851e41d95d380c350f68196e0b6664bdaec",
+      "pinStatus": "baseline-verified",
+      "notes": "No Baby dependency; zero runtime dependencies."
+    },
+    {
+      "id": "baby-maths",
+      "package": "./baby/maths",
+      "entrypoints": ["./baby/maths"],
+      "dependsOn": ["core", "shared"],
+      "pin": "4ba22c0c419f6bc46388579cfbcf0f9bb5dbc97e",
+      "pinStatus": "tested-superseded-pending-repin",
+      "receipt": "npm test 686/686 at pin; SIMON-02-MATHS-FINAL WIP, new pin pending",
+      "notes": "Sole writer of src/baby/maths/*; pure deterministic, no clock authority."
+    },
+    {
+      "id": "baby-connect",
+      "package": "./baby/connect",
+      "entrypoints": ["./baby/connect"],
+      "newEntrypointsOnPin": ["./baby/connect/live", "./live-host"],
+      "dependsOn": ["core", "shared"],
+      "pin": "baf99548d2f0b7d427f4aff65a59c6ef36a5a42b",
+      "pinStatus": "tested-pin",
+      "receipt": "npm run build pass; npm test 617/617 pass; supersedes ce5b6c3",
+      "notes": "Owns SharedClock, ParamRegistry and simon.connect.live-envelope.v1; no parallel registry."
+    },
+    {
+      "id": "baby-sound",
+      "package": "./baby/sound",
+      "entrypoints": ["./baby/sound"],
+      "dependsOn": ["core", "shared"],
+      "pin": "7e2b7b331663c25441fc80b0e2a1fbf2e0695df8",
+      "pinStatus": "wip-no-final-pin",
+      "receipt": "SIMON-02-SOUND-REPAIR in progress on top of 7e2b7b3; final pin and test receipt pending",
+      "notes": "Consumes Connect live envelope contract; no runtime import of Connect."
+    },
+    {
+      "id": "baby-graphics",
+      "package": "./baby/graphics",
+      "entrypoints": ["./baby/graphics"],
+      "dependsOn": ["core", "shared", "baby-maths"],
+      "pin": "76282c0d1baca065c8916452c21280e9bf6454d6",
+      "pinStatus": "tested-pin-pushed-docs-receipt",
+      "receipt": "tested code SHA c16f363115f219cb1ea5a3ad1c006ccbe61bb49b (npm test 585/585 pass; npm run bench exit 0); final pushed head 76282c0 adds docs/baby/SIMON-02-GRAPHICS-FINAL-RECEIPT.md only",
+      "notes": "Imports canonical baby/maths curves/poisson/predicates; drop duplicated src/baby/maths/* on its branch at consolidation."
+    }
+  ],
+  "compatibilityMatrix": [
+    { "id": "core-only", "modules": ["core"], "expectNoBaby": true },
+    { "id": "core-maths", "modules": ["core", "baby-maths"], "forbiddenFrameworks": ["connect", "sound", "graphics"] },
+    { "id": "core-maths-connect", "modules": ["core", "baby-maths", "baby-connect"], "forbiddenFrameworks": ["sound", "graphics"] },
+    { "id": "core-maths-sound", "modules": ["core", "baby-maths", "baby-sound"], "forbiddenFrameworks": ["connect", "graphics"] },
+    { "id": "full-suite", "modules": ["core", "baby-maths", "baby-connect", "baby-sound", "baby-graphics"], "forbiddenFrameworks": [] }
+  ],
+  "knownMergeHazards": [
+    "All four specialist branches fork from older main ancestors (merge-bases c358c6d/520bef2/89cf1a1/cfd26bc) and are hundreds of commits behind baseline 97940851; never merge the branch heads wholesale onto baseline. Port each branch's own delta (merge-base..branch) or rebase onto 97940851.",
+    "Package.json on all four branches removes build:greyhound relative to newer baseline; integration must keep baseline package.json and add only new export entries.",
+    "baby-graphics and baby-maths both modify src/baby/maths/index.ts and tests/baby_maths_contribution.test.ts; resolve to canonical baby-maths versions.",
+    "baby-sound and baby-connect both modify package.json; keep baseline plus Connect live entries plus any Sound realtime scripts after review.",
+    "Specialist branch tests were run on older baselines, not on 97940851; integrated tests must be rerun on integration/simon-0.2."
+  ],
+  "blockers": [
+    "Final tested pins pending from Maths (SIMON-02-MATHS-FINAL) and Sound (SIMON-02-SOUND-REPAIR).",
+    "Graphics receipt/push complete at 76282c0 (tested code c16f363); final integration pin accepted as head 76282c0.",
+    "Wave 2 merge authorization from Lucy still required before merging specialist heads."
+  ]
+}
