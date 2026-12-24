@@ -28,6 +28,7 @@ const args = new Map(process.argv.slice(2).map((a) => {
 }));
 const runBrowser = String(args.get("browser") ?? "true") !== "false";
 const emitFixture = args.get("emit-fixture") ?? null;
+const useWorktreeProducer = String(args.get("producer") ?? "committed") === "worktree";
 const repo = resolve(process.cwd());
 const connectDir = resolve(args.get("connect-dir") ?? process.env.CONNECT_DIR ?? join(repo, "..", "simon-baby-connect"));
 const connectEntry = join(connectDir, "src", "baby", "connect", "live", "live-envelope.ts");
@@ -49,10 +50,14 @@ const soundDirty = gitText(repo, ["status", "--porcelain"]).length > 0;
 // worktree file only when git is unavailable.
 let producerContents = null;
 let usedCommittedBlob = false;
-try {
-  producerContents = execFileSync("git", ["-C", connectDir, "show", `${connectSha}:src/baby/connect/live/live-envelope.ts`], { encoding: "utf8" });
-  usedCommittedBlob = true;
-} catch { producerContents = readFileSync(connectEntry, "utf8"); }
+if (useWorktreeProducer) {
+  producerContents = readFileSync(connectEntry, "utf8");
+} else {
+  try {
+    producerContents = execFileSync("git", ["-C", connectDir, "show", `${connectSha}:src/baby/connect/live/live-envelope.ts`], { encoding: "utf8" });
+    usedCommittedBlob = true;
+  } catch { producerContents = readFileSync(connectEntry, "utf8"); }
+}
 const producerDir = mkdtempSync(join(tmpdir(), "simon-connect-producer-"));
 const producerPath = join(producerDir, "live-envelope.ts");
 writeFileSync(producerPath, producerContents);
@@ -111,7 +116,7 @@ const result = {
   contract: "simon.sound.connect-interop.v1",
   connectSha, connectWorktreeDirty, connectDirty, soundSha, soundDirty,
   producerModule: "src/baby/connect/live/live-envelope.ts",
-  producerSource: usedCommittedBlob ? "git-show committed blob at connectSha" : "worktree file",
+  producerSource: usedCommittedBlob ? "git-show committed blob at connectSha" : (useWorktreeProducer ? "worktree file (local pre-commit check)" : "worktree file fallback"),
   producerPath,
   schema: connect.LIVE_ENVELOPE_SCHEMA,
   mintedCount: minted.length,
@@ -240,6 +245,132 @@ if (typeof connect.LiveEnvelopeSourceGate === "function") {
   };
 } else {
   result.checks.nodeGateParity = { ok: false, skipped: true, reason: "Connect LiveEnvelopeSourceGate not exported by this producer pin" };
+}
+
+// --- Node: canonical admission parity (Connect validateLiveEnvelope vs Sound validateRealtimeEvent) ---
+{
+  const base = { schema: connect.LIVE_ENVELOPE_SCHEMA, seq: 1, onsetSample: 0, kind: "parameter", channel: 0, sourceId: "review", target: "sound.pan", value: -1, priority: 0 };
+  const cases = [
+    ["base", {}],
+    ["sourceId-empty", { sourceId: "" }],
+    ["sourceId-128", { sourceId: "s".repeat(128) }],
+    ["sourceId-129", { sourceId: "s".repeat(129) }],
+    ["sourceId-number", { sourceId: 5 }],
+    ["sourceId-missing", { sourceId: undefined }],
+    ["stale-neg", { staleAfterFrames: -1 }],
+    ["stale-0", { staleAfterFrames: 0 }],
+    ["stale-max", { staleAfterFrames: 480000 }],
+    ["stale-over", { staleAfterFrames: 480001 }],
+    ["stale-float", { staleAfterFrames: 1.5 }],
+    ["stale-string", { staleAfterFrames: "10" }],
+    ["priority-1e12", { priority: 1e12 }],
+    ["priority-max", { priority: 1e6 }],
+    ["priority-neg-max", { priority: -1e6 }],
+    ["priority-over", { priority: 1000001 }],
+    ["priority-nan", { priority: Number.NaN }],
+    ["priority-inf", { priority: Number.POSITIVE_INFINITY }],
+    ["priority-string", { priority: "1" }],
+    ["id-1024", { id: "x".repeat(1024) }],
+    ["id-128", { id: "x".repeat(128) }],
+    ["id-129", { id: "x".repeat(129) }],
+    ["id-number", { id: 7 }],
+    ["offset-8192", { offsetInBlock: 8192 }],
+    ["offset-8193", { offsetInBlock: 8193 }],
+    ["offset-neg", { offsetInBlock: -1 }],
+    ["offset-float", { offsetInBlock: 1.5 }],
+    ["offset-string", { offsetInBlock: "5" }],
+    ["channel-0", { channel: 0 }],
+    ["channel-15", { channel: 15 }],
+    ["channel-neg", { channel: -1 }],
+    ["channel-16", { channel: 16 }],
+    ["channel-float", { channel: 1.5 }],
+    ["channel-string", { channel: "0" }],
+    ["channel-missing", { channel: undefined }],
+    ["seq-0", { seq: 0 }],
+    ["seq-max", { seq: Number.MAX_SAFE_INTEGER }],
+    ["seq-neg", { seq: -1 }],
+    ["seq-float", { seq: 1.5 }],
+    ["seq-over-max", { seq: Number.MAX_SAFE_INTEGER + 1 }],
+    ["seq-missing", { seq: undefined }],
+    ["onset-neg", { onsetSample: -1 }],
+    ["onset-float", { onsetSample: 1.5 }],
+    ["epoch-0", { epoch: 0 }],
+    ["epoch-neg", { epoch: -1 }],
+    ["epoch-float", { epoch: 1.5 }],
+    ["arrival-float", { arrivalOrder: 1.5 }],
+    ["arrival-ok", { arrivalOrder: 3 }],
+    ["target-empty", { target: "" }],
+    ["target-256", { target: "t".repeat(256) }],
+    ["target-257", { target: "t".repeat(257) }],
+    ["target-number", { target: 5 }],
+    ["schema-v2", { schema: "simon.connect.live-envelope.v2" }],
+    ["noteOn-ok", { kind: "noteOn", target: undefined, key: 60, value: 100 }],
+    ["noteOn-key0", { kind: "noteOn", target: undefined, key: 0, value: 0 }],
+    ["noteOn-key127", { kind: "noteOn", target: undefined, key: 127, value: 127 }],
+    ["noteOn-key128", { kind: "noteOn", target: undefined, key: 128, value: 100 }],
+    ["noteOn-key-neg", { kind: "noteOn", target: undefined, key: -1, value: 100 }],
+    ["noteOn-key-float", { kind: "noteOn", target: undefined, key: 1.5, value: 100 }],
+    ["noteOn-val128", { kind: "noteOn", target: undefined, key: 60, value: 128 }],
+    ["noteOn-val-neg", { kind: "noteOn", target: undefined, key: 60, value: -1 }],
+    ["noteOn-val-string", { kind: "noteOn", target: undefined, key: 60, value: "100" }],
+    ["pitchBend-ok", { kind: "pitchBend", target: undefined, key: undefined, value: 16383 }],
+    ["pitchBend-zero", { kind: "pitchBend", target: undefined, key: undefined, value: 0 }],
+    ["pitchBend-over", { kind: "pitchBend", target: undefined, key: undefined, value: 16384 }],
+    ["pitchBend-neg", { kind: "pitchBend", target: undefined, key: undefined, value: -1 }],
+    ["pitchBend-key300", { kind: "pitchBend", target: undefined, key: 300, value: 8192 }],
+    ["pitchBend-keystring", { kind: "pitchBend", target: undefined, key: "ignored", value: 8192 }],
+    ["poly-ok", { kind: "polyPressure", target: undefined, key: 60, value: 16383 }],
+    ["poly-over", { kind: "polyPressure", target: undefined, key: 60, value: 16384 }],
+    ["poly-missing-key", { kind: "polyPressure", target: undefined, key: undefined, value: 100 }],
+    ["program-ok", { kind: "programChange", target: undefined, key: undefined, value: 127 }],
+    ["program-key", { kind: "programChange", target: undefined, key: 0, value: 127 }],
+    ["program-over", { kind: "programChange", target: undefined, key: undefined, value: 128 }],
+    ["patch-ok", { kind: "patchChange", target: "fm_synth", key: undefined, value: undefined }],
+    ["patch-missing", { kind: "patchChange", target: undefined, key: undefined, value: undefined }],
+    ["patch-value", { kind: "patchChange", target: "fm_synth", key: undefined, value: 1 }],
+    ["patch-key", { kind: "patchChange", target: "fm_synth", key: 1, value: undefined }],
+    ["mute-1", { kind: "mute", target: undefined, key: undefined, value: 1 }],
+    ["mute-0", { kind: "mute", target: undefined, key: undefined, value: 0 }],
+    ["mute-2", { kind: "mute", target: undefined, key: undefined, value: 2 }],
+    ["mute-missing", { kind: "mute", target: undefined, key: undefined, value: undefined }],
+    ["mute-key", { kind: "mute", target: undefined, key: 0, value: 1 }],
+    ["panic-ok", { kind: "panic", target: undefined, key: undefined, value: undefined }],
+    ["panic-value", { kind: "panic", target: undefined, key: undefined, value: 1 }],
+    ["panic-key", { kind: "panic", target: undefined, key: 1, value: undefined }],
+    ["suspend-ok", { kind: "suspend", target: undefined, key: undefined, value: undefined }],
+    ["resume-ok", { kind: "resume", target: undefined, key: undefined, value: undefined }],
+    ["param-key-ok", { kind: "parameter", target: undefined, key: 1, value: 0.5 }],
+    ["param-target-key", { kind: "parameter", target: "sound.pan", key: 1, value: -1 }],
+    ["param-target-nan", { kind: "parameter", target: "sound.pan", key: undefined, value: Number.NaN }],
+    ["param-target-inf", { kind: "parameter", target: "sound.pan", key: undefined, value: Number.POSITIVE_INFINITY }],
+    ["param-missing-both", { kind: "parameter", target: undefined, key: undefined, value: 0.5 }],
+    ["bogus-kind", { kind: "bogus" }],
+  ];
+  const checkPair = (id, ev) => {
+    let connectErr = null;
+    try { connectErr = connect.validateLiveEnvelope(ev); } catch (err) { connectErr = `throw:${err instanceof Error ? err.message : String(err)}`; }
+    const soundErr = validateRealtimeEvent(ev);
+    const connectAccepted = connectErr === null || connectErr === undefined;
+    const soundAccepted = soundErr === null;
+    if (connectAccepted !== soundAccepted) mismatches.push({ id, connectErr, soundErr });
+    return connectAccepted;
+  };
+  const mismatches = [];
+  let accepted = 0; let rejected = 0; let vectorSize = 0;
+  for (const [id, patch] of cases) {
+    vectorSize++;
+    if (checkPair(id, { ...base, ...patch })) accepted++; else rejected++;
+  }
+  // Non-object / typed raw inputs must be refused consistently by both validators.
+  for (const [id, raw] of [["raw-null", null], ["raw-undefined", undefined], ["raw-array", []], ["raw-string", "nope"], ["raw-number", 5]]) {
+    vectorSize++;
+    if (checkPair(id, raw)) accepted++; else rejected++;
+  }
+  result.checks.nodeAdmissionParity = {
+    ok: mismatches.length === 0,
+    vectorSize, accepted, rejected, mismatches,
+    note: "Boolean admission parity for canonical envelopes carrying schema; schema-absent objects take Sound's documented legacy path only.",
+  };
 }
 
 // --- Emit committed fixture (only if requested) ---
@@ -437,7 +568,8 @@ window.addEventListener("unhandledrejection", (e) => { result.unhandled = String
 
 result.ok = producerInvalid.length === 0 && soundValid.length === 0 &&
   !!result.checks.nodeOrdering?.ok && !!result.checks.nodeEngine?.ok && !!result.checks.nodeSafetyReserve?.ok &&
-  !!result.checks.nodeMuteEpoch?.ok && !!result.checks.nodeGateParity?.ok && (result.checks.browser?.ok === true);
+  !!result.checks.nodeMuteEpoch?.ok && !!result.checks.nodeGateParity?.ok && !!result.checks.nodeAdmissionParity?.ok &&
+  (result.checks.browser?.ok === true);
 console.log(JSON.stringify(result, null, 2));
 try { rmSync(producerDir, { recursive: true, force: true }); } catch { /* ignore */ }
 process.exit(result.ok ? 0 : 1);

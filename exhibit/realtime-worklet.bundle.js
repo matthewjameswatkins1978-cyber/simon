@@ -2505,9 +2505,6 @@ function validateRealtimeEvent(ev) {
     return `priority must be finite in [-${REALTIME_EVENT_LIMITS.maxPriorityMagnitude}, ${REALTIME_EVENT_LIMITS.maxPriorityMagnitude}]`;
   }
   if (e.arrivalOrder !== void 0 && !isSafeInt(e.arrivalOrder)) return "arrivalOrder must be a safe integer";
-  if (e.tuningCents !== void 0 && (typeof e.tuningCents !== "number" || !Number.isFinite(e.tuningCents) || Math.abs(e.tuningCents) > REALTIME_EVENT_LIMITS.maxTuningCents)) {
-    return `tuningCents must be finite in [-${REALTIME_EVENT_LIMITS.maxTuningCents}, ${REALTIME_EVENT_LIMITS.maxTuningCents}]`;
-  }
   if (e.target !== void 0 && (typeof e.target !== "string" || e.target.length === 0 || e.target.length > REALTIME_EVENT_LIMITS.maxTargetLength)) {
     return `target must be a non-empty string of at most ${REALTIME_EVENT_LIMITS.maxTargetLength} characters`;
   }
@@ -2515,9 +2512,12 @@ function validateRealtimeEvent(ev) {
   const value = e.value;
   const hasKey = key !== void 0;
   const hasValue = value !== void 0;
-  if (hasKey && (!Number.isInteger(key) || key < 0 || key > 127)) return "key must be integer 0..127";
   if (hasValue && (typeof value !== "number" || !Number.isFinite(value))) return "value must be finite";
   if (!canonical) {
+    if (hasKey && (!Number.isInteger(key) || key < 0 || key > 127)) return "key must be integer 0..127";
+    if (e.tuningCents !== void 0 && (typeof e.tuningCents !== "number" || !Number.isFinite(e.tuningCents) || Math.abs(e.tuningCents) > REALTIME_EVENT_LIMITS.maxTuningCents)) {
+      return `tuningCents must be finite in [-${REALTIME_EVENT_LIMITS.maxTuningCents}, ${REALTIME_EVENT_LIMITS.maxTuningCents}]`;
+    }
     if (kind === "parameter" || kind === "patchChange") {
       if (typeof e.target !== "string" || e.target.length === 0) return `${kind} requires non-empty target`;
     }
@@ -2538,6 +2538,7 @@ function validateRealtimeEvent(ev) {
       }
       return null;
     case "pitchBend":
+      if (hasKey) return "pitchBend carries no key";
       return requireInt(value, 0, 16383, "value");
     case "polyPressure": {
       const kp = requireInt(key, 0, 127, "key");
@@ -2925,7 +2926,8 @@ var RealtimeEventQueue = class {
     slot.offsetInBlock = event.offsetInBlock ?? 0;
     slot.sourceId = sourceId;
     slot.target = event.target ?? "";
-    slot.tuningCents = event.tuningCents ?? 0;
+    const tc = event.tuningCents;
+    slot.tuningCents = typeof tc === "number" && Number.isFinite(tc) && Math.abs(tc) <= REALTIME_EVENT_LIMITS.maxTuningCents ? tc : 0;
     slot.order = event.order ?? 0;
     slot.staleAfterFrames = event.staleAfterFrames ?? -1;
     if (adoptEpoch !== null) {

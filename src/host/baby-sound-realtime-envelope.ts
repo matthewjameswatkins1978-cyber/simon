@@ -175,9 +175,6 @@ export function validateRealtimeEvent(ev: unknown): string | null {
     return `priority must be finite in [-${REALTIME_EVENT_LIMITS.maxPriorityMagnitude}, ${REALTIME_EVENT_LIMITS.maxPriorityMagnitude}]`;
   }
   if (e.arrivalOrder !== undefined && !isSafeInt(e.arrivalOrder)) return "arrivalOrder must be a safe integer";
-  if (e.tuningCents !== undefined && (typeof e.tuningCents !== "number" || !Number.isFinite(e.tuningCents) || Math.abs(e.tuningCents) > REALTIME_EVENT_LIMITS.maxTuningCents)) {
-    return `tuningCents must be finite in [-${REALTIME_EVENT_LIMITS.maxTuningCents}, ${REALTIME_EVENT_LIMITS.maxTuningCents}]`;
-  }
   if (e.target !== undefined && (typeof e.target !== "string" || (e.target as string).length === 0 || (e.target as string).length > REALTIME_EVENT_LIMITS.maxTargetLength)) {
     return `target must be a non-empty string of at most ${REALTIME_EVENT_LIMITS.maxTargetLength} characters`;
   }
@@ -185,15 +182,21 @@ export function validateRealtimeEvent(ev: unknown): string | null {
   const value = e.value;
   const hasKey = key !== undefined;
   const hasValue = value !== undefined;
-  if (hasKey && (!Number.isInteger(key) || (key as number) < 0 || (key as number) > 127)) return "key must be integer 0..127";
   if (hasValue && (typeof value !== "number" || !Number.isFinite(value))) return "value must be finite";
   if (!canonical) {
+    // Legacy Sound ScheduledAudioEvent shape keeps its historical strict checks.
+    if (hasKey && (!Number.isInteger(key) || (key as number) < 0 || (key as number) > 127)) return "key must be integer 0..127";
+    if (e.tuningCents !== undefined && (typeof e.tuningCents !== "number" || !Number.isFinite(e.tuningCents) || Math.abs(e.tuningCents) > REALTIME_EVENT_LIMITS.maxTuningCents)) {
+      return `tuningCents must be finite in [-${REALTIME_EVENT_LIMITS.maxTuningCents}, ${REALTIME_EVENT_LIMITS.maxTuningCents}]`;
+    }
     if (kind === "parameter" || kind === "patchChange") {
       if (typeof e.target !== "string" || e.target.length === 0) return `${kind} requires non-empty target`;
     }
     if (kind === "parameter" && !hasValue) return "parameter requires value";
     return null;
   }
+  // Canonical v1 admission mirrors Connect validateLiveEnvelope exactly (common
+  // bounds/types per kind; ignored Sound-extension fields such as tuningCents).
   const requireInt = (x: unknown, lo: number, hi: number, label: string): string | null =>
     x === undefined
       ? `${label} is required for ${kind}`
@@ -211,6 +214,7 @@ export function validateRealtimeEvent(ev: unknown): string | null {
       }
       return null;
     case "pitchBend":
+      if (hasKey) return "pitchBend carries no key";
       return requireInt(value, 0, 16383, "value");
     case "polyPressure": {
       const kp = requireInt(key, 0, 127, "key");
@@ -262,11 +266,16 @@ export function describeRealtimeEventContract(): Record<string, unknown> {
       value: { type: "number", note: "0..127 seven-bit kinds; 0..16383 pitchBend/polyPressure; 0..127 programChange; 0|1 mute; finite parameter target unit" },
       target: { type: "string", minLength: 1, maxLength: REALTIME_EVENT_LIMITS.maxTargetLength },
       sourceId: { type: "string", minLength: 1, maxLength: REALTIME_EVENT_LIMITS.maxSourceIdLength },
-      tuningCents: { type: "finiteNumber", unit: "cents", min: -REALTIME_EVENT_LIMITS.maxTuningCents, max: REALTIME_EVENT_LIMITS.maxTuningCents, optional: true, soundExtension: true },
+      tuningCents: { type: "finiteNumber", unit: "cents", min: -REALTIME_EVENT_LIMITS.maxTuningCents, max: REALTIME_EVENT_LIMITS.maxTuningCents, optional: true, soundExtension: true, note: "Sound extension outside canonical Connect v1; valid values within bounds apply; out-of-range/malformed values are ignored as unknown extras on canonical envelopes (never rejected), while legacy Sound events keep strict validation" },
     }),
     priorityLadder: LIVE_ENVELOPE_PRIORITY,
     ordering: "sample offset, priority ascending, seq ascending, arrival order, id",
     mute: "explicit state value 0|1 (no toggle, no key)",
+    admission: Object.freeze({
+      canonical: "Envelopes carrying schema='simon.connect.live-envelope.v1' follow the single shared Connect/Sound admission policy (Connect LIVE_ENVELOPE_LIMITS: sourceId/id <=128, priority |p|<=1e6, offsetInBlock<=8192, staleAfterFrames<=480000, pitchBend carries no key, raw-type guard).",
+      legacySchemaAbsent: "Objects without schema take Sound's separate legacy ScheduledAudioEvent compatibility path (historical optional defaults; strict legacy field checks). This is not part of canonical v1 admission.",
+      soundExtension: "tuningCents is a Sound extension outside canonical v1; valid values within +/-2400 cents apply, malformed/out-of-range values are ignored on canonical envelopes (never rejected) and sanitized to 0.",
+    }),
     sourceGate: Object.freeze({
       epoch: "global transport epoch; higher clears all tracked source watermarks",
       seq: "per-source last accepted seq; seq <= last refuses stale_seq when epoch is present, replay_or_reorder when epoch is absent",
