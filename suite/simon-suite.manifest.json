@@ -63,10 +63,10 @@
       "package": "./baby/maths",
       "entrypoints": ["./baby/maths"],
       "dependsOn": ["core", "shared"],
-      "pin": "4ba22c0c419f6bc46388579cfbcf0f9bb5dbc97e",
-      "pinStatus": "tested-superseded-pending-repin",
-      "receipt": "npm test 686/686 at pin; SIMON-02-MATHS-FINAL WIP, new pin pending",
-      "notes": "Sole writer of src/baby/maths/*; pure deterministic, no clock authority."
+      "pin": "17c769d351b389925bb3046edddbe4be21b4068b",
+      "pinStatus": "tested-pin-pushed",
+      "receipt": "implementation 5aabf29c6da11c2bf01a68849f954821b83ae053 + receipt/docs 17c769d; npm run build pass; npm test 702/702 pass (baseline 686/686 at 4ba22c0; +16 tests gamut G1-G10, callables L1-L6); npm run bench pass core footprint unchanged (raw 347220 B / gzip 53030 B); validateLibraryEcosystem all four contributions 0 errors; receipt docs/SIMON-02-MATHS-FINAL-RECEIPT.md",
+      "notes": "Sole writer of src/baby/maths/*; pure deterministic, no clock authority, no host-only operations. BABY_MATHS_LIBRARY (baby.maths@1) in contribution.pureLibraries = 16 callables with closed SimonType inputs/outputs over canonical families (statsx6, curves, predicatesx4, poisson, spring, gamutx3) plus per-callable overlays and maths.gamut; refusal probes L4-L5 cover unknown op/wrong type/out-of-range/non-finite. MATHS_FAILURE_CODES moved to src/baby/maths/failures.ts (single source, re-exported via index). Central registration left to integration."
     },
     {
       "id": "baby-connect",
@@ -115,8 +115,7 @@
     "Specialist branch tests were run on older baselines, not on 97940851; integrated tests must be rerun on integration/simon-0.2."
   ],
   "blockers": [
-    "Final tested pin pending from Maths (SIMON-02-MATHS-FINAL); Sound final pin d93665f collected.",
-    "Graphics receipt/push complete at 76282c0 (tested code c16f363); final integration pin accepted as head 76282c0.",
-    "Wave 2 merge authorization from Lucy still required before merging specialist heads."
+    "All four tested pins collected: Maths 17c769d (impl 5aabf29c), Connect 0f49867, Sound d93665f (impl 571464f), Graphics 35b3a95 (impl 8699186).",
+    "Wave 2 merge authorization from Lucy still required before porting specialist heads onto integration/simon.0.2; no merges performed."
   ]
 }
