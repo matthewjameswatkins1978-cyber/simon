@@ -26,7 +26,7 @@ All four specialist branches forked from **older main ancestors** and are hundre
 | Maths | `4ba22c0c419f6bc46388579cfbcf0f9bb5dbc97e` | `c358c6db3d36ce9949d644721eaa98032ea1ec90` | 3 | 21 files, +4334/−4 |
 | Connect | `ce5b6c345a6b01a9b6892cbcd4d5eb05c693fd46` → `baf99548d2f0b7d427f4aff65a59c6ef36a5a42b` | `520bef2d8ad06a1d37bea03fa6a8183c3f96b678` | 9+ | 38 files, +9203 at `ce5b6c3` |
 | Sound | `7e2b7b331663c25441fc80b0e2a1fbf2e0695df8` | `89cf1a14f50a031df507b8bb138f2d318ee2f778` | 8 | 63 files, +22286/−1 |
-| Graphics | `ead4924d692ccf2ac29d329e237ffa429661fa01` → `76282c0d1baca065c8916452c21280e9bf6454d6` | `cfd26bc788d05f2889c0b9611df024216e5da49d` | 8 | 56 files, +64860/−20 at `ead4924` |
+| Graphics | `ead4924d692ccf2ac29d329e237ffa429661fa01` → `35b3a95e1fd662e498e562996fe6353145d46249` | `cfd26bc788d05f2889c0b9611df024216e5da49d` | 8 | 56 files, +64860/−20 at `ead4924` |
 
 **Consequence:** `git diff main..branch` is dominated by reversions of post-fork mainline work (e.g. Sound shows 428 files, +22933/−117324); it is NOT the branch delta. Integration must port only each branch's own `merge-base..branch` delta (rebase/cherry-pick) onto `97940851`, then rerun tests on the integrated tree.
 
@@ -106,7 +106,7 @@ Measured bundle footprints at baseline (esbuild ESM browser, minify + tree-shaki
 | Maths | `4ba22c0c419f6bc46388579cfbcf0f9bb5dbc97e` | Tested: build pass, 686/686. **Final SIMON-02-MATHS-FINAL pin pending. Do not integrate as final.** |
 | Connect | `0f498677f44248c6fa2a7adf5414cf888137731b` | Tested: build pass, 618/618; supersedes `baf9954`/`b5c5447`/`ce5b6c3`. Owns `simon.connect.live-envelope.v1`, SharedClock, ParamRegistry; canonical fixture `tests/fixtures/live-envelope-v1-fixture.json` (19 envelopes, unchanged across baf9954..0f49867); `LiveEnvelopeSourceGate` (`stale_epoch | stale_seq | replay_or_reorder`). |
 | Sound | `7e2b7b331663c25441fc80b0e2a1fbf2e0695df8` | WIP repair: no final pin yet; consumes Connect envelope consumer-side; no new top-level exports planned. |
-| Graphics | `76282c0d1baca065c8916452c21280e9bf6454d6` | Final pushed head (remote verified); tested code `c16f363115f219cb1ea5a3ad1c006ccbe61bb49b`: 585/585 pass, bench exit 0, live-bindings replay/restore deterministic; receipt doc added at head. |
+| Graphics | `35b3a95e1fd662e498e562996fe6353145d46249` | Final pushed head (remote verified); tested implementation `8699186ab0e19aa92668dc65929d7fc016d6847e`: 588/588 pass, targeted live+contribution 20/20; peer-review addendum docs/baby/SIMON-02-GRAPHICS-PEER-REVIEW.md. Cross-checked vs Connect 0f49867 fixture (19 envelopes validate; liveEnvelopeValues -> sound.cutoff 0.75); epoch/sourceId adapter delta landed. Maths duplicates remain on branch; integration takes canonical maths. |
 
 ## 9. Residual blockers / next actions
 
@@ -130,7 +130,7 @@ This addresses the audit seam for future selected-package consumption; all-frame
 
 | Owner | Asked / dependency | State |
 | --- | --- | --- |
-| Graphics `76282c0` (tested code `c16f363`) | Review common discovery projection and actual frame adapter against Connect canonical fixture `tests/fixtures/live-envelope-v1-fixture.json` at Connect `0f49867`; model `LiveEnvelopeSourceGate` outcomes (`stale_epoch`, `stale_seq`, `replay_or_reorder`) if it gates input; drop duplicate Maths copies. | Requested via Intercom 2026-12-24; answer pending. |
+| Graphics `35b3a95` (tested `8699186`) | Review common discovery projection and actual frame adapter against Connect canonical fixture at `0f49867`; model `LiveEnvelopeSourceGate` outcomes; drop duplicate Maths copies. | Review complete: adapter delta landed (epoch/sourceId, highest-epoch filter, legacy+explicit mix refused; comparator + mute fixture checks pass); discovery descriptors enriched (118 functions, 117 refusal evidence, 10 executable examples). Maths duplicates remain on branch by design; integration must take canonical `baby/maths-001` `4ba22c0` and run post-merge `git diff --quiet` on the 6 shared paths. |
 | Connect `0f498677f44248c6fa2a7adf5414cf888137731b` | Canonical fixture path + contract delta supplied; catalogue projection source is `LIVE_CAPABILITY_MATRIX`, `ParamRegistry.discover()`, `describePatch` (Connect makes no registry writes). | Fixture confirmed; tested 618/618. |
 | Maths `4ba22c0` (provisional) | Material missing evidence: contribution currently `pureLibraries: []`, no capability manifest; expose useful closed types/host-only exceptions through existing shared family structures with refusal probes; final pin pending. | Requested via Intercom; final pin pending. |
 | Sound `7e2b7b3` (provisional) | Material missing evidence: theory/realtime manifest not automatically projected by contribution; add shared-catalogue/grant-refusal evidence and urgent release/panic under queue pressure/stale epoch/disconnect vs Connect fixture; final pin pending. | Requested via Intercom; final pin pending. |

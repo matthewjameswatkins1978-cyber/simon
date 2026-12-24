@@ -94,10 +94,10 @@
       "package": "./baby/graphics",
       "entrypoints": ["./baby/graphics"],
       "dependsOn": ["core", "shared", "baby-maths"],
-      "pin": "76282c0d1baca065c8916452c21280e9bf6454d6",
-      "pinStatus": "tested-pin-pushed-docs-receipt",
-      "receipt": "tested code SHA c16f363115f219cb1ea5a3ad1c006ccbe61bb49b (npm test 585/585 pass; npm run bench exit 0); final pushed head 76282c0 adds docs/baby/SIMON-02-GRAPHICS-FINAL-RECEIPT.md only",
-      "notes": "Imports canonical baby/maths curves/poisson/predicates; drop duplicated src/baby/maths/* on its branch at consolidation."
+      "pin": "35b3a95e1fd662e498e562996fe6353145d46249",
+      "pinStatus": "tested-pin-pushed-docs-addendum",
+      "receipt": "tested implementation 8699186ab0e19aa92668dc65929d7fc016d6847e (npm test 588/588 pass; targeted live+contribution 20/20); pushed head 35b3a95 adds docs/baby/SIMON-02-GRAPHICS-PEER-REVIEW.md only; cross-checked against Connect 0f49867 fixture (19 envelopes validate; liveEnvelopeValues -> sound.cutoff 0.75)",
+      "notes": "Peer review landed: epoch/sourceId validation, highest-epoch stale filter, legacy+explicit epoch mix refused; discovery descriptors enriched (paramMeanings/paramConstraints, stable gfx.live_* IDs, executable examples). Pre-existing duplicate Maths copies remain on Graphics branch by design; integration must take canonical baby/maths-001 4ba22c0 for src/baby/maths/* + tests/baby_maths_contribution.test.ts and not merge Graphics copies."
     }
   ],
   "compatibilityMatrix": [
