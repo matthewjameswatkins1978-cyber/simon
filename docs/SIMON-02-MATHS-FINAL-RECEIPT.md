@@ -118,7 +118,7 @@ New tests: `tests/baby_maths_gamut.test.ts` (G1–G10), `tests/baby_maths_callab
 | Item | SHA |
 | --- | --- |
 | Implementation commit | `5aabf29` (7 files, +1914/-39) |
-| Receipt commits | `19f6acf` (receipt), `e92c16a` (pins) |
+| Receipt commits | the doc commits riding on top of the implementation commit (see `git log --oneline 5aabf29..`); the verified final remote SHA is recorded in the job/complete.v1 receipt |
 | Integration pin for Mummy | implementation commit `5aabf29` — the stable pin; the branch head is this receipt chain on top (final remote SHA recorded in the job/complete.v1 receipt) |
 
 Exact commands: `npm run build` (tsc strict, pass), `npm test` (**702/702 pass**),
