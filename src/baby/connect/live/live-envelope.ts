@@ -150,6 +150,15 @@ export function validateLiveEnvelope(ev: LiveEnvelopeEvent): string | null {
   return `unknown kind '${String(kind)}'`;
 }
 
+/** Default priority for a kind via the agreed ladder; explicit priority always wins. */
+export function defaultPriorityForKind(kind: LiveEnvelopeKind): number {
+  if (VALUELESS_BUTTON_KINDS.has(kind)) return LIVE_ENVELOPE_PRIORITY.control;
+  if (kind === "parameter" || kind === "patchChange") return LIVE_ENVELOPE_PRIORITY.patch;
+  if (kind === "noteOn" || kind === "noteOff") return LIVE_ENVELOPE_PRIORITY.notes;
+  if (kind === "programChange") return LIVE_ENVELOPE_PRIORITY.program;
+  return LIVE_ENVELOPE_PRIORITY.expression; // CC/bend/channelPressure/polyPressure
+}
+
 /** Deterministic order: offsetInBlock, priority, seq, then arrivalOrder (observed) or id for total order. */
 export function compareLiveEnvelopes(a: LiveEnvelopeEvent, b: LiveEnvelopeEvent): number {
   const ao = a.offsetInBlock ?? 0;
@@ -187,7 +196,8 @@ export function makeLiveEnvelope(
     ...(source.id !== undefined ? { id: source.id } : {}),
     sourceId: source.sourceId,
     ...(options.staleAfterFrames !== undefined ? { staleAfterFrames: options.staleAfterFrames } : {}),
-    ...(options.priority !== undefined ? { priority: options.priority } : {}),
+    // Stamp the agreed kind-ladder priority unless an explicit finer value is supplied.
+    priority: options.priority ?? defaultPriorityForKind(options.kind ?? (source.kind as LiveEnvelopeKind)),
   });
 }
 

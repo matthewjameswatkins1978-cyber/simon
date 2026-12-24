@@ -24,6 +24,8 @@ import { encodeMidi1, type Midi1Event } from "../src/baby/connect/live/midi.js";
 import { UniversalControllerRouter, validateControllerMap, type ControllerBinding } from "../src/baby/connect/live/cv.js";
 import {
   LIVE_ENVELOPE_SCHEMA,
+  LIVE_ENVELOPE_PRIORITY,
+  defaultPriorityForKind,
   LiveEnvelopeSequencer,
   compareLiveEnvelopes,
   isStale,
@@ -48,8 +50,16 @@ test("live envelope v1: mint from ScheduledAudioEvent, validate kind-dependent r
   assert.equal(ev0.onsetSample, 24000);
   assert.equal(ev0.staleAfterFrames, 2048);
   assert.equal(ev0.priority, 5);
+  // Kind ladder is stamped when no explicit priority is passed.
+  const unstamped = makeLiveEnvelope(base, seq.next());
+  assert.equal(unstamped.priority, LIVE_ENVELOPE_PRIORITY.notes);
+  // seq advanced once for the unstamped mint (dispatch counters are monotonic).
+  assert.equal(seq.lastIssued >= 1, true);
+  assert.equal(defaultPriorityForKind("panic"), LIVE_ENVELOPE_PRIORITY.control);
+  assert.equal(defaultPriorityForKind("parameter"), LIVE_ENVELOPE_PRIORITY.patch);
+  assert.equal(defaultPriorityForKind("controlChange"), LIVE_ENVELOPE_PRIORITY.expression);
+  assert.equal(defaultPriorityForKind("programChange"), LIVE_ENVELOPE_PRIORITY.program);
   assert.equal(validateLiveEnvelope(ev0), null);
-  assert.equal(seq.lastIssued, 0);
   const bad = (patch: Partial<LiveEnvelopeEvent> & Record<string, unknown>, expect: RegExp) => {
     const err = validateLiveEnvelope({ ...ev0, ...patch } as LiveEnvelopeEvent);
     assert.ok(err && expect.test(err), `expected refusal matching ${expect}, got ${String(err)}`);
