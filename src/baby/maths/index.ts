@@ -37,6 +37,8 @@ export * from "./controlTransfer.js";
 export * from "./clockEstimation.js";
 export * from "./curves.js";
 export * from "./predicates.js";
+export * from "./poisson.js";
+export * from "./spring.js";
 export * from "./explain.js";
 export * from "./export.js";
 
@@ -193,6 +195,24 @@ const FAMILY_SPECS: readonly FamilyOverlaySpec[] = Object.freeze([
       "orientation and intersection classifications take an explicit positive caller tolerance and echo it; coordinates are never silently snapped",
       "segment intersections distinguish none, point and collinearOverlap with parameters on both segments; polylines are bounded to 256 vertices and 4096 reported hits",
       "polygon area/winding and boundary-aware point-in-polygon report signed/abs area, orientation, winding number and boundary location explicitly",
+    ],
+  },
+  {
+    id: "maths.poisson_disc",
+    roles: ["generator", "sampling"],
+    guarantees: [
+      "Bridson-style Poisson-disc sampling is bounded to extents <=4096, points <=4096, attempts <=1e6 and grid dimensions <=1e6 per axis",
+      "the initial point reuses std.rand Mulberry32 (identical to stats.sampleUniform) and replay is bit-identical for the same seed and spec",
+      "exhausted is true whenever maxPoints or maxAttempts capped the run before the active frontier emptied; toroidal mode uses minimum-image distance",
+    ],
+  },
+  {
+    id: "maths.spring",
+    roles: ["generator", "physics", "control"],
+    guarantees: [
+      "critically damped spring trajectory uses the exact closed form with omega=2*response/smoothTime and no per-frame trig",
+      "maxSpeed explicitly caps velocity and per-step displacement and reports every affected index in clampedSteps",
+      "steps are bounded to 16384 and settledStep is the first sample inside declared position/velocity tolerances or null",
     ],
   },
   {

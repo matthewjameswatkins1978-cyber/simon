@@ -92,10 +92,9 @@ and checked oracles.
     (boundary-aware, strict inside flag, winding number), and
     `removeDegenerateEdges(points,{tol,closed?})` (reports removed indices,
     keeps original coordinates).
-- **Deferred Graphics leads:** Poisson-disc/blue-noise sampling, critically
-  damped spring trajectory, and OKLCH gamut mapping were not implemented in
-  this slice; Graphics explicitly asked to start with arc-length sampling and
-  robust segment intersections.
+- **Graphics follow-up (delivered separately below):** Poisson-disc/blue-noise
+  sampling and critically damped spring trajectory were requested next and
+  are delivered in the follow-up slice. OKLCH gamut mapping remains deferred.
 
 ## Evidence
 
@@ -117,3 +116,50 @@ and checked oracles.
 - All outputs are frozen JSON-serialisable plain data; no runtime dependency,
   no `node:*` import in `src/`, no eval/Function/dynamic code generation in
   new source.
+
+## Follow-up slice — Graphics priority 2 (Poisson-disc + spring)
+
+- **`src/baby/maths/poisson.ts`:**
+  - `samplePoissonDisc2D({width,height,minDistance,seed,maxPoints,maxAttempts,toroidal?})`
+    → frozen `{points,accepted,attempts,exhausted}`. Bridson-style dart
+    throwing with 30 local candidates per active sample; initial point uses
+    the same std.rand Mulberry32 stream as `stats.sampleUniform` (verified
+    bit-for-bit in tests). `toroidal` uses minimum-image distances and seam
+    wrapping; grid cells tile the rectangle exactly for stable seam indices.
+  - Bounds: extents ≤4096, points ≤4096, attempts ≤1e6, grid dimension
+    ≤1e6/axis (tiny minDistance refuses `SIZE_LIMIT` before allocation).
+    `exhausted=true` whenever maxPoints or maxAttempts caps the run before the
+    active frontier empties; false only on natural frontier exhaustion.
+    `attempts` counts candidate attempts, not the initial point.
+- **`src/baby/maths/spring.ts`:**
+  - `springTrajectory({from,to,velocity0,smoothTime,maxSpeed?,dt,steps,response?})`
+    → frozen `{xs,vs,dt,steps,settledStep,precision,method,clamped,clampedCount,clampedSteps,positionTolerance,velocityTolerance}`.
+    Exact critically damped closed form with `omega=2*response/smoothTime`
+    (response is a dimensionless positive multiplier, default 1, confirmed
+    with Graphics; Unity SmoothDamp relation) and no per-frame trig. Without a
+    binding `maxSpeed`, samples at matched times are dt-independent (tested at
+    5/10/20 ms).
+  - `maxSpeed` caps both `|v|` and per-step `|dx| <= maxSpeed*dt`; when binding,
+    `clamped=true`, `clampedCount` gives the count, and `clampedSteps` lists
+    every affected sample index (including step 0 if initial velocity exceeds
+    the cap). Continuation uses exact constant-dt semigroup steps from the
+    projected state. No silent clamp.
+  - `settledStep` is the first index with |x−to| ≤ `positionTolerance` and
+    |v| ≤ `velocityTolerance` (defaults 1e-4/1e-4, exported in
+    `SPRING_LIMITS.settlePositionTolerance`/`settleVelocityTolerance` and
+    echoed on every result), or null. Bounds: steps ≤16384, finite inputs,
+    dt>0, smoothTime>0, response>0, maxSpeed≥0. Refusal codes `NON_FINITE`,
+    `RANGE`, `BAD_COUNT`, `SIZE_LIMIT`.
+
+### Follow-up evidence
+
+- `npm test`: **683/683 pass** (prior 673 + Poisson 4 + spring 6); full suite
+  re-run after wiring/index changes.
+- New tests: `tests/baby_maths_poisson.test.ts`,
+  `tests/baby_maths_spring.test.ts`; contribution test now checks
+  `maths.poisson_disc` and `maths.spring` overlays and exports.
+- Ad hoc local timings (Node v24.22.3, Windows, warmup; indicative only):
+  - Poisson 4096 maxPoints / 1e6 maxAttempts dense 64×64: ~531 ms/op
+  - Poisson toroidal 1024 maxPoints: ~55 ms/op
+  - springTrajectory 16384 steps: ~1.4 ms/op (no cap), ~1.3 ms/op (capped)
+- Remaining Graphics lead: OKLCH gamut mapping (deferred, not claimed).
