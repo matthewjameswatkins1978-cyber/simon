@@ -115,5 +115,12 @@ New tests: `tests/baby_maths_gamut.test.ts` (G1–G10), `tests/baby_maths_callab
 
 ## 7. Final pin
 
-See `job/complete.v1` receipt and the pushed SHA on `baby/maths-001` (implementation and this
-receipt committed separately, per house practice).
+| Item | SHA |
+| --- | --- |
+| Implementation commit | `5aabf29` (7 files, +1914/-39) |
+| Receipt commit | `19f6acf` |
+| Pushed head (implementation pin for Mummy) | `19f6acfb46019f308958e52ebb79abd4dab7188c` on `origin/baby/maths-001` — verified remote == local |
+
+Exact commands: `npm run build` (tsc strict, pass), `npm test` (**702/702 pass**),
+`npm run bench` (pass, core footprint unchanged). Implementation and this receipt were
+committed separately, per house practice.
