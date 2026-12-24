@@ -22,9 +22,76 @@ import { BrowserMidiTransport, type BrowserMidiAccessLike, type BrowserMidiPortL
 import { buildAudioSchedule, audioScheduleForTake, LiveAudioScheduler, type AudioBlockPoll, type ScheduledAudioEvent } from "../src/baby/connect/live/audio-schedule.js";
 import { encodeMidi1, type Midi1Event } from "../src/baby/connect/live/midi.js";
 import { UniversalControllerRouter, validateControllerMap, type ControllerBinding } from "../src/baby/connect/live/cv.js";
+import {
+  LIVE_ENVELOPE_SCHEMA,
+  LiveEnvelopeSequencer,
+  compareLiveEnvelopes,
+  isStale,
+  makeLiveEnvelope,
+  validateLiveEnvelope,
+  type LiveEnvelopeEvent,
+} from "../src/baby/connect/live/live-envelope.js";
 
 const TB: Timebase = { tempoBpm: makeRat(120, 1), meter: { num: 4, den: 4, beatUnit: "quarter" }, ppq: 480, sampleRate: 48000, fps: 24 };
 const METER_4_4 = { num: 4, den: 4, beatUnit: "quarter" as const };
+
+// ---------------------------------------------------------------------------
+// Live event envelope v1 (simon.connect.live-envelope.v1)
+// ---------------------------------------------------------------------------
+
+test("live envelope v1: mint from ScheduledAudioEvent, validate kind-dependent ranges", () => {
+  const base: ScheduledAudioEvent = { id: "ev.1", kind: "noteOn", channel: 0, key: 60, value: 100, onsetSample: 24000, sourceId: "virtual" };
+  const seq = new LiveEnvelopeSequencer();
+  const ev0 = makeLiveEnvelope(base, seq.next(), { staleAfterFrames: 2048, priority: 5 });
+  assert.equal(ev0.schema, LIVE_ENVELOPE_SCHEMA);
+  assert.equal(ev0.seq, 0);
+  assert.equal(ev0.onsetSample, 24000);
+  assert.equal(ev0.staleAfterFrames, 2048);
+  assert.equal(ev0.priority, 5);
+  assert.equal(validateLiveEnvelope(ev0), null);
+  assert.equal(seq.lastIssued, 0);
+  const bad = (patch: Partial<LiveEnvelopeEvent> & Record<string, unknown>, expect: RegExp) => {
+    const err = validateLiveEnvelope({ ...ev0, ...patch } as LiveEnvelopeEvent);
+    assert.ok(err && expect.test(err), `expected refusal matching ${expect}, got ${String(err)}`);
+  };
+  bad({ schema: "nope" as unknown as typeof LIVE_ENVELOPE_SCHEMA }, /schema/);
+  bad({ seq: -1 }, /seq/);
+  bad({ channel: 16 }, /channel/);
+  bad({ kind: "panic", value: 0, key: 0 }, /carries no/);
+  bad({ kind: "pitchBend", value: 16384 }, /0\.\.16383/);
+  bad({ kind: "parameter", value: NaN }, /finite/);
+  bad({ kind: "noteOn", value: 200 }, /0\.\.127/);
+  // zero-data kinds validate clean without key/value
+  assert.equal(validateLiveEnvelope({ ...ev0, seq: seq.next(), kind: "panic", key: undefined, value: undefined } as LiveEnvelopeEvent), null);
+});
+
+test("live envelope v1: deterministic comparator (offset, priority, seq, id) and sequencer gates", () => {
+  const mk = (seq: number, offset?: number, priority?: number, id?: string): LiveEnvelopeEvent =>
+    ({ schema: LIVE_ENVELOPE_SCHEMA, seq, onsetSample: 1000, kind: "noteOn", channel: 0, key: 60, value: 100, ...(offset !== undefined ? { offsetInBlock: offset } : {}), ...(priority !== undefined ? { priority } : {}), sourceId: "s", ...(id !== undefined ? { id } : {}) });
+  const a = mk(0, 0, 0);
+  const b = mk(1, 1, 0);
+  const c = mk(2, 1, -1);
+  const d = mk(3, 1, 0);
+  const sorted = [d, c, b, a].sort(compareLiveEnvelopes);
+  assert.deepEqual(sorted.map((e) => e.seq), [0, 2, 1, 3]);
+  const tie = [mk(8, 0, 0, "z"), mk(7, 0, 0, "x")].sort(compareLiveEnvelopes);
+  assert.deepEqual(tie.map((e) => e.seq), [7, 8]);
+  const seq = new LiveEnvelopeSequencer();
+  seq.observe(4);
+  assert.equal(seq.accepts(4), false); // replay rejected
+  assert.equal(seq.accepts(5), true);
+  assert.equal(seq.accepts(Number.NaN), false);
+  seq.reset();
+  assert.equal(seq.accepts(0), true);
+});
+
+test("live envelope v1: staleness is measured against the host frame with defaulted budget", () => {
+  const ev: LiveEnvelopeEvent = { schema: LIVE_ENVELOPE_SCHEMA, seq: 1, onsetSample: 1000, kind: "noteOn", channel: 0, key: 60, value: 100, sourceId: "s" };
+  assert.equal(isStale(ev, 1000 + 4096), false); // exactly at budget
+  assert.equal(isStale(ev, 1000 + 4097), true);
+  assert.equal(isStale({ ...ev, staleAfterFrames: 32 }, 1000 + 33), true);
+  assert.equal(isStale(ev, Number.NaN), true);
+});
 
 // Deterministic host-ms sweep with the transport playing.
 function playingClock(startHostMs = 1000): { clock: SharedClock; at: (hostMs: number) => ReturnType<SharedClock["snapshot"]> } {

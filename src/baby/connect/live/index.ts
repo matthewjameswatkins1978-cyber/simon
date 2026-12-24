@@ -17,6 +17,7 @@ export * from "./lighting.js";
 export * from "./media.js";
 export * from "./audio-schedule.js";
 export * from "./capture.js";
+export * from "./live-envelope.js";
 export * from "./params.js";
 export * from "./performance.js";
 export * from "./browser-midi.js";
