@@ -355,6 +355,7 @@ interface EnvelopeParamEntry {
   readonly priority: number;
   readonly seq: number;
   readonly arrivalOrder: number | undefined;
+  readonly epoch: number | undefined;
   readonly id: string;
   readonly value: number;
 }
@@ -379,6 +380,8 @@ export function liveEnvelopeValues(eventsRaw: unknown): readonly GraphicsLivePar
   const label = "gfx.live_envelope_values.events";
   const events = parseJsonEvents(eventsRaw, label);
   const entries: EnvelopeParamEntry[] = [];
+  let maxEpoch: number | undefined;
+  let sawLegacy = false;
   events.forEach((raw, index) => {
     if (!isRecord(raw)) {
       fail("INVALID_ARGUMENT", `${label}[${index}] must be an envelope record`);
@@ -424,18 +427,41 @@ export function liveEnvelopeValues(eventsRaw: unknown): readonly GraphicsLivePar
     if (ev.arrivalOrder !== undefined && !Number.isSafeInteger(ev.arrivalOrder)) {
       fail("INVALID_ARGUMENT", `${label}[${index}].arrivalOrder must be a safe integer when present`);
     }
+    if (typeof ev.sourceId !== "string" || ev.sourceId.length === 0) {
+      fail("INVALID_ARGUMENT", `${label}[${index}].sourceId must be a non-empty string`);
+    }
+    if (ev.epoch !== undefined && (!Number.isSafeInteger(ev.epoch) || (ev.epoch as number) < 0)) {
+      fail("INVALID_ARGUMENT", `${label}[${index}].epoch must be a non-negative safe integer when present`);
+    }
+    // Connect v1 epochs are transport-session identities: a higher epoch is a
+    // fresh session and resets sequence watermarks. Match LiveEnvelopeSourceGate
+    // by treating explicit-epoch events below the batch maximum as stale; do not
+    // guess an order between legacy (epoch-absent) and explicit-epoch sessions.
+    const epoch = ev.epoch as number | undefined;
+    if (epoch === undefined) {
+      sawLegacy = true;
+    } else {
+      maxEpoch = maxEpoch === undefined ? epoch : Math.max(maxEpoch, epoch);
+    }
+    if (sawLegacy && maxEpoch !== undefined) {
+      fail("INVALID_ARGUMENT", `${label}[${index}] mixes legacy epoch-absent and explicit-epoch parameter events; filter with Connect LiveEnvelopeSourceGate first`);
+    }
     entries.push({
       offset: (ev.offsetInBlock as number | undefined) ?? 0,
       priority: (ev.priority as number | undefined) ?? 0,
       seq: ev.seq as number,
       arrivalOrder: ev.arrivalOrder as number | undefined,
+      epoch,
       id: ev.target as string,
       value: ev.value as number,
     });
   });
-  entries.sort(compareEnvelopeParams);
+  const accepted = maxEpoch === undefined
+    ? entries
+    : entries.filter((entry) => entry.epoch === maxEpoch);
+  accepted.sort(compareEnvelopeParams);
   const latest = new Map<string, number>();
-  for (const entry of entries) latest.set(entry.id, entry.value);
+  for (const entry of accepted) latest.set(entry.id, entry.value);
   if (latest.size > MAX_LIVE_VALUES) {
     return fail("SIZE_LIMIT", `${label} resolves to ${latest.size} unique targets, above ${MAX_LIVE_VALUES}`);
   }
@@ -607,7 +633,7 @@ export const LIVE_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     params: [{ name: "events", type: TYPE_TEXT }],
     returnType: typeList(TYPE_LIVE_PARAM_VALUE),
     summary:
-      "Validate Connect live-envelope v1 JSON (kind parameter with named target) and return latest normalized values per target in Connect's deterministic comparator order",
+      "Validate Connect live-envelope v1 JSON (kind parameter with named target), keep the highest transport epoch (stale lower epochs dropped), and return latest normalized values per target in Connect's deterministic comparator order",
     impl: (args: readonly SimonValue[]): SimonValue =>
       liveEnvelopeValues(args[0]) as unknown as SimonValue,
   },

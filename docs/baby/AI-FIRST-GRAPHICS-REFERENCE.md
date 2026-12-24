@@ -1614,7 +1614,7 @@ Refuses with (measured):
 
 ### gfx.live_envelope_values
 
-Validate Connect live-envelope v1 JSON (kind parameter with named target) and return latest normalized values per target in Connect's deterministic comparator order
+Validate Connect live-envelope v1 JSON (kind parameter with named target), keep the highest transport epoch (stale lower epochs dropped), and return latest normalized values per target in Connect's deterministic comparator order
 
 ```
 gfx.live_envelope_values(events: text) -> list<record{id,value}>

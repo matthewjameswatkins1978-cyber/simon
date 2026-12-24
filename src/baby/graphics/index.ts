@@ -316,10 +316,19 @@ const recipeOverlay = (c: CreativeComponentContract): ContractOverlay =>
     creative: c,
   });
 
-const liveOverlay = (): ContractOverlay =>
+interface LiveOverlaySpec {
+  readonly roles: readonly string[];
+  readonly paramMeanings: Readonly<Record<string, string>>;
+  readonly paramConstraints: Readonly<Record<string, readonly string[]>>;
+  readonly notes: string;
+}
+
+const liveOverlay = (spec: LiveOverlaySpec): ContractOverlay =>
   Object.freeze({
     domains: Object.freeze(["graphics"]),
-    roles: Object.freeze(["live", "control"]),
+    roles: Object.freeze([...spec.roles]),
+    paramMeanings: spec.paramMeanings,
+    paramConstraints: spec.paramConstraints,
     guarantees: Object.freeze([
       "pure, stateless; identical inputs produce identical scenes and SVG",
       "normalized typed parameters in [0,1] with explicit output ranges",
@@ -327,6 +336,7 @@ const liveOverlay = (): ContractOverlay =>
     ]),
     invariants: Object.freeze([
       "no hidden clock or state; Connect owns transport and ParamRegistry",
+      "no side effects or hidden host authority (pure catalogue authority)",
       "never mutates the input scene",
     ]),
     failureCodes: Object.freeze(["INVALID_ARGUMENT", "SIZE_LIMIT", "INVALID_JSON"]),
@@ -334,7 +344,7 @@ const liveOverlay = (): ContractOverlay =>
       kind: "linear" as const,
       fuelFormula: "O(elements + values)",
       allocationsFormula: "O(elements + values)",
-      outputBound: "<= 1000 bindings, <= 1000 values, SVG <= 400000 chars",
+      outputBound: "<= 1000 bindings, <= 1000 values, <= 4096 envelopes, SVG <= 400000 chars",
       refusalConditions: Object.freeze([
         "INVALID_ARGUMENT for malformed scene/value/envelope or unknown parameter id",
         "SIZE_LIMIT for binding/value/envelope budget overflow",
@@ -342,9 +352,15 @@ const liveOverlay = (): ContractOverlay =>
       ]),
       measured: false,
     }),
-    compositionNotes:
-      "Connect owns clock/transport/ParamRegistry: register gfx.live_param_snapshot(scene), dispatch named parameter envelopes, then call gfx.live_frame(scene, values, w, h, heldSvg, controlsJson) per frame. Static field edits use gfx.edit_element.",
+    compositionNotes: spec.notes,
   });
+
+const LIVE_SCENE_CONSTRAINTS = Object.freeze([
+  "graphic_scene: kind='scene', background #rrggbb or none, 0..500 elements, opacity [0,1], circle radius [0,100000]",
+]);
+const LIVE_VALUES_CONSTRAINTS = Object.freeze([
+  "list of 0..1000 {id, value} records; id must match gfx.live_bindings(scene) exactly (1..128 chars); value finite normalized [0,1]; later duplicate id wins",
+]);
 
 export const BABY_GRAPHICS_OVERLAYS: Readonly<Record<string, ContractOverlay>> = Object.freeze({
   "gfx.ink_hatch": recipeOverlay(INK_HATCH),
@@ -355,11 +371,63 @@ export const BABY_GRAPHICS_OVERLAYS: Readonly<Record<string, ContractOverlay>> =
   "gfx.vector_editorial": recipeOverlay(VECTOR_EDITORIAL),
   "gfx.geometry_bauhaus": recipeOverlay(GEOMETRY_BAUHAUS),
   "gfx.geometry_wallpaper": recipeOverlay(GEOMETRY_WALLPAPER),
-  "gfx.live_bindings": liveOverlay(),
-  "gfx.live_param_snapshot": liveOverlay(),
-  "gfx.live_scene_apply": liveOverlay(),
-  "gfx.live_envelope_values": liveOverlay(),
-  "gfx.live_frame": liveOverlay(),
+  "gfx.live_bindings": liveOverlay({
+    roles: ["live", "discovery"],
+    paramMeanings: { scene: "editable graphic_scene whose live-bindable fields are catalogued" },
+    paramConstraints: { scene: LIVE_SCENE_CONSTRAINTS },
+    notes: "Returns stable ids graphics.element.<index>.opacity (all shapes) and graphics.element.<index>.radius (circles), each normalized [0,1] with explicit outputRange/defaultValue/baseValue/mode=live/staticEditOp. Static edits stay gfx.edit_element.",
+  }),
+  "gfx.live_param_snapshot": liveOverlay({
+    roles: ["live", "discovery"],
+    paramMeanings: { scene: "editable graphic_scene whose live parameters are projected as Connect ParamSpecs" },
+    paramConstraints: {
+      scene: LIVE_SCENE_CONSTRAINTS,
+      snapshot: ["schema simon.connect.param-registry.v1; params only (controls empty); id matches /^[\\w.:-]+$/; kind continuous; unit normalized; min 0; max 1; defaultValue in [0,1]; disconnectPolicy safe-default; suggestedCurve linear; label <=120 chars; description <=400 chars"],
+    },
+    notes: "Connect owns registration, discovery, mapping and clock; Graphics is a pure structural producer of ParamSpecs accepted by Connect ParamRegistry.fromSnapshot.",
+  }),
+  "gfx.live_scene_apply": liveOverlay({
+    roles: ["live", "transform"],
+    paramMeanings: {
+      scene: "base editable graphic_scene (never mutated)",
+      values: "per-frame typed normalized named parameter values {id, value}",
+    },
+    paramConstraints: { scene: LIVE_SCENE_CONSTRAINTS, values: LIVE_VALUES_CONSTRAINTS },
+    notes: "Absolute per-frame mapping: opacity [0,1] -> opacity [0,1]; circle radius [0,1] -> px [0,max(1000, base radius)]. Deterministic replay = call again; restore baseline = empty values.",
+  }),
+  "gfx.live_envelope_values": liveOverlay({
+    roles: ["live", "adapter"],
+    paramMeanings: { events: "JSON array text of Connect simon.connect.live-envelope.v1 events" },
+    paramConstraints: {
+      events: [
+        "JSON text 1..1000000 chars; array 0..4096 events",
+        "consumed kind=parameter events: schema simon.connect.live-envelope.v1, named string target 1..256 chars, key absent, finite value, seq non-negative safe int, onsetSample non-negative safe int, channel 0..15, non-empty sourceId, optional epoch non-negative safe int, optional offsetInBlock non-negative safe int, optional priority finite, optional arrivalOrder safe int",
+        "non-parameter kinds (noteOn/noteOff/controlChange/pitchBend/channelPressure/polyPressure/programChange/patchChange/mute/panic/suspend/resume) and key-addressed parameter events are ignored; mute/panic/suspend/resume remain Connect-owned control kinds",
+        "named parameter events from epochs below the highest explicit epoch are dropped (fresh-session seq reset); legacy epoch-absent and explicit-epoch events must not be mixed; Connect's 4800-frame staleness remains host/Connect-owned because Graphics has no frame clock",
+      ],
+    },
+    notes: "Structural adapter only (no Connect import); ordering mirrors Connect compareLiveEnvelopes (offsetInBlock, priority ?? 0, seq, arrivalOrder/id); feed result to gfx.live_scene_apply or gfx.live_frame.",
+  }),
+  "gfx.live_frame": liveOverlay({
+    roles: ["live", "render"],
+    paramMeanings: {
+      scene: "base editable graphic_scene (never mutated)",
+      values: "per-frame typed normalized named parameter values {id, value}",
+      width: "SVG width in px",
+      height: "SVG height in px",
+      heldSvg: "raw previous frame to retain while visualFrozen is true; empty string when none",
+      controlsJson: "Connect ConsoleStateSnapshot JSON (visualFrozen, blackoutLevel, stopAllMediaIssued, holding)",
+    },
+    paramConstraints: {
+      scene: LIVE_SCENE_CONSTRAINTS,
+      values: LIVE_VALUES_CONSTRAINTS,
+      width: ["finite number in (0,100000] px"],
+      height: ["finite number in (0,100000] px"],
+      heldSvg: ["empty string or complete <svg>...</svg>, <= 400000 characters"],
+      controlsJson: ["JSON text 1..1000000 chars: visualFrozen bool, blackoutLevel finite [0,1], stopAllMediaIssued int [0,1e9], optional holding bool"],
+    },
+    notes: "Connect owns clock/transport/ParamRegistry: register gfx.live_param_snapshot(scene), dispatch named parameter envelopes, then call gfx.live_frame(scene, values, w, h, heldSvg, controlsJson) per frame. Freeze holds raw output while liveScene updates; blackout wraps display only; static edits use gfx.edit_element.",
+  }),
 });
 
 /**
@@ -439,8 +507,49 @@ export const BABY_GRAPHICS_EXAMPLES: readonly ExecutableExample[] = Object.freez
     libraries: ["baby.graphics"],
     capabilities: [],
     expectedStatus: "valid",
+  },  {
+    title: "Discover live named parameters for a scene",
+    source: `on go() -> { state: num, actions: list<action> } {
+  let sc = gfx.geometry_bauhaus(240, 180, ["#c23a22", "#1c3f6e", "#e8b83a"], 0.6, 21)
+  let bindings = gfx.live_bindings(sc)
+  { state: 1, actions: [] }
+}`,
+    libraries: ["baby.graphics"],
+    capabilities: [],
+    expectedStatus: "valid",
   },
-]);
+  {
+    title: "Register live parameters through the Connect snapshot shape",
+    source: `on go() -> { state: num, actions: list<action> } {
+  let sc = gfx.geometry_bauhaus(240, 180, ["#c23a22", "#1c3f6e", "#e8b83a"], 0.6, 21)
+  let snapshot = gfx.live_param_snapshot(sc)
+  { state: 1, actions: [] }
+}`,
+    libraries: ["baby.graphics"],
+    capabilities: [],
+    expectedStatus: "valid",
+  },
+  {
+    title: "Read named live parameters from Connect envelope JSON",
+    source: `on go() -> { state: num, actions: list<action> } {
+  let values = gfx.live_envelope_values("[{\\"schema\\":\\"simon.connect.live-envelope.v1\\",\\"seq\\":1,\\"onsetSample\\":0,\\"kind\\":\\"parameter\\",\\"channel\\":0,\\"target\\":\\"graphics.element.0.opacity\\",\\"value\\":0.5,\\"sourceId\\":\\"connect\\"}]")
+  { state: 1, actions: [] }
+}`,
+    libraries: ["baby.graphics"],
+    capabilities: [],
+    expectedStatus: "valid",
+  },
+  {
+    title: "Per-frame live binding with freeze and blackout controls",
+    source: `on go() -> { state: text, actions: list<action> } {
+  let sc = gfx.geometry_bauhaus(240, 180, ["#c23a22", "#1c3f6e", "#e8b83a"], 0.6, 21)
+  let frame = gfx.live_frame(sc, [{ id: "graphics.element.0.opacity", value: 0.5 }], 240, 180, "", "{\\"visualFrozen\\":false,\\"blackoutLevel\\":0}")
+  { state: frame.svg, actions: [] }
+}`,
+    libraries: ["baby.graphics"],
+    capabilities: [],
+    expectedStatus: "valid",
+  },]);
 
 export const BABY_GRAPHICS_DOCS: readonly ExtendedDoc[] = Object.freeze([
   {
@@ -475,7 +584,7 @@ export const BABY_GRAPHICS_DOCS: readonly ExtendedDoc[] = Object.freeze([
     symbolId: "baby.graphics#gfx.live_bindings",
     explanation:
       "Lists the typed live-bindable named parameters of one scene: normalized opacity for every element and radius for circles, each with explicit output range, default, base value and mode=live. Static field edits stay in gfx.edit_element; live modulation never regenerates a recipe.",
-    examples: Object.freeze([]),
+    examples: Object.freeze([BABY_GRAPHICS_EXAMPLES[6]!]),
     compositionNotes: "Use before gfx.live_scene_apply/gfx.live_frame or register the ids through gfx.live_param_snapshot with Connect ParamRegistry.",
     diagnosticsHints: Object.freeze([
       "INVALID_ARGUMENT: malformed scene, element opacity outside [0,1], or negative/oversized circle radius",
@@ -485,7 +594,7 @@ export const BABY_GRAPHICS_DOCS: readonly ExtendedDoc[] = Object.freeze([
     symbolId: "baby.graphics#gfx.live_param_snapshot",
     explanation:
       "Emits a Connect param-registry.v1 snapshot (schema simon.connect.param-registry.v1, controls empty) whose ParamSpec entries expose a scene's live named parameters with normalized unit, [0,1] bounds, defaults, safe-default disconnect policy and linear curve.",
-    examples: Object.freeze([]),
+    examples: Object.freeze([BABY_GRAPHICS_EXAMPLES[7]!]),
     compositionNotes: "Connect owns registration, mapping and clock; Graphics is a pure structural producer of ParamSpecs.",
     diagnosticsHints: Object.freeze([
       "INVALID_ARGUMENT: malformed scene; snapshot params stay within Connect ParamSpec limits",
@@ -505,11 +614,11 @@ export const BABY_GRAPHICS_DOCS: readonly ExtendedDoc[] = Object.freeze([
   {
     symbolId: "baby.graphics#gfx.live_envelope_values",
     explanation:
-      "Structural adapter for Connect live-envelope v1 JSON: validates kind=parameter events with named string targets, orders them with Connect's comparator (offsetInBlock, priority, seq, arrivalOrder/id) and returns the latest normalized value per target. Other kinds and key-addressed parameters are ignored; no Connect import is needed.",
-    examples: Object.freeze([]),
-    compositionNotes: "Feed the returned list directly to gfx.live_scene_apply or gfx.live_frame; Connect remains the sole clock and ParamRegistry owner.",
+      "Structural adapter for Connect live-envelope v1 JSON: validates kind=parameter events with named string targets, keeps the highest explicit transport epoch (dropping lower-epoch stale events and refusing legacy/explicit mixes), orders them with Connect's comparator (offsetInBlock, priority ?? 0, seq, arrivalOrder/id) and returns the latest normalized value per target. Non-parameter kinds (including mute/panic/suspend/resume control kinds) and key-addressed parameter events are ignored; Connect's 4800-frame staleness stays host-owned because Graphics has no clock; no Connect import is needed.",
+    examples: Object.freeze([BABY_GRAPHICS_EXAMPLES[8]!]),
+    compositionNotes: "Feed the returned list directly to gfx.live_scene_apply or gfx.live_frame; Connect remains the sole clock, staleness and ParamRegistry owner.",
     diagnosticsHints: Object.freeze([
-      "INVALID_ARGUMENT: wrong schema, malformed or non-parameter target, non-finite value, bad seq/onsetSample/channel",
+      "INVALID_ARGUMENT: wrong schema, malformed or non-parameter target, non-finite value, bad seq/onsetSample/channel/epoch/sourceId, or mixed legacy/explicit epochs",
       "INVALID_JSON: events text is not valid JSON",
       "SIZE_LIMIT: events text or event count exceeds bounds",
     ]),
@@ -518,15 +627,14 @@ export const BABY_GRAPHICS_DOCS: readonly ExtendedDoc[] = Object.freeze([
     symbolId: "baby.graphics#gfx.live_frame",
     explanation:
       "One complete per-frame live step: bind typed named values to a copied scene, render deterministic SVG, then resolve Connect visualFrozen/blackoutLevel against the previously held raw frame. Returns liveScene, display svg, raw heldSvg, frozen, blackoutLevel and applied values; identical inputs replay byte-identically.",
-    examples: Object.freeze([]),
+    examples: Object.freeze([BABY_GRAPHICS_EXAMPLES[9]!]),
     compositionNotes: "Pass the returned heldSvg into the next frame. Freeze retains the held frame while liveScene continues to reflect incoming live values; blackout wraps output only. Restore with an empty values list and heldSvg ''. ",
     diagnosticsHints: Object.freeze([
       "INVALID_ARGUMENT: malformed scene/values/controls, invalid SVG held frame, or out-of-range width/height",
       "SIZE_LIMIT: held SVG or values exceed the performance budget",
       "INVALID_JSON: controlsJson is not valid JSON",
     ]),
-  },
-]);
+  },]);
 
 export const BABY_GRAPHICS_CONTRIBUTION: BabyFrameworkContribution = Object.freeze({
   framework: "graphics" as const,

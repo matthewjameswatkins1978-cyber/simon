@@ -24,6 +24,8 @@ import { EDIT_FUNCTIONS } from "../src/baby/graphics/edit.js";
 import { SVG_FUNCTIONS } from "../src/baby/graphics/svg.js";
 import { CONNECT_PARAM_REGISTRY_SCHEMA } from "../src/baby/graphics/performance.js";
 import {
+  BABY_GRAPHICS_DOCS,
+  BABY_GRAPHICS_EXAMPLES,
   BABY_GRAPHICS_LIBRARY,
   BABY_GRAPHICS_OVERLAYS,
 } from "../src/baby/graphics/index.js";
@@ -418,4 +420,99 @@ test("committed live-binding evidence records freeze, blackout, replay and resto
   for (const file of ["frame-a.svg", "frame-frozen.svg", "frame-unfrozen.svg", "frame-restored.svg"]) {
     assert.ok(readFileSync(`examples/baby/graphics/out/live/${file}`, "utf8").startsWith("<svg"));
   }
+});
+test("live_envelope_values handles Connect canonical v1 fixture cases", () => {
+  const canonical = [
+    { schema: LIVE_ENVELOPE_SCHEMA, seq: 0, onsetSample: 24000, offsetInBlock: 0, kind: "noteOn", channel: 0, key: 60, value: 100, id: "fx.noteOn.1", sourceId: "connect.virtual.source", staleAfterFrames: 4800, priority: 2, epoch: 1 },
+    { schema: LIVE_ENVELOPE_SCHEMA, seq: 2, onsetSample: 96000, offsetInBlock: 0, kind: "controlChange", channel: 0, key: 74, value: 90, id: "fx.cc.74", sourceId: "connect.virtual.source", priority: 3, epoch: 1 },
+    { schema: LIVE_ENVELOPE_SCHEMA, seq: 3, onsetSample: 96001, offsetInBlock: 1, kind: "pitchBend", channel: 0, value: 8192, id: "fx.bend.center", sourceId: "connect.virtual.source", priority: 3, epoch: 1 },
+    { schema: LIVE_ENVELOPE_SCHEMA, seq: 7, onsetSample: 96005, offsetInBlock: 5, kind: "programChange", channel: 0, value: 41, id: "fx.program.bass", sourceId: "connect.virtual.source", priority: 4, epoch: 1 },
+    { schema: LIVE_ENVELOPE_SCHEMA, seq: 8, onsetSample: 96006, offsetInBlock: 6, kind: "parameter", channel: 0, target: "sound.cutoff", value: 0.75, id: "fx.param.target", sourceId: "connect.console", priority: 1, epoch: 1 },
+    { schema: LIVE_ENVELOPE_SCHEMA, seq: 9, onsetSample: 96007, offsetInBlock: 7, kind: "parameter", channel: 0, key: 74, value: 0.25, id: "fx.param.key", sourceId: "connect.console", priority: 1, epoch: 1 },
+    { schema: LIVE_ENVELOPE_SCHEMA, seq: 10, onsetSample: 96008, offsetInBlock: 8, kind: "patchChange", channel: 0, target: "sound.patch.bass.12", id: "fx.patch.1", sourceId: "connect.console", priority: 1, epoch: 1 },
+    { schema: LIVE_ENVELOPE_SCHEMA, seq: 11, onsetSample: 96009, offsetInBlock: 9, kind: "mute", channel: 0, value: 1, id: "fx.mute.on", sourceId: "connect.console", priority: 0, epoch: 1 },
+    { schema: LIVE_ENVELOPE_SCHEMA, seq: 12, onsetSample: 192000, offsetInBlock: 0, kind: "mute", channel: 0, value: 0, id: "fx.mute.off", sourceId: "connect.console", priority: 0, epoch: 1 },
+    { schema: LIVE_ENVELOPE_SCHEMA, seq: 13, onsetSample: 192001, offsetInBlock: 1, kind: "mute", channel: 3, value: 1, target: "sound.rack.2", id: "fx.mute.target", sourceId: "connect.console", priority: 0, epoch: 1 },
+    { schema: LIVE_ENVELOPE_SCHEMA, seq: 14, onsetSample: 192002, offsetInBlock: 2, kind: "suspend", channel: 0, id: "fx.suspend.1", sourceId: "connect.console", priority: 0, epoch: 1 },
+    { schema: LIVE_ENVELOPE_SCHEMA, seq: 15, onsetSample: 240000, offsetInBlock: 0, kind: "resume", channel: 0, id: "fx.resume.1", sourceId: "connect.console", priority: 0, epoch: 2 },
+    { schema: LIVE_ENVELOPE_SCHEMA, seq: 0, onsetSample: 240000, offsetInBlock: 1, kind: "noteOn", channel: 1, key: 48, value: 96, id: "fx.epoch2.noteOn", sourceId: "connect.virtual.source", priority: 2, epoch: 2 },
+    { schema: LIVE_ENVELOPE_SCHEMA, seq: 16, onsetSample: 240001, offsetInBlock: 3, kind: "panic", channel: 0, id: "fx.panic.1", sourceId: "connect.console", priority: 0, arrivalOrder: 41, epoch: 1 },
+    { schema: LIVE_ENVELOPE_SCHEMA, seq: 17, onsetSample: 240002, offsetInBlock: 0, kind: "noteOn", channel: 2, key: 72, value: 127, id: "fx.legacy.noepoch", sourceId: "connect.virtual.source", priority: 2 },
+    // staleness remains host/Connect-owned: a parameter event over 4800 frames is still structurally extracted
+    { schema: LIVE_ENVELOPE_SCHEMA, seq: 18, onsetSample: 1, offsetInBlock: 0, kind: "parameter", channel: 0, target: "sound.resonance", value: 0.4, id: "fx.param.stale", sourceId: "connect.console", priority: 1, epoch: 1, staleAfterFrames: 4801 },
+  ];
+  assert.deepEqual(liveEnvelopeValues(JSON.stringify(canonical)), [
+    { id: "sound.cutoff", value: 0.75 },
+    { id: "sound.resonance", value: 0.4 },
+  ]);
+});
+
+test("live_envelope_values mirrors epoch-bound seq reset and refuses ambiguous or invalid epochs", () => {
+  const epochEvent = (seq: number, epoch: number, value: number) => envelopeEvent({
+    seq, epoch, value, target: "graphics.element.0.opacity", priority: 1, offsetInBlock: 0,
+  });
+  // Epoch 2 seq reset to 0 is newer than epoch 1 seq 50; lower epoch is stale regardless of array order.
+  assert.deepEqual(liveEnvelopeValues(JSON.stringify([
+    epochEvent(50, 1, 0.3), epochEvent(0, 2, 0.9),
+  ])), [{ id: "graphics.element.0.opacity", value: 0.9 }]);
+  assert.deepEqual(liveEnvelopeValues(JSON.stringify([
+    epochEvent(0, 2, 0.9), epochEvent(50, 1, 0.3),
+  ])), [{ id: "graphics.element.0.opacity", value: 0.9 }]);
+
+  // legacy (epoch-absent) and explicit-epoch parameter events must not be mixed
+  assert.throws(
+    () => liveEnvelopeValues(JSON.stringify([
+      envelopeEvent({ seq: 1, value: 0.2 }),
+      envelopeEvent({ seq: 2, epoch: 1, value: 0.8 }),
+    ])),
+    (error: unknown) => error instanceof DataBoundaryError
+      && error.code === "INVALID_ARGUMENT"
+      && /legacy epoch-absent/.test(error.message),
+  );
+  assert.throws(
+    () => liveEnvelopeValues(JSON.stringify([epochEvent(1, -1, 0.5)])),
+    (error: unknown) => error instanceof DataBoundaryError
+      && error.code === "INVALID_ARGUMENT"
+      && /epoch/.test(error.message),
+  );
+  assert.throws(
+    () => liveEnvelopeValues(JSON.stringify([envelopeEvent({ sourceId: "" })])),
+    (error: unknown) => error instanceof DataBoundaryError
+      && error.code === "INVALID_ARGUMENT"
+      && /sourceId/.test(error.message),
+  );
+});
+
+test("live discovery descriptors carry param meanings, bounds/limits and paired executable examples", () => {
+  const proj = projectPureLibraryModule(
+    BABY_GRAPHICS_LIBRARY,
+    { domains: ["graphics"] },
+    BABY_GRAPHICS_OVERLAYS,
+  );
+  for (const fn of LIVE_FUNCTIONS) {
+    const symbolId = `baby.graphics#${fn.name}`;
+    const contract = proj.contracts.get(symbolId);
+    assert.ok(contract, `${symbolId} contract`);
+    for (const param of contract!.params) {
+      assert.ok(param.meaning.length > 0 && param.meaning !== `${param.name} input`, `${fn.name}.${param.name} meaning`);
+      assert.ok(param.constraints.length > 0, `${fn.name}.${param.name} constraints`);
+    }
+    const doc = BABY_GRAPHICS_DOCS.find((candidate) => candidate.symbolId === symbolId);
+    assert.ok(doc, `${symbolId} extended doc`);
+    assert.ok(doc!.examples.length >= 1, `${symbolId} needs paired example`);
+    for (const example of doc!.examples) {
+      assert.ok(BABY_GRAPHICS_EXAMPLES.includes(example), `${symbolId} example must be executable`);
+    }
+  }
+  const applyContract = proj.contracts.get("baby.graphics#gfx.live_scene_apply")!;
+  assert.match(applyContract.params.find((p) => p.name === "values")!.constraints.join(" "), /\[0,1\]/);
+  const envelopeContract = proj.contracts.get("baby.graphics#gfx.live_envelope_values")!;
+  const envelopeText = envelopeContract.params[0]!.constraints.join(" ");
+  assert.match(envelopeText, /simon\.connect\.live-envelope\.v1/);
+  assert.match(envelopeText, /epoch/);
+  assert.match(envelopeText, /4800/);
+  const frameContract = proj.contracts.get("baby.graphics#gfx.live_frame")!;
+  const frameText = frameContract.params.map((p) => `${p.name}: ${p.constraints.join(" ")}`).join(" | ");
+  assert.match(frameText, /visualFrozen/);
+  assert.match(frameText, /100000/);
 });
