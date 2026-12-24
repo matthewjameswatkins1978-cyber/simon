@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+<rect data-background="true" x="0" y="0" width="320" height="320" fill="#f2ede2"/>
+<circle data-el="0" cx="233.732" cy="26.976" r="21.84" fill="#1b1b1b" stroke="none" stroke-width="1.5" opacity="0.92"/>
+<circle data-el="1" cx="236.949" cy="294.535" r="45.395" fill="#d94f30" stroke="none" stroke-width="1.5" opacity="0.92"/>
+<rect data-el="2" x="115.763" y="120.265" width="80.15" height="99.132" fill="#2b59c3" stroke="none" stroke-width="1.5" opacity="0.92"/>
+<circle data-el="3" cx="54.697" cy="131.635" r="26.228" fill="#e8d8b0" stroke="none" stroke-width="1.5" opacity="0.92"/>
+<circle data-el="4" cx="92.24" cy="292.008" r="44.362" fill="#1b1b1b" stroke="none" stroke-width="1.5" opacity="0.92"/>
+<rect data-el="5" x="241.249" y="44.541" width="95.824" height="69.64" fill="#d94f30" stroke="none" stroke-width="1.5" opacity="0.92"/>
+<polygon data-el="6" points="60.745,160.816 87.422,214.168 34.069,214.168" fill="#2b59c3" stroke="none" stroke-width="1.5" opacity="0.92"/>
+<polygon data-el="7" points="23.763,185.612 70.598,279.282 -23.072,279.282" fill="#e8d8b0" stroke="none" stroke-width="1.5" opacity="0.92"/>
+<line data-el="8" x1="77.917" y1="265.072" x2="242.083" y2="54.928" fill="none" stroke="#e8d8b0" stroke-width="12.252" opacity="0.85"/>
+</svg>

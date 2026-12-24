@@ -1,0 +1,38 @@
+{
+  "meta": {
+    "schema": "simon.connect.live-envelope.v1",
+    "source": "simon-baby-connect src/baby/connect/live/live-envelope.ts",
+    "commit": "mute/epoch refinement on baby/connect-001 (see git log)",
+    "notes": [
+      "Envelope objects are exactly what makeLiveEnvelope/validateLiveEnvelope observe; build your Sound-side consumer against these.",
+      "Ordering rule: offsetInBlock, then priority (lower first), then seq (Connect-minted monotonic), then arrivalOrder/id tiebreak. compareLiveEnvelopes.",
+      "Priority ladder (default, stamped when priority absent): mute/panic/suspend/resume=0 (control), parameter/patchChange=1 (patch), noteOn/noteOff=2 (notes), controlChange/pitchBend/channelPressure/polyPressure=3 (expression), programChange=4 (program). Connect owns this ladder; explicit priority always wins.",
+      "mute: REQUIRED value 0|1 (0=unmute, 1=mute), no key; optional target accepted and ignored. No toggle semantics.",
+      "epoch: optional safe integer >= 0, minted per transport session; absent is valid. Consumers reject when present epoch mismatches their current epoch.",
+      "seq: strictly increasing per dispatch surface, survives stop/start/suspend; bounded by Number.MAX_SAFE_INTEGER (producer throws on exhaustion -> new epoch/session).",
+      "Unknown extra fields: ignored, never rejected. Field names in v1 are final; renames only ship as v2 with a new schema string.",
+      "Staleness: hostFrame - onsetSample > (staleAfterFrames ?? 4800) rejects, on the host sample clock."
+    ]
+  },
+  "envelopes": [
+    { "schema": "simon.connect.live-envelope.v1", "seq": 0, "onsetSample": 24000, "offsetInBlock": 0, "kind": "noteOn", "channel": 0, "key": 60, "value": 100, "id": "fx.noteOn.1", "sourceId": "connect.virtual.source", "staleAfterFrames": 4800, "priority": 2, "epoch": 1 },
+    { "schema": "simon.connect.live-envelope.v1", "seq": 1, "onsetSample": 67200, "offsetInBlock": 128, "kind": "noteOff", "channel": 0, "key": 60, "value": 0, "id": "fx.noteOff.1", "sourceId": "connect.virtual.source", "priority": 2, "epoch": 1 },
+    { "schema": "simon.connect.live-envelope.v1", "seq": 2, "onsetSample": 96000, "offsetInBlock": 0, "kind": "controlChange", "channel": 0, "key": 74, "value": 90, "id": "fx.cc.74", "sourceId": "connect.virtual.source", "priority": 3, "epoch": 1 },
+    { "schema": "simon.connect.live-envelope.v1", "seq": 3, "onsetSample": 96001, "offsetInBlock": 1, "kind": "pitchBend", "channel": 0, "value": 8192, "id": "fx.bend.center", "sourceId": "connect.virtual.source", "priority": 3, "epoch": 1 },
+    { "schema": "simon.connect.live-envelope.v1", "seq": 4, "onsetSample": 96002, "offsetInBlock": 2, "kind": "pitchBend", "channel": 1, "value": 16383, "id": "fx.bend.max", "sourceId": "connect.virtual.source", "priority": 3, "epoch": 1 },
+    { "schema": "simon.connect.live-envelope.v1", "seq": 5, "onsetSample": 96003, "offsetInBlock": 3, "kind": "channelPressure", "channel": 0, "key": 60, "value": 64, "id": "fx.press.1", "sourceId": "connect.virtual.source", "priority": 3, "epoch": 1 },
+    { "schema": "simon.connect.live-envelope.v1", "seq": 6, "onsetSample": 96004, "offsetInBlock": 4, "kind": "polyPressure", "channel": 0, "key": 60, "value": 4096, "id": "fx.poly.1", "sourceId": "connect.virtual.source", "priority": 3, "epoch": 1 },
+    { "schema": "simon.connect.live-envelope.v1", "seq": 7, "onsetSample": 96005, "offsetInBlock": 5, "kind": "programChange", "channel": 0, "value": 41, "id": "fx.program.bass", "sourceId": "connect.virtual.source", "priority": 4, "epoch": 1 },
+    { "schema": "simon.connect.live-envelope.v1", "seq": 8, "onsetSample": 96006, "offsetInBlock": 6, "kind": "parameter", "channel": 0, "target": "sound.cutoff", "value": 0.75, "id": "fx.param.target", "sourceId": "connect.console", "priority": 1, "epoch": 1 },
+    { "schema": "simon.connect.live-envelope.v1", "seq": 9, "onsetSample": 96007, "offsetInBlock": 7, "kind": "parameter", "channel": 0, "key": 74, "value": 0.25, "id": "fx.param.key", "sourceId": "connect.console", "priority": 1, "epoch": 1 },
+    { "schema": "simon.connect.live-envelope.v1", "seq": 10, "onsetSample": 96008, "offsetInBlock": 8, "kind": "patchChange", "channel": 0, "target": "sound.patch.bass.12", "id": "fx.patch.1", "sourceId": "connect.console", "priority": 1, "epoch": 1 },
+    { "schema": "simon.connect.live-envelope.v1", "seq": 11, "onsetSample": 96009, "offsetInBlock": 9, "kind": "mute", "channel": 0, "value": 1, "id": "fx.mute.on", "sourceId": "connect.console", "priority": 0, "epoch": 1 },
+    { "schema": "simon.connect.live-envelope.v1", "seq": 12, "onsetSample": 192000, "offsetInBlock": 0, "kind": "mute", "channel": 0, "value": 0, "id": "fx.mute.off", "sourceId": "connect.console", "priority": 0, "epoch": 1 },
+    { "schema": "simon.connect.live-envelope.v1", "seq": 13, "onsetSample": 192001, "offsetInBlock": 1, "kind": "mute", "channel": 3, "value": 1, "target": "sound.rack.2", "id": "fx.mute.target", "sourceId": "connect.console", "priority": 0, "epoch": 1 },
+    { "schema": "simon.connect.live-envelope.v1", "seq": 14, "onsetSample": 192002, "offsetInBlock": 2, "kind": "suspend", "channel": 0, "id": "fx.suspend.1", "sourceId": "connect.console", "priority": 0, "epoch": 1 },
+    { "schema": "simon.connect.live-envelope.v1", "seq": 15, "onsetSample": 240000, "offsetInBlock": 0, "kind": "resume", "channel": 0, "id": "fx.resume.1", "sourceId": "connect.console", "priority": 0, "epoch": 2 },
+    { "schema": "simon.connect.live-envelope.v1", "seq": 0, "onsetSample": 240000, "offsetInBlock": 1, "kind": "noteOn", "channel": 1, "key": 48, "value": 96, "id": "fx.epoch2.noteOn", "sourceId": "connect.virtual.source", "priority": 2, "epoch": 2 },
+    { "schema": "simon.connect.live-envelope.v1", "seq": 16, "onsetSample": 240001, "offsetInBlock": 3, "kind": "panic", "channel": 0, "id": "fx.panic.1", "sourceId": "connect.console", "priority": 0, "arrivalOrder": 41, "epoch": 1 },
+    { "schema": "simon.connect.live-envelope.v1", "seq": 17, "onsetSample": 240002, "offsetInBlock": 0, "kind": "noteOn", "channel": 2, "key": 72, "value": 127, "id": "fx.legacy.noepoch", "sourceId": "connect.virtual.source", "priority": 2 }
+  ]
+}

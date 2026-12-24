@@ -129,6 +129,14 @@
       "types": "./dist/src/baby/connect/index.d.ts",
       "import": "./dist/src/baby/connect/index.js"
     },
+    "./baby/connect/live": {
+      "types": "./dist/src/baby/connect/live/index.d.ts",
+      "import": "./dist/src/baby/connect/live/index.js"
+    },
+    "./live-host": {
+      "types": "./dist/src/live-host/index.d.ts",
+      "import": "./dist/src/live-host/index.js"
+    },
     "./baby/sound": {
       "types": "./dist/src/baby/sound/index.d.ts",
       "import": "./dist/src/baby/sound/index.js"

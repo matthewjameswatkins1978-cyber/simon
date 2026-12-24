@@ -1,0 +1,95 @@
+{
+  "schema": "simon.connect.live.measurements.v1",
+  "generatedAt": "2026-12-23T21:47:32.965Z",
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "win32",
+    "arch": "x64",
+    "hardware": "none — all measurements are virtual/fixture or localhost UDP"
+  },
+  "virtualMidiLoopback": {
+    "unit": "ms",
+    "stats": {
+      "samples": 1000,
+      "mean": 0.004674299999999725,
+      "p50": 0.0018999999999920192,
+      "p95": 0.006199999999999761,
+      "p99": 0.02430000000001087,
+      "max": 0.7479000000000013,
+      "min": 0.000999999999990564
+    },
+    "messages": 1000,
+    "session": {
+      "received": 1000,
+      "sent": 0,
+      "queued": 0,
+      "errors": 0,
+      "overflow": 0,
+      "sysexRefused": 0
+    }
+  },
+  "sharedClockScheduling": {
+    "unit": "ms lateness on 1ms simulated poll grid",
+    "stats": {
+      "samples": 64,
+      "mean": 0.25,
+      "p50": 0,
+      "p95": 0.5,
+      "p99": 0.5,
+      "max": 0.5,
+      "min": 0
+    },
+    "eventsPolled": 64
+  },
+  "driftEstimator": {
+    "ok": true,
+    "samples": 64,
+    "driftPpm": 1000,
+    "rmsResidual": 5.481780795544725e-13,
+    "maxResidual": 9.094947017729282e-13,
+    "windowStart": 0,
+    "windowEnd": 6300
+  },
+  "oscUdpLoopback": {
+    "unit": "ms round-trip",
+    "stats": {
+      "samples": 100,
+      "mean": 0.17508100000000326,
+      "p50": 0.1303000000000054,
+      "p95": 0.24859999999998195,
+      "p99": 1.434599999999989,
+      "max": 2.0361000000000047,
+      "min": 0.11269999999998959
+    },
+    "samples": 100,
+    "role": "real localhost UDP sockets between host adapters"
+  },
+  "verticalSlice": {
+    "durationMs": 55.720200000000006,
+    "ok": true,
+    "soundEvents": 3,
+    "midiBytes": 60,
+    "midiSha256": "abaf4d7163872ec87b61506b5c2ba508fc942012db31aa2b55b677e5574448e6",
+    "wavBytes": 192044,
+    "wavSha256": "d6318c6347fffdfa2debee6d3c4790afe404ce37b4aa3bfe3a03ce1f26af5a32",
+    "peak": 0.8018967749212,
+    "rms": 0.1745008688192014,
+    "graphicsTension": 0.9143714328904112,
+    "svgSha256": "95e787967829a24cf6cdbdd4186a3195e3ef053dbb379e59e0787a178a3e7bed",
+    "lightingDmxBytes": 513
+  },
+  "resources": {
+    "heapUsedBeforeBytes": 8847496,
+    "heapUsedAfterBytes": 10185712,
+    "heapDeltaBytes": 1338216,
+    "note": "single process heap snapshot around the slice; approximate and not an allocation profile"
+  },
+  "failureRecovery": {
+    "mpePanicReleased": 2,
+    "mpeActiveAfterPanic": 0,
+    "malformedOscRefused": true,
+    "disallowedOscRefused": true,
+    "midiQueueOverflowObserved": true,
+    "midiQueueOverflowCount": 8
+  }
+}

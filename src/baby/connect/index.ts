@@ -52,6 +52,7 @@ export * from "./project.js";
 export * from "./subpatch.js";
 export * from "./guidance.js";
 export * from "./record.js";
+export * from "./live/index.js";
 
 // ---------------------------------------------------------------------------
 // Shared failure codes surfaced by this framework (diagnoseWithContract channel)
