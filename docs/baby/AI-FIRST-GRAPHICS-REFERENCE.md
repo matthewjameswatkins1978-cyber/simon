@@ -12,7 +12,7 @@ with an out-of-range value.
 ## How an AI discovers this instrument
 
 1. **Discover by meaning.** The library ecosystem projects every one of
-   the 108 pure functions into a catalogue entry
+   the 113 pure functions into a catalogue entry
    (deterministic signature, domains, roles, authority) plus a semantic
    contract (typed parameters with meanings, guarantees, failure codes,
    cost). Family overlays deepen annotations where art direction matters.
@@ -1573,6 +1573,71 @@ Refuses with (measured):
 - `sceneId` → INVALID_ARGUMENT: sceneId must be 1..64 word/dot/colon/hyphen characters
 - `commands` → INVALID_RATIONAL: Invalid rational { n: undefined, d: undefined }
 - `beat` → INVALID_RATIONAL: Invalid rational { n: undefined, d: undefined }
+
+## Named-part edits and selection — inspect, change, insert, remove, select
+
+Targeted art edits on named parts: read one element by its stable index (the order SVG stamps data-el), patch individual fields inside a copied scene, insert at an index with documented defaults, remove, and select indices through plain-data criteria (shape list, hex fill/stroke, content substring, opacity bounds, axis windows). Shapes never mutate silently: a shape change is refused and must be remove+insert.
+
+### gfx.get_element
+
+Return one scene element copied by stable index (the same order SVG export stamps data-el) for inspection before a targeted edit
+
+```
+gfx.get_element(scene: record{kind,background,elements}, index: num) -> record{shape,x,y,x1,y1,x2,y2,cx,cy,r,width,height,strokeWidth,size,opacity,fill,stroke,content,transform,points}
+```
+
+Refuses with (measured):
+- `scene` → INVALID_ARGUMENT: gfx.get_element.index must be an integer index 0..-1, got 8
+- `index` → INVALID_ARGUMENT: gfx.get_element.scene must be a graphic_scene
+
+### gfx.edit_element
+
+Replace named element fields by index in a copied scene: targeted art edit without regenerating the plate; fails closed on unknown fields, shape changes or invalid values
+
+```
+gfx.edit_element(scene: record{kind,background,elements}, index: num, patch: record{}) -> record{kind,background,elements}
+```
+
+Refuses with (measured):
+- `scene` → INVALID_ARGUMENT: gfx.edit_element.index must be an integer index 0..-1, got 8
+- `index` → INVALID_ARGUMENT: gfx.edit_element.scene must be a graphic_scene
+- `patch` → INVALID_ARGUMENT: gfx.edit_element.scene must be a graphic_scene
+
+### gfx.remove_element
+
+Remove one element by index in a copied scene; later indices keep their relative order, so re-select after removal
+
+```
+gfx.remove_element(scene: record{kind,background,elements}, index: num) -> record{kind,background,elements}
+```
+
+Refuses with (measured):
+- `scene` → INVALID_ARGUMENT: gfx.remove_element.index must be an integer index 0..-1, got 8
+- `index` → INVALID_ARGUMENT: gfx.remove_element.scene must be a graphic_scene
+
+### gfx.insert_element
+
+Insert one element at an insertion point in a copied scene; missing fields take the documented element defaults (strokeWidth 1.5, size 14, opacity 1)
+
+```
+gfx.insert_element(scene: record{kind,background,elements}, index: num, element: record{}) -> record{kind,background,elements}
+```
+
+Refuses with (measured):
+- `scene` → INVALID_ARGUMENT: gfx.insert_element.index must be an insertion point 0..0, got 8
+- `index` → INVALID_ARGUMENT: gfx.insert_element.scene must be a graphic_scene
+- `element` → INVALID_ARGUMENT: gfx.insert_element.scene must be a graphic_scene
+
+### gfx.select_elements
+
+Indices of elements matching plain-data criteria (shape list, fill/stroke hex, content substring, opacity bounds, axis windows); missing criteria impose no constraint
+
+```
+gfx.select_elements(scene: record{kind,background,elements}, criteria: record{shape,fill,stroke,contentIncludes,minOpacity,maxOpacity,withinX,withinY}) -> list<num>
+```
+
+Refuses with (measured):
+- `criteria` → INVALID_ARGUMENT: gfx.select_elements.scene must be a graphic_scene
 
 ## Artificial Eyes — measured observation, never a beauty score
 

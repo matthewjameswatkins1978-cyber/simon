@@ -42,6 +42,7 @@ import { GESTURE_FUNCTIONS } from "./gesture.js";
 import { GENERATIVE_FUNCTIONS } from "./generative.js";
 import { MUSIC_FUNCTIONS } from "./music.js";
 import { PERFORMANCE_FUNCTIONS } from "./performance.js";
+import { EDIT_FUNCTIONS } from "./edit.js";
 import { EYES_FUNCTIONS } from "./eyes.js";
 import { TYPE_SCENE } from "./element.js";
 
@@ -68,6 +69,7 @@ export const BABY_GRAPHICS_LIBRARY: PureLibrary = Object.freeze({
     ...GENERATIVE_FUNCTIONS,
     ...MUSIC_FUNCTIONS,
     ...PERFORMANCE_FUNCTIONS,
+    ...EDIT_FUNCTIONS,
     ...EYES_FUNCTIONS,
   ]) as readonly PureFnContract[],
 });

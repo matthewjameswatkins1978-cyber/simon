@@ -75,6 +75,9 @@ const FAMILIES = [
   { title: "Performance controls — Connect-friendly blackout, freeze, pose", prefixes: ["gfx.performance", "gfx.visual", "gfx.pose", "gfx.blackout"], prose: [
     "Connect-aligned performance surface: blackoutLevel (Connect's exact spelling) scales a display-only editable group; visual freeze holds raw output while Connect time continues; sampled pose commands ({id, beat n/d, x, y, pressure, phase}) are Graphics-owned; discovery uses Connect's param-registry v1 envelope. Graphics never calls media-stop authority.",
   ] },
+  { title: "Named-part edits and selection — inspect, change, insert, remove, select", prefixes: ["gfx.get_element", "gfx.edit_element", "gfx.remove_element", "gfx.insert_element", "gfx.select_elements"], prose: [
+    "Targeted art edits on named parts: read one element by its stable index (the order SVG stamps data-el), patch individual fields inside a copied scene, insert at an index with documented defaults, remove, and select indices through plain-data criteria (shape list, hex fill/stroke, content substring, opacity bounds, axis windows). Shapes never mutate silently: a shape change is refused and must be remove+insert.",
+  ] },
   { title: "Artificial Eyes — measured observation, never a beauty score", prefixes: ["gfx.analyse_scene", "gfx.clipped"], prose: [
     "Bounded structural analysis: element/bbox facts, palette, WCAG contrast and text obstruction, negative space, quadrant weight, symmetry and clipped-index crop detection — each metric labelled with exact/approximate precision plus explicit uncertainty notes.",
   ] },
