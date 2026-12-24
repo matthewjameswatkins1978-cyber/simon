@@ -10,6 +10,7 @@ import type { BabyFrameworkContribution } from "../shared/contracts.js";
 import { FACTORY_PRESETS, clamp01 } from "./presets.js";
 import { BABY_SOUND_CREATIVE_CONTRACTS } from "./contracts.js";
 import { THEORY_CAPABILITIES, searchTheoryCapabilities } from "./theory/index.js";
+import { REALTIME_CONTROL_MANIFEST } from "../../host/baby-sound-realtime-controls.js";
 
 export const STD_BABY_SOUND: PureLibrary = {
   id: "baby.sound",
@@ -90,10 +91,28 @@ const SOUND_OVERLAYS: BabyFrameworkContribution["overlays"] = Object.fromEntries
   BABY_SOUND_CREATIVE_CONTRACTS.map((c) => [c.componentId, { creative: c }]),
 ) as BabyFrameworkContribution["overlays"];
 
+/** Common-catalogue overlays for the real realtime capability manifest (keyed by capability name). */
+const REALTIME_CAPABILITY_OVERLAYS: BabyFrameworkContribution["overlays"] = Object.fromEntries(
+  [...REALTIME_CONTROL_MANIFEST.capabilities.keys()].map((name) => [name, {
+    domains: ["sound", "realtime", "capabilities"],
+    guarantees: [
+      "Backed by the live RealtimeEngine control contract (path, group, kind, unit, min/max, step, options, current value, default, readOnly/access, updateRate, smoothingMs, description).",
+      "Host invocation is grant-checked: allowedCapabilities + allowedEffects (sound_realtime or control) + maxActions are enforced by createRealtimeControlHost/runner.",
+      "Discovery reports authority availability without granting permission; descriptors are compact and paginated by the shared library index.",
+    ],
+    failureCodes: [
+      "UNAUTHORIZED_CAPABILITY", "ACTION_LIMIT", "INVALID_ARGUMENT", "UNKNOWN_CONTROL",
+      "INVALID_CONTROL_VALUE", "READ_ONLY_CONTROL", "UNKNOWN_PATCH", "UNKNOWN_FX_PATCH",
+    ],
+    compositionNotes: "Use through a host with explicit grants. Discovery and control share the same engine descriptor/contract; no model runs in the realtime audio loop and no second clock or registry is created.",
+  }]),
+) as BabyFrameworkContribution["overlays"];
+
 export const BABY_SOUND_CONTRIBUTION: BabyFrameworkContribution = {
   framework: "sound",
   pureLibraries: [STD_BABY_SOUND],
-  overlays: SOUND_OVERLAYS,
+  capabilities: REALTIME_CONTROL_MANIFEST,
+  overlays: { ...SOUND_OVERLAYS, ...REALTIME_CAPABILITY_OVERLAYS },
   docs: [
     {
       symbolId: "baby.sound#sound.semantic_cutoff",

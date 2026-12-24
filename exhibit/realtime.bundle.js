@@ -73,6 +73,63 @@ var FACTORY_PRESETS = Object.freeze([
 var FACTORY_PRESET_IDS = Object.freeze(FACTORY_PRESETS.map((p) => p.id));
 var SEMANTIC_CONTROL_NAMES = Object.freeze(["brightness", "body", "attack", "decay", "movement", "space"]);
 
+// src/host/baby-sound-realtime-envelope.ts
+var LIVE_ENVELOPE_PRIORITY = Object.freeze({
+  control: 0,
+  // panic/mute/suspend/resume
+  patch: 1,
+  // parameter/patchChange
+  notes: 2,
+  // noteOn/noteOff
+  expression: 3,
+  // controlChange/pitchBend/channelPressure/polyPressure
+  program: 4
+  // programChange
+});
+var CAPTURE_EVENT_KINDS = Object.freeze([
+  "noteOn",
+  "noteOff",
+  "controlChange",
+  "pitchBend",
+  "channelPressure",
+  "programChange",
+  "polyPressure"
+]);
+var REALTIME_CONTROL_EVENT_KINDS = Object.freeze([
+  "parameter",
+  "patchChange",
+  "panic",
+  "mute",
+  "suspend",
+  "resume"
+]);
+var ALL_REALTIME_EVENT_KINDS = Object.freeze([
+  ...CAPTURE_EVENT_KINDS,
+  ...REALTIME_CONTROL_EVENT_KINDS
+]);
+var REALTIME_EVENT_LIMITS = Object.freeze({
+  defaultQueueCapacity: 512,
+  maxQueueCapacity: 4096,
+  defaultSafetyReserve: 64,
+  maxSafetyReserve: 256,
+  defaultMaxSources: 256,
+  maxSources: 1024,
+  maxSourceIdLength: 128,
+  maxIdLength: 128,
+  maxTargetLength: 256,
+  maxBatchEvents: 128,
+  defaultMaxEventsPerQuantum: 128,
+  maxEventsPerQuantum: 512,
+  defaultStaleAfterFrames: 4800,
+  // 100 ms @ 48 kHz
+  maxStaleAfterFrames: 48e4,
+  // 10 s @ 48 kHz
+  maxBlockFrames: 8192,
+  maxParameterValue: 1e9,
+  maxTuningCents: 2400,
+  maxPriorityMagnitude: 1e6
+});
+
 // src/host/baby-sound-realtime-browser.ts
 var bad = (code, msg) => {
   throw new BabySoundError(code, msg);
@@ -211,6 +268,10 @@ function createBrowserRealtimeHost(options) {
     },
     enqueueEvents(events) {
       if (!node) bad("NOT_STARTED", "browser realtime host not started");
+      if (!Array.isArray(events)) bad("INVALID_ARGUMENT", "events must be an array");
+      if (events.length > REALTIME_EVENT_LIMITS.maxBatchEvents) {
+        bad("BATCH_LIMIT", `enqueueEvents accepts at most ${REALTIME_EVENT_LIMITS.maxBatchEvents} events per message (got ${events.length})`);
+      }
       node.port.postMessage({ type: "events", events });
     },
     listControls: () => sendRequest({ type: "listControls" }),

@@ -7,7 +7,7 @@
  */
 
 import { createRealtimeEngine, type RealtimeEngine, type RealtimeEngineConfig } from "./baby-sound-realtime-engine.js";
-import type { RealtimeScheduledEventInput } from "./baby-sound-realtime-events.js";
+import { REALTIME_EVENT_LIMITS, type RealtimeScheduledEventInput } from "./baby-sound-realtime-events.js";
 
 declare const sampleRate: number;
 declare const currentFrame: number;
@@ -96,12 +96,21 @@ class SimonRealtimeProcessor extends AudioWorkletProcessor {
   private handleMessage(msg: WorkletMessage): void {
     if (!msg || typeof msg !== "object") return;
     switch (msg.type) {
-      case "event":
-        if (msg.event) this.engine.enqueueEvent(msg.event);
+      case "event": {
+        const res = msg.event ? this.engine.enqueueEvent(msg.event) : null;
+        if (msg.id !== undefined) {
+          this.port.postMessage({ type: "response", id: msg.id, ok: !!(res && res.accepted), ...(res && !res.accepted ? { error: res.detail ?? res.reason ?? "event rejected" } : { result: res }) });
+        }
         break;
-      case "events":
-        if (Array.isArray(msg.events)) for (const e of msg.events) this.engine.enqueueEvent(e);
+      }
+      case "events": {
+        const res = this.engine.enqueueBatch(Array.isArray(msg.events) ? msg.events : []);
+        if (msg.id !== undefined) {
+          if (res.batchLimited) this.port.postMessage({ type: "response", id: msg.id, ok: false, error: `batch exceeds ${REALTIME_EVENT_LIMITS.maxBatchEvents} events` });
+          else this.port.postMessage({ type: "response", id: msg.id, ok: true, result: res });
+        }
         break;
+      }
       case "control": {
         const res = this.engine.setControl(msg.path!, msg.value!);
         if (msg.id !== undefined) this.port.postMessage({ type: "response", id: msg.id, ok: true, result: res });
@@ -176,6 +185,10 @@ class SimonRealtimeProcessor extends AudioWorkletProcessor {
     const n = this.timeCount;
     const values: number[] = [];
     for (let i = 0; i < Math.min(n, this.timeRing.length); i++) values.push(this.timeRing[i]!);
+    // Distribution moments are computed over the retained ring window (retainedSamples),
+    // matching the percentiles; cumulative max/deadline misses remain over all blocks.
+    let ringSum = 0; let ringSumSq = 0;
+    for (let i = 0; i < values.length; i++) { const v = values[i]!; ringSum += v; ringSumSq += v * v; }
     values.sort((a, b) => a - b);
     const at = (q: number): number => {
       if (values.length === 0) return 0;
@@ -183,8 +196,9 @@ class SimonRealtimeProcessor extends AudioWorkletProcessor {
       const lo = Math.floor(j); const hi = Math.min(values.length - 1, lo + 1);
       return values[lo]! + (j - lo) * (values[hi]! - values[lo]!);
     };
-    const mean = n > 0 ? this.timeSum / n : 0;
-    const variance = n > 1 ? Math.max(0, (this.timeSumSq - (this.timeSum * this.timeSum) / n) / (n - 1)) : 0;
+    const retained = values.length;
+    const mean = retained > 0 ? ringSum / retained : 0;
+    const variance = retained > 1 ? Math.max(0, (ringSumSq - (ringSum * ringSum) / retained) / (retained - 1)) : 0;
     return {
       contract: "simon.sound.realtime.worklet-stats.v1",
       clock: this.clockName,
@@ -196,8 +210,8 @@ class SimonRealtimeProcessor extends AudioWorkletProcessor {
       warmupSumMs: this.warmupSumMs,
       warmupMaxMs: this.warmupMaxMs,
       warmupDeadlineMisses: this.warmupDeadlineMisses,
-      retainedSamples: values.length,
-      sumMs: this.timeSum,
+      retainedSamples: this.timeCount,
+      sumMs: ringSum,
       meanMs: mean,
       stdDevMs: Math.sqrt(variance),
       minMs: values.length ? values[0] : 0,

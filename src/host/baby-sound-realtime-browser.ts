@@ -7,7 +7,7 @@
 
 import { BabySoundError } from "../baby/sound/presets.js";
 import type { RealtimeEngineConfig, RealtimeEngineState, ControlDescriptor, ControlChangeResult } from "./baby-sound-realtime-engine.js";
-import type { RealtimeScheduledEventInput } from "./baby-sound-realtime-events.js";
+import { REALTIME_EVENT_LIMITS, type RealtimeScheduledEventInput } from "./baby-sound-realtime-events.js";
 
 const bad = (code: string, msg: string): never => { throw new BabySoundError(code, msg); };
 
@@ -181,6 +181,10 @@ export function createBrowserRealtimeHost(options: BrowserRealtimeHostOptions): 
     },
     enqueueEvents(events: readonly RealtimeScheduledEventInput[]): void {
       if (!node) bad("NOT_STARTED", "browser realtime host not started");
+      if (!Array.isArray(events)) bad("INVALID_ARGUMENT", "events must be an array");
+      if (events.length > REALTIME_EVENT_LIMITS.maxBatchEvents) {
+        bad("BATCH_LIMIT", `enqueueEvents accepts at most ${REALTIME_EVENT_LIMITS.maxBatchEvents} events per message (got ${events.length})`);
+      }
       node!.port.postMessage({ type: "events", events });
     },
     listControls: () => sendRequest<readonly ControlDescriptor[]>({ type: "listControls" }),

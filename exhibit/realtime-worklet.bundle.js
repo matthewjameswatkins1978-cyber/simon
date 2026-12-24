@@ -2378,10 +2378,20 @@ function createGranularProcessor(config) {
   return processor;
 }
 
-// src/host/baby-sound-realtime-events.ts
-var bad4 = (code, msg) => {
-  throw new BabySoundError(code, msg);
-};
+// src/host/baby-sound-realtime-envelope.ts
+var LIVE_ENVELOPE_SCHEMA = "simon.connect.live-envelope.v1";
+var LIVE_ENVELOPE_PRIORITY = Object.freeze({
+  control: 0,
+  // panic/mute/suspend/resume
+  patch: 1,
+  // parameter/patchChange
+  notes: 2,
+  // noteOn/noteOff
+  expression: 3,
+  // controlChange/pitchBend/channelPressure/polyPressure
+  program: 4
+  // programChange
+});
 var CAPTURE_EVENT_KINDS = Object.freeze([
   "noteOn",
   "noteOff",
@@ -2406,37 +2416,166 @@ var ALL_REALTIME_EVENT_KINDS = Object.freeze([
 var REALTIME_EVENT_LIMITS = Object.freeze({
   defaultQueueCapacity: 512,
   maxQueueCapacity: 4096,
+  defaultSafetyReserve: 64,
+  maxSafetyReserve: 256,
+  defaultMaxSources: 256,
+  maxSources: 1024,
+  maxSourceIdLength: 128,
+  maxIdLength: 128,
+  maxTargetLength: 256,
+  maxBatchEvents: 128,
+  defaultMaxEventsPerQuantum: 128,
+  maxEventsPerQuantum: 512,
   defaultStaleAfterFrames: 4800,
   // 100 ms @ 48 kHz
   maxStaleAfterFrames: 48e4,
   // 10 s @ 48 kHz
   maxBlockFrames: 8192,
-  maxParameterValue: 1e9
+  maxParameterValue: 1e9,
+  maxTuningCents: 2400,
+  maxPriorityMagnitude: 1e6
 });
-function priorityClass(kind) {
+function defaultPriorityForKind(kind) {
   switch (kind) {
     case "panic":
     case "mute":
     case "suspend":
     case "resume":
-      return 0;
+      return LIVE_ENVELOPE_PRIORITY.control;
     case "parameter":
     case "patchChange":
-      return 1;
-    case "controlChange":
-    case "pitchBend":
-    case "channelPressure":
-    case "polyPressure":
-    case "programChange":
-      return 2;
-    case "noteOff":
-      return 3;
+      return LIVE_ENVELOPE_PRIORITY.patch;
     case "noteOn":
-      return 4;
+    case "noteOff":
+      return LIVE_ENVELOPE_PRIORITY.notes;
+    case "programChange":
+      return LIVE_ENVELOPE_PRIORITY.program;
     default:
-      return 5;
+      return LIVE_ENVELOPE_PRIORITY.expression;
   }
 }
+var SAFETY_CONTROL_CCS = /* @__PURE__ */ new Set([64, 120, 123]);
+function isSafetyCriticalEvent(e) {
+  switch (e.kind) {
+    case "panic":
+    case "noteOff":
+    case "mute":
+    case "suspend":
+    case "resume":
+      return true;
+    case "controlChange":
+      return e.key !== void 0 && SAFETY_CONTROL_CCS.has(e.key);
+    default:
+      return false;
+  }
+}
+var isSafeInt = (x) => typeof x === "number" && Number.isSafeInteger(x);
+function validateRealtimeEvent(ev) {
+  if (!ev || typeof ev !== "object" || Array.isArray(ev)) return "event must be an object";
+  const e = ev;
+  if (typeof e.kind !== "string" || !ALL_REALTIME_EVENT_KINDS.includes(e.kind)) {
+    return `unknown event kind '${String(e.kind)}'`;
+  }
+  const kind = e.kind;
+  const canonical = e.schema !== void 0;
+  if (canonical && e.schema !== LIVE_ENVELOPE_SCHEMA) return `schema must be ${LIVE_ENVELOPE_SCHEMA}`;
+  if (e.channel !== void 0 && (!Number.isInteger(e.channel) || e.channel < 0 || e.channel > 15)) {
+    return "channel must be integer 0..15";
+  }
+  if (canonical && e.channel === void 0) return "channel is required";
+  if (e.id !== void 0 && (typeof e.id !== "string" || e.id.length > REALTIME_EVENT_LIMITS.maxIdLength)) {
+    return `id must be a string of at most ${REALTIME_EVENT_LIMITS.maxIdLength} characters`;
+  }
+  if (e.sourceId !== void 0 && (typeof e.sourceId !== "string" || e.sourceId.length === 0 || e.sourceId.length > REALTIME_EVENT_LIMITS.maxSourceIdLength)) {
+    return `sourceId must be a non-empty string of at most ${REALTIME_EVENT_LIMITS.maxSourceIdLength} characters`;
+  }
+  if (canonical && e.sourceId === void 0) return "sourceId is required";
+  if (e.seq !== void 0 && (!isSafeInt(e.seq) || e.seq < 0)) return "seq must be a non-negative safe integer";
+  if (canonical && e.seq === void 0) return "seq is required";
+  if (e.epoch !== void 0 && (!isSafeInt(e.epoch) || e.epoch < 0)) return "epoch must be a non-negative safe integer";
+  if (e.onsetSample !== void 0 && (!isSafeInt(e.onsetSample) || e.onsetSample < 0)) return "onsetSample must be a non-negative safe integer";
+  if (canonical && e.onsetSample === void 0) return "onsetSample is required";
+  if (e.offsetInBlock !== void 0 && (!isSafeInt(e.offsetInBlock) || e.offsetInBlock < 0 || e.offsetInBlock > REALTIME_EVENT_LIMITS.maxBlockFrames)) {
+    return `offsetInBlock must be a non-negative safe integer <= ${REALTIME_EVENT_LIMITS.maxBlockFrames}`;
+  }
+  if (e.staleAfterFrames !== void 0 && (!isSafeInt(e.staleAfterFrames) || e.staleAfterFrames < 0 || e.staleAfterFrames > REALTIME_EVENT_LIMITS.maxStaleAfterFrames)) {
+    return `staleAfterFrames must be a non-negative safe integer <= ${REALTIME_EVENT_LIMITS.maxStaleAfterFrames}`;
+  }
+  if (e.priority !== void 0 && (typeof e.priority !== "number" || !Number.isFinite(e.priority) || Math.abs(e.priority) > REALTIME_EVENT_LIMITS.maxPriorityMagnitude)) {
+    return `priority must be finite in [-${REALTIME_EVENT_LIMITS.maxPriorityMagnitude}, ${REALTIME_EVENT_LIMITS.maxPriorityMagnitude}]`;
+  }
+  if (e.arrivalOrder !== void 0 && !isSafeInt(e.arrivalOrder)) return "arrivalOrder must be a safe integer";
+  if (e.tuningCents !== void 0 && (typeof e.tuningCents !== "number" || !Number.isFinite(e.tuningCents) || Math.abs(e.tuningCents) > REALTIME_EVENT_LIMITS.maxTuningCents)) {
+    return `tuningCents must be finite in [-${REALTIME_EVENT_LIMITS.maxTuningCents}, ${REALTIME_EVENT_LIMITS.maxTuningCents}]`;
+  }
+  if (e.target !== void 0 && (typeof e.target !== "string" || e.target.length === 0 || e.target.length > REALTIME_EVENT_LIMITS.maxTargetLength)) {
+    return `target must be a non-empty string of at most ${REALTIME_EVENT_LIMITS.maxTargetLength} characters`;
+  }
+  const key = e.key;
+  const value = e.value;
+  const hasKey = key !== void 0;
+  const hasValue = value !== void 0;
+  if (hasKey && (!Number.isInteger(key) || key < 0 || key > 127)) return "key must be integer 0..127";
+  if (hasValue && (typeof value !== "number" || !Number.isFinite(value))) return "value must be finite";
+  if (!canonical) {
+    if (kind === "parameter" || kind === "patchChange") {
+      if (typeof e.target !== "string" || e.target.length === 0) return `${kind} requires non-empty target`;
+    }
+    if (kind === "parameter" && !hasValue) return "parameter requires value";
+    return null;
+  }
+  const requireInt = (x, lo, hi, label) => x === void 0 ? `${label} is required for ${kind}` : !Number.isInteger(x) || x < lo || x > hi ? `${label} must be integer ${lo}..${hi}` : null;
+  switch (kind) {
+    case "panic":
+    case "suspend":
+    case "resume":
+      if (hasKey || hasValue) return `${kind} carries no key/value`;
+      return null;
+    case "mute":
+      if (hasKey) return "mute carries no key";
+      if (!hasValue || !Number.isInteger(value) || value !== 0 && value !== 1) {
+        return "mute requires value 0 (unmute) or 1 (mute)";
+      }
+      return null;
+    case "pitchBend":
+      return requireInt(value, 0, 16383, "value");
+    case "polyPressure": {
+      const kp = requireInt(key, 0, 127, "key");
+      if (kp) return kp;
+      return requireInt(value, 0, 16383, "value");
+    }
+    case "parameter": {
+      if (e.target !== void 0) {
+        if (hasKey) return "parameter with target must not carry numeric key";
+        return !hasValue || typeof value !== "number" || !Number.isFinite(value) ? "parameter value must be finite" : null;
+      }
+      const kp = requireInt(key, 0, 127, "key");
+      if (kp) return "parameter events need key (parameter key 0..127) or target";
+      return !hasValue || typeof value !== "number" || !Number.isFinite(value) ? "parameter value must be finite" : null;
+    }
+    case "patchChange":
+      if (e.target === void 0) return "patchChange needs target (patch id)";
+      if (hasValue || hasKey) return "patchChange carries target only";
+      return null;
+    case "programChange":
+      if (hasKey) return "programChange carries value only (program 0..127), not key";
+      return requireInt(value, 0, 127, "value");
+    case "noteOn":
+    case "noteOff":
+    case "controlChange":
+    case "channelPressure": {
+      const kp = requireInt(key, 0, 127, "key");
+      if (kp) return kp;
+      return requireInt(value, 0, 127, "value");
+    }
+  }
+  return null;
+}
+
+// src/host/baby-sound-realtime-events.ts
+var bad4 = (code, msg) => {
+  throw new BabySoundError(code, msg);
+};
 function freshSlot() {
   return {
     active: false,
@@ -2444,11 +2583,16 @@ function freshSlot() {
     id: "",
     seq: 0,
     hasSeq: false,
+    epoch: 0,
+    hasEpoch: false,
     kind: "noteOn",
+    priority: 0,
+    isSafety: false,
     channel: 0,
     key: 0,
     value: 0,
     hasValue: false,
+    muted: false,
     onsetSample: 0,
     hasOnset: false,
     offsetInBlock: 0,
@@ -2462,24 +2606,46 @@ function freshSlot() {
 }
 var RealtimeEventQueue = class {
   capacity;
+  safetyReserve;
+  normalCapacity;
+  maxSources;
+  maxEventsPerQuantum;
   latePolicy;
   overflowPolicy;
   slots;
   dueIdx;
+  freeStack;
+  freeTop = 0;
+  activeIdx;
+  activePos;
+  activeCount = 0;
+  activeNormalCount = 0;
   dueCount = 0;
   duePos = 0;
   nextArrival = 1;
   maxPending = 0;
   enqueuedCount = 0;
   acceptedCount = 0;
+  acceptedSafetyCount = 0;
   processedCount = 0;
+  processedSafetyCount = 0;
   droppedLateCount = 0;
   rejectedLateCount = 0;
+  safetyLateAppliedCount = 0;
+  safetyStaleAppliedCount = 0;
   rejectedStaleCount = 0;
+  rejectedStaleEpochCount = 0;
   rejectedInvalidCount = 0;
+  rejectedSourceLimitCount = 0;
+  rejectedBatchLimitCount = 0;
   overflowDroppedCount = 0;
-  lastSeqBySource = /* @__PURE__ */ new Map();
+  safetyEvictionsCount = 0;
+  safetyOverflowRejectedCount = 0;
+  safetyTransitionsCount = 0;
+  deferredByBudgetCount = 0;
+  sources = /* @__PURE__ */ new Map();
   suspended = false;
+  safetyTransitionPending = false;
   constructor(config = {}) {
     const capacity = config.capacity ?? REALTIME_EVENT_LIMITS.defaultQueueCapacity;
     if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > REALTIME_EVENT_LIMITS.maxQueueCapacity) {
@@ -2490,121 +2656,251 @@ var RealtimeEventQueue = class {
     this.overflowPolicy = config.overflowPolicy ?? "dropNew";
     if (!["drop", "applyAtBlockStart", "reject"].includes(this.latePolicy)) bad4("INVALID_ARGUMENT", "latePolicy must be drop, applyAtBlockStart or reject");
     if (!["dropNew", "dropOldest"].includes(this.overflowPolicy)) bad4("INVALID_ARGUMENT", "overflowPolicy must be dropNew or dropOldest");
+    const defaultReserve = Math.min(REALTIME_EVENT_LIMITS.defaultSafetyReserve, Math.floor(capacity / 4));
+    const reserve = config.safetyReserve ?? defaultReserve;
+    if (!Number.isSafeInteger(reserve) || reserve < 0 || reserve > capacity || reserve > REALTIME_EVENT_LIMITS.maxSafetyReserve) {
+      bad4("INVALID_ARGUMENT", `safetyReserve must be integer in [0, min(capacity, ${REALTIME_EVENT_LIMITS.maxSafetyReserve})]`);
+    }
+    this.safetyReserve = reserve;
+    this.normalCapacity = capacity - reserve;
+    const maxSources = config.maxSources ?? Math.min(REALTIME_EVENT_LIMITS.defaultMaxSources, Math.max(16, capacity));
+    if (!Number.isSafeInteger(maxSources) || maxSources < 1 || maxSources > REALTIME_EVENT_LIMITS.maxSources) {
+      bad4("INVALID_ARGUMENT", `maxSources must be integer in [1, ${REALTIME_EVENT_LIMITS.maxSources}]`);
+    }
+    this.maxSources = maxSources;
+    const maxPerQuantum = config.maxEventsPerQuantum ?? REALTIME_EVENT_LIMITS.defaultMaxEventsPerQuantum;
+    if (!Number.isSafeInteger(maxPerQuantum) || maxPerQuantum < 1 || maxPerQuantum > REALTIME_EVENT_LIMITS.maxEventsPerQuantum) {
+      bad4("INVALID_ARGUMENT", `maxEventsPerQuantum must be integer in [1, ${REALTIME_EVENT_LIMITS.maxEventsPerQuantum}]`);
+    }
+    this.maxEventsPerQuantum = Math.min(maxPerQuantum, capacity);
     this.slots = Array.from({ length: capacity }, freshSlot);
     this.dueIdx = new Int32Array(capacity);
+    this.freeStack = new Int32Array(capacity);
+    this.activeIdx = new Int32Array(capacity);
+    this.activePos = new Int32Array(capacity);
+    for (let i = 0; i < capacity; i++) {
+      this.freeStack[i] = capacity - 1 - i;
+      this.activePos[i] = -1;
+    }
+    this.freeTop = capacity;
   }
   get pending() {
-    let n = 0;
-    for (const s of this.slots) if (s.active) n++;
-    return n;
+    return this.activeCount;
+  }
+  get pendingNormal() {
+    return this.activeNormalCount;
+  }
+  get pendingSafety() {
+    return this.activeCount - this.activeNormalCount;
   }
   /** Suspend freezes queue delivery; events keep their place and seq continuity. */
   setSuspended(suspended) {
     this.suspended = suspended;
   }
   /** Mark a monotonic sequence as consumed (e.g. after suspend/resume or host reset). */
-  markSeq(sourceId, seq) {
+  markSeq(sourceId, seq, epoch) {
     if (!Number.isFinite(seq)) return;
-    const prev = this.lastSeqBySource.get(sourceId);
-    if (prev === void 0 || seq > prev) this.lastSeqBySource.set(sourceId, seq);
+    const entry = this.sourceEntry(sourceId);
+    if (!entry) return;
+    if (epoch !== void 0 && Number.isSafeInteger(epoch) && epoch >= 0) {
+      if (entry.hasEpoch && epoch < entry.epoch) return;
+      if (!entry.hasEpoch || epoch > entry.epoch) {
+        entry.epoch = epoch;
+        entry.hasEpoch = true;
+        entry.seq = -1;
+        entry.hasSeq = false;
+      }
+    }
+    if (!entry.hasSeq || seq > entry.seq) {
+      entry.seq = seq;
+      entry.hasSeq = true;
+    }
+  }
+  /** Adopt an epoch for a source without consuming a seq (reconnect/session boundary). */
+  markEpoch(sourceId, epoch) {
+    if (!Number.isSafeInteger(epoch) || epoch < 0) return false;
+    const entry = this.sourceEntry(sourceId);
+    if (!entry) return false;
+    if (entry.hasEpoch && epoch < entry.epoch) return false;
+    if (!entry.hasEpoch || epoch > entry.epoch) {
+      entry.epoch = epoch;
+      entry.hasEpoch = true;
+      entry.seq = -1;
+      entry.hasSeq = false;
+    }
+    return true;
+  }
+  sourceEntry(sourceId) {
+    const existing = this.sources.get(sourceId);
+    if (existing) return existing;
+    if (this.sources.size >= this.maxSources) {
+      this.rejectedSourceLimitCount++;
+      return null;
+    }
+    const created = { seq: -1, hasSeq: false, epoch: 0, hasEpoch: false };
+    this.sources.set(sourceId, created);
+    return created;
+  }
+  pushFree(idx) {
+    this.freeStack[this.freeTop++] = idx;
+  }
+  popFree() {
+    return this.freeStack[--this.freeTop];
+  }
+  activate(idx, s, isSafety) {
+    s.active = true;
+    s.isSafety = isSafety;
+    const pos = this.activeCount;
+    this.activeIdx[pos] = idx;
+    this.activePos[idx] = pos;
+    this.activeCount++;
+    if (!isSafety) this.activeNormalCount++;
+  }
+  deactivate(idx) {
+    const s = this.slots[idx];
+    if (!s.active) return;
+    s.active = false;
+    if (!s.isSafety) this.activeNormalCount--;
+    const pos = this.activePos[idx];
+    const last = this.activeCount - 1;
+    if (pos !== last) {
+      const moved = this.activeIdx[last];
+      this.activeIdx[pos] = moved;
+      this.activePos[moved] = pos;
+    }
+    this.activePos[idx] = -1;
+    this.activeCount = last;
+    this.pushFree(idx);
+  }
+  /** Evict the oldest normal event (never a safety event); returns slot index or -1. */
+  evictOldestNormal() {
+    let victim = -1;
+    let oldest = Infinity;
+    for (let i = 0; i < this.activeCount; i++) {
+      const idx = this.activeIdx[i];
+      const s = this.slots[idx];
+      if (!s.isSafety && s.arrivalOrder < oldest) {
+        oldest = s.arrivalOrder;
+        victim = idx;
+      }
+    }
+    if (victim < 0) return -1;
+    this.deactivate(victim);
+    this.popFree();
+    return victim;
   }
   clear() {
-    for (const s of this.slots) s.active = false;
+    while (this.activeCount > 0) this.deactivate(this.activeIdx[this.activeCount - 1]);
     this.dueCount = 0;
     this.duePos = 0;
-    this.lastSeqBySource.clear();
+    this.sources.clear();
+    this.safetyTransitionPending = false;
   }
   /** Clear pending slots only (keeps sequence watermarks so old dispatch cannot replay). */
   clearPending() {
-    for (const s of this.slots) s.active = false;
+    while (this.activeCount > 0) this.deactivate(this.activeIdx[this.activeCount - 1]);
     this.dueCount = 0;
     this.duePos = 0;
+    this.safetyTransitionPending = false;
+  }
+  /** True (once) when safety-reserved capacity was exhausted and an engine all-notes-off fallback is required. */
+  consumeSafetyTransition() {
+    if (!this.safetyTransitionPending) return false;
+    this.safetyTransitionPending = false;
+    return true;
+  }
+  recordBatchRejected(count) {
+    this.rejectedBatchLimitCount += Math.max(1, Math.floor(count) || 1);
   }
   enqueue(event) {
     this.enqueuedCount++;
-    if (!event || typeof event !== "object") {
+    const problem = validateRealtimeEvent(event);
+    if (problem !== null) {
       this.rejectedInvalidCount++;
-      return Object.freeze({ accepted: false, reason: "invalid", detail: "event must be an object" });
-    }
-    if (!ALL_REALTIME_EVENT_KINDS.includes(event.kind)) {
-      this.rejectedInvalidCount++;
-      return Object.freeze({ accepted: false, reason: "invalid", detail: `unknown event kind '${String(event.kind)}'` });
-    }
-    if (event.channel !== void 0 && (!Number.isInteger(event.channel) || event.channel < 0 || event.channel > 15)) {
-      this.rejectedInvalidCount++;
-      return Object.freeze({ accepted: false, reason: "invalid", detail: "channel must be integer 0..15" });
-    }
-    if (event.key !== void 0 && (!Number.isInteger(event.key) || event.key < 0 || event.key > 127)) {
-      this.rejectedInvalidCount++;
-      return Object.freeze({ accepted: false, reason: "invalid", detail: "key must be integer 0..127" });
-    }
-    if (event.value !== void 0 && (typeof event.value !== "number" || !Number.isFinite(event.value))) {
-      this.rejectedInvalidCount++;
-      return Object.freeze({ accepted: false, reason: "invalid", detail: "value must be finite" });
-    }
-    if (event.onsetSample !== void 0 && (typeof event.onsetSample !== "number" || !Number.isFinite(event.onsetSample))) {
-      this.rejectedInvalidCount++;
-      return Object.freeze({ accepted: false, reason: "invalid", detail: "onsetSample must be finite" });
-    }
-    if (event.offsetInBlock !== void 0 && (typeof event.offsetInBlock !== "number" || !Number.isFinite(event.offsetInBlock))) {
-      this.rejectedInvalidCount++;
-      return Object.freeze({ accepted: false, reason: "invalid", detail: "offsetInBlock must be finite" });
-    }
-    if (event.tuningCents !== void 0 && (typeof event.tuningCents !== "number" || !Number.isFinite(event.tuningCents) || Math.abs(event.tuningCents) > 2400)) {
-      this.rejectedInvalidCount++;
-      return Object.freeze({ accepted: false, reason: "invalid", detail: "tuningCents must be finite in [-2400, 2400]" });
+      return Object.freeze({ accepted: false, reason: "invalid", detail: problem });
     }
     const sourceId = event.sourceId ?? "default";
-    if (event.seq !== void 0) {
-      if (!Number.isFinite(event.seq)) {
-        this.rejectedInvalidCount++;
-        return Object.freeze({ accepted: false, reason: "invalid", detail: "seq must be finite" });
+    const hasSeq = event.seq !== void 0;
+    const hasEpoch = event.epoch !== void 0;
+    let entry = null;
+    if (hasSeq || hasEpoch) {
+      entry = this.sources.get(sourceId) ?? null;
+      if (!entry) {
+        if (this.sources.size >= this.maxSources) {
+          this.rejectedSourceLimitCount++;
+          return Object.freeze({ accepted: false, reason: "source_limit", detail: `maxSources (${this.maxSources}) reached` });
+        }
+        entry = { seq: -1, hasSeq: false, epoch: 0, hasEpoch: false };
+        this.sources.set(sourceId, entry);
       }
-      const last = this.lastSeqBySource.get(sourceId);
-      if (last !== void 0 && event.seq <= last) {
+      if (hasEpoch) {
+        const epoch = event.epoch;
+        if (entry.hasEpoch && epoch < entry.epoch) {
+          this.rejectedStaleEpochCount++;
+          return Object.freeze({ accepted: false, reason: "stale_epoch", detail: `epoch ${epoch} is older than ${entry.epoch}` });
+        }
+        if (!entry.hasEpoch || epoch > entry.epoch) {
+          entry.epoch = epoch;
+          entry.hasEpoch = true;
+          entry.seq = -1;
+          entry.hasSeq = false;
+        }
+      }
+      if (hasSeq && entry.hasSeq && event.seq <= entry.seq) {
         this.rejectedStaleCount++;
-        return Object.freeze({ accepted: false, reason: "stale_seq", detail: `seq ${event.seq} is not newer than ${last}` });
+        return Object.freeze({ accepted: false, reason: "stale_seq", detail: `seq ${event.seq} is not newer than ${entry.seq}` });
       }
     }
-    if (event.kind === "parameter" || event.kind === "patchChange") {
-      if (typeof event.target !== "string" || event.target.length === 0) {
-        this.rejectedInvalidCount++;
-        return Object.freeze({ accepted: false, reason: "invalid", detail: `${event.kind} requires non-empty target` });
+    const safety = isSafetyCriticalEvent(event);
+    let slotIdx;
+    if (safety) {
+      if (this.freeTop > 0) {
+        slotIdx = this.popFree();
+      } else {
+        const victim = this.evictOldestNormal();
+        if (victim >= 0) {
+          this.overflowDroppedCount++;
+          this.safetyEvictionsCount++;
+          slotIdx = victim;
+        } else {
+          this.safetyOverflowRejectedCount++;
+          if (!this.safetyTransitionPending) {
+            this.safetyTransitionPending = true;
+            this.safetyTransitionsCount++;
+          }
+          return Object.freeze({ accepted: false, reason: "safety_overflow", detail: "safety capacity exhausted; engine all-notes-off transition raised", safety: true });
+        }
       }
-    }
-    if (event.kind === "parameter" && event.value === void 0) {
-      this.rejectedInvalidCount++;
-      return Object.freeze({ accepted: false, reason: "invalid", detail: "parameter requires value" });
-    }
-    let slot = null;
-    for (const s of this.slots) {
-      if (!s.active) {
-        slot = s;
-        break;
-      }
-    }
-    if (!slot) {
+    } else if (this.activeNormalCount >= this.normalCapacity) {
       if (this.overflowPolicy === "dropOldest") {
-        let oldest = this.slots[0];
-        for (const s of this.slots) if (s.active && s.arrivalOrder < oldest.arrivalOrder) oldest = s;
-        oldest.active = false;
-        slot = oldest;
+        const victim = this.evictOldestNormal();
+        if (victim < 0) {
+          this.overflowDroppedCount++;
+          return Object.freeze({ accepted: false, reason: "queue_full", detail: "normal event region full" });
+        }
         this.overflowDroppedCount++;
+        slotIdx = victim;
       } else {
         this.overflowDroppedCount++;
         return Object.freeze({ accepted: false, reason: "queue_full", detail: "event queue capacity reached" });
       }
+    } else {
+      slotIdx = this.popFree();
     }
-    slot.active = true;
+    const slot = this.slots[slotIdx];
     slot.arrivalOrder = this.nextArrival++;
     slot.id = event.id ?? "";
     slot.seq = event.seq ?? 0;
-    slot.hasSeq = event.seq !== void 0;
+    slot.hasSeq = hasSeq;
+    slot.epoch = event.epoch ?? 0;
+    slot.hasEpoch = hasEpoch;
     slot.kind = event.kind;
+    slot.priority = event.priority ?? defaultPriorityForKind(event.kind);
     slot.channel = event.channel ?? 0;
     slot.key = event.key ?? 0;
     slot.hasValue = event.value !== void 0;
     slot.value = event.value ?? 0;
+    slot.muted = slot.hasValue ? slot.value >= 0.5 : true;
     slot.hasOnset = event.onsetSample !== void 0;
     slot.onsetSample = event.onsetSample ?? 0;
     slot.hasOffset = event.offsetInBlock !== void 0;
@@ -2614,75 +2910,123 @@ var RealtimeEventQueue = class {
     slot.tuningCents = event.tuningCents ?? 0;
     slot.order = event.order ?? 0;
     slot.staleAfterFrames = event.staleAfterFrames ?? -1;
-    if (event.seq !== void 0) this.lastSeqBySource.set(sourceId, event.seq);
+    if (entry && hasSeq) {
+      entry.seq = event.seq;
+      entry.hasSeq = true;
+    }
+    this.activate(slotIdx, slot, safety);
     this.acceptedCount++;
-    const pending = this.pending;
-    if (pending > this.maxPending) this.maxPending = pending;
-    return Object.freeze({ accepted: true });
+    if (safety) this.acceptedSafetyCount++;
+    if (this.activeCount > this.maxPending) this.maxPending = this.activeCount;
+    return safety ? Object.freeze({ accepted: true, safety: true }) : Object.freeze({ accepted: true });
   }
   /**
    * Select due events for the quantum [blockStartFrame, blockStartFrame + frames).
    * Applies late policy and staleAfterFrames age check against host sample time.
+   * Safety-critical events bypass late/stale drops (applied at block start) and
+   * are never evicted by normal overflow. When `kindFilter` is given (suspended
+   * control scan), other queued events are left frozen and un-aged.
    */
-  beginBlock(blockStartFrame, frames, defaultStaleAfterFrames = REALTIME_EVENT_LIMITS.defaultStaleAfterFrames) {
+  beginBlock(blockStartFrame, frames, defaultStaleAfterFrames = REALTIME_EVENT_LIMITS.defaultStaleAfterFrames, kindFilter) {
     this.dueCount = 0;
     this.duePos = 0;
+    if (this.activeCount === 0) return;
     const blockEnd = blockStartFrame + frames;
-    for (let i = 0; i < this.slots.length; i++) {
-      const s = this.slots[i];
-      if (!s.active) continue;
-      const onset = s.hasOnset ? s.onsetSample : s.hasOffset ? blockStartFrame + s.offsetInBlock : blockStartFrame;
+    let i = 0;
+    while (i < this.activeCount) {
+      const idx = this.activeIdx[i];
+      const s = this.slots[idx];
+      if (kindFilter && !kindFilter.includes(s.kind)) {
+        i++;
+        continue;
+      }
+      let onset = s.hasOnset ? s.onsetSample : s.hasOffset ? blockStartFrame + s.offsetInBlock : blockStartFrame;
+      if (!s.hasOnset && s.hasOffset && onset >= blockEnd) {
+        onset = blockStartFrame + Math.max(0, frames - 1);
+      }
       const staleFrames = s.staleAfterFrames >= 0 ? s.staleAfterFrames : defaultStaleAfterFrames;
       const age = blockStartFrame - onset;
-      if (age > staleFrames) {
-        s.active = false;
+      if (age > staleFrames && !s.isSafety) {
+        this.deactivate(idx);
         this.rejectedStaleCount++;
         continue;
       }
       if (onset < blockStartFrame) {
-        if (this.latePolicy === "drop") {
-          s.active = false;
+        if (s.isSafety) {
+          if (age > staleFrames) this.safetyStaleAppliedCount++;
+          else this.safetyLateAppliedCount++;
+          s.hasOnset = false;
+          s.hasOffset = true;
+          s.offsetInBlock = 0;
+        } else if (this.latePolicy === "drop") {
+          this.deactivate(idx);
           this.droppedLateCount++;
           continue;
-        }
-        if (this.latePolicy === "reject") {
-          s.active = false;
+        } else if (this.latePolicy === "reject") {
+          this.deactivate(idx);
           this.rejectedLateCount++;
           continue;
-        }
-        if (onset < blockStartFrame) {
+        } else {
           s.hasOnset = false;
           s.hasOffset = true;
           s.offsetInBlock = 0;
         }
+      } else if (s.isSafety && age > staleFrames) {
+        this.safetyStaleAppliedCount++;
+        s.hasOnset = false;
+        s.hasOffset = true;
+        s.offsetInBlock = 0;
       }
       const effectiveOnset = s.hasOnset ? s.onsetSample : s.hasOffset ? blockStartFrame + s.offsetInBlock : blockStartFrame;
-      if (effectiveOnset < blockStartFrame) {
-        if (this.latePolicy === "applyAtBlockStart") {
-          s.hasOnset = false;
-          s.hasOffset = true;
-          s.offsetInBlock = 0;
-        }
+      if (effectiveOnset >= blockEnd) {
+        i++;
+        continue;
       }
-      if (effectiveOnset >= blockEnd) continue;
-      if (this.dueCount < this.dueIdx.length) this.dueIdx[this.dueCount++] = i;
+      if (this.dueCount < this.dueIdx.length) this.dueIdx[this.dueCount++] = idx;
+      i++;
     }
-    for (let a = 1; a < this.dueCount; a++) {
-      const idx = this.dueIdx[a];
-      const s = this.slots[idx];
-      const off = this.offsetOf(s, blockStartFrame);
-      const pr = priorityClass(s.kind);
-      let b = a - 1;
-      while (b >= 0) {
-        const other = this.slots[this.dueIdx[b]];
-        const ooff = this.offsetOf(other, blockStartFrame);
-        const opr = priorityClass(other.kind);
-        const greater = ooff > off || ooff === off && (opr > pr || opr === pr && (other.seq > s.seq || other.seq === s.seq && other.arrivalOrder > s.arrivalOrder));
-        if (!greater) break;
-        this.dueIdx[b + 1] = this.dueIdx[b];
-        b--;
-      }
-      this.dueIdx[b + 1] = idx;
+    if (this.dueCount > 1) this.heapSortDue(blockStartFrame);
+    if (this.dueCount > this.maxEventsPerQuantum) {
+      this.deferredByBudgetCount += this.dueCount - this.maxEventsPerQuantum;
+      this.dueCount = this.maxEventsPerQuantum;
+    }
+  }
+  /** Canonical comparator: offset, priority ascending, seq, arrival order, id. */
+  isGreater(aIdx, bIdx, blockStartFrame) {
+    const a = this.slots[aIdx];
+    const b = this.slots[bIdx];
+    const ao = this.offsetOf(a, blockStartFrame);
+    const bo = this.offsetOf(b, blockStartFrame);
+    if (ao !== bo) return ao > bo;
+    if (a.priority !== b.priority) return a.priority > b.priority;
+    const as = a.hasSeq ? a.seq : 0;
+    const bs = b.hasSeq ? b.seq : 0;
+    if (as !== bs) return as > bs;
+    if (a.arrivalOrder !== b.arrivalOrder) return a.arrivalOrder > b.arrivalOrder;
+    return a.id > b.id;
+  }
+  siftDue(root, end, blockStartFrame) {
+    let r = root;
+    while (true) {
+      let child = r * 2 + 1;
+      if (child >= end) return;
+      if (child + 1 < end && this.isGreater(this.dueIdx[child + 1], this.dueIdx[child], blockStartFrame)) child++;
+      if (!this.isGreater(this.dueIdx[child], this.dueIdx[r], blockStartFrame)) return;
+      const tmp = this.dueIdx[r];
+      this.dueIdx[r] = this.dueIdx[child];
+      this.dueIdx[child] = tmp;
+      r = child;
+    }
+  }
+  /** Iterative heap sort on dueIdx (O(k log k), allocation-free). */
+  heapSortDue(blockStartFrame) {
+    const n = this.dueCount;
+    for (let start = (n >> 1) - 1; start >= 0; start--) this.siftDue(start, n, blockStartFrame);
+    for (let end = n - 1; end > 0; end--) {
+      const tmp = this.dueIdx[0];
+      this.dueIdx[0] = this.dueIdx[end];
+      this.dueIdx[end] = tmp;
+      this.siftDue(0, end, blockStartFrame);
     }
   }
   offsetOf(s, blockStartFrame) {
@@ -2703,26 +3047,47 @@ var RealtimeEventQueue = class {
   }
   /** Current block's next due slot (reused storage; consume immediately). */
   nextDue() {
-    if (this.duePos >= this.dueCount) return null;
-    const slot = this.slots[this.dueIdx[this.duePos++]];
-    if (!slot.active) return this.nextDue();
-    slot.active = false;
-    this.processedCount++;
-    return slot;
+    while (this.duePos < this.dueCount) {
+      const idx = this.dueIdx[this.duePos++];
+      const slot = this.slots[idx];
+      if (!slot.active) continue;
+      this.deactivate(idx);
+      this.processedCount++;
+      if (slot.isSafety) this.processedSafetyCount++;
+      return slot;
+    }
+    return null;
   }
   stats() {
     return Object.freeze({
       capacity: this.capacity,
-      pending: this.pending,
+      safetyReserve: this.safetyReserve,
+      pending: this.activeCount,
+      pendingNormal: this.activeNormalCount,
+      pendingSafety: this.activeCount - this.activeNormalCount,
       maxPending: this.maxPending,
       enqueued: this.enqueuedCount,
       accepted: this.acceptedCount,
+      acceptedSafety: this.acceptedSafetyCount,
       processed: this.processedCount,
+      processedSafety: this.processedSafetyCount,
       droppedLate: this.droppedLateCount,
       rejectedLate: this.rejectedLateCount,
+      safetyLateApplied: this.safetyLateAppliedCount,
+      safetyStaleApplied: this.safetyStaleAppliedCount,
       rejectedStale: this.rejectedStaleCount,
+      rejectedStaleEpoch: this.rejectedStaleEpochCount,
       rejectedInvalid: this.rejectedInvalidCount,
+      rejectedSourceLimit: this.rejectedSourceLimitCount,
+      rejectedBatchLimit: this.rejectedBatchLimitCount,
       overflowDropped: this.overflowDroppedCount,
+      safetyEvictions: this.safetyEvictionsCount,
+      safetyOverflowRejected: this.safetyOverflowRejectedCount,
+      safetyTransitions: this.safetyTransitionsCount,
+      deferredByBudget: this.deferredByBudgetCount,
+      activeSources: this.sources.size,
+      maxSources: this.maxSources,
+      maxEventsPerQuantum: this.maxEventsPerQuantum,
       latePolicy: this.latePolicy,
       overflowPolicy: this.overflowPolicy
     });
@@ -2770,6 +3135,7 @@ function normalizePitchBend(value14) {
 }
 
 // src/host/baby-sound-realtime-engine.ts
+var SUSPENDED_RELEASE_KINDS = Object.freeze(["resume", "panic"]);
 var bad5 = (code, msg) => {
   throw new BabySoundError(code, msg);
 };
@@ -3108,6 +3474,8 @@ var RealtimeEngineImpl = class {
   chokeCount = 0;
   panicCount = 0;
   droppedEventCount = 0;
+  batchRejectedCount = 0;
+  safetyTransitionCount = 0;
   peakL = 0;
   peakR = 0;
   rmsL = 0;
@@ -3129,7 +3497,14 @@ var RealtimeEngineImpl = class {
     this.totalVoices = maxVoices + REALTIME_LIMITS.tailReserve;
     this.activeFxParams = new Int32Array(1024);
     this.masterCoef = 1 - Math.exp(-1 / (sr * 5e-3));
-    this.queue = new RealtimeEventQueue({ capacity: config.queueCapacity, latePolicy: config.latePolicy ?? "drop", overflowPolicy: config.overflowPolicy ?? "dropNew" });
+    this.queue = new RealtimeEventQueue({
+      capacity: config.queueCapacity,
+      latePolicy: config.latePolicy ?? "drop",
+      overflowPolicy: config.overflowPolicy ?? "dropNew",
+      safetyReserve: config.safetyReserve,
+      maxSources: config.maxSources,
+      maxEventsPerQuantum: config.maxEventsPerQuantum
+    });
     this.midiMappings = validateMidiMappings(config.midiMappings ?? DEFAULT_MIDI_CC_MAPPINGS);
     this.activePatchId = config.patchId ?? "house_synth";
     if (!PATCH_BY_ID.has(this.activePatchId)) bad5("UNKNOWN_PATCH", `unknown realtime patch '${this.activePatchId}'`);
@@ -3377,6 +3752,25 @@ var RealtimeEngineImpl = class {
     if (!res.accepted) this.droppedEventCount++;
     return res;
   }
+  enqueueBatch(events) {
+    if (!Array.isArray(events)) {
+      this.queue.recordBatchRejected(1);
+      this.batchRejectedCount++;
+      return Object.freeze({ accepted: 0, rejected: 0, total: 0, batchLimited: true });
+    }
+    if (events.length > REALTIME_EVENT_LIMITS.maxBatchEvents) {
+      this.queue.recordBatchRejected(events.length);
+      this.batchRejectedCount++;
+      return Object.freeze({ accepted: 0, rejected: events.length, total: events.length, batchLimited: true });
+    }
+    let accepted = 0;
+    for (let i = 0; i < events.length; i++) {
+      const res = this.queue.enqueue(events[i]);
+      if (res.accepted) accepted++;
+      else this.droppedEventCount++;
+    }
+    return Object.freeze({ accepted, rejected: events.length - accepted, total: events.length, batchLimited: false });
+  }
   suspend() {
     this.suspended = true;
     this.queue.setSuspended(true);
@@ -3392,7 +3786,9 @@ var RealtimeEngineImpl = class {
   panic() {
     this.panicCount++;
     this.queue.clearPending();
+    this.sustainPedal = false;
     for (const v of this.voices) {
+      v.heldBySustain = false;
       if (v.active) {
         v.tailOnly = true;
         this.startRelease(v, 6);
@@ -3402,8 +3798,20 @@ var RealtimeEngineImpl = class {
   noteOffAll() {
     for (const v of this.voices) {
       if (v.active && !v.tailOnly) {
-        if (this.sustainPedal) v.heldBySustain = true;
-        else this.startRelease(v);
+        v.heldBySustain = false;
+        this.startRelease(v);
+      }
+    }
+  }
+  /** Queue safety overflow fallback: bounded fast release of everything. */
+  emergencyAllNotesOff() {
+    this.safetyTransitionCount++;
+    this.sustainPedal = false;
+    for (const v of this.voices) {
+      v.heldBySustain = false;
+      if (v.active && !v.tailOnly) {
+        v.tailOnly = true;
+        this.startRelease(v, 4);
       }
     }
   }
@@ -3454,9 +3862,13 @@ var RealtimeEngineImpl = class {
         this.applyMidiCc(Math.round(slot.key), slot.value);
         break;
       }
-      case "channelPressure":
-      case "polyPressure": {
+      case "channelPressure": {
         const norm = clamp(slot.value / 127, 0, 1);
+        this.expression = 0.5 + 0.5 * norm;
+        break;
+      }
+      case "polyPressure": {
+        const norm = clamp(slot.value / 16383, 0, 1);
         this.expression = 0.5 + 0.5 * norm;
         break;
       }
@@ -3488,7 +3900,7 @@ var RealtimeEngineImpl = class {
         this.panic();
         break;
       case "mute":
-        this.setMuted(slot.value >= 0.5);
+        this.setMuted(slot.hasValue ? slot.muted : true);
         break;
       case "suspend":
         this.suspend();
@@ -4147,16 +4559,26 @@ var RealtimeEngineImpl = class {
       this.lastBlockFrames = 0;
       return;
     }
+    if (this.queue.consumeSafetyTransition()) this.emergencyAllNotesOff();
     if (this.suspended) {
-      outLeft.fill(0, 0, frames);
-      if (outRight !== null) outRight.fill(0, 0, frames);
-      this.peakL = 0;
-      this.peakR = 0;
-      this.rmsL = 0;
-      this.rmsR = 0;
-      this.currentFrame = blockStart + frames;
-      this.lastBlockFrames = frames;
-      return;
+      this.queue.beginBlock(blockStart, frames, this.defaultStaleAfterFrames, SUSPENDED_RELEASE_KINDS);
+      while (this.queue.peekNextOffset(blockStart) !== null) {
+        const slot = this.queue.nextDue();
+        if (!slot) break;
+        this.currentFrame = blockStart;
+        this.applyEvent(slot);
+      }
+      if (this.suspended) {
+        outLeft.fill(0, 0, frames);
+        if (outRight !== null) outRight.fill(0, 0, frames);
+        this.peakL = 0;
+        this.peakR = 0;
+        this.rmsL = 0;
+        this.rmsR = 0;
+        this.currentFrame = blockStart + frames;
+        this.lastBlockFrames = frames;
+        return;
+      }
     }
     this.queue.beginBlock(blockStart, frames, this.defaultStaleAfterFrames);
     const busL = this.busL;
@@ -5148,6 +5570,8 @@ var RealtimeEngineImpl = class {
       value: c.getValue(),
       defaultValue: c.defaultValue,
       readOnly: c.readOnly,
+      access: c.readOnly ? "read" : "readwrite",
+      updateRate: c.smoothingMs > 0 && (c.kind === "continuous" || c.kind === "integer") ? "smoothed" : "immediate",
       smoothingMs: c.smoothingMs,
       description: c.description
     });
@@ -5200,7 +5624,7 @@ var RealtimeEngineImpl = class {
       effectsCount: rackState.effectCount,
       queue: this.queue.stats(),
       meters: Object.freeze({ peakLeft: this.peakL, peakRight: this.peakR, rmsLeft: this.rmsL, rmsRight: this.rmsR, clippedSamples: this.clipped }),
-      counts: Object.freeze({ noteOns: this.noteOnCount, noteOffs: this.noteOffCount, steals: this.stealCount, chokes: this.chokeCount, panics: this.panicCount, droppedEvents: this.droppedEventCount }),
+      counts: Object.freeze({ noteOns: this.noteOnCount, noteOffs: this.noteOffCount, steals: this.stealCount, chokes: this.chokeCount, panics: this.panicCount, droppedEvents: this.droppedEventCount, batchRejected: this.batchRejectedCount, safetyTransitions: this.safetyTransitionCount }),
       timing: Object.freeze({ lastBlockFrames: this.lastBlockFrames, lastProcessMs: this.lastProcessMs })
     });
   }
@@ -5274,12 +5698,21 @@ var SimonRealtimeProcessor = class extends AudioWorkletProcessor {
   handleMessage(msg) {
     if (!msg || typeof msg !== "object") return;
     switch (msg.type) {
-      case "event":
-        if (msg.event) this.engine.enqueueEvent(msg.event);
+      case "event": {
+        const res = msg.event ? this.engine.enqueueEvent(msg.event) : null;
+        if (msg.id !== void 0) {
+          this.port.postMessage({ type: "response", id: msg.id, ok: !!(res && res.accepted), ...res && !res.accepted ? { error: res.detail ?? res.reason ?? "event rejected" } : { result: res } });
+        }
         break;
-      case "events":
-        if (Array.isArray(msg.events)) for (const e of msg.events) this.engine.enqueueEvent(e);
+      }
+      case "events": {
+        const res = this.engine.enqueueBatch(Array.isArray(msg.events) ? msg.events : []);
+        if (msg.id !== void 0) {
+          if (res.batchLimited) this.port.postMessage({ type: "response", id: msg.id, ok: false, error: `batch exceeds ${REALTIME_EVENT_LIMITS.maxBatchEvents} events` });
+          else this.port.postMessage({ type: "response", id: msg.id, ok: true, result: res });
+        }
         break;
+      }
       case "control": {
         const res = this.engine.setControl(msg.path, msg.value);
         if (msg.id !== void 0) this.port.postMessage({ type: "response", id: msg.id, ok: true, result: res });
@@ -5361,6 +5794,13 @@ var SimonRealtimeProcessor = class extends AudioWorkletProcessor {
     const n = this.timeCount;
     const values = [];
     for (let i = 0; i < Math.min(n, this.timeRing.length); i++) values.push(this.timeRing[i]);
+    let ringSum = 0;
+    let ringSumSq = 0;
+    for (let i = 0; i < values.length; i++) {
+      const v = values[i];
+      ringSum += v;
+      ringSumSq += v * v;
+    }
     values.sort((a, b) => a - b);
     const at = (q) => {
       if (values.length === 0) return 0;
@@ -5369,8 +5809,9 @@ var SimonRealtimeProcessor = class extends AudioWorkletProcessor {
       const hi = Math.min(values.length - 1, lo + 1);
       return values[lo] + (j - lo) * (values[hi] - values[lo]);
     };
-    const mean = n > 0 ? this.timeSum / n : 0;
-    const variance = n > 1 ? Math.max(0, (this.timeSumSq - this.timeSum * this.timeSum / n) / (n - 1)) : 0;
+    const retained = values.length;
+    const mean = retained > 0 ? ringSum / retained : 0;
+    const variance = retained > 1 ? Math.max(0, (ringSumSq - ringSum * ringSum / retained) / (retained - 1)) : 0;
     return {
       contract: "simon.sound.realtime.worklet-stats.v1",
       clock: this.clockName,
@@ -5382,8 +5823,8 @@ var SimonRealtimeProcessor = class extends AudioWorkletProcessor {
       warmupSumMs: this.warmupSumMs,
       warmupMaxMs: this.warmupMaxMs,
       warmupDeadlineMisses: this.warmupDeadlineMisses,
-      retainedSamples: values.length,
-      sumMs: this.timeSum,
+      retainedSamples: this.timeCount,
+      sumMs: ringSum,
       meanMs: mean,
       stdDevMs: Math.sqrt(variance),
       minMs: values.length ? values[0] : 0,

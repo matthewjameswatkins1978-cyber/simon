@@ -151,7 +151,7 @@ test("realtime controls: AI workflow discover -> inspect -> change -> verify aud
 
 test("realtime controls: authorized host API enforces grants/actions and exposes manifest/executors", () => {
   const engine = makeEngine();
-  assert.equal(REALTIME_CONTROL_CAPABILITIES.length, 11);
+  assert.equal(REALTIME_CONTROL_CAPABILITIES.length, 13);
   assert.equal(REALTIME_CONTROL_MANIFEST.capabilities.size, REALTIME_CONTROL_CAPABILITIES.length);
   for (const cap of REALTIME_CONTROL_CAPABILITIES) {
     assert.ok(REALTIME_CONTROL_MANIFEST.capabilities.has(cap.name));

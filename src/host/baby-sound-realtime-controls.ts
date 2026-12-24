@@ -18,6 +18,7 @@ import type {
   RealtimeEngine,
   RealtimeEngineState,
 } from "./baby-sound-realtime-engine.js";
+import { describeRealtimeEventContract } from "./baby-sound-realtime-envelope.js";
 
 const bad = (code: string, msg: string): never => { throw new BabySoundError(code, msg); };
 
@@ -33,6 +34,8 @@ export const REALTIME_CONTROL_CAPABILITY_NAMES = Object.freeze({
   mute: "realtime.mute",
   patch: "realtime.patch",
   fxPatch: "realtime.fx_patch",
+  state: "realtime.get_state",
+  contract: "realtime.get_contract",
 });
 
 export const REALTIME_CONTROL_CAPABILITIES: readonly CapabilityContract[] = Object.freeze([
@@ -97,6 +100,16 @@ export const REALTIME_CONTROL_CAPABILITIES: readonly CapabilityContract[] = Obje
     description: "Safe live effects patch change (smoothed parameters; no processor restart)",
     parameters: [{ name: "patchId", type: TYPE_TEXT, maxLength: 64 }], result: "action",
   },
+  {
+    name: REALTIME_CONTROL_CAPABILITY_NAMES.state, version: "1", effect: "sound_realtime",
+    description: "Read engine state: meters, active/muted/suspended, queue/safety stats, counts and timing",
+    parameters: [], result: "action",
+  },
+  {
+    name: REALTIME_CONTROL_CAPABILITY_NAMES.contract, version: "1", effect: "sound_realtime",
+    description: "Describe the canonical live event envelope contract: fields, units, ranges, limits, priority ladder and safety semantics",
+    parameters: [], result: "action",
+  },
 ]);
 
 export const REALTIME_CONTROL_MANIFEST = createManifest(REALTIME_CONTROL_CAPABILITIES);
@@ -111,6 +124,7 @@ export interface RealtimeControlHost {
   applyPatch(patchId: string): void;
   applyFxPatch(name: string): void;
   getEngineState(): RealtimeEngineState;
+  getContract(): Record<string, unknown>;
   readonly actionsUsed: number;
 }
 
@@ -166,7 +180,12 @@ export function createRealtimeControlHost(engine: RealtimeEngine, grants: HostGr
       engine.applyFxPatch(name);
     },
     getEngineState(): RealtimeEngineState {
+      requireCap(REALTIME_CONTROL_CAPABILITY_NAMES.state);
       return engine.getState();
+    },
+    getContract(): Record<string, unknown> {
+      requireCap(REALTIME_CONTROL_CAPABILITY_NAMES.contract);
+      return describeRealtimeEventContract();
     },
   };
 }
@@ -203,5 +222,7 @@ export function createRealtimeCapabilityExecutors(engine: RealtimeEngine): Reado
     [REALTIME_CONTROL_CAPABILITY_NAMES.mute]: (args) => { engine.setMuted(bool(args[0])); return { ok: true, muted: bool(args[0]) }; },
     [REALTIME_CONTROL_CAPABILITY_NAMES.patch]: (args) => { engine.applyPatch(str(args[0], "patchId")); return { ok: true, patch: engine.getControl("instrument.patch") }; },
     [REALTIME_CONTROL_CAPABILITY_NAMES.fxPatch]: (args) => { engine.applyFxPatch(str(args[0], "patchId")); return { ok: true }; },
+    [REALTIME_CONTROL_CAPABILITY_NAMES.state]: () => engine.getState(),
+    [REALTIME_CONTROL_CAPABILITY_NAMES.contract]: () => describeRealtimeEventContract(),
   });
 }

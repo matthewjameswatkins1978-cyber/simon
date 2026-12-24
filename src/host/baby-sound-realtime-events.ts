@@ -1,66 +1,40 @@
 /**
- * Simon Baby Sound — realtime timestamped event contract and bounded queue
- * (SIMON-SOUND-REALTIME-003).
+ * Simon Baby Sound — realtime event queue, safety reservation and MIDI mapping
+ * (SIMON-SOUND-REALTIME-003; SIMON-02-SOUND-REPAIR).
  *
- * Connect owns transport/beat/MIDI mapping/capture/scheduling and emits
- * ScheduledAudioEvent with absolute `onsetSample` (sample frame at the agreed
- * AudioFormat sampleRate), optional `offsetInBlock`, and monotonic `seq` per
- * source. Baby Sound adds only realtime-layer control kinds and consumes the
- * queue in the audio thread without creating a second clock or transport.
+ * Connect owns transport/beat/MIDI capture/scheduling and emits canonical
+ * simon.connect.live-envelope.v1 events with absolute `onsetSample`, optional
+ * `offsetInBlock`, `priority`, `epoch` and per-source monotonic `seq`. Sound's
+ * AudioWorklet is a bounded consumer: no second clock or transport.
  *
- * Deterministic ordering inside a quantum: (sampleOffset, priorityClass, seq,
- * arrivalOrder). Priority class puts lifecycle (panic/mute/suspend/resume)
- * first, then parameters/patches, then MIDI controllers/note-offs, then
- * note-ons. No allocation occurs in beginBlock/nextDue.
+ * Deterministic ordering inside a quantum (canonical with Connect):
+ * (sampleOffset, priority ascending, seq ascending, arrival order, id).
+ * Normal events are bounded to capacity - safetyReserve; safety-critical
+ * events (noteOff, CC64 sustain, CC120, CC123, panic, mute, suspend/resume)
+ * can use the reserved slots, bypass ordinary late/stale drops and raise an
+ * engine-level all-notes-off safety transition on safety overflow.
+ *
+ * Per-quantum work is bounded: active slots only (no full-capacity scan),
+ * iterative heap sort O(k log k) with no allocation, and at most
+ * maxEventsPerQuantum due events applied per render quantum. Source tracking,
+ * batch size and sequence/epoch watermarks are bounded.
  */
 
 import { BabySoundError } from "../baby/sound/presets.js";
+import {
+  REALTIME_EVENT_LIMITS,
+  defaultPriorityForKind,
+  isSafetyCriticalEvent,
+  validateRealtimeEvent,
+  type LateEventPolicy,
+  type EventOverflowPolicy,
+  type RealtimeEventKind,
+  type RealtimeScheduledEventInput,
+} from "./baby-sound-realtime-envelope.js";
+
+export * from "./baby-sound-realtime-envelope.js";
 
 const bad = (code: string, msg: string): never => { throw new BabySoundError(code, msg); };
-
-export type RealtimeEventKind =
-  | "noteOn" | "noteOff" | "controlChange" | "pitchBend" | "channelPressure"
-  | "programChange" | "polyPressure"
-  | "parameter" | "patchChange" | "panic" | "mute" | "suspend" | "resume";
-
-export const CAPTURE_EVENT_KINDS: readonly RealtimeEventKind[] = Object.freeze([
-  "noteOn", "noteOff", "controlChange", "pitchBend", "channelPressure", "programChange", "polyPressure",
-]);
-export const REALTIME_CONTROL_EVENT_KINDS: readonly RealtimeEventKind[] = Object.freeze([
-  "parameter", "patchChange", "panic", "mute", "suspend", "resume",
-]);
-export const ALL_REALTIME_EVENT_KINDS: readonly RealtimeEventKind[] = Object.freeze([
-  ...CAPTURE_EVENT_KINDS, ...REALTIME_CONTROL_EVENT_KINDS,
-]);
-
-export type LateEventPolicy = "drop" | "applyAtBlockStart" | "reject";
-export type EventOverflowPolicy = "dropNew" | "dropOldest";
-
-export const REALTIME_EVENT_LIMITS = Object.freeze({
-  defaultQueueCapacity: 512,
-  maxQueueCapacity: 4096,
-  defaultStaleAfterFrames: 4_800, // 100 ms @ 48 kHz
-  maxStaleAfterFrames: 480_000, // 10 s @ 48 kHz
-  maxBlockFrames: 8192,
-  maxParameterValue: 1e9,
-});
-
-export interface RealtimeScheduledEventInput {
-  readonly id?: string;
-  readonly seq?: number;
-  readonly kind: RealtimeEventKind;
-  readonly channel?: number;
-  readonly key?: number;
-  readonly value?: number;
-  readonly onsetSample?: number;
-  readonly offsetInBlock?: number;
-  readonly sourceId?: string;
-  /** Parameter path for kind === "parameter"; patch id for kind === "patchChange". */
-  readonly target?: string;
-  readonly tuningCents?: number;
-  readonly order?: number;
-  readonly staleAfterFrames?: number;
-}
 
 export interface RealtimeEventSlot {
   active: boolean;
@@ -68,11 +42,16 @@ export interface RealtimeEventSlot {
   id: string;
   seq: number;
   hasSeq: boolean;
+  epoch: number;
+  hasEpoch: boolean;
   kind: RealtimeEventKind;
+  priority: number;
+  isSafety: boolean;
   channel: number;
   key: number;
   value: number;
   hasValue: boolean;
+  muted: boolean;
   onsetSample: number;
   hasOnset: boolean;
   offsetInBlock: number;
@@ -84,43 +63,62 @@ export interface RealtimeEventSlot {
   staleAfterFrames: number;
 }
 
+export type EnqueueReason =
+  | "invalid" | "stale_seq" | "stale_epoch" | "queue_full" | "source_limit"
+  | "batch_limit" | "safety_overflow" | "overflow" | "suspended";
+
 export interface EnqueueResult {
   readonly accepted: boolean;
-  readonly reason?: "stale_seq" | "invalid" | "overflow" | "queue_full" | "suspended";
+  readonly reason?: EnqueueReason;
   readonly detail?: string;
+  readonly safety?: boolean;
+}
+
+export interface EnqueueBatchResult {
+  readonly accepted: number;
+  readonly rejected: number;
+  readonly total: number;
+  readonly batchLimited: boolean;
 }
 
 export interface QueueStats {
   readonly capacity: number;
+  readonly safetyReserve: number;
   readonly pending: number;
+  readonly pendingNormal: number;
+  readonly pendingSafety: number;
   readonly maxPending: number;
   readonly enqueued: number;
   readonly accepted: number;
+  readonly acceptedSafety: number;
   readonly processed: number;
+  readonly processedSafety: number;
   readonly droppedLate: number;
   readonly rejectedLate: number;
+  readonly safetyLateApplied: number;
+  readonly safetyStaleApplied: number;
   readonly rejectedStale: number;
+  readonly rejectedStaleEpoch: number;
   readonly rejectedInvalid: number;
+  readonly rejectedSourceLimit: number;
+  readonly rejectedBatchLimit: number;
   readonly overflowDropped: number;
+  readonly safetyEvictions: number;
+  readonly safetyOverflowRejected: number;
+  readonly safetyTransitions: number;
+  readonly deferredByBudget: number;
+  readonly activeSources: number;
+  readonly maxSources: number;
+  readonly maxEventsPerQuantum: number;
   readonly latePolicy: LateEventPolicy;
   readonly overflowPolicy: EventOverflowPolicy;
 }
 
-function priorityClass(kind: RealtimeEventKind): number {
-  switch (kind) {
-    case "panic": case "mute": case "suspend": case "resume": return 0;
-    case "parameter": case "patchChange": return 1;
-    case "controlChange": case "pitchBend": case "channelPressure": case "polyPressure": case "programChange": return 2;
-    case "noteOff": return 3;
-    case "noteOn": return 4;
-    default: return 5;
-  }
-}
-
 function freshSlot(): RealtimeEventSlot {
   return {
-    active: false, arrivalOrder: 0, id: "", seq: 0, hasSeq: false, kind: "noteOn",
-    channel: 0, key: 0, value: 0, hasValue: false,
+    active: false, arrivalOrder: 0, id: "", seq: 0, hasSeq: false, epoch: 0, hasEpoch: false,
+    kind: "noteOn", priority: 0, isSafety: false,
+    channel: 0, key: 0, value: 0, hasValue: false, muted: false,
     onsetSample: 0, hasOnset: false, offsetInBlock: 0, hasOffset: false,
     sourceId: "", target: "", tuningCents: 0, order: 0, staleAfterFrames: 0,
   };
@@ -130,28 +128,60 @@ export interface RealtimeEventQueueConfig {
   readonly capacity?: number;
   readonly latePolicy?: LateEventPolicy;
   readonly overflowPolicy?: EventOverflowPolicy;
+  readonly safetyReserve?: number;
+  readonly maxSources?: number;
+  readonly maxEventsPerQuantum?: number;
+}
+
+interface SourceWatermark {
+  seq: number;
+  hasSeq: boolean;
+  epoch: number;
+  hasEpoch: boolean;
 }
 
 export class RealtimeEventQueue {
   readonly capacity: number;
+  readonly safetyReserve: number;
+  readonly normalCapacity: number;
+  readonly maxSources: number;
+  readonly maxEventsPerQuantum: number;
   latePolicy: LateEventPolicy;
   overflowPolicy: EventOverflowPolicy;
   private readonly slots: RealtimeEventSlot[];
   private readonly dueIdx: Int32Array;
+  private readonly freeStack: Int32Array;
+  private freeTop = 0;
+  private readonly activeIdx: Int32Array;
+  private readonly activePos: Int32Array;
+  private activeCount = 0;
+  private activeNormalCount = 0;
   private dueCount = 0;
   private duePos = 0;
   private nextArrival = 1;
   private maxPending = 0;
   private enqueuedCount = 0;
   private acceptedCount = 0;
+  private acceptedSafetyCount = 0;
   private processedCount = 0;
+  private processedSafetyCount = 0;
   private droppedLateCount = 0;
   private rejectedLateCount = 0;
+  private safetyLateAppliedCount = 0;
+  private safetyStaleAppliedCount = 0;
   private rejectedStaleCount = 0;
+  private rejectedStaleEpochCount = 0;
   private rejectedInvalidCount = 0;
+  private rejectedSourceLimitCount = 0;
+  private rejectedBatchLimitCount = 0;
   private overflowDroppedCount = 0;
-  private readonly lastSeqBySource: Map<string, number> = new Map();
+  private safetyEvictionsCount = 0;
+  private safetyOverflowRejectedCount = 0;
+  private safetyTransitionsCount = 0;
+  private deferredByBudgetCount = 0;
+  private readonly sources: Map<string, SourceWatermark> = new Map();
   private suspended = false;
+  private safetyTransitionPending = false;
 
   constructor(config: RealtimeEventQueueConfig = {}) {
     const capacity = config.capacity ?? REALTIME_EVENT_LIMITS.defaultQueueCapacity;
@@ -163,120 +193,225 @@ export class RealtimeEventQueue {
     this.overflowPolicy = config.overflowPolicy ?? "dropNew";
     if (!["drop", "applyAtBlockStart", "reject"].includes(this.latePolicy)) bad("INVALID_ARGUMENT", "latePolicy must be drop, applyAtBlockStart or reject");
     if (!["dropNew", "dropOldest"].includes(this.overflowPolicy)) bad("INVALID_ARGUMENT", "overflowPolicy must be dropNew or dropOldest");
+    const defaultReserve = Math.min(REALTIME_EVENT_LIMITS.defaultSafetyReserve, Math.floor(capacity / 4));
+    const reserve = config.safetyReserve ?? defaultReserve;
+    if (!Number.isSafeInteger(reserve) || reserve < 0 || reserve > capacity || reserve > REALTIME_EVENT_LIMITS.maxSafetyReserve) {
+      bad("INVALID_ARGUMENT", `safetyReserve must be integer in [0, min(capacity, ${REALTIME_EVENT_LIMITS.maxSafetyReserve})]`);
+    }
+    this.safetyReserve = reserve;
+    this.normalCapacity = capacity - reserve;
+    const maxSources = config.maxSources ?? Math.min(REALTIME_EVENT_LIMITS.defaultMaxSources, Math.max(16, capacity));
+    if (!Number.isSafeInteger(maxSources) || maxSources < 1 || maxSources > REALTIME_EVENT_LIMITS.maxSources) {
+      bad("INVALID_ARGUMENT", `maxSources must be integer in [1, ${REALTIME_EVENT_LIMITS.maxSources}]`);
+    }
+    this.maxSources = maxSources;
+    const maxPerQuantum = config.maxEventsPerQuantum ?? REALTIME_EVENT_LIMITS.defaultMaxEventsPerQuantum;
+    if (!Number.isSafeInteger(maxPerQuantum) || maxPerQuantum < 1 || maxPerQuantum > REALTIME_EVENT_LIMITS.maxEventsPerQuantum) {
+      bad("INVALID_ARGUMENT", `maxEventsPerQuantum must be integer in [1, ${REALTIME_EVENT_LIMITS.maxEventsPerQuantum}]`);
+    }
+    this.maxEventsPerQuantum = Math.min(maxPerQuantum, capacity);
     this.slots = Array.from({ length: capacity }, freshSlot);
     this.dueIdx = new Int32Array(capacity);
+    this.freeStack = new Int32Array(capacity);
+    this.activeIdx = new Int32Array(capacity);
+    this.activePos = new Int32Array(capacity);
+    for (let i = 0; i < capacity; i++) { this.freeStack[i] = capacity - 1 - i; this.activePos[i] = -1; }
+    this.freeTop = capacity;
   }
 
-  get pending(): number {
-    let n = 0;
-    for (const s of this.slots) if (s.active) n++;
-    return n;
-  }
+  get pending(): number { return this.activeCount; }
+  get pendingNormal(): number { return this.activeNormalCount; }
+  get pendingSafety(): number { return this.activeCount - this.activeNormalCount; }
 
   /** Suspend freezes queue delivery; events keep their place and seq continuity. */
   setSuspended(suspended: boolean): void { this.suspended = suspended; }
 
   /** Mark a monotonic sequence as consumed (e.g. after suspend/resume or host reset). */
-  markSeq(sourceId: string, seq: number): void {
+  markSeq(sourceId: string, seq: number, epoch?: number): void {
     if (!Number.isFinite(seq)) return;
-    const prev = this.lastSeqBySource.get(sourceId);
-    if (prev === undefined || seq > prev) this.lastSeqBySource.set(sourceId, seq);
+    const entry = this.sourceEntry(sourceId);
+    if (!entry) return;
+    if (epoch !== undefined && Number.isSafeInteger(epoch) && epoch >= 0) {
+      if (entry.hasEpoch && epoch < entry.epoch) return;
+      if (!entry.hasEpoch || epoch > entry.epoch) { entry.epoch = epoch; entry.hasEpoch = true; entry.seq = -1; entry.hasSeq = false; }
+    }
+    if (!entry.hasSeq || seq > entry.seq) { entry.seq = seq; entry.hasSeq = true; }
+  }
+
+  /** Adopt an epoch for a source without consuming a seq (reconnect/session boundary). */
+  markEpoch(sourceId: string, epoch: number): boolean {
+    if (!Number.isSafeInteger(epoch) || epoch < 0) return false;
+    const entry = this.sourceEntry(sourceId);
+    if (!entry) return false;
+    if (entry.hasEpoch && epoch < entry.epoch) return false;
+    if (!entry.hasEpoch || epoch > entry.epoch) {
+      entry.epoch = epoch; entry.hasEpoch = true; entry.seq = -1; entry.hasSeq = false;
+    }
+    return true;
+  }
+
+  private sourceEntry(sourceId: string): SourceWatermark | null {
+    const existing = this.sources.get(sourceId);
+    if (existing) return existing;
+    if (this.sources.size >= this.maxSources) { this.rejectedSourceLimitCount++; return null; }
+    const created: SourceWatermark = { seq: -1, hasSeq: false, epoch: 0, hasEpoch: false };
+    this.sources.set(sourceId, created);
+    return created;
+  }
+
+  private pushFree(idx: number): void { this.freeStack[this.freeTop++] = idx; }
+  private popFree(): number { return this.freeStack[--this.freeTop]!; }
+
+  private activate(idx: number, s: RealtimeEventSlot, isSafety: boolean): void {
+    s.active = true;
+    s.isSafety = isSafety;
+    const pos = this.activeCount;
+    this.activeIdx[pos] = idx;
+    this.activePos[idx] = pos;
+    this.activeCount++;
+    if (!isSafety) this.activeNormalCount++;
+  }
+
+  private deactivate(idx: number): void {
+    const s = this.slots[idx]!;
+    if (!s.active) return;
+    s.active = false;
+    if (!s.isSafety) this.activeNormalCount--;
+    const pos = this.activePos[idx]!;
+    const last = this.activeCount - 1;
+    if (pos !== last) {
+      const moved = this.activeIdx[last]!;
+      this.activeIdx[pos] = moved;
+      this.activePos[moved] = pos;
+    }
+    this.activePos[idx] = -1;
+    this.activeCount = last;
+    this.pushFree(idx);
+  }
+
+  /** Evict the oldest normal event (never a safety event); returns slot index or -1. */
+  private evictOldestNormal(): number {
+    let victim = -1;
+    let oldest = Infinity;
+    for (let i = 0; i < this.activeCount; i++) {
+      const idx = this.activeIdx[i]!;
+      const s = this.slots[idx]!;
+      if (!s.isSafety && s.arrivalOrder < oldest) { oldest = s.arrivalOrder; victim = idx; }
+    }
+    if (victim < 0) return -1;
+    this.deactivate(victim);
+    this.popFree(); // deactivate pushed the victim; caller reuses the slot directly
+    return victim;
   }
 
   clear(): void {
-    for (const s of this.slots) s.active = false;
+    while (this.activeCount > 0) this.deactivate(this.activeIdx[this.activeCount - 1]!);
     this.dueCount = 0; this.duePos = 0;
-    this.lastSeqBySource.clear();
+    this.sources.clear();
+    this.safetyTransitionPending = false;
   }
 
   /** Clear pending slots only (keeps sequence watermarks so old dispatch cannot replay). */
   clearPending(): void {
-    for (const s of this.slots) s.active = false;
+    while (this.activeCount > 0) this.deactivate(this.activeIdx[this.activeCount - 1]!);
     this.dueCount = 0; this.duePos = 0;
+    this.safetyTransitionPending = false;
+  }
+
+  /** True (once) when safety-reserved capacity was exhausted and an engine all-notes-off fallback is required. */
+  consumeSafetyTransition(): boolean {
+    if (!this.safetyTransitionPending) return false;
+    this.safetyTransitionPending = false;
+    return true;
+  }
+
+  recordBatchRejected(count: number): void {
+    this.rejectedBatchLimitCount += Math.max(1, Math.floor(count) || 1);
   }
 
   enqueue(event: RealtimeScheduledEventInput): EnqueueResult {
     this.enqueuedCount++;
-    if (!event || typeof event !== "object") {
+    const problem = validateRealtimeEvent(event);
+    if (problem !== null) {
       this.rejectedInvalidCount++;
-      return Object.freeze({ accepted: false, reason: "invalid", detail: "event must be an object" });
-    }
-    if (!ALL_REALTIME_EVENT_KINDS.includes(event.kind)) {
-      this.rejectedInvalidCount++;
-      return Object.freeze({ accepted: false, reason: "invalid", detail: `unknown event kind '${String(event.kind)}'` });
-    }
-    if (event.channel !== undefined && (!Number.isInteger(event.channel) || event.channel < 0 || event.channel > 15)) {
-      this.rejectedInvalidCount++;
-      return Object.freeze({ accepted: false, reason: "invalid", detail: "channel must be integer 0..15" });
-    }
-    if (event.key !== undefined && (!Number.isInteger(event.key) || event.key < 0 || event.key > 127)) {
-      this.rejectedInvalidCount++;
-      return Object.freeze({ accepted: false, reason: "invalid", detail: "key must be integer 0..127" });
-    }
-    if (event.value !== undefined && (typeof event.value !== "number" || !Number.isFinite(event.value))) {
-      this.rejectedInvalidCount++;
-      return Object.freeze({ accepted: false, reason: "invalid", detail: "value must be finite" });
-    }
-    if (event.onsetSample !== undefined && (typeof event.onsetSample !== "number" || !Number.isFinite(event.onsetSample))) {
-      this.rejectedInvalidCount++;
-      return Object.freeze({ accepted: false, reason: "invalid", detail: "onsetSample must be finite" });
-    }
-    if (event.offsetInBlock !== undefined && (typeof event.offsetInBlock !== "number" || !Number.isFinite(event.offsetInBlock))) {
-      this.rejectedInvalidCount++;
-      return Object.freeze({ accepted: false, reason: "invalid", detail: "offsetInBlock must be finite" });
-    }
-    if (event.tuningCents !== undefined && (typeof event.tuningCents !== "number" || !Number.isFinite(event.tuningCents) || Math.abs(event.tuningCents) > 2400)) {
-      this.rejectedInvalidCount++;
-      return Object.freeze({ accepted: false, reason: "invalid", detail: "tuningCents must be finite in [-2400, 2400]" });
+      return Object.freeze({ accepted: false, reason: "invalid", detail: problem });
     }
     const sourceId = event.sourceId ?? "default";
-    if (event.seq !== undefined) {
-      if (!Number.isFinite(event.seq)) {
-        this.rejectedInvalidCount++;
-        return Object.freeze({ accepted: false, reason: "invalid", detail: "seq must be finite" });
+    const hasSeq = event.seq !== undefined;
+    const hasEpoch = event.epoch !== undefined;
+    let entry: SourceWatermark | null = null;
+    if (hasSeq || hasEpoch) {
+      entry = this.sources.get(sourceId) ?? null;
+      if (!entry) {
+        if (this.sources.size >= this.maxSources) {
+          this.rejectedSourceLimitCount++;
+          return Object.freeze({ accepted: false, reason: "source_limit", detail: `maxSources (${this.maxSources}) reached` });
+        }
+        entry = { seq: -1, hasSeq: false, epoch: 0, hasEpoch: false };
+        this.sources.set(sourceId, entry);
       }
-      const last = this.lastSeqBySource.get(sourceId);
-      if (last !== undefined && event.seq <= last) {
+      if (hasEpoch) {
+        const epoch = event.epoch!;
+        if (entry.hasEpoch && epoch < entry.epoch) {
+          this.rejectedStaleEpochCount++;
+          return Object.freeze({ accepted: false, reason: "stale_epoch", detail: `epoch ${epoch} is older than ${entry.epoch}` });
+        }
+        if (!entry.hasEpoch || epoch > entry.epoch) {
+          entry.epoch = epoch; entry.hasEpoch = true; entry.seq = -1; entry.hasSeq = false;
+        }
+      }
+      if (hasSeq && entry.hasSeq && event.seq! <= entry.seq) {
         this.rejectedStaleCount++;
-        return Object.freeze({ accepted: false, reason: "stale_seq", detail: `seq ${event.seq} is not newer than ${last}` });
+        return Object.freeze({ accepted: false, reason: "stale_seq", detail: `seq ${event.seq} is not newer than ${entry.seq}` });
       }
     }
-    if (event.kind === "parameter" || event.kind === "patchChange") {
-      if (typeof event.target !== "string" || event.target.length === 0) {
-        this.rejectedInvalidCount++;
-        return Object.freeze({ accepted: false, reason: "invalid", detail: `${event.kind} requires non-empty target` });
+    const safety = isSafetyCriticalEvent(event);
+    let slotIdx: number;
+    if (safety) {
+      if (this.freeTop > 0) {
+        slotIdx = this.popFree();
+      } else {
+        const victim = this.evictOldestNormal();
+        if (victim >= 0) {
+          this.overflowDroppedCount++;
+          this.safetyEvictionsCount++;
+          slotIdx = victim;
+        } else {
+          this.safetyOverflowRejectedCount++;
+          if (!this.safetyTransitionPending) { this.safetyTransitionPending = true; this.safetyTransitionsCount++; }
+          return Object.freeze({ accepted: false, reason: "safety_overflow", detail: "safety capacity exhausted; engine all-notes-off transition raised", safety: true });
+        }
       }
-    }
-    if (event.kind === "parameter" && event.value === undefined) {
-      this.rejectedInvalidCount++;
-      return Object.freeze({ accepted: false, reason: "invalid", detail: "parameter requires value" });
-    }
-    // Find free slot (or overflow policy)
-    let slot: RealtimeEventSlot | null = null;
-    for (const s of this.slots) { if (!s.active) { slot = s; break; } }
-    if (!slot) {
+    } else if (this.activeNormalCount >= this.normalCapacity) {
       if (this.overflowPolicy === "dropOldest") {
-        let oldest = this.slots[0]!;
-        for (const s of this.slots) if (s.active && s.arrivalOrder < oldest.arrivalOrder) oldest = s;
-        oldest.active = false;
-        slot = oldest;
+        const victim = this.evictOldestNormal();
+        if (victim < 0) {
+          this.overflowDroppedCount++;
+          return Object.freeze({ accepted: false, reason: "queue_full", detail: "normal event region full" });
+        }
         this.overflowDroppedCount++;
+        slotIdx = victim;
       } else {
         this.overflowDroppedCount++;
         return Object.freeze({ accepted: false, reason: "queue_full", detail: "event queue capacity reached" });
       }
+    } else {
+      slotIdx = this.popFree();
     }
-    // commit values
-    slot.active = true;
+    const slot = this.slots[slotIdx]!;
     slot.arrivalOrder = this.nextArrival++;
     slot.id = event.id ?? "";
     slot.seq = event.seq ?? 0;
-    slot.hasSeq = event.seq !== undefined;
+    slot.hasSeq = hasSeq;
+    slot.epoch = event.epoch ?? 0;
+    slot.hasEpoch = hasEpoch;
     slot.kind = event.kind;
+    slot.priority = event.priority ?? defaultPriorityForKind(event.kind);
     slot.channel = event.channel ?? 0;
     slot.key = event.key ?? 0;
     slot.hasValue = event.value !== undefined;
     slot.value = event.value ?? 0;
+    slot.muted = slot.hasValue ? slot.value >= 0.5 : true;
     slot.hasOnset = event.onsetSample !== undefined;
     slot.onsetSample = event.onsetSample ?? 0;
     slot.hasOffset = event.offsetInBlock !== undefined;
@@ -286,71 +421,117 @@ export class RealtimeEventQueue {
     slot.tuningCents = event.tuningCents ?? 0;
     slot.order = event.order ?? 0;
     slot.staleAfterFrames = event.staleAfterFrames ?? -1;
-    if (event.seq !== undefined) this.lastSeqBySource.set(sourceId, event.seq);
+    if (entry && hasSeq) { entry.seq = event.seq!; entry.hasSeq = true; }
+    this.activate(slotIdx, slot, safety);
     this.acceptedCount++;
-    const pending = this.pending;
-    if (pending > this.maxPending) this.maxPending = pending;
-    return Object.freeze({ accepted: true });
+    if (safety) this.acceptedSafetyCount++;
+    if (this.activeCount > this.maxPending) this.maxPending = this.activeCount;
+    return safety ? Object.freeze({ accepted: true, safety: true }) : Object.freeze({ accepted: true });
   }
 
   /**
    * Select due events for the quantum [blockStartFrame, blockStartFrame + frames).
    * Applies late policy and staleAfterFrames age check against host sample time.
+   * Safety-critical events bypass late/stale drops (applied at block start) and
+   * are never evicted by normal overflow. When `kindFilter` is given (suspended
+   * control scan), other queued events are left frozen and un-aged.
    */
-  beginBlock(blockStartFrame: number, frames: number, defaultStaleAfterFrames: number = REALTIME_EVENT_LIMITS.defaultStaleAfterFrames): void {
+  beginBlock(
+    blockStartFrame: number,
+    frames: number,
+    defaultStaleAfterFrames: number = REALTIME_EVENT_LIMITS.defaultStaleAfterFrames,
+    kindFilter?: readonly RealtimeEventKind[],
+  ): void {
     this.dueCount = 0;
     this.duePos = 0;
+    if (this.activeCount === 0) return;
     const blockEnd = blockStartFrame + frames;
-    for (let i = 0; i < this.slots.length; i++) {
-      const s = this.slots[i]!;
-      if (!s.active) continue;
-      const onset = s.hasOnset ? s.onsetSample : (s.hasOffset ? blockStartFrame + s.offsetInBlock : blockStartFrame);
+    let i = 0;
+    while (i < this.activeCount) {
+      const idx = this.activeIdx[i]!;
+      const s = this.slots[idx]!;
+      if (kindFilter && !kindFilter.includes(s.kind)) { i++; continue; }
+      let onset = s.hasOnset ? s.onsetSample : (s.hasOffset ? blockStartFrame + s.offsetInBlock : blockStartFrame);
+      if (!s.hasOnset && s.hasOffset && onset >= blockEnd) {
+        // intra-quantum offset without an absolute onset: clamp into this quantum
+        onset = blockStartFrame + Math.max(0, frames - 1);
+      }
       const staleFrames = s.staleAfterFrames >= 0 ? s.staleAfterFrames : defaultStaleAfterFrames;
       const age = blockStartFrame - onset;
-      if (age > staleFrames) {
-        s.active = false;
+      if (age > staleFrames && !s.isSafety) {
+        this.deactivate(idx);
         this.rejectedStaleCount++;
-        continue;
+        continue; // swapped active slot now at position i
       }
       if (onset < blockStartFrame) {
-        // late event inside stale window
-        if (this.latePolicy === "drop") {
-          s.active = false;
+        if (s.isSafety) {
+          if (age > staleFrames) this.safetyStaleAppliedCount++; else this.safetyLateAppliedCount++;
+          s.hasOnset = false; s.hasOffset = true; s.offsetInBlock = 0;
+        } else if (this.latePolicy === "drop") {
+          this.deactivate(idx);
           this.droppedLateCount++;
           continue;
-        }
-        if (this.latePolicy === "reject") {
-          s.active = false;
+        } else if (this.latePolicy === "reject") {
+          this.deactivate(idx);
           this.rejectedLateCount++;
           continue;
+        } else {
+          s.hasOnset = false; s.hasOffset = true; s.offsetInBlock = 0;
         }
-        // applyAtBlockStart: due at offset 0
-        if (onset < blockStartFrame) { s.hasOnset = false; s.hasOffset = true; s.offsetInBlock = 0; }
+      } else if (s.isSafety && age > staleFrames) {
+        this.safetyStaleAppliedCount++;
+        s.hasOnset = false; s.hasOffset = true; s.offsetInBlock = 0;
       }
       const effectiveOnset = s.hasOnset ? s.onsetSample : (s.hasOffset ? blockStartFrame + s.offsetInBlock : blockStartFrame);
-      if (effectiveOnset < blockStartFrame) {
-        if (this.latePolicy === "applyAtBlockStart") { s.hasOnset = false; s.hasOffset = true; s.offsetInBlock = 0; }
-      }
-      if (effectiveOnset >= blockEnd) continue;
-      if (this.dueCount < this.dueIdx.length) this.dueIdx[this.dueCount++] = i;
+      if (effectiveOnset >= blockEnd) { i++; continue; }
+      if (this.dueCount < this.dueIdx.length) this.dueIdx[this.dueCount++] = idx;
+      i++;
     }
-    // insertion sort due indices deterministically (no allocation)
-    for (let a = 1; a < this.dueCount; a++) {
-      const idx = this.dueIdx[a]!;
-      const s = this.slots[idx]!;
-      const off = this.offsetOf(s, blockStartFrame);
-      const pr = priorityClass(s.kind);
-      let b = a - 1;
-      while (b >= 0) {
-        const other = this.slots[this.dueIdx[b]!]!;
-        const ooff = this.offsetOf(other, blockStartFrame);
-        const opr = priorityClass(other.kind);
-        const greater = ooff > off || (ooff === off && (opr > pr || (opr === pr && (other.seq > s.seq || (other.seq === s.seq && (other.arrivalOrder > s.arrivalOrder))))));
-        if (!greater) break;
-        this.dueIdx[b + 1] = this.dueIdx[b]!;
-        b--;
-      }
-      this.dueIdx[b + 1] = idx;
+    if (this.dueCount > 1) this.heapSortDue(blockStartFrame);
+    if (this.dueCount > this.maxEventsPerQuantum) {
+      this.deferredByBudgetCount += this.dueCount - this.maxEventsPerQuantum;
+      this.dueCount = this.maxEventsPerQuantum;
+    }
+  }
+
+  /** Canonical comparator: offset, priority ascending, seq, arrival order, id. */
+  private isGreater(aIdx: number, bIdx: number, blockStartFrame: number): boolean {
+    const a = this.slots[aIdx]!;
+    const b = this.slots[bIdx]!;
+    const ao = this.offsetOf(a, blockStartFrame);
+    const bo = this.offsetOf(b, blockStartFrame);
+    if (ao !== bo) return ao > bo;
+    if (a.priority !== b.priority) return a.priority > b.priority;
+    const as = a.hasSeq ? a.seq : 0;
+    const bs = b.hasSeq ? b.seq : 0;
+    if (as !== bs) return as > bs;
+    if (a.arrivalOrder !== b.arrivalOrder) return a.arrivalOrder > b.arrivalOrder;
+    return a.id > b.id;
+  }
+
+  private siftDue(root: number, end: number, blockStartFrame: number): void {
+    let r = root;
+    while (true) {
+      let child = r * 2 + 1;
+      if (child >= end) return;
+      if (child + 1 < end && this.isGreater(this.dueIdx[child + 1]!, this.dueIdx[child]!, blockStartFrame)) child++;
+      if (!this.isGreater(this.dueIdx[child]!, this.dueIdx[r]!, blockStartFrame)) return;
+      const tmp = this.dueIdx[r]!;
+      this.dueIdx[r] = this.dueIdx[child]!;
+      this.dueIdx[child] = tmp;
+      r = child;
+    }
+  }
+
+  /** Iterative heap sort on dueIdx (O(k log k), allocation-free). */
+  private heapSortDue(blockStartFrame: number): void {
+    const n = this.dueCount;
+    for (let start = (n >> 1) - 1; start >= 0; start--) this.siftDue(start, n, blockStartFrame);
+    for (let end = n - 1; end > 0; end--) {
+      const tmp = this.dueIdx[0]!;
+      this.dueIdx[0] = this.dueIdx[end]!;
+      this.dueIdx[end] = tmp;
+      this.siftDue(0, end, blockStartFrame);
     }
   }
 
@@ -371,21 +552,33 @@ export class RealtimeEventQueue {
 
   /** Current block's next due slot (reused storage; consume immediately). */
   nextDue(): RealtimeEventSlot | null {
-    if (this.duePos >= this.dueCount) return null;
-    const slot = this.slots[this.dueIdx[this.duePos++]!]!;
-    if (!slot.active) return this.nextDue();
-    slot.active = false;
-    this.processedCount++;
-    return slot;
+    while (this.duePos < this.dueCount) {
+      const idx = this.dueIdx[this.duePos++]!;
+      const slot = this.slots[idx]!;
+      if (!slot.active) continue;
+      this.deactivate(idx);
+      this.processedCount++;
+      if (slot.isSafety) this.processedSafetyCount++;
+      return slot;
+    }
+    return null;
   }
 
   stats(): QueueStats {
     return Object.freeze({
-      capacity: this.capacity, pending: this.pending, maxPending: this.maxPending,
-      enqueued: this.enqueuedCount, accepted: this.acceptedCount, processed: this.processedCount,
+      capacity: this.capacity, safetyReserve: this.safetyReserve,
+      pending: this.activeCount, pendingNormal: this.activeNormalCount, pendingSafety: this.activeCount - this.activeNormalCount,
+      maxPending: this.maxPending, enqueued: this.enqueuedCount, accepted: this.acceptedCount,
+      acceptedSafety: this.acceptedSafetyCount, processed: this.processedCount, processedSafety: this.processedSafetyCount,
       droppedLate: this.droppedLateCount, rejectedLate: this.rejectedLateCount,
-      rejectedStale: this.rejectedStaleCount, rejectedInvalid: this.rejectedInvalidCount,
-      overflowDropped: this.overflowDroppedCount, latePolicy: this.latePolicy, overflowPolicy: this.overflowPolicy,
+      safetyLateApplied: this.safetyLateAppliedCount, safetyStaleApplied: this.safetyStaleAppliedCount,
+      rejectedStale: this.rejectedStaleCount, rejectedStaleEpoch: this.rejectedStaleEpochCount,
+      rejectedInvalid: this.rejectedInvalidCount, rejectedSourceLimit: this.rejectedSourceLimitCount,
+      rejectedBatchLimit: this.rejectedBatchLimitCount, overflowDropped: this.overflowDroppedCount,
+      safetyEvictions: this.safetyEvictionsCount, safetyOverflowRejected: this.safetyOverflowRejectedCount,
+      safetyTransitions: this.safetyTransitionsCount, deferredByBudget: this.deferredByBudgetCount,
+      activeSources: this.sources.size, maxSources: this.maxSources, maxEventsPerQuantum: this.maxEventsPerQuantum,
+      latePolicy: this.latePolicy, overflowPolicy: this.overflowPolicy,
     });
   }
 }

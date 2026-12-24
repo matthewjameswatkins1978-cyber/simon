@@ -27,6 +27,7 @@ import {
 import { createGranularProcessor, type GranularProcessor } from "./baby-sound-granular.js";
 import {
   RealtimeEventQueue,
+  REALTIME_EVENT_LIMITS,
   DEFAULT_MIDI_CC_MAPPINGS,
   mapMidiCcValue,
   normalizePitchBend,
@@ -38,7 +39,12 @@ import {
   type RealtimeEventSlot,
   type RealtimeScheduledEventInput,
   type EnqueueResult,
+  type EnqueueBatchResult,
+  type RealtimeEventKind,
 } from "./baby-sound-realtime-events.js";
+
+/** Lifecycle recovery kinds delivered while the renderer is suspended. */
+const SUSPENDED_RELEASE_KINDS: readonly RealtimeEventKind[] = Object.freeze(["resume", "panic"]);
 
 const bad = (code: string, msg: string): never => { throw new BabySoundError(code, msg); };
 const isInt = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x);
@@ -245,6 +251,12 @@ export interface RealtimeEngineConfig {
   readonly latePolicy?: LateEventPolicy;
   readonly overflowPolicy?: EventOverflowPolicy;
   readonly staleAfterFrames?: number;
+  /** Safety-critical reserved queue slots (bounded; default derived from capacity). */
+  readonly safetyReserve?: number;
+  /** Bounded per-source seq/epoch watermark tracking. */
+  readonly maxSources?: number;
+  /** Bounded due events applied per render quantum. */
+  readonly maxEventsPerQuantum?: number;
 }
 
 export interface RealtimeEngineState {
@@ -261,7 +273,7 @@ export interface RealtimeEngineState {
   readonly effectsCount: number;
   readonly queue: QueueStats;
   readonly meters: { readonly peakLeft: number; readonly peakRight: number; readonly rmsLeft: number; readonly rmsRight: number; readonly clippedSamples: number };
-  readonly counts: { readonly noteOns: number; readonly noteOffs: number; readonly steals: number; readonly chokes: number; readonly panics: number; readonly droppedEvents: number };
+  readonly counts: { readonly noteOns: number; readonly noteOffs: number; readonly steals: number; readonly chokes: number; readonly panics: number; readonly droppedEvents: number; readonly batchRejected: number; readonly safetyTransitions: number };
   readonly timing: { readonly lastBlockFrames: number; readonly lastProcessMs: number };
 }
 
@@ -280,6 +292,10 @@ export interface ControlDescriptor {
   readonly value: number | boolean | string;
   readonly defaultValue: number | boolean | string;
   readonly readOnly: boolean;
+  /** Derived access level: "read" for read-only controls, "readwrite" otherwise. */
+  readonly access: "read" | "readwrite";
+  /** Derived update semantics: smoothed continuous controls vs immediate discrete values. */
+  readonly updateRate: "immediate" | "smoothed";
   readonly smoothingMs: number;
   readonly description: string;
 }
@@ -298,6 +314,7 @@ export interface RealtimeEngine {
   readonly maxVoices: number;
   readonly patches: readonly RealtimePatch[];
   enqueueEvent(event: RealtimeScheduledEventInput): EnqueueResult;
+  enqueueBatch(events: readonly RealtimeScheduledEventInput[]): EnqueueBatchResult;
   process(outLeft: Float32Array, outRight: Float32Array | null, frames: number, hostFrame?: number): void;
   suspend(): void;
   resume(): void;
@@ -528,6 +545,7 @@ class RealtimeEngineImpl implements RealtimeEngine {
   private granularFrozenDefault = false;
   // counts/meters
   private noteOnCount = 0; private noteOffCount = 0; private stealCount = 0; private chokeCount = 0; private panicCount = 0; private droppedEventCount = 0;
+  private batchRejectedCount = 0; private safetyTransitionCount = 0;
   private peakL = 0; private peakR = 0; private rmsL = 0; private rmsR = 0; private clipped = 0;
   private lastBlockFrames = 0; private lastProcessMs = 0;
 
@@ -545,7 +563,14 @@ class RealtimeEngineImpl implements RealtimeEngine {
     this.totalVoices = maxVoices + REALTIME_LIMITS.tailReserve;
     this.activeFxParams = new Int32Array(1024);
     this.masterCoef = 1 - Math.exp(-1 / (sr * 0.005));
-    this.queue = new RealtimeEventQueue({ capacity: config.queueCapacity, latePolicy: config.latePolicy ?? "drop", overflowPolicy: config.overflowPolicy ?? "dropNew" });
+    this.queue = new RealtimeEventQueue({
+      capacity: config.queueCapacity,
+      latePolicy: config.latePolicy ?? "drop",
+      overflowPolicy: config.overflowPolicy ?? "dropNew",
+      safetyReserve: config.safetyReserve,
+      maxSources: config.maxSources,
+      maxEventsPerQuantum: config.maxEventsPerQuantum,
+    });
     this.midiMappings = validateMidiMappings(config.midiMappings ?? DEFAULT_MIDI_CC_MAPPINGS);
     this.activePatchId = config.patchId ?? "house_synth";
     if (!PATCH_BY_ID.has(this.activePatchId)) bad("UNKNOWN_PATCH", `unknown realtime patch '${this.activePatchId}'`);
@@ -716,21 +741,58 @@ class RealtimeEngineImpl implements RealtimeEngine {
     return res;
   }
 
+  enqueueBatch(events: readonly RealtimeScheduledEventInput[]): EnqueueBatchResult {
+    if (!Array.isArray(events)) {
+      this.queue.recordBatchRejected(1);
+      this.batchRejectedCount++;
+      return Object.freeze({ accepted: 0, rejected: 0, total: 0, batchLimited: true });
+    }
+    if (events.length > REALTIME_EVENT_LIMITS.maxBatchEvents) {
+      // Oversized batches are refused whole: bounded incoming batch work.
+      this.queue.recordBatchRejected(events.length);
+      this.batchRejectedCount++;
+      return Object.freeze({ accepted: 0, rejected: events.length, total: events.length, batchLimited: true });
+    }
+    let accepted = 0;
+    for (let i = 0; i < events.length; i++) {
+      const res = this.queue.enqueue(events[i]!);
+      if (res.accepted) accepted++; else this.droppedEventCount++;
+    }
+    return Object.freeze({ accepted, rejected: events.length - accepted, total: events.length, batchLimited: false });
+  }
+
   suspend(): void { this.suspended = true; this.queue.setSuspended(true); }
   resume(): void { this.suspended = false; this.queue.setSuspended(false); }
   setMuted(muted: boolean): void { this.muted = !!muted; this.muteTarget = this.muted ? 0 : 1; }
   panic(): void {
     this.panicCount++;
     this.queue.clearPending();
+    this.sustainPedal = false;
     for (const v of this.voices) {
+      v.heldBySustain = false;
       if (v.active) { v.tailOnly = true; this.startRelease(v, 6); }
     }
   }
   noteOffAll(): void {
+    // Safety: release every sounding non-tail voice immediately, even when the
+    // sustain pedal was down (prevents stuck notes). Pedal state is left as-is.
     for (const v of this.voices) {
       if (v.active && !v.tailOnly) {
-        if (this.sustainPedal) v.heldBySustain = true;
-        else this.startRelease(v);
+        v.heldBySustain = false;
+        this.startRelease(v);
+      }
+    }
+  }
+
+  /** Queue safety overflow fallback: bounded fast release of everything. */
+  private emergencyAllNotesOff(): void {
+    this.safetyTransitionCount++;
+    this.sustainPedal = false;
+    for (const v of this.voices) {
+      v.heldBySustain = false;
+      if (v.active && !v.tailOnly) {
+        v.tailOnly = true;
+        this.startRelease(v, 4);
       }
     }
   }
@@ -783,9 +845,13 @@ class RealtimeEngineImpl implements RealtimeEngine {
         this.applyMidiCc(Math.round(slot.key), slot.value);
         break;
       }
-      case "channelPressure":
-      case "polyPressure": {
+      case "channelPressure": {
         const norm = clamp(slot.value / 127, 0, 1);
+        this.expression = 0.5 + 0.5 * norm;
+        break;
+      }
+      case "polyPressure": {
+        const norm = clamp(slot.value / 16383, 0, 1);
         this.expression = 0.5 + 0.5 * norm;
         break;
       }
@@ -811,7 +877,7 @@ class RealtimeEngineImpl implements RealtimeEngine {
         break;
       }
       case "panic": this.panic(); break;
-      case "mute": this.setMuted(slot.value >= 0.5); break;
+      case "mute": this.setMuted(slot.hasValue ? slot.muted : true); break;
       case "suspend": this.suspend(); break;
       case "resume": this.resume(); break;
     }
@@ -1332,13 +1398,25 @@ class RealtimeEngineImpl implements RealtimeEngine {
     if (outLeft.length < frames || (outRight !== null && outRight.length < frames)) bad("INVALID_BLOCK", "output buffer shorter than frames");
     const blockStart = hostFrame !== undefined ? Math.floor(hostFrame) : this.currentFrame;
     if (frames === 0) { this.lastBlockFrames = 0; return; }
+    if (this.queue.consumeSafetyTransition()) this.emergencyAllNotesOff();
     if (this.suspended) {
-      outLeft.fill(0, 0, frames);
-      if (outRight !== null) outRight.fill(0, 0, frames);
-      this.peakL = 0; this.peakR = 0; this.rmsL = 0; this.rmsR = 0;
-      this.currentFrame = blockStart + frames;
-      this.lastBlockFrames = frames;
-      return;
+      // While suspended only safety lifecycle recovery (resume/panic) is
+      // delivered; all other queued events stay frozen and un-aged.
+      this.queue.beginBlock(blockStart, frames, this.defaultStaleAfterFrames, SUSPENDED_RELEASE_KINDS);
+      while (this.queue.peekNextOffset(blockStart) !== null) {
+        const slot = this.queue.nextDue();
+        if (!slot) break;
+        this.currentFrame = blockStart;
+        this.applyEvent(slot);
+      }
+      if (this.suspended) {
+        outLeft.fill(0, 0, frames);
+        if (outRight !== null) outRight.fill(0, 0, frames);
+        this.peakL = 0; this.peakR = 0; this.rmsL = 0; this.rmsR = 0;
+        this.currentFrame = blockStart + frames;
+        this.lastBlockFrames = frames;
+        return;
+      }
     }
     this.queue.beginBlock(blockStart, frames, this.defaultStaleAfterFrames);
     const busL = this.busL; const busR = this.busR;
@@ -1805,6 +1883,8 @@ class RealtimeEngineImpl implements RealtimeEngine {
       path: c.path, group: c.group, label: c.label, kind: c.kind, unit: c.unit,
       min: c.min, max: c.max, step: c.step, options: c.options,
       value: c.getValue(), defaultValue: c.defaultValue, readOnly: c.readOnly,
+      access: c.readOnly ? "read" as const : "readwrite" as const,
+      updateRate: c.smoothingMs > 0 && (c.kind === "continuous" || c.kind === "integer") ? "smoothed" as const : "immediate" as const,
       smoothingMs: c.smoothingMs, description: c.description,
     });
   }
@@ -1850,7 +1930,7 @@ class RealtimeEngineImpl implements RealtimeEngine {
       suspended: this.suspended, muted: this.muted, memoryBytes, effectsCount: rackState.effectCount,
       queue: this.queue.stats(),
       meters: Object.freeze({ peakLeft: this.peakL, peakRight: this.peakR, rmsLeft: this.rmsL, rmsRight: this.rmsR, clippedSamples: this.clipped }),
-      counts: Object.freeze({ noteOns: this.noteOnCount, noteOffs: this.noteOffCount, steals: this.stealCount, chokes: this.chokeCount, panics: this.panicCount, droppedEvents: this.droppedEventCount }),
+      counts: Object.freeze({ noteOns: this.noteOnCount, noteOffs: this.noteOffCount, steals: this.stealCount, chokes: this.chokeCount, panics: this.panicCount, droppedEvents: this.droppedEventCount, batchRejected: this.batchRejectedCount, safetyTransitions: this.safetyTransitionCount }),
       timing: Object.freeze({ lastBlockFrames: this.lastBlockFrames, lastProcessMs: this.lastProcessMs }),
     });
   }

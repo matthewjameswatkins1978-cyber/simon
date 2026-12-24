@@ -25,9 +25,10 @@ test("realtime events: kind union preserves capture kinds and adds realtime cont
   assert.equal(q.stats().rejectedInvalid >= 6, true);
 });
 
-test("realtime events: deterministic ordering by offset, priority class, seq and arrival", () => {
+test("realtime events: deterministic ordering by offset, canonical priority ladder, seq and arrival", () => {
   const q = new RealtimeEventQueue();
-  // Monotonic seq (Connect dispatch order) but same sample offset: priority class decides order.
+  // Connect's canonical ladder: control 0, patch 1, notes 2 (noteOn+noteOff), expression 3, program 4;
+  // same priority falls back to seq then arrival order.
   q.enqueue({ kind: "noteOn", seq: 1, key: 60, value: 100, onsetSample: 0, sourceId: "connect" });
   q.enqueue({ kind: "noteOff", seq: 2, key: 60, value: 0, onsetSample: 0, sourceId: "connect" });
   q.enqueue({ kind: "controlChange", seq: 3, key: 1, value: 64, onsetSample: 0, sourceId: "connect" });
@@ -39,7 +40,7 @@ test("realtime events: deterministic ordering by offset, priority class, seq and
   let s;
   while ((s = q.nextDue()) !== null) order.push(`${s.kind}:${s.seq}:${s.hasOnset ? s.onsetSample : "x"}`);
   assert.deepEqual(order, [
-    "panic:5:0", "parameter:4:0", "controlChange:3:0", "noteOff:2:0", "noteOn:1:0", "noteOn:6:10",
+    "panic:5:0", "parameter:4:0", "noteOn:1:0", "noteOff:2:0", "controlChange:3:0", "noteOn:6:10",
   ]);
   assert.equal(q.stats().processed, 6);
   assert.equal(q.pending, 0);
