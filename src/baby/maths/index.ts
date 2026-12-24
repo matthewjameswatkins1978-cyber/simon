@@ -15,6 +15,13 @@
 import type { ExecutableExample, ExtendedDoc } from "../../library/contract.js";
 import type { ContractOverlay } from "../../library/registry.js";
 import type { BabyFrameworkContribution } from "../shared/contracts.js";
+import { MATHS_FAILURE_CODES } from "./failures.js";
+import {
+  BABY_MATHS_LIBRARY,
+  MATHS_CALLABLE_DOCS,
+  MATHS_CALLABLE_EXAMPLES,
+  MATHS_CALLABLE_OVERLAYS,
+} from "./callables.js";
 
 // --- engines ---------------------------------------------------------------
 export * from "./field.js";
@@ -41,35 +48,16 @@ export * from "./poisson.js";
 export * from "./spring.js";
 export * from "./explain.js";
 export * from "./export.js";
+export * from "./failures.js";
+export * from "./gamut.js";
+export * from "./callables.js";
 
 // ---------------------------------------------------------------------------
-// Shared failure codes surfaced by this framework (diagnose/explain channel)
+// Shared failure codes surfaced by this framework (diagnose/explain channel):
+// the canonical frozen vocabulary lives in failures.ts and is re-exported
+// through the export block above, so callables.ts can share it without an
+// import cycle. Single source of truth.
 // ---------------------------------------------------------------------------
-
-export const MATHS_FAILURE_CODES: readonly string[] = Object.freeze([
-  "BAD_INPUT",
-  "BAD_DIM",
-  "NON_FINITE",
-  "DOMAIN",
-  "FUEL",
-  "ALLOC",
-  "SORT",
-  "NOT_POWER_OF_TWO",
-  "EMPTY",
-  "RANGE",
-  "BAD_COUNT",
-  "BAD_SEED",
-  "BAD_STATE",
-  "BAD_DT",
-  "BAD_WAVEFORM",
-  "BAD_MODE",
-  "BAD_WINDOW",
-  "BAD_PATH",
-  "BAD_BEAT",
-  "EMPTY_PATH",
-  "DEGENERATE_PATH",
-  "BAD_TOLERANCE",
-]);
 
 // ---------------------------------------------------------------------------
 // Layer B overlays for the maths engine families (local contracts)
@@ -277,6 +265,15 @@ const FAMILY_SPECS: readonly FamilyOverlaySpec[] = Object.freeze([
     guarantees: [
       "JSON evidence is canonical (key-sorted shortest-round-trip) with an FNV-1a fingerprint",
       "CSV quoting, LaTeX escaping and number formatting are deterministic single-pass conversions of inspected data",
+    ],
+  },
+  {
+    id: "maths.gamut",
+    roles: ["converter", "mapping"],
+    guarantees: [
+      "OKLCH gamut mapping preserves L and h exactly and reduces only chroma (bounded bisection, <= 32 steps, 1e-6 chroma tolerance)",
+      "in-gamut colours pass through untouched (chromaScale 1, iterations 0) and mapped colours are inside the sRGB cube up to 2e-6 channel tolerance (the measured conversion noise floor)",
+      "refusals are explicit for non-finite or out-of-domain L/C/h before any conversion runs",
     ],
   },
 ]);
@@ -532,15 +529,17 @@ const MATHS_DOCS: readonly ExtendedDoc[] = Object.freeze([
 // ---------------------------------------------------------------------------
 
 /**
- * Local `baby.maths` contribution: overlays for every engine family plus
- * checked Layer C docs/examples. `pureLibraries` is empty deliberately: the
- * Simon-syntax facade requires central registry wiring (Antigravity owns
- * `src/library/`), and the TS API above is the complete Stage B surface.
+ * Local `baby.maths` contribution: the SIMON-callable BABY_MATHS_LIBRARY
+ * (closed types over the canonical families, Graphics wrapper pattern),
+ * overlays for every engine family and callable, plus checked Layer C
+ * docs/examples. The library rides this contribution exactly like Graphics;
+ * central registration stays Antigravity's (src/library/ via baby/registry.ts)
+ * and nothing here registers itself or grants authority.
  */
 export const BABY_MATHS_CONTRIBUTION: BabyFrameworkContribution = Object.freeze({
   framework: "maths" as const,
-  pureLibraries: [],
-  overlays: familyOverlays(),
-  docs: MATHS_DOCS,
-  examples: MATHS_EXAMPLES,
+  pureLibraries: [BABY_MATHS_LIBRARY],
+  overlays: { ...familyOverlays(), ...MATHS_CALLABLE_OVERLAYS },
+  docs: [...MATHS_DOCS, ...MATHS_CALLABLE_DOCS],
+  examples: [...MATHS_EXAMPLES, ...MATHS_CALLABLE_EXAMPLES],
 });
