@@ -1,0 +1,124 @@
+# SIMON-02-SOUND-REPAIR — Sound realtime safety, canonical Connect envelope and bounded consumer
+
+**Commission:** SIMON-02-SOUND-REPAIR (Wave 1, issue #7 comment 8035373140)
+**Owner:** Pi Sound (`baby/sound-001`)
+**Authority:** Matthew, coordinated by Lucy (Switchboard job `LUCY-SIMON-02-SOUND-REPAIR-20261224`, attempt 1)
+**Baseline:** `7e2b7b331663c25441fc80b0e2a1fbf2e0695df8` (`SIMON-SOUND-REALTIME-003`)
+**Implementation commit:** `571464f08f2246245311d491924f68780331f3f1`
+**Contract pin:** Connect `baby/connect-001` @ `baf99548d2f0b7d427f4aff65a59c6ef36a5a42b`
+**Runtime dependencies:** 0 (`package.json` has no `dependencies` field)
+
+This is an implementation and qualification receipt. Everything below was run on this branch/worktree; physical hardware latency was NOT measured.
+
+---
+
+## 1. Canonical Connect live-envelope v1 alignment
+
+`src/host/baby-sound-realtime-envelope.ts` is the Sound-side consumer contract (Connect owns transport, timing, seq/epoch minting and the canonical producer `src/baby/connect/live/live-envelope.ts`). Sound does not import Connect at runtime; the cross-branch check imports Connect's producer only as a verification seam.
+
+| Contract point | Delivered behaviour |
+|---|---|
+| Schema & fields | `simon.connect.live-envelope.v1`; `schema`, `seq`, `onsetSample`, `kind`, `channel`, `sourceId`, optional `offsetInBlock`, `staleAfterFrames`, `priority`, `epoch`, `target`, `id`, `arrivalOrder`. Unknown extra fields are ignored, never rejected. Legacy Sound events without `schema` remain accepted with canonical range checks. |
+| Priority | Connect-owned ladder: control (panic/mute/suspend/resume)=0, patch (parameter/patchChange)=1, notes (noteOn **and noteOff**)=2, expression (CC/pitchBend/channelPressure/polyPressure)=3, program=4. Explicit `priority` wins. Ordering: sample offset, priority, seq, arrival order, id. |
+| Ranges / units | channel 0..15; key 0..127 where carried; noteOn/noteOff/controlChange/channelPressure 0..127; pitchBend 0..16383; polyPressure key 0..127 + value 0..16383; programChange value-only 0..127; parameter target XOR numeric key + finite value; patchChange target only; panic/suspend/resume valueless; mute requires explicit value 0\|1 and no key (no toggle); `seq` non-negative safe integer; optional `epoch` non-negative safe integer; `onsetSample`/`offsetInBlock`/`staleAfterFrames` non-negative safe integers with declared Sound bounds. |
+| Mute | Explicit absolute state from envelope value 0 (unmute) / 1 (mute); repeated value 1 is idempotent; legacy valueless Sound mute means muted=true. Engine exposes `state.muted`. |
+| Pressure units | Engine applies `channelPressure` as value/127 and `polyPressure` as value/16383 (previously both divided by 127). |
+| Epoch / seq ownership | Per-source watermarks: lower epoch → `stale_epoch`; equal epoch → strict monotonic `seq` (`stale_seq` on replay/duplicate); higher epoch → new transport session, per-source seq watermark resets; absent epoch keeps legacy watermark. `seq` bounded by `Number.MAX_SAFE_INTEGER`; non-safe/negative values reject `invalid`. `markSeq` / `markEpoch` helpers provided. |
+| Suspend / resume | Envelope `suspend` freezes delivery/aging and outputs silence; envelope `resume` (and `panic`) is delivered while suspended, so a queued resume is not stuck. Direct worklet/host suspend/resume still works. |
+| Field validation errors | Structured `EnqueueResult { accepted:false, reason, detail }` with `invalid`, `stale_seq`, `stale_epoch`, `queue_full`, `source_limit`, `batch_limit`, `safety_overflow`. |
+
+## 2. Safety reservation, late/stale handling and no stuck notes
+
+- **Reserved capacity:** normal events are bounded to `capacity - safetyReserve` (default reserve `min(64, floor(capacity/4))`, configurable bounded 0..min(capacity,256)). Safety-critical events — `noteOff`, `controlChange` CC64 sustain, CC120 all-sound-off, CC123 all-notes-off, `panic`, explicit `mute`, `suspend`, `resume` — may use the full capacity, including the reserve.
+- **Overflow isolation:** normal overflow (`dropNew` or `dropOldest`) never evicts a safety event. A safety event arriving at full capacity first evicts the oldest **normal** event (counted `safetyEvictions`/`overflowDropped`).
+- **Safety overflow fallback:** if all slots are already safety events and another safety event arrives, the queue rejects with `safety_overflow`, raises a one-shot transition flag (`safetyTransitions`, `safetyOverflowRejected`), and the engine consumes it at the next `process()` to perform a bounded emergency all-notes-off (`counts.safetyTransitions`).
+- **Late/stale safety:** safety events bypass ordinary late `drop`/`reject` and stale-age rejection; they are applied at block start (`safetyLateApplied`, `safetyStaleApplied`). Replay protection (`seq`/`epoch`) still applies. Normal late/stale behaviour is unchanged (`drop`/`applyAtBlockStart`/`reject`).
+- **Engine safety:** `panic()` clears pending events, resets the sustain pedal and held flags, fast-releases voices; `noteOffAll()` (CC123) releases all non-tail voices even under sustain; `setSustain(false)` releases held notes; a late CC64 release still releases held notes.
+- **Verified by:** `tests/baby_sound_realtime_repair_002.test.ts` (reserved capacity, dropOldest never evicts safety, safety overflow → engine emergency release, late/stale noteOff/CC64/CC123/panic, sustain/panic pedal reset) and the Connect producer interop fixture/check.
+
+## 3. Bounded work under adversarial order and burst
+
+| Bound | Value / mechanism |
+|---|---|
+| Queue capacity | default 512, max 4096; active sparse-set list (`activeIdx`/`activePos`) so `beginBlock` scans only active slots, O(1) when idle. Free-slot stack O(1) allocation. |
+| Per-quantum work | iterative heap sort O(k log k), allocation-free; at most `maxEventsPerQuantum` (default 128, max 512, ≤ capacity) due events applied per render quantum; remainder stays pending (`deferredByBudget`); safety events sort ahead by priority and late-apply next quantum. |
+| Source tracking | per-source `seq`/`epoch` map bounded by `maxSources` (default min(256, max(16, capacity)), max 1024); overflow rejects new tracked sources with `source_limit` (`rejectedSourceLimit`). Events without seq/epoch do not allocate tracking entries. |
+| Incoming batch | `REALTIME_EVENT_LIMITS.maxBatchEvents = 128`; worklet `events` message uses `enqueueBatch`, oversized batches are refused whole and counted (`rejectedBatchLimit`, `counts.batchRejected`); browser `enqueueEvents` throws structured `BATCH_LIMIT` above 128. |
+| Ordering correctness | heap sort tested against naive canonical sort on a shuffled 120-event pseudo-random set; same-offset ordering compared to Connect's `compareLiveEnvelopes` (equal). |
+| Queue burst | 900 normal events into capacity 512 → 448 normal accepted (reserve 64), 452 rejected `queue_full`, safety events still admitted into the reserve. |
+
+## 4. AI-first discovery and grant-checked host surface
+
+- `ControlDescriptor` now includes `access` (`read`/`readwrite`) and `updateRate` (`immediate`/`smoothed`) alongside existing `unit`, `min`/`max`, `step`, `options`, `value`, `defaultValue`, `readOnly`, `smoothingMs`, `description`.
+- Realtime capabilities now 13: existing 11 plus `realtime.get_state` (engine state/meters/counts/queue-safety stats) and `realtime.get_contract` (schema, required fields, field units/ranges/limits, priority ladder, ordering, safety semantics, late/overflow policies, rejection codes). `getEngineState()` is now grant-checked; `getContract()` added and grant-checked.
+- `BABY_SOUND_CONTRIBUTION.capabilities` now carries the **real** `REALTIME_CONTROL_MANIFEST`, with catalogue overlays keyed by capability name (guarantees, real failure codes incl. `UNAUTHORIZED_CAPABILITY`, composition notes). Mummy/integration can project the contribution directly; Sound does not edit central `createDefaultEcosystem` registration.
+- Verified through the real SIMON entry point (`check` → `plan` → `run`): `realtime.set_number("master.gain", 0.5)` + `realtime.get_control(...)` is type-checked against the real manifest, **denied with 0 executed actions and no engine change** without grants, and **accepted** (`executedCount: 2`, value `0.5`) with grants. Discovery restricted/permitted availability, signature/contract and `validateLibraryEcosystem` all pass.
+- Machine-readable contract discovery: `describeRealtimeEventContract()`; queue/safety metrics via `engine.getState().queue`, worklet `stats`, and `realtime.get_state`.
+
+## 5. Connect ↔ Sound interoperability evidence (pin `baf9954`)
+
+- **Producer seam:** `scripts/connect-sound-interop-check.mjs` imports Connect's actual `live-envelope.ts` producer from the sibling checkout (`CONNECT_DIR` or `../simon-baby-connect`) — the only cross-branch coupling; no runtime dependency or import in `src/`.
+- **Node checks:** 16 producer envelopes (all kinds incl. target-mode `parameter` + `patchChange`, key-mode `parameter`, explicit mute 1/0, suspend/resume, panic, epoch 2) validated by Connect's `validateLiveEnvelope` and Sound's consumer validator (0 invalid); same-offset batch order equals Connect `compareLiveEnvelopes`; Sound engine renders finite audio from the producer sequence; reserve holds safety under a 6-normal+overflow burst; explicit mute and stale-epoch rejection verified.
+- **Browser producer→worklet:** headless Chrome bundles Connect's producer and Sound's browser host/worklet; minted envelopes go through `AudioWorkletNode.port` into the real AudioWorkletProcessor: 2 voices/peak ~0.47, queue processed 5/5, mute 1→true / 0→false, suspend→true / resume→false, safety reserve accepted under a 28-normal burst, 0 rejected invalid.
+- **Committed fixtures:** `tests/fixtures/connect-live-envelope-v1.json` (this script's 16 producer envelopes, clean Connect provenance `baf9954`) and `tests/fixtures/connect-shared-live-envelope-v1-fixture.json` (Connect's committed 19-envelope shared fixture copy). `tests/baby_sound_realtime_connect_interop.test.ts` replays both: validation, canonical ordering per block, epoch 1→2 reset, stale seq/epoch, legacy no-epoch continuation, explicit mute, engine sequence (suspend/resume/panic, patchChange→programChange order, finite audio).
+- **Connect statement:** Connect accepted this interop evidence for the shared contract (Intercom, 24 Dec 2026) and confirmed pins; schema/names/priorities/epoch final for v1.
+
+## 6. Live 15-minute wall-clock browser soak
+
+`node scripts/browser-realtime-soak.mjs --seconds=900 --voices=6 --uiLoad=true` — headless Chrome, real AudioContext/AudioWorklet, Connect producer path, 150 ms note-pair load, periodic CC/pitchBend, explicit mute toggles, CC64 sustain release, envelope suspend/resume, canvas/rAF UI load, and a 600-normal-event adversarial burst + 12 safety noteOffs + panic every 60 s (15 bursts).
+
+Final-code observation (`ok: true`, wall-clock 901.22 s, audio processed 901.18 s = 43,256,704 frames, 337,943 total blocks, 23,194 envelopes sent, 0 producer-invalid, 15 bursts, 54,003 UI animation frames):
+
+| Metric | Observed |
+|---|---|
+| Context / engine sample rate | running, 48,000 Hz; render quantum 128 frames (deadline 2.667 ms) |
+| Worklet timing (Date.now 1 ms resolution, warm-up 32 blocks excluded, retained ring 4096) | mean 0.239 ms, sd 0.426 ms, min 0 ms, p50 0 ms, p90/p95/p99 1 ms, max 3 ms, **deadline misses 1** (~0.0003% of blocks; that one block crossed 2.667 ms under the coarse timer) |
+| Engine counts | noteOns 7,236; noteOffs 6,138; steals 1,134; panics 15; droppedEvents 2,342; batchRejected 0; safetyTransitions 0 |
+| Queue / safety | capacity 512, reserve 64, maxPending 469; enqueued 23,194, accepted 20,852 (acceptedSafety 6,394), processed 15,342 (processedSafety 6,345); droppedLate 5,399; rejectedStale 48; rejectedInvalid 0; safetyLateApplied 205; safetyStaleApplied 37; overflowDropped 2,342 (600-event bursts); safetyEvictions 0; deferredByBudget 3,282; pending 0 |
+| Final state | activeVoices 0, tailVoices 0, suspended false, muted true (last scheduled explicit mute toggle), meters 0 (muted) |
+| Latency | browser-estimated baseLatency 10 ms + outputLatency 40 ms = 50 ms; physical hardware latency **not measured** (`physicalMeasured: false`) |
+
+Note on counts: panics clear pending events by design (15 bursts), which accounts for accepted events not processed individually; `droppedEvents` includes normal late/overflow events plus one key-mode `parameter` schedule; the 600-event normal bursts exceeded the 448 normal region and were rejected as overflow while the 12 safety noteOffs per burst entered the reserved region and were processed (`acceptedSafety 6,394`, `processedSafety 6,345`).
+
+Raw captured evidence files are committed under `docs/evidence/`: `simon-02-sound-repair-soak-900s.json`, `simon-02-sound-repair-connect-interop.json`, `simon-02-sound-repair-browser-check.json`, `simon-02-sound-repair-browser-diagnostic.json`, `simon-02-sound-repair-bench.txt`.
+
+## 7. Verification summary
+
+| Check | Result |
+|---|---|
+| `npm test` | **456/456 pass, 0 fail** (baseline 438; +18 realtime repair/interop tests) |
+| `node dist/src/cli.js doctor` | `ok: true`, 14 modules, 164 symbols, 0 issues |
+| `node dist/src/cli.js test examples/tests/creative_suite.json --seed 42` | **5/5 passed** (seed 42) |
+| `npm run bench` | Core meaningful LOC 9,806 (unchanged from baseline); Host 10,015 (baseline 9,521; new envelope/queue/engine/controls code); 0 runtime deps; bundles: realtimeEngineTooling gzip **41,320 B** / brotli 35,617 B (baseline gzip 37,685 B / brotli 32,448 B), realtimeWorkletTooling gzip **41,789 B** / brotli 36,098 B (baseline 39,023 / 33,674), realtimeBrowserTooling gzip **6,659 B** / brotli 5,536 B (baseline 6,258 / 5,200); reference describe() 1,447 o200k tokens (unchanged) |
+| `node scripts/connect-sound-interop-check.mjs --emit-fixture=...` | `ok: true`; Connect `baf9954` dirty=false; 16 minted; 0 producer/consumer invalid; Node ordering equal; Node engine finite; safety reserve ok; mute/epoch ok; browser producer→worklet ok |
+| `node --test dist/tests/baby_sound_realtime_connect_interop.test.js` | 4/4 pass (own 16-envelope fixture + shared 19-envelope fixture) |
+| `node scripts/browser-realtime-check.mjs --seconds=5 --uiLoad=true` | `ok: true`; 48 kHz actual rate, 120 controls live, 4 complex + 8 simple active voices, suspend/resume, clean stop; concrete timing: complex4 2 deadline misses/0 simple8/0 UI-load in this short run (coarse `Date.now` clock) |
+| `node scripts/browser-diagnostic-check.mjs` | `ok: true` for diagnostic host; live worklet `stats` reports `deadlineMisses: 1` in that short UI session |
+| `npm run build:realtime` | diagnostic bundles rebuilt (`exhibit/realtime.bundle.js`, `exhibit/realtime-worklet.bundle.js`) |
+
+## 8. Honest limitations and dependencies
+
+- **Physical hardware latency unmeasured:** browser `baseLatency` 10 ms + `outputLatency` 40 ms (estimated 50 ms) is an API estimate, not physical measurement; `physicalMeasured: false`.
+- **Browser worklet clock:** Chrome exposes no `performance.now` inside AudioWorkletGlobalScope here, so live worklet timing uses `Date.now` (1 ms resolution); p50 0 ms / p99 1 ms / max 2 ms in the soak are coarse-grained observations, not microsecond distributions. High-resolution host-side timing remains available via `benchmarks/realtime-qualification.ts`.
+- **Soak final state muted/silent:** the scheduled 150 ms mute toggle count ended on "muted" (explicit state true); meters therefore read zero at the final snapshot while thousands of voices/audio frames were processed during the run.
+- **Intentional drop counts in soak:** late/stale drops and overflow drops occur by design during suspend/resume windows and 600-event bursts; safety events bypassed ordinary late drop (safety late/stale counts recorded) and panics executed each burst. The pure `safety_overflow` emergency path is covered by unit tests, not triggered in the soak because panic/burst ordering kept admitting safety events; `safetyTransitions` remained 0 in the soak.
+- **Key-based `parameter` events:** Connect permits parameter with numeric key 0..127; Sound has no agreed key→control mapping, so such events are accepted at the queue boundary but counted as `droppedEvents` by the engine. Target-mode parameter is the Sound control path.
+- **Shared fixture epoch ordering:** Connect's shared 19-envelope fixture is a catalogue of individual envelopes (epoch-2 noteOn appears before epoch-1 panic); Sound replays it as validation cases plus an epoch-respecting stream subset, not a single enqueue order.
+- **Contract pin dependency:** interop evidence is pinned to Connect `baf99548d2f0b7d427f4aff65a59c6ef36a5a42b`; Connect stated no further schema/name/priority/epoch changes without an Intercom diff, and continues separate sequence/overload/disconnect work on its branch.
+- **Catalogue registration ownership:** `BABY_SOUND_CONTRIBUTION.capabilities` exposes the real manifest and overlays for central projection; Sound did not modify `createDefaultEcosystem` central wiring (integration owner's scope). Mummy should project the contribution or add the capability module during integration.
+- **No merge:** nothing merged to main/release/integration or any other branch; existing instruments/DSP and zero-dependency purity preserved.
+
+## 9. Reproduction
+
+```powershell
+cd F:\Projects\simon-baby-sound
+npm test
+node dist/src/cli.js doctor
+node dist/src/cli.js test examples/tests/creative_suite.json --seed 42
+npm run bench
+npm run build:realtime
+node scripts/connect-sound-interop-check.mjs --emit-fixture=tests/fixtures/connect-live-envelope-v1.json
+node scripts/browser-realtime-check.mjs --seconds=5 --uiLoad=true
+node scripts/browser-diagnostic-check.mjs
+node scripts/browser-realtime-soak.mjs --seconds=900 --voices=6 --uiLoad=true
+```

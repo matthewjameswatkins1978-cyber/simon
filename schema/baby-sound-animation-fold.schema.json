@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/matthewjameswatkins1978-cyber/simon/schema/baby-sound-animation-fold.schema.json",
+  "title": "Simon Baby Sound Animation Fold v1",
+  "description": "Deterministic musical fold for Graphics: per-event and per-bar musical fields with exact rational quarter-beat timing (n/d). Timing is owned by Sound; wall-clock transport stays with Connect.",
+  "type": "object",
+  "required": ["contract", "timing", "provenance", "bars", "events", "melody"],
+  "properties": {
+    "contract": { "const": "baby.sound.animation_fold.v1" },
+    "timing": {
+      "type": "object",
+      "required": ["unit", "beatsPerBar", "bpm", "rational"],
+      "properties": {
+        "unit": { "const": "beat" },
+        "beatsPerBar": { "type": "number", "exclusiveMinimum": 0 },
+        "bpm": { "type": ["number", "null"], "minimum": 20, "maximum": 400 },
+        "rational": { "const": "n/d" }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": ["seed", "profileId", "deterministic", "digest"],
+      "properties": {
+        "seed": { "type": ["integer", "null"] },
+        "profileId": { "type": ["string", "null"] },
+        "deterministic": { "const": true },
+        "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]+$" }
+      }
+    },
+    "bars": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["index", "startBeat", "durationBeats", "harmonicTension01", "rootMotionSemi", "mode", "profileId"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 0 },
+          "startBeat": { "$ref": "#/$defs/rational" },
+          "durationBeats": { "$ref": "#/$defs/rational" },
+          "harmonicTension01": { "type": "number", "minimum": 0, "maximum": 1 },
+          "rootMotionSemi": { "type": "integer", "minimum": 0, "maximum": 11 },
+          "mode": { "type": ["string", "null"] },
+          "profileId": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["beat", "durationBeats", "articulation", "velocity01", "pitch", "rhythm", "harmony", "motif"],
+        "properties": {
+          "beat": { "$ref": "#/$defs/rational" },
+          "durationBeats": { "oneOf": [{ "$ref": "#/$defs/rational" }, { "type": "null" }] },
+          "articulation": { "type": "string" },
+          "velocity01": { "type": "number", "minimum": 0, "maximum": 1 },
+          "pitch": {
+            "type": "object",
+            "required": ["midi", "degree", "register01", "contourSlope"],
+            "properties": {
+              "midi": { "type": "number" },
+              "degree": { "type": ["integer", "null"] },
+              "register01": { "type": "number", "minimum": 0, "maximum": 1 },
+              "contourSlope": { "type": "number", "minimum": -1, "maximum": 1 }
+            }
+          },
+          "rhythm": {
+            "type": "object",
+            "required": ["onsetStrength01", "swingOffsetBeats"],
+            "properties": {
+              "onsetStrength01": { "type": "number", "minimum": 0, "maximum": 1 },
+              "swingOffsetBeats": { "$ref": "#/$defs/rational" }
+            }
+          },
+          "harmony": {
+            "type": "object",
+            "required": ["symbol", "roman", "function", "tension01", "voiceLeadingCost"],
+            "properties": {
+              "symbol": { "type": ["string", "null"] },
+              "roman": { "type": ["string", "null"] },
+              "function": { "type": ["string", "null"] },
+              "tension01": { "type": "number", "minimum": 0, "maximum": 1 },
+              "voiceLeadingCost": { "type": "number", "minimum": 0 }
+            }
+          },
+          "motif": {
+            "type": "object",
+            "required": ["id", "recurrence01"],
+            "properties": {
+              "id": { "type": ["string", "null"] },
+              "recurrence01": { "type": "number", "minimum": 0, "maximum": 1 }
+            }
+          }
+        }
+      }
+    },
+    "melody": {
+      "type": "object",
+      "required": ["contourNormalized", "phraseBoundaries"],
+      "properties": {
+        "contourNormalized": { "type": "array", "items": { "type": "number", "minimum": -1, "maximum": 1 } },
+        "phraseBoundaries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["afterIndex", "beat", "reason"],
+            "properties": {
+              "afterIndex": { "type": "integer", "minimum": 0 },
+              "beat": { "$ref": "#/$defs/rational" },
+              "reason": { "type": "string" }
+            }
+          }
+        },
+        "facts": { "type": ["object", "null"] }
+      }
+    },
+    "rhythm": { "type": ["object", "null"] },
+    "sections": {
+      "type": "array",
+      "description": "Included only when supplied by the caller; Sound never invents form labels.",
+      "items": {
+        "type": "object",
+        "required": ["label", "startBeat", "durationBeats"],
+        "properties": {
+          "label": { "type": "string" },
+          "startBeat": { "$ref": "#/$defs/rational" },
+          "durationBeats": { "$ref": "#/$defs/rational" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "rational": {
+      "type": "object",
+      "required": ["n", "d"],
+      "properties": {
+        "n": { "type": "integer" },
+        "d": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    }
+  }
+}
