@@ -64,7 +64,7 @@ export interface RealtimeEventSlot {
 }
 
 export type EnqueueReason =
-  | "invalid" | "stale_seq" | "stale_epoch" | "queue_full" | "source_limit"
+  | "invalid" | "stale_seq" | "replay_or_reorder" | "stale_epoch" | "queue_full"
   | "batch_limit" | "safety_overflow" | "overflow" | "suspended";
 
 export interface EnqueueResult {
@@ -100,14 +100,26 @@ export interface QueueStats {
   readonly rejectedStale: number;
   readonly rejectedStaleEpoch: number;
   readonly rejectedInvalid: number;
-  readonly rejectedSourceLimit: number;
   readonly rejectedBatchLimit: number;
+  /** Post-acceptance age-stale expiry (distinct from enqueue seq/epoch refusals). */
+  readonly expiredStale: number;
+  /** Enqueue normal rejections due to queue_full (dropNew). */
+  readonly overflowRejected: number;
+  /** Accepted events later evicted by overflow policy or safety reserve admission. */
+  readonly evictedOverflow: number;
+  /** Legacy aggregate: overflowRejected + evictedOverflow. */
   readonly overflowDropped: number;
+  /** Pending events discarded by clear()/clearPending() (e.g. engine panic). */
+  readonly clearedPending: number;
+  readonly clearedPendingNormal: number;
+  readonly clearedPendingSafety: number;
   readonly safetyEvictions: number;
   readonly safetyOverflowRejected: number;
   readonly safetyTransitions: number;
   readonly deferredByBudget: number;
   readonly activeSources: number;
+  /** LRU evictions of bounded per-source seq watermarks at maxSources. */
+  readonly sourceEvictions: number;
   readonly maxSources: number;
   readonly maxEventsPerQuantum: number;
   readonly latePolicy: LateEventPolicy;
@@ -131,13 +143,6 @@ export interface RealtimeEventQueueConfig {
   readonly safetyReserve?: number;
   readonly maxSources?: number;
   readonly maxEventsPerQuantum?: number;
-}
-
-interface SourceWatermark {
-  seq: number;
-  hasSeq: boolean;
-  epoch: number;
-  hasEpoch: boolean;
 }
 
 export class RealtimeEventQueue {
@@ -172,14 +177,23 @@ export class RealtimeEventQueue {
   private rejectedStaleCount = 0;
   private rejectedStaleEpochCount = 0;
   private rejectedInvalidCount = 0;
-  private rejectedSourceLimitCount = 0;
   private rejectedBatchLimitCount = 0;
+  private expiredStaleCount = 0;
+  private overflowRejectedCount = 0;
+  private evictedOverflowCount = 0;
   private overflowDroppedCount = 0;
+  private clearedPendingCount = 0;
+  private clearedPendingNormalCount = 0;
+  private clearedPendingSafetyCount = 0;
   private safetyEvictionsCount = 0;
   private safetyOverflowRejectedCount = 0;
   private safetyTransitionsCount = 0;
   private deferredByBudgetCount = 0;
-  private readonly sources: Map<string, SourceWatermark> = new Map();
+  private sourceEvictionsCount = 0;
+  // Canonical Connect LiveEnvelopeSourceGate alignment: one global transport epoch
+  // and a bounded LRU map sourceId -> last accepted seq.
+  private readonly sources: Map<string, number> = new Map();
+  private currentEpoch: number | undefined = undefined;
   private suspended = false;
   private safetyTransitionPending = false;
 
@@ -200,7 +214,7 @@ export class RealtimeEventQueue {
     }
     this.safetyReserve = reserve;
     this.normalCapacity = capacity - reserve;
-    const maxSources = config.maxSources ?? Math.min(REALTIME_EVENT_LIMITS.defaultMaxSources, Math.max(16, capacity));
+    const maxSources = config.maxSources ?? REALTIME_EVENT_LIMITS.defaultMaxSources;
     if (!Number.isSafeInteger(maxSources) || maxSources < 1 || maxSources > REALTIME_EVENT_LIMITS.maxSources) {
       bad("INVALID_ARGUMENT", `maxSources must be integer in [1, ${REALTIME_EVENT_LIMITS.maxSources}]`);
     }
@@ -226,37 +240,47 @@ export class RealtimeEventQueue {
   /** Suspend freezes queue delivery; events keep their place and seq continuity. */
   setSuspended(suspended: boolean): void { this.suspended = suspended; }
 
+  /** Current adopted transport epoch (canonical Connect source gate). */
+  get epoch(): number | undefined { return this.currentEpoch; }
+
+  /** Last accepted seq for a source (LRU-bounded map), or undefined when absent/evicted. */
+  lastSeq(sourceId: string): number | undefined { return this.sources.get(sourceId); }
+
+  /** Evict the least-recently-seen source watermark at capacity (LRU, Connect gate parity). */
+  private evictLeastRecentSource(): void {
+    const oldest = this.sources.keys().next().value;
+    if (oldest !== undefined) { this.sources.delete(oldest); this.sourceEvictionsCount++; }
+  }
+
+  private recordSourceSeq(sourceId: string, seq: number): void {
+    if (!this.sources.has(sourceId) && this.sources.size >= this.maxSources) this.evictLeastRecentSource();
+    this.sources.delete(sourceId);
+    this.sources.set(sourceId, seq); // refresh recency
+  }
+
   /** Mark a monotonic sequence as consumed (e.g. after suspend/resume or host reset). */
   markSeq(sourceId: string, seq: number, epoch?: number): void {
     if (!Number.isFinite(seq)) return;
-    const entry = this.sourceEntry(sourceId);
-    if (!entry) return;
     if (epoch !== undefined && Number.isSafeInteger(epoch) && epoch >= 0) {
-      if (entry.hasEpoch && epoch < entry.epoch) return;
-      if (!entry.hasEpoch || epoch > entry.epoch) { entry.epoch = epoch; entry.hasEpoch = true; entry.seq = -1; entry.hasSeq = false; }
+      if (this.currentEpoch !== undefined && epoch < this.currentEpoch) return;
+      if (this.currentEpoch === undefined || epoch > this.currentEpoch) { this.currentEpoch = epoch; this.sources.clear(); }
     }
-    if (!entry.hasSeq || seq > entry.seq) { entry.seq = seq; entry.hasSeq = true; }
-  }
-
-  /** Adopt an epoch for a source without consuming a seq (reconnect/session boundary). */
-  markEpoch(sourceId: string, epoch: number): boolean {
-    if (!Number.isSafeInteger(epoch) || epoch < 0) return false;
-    const entry = this.sourceEntry(sourceId);
-    if (!entry) return false;
-    if (entry.hasEpoch && epoch < entry.epoch) return false;
-    if (!entry.hasEpoch || epoch > entry.epoch) {
-      entry.epoch = epoch; entry.hasEpoch = true; entry.seq = -1; entry.hasSeq = false;
-    }
-    return true;
-  }
-
-  private sourceEntry(sourceId: string): SourceWatermark | null {
     const existing = this.sources.get(sourceId);
-    if (existing) return existing;
-    if (this.sources.size >= this.maxSources) { this.rejectedSourceLimitCount++; return null; }
-    const created: SourceWatermark = { seq: -1, hasSeq: false, epoch: 0, hasEpoch: false };
-    this.sources.set(sourceId, created);
-    return created;
+    if (existing !== undefined) {
+      if (seq <= existing) { this.sources.delete(sourceId); this.sources.set(sourceId, existing); return; }
+      this.recordSourceSeq(sourceId, seq);
+      return;
+    }
+    this.recordSourceSeq(sourceId, seq);
+  }
+
+  /** Adopt a transport epoch (reconnect/session boundary) without consuming a seq. */
+  markEpoch(sourceId: string, epoch: number): boolean {
+    void sourceId;
+    if (!Number.isSafeInteger(epoch) || epoch < 0) return false;
+    if (this.currentEpoch !== undefined && epoch < this.currentEpoch) return false;
+    if (this.currentEpoch === undefined || epoch > this.currentEpoch) { this.currentEpoch = epoch; this.sources.clear(); }
+    return true;
   }
 
   private pushFree(idx: number): void { this.freeStack[this.freeTop++] = idx; }
@@ -304,15 +328,26 @@ export class RealtimeEventQueue {
     return victim;
   }
 
+  private recordClearedPending(): void {
+    for (let i = 0; i < this.activeCount; i++) {
+      const s = this.slots[this.activeIdx[i]!]!;
+      this.clearedPendingCount++;
+      if (s.isSafety) this.clearedPendingSafetyCount++; else this.clearedPendingNormalCount++;
+    }
+  }
+
   clear(): void {
+    this.recordClearedPending();
     while (this.activeCount > 0) this.deactivate(this.activeIdx[this.activeCount - 1]!);
     this.dueCount = 0; this.duePos = 0;
     this.sources.clear();
+    this.currentEpoch = undefined;
     this.safetyTransitionPending = false;
   }
 
   /** Clear pending slots only (keeps sequence watermarks so old dispatch cannot replay). */
   clearPending(): void {
+    this.recordClearedPending();
     while (this.activeCount > 0) this.deactivate(this.activeIdx[this.activeCount - 1]!);
     this.dueCount = 0; this.duePos = 0;
     this.safetyTransitionPending = false;
@@ -338,32 +373,22 @@ export class RealtimeEventQueue {
     }
     const sourceId = event.sourceId ?? "default";
     const hasSeq = event.seq !== undefined;
-    const hasEpoch = event.epoch !== undefined;
-    let entry: SourceWatermark | null = null;
-    if (hasSeq || hasEpoch) {
-      entry = this.sources.get(sourceId) ?? null;
-      if (!entry) {
-        if (this.sources.size >= this.maxSources) {
-          this.rejectedSourceLimitCount++;
-          return Object.freeze({ accepted: false, reason: "source_limit", detail: `maxSources (${this.maxSources}) reached` });
-        }
-        entry = { seq: -1, hasSeq: false, epoch: 0, hasEpoch: false };
-        this.sources.set(sourceId, entry);
+    // Canonical Connect LiveEnvelopeSourceGate semantics: one global transport epoch;
+    // a higher epoch resets every tracked source watermark; lower epoch is stale_epoch.
+    let adoptEpoch: number | null = null;
+    if (event.epoch !== undefined) {
+      if (this.currentEpoch !== undefined && event.epoch < this.currentEpoch) {
+        this.rejectedStaleEpochCount++;
+        return Object.freeze({ accepted: false, reason: "stale_epoch", detail: `epoch ${event.epoch} is older than ${this.currentEpoch}` });
       }
-      if (hasEpoch) {
-        const epoch = event.epoch!;
-        if (entry.hasEpoch && epoch < entry.epoch) {
-          this.rejectedStaleEpochCount++;
-          return Object.freeze({ accepted: false, reason: "stale_epoch", detail: `epoch ${epoch} is older than ${entry.epoch}` });
-        }
-        if (!entry.hasEpoch || epoch > entry.epoch) {
-          entry.epoch = epoch; entry.hasEpoch = true; entry.seq = -1; entry.hasSeq = false;
-        }
-      }
-      if (hasSeq && entry.hasSeq && event.seq! <= entry.seq) {
-        this.rejectedStaleCount++;
-        return Object.freeze({ accepted: false, reason: "stale_seq", detail: `seq ${event.seq} is not newer than ${entry.seq}` });
-      }
+      if (this.currentEpoch === undefined || event.epoch > this.currentEpoch) adoptEpoch = event.epoch;
+    }
+    // Seq replay gate: check against the watermark that would apply after epoch adoption.
+    const lastSeq = adoptEpoch !== null ? undefined : this.sources.get(sourceId);
+    if (hasSeq && lastSeq !== undefined && event.seq! <= lastSeq) {
+      this.rejectedStaleCount++;
+      const reason = event.epoch !== undefined ? "stale_seq" as const : "replay_or_reorder" as const;
+      return Object.freeze({ accepted: false, reason, detail: `seq ${event.seq} is not newer than ${lastSeq}` });
     }
     const safety = isSafetyCriticalEvent(event);
     let slotIdx: number;
@@ -374,6 +399,7 @@ export class RealtimeEventQueue {
         const victim = this.evictOldestNormal();
         if (victim >= 0) {
           this.overflowDroppedCount++;
+          this.evictedOverflowCount++;
           this.safetyEvictionsCount++;
           slotIdx = victim;
         } else {
@@ -387,12 +413,15 @@ export class RealtimeEventQueue {
         const victim = this.evictOldestNormal();
         if (victim < 0) {
           this.overflowDroppedCount++;
+          this.overflowRejectedCount++;
           return Object.freeze({ accepted: false, reason: "queue_full", detail: "normal event region full" });
         }
         this.overflowDroppedCount++;
+        this.evictedOverflowCount++;
         slotIdx = victim;
       } else {
         this.overflowDroppedCount++;
+        this.overflowRejectedCount++;
         return Object.freeze({ accepted: false, reason: "queue_full", detail: "event queue capacity reached" });
       }
     } else {
@@ -404,7 +433,7 @@ export class RealtimeEventQueue {
     slot.seq = event.seq ?? 0;
     slot.hasSeq = hasSeq;
     slot.epoch = event.epoch ?? 0;
-    slot.hasEpoch = hasEpoch;
+    slot.hasEpoch = event.epoch !== undefined;
     slot.kind = event.kind;
     slot.priority = event.priority ?? defaultPriorityForKind(event.kind);
     slot.channel = event.channel ?? 0;
@@ -421,7 +450,9 @@ export class RealtimeEventQueue {
     slot.tuningCents = event.tuningCents ?? 0;
     slot.order = event.order ?? 0;
     slot.staleAfterFrames = event.staleAfterFrames ?? -1;
-    if (entry && hasSeq) { entry.seq = event.seq!; entry.hasSeq = true; }
+    // Commit watermark/epoch bookkeeping only for accepted events (LRU bounded).
+    if (adoptEpoch !== null) { this.currentEpoch = adoptEpoch; this.sources.clear(); }
+    if (hasSeq) this.recordSourceSeq(sourceId, event.seq!);
     this.activate(slotIdx, slot, safety);
     this.acceptedCount++;
     if (safety) this.acceptedSafetyCount++;
@@ -460,7 +491,7 @@ export class RealtimeEventQueue {
       const age = blockStartFrame - onset;
       if (age > staleFrames && !s.isSafety) {
         this.deactivate(idx);
-        this.rejectedStaleCount++;
+        this.expiredStaleCount++;
         continue; // swapped active slot now at position i
       }
       if (onset < blockStartFrame) {
@@ -573,11 +604,16 @@ export class RealtimeEventQueue {
       droppedLate: this.droppedLateCount, rejectedLate: this.rejectedLateCount,
       safetyLateApplied: this.safetyLateAppliedCount, safetyStaleApplied: this.safetyStaleAppliedCount,
       rejectedStale: this.rejectedStaleCount, rejectedStaleEpoch: this.rejectedStaleEpochCount,
-      rejectedInvalid: this.rejectedInvalidCount, rejectedSourceLimit: this.rejectedSourceLimitCount,
-      rejectedBatchLimit: this.rejectedBatchLimitCount, overflowDropped: this.overflowDroppedCount,
+      rejectedInvalid: this.rejectedInvalidCount, rejectedBatchLimit: this.rejectedBatchLimitCount,
+      expiredStale: this.expiredStaleCount,
+      overflowRejected: this.overflowRejectedCount, evictedOverflow: this.evictedOverflowCount,
+      overflowDropped: this.overflowDroppedCount,
+      clearedPending: this.clearedPendingCount, clearedPendingNormal: this.clearedPendingNormalCount,
+      clearedPendingSafety: this.clearedPendingSafetyCount,
       safetyEvictions: this.safetyEvictionsCount, safetyOverflowRejected: this.safetyOverflowRejectedCount,
       safetyTransitions: this.safetyTransitionsCount, deferredByBudget: this.deferredByBudgetCount,
-      activeSources: this.sources.size, maxSources: this.maxSources, maxEventsPerQuantum: this.maxEventsPerQuantum,
+      activeSources: this.sources.size, sourceEvictions: this.sourceEvictionsCount,
+      maxSources: this.maxSources, maxEventsPerQuantum: this.maxEventsPerQuantum,
       latePolicy: this.latePolicy, overflowPolicy: this.overflowPolicy,
     });
   }

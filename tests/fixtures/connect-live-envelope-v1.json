@@ -4,7 +4,8 @@
   "provenance": {
     "producer": "matthewjameswatkins1978-cyber/simon baby/connect-001",
     "producerModule": "src/baby/connect/live/live-envelope.ts",
-    "producerSha": "baf99548d2f0b7d427f4aff65a59c6ef36a5a42b",
+    "producerSha": "0f498677f44248c6fa2a7adf5414cf888137731b",
+    "producerSource": "git-show committed blob at producerSha",
     "producerWorktreeDirty": false,
     "generatedBy": "scripts/connect-sound-interop-check.mjs --emit-fixture"
   },

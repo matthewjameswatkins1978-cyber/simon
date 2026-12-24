@@ -108,7 +108,59 @@ Raw captured evidence files are committed under `docs/evidence/`: `simon-02-soun
 - **Catalogue registration ownership:** `BABY_SOUND_CONTRIBUTION.capabilities` exposes the real manifest and overlays for central projection; Sound did not modify `createDefaultEcosystem` central wiring (integration owner's scope). Mummy should project the contribution or add the capability module during integration.
 - **No merge:** nothing merged to main/release/integration or any other branch; existing instruments/DSP and zero-dependency purity preserved.
 
-## 9. Reproduction
+## 9. Follow-up addendum (Wave 2 pre-integration asks; commit `7f1c72a`)
+
+Mummy Wave 2 integration (SIMON-02-INTEGRATE-001) asked two focused checks after Connect advanced to its final tested head `0f498677f44248c6fa2a7adf5414cf888137731b`. Follow-up implementation commit: `7f1c72a51e4edb27f6be7f4c66d9a171797cc328` (branch `baby/sound-001`).
+
+### 9.1 Interop verified at Connect `0f49867` (committed blob, not worktree)
+
+The interop script now loads Connect's producer source from the **committed git blob** (`git show <sha>:src/baby/connect/live/live-envelope.ts`), so unrelated uncommitted edits in the sibling checkout cannot affect verification. Run at Connect `0f498677f44248c6fa2a7adf5414cf888137731b`:
+
+- Result `ok: true`; `connectSha=0f49867`, producer source committed blob (`connectWorktreeDirty=true` due unrelated uncommitted Connect `index.ts`/`library.ts`, but the imported producer blob is clean at the pin).
+- 16 produced envelopes, 0 producer-invalid, 0 Sound validation errors; same-offset order equals Connect `compareLiveEnvelopes`; Node engine finite; safety reserve, explicit mute and epoch checks pass; **Headless Chrome producer→AudioWorklet path passes**.
+- **Source-gate parity:** a 10-step vector against Connect `LiveEnvelopeSourceGate(capacity=2)` matches every accept/refuse decision and reason: `stale_seq` (epoch present replay), `replay_or_reorder` (no-epoch replay), `stale_epoch` (lower epoch); both evict the least-recently-seen source at capacity (`sourceEvictions=3`), adopt global epoch 2 clearing all watermarks, and end with identical tracked source count (1), `lastSeq` values and epoch (2).
+- Connect shared 19-envelope fixture unchanged across `baf9954..0f49867`; `tests/baby_sound_realtime_connect_interop.test.ts` passes (4/4), updated for global epoch semantics.
+- Committed fixture `tests/fixtures/connect-live-envelope-v1.json` provenance regenerated at `producerSha=0f498677f44248c6fa2a7adf5414cf888137731b` from the committed blob.
+
+### 9.2 Source watermark / bounded source tracking semantics (aligned with Connect canonical gate)
+
+Sound's queue now mirrors `LiveEnvelopeSourceGate`:
+
+- **Global transport epoch:** lower epoch → `stale_epoch`; higher epoch → adopted as fresh session and **clears every tracked source seq watermark**; equal epoch keeps strict per-source seq; absent epoch keeps existing watermarks. Epoch adoption commits only when the event is actually accepted (a queue-full refusal cannot clear watermarks).
+- **Bounded LRU source map:** `sourceId → last accepted seq`, default capacity `maxSources=128` (max 1024). At capacity the least-recently-seen source is evicted deterministically (Map refresh on each accepted seq; `sourceEvictions` stat) — never a `source_limit` event refusal. Events without seq/epoch do not allocate watermarks. This removes the earlier theoretical lost-release path where a full source map could refuse a safety `noteOff` carrying `seq`.
+- **Refusal reasons:** `seq <= lastSeq` returns `stale_seq` when the envelope carries `epoch`, else `replay_or_reorder` (Connect gate parity). Post-acceptance age-stale expiry is now reported separately as `expiredStale` (not `rejectedStale`).
+- **Tradeoff documented:** LRU eviction means an evicted source's very old `seq` can be accepted again if it returns later; this is the bounded-memory contract chosen by Connect's canonical gate. In the soak/steady path a single source stays tracked (1 entry, 0 evictions).
+
+### 9.3 Accepted/processed safety delta explained (not a lost release)
+
+Soak at `d93665f` recorded `acceptedSafety 6394` vs `processedSafety 6345`, `pending 0`, `safetyLateApplied 205`, `safetyStaleApplied 37`. Safety events are never late-dropped, age-expired, or overflow-evicted; the exact remaining pathway is `panic()` calling `clearPending()`. Arithmetic from the captured soak queue: `accepted 20,852 − (processed 15,342 + droppedLate 5,399 + expiredStale 48 + pending 0) = 63` events cleared by the 15 scheduled panics, of which safety = `6,394 − 6,345 = 49` (the other 14 normal). A cleared pending `noteOff` is **redundant, not a lost release**: the same panic immediately releases every sounding voice through a 6 ms fade and resets sustain. Evidence:
+
+1. **Explicit counters added:** `clearedPending`, `clearedPendingNormal`, `clearedPendingSafety`, `expiredStale`, `overflowRejected`, `evictedOverflow`, `sourceEvictions`. Contract/docs updated.
+2. **Accounting identities asserted in unit tests** (`tests/baby_sound_realtime_repair_002.test.ts`): `acceptedSafety = processedSafety + pendingSafety + clearedPendingSafety`; `accepted = processed + pending + droppedLate + rejectedLate + expiredStale + clearedPending + evictedOverflow`; `enqueued = accepted + rejectedInvalid + rejectedStale + rejectedStaleEpoch + rejectedBatchLimit + overflowRejected + safetyOverflowRejected`. The unit test queues two safety noteOffs, clears pending, sees `clearedPendingSafety=2`; engine test queues panic at frame 128 + noteOff at frame 200, observes `clearedPendingSafety=1`, identity holds, and after rendering active voices = 0 (panic released; no stuck note, `counts.panics=1`).
+3. **Live 70 s wall-clock browser reproduction** (`scripts/browser-realtime-soak.mjs --seconds=70 --voices=6 --uiLoad=false`, includes one 600-event burst + 12 safety noteOffs + panic; `ok: true`, 71.22 s audio, 26,708 blocks, 1 deadline miss):
+   - `acceptedSafety 490 = processedSafety 487 + pendingSafety 0 + clearedPendingSafety 3` (exact).
+   - `accepted 1538 = processed 1217 + pending 0 + droppedLate 316 + rejectedLate 0 + expiredStale 1 + clearedPending 4 + evictedOverflow 0` (exact).
+   - `enqueued 1694 = accepted 1538 + rejectedInvalid 0 + rejectedStale 0 + rejectedStaleEpoch 0 + rejectedBatchLimit 0 + overflowRejected 156 + safetyOverflowRejected 0` (exact).
+   - `panics=1`, `safetyStaleApplied=1`, `safetyLateApplied=13`, pending 0; safety events processed or explicitly panic-cleared only.
+
+Raw evidence: `docs/evidence/simon-02-sound-repair-connect-interop-0f49867.json`, `docs/evidence/simon-02-sound-repair-soak-70s-accounting.json`, `docs/evidence/simon-02-sound-repair-bench-7f1c72a.txt`, `docs/evidence/simon-02-sound-repair-browser-check-7f1c72a.json`, `docs/evidence/simon-02-sound-repair-browser-diagnostic-7f1c72a.json`.
+
+### 9.4 Follow-up verification at `7f1c72a`
+
+| Check | Result |
+|---|---|
+| `npm test` | **457/457 pass, 0 fail** (+1 accounting/identities test) |
+| `node dist/src/cli.js doctor` | ok true, 14 modules, 164 symbols, 0 issues |
+| creative suite `--seed 42` | 5/5 passed |
+| `npm run bench` | Core LOC 9,806; Host 10,042 (was 10,015); 0 runtime deps; realtimeEngineTooling gzip 41,783 B / brotli 35,976 B; realtimeWorkletTooling gzip 41,987 B / brotli 36,225 B; realtimeBrowserTooling gzip 6,658 B / brotli 5,552 B |
+| `node scripts/connect-sound-interop-check.mjs` | ok true at Connect committed blob `0f49867` incl. gate parity + headless browser path |
+| `node scripts/browser-realtime-check.mjs --seconds=5 --uiLoad=true` | ok true; 120 controls; complex4 1 miss, simple8 0, UI load 0 (coarse Date.now clock) |
+| `node scripts/browser-diagnostic-check.mjs` | ok true |
+| `scripts/browser-realtime-soak.mjs --seconds=70` | ok true; accounting identities exact (see 9.3) |
+
+Physical hardware latency remains unmeasured. No change pushed to integration worktree; integration pins/merge remain Mummy/Lucy-owned.
+
+## 10. Reproduction
 
 ```powershell
 cd F:\Projects\simon-baby-sound

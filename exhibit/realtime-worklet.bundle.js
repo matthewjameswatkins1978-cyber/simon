@@ -2418,7 +2418,7 @@ var REALTIME_EVENT_LIMITS = Object.freeze({
   maxQueueCapacity: 4096,
   defaultSafetyReserve: 64,
   maxSafetyReserve: 256,
-  defaultMaxSources: 256,
+  defaultMaxSources: 128,
   maxSources: 1024,
   maxSourceIdLength: 128,
   maxIdLength: 128,
@@ -2636,14 +2636,23 @@ var RealtimeEventQueue = class {
   rejectedStaleCount = 0;
   rejectedStaleEpochCount = 0;
   rejectedInvalidCount = 0;
-  rejectedSourceLimitCount = 0;
   rejectedBatchLimitCount = 0;
+  expiredStaleCount = 0;
+  overflowRejectedCount = 0;
+  evictedOverflowCount = 0;
   overflowDroppedCount = 0;
+  clearedPendingCount = 0;
+  clearedPendingNormalCount = 0;
+  clearedPendingSafetyCount = 0;
   safetyEvictionsCount = 0;
   safetyOverflowRejectedCount = 0;
   safetyTransitionsCount = 0;
   deferredByBudgetCount = 0;
+  sourceEvictionsCount = 0;
+  // Canonical Connect LiveEnvelopeSourceGate alignment: one global transport epoch
+  // and a bounded LRU map sourceId -> last accepted seq.
   sources = /* @__PURE__ */ new Map();
+  currentEpoch = void 0;
   suspended = false;
   safetyTransitionPending = false;
   constructor(config = {}) {
@@ -2663,7 +2672,7 @@ var RealtimeEventQueue = class {
     }
     this.safetyReserve = reserve;
     this.normalCapacity = capacity - reserve;
-    const maxSources = config.maxSources ?? Math.min(REALTIME_EVENT_LIMITS.defaultMaxSources, Math.max(16, capacity));
+    const maxSources = config.maxSources ?? REALTIME_EVENT_LIMITS.defaultMaxSources;
     if (!Number.isSafeInteger(maxSources) || maxSources < 1 || maxSources > REALTIME_EVENT_LIMITS.maxSources) {
       bad4("INVALID_ARGUMENT", `maxSources must be integer in [1, ${REALTIME_EVENT_LIMITS.maxSources}]`);
     }
@@ -2697,49 +2706,59 @@ var RealtimeEventQueue = class {
   setSuspended(suspended) {
     this.suspended = suspended;
   }
+  /** Current adopted transport epoch (canonical Connect source gate). */
+  get epoch() {
+    return this.currentEpoch;
+  }
+  /** Last accepted seq for a source (LRU-bounded map), or undefined when absent/evicted. */
+  lastSeq(sourceId) {
+    return this.sources.get(sourceId);
+  }
+  /** Evict the least-recently-seen source watermark at capacity (LRU, Connect gate parity). */
+  evictLeastRecentSource() {
+    const oldest = this.sources.keys().next().value;
+    if (oldest !== void 0) {
+      this.sources.delete(oldest);
+      this.sourceEvictionsCount++;
+    }
+  }
+  recordSourceSeq(sourceId, seq) {
+    if (!this.sources.has(sourceId) && this.sources.size >= this.maxSources) this.evictLeastRecentSource();
+    this.sources.delete(sourceId);
+    this.sources.set(sourceId, seq);
+  }
   /** Mark a monotonic sequence as consumed (e.g. after suspend/resume or host reset). */
   markSeq(sourceId, seq, epoch) {
     if (!Number.isFinite(seq)) return;
-    const entry = this.sourceEntry(sourceId);
-    if (!entry) return;
     if (epoch !== void 0 && Number.isSafeInteger(epoch) && epoch >= 0) {
-      if (entry.hasEpoch && epoch < entry.epoch) return;
-      if (!entry.hasEpoch || epoch > entry.epoch) {
-        entry.epoch = epoch;
-        entry.hasEpoch = true;
-        entry.seq = -1;
-        entry.hasSeq = false;
+      if (this.currentEpoch !== void 0 && epoch < this.currentEpoch) return;
+      if (this.currentEpoch === void 0 || epoch > this.currentEpoch) {
+        this.currentEpoch = epoch;
+        this.sources.clear();
       }
     }
-    if (!entry.hasSeq || seq > entry.seq) {
-      entry.seq = seq;
-      entry.hasSeq = true;
+    const existing = this.sources.get(sourceId);
+    if (existing !== void 0) {
+      if (seq <= existing) {
+        this.sources.delete(sourceId);
+        this.sources.set(sourceId, existing);
+        return;
+      }
+      this.recordSourceSeq(sourceId, seq);
+      return;
     }
+    this.recordSourceSeq(sourceId, seq);
   }
-  /** Adopt an epoch for a source without consuming a seq (reconnect/session boundary). */
+  /** Adopt a transport epoch (reconnect/session boundary) without consuming a seq. */
   markEpoch(sourceId, epoch) {
+    void sourceId;
     if (!Number.isSafeInteger(epoch) || epoch < 0) return false;
-    const entry = this.sourceEntry(sourceId);
-    if (!entry) return false;
-    if (entry.hasEpoch && epoch < entry.epoch) return false;
-    if (!entry.hasEpoch || epoch > entry.epoch) {
-      entry.epoch = epoch;
-      entry.hasEpoch = true;
-      entry.seq = -1;
-      entry.hasSeq = false;
+    if (this.currentEpoch !== void 0 && epoch < this.currentEpoch) return false;
+    if (this.currentEpoch === void 0 || epoch > this.currentEpoch) {
+      this.currentEpoch = epoch;
+      this.sources.clear();
     }
     return true;
-  }
-  sourceEntry(sourceId) {
-    const existing = this.sources.get(sourceId);
-    if (existing) return existing;
-    if (this.sources.size >= this.maxSources) {
-      this.rejectedSourceLimitCount++;
-      return null;
-    }
-    const created = { seq: -1, hasSeq: false, epoch: 0, hasEpoch: false };
-    this.sources.set(sourceId, created);
-    return created;
   }
   pushFree(idx) {
     this.freeStack[this.freeTop++] = idx;
@@ -2789,15 +2808,26 @@ var RealtimeEventQueue = class {
     this.popFree();
     return victim;
   }
+  recordClearedPending() {
+    for (let i = 0; i < this.activeCount; i++) {
+      const s = this.slots[this.activeIdx[i]];
+      this.clearedPendingCount++;
+      if (s.isSafety) this.clearedPendingSafetyCount++;
+      else this.clearedPendingNormalCount++;
+    }
+  }
   clear() {
+    this.recordClearedPending();
     while (this.activeCount > 0) this.deactivate(this.activeIdx[this.activeCount - 1]);
     this.dueCount = 0;
     this.duePos = 0;
     this.sources.clear();
+    this.currentEpoch = void 0;
     this.safetyTransitionPending = false;
   }
   /** Clear pending slots only (keeps sequence watermarks so old dispatch cannot replay). */
   clearPending() {
+    this.recordClearedPending();
     while (this.activeCount > 0) this.deactivate(this.activeIdx[this.activeCount - 1]);
     this.dueCount = 0;
     this.duePos = 0;
@@ -2821,35 +2851,19 @@ var RealtimeEventQueue = class {
     }
     const sourceId = event.sourceId ?? "default";
     const hasSeq = event.seq !== void 0;
-    const hasEpoch = event.epoch !== void 0;
-    let entry = null;
-    if (hasSeq || hasEpoch) {
-      entry = this.sources.get(sourceId) ?? null;
-      if (!entry) {
-        if (this.sources.size >= this.maxSources) {
-          this.rejectedSourceLimitCount++;
-          return Object.freeze({ accepted: false, reason: "source_limit", detail: `maxSources (${this.maxSources}) reached` });
-        }
-        entry = { seq: -1, hasSeq: false, epoch: 0, hasEpoch: false };
-        this.sources.set(sourceId, entry);
+    let adoptEpoch = null;
+    if (event.epoch !== void 0) {
+      if (this.currentEpoch !== void 0 && event.epoch < this.currentEpoch) {
+        this.rejectedStaleEpochCount++;
+        return Object.freeze({ accepted: false, reason: "stale_epoch", detail: `epoch ${event.epoch} is older than ${this.currentEpoch}` });
       }
-      if (hasEpoch) {
-        const epoch = event.epoch;
-        if (entry.hasEpoch && epoch < entry.epoch) {
-          this.rejectedStaleEpochCount++;
-          return Object.freeze({ accepted: false, reason: "stale_epoch", detail: `epoch ${epoch} is older than ${entry.epoch}` });
-        }
-        if (!entry.hasEpoch || epoch > entry.epoch) {
-          entry.epoch = epoch;
-          entry.hasEpoch = true;
-          entry.seq = -1;
-          entry.hasSeq = false;
-        }
-      }
-      if (hasSeq && entry.hasSeq && event.seq <= entry.seq) {
-        this.rejectedStaleCount++;
-        return Object.freeze({ accepted: false, reason: "stale_seq", detail: `seq ${event.seq} is not newer than ${entry.seq}` });
-      }
+      if (this.currentEpoch === void 0 || event.epoch > this.currentEpoch) adoptEpoch = event.epoch;
+    }
+    const lastSeq = adoptEpoch !== null ? void 0 : this.sources.get(sourceId);
+    if (hasSeq && lastSeq !== void 0 && event.seq <= lastSeq) {
+      this.rejectedStaleCount++;
+      const reason = event.epoch !== void 0 ? "stale_seq" : "replay_or_reorder";
+      return Object.freeze({ accepted: false, reason, detail: `seq ${event.seq} is not newer than ${lastSeq}` });
     }
     const safety = isSafetyCriticalEvent(event);
     let slotIdx;
@@ -2860,6 +2874,7 @@ var RealtimeEventQueue = class {
         const victim = this.evictOldestNormal();
         if (victim >= 0) {
           this.overflowDroppedCount++;
+          this.evictedOverflowCount++;
           this.safetyEvictionsCount++;
           slotIdx = victim;
         } else {
@@ -2876,12 +2891,15 @@ var RealtimeEventQueue = class {
         const victim = this.evictOldestNormal();
         if (victim < 0) {
           this.overflowDroppedCount++;
+          this.overflowRejectedCount++;
           return Object.freeze({ accepted: false, reason: "queue_full", detail: "normal event region full" });
         }
         this.overflowDroppedCount++;
+        this.evictedOverflowCount++;
         slotIdx = victim;
       } else {
         this.overflowDroppedCount++;
+        this.overflowRejectedCount++;
         return Object.freeze({ accepted: false, reason: "queue_full", detail: "event queue capacity reached" });
       }
     } else {
@@ -2893,7 +2911,7 @@ var RealtimeEventQueue = class {
     slot.seq = event.seq ?? 0;
     slot.hasSeq = hasSeq;
     slot.epoch = event.epoch ?? 0;
-    slot.hasEpoch = hasEpoch;
+    slot.hasEpoch = event.epoch !== void 0;
     slot.kind = event.kind;
     slot.priority = event.priority ?? defaultPriorityForKind(event.kind);
     slot.channel = event.channel ?? 0;
@@ -2910,10 +2928,11 @@ var RealtimeEventQueue = class {
     slot.tuningCents = event.tuningCents ?? 0;
     slot.order = event.order ?? 0;
     slot.staleAfterFrames = event.staleAfterFrames ?? -1;
-    if (entry && hasSeq) {
-      entry.seq = event.seq;
-      entry.hasSeq = true;
+    if (adoptEpoch !== null) {
+      this.currentEpoch = adoptEpoch;
+      this.sources.clear();
     }
+    if (hasSeq) this.recordSourceSeq(sourceId, event.seq);
     this.activate(slotIdx, slot, safety);
     this.acceptedCount++;
     if (safety) this.acceptedSafetyCount++;
@@ -2948,7 +2967,7 @@ var RealtimeEventQueue = class {
       const age = blockStartFrame - onset;
       if (age > staleFrames && !s.isSafety) {
         this.deactivate(idx);
-        this.rejectedStaleCount++;
+        this.expiredStaleCount++;
         continue;
       }
       if (onset < blockStartFrame) {
@@ -3078,14 +3097,20 @@ var RealtimeEventQueue = class {
       rejectedStale: this.rejectedStaleCount,
       rejectedStaleEpoch: this.rejectedStaleEpochCount,
       rejectedInvalid: this.rejectedInvalidCount,
-      rejectedSourceLimit: this.rejectedSourceLimitCount,
       rejectedBatchLimit: this.rejectedBatchLimitCount,
+      expiredStale: this.expiredStaleCount,
+      overflowRejected: this.overflowRejectedCount,
+      evictedOverflow: this.evictedOverflowCount,
       overflowDropped: this.overflowDroppedCount,
+      clearedPending: this.clearedPendingCount,
+      clearedPendingNormal: this.clearedPendingNormalCount,
+      clearedPendingSafety: this.clearedPendingSafetyCount,
       safetyEvictions: this.safetyEvictionsCount,
       safetyOverflowRejected: this.safetyOverflowRejectedCount,
       safetyTransitions: this.safetyTransitionsCount,
       deferredByBudget: this.deferredByBudgetCount,
       activeSources: this.sources.size,
+      sourceEvictions: this.sourceEvictionsCount,
       maxSources: this.maxSources,
       maxEventsPerQuantum: this.maxEventsPerQuantum,
       latePolicy: this.latePolicy,

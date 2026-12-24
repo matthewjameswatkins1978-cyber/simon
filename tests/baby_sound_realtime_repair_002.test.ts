@@ -241,18 +241,47 @@ test("repair-002 epoch/seq: per-source monotonic seq, stale epoch rejection, hig
   assert.equal(q3.enqueue(env({ sourceId: "max", seq: 0 })).accepted, false);
 });
 
-test("repair-002 bounds: source tracking, batch size and adversarial burst are bounded", () => {
+test("repair-002 bounds: bounded LRU source watermark tracking (Connect LiveEnvelopeSourceGate parity), batch size and adversarial burst", () => {
   const q = new RealtimeEventQueue({ capacity: 16, maxSources: 2 });
   assert.equal(q.enqueue(env({ sourceId: "a", seq: 1 })).accepted, true);
   assert.equal(q.enqueue(env({ sourceId: "b", seq: 1 })).accepted, true);
-  const third = q.enqueue(env({ sourceId: "c", seq: 1 }));
-  assert.equal(third.accepted, false);
-  assert.equal(third.reason, "source_limit");
-  assert.equal(q.stats().rejectedSourceLimit, 1);
+  // Refresh a's recency: map order is now b (oldest), a (most recent).
+  assert.equal(q.enqueue(env({ sourceId: "a", seq: 2 })).accepted, true);
+  // New source c at capacity evicts least-recently-seen b (not a); no source_limit refusal.
+  const c = q.enqueue(env({ sourceId: "c", seq: 1 }));
+  assert.equal(c.accepted, true);
+  assert.equal(q.stats().sourceEvictions, 1);
   assert.equal(q.stats().activeSources, 2);
+  assert.equal(q.lastSeq("a"), 2);
+  assert.equal(q.lastSeq("b"), undefined);
+  // Evicted b has no watermark: its old seq is accepted again and evicts now-oldest a.
+  assert.equal(q.enqueue(env({ sourceId: "b", seq: 1 })).accepted, true);
+  assert.equal(q.stats().sourceEvictions, 2);
+  assert.equal(q.lastSeq("a"), undefined);
+  assert.equal(q.lastSeq("b"), 1);
+  // b is tracked again: replay refused without epoch as replay_or_reorder.
+  const replay = q.enqueue(env({ sourceId: "b", seq: 1 }));
+  assert.equal(replay.accepted, false);
+  assert.equal(replay.reason, "replay_or_reorder");
   // Events without seq/epoch do not consume source tracking entries.
   assert.equal(q.enqueue({ kind: "noteOn", key: 60, value: 100 }).accepted, true);
   assert.equal(q.stats().activeSources, 2);
+  // First epoch-bearing event adopts epoch 3 and clears all tracked watermarks.
+  assert.equal(q.enqueue(env({ sourceId: "b", seq: 1, epoch: 3 })).accepted, true);
+  assert.equal(q.epoch, 3);
+  assert.equal(q.stats().activeSources, 1);
+  // Same epoch, seq <= watermark → stale_seq (epoch present).
+  const epochReplay = q.enqueue(env({ sourceId: "b", seq: 1, epoch: 3 }));
+  assert.equal(epochReplay.accepted, false);
+  assert.equal(epochReplay.reason, "stale_seq");
+  // Absent epoch still uses the per-source watermark → replay_or_reorder.
+  const noEpochReplay = q.enqueue(env({ sourceId: "b", seq: 1 }));
+  assert.equal(noEpochReplay.accepted, false);
+  assert.equal(noEpochReplay.reason, "replay_or_reorder");
+  // Global epoch adoption (higher) clears every tracked source watermark (canonical gate).
+  assert.equal(q.enqueue(env({ sourceId: "z", seq: 0, epoch: 4 })).accepted, true);
+  assert.equal(q.stats().activeSources, 1);
+  assert.equal(q.epoch, 4);
 
   const engine = makeEngine({ queueCapacity: 512 });
   const batch: RealtimeScheduledEventInput[] = [];
@@ -450,13 +479,15 @@ test("repair-002 safety: late/stale noteOff, sustain release, all-notes-off and 
   q2.beginBlock(6000, 128);
   assert.equal(q2.nextDue()?.kind, "noteOff");
   assert.equal(q2.stats().rejectedStale, 0);
+  assert.equal(q2.stats().expiredStale, 0);
   assert.equal(q2.stats().safetyStaleApplied, 1);
-  // Non-safety stale event still rejected.
+  // Non-safety stale event still expires (post-acceptance age-stale, distinct from enqueue refusals).
   const q3 = new RealtimeEventQueue();
   q3.enqueue(env({ seq: 1, kind: "noteOn", key: 60, value: 100, onsetSample: 0 }));
   q3.beginBlock(6000, 128);
   assert.equal(q3.nextDue(), null);
-  assert.equal(q3.stats().rejectedStale, 1);
+  assert.equal(q3.stats().rejectedStale, 0);
+  assert.equal(q3.stats().expiredStale, 1);
 
   // Engine end-to-end: held note (sustain) then late noteOff + late CC64 release + late panic paths.
   const engine = makeEngine({ effects: undefined, staleAfterFrames: 4800 });
@@ -662,4 +693,40 @@ test("repair-002 AI-first: real realtime manifest/descriptors project into the c
   const listResult = (executors[REALTIME_CONTROL_CAPABILITY_NAMES.list]!([]) as { controls: { path: string; access: string; updateRate: string }[] }).controls;
   assert.ok(listResult.length > 80);
   assert.ok(listResult.every((c) => (c.access === "read" || c.access === "readwrite") && (c.updateRate === "immediate" || c.updateRate === "smoothed")));
+});
+
+test("repair-002 accounting: accepted/processed safety delta is explicit clearPending (panic), never a lost release; queue accounting identities hold", () => {
+  const q = new RealtimeEventQueue({ capacity: 16, safetyReserve: 4 });
+  assert.equal(q.enqueue(env({ seq: 1, kind: "noteOn", key: 60, value: 100, onsetSample: 0 })).accepted, true);
+  assert.equal(q.enqueue(env({ seq: 2, kind: "noteOff", key: 60, value: 0, onsetSample: 500 })).accepted, true);
+  assert.equal(q.enqueue(env({ seq: 3, kind: "noteOff", key: 61, value: 0, onsetSample: 500 })).accepted, true);
+  q.beginBlock(0, 128);
+  assert.equal(q.nextDue()?.kind, "noteOn");
+  q.clearPending(); // engine panic() clears pending events (stronger immediate release)
+  const s = q.stats();
+  assert.equal(s.acceptedSafety, 2);
+  assert.equal(s.processedSafety, 0);
+  assert.equal(s.pendingSafety, 0);
+  assert.equal(s.clearedPendingSafety, 2);
+  assert.equal(s.clearedPendingNormal, 0);
+  assert.equal(s.acceptedSafety, s.processedSafety + s.pendingSafety + s.clearedPendingSafety);
+  assert.equal(s.enqueued, s.accepted + s.rejectedInvalid + s.rejectedStale + s.rejectedStaleEpoch + s.rejectedBatchLimit + s.overflowRejected + s.safetyOverflowRejected);
+  assert.equal(s.accepted, s.processed + s.pending + s.droppedLate + s.rejectedLate + s.expiredStale + s.clearedPending + s.evictedOverflow);
+
+  // Engine end-to-end: panic at frame 128 clears a pending safety noteOff at frame 200,
+  // yet the voice is released by panic itself (no stuck note).
+  const engine = makeEngine({ effects: undefined, queueCapacity: 16, safetyReserve: 4 });
+  engine.enqueueEvent(env({ seq: 1, kind: "noteOn", key: 60, value: 110, onsetSample: 0 }));
+  engine.enqueueEvent(env({ seq: 2, kind: "panic", key: undefined, value: undefined, onsetSample: 128 }));
+  engine.enqueueEvent(env({ seq: 3, kind: "noteOff", key: 60, value: 0, onsetSample: 200 }));
+  runBlocks(engine, 1);
+  assert.equal(engine.getState().activeVoices, 1, "note started before panic");
+  runBlocks(engine, 1); // panic at 128 clears the pending noteOff at 200
+  const st = engine.getState();
+  assert.equal(st.queue.clearedPendingSafety, 1);
+  assert.equal(st.queue.acceptedSafety, st.queue.processedSafety + st.queue.pendingSafety + st.queue.clearedPendingSafety);
+  assert.equal(st.queue.accepted, st.queue.processed + st.queue.pending + st.queue.droppedLate + st.queue.rejectedLate + st.queue.expiredStale + st.queue.clearedPending + st.queue.evictedOverflow);
+  runBlocks(engine, 6);
+  assert.equal(engine.getState().activeVoices, 0, "panic released the voice; cleared noteOff is not a lost release");
+  assert.equal(engine.getState().counts.panics, 1);
 });

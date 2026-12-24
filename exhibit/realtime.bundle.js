@@ -112,7 +112,7 @@ var REALTIME_EVENT_LIMITS = Object.freeze({
   maxQueueCapacity: 4096,
   defaultSafetyReserve: 64,
   maxSafetyReserve: 256,
-  defaultMaxSources: 256,
+  defaultMaxSources: 128,
   maxSources: 1024,
   maxSourceIdLength: 128,
   maxIdLength: 128,
