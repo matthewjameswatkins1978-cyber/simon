@@ -24,6 +24,10 @@ test("C1: contribution is frozen plain data with the maths identity", () => {
     "maths.signal",
     "maths.explain",
     "maths.export",
+    "maths.curves",
+    "maths.planar_predicates",
+    "maths.poisson_disc",
+    "maths.spring",
   ];
   assert.equal(c.pureLibraries.length, 0, "no competing registry: facade wiring is Antigravity's");
   assert.ok(Object.isFrozen(c));
@@ -81,6 +85,11 @@ test("C3: module surface re-export is complete (index pulls every engine)", asyn
     "explainGradient",
     "toCsv",
     "toJsonEvidence",
+    "resamplePolyline",
+    "orient2d",
+    "segmentIntersection",
+    "samplePoissonDisc2D",
+    "springTrajectory",
   ] as const;
   for (const name of mustExport) {
     assert.ok(typeof (mod as Record<string, unknown>)[name] === "function", `index must export ${name}`);

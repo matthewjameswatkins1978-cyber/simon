@@ -37,6 +37,11 @@ import { PIGMENT_FUNCTIONS } from "./pigment.js";
 import { PIXEL_FUNCTIONS } from "./pixel.js";
 import { SVG_FUNCTIONS } from "./svg.js";
 import { ANIMATION_FUNCTIONS } from "./animation.js";
+import { COMPOSITION_FUNCTIONS } from "./composition.js";
+import { GESTURE_FUNCTIONS } from "./gesture.js";
+import { GENERATIVE_FUNCTIONS } from "./generative.js";
+import { MUSIC_FUNCTIONS } from "./music.js";
+import { PERFORMANCE_FUNCTIONS } from "./performance.js";
 import { EYES_FUNCTIONS } from "./eyes.js";
 import { TYPE_SCENE } from "./element.js";
 
@@ -58,6 +63,11 @@ export const BABY_GRAPHICS_LIBRARY: PureLibrary = Object.freeze({
     ...PIXEL_FUNCTIONS,
     ...SVG_FUNCTIONS,
     ...ANIMATION_FUNCTIONS,
+    ...COMPOSITION_FUNCTIONS,
+    ...GESTURE_FUNCTIONS,
+    ...GENERATIVE_FUNCTIONS,
+    ...MUSIC_FUNCTIONS,
+    ...PERFORMANCE_FUNCTIONS,
     ...EYES_FUNCTIONS,
   ]) as readonly PureFnContract[],
 });

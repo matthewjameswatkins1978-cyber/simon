@@ -25,6 +25,10 @@ export * from "./complex.js";
 export * from "./vecmat.js";
 export * from "./stats.js";
 export * from "./signal.js";
+export * from "./curves.js";
+export * from "./predicates.js";
+export * from "./poisson.js";
+export * from "./spring.js";
 export * from "./explain.js";
 export * from "./export.js";
 
@@ -43,6 +47,18 @@ export const MATHS_FAILURE_CODES: readonly string[] = Object.freeze([
   "NOT_POWER_OF_TWO",
   "EMPTY",
   "RANGE",
+  "BAD_COUNT",
+  "BAD_SEED",
+  "BAD_STATE",
+  "BAD_DT",
+  "BAD_WAVEFORM",
+  "BAD_MODE",
+  "BAD_WINDOW",
+  "BAD_PATH",
+  "BAD_BEAT",
+  "EMPTY_PATH",
+  "DEGENERATE_PATH",
+  "BAD_TOLERANCE",
 ]);
 
 // ---------------------------------------------------------------------------
@@ -124,6 +140,42 @@ const FAMILY_SPECS: readonly FamilyOverlaySpec[] = Object.freeze([
     guarantees: [
       "FFT lengths are powers of two within a hard ceiling; the O(N log N) iteration count is fixed before running",
       "smoothed outputs are honest during warm-up (true means of the actual window, never silently scaled)",
+    ],
+  },
+  {
+    id: "maths.curves",
+    roles: ["geometry", "sampling"],
+    guarantees: [
+      "arc-length polyline resampling is bounded to 4096 input/output points, coordinates and total length <=1e6",
+      "count, spacing and fractions modes have explicit endpoint/closure rules; closed count/spacing never duplicates the closing sample",
+      "tangents are unit direction-of-travel vectors with deterministic vertex averaging; normals are left-hand perpendiculars",
+    ],
+  },
+  {
+    id: "maths.planar_predicates",
+    roles: ["geometry", "oracle"],
+    guarantees: [
+      "orientation and intersection classifications take an explicit positive caller tolerance and echo it; coordinates are never silently snapped",
+      "segment intersections distinguish none, point and collinearOverlap; polylines are bounded to 256 vertices and 4096 reported hits",
+      "polygon area/winding and boundary-aware point-in-polygon report signed/absolute area, orientation, winding and boundary location",
+    ],
+  },
+  {
+    id: "maths.poisson_disc",
+    roles: ["generator", "sampling"],
+    guarantees: [
+      "Bridson-style Poisson-disc sampling is bounded to extents <=4096, points <=4096, attempts <=1e6 and grid dimensions <=1e6 per axis",
+      "the initial point reuses std.rand Mulberry32 (identical to stats.sampleUniform) and replay is bit-identical for the same seed and spec",
+      "exhausted is true whenever maxPoints or maxAttempts capped the run before the active frontier emptied; toroidal mode uses minimum-image distance",
+    ],
+  },
+  {
+    id: "maths.spring",
+    roles: ["generator", "physics", "control"],
+    guarantees: [
+      "critically damped spring trajectory uses the exact closed form with omega=2*response/smoothTime and no per-frame trig",
+      "maxSpeed explicitly caps velocity and per-step displacement and reports every affected index in clampedSteps",
+      "steps are bounded to 16384 and settledStep is the first sample inside declared position/velocity tolerances or null",
     ],
   },
   {
