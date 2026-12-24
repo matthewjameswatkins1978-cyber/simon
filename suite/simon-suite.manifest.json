@@ -9,6 +9,8 @@
   },
   "integrationBranch": "integration/simon-0.2",
   "integratedFrom": {"baseline": "97940851e41d95d380c350f68196e0b6664bdaec", "prep": "9ddf22c84b3539b27a93c5bbbae16b174708828e"},
+  "candidateRevision": "4fcc8704b51a87f87855f6fc102ef328b05b7f07",
+  "receipt": "docs/SIMON-02-INTEGRATION-RECEIPT.md",
   "candidateOrder": ["baby-maths", "baby-connect", "baby-sound", "baby-graphics"],
   "packagingProposal": {
     "shape": "one monorepo package with independent optional subpath entrypoints; no new package split, no runtime dependencies",
