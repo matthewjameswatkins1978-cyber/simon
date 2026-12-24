@@ -9,6 +9,7 @@ import { resolve } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { importSoundAnimationFold } from "../src/baby/graphics/music.js";
+import { sampleGraphicsNames } from "./sampleGraphicsNames.js";
 
 interface SceneLike {
   kind: string;
@@ -113,4 +114,16 @@ test("the collection review keeps eight artworks and programmable studies togeth
   const grammar = review.pieces.find((piece) => piece.name.startsWith("A Grammar of Weather"));
   assert.ok(grammar);
   assert.ok(!grammar.warnings.some((warning) => warning.includes("WCAG")))
+});
+
+test("the AI-first capability reference exists and is complete over the live surface", () => {
+  const reference = readFileSync("docs/baby/AI-FIRST-GRAPHICS-REFERENCE.md", "utf8");
+  assert.ok(reference.includes("AI-First Capability Reference"));
+  assert.ok(reference.includes("measured"), "constraints must carry measured refusal evidence");
+  assert.ok(!reference.includes("neutralValue"), "probe harness artefacts must not leak into the reference");
+  // every library function has a heading in the reference
+  const fnNames = sampleGraphicsNames();
+  for (const name of fnNames) {
+    assert.ok(reference.includes(`### ${name}`), `reference must document ${name}`);
+  }
 });
