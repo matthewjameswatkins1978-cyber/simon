@@ -68,6 +68,7 @@ const frameworkDirs = {
 };
 const entries = {
   core: "dist/src/index.js",
+  "baby/registration": "dist/src/baby/registration.js",
   "baby-maths": "dist/src/baby/maths/index.js",
   "baby-connect": "dist/src/baby/connect/index.js",
   "baby-sound": "dist/src/baby/sound/index.js",
@@ -139,6 +140,25 @@ for (const combo of manifest.compatibilityMatrix) {
     missing.length === 0 && unexpected.length === 0,
     `loaded=[${loadedFrameworks.join(",")}] missing=[${missing.join(",")}] unexpected=[${unexpected.join(",")}]`);
   measurements.push({ id: combo.id, ...b, inputs: undefined });
+}
+
+// Selected-registration seam: registration + ONE selected contribution must not pull the other three frameworks.
+if (fs.existsSync(path.join(root, "dist/src/baby/registration.js"))) {
+  const code = [
+    'import { registerBabyContributions } from "./dist/src/baby/registration.js";',
+    'import { BABY_MATHS_CONTRIBUTION } from "./dist/src/baby/maths/index.js";',
+    'import { createDefaultEcosystem } from "./dist/src/library/registry.js";',
+    'const result = registerBabyContributions(createDefaultEcosystem(), [BABY_MATHS_CONTRIBUTION]);',
+    'export { result };',
+  ].join("\n");
+  const b = await bundle({ code });
+  const loaded = Object.entries(frameworkDirs)
+    .filter(([, prefix]) => b.inputs.some((p) => p.startsWith(prefix)))
+    .map(([mod]) => mod);
+  check("selected registration (maths) loads only baby-maths",
+    loaded.length === 1 && loaded[0] === "baby-maths",
+    `loaded=[${loaded.join(",")}]`);
+  measurements.push({ id: "selected-registration-maths", ...b, inputs: undefined });
 }
 
 const report = {

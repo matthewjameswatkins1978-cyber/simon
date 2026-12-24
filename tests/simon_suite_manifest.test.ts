@@ -45,6 +45,23 @@ test("shared contract ownership is singular: Connect owns clock/ParamRegistry/li
   assert.ok(manifest.knownMergeHazards.some((h: string) => h.includes("src/baby/maths/index.ts")));
 });
 
+test("selected registration seam imports no framework and keeps all-framework registry compatible", () => {
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+  assert.ok("./baby/registration" in pkg.exports, "selected registration entrypoint is exported");
+  const registration = fs.readFileSync(path.join(root, "src", "baby", "registration.ts"), "utf8");
+  assert.match(registration, /export function registerBabyContributions/);
+  for (const framework of ["maths", "connect", "sound", "graphics"]) {
+    assert.equal(
+      new RegExp(`from\\s+["']\\./${framework}`).test(registration),
+      false,
+      `registration.ts must not import baby/${framework}`,
+    );
+  }
+  const registry = fs.readFileSync(path.join(root, "src", "baby", "registry.ts"), "utf8");
+  assert.match(registry, /ALL_BABY_CONTRIBUTIONS/);
+  assert.match(registry, /createIntegratedBabyEcosystem/);
+  assert.match(registry, /registerBabyContributions/);
+});
 test("src/core and src/host remain free of node:* imports", () => {
   const offenders: string[] = [];
   const walk = (dir: string): string[] => {

@@ -104,7 +104,7 @@ Measured bundle footprints at baseline (esbuild ESM browser, minify + tree-shaki
 | --- | --- | --- |
 | Baseline core | `97940851e41d95d380c350f68196e0b6664bdaec` | Remote `main` verified; build pass; 798/798 tests; bench exit 0. |
 | Maths | `4ba22c0c419f6bc46388579cfbcf0f9bb5dbc97e` | Tested: build pass, 686/686. **Final SIMON-02-MATHS-FINAL pin pending. Do not integrate as final.** |
-| Connect | `baf99548d2f0b7d427f4aff65a59c6ef36a5a42b` | Tested: build pass, 617/617; supersedes `ce5b6c3`. Owns `simon.connect.live-envelope.v1`, SharedClock, ParamRegistry. |
+| Connect | `0f498677f44248c6fa2a7adf5414cf888137731b` | Tested: build pass, 618/618; supersedes `baf9954`/`b5c5447`/`ce5b6c3`. Owns `simon.connect.live-envelope.v1`, SharedClock, ParamRegistry; canonical fixture `tests/fixtures/live-envelope-v1-fixture.json` (19 envelopes, unchanged across baf9954..0f49867); `LiveEnvelopeSourceGate` (`stale_epoch | stale_seq | replay_or_reorder`). |
 | Sound | `7e2b7b331663c25441fc80b0e2a1fbf2e0695df8` | WIP repair: no final pin yet; consumes Connect envelope consumer-side; no new top-level exports planned. |
 | Graphics | `76282c0d1baca065c8916452c21280e9bf6454d6` | Final pushed head (remote verified); tested code `c16f363115f219cb1ea5a3ad1c006ccbe61bb49b`: 585/585 pass, bench exit 0, live-bindings replay/restore deterministic; receipt doc added at head. |
 
@@ -113,3 +113,26 @@ Measured bundle footprints at baseline (esbuild ESM browser, minify + tree-shaki
 - Final tested pin + receipt from **Maths** (SIMON-02-MATHS-FINAL WIP) and **Sound** (SIMON-02-SOUND-REPAIR WIP).
 - **Lucy Wave 2 merge authorization** before any specialist head is merged/cherry-picked onto `integration/simon-0.2`; this prep only prepared the branch and baseline.
 - On authorization: port order Maths→Connect→Sound→Graphics as own-delta rebases onto `97940851`, reconcile `package.json`, drop Graphics Maths duplicates, rerun full suite + qualification harness after each step, then independent review.
+## 10. Reuse-audit seam: selected registration without loading all frameworks
+
+Lucy reuse audit (`#8036095137`) noted `src/baby/registry.ts` statically imports all four framework contributions, so passing selected contributions alone does not prove unused frameworks are absent. Inventory confirmed:
+
+- Baseline `src/baby/registry.ts` imports `BABY_{MATHS,CONNECT,SOUND,GRAPHICS}_CONTRIBUTION` for `ALL_BABY_CONTRIBUTIONS` and the default argument of `createIntegratedBabyEcosystem`.
+- Minimal split applied on `integration/simon-0.2`:
+  - new `src/baby/registration.ts` exports `registerBabyContributions` + `IntegratedBabyRegistry` and imports **no** framework contribution;
+  - `src/baby/registry.ts` keeps `ALL_BABY_CONTRIBUTIONS` and `createIntegratedBabyEcosystem` unchanged in behaviour and re-exports the thin seam (backward compatible);
+  - `package.json` adds additive export `"./baby/registration"`.
+- Import-graph evidence (esbuild, baseline 0.1 tree + seam): `baby/registration` standalone bundle min 8374 B / gzip 3950 B / brotli 3308 B and contains 0 Baby framework inputs; registering only `BABY_MATHS_CONTRIBUTION` through the seam loads exactly `baby-maths` (min 168115 B / gzip 48349 B / brotli 41767 B) and no Connect/Sound/Graphics inputs. Existing `tests/baby_integration.test.ts` all-framework behaviour still passes.
+
+This addresses the audit seam for future selected-package consumption; all-framework `./baby/registry` remains available for compatibility.
+
+## 11. Peer assistance coordination state (one compact view)
+
+| Owner | Asked / dependency | State |
+| --- | --- | --- |
+| Graphics `76282c0` (tested code `c16f363`) | Review common discovery projection and actual frame adapter against Connect canonical fixture `tests/fixtures/live-envelope-v1-fixture.json` at Connect `0f49867`; model `LiveEnvelopeSourceGate` outcomes (`stale_epoch`, `stale_seq`, `replay_or_reorder`) if it gates input; drop duplicate Maths copies. | Requested via Intercom 2026-12-24; answer pending. |
+| Connect `0f498677f44248c6fa2a7adf5414cf888137731b` | Canonical fixture path + contract delta supplied; catalogue projection source is `LIVE_CAPABILITY_MATRIX`, `ParamRegistry.discover()`, `describePatch` (Connect makes no registry writes). | Fixture confirmed; tested 618/618. |
+| Maths `4ba22c0` (provisional) | Material missing evidence: contribution currently `pureLibraries: []`, no capability manifest; expose useful closed types/host-only exceptions through existing shared family structures with refusal probes; final pin pending. | Requested via Intercom; final pin pending. |
+| Sound `7e2b7b3` (provisional) | Material missing evidence: theory/realtime manifest not automatically projected by contribution; add shared-catalogue/grant-refusal evidence and urgent release/panic under queue pressure/stale epoch/disconnect vs Connect fixture; final pin pending. | Requested via Intercom; final pin pending. |
+
+No Wave 2/main merge authorization; no specialist worktrees modified.

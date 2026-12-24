@@ -8,7 +8,7 @@
   },
   "integrationBranch": "integration/simon-0.2",
   "manifestStatus": "prep",
-  "generatedAt": "2026-12-24T14:24:13.390Z",
+  "generatedAt": "2026-12-24T14:29:00.676Z",
   "checks": [
     {
       "name": "zero runtime dependencies",
@@ -44,6 +44,11 @@
       "name": "core-only bundle loads no Baby framework",
       "ok": true,
       "detail": "0 baby inputs"
+    },
+    {
+      "name": "baby/registration bundle loads no other Baby framework",
+      "ok": true,
+      "detail": "none"
     },
     {
       "name": "baby-maths bundle loads no other Baby framework",
@@ -89,6 +94,11 @@
       "name": "combination full-suite loads exactly baby-maths+baby-connect+baby-sound+baby-graphics",
       "ok": true,
       "detail": "loaded=[baby-maths,baby-connect,baby-sound,baby-graphics] missing=[] unexpected=[]"
+    },
+    {
+      "name": "selected registration (maths) loads only baby-maths",
+      "ok": true,
+      "detail": "loaded=[baby-maths]"
     }
   ],
   "measurements": [
@@ -97,6 +107,12 @@
       "minifiedBytes": 337331,
       "gzipBytes": 93771,
       "brotliBytes": 78693
+    },
+    {
+      "id": "baby/registration",
+      "minifiedBytes": 8374,
+      "gzipBytes": 3950,
+      "brotliBytes": 3308
     },
     {
       "id": "baby-maths",
@@ -151,6 +167,12 @@
       "minifiedBytes": 762535,
       "gzipBytes": 219728,
       "brotliBytes": 181190
+    },
+    {
+      "id": "selected-registration-maths",
+      "minifiedBytes": 168115,
+      "gzipBytes": 48349,
+      "brotliBytes": 41767
     }
   ],
   "failures": [],

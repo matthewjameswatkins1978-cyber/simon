@@ -141,6 +141,10 @@
       "types": "./dist/src/baby/registry.d.ts",
       "import": "./dist/src/baby/registry.js"
     },
+    "./baby/registration": {
+      "types": "./dist/src/baby/registration.d.ts",
+      "import": "./dist/src/baby/registration.js"
+    },
     "./baby/sound-host": {
       "types": "./dist/src/host/baby-sound-render.d.ts",
       "import": "./dist/src/host/baby-sound-render.js"

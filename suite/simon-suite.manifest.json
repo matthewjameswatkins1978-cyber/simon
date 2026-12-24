@@ -11,7 +11,7 @@
   "candidateOrder": ["baby-maths", "baby-connect", "baby-sound", "baby-graphics"],
   "packagingProposal": {
     "shape": "one monorepo package with independent optional subpath entrypoints; no new package split, no runtime dependencies",
-    "coreEntrypoints": [".", "./runtime", "./core", "./embedded", "./host", "./core-host", "./runtime-host", "./capabilities"],
+    "coreEntrypoints": [".", "./runtime", "./core", "./embedded", "./host", "./core-host", "./runtime-host", "./capabilities", "./baby/registration"],
     "optionalModuleEntrypoints": ["baby/maths", "baby/connect", "baby/sound", "baby/graphics"],
     "mandatoryBabyInCore": false
   },
@@ -20,6 +20,8 @@
       "owner": "baby-connect",
       "source": "src/baby/connect/live/{clock,params,live-envelope}.ts",
       "schemas": ["simon.connect.live-envelope.v1"],
+      "fixture": "tests/fixtures/live-envelope-v1-fixture.json (Connect pin 0f49867; also consumed by Sound/Graphics interop tests)",
+      "acceptanceGate": "LiveEnvelopeSourceGate: stale_epoch | stale_seq | replay_or_reorder",
       "note": "Connect owns the single clock, ParamRegistry and versioned live envelope; other modules consume, never fork."
     },
     "canonicalMaths": {
@@ -35,6 +37,12 @@
       "source": "src/baby/shared/* and src/baby/registry.ts",
       "note": "Reuse existing shared registry and BabyFrameworkContribution; no parallel registry."
     },
+    "selectedRegistration": {
+      "owner": "core/baby registration seam",
+      "source": "src/baby/registration.ts",
+      "entrypoint": "./baby/registration",
+      "note": "Thin registerBabyContributions seam imports no framework contribution; all-framework ./baby/registry (ALL_BABY_CONTRIBUTIONS, createIntegratedBabyEcosystem) remains backward-compatible."
+    },
     "descriptorProjection": {
       "owner": "baby-connect + mummy",
       "note": "One projection from CapabilityManifest/describe(); envelope kinds/ranges surface under exact v1 field names; rename only via new schema string."
@@ -44,7 +52,7 @@
     {
       "id": "core",
       "package": "simon-lang",
-      "entrypoints": [".", "./runtime", "./core", "./embedded", "./host", "./core-host", "./runtime-host"],
+      "entrypoints": [".", "./runtime", "./core", "./embedded", "./host", "./core-host", "./runtime-host", "./baby/registration"],
       "dependsOn": [],
       "pin": "97940851e41d95d380c350f68196e0b6664bdaec",
       "pinStatus": "baseline-verified",
@@ -66,9 +74,9 @@
       "entrypoints": ["./baby/connect"],
       "newEntrypointsOnPin": ["./baby/connect/live", "./live-host"],
       "dependsOn": ["core", "shared"],
-      "pin": "baf99548d2f0b7d427f4aff65a59c6ef36a5a42b",
+      "pin": "0f498677f44248c6fa2a7adf5414cf888137731b",
       "pinStatus": "tested-pin",
-      "receipt": "npm run build pass; npm test 617/617 pass; supersedes ce5b6c3",
+      "receipt": "npm run build pass; npm test 618/618 pass at 0f49867; supersedes baf9954/b5c5447/ce5b6c3; canonical fixture tests/fixtures/live-envelope-v1-fixture.json (19 envelopes, unchanged across baf9954..0f49867)",
       "notes": "Owns SharedClock, ParamRegistry and simon.connect.live-envelope.v1; no parallel registry."
     },
     {
