@@ -68,6 +68,53 @@ test("connect shared fixture (Connect commit baf9954): every envelope validates 
   assert.equal(byId.get("fx.mute.target")!.value, 1);
 });
 
+interface AdmissionVector {
+  id: string;
+  description?: string;
+  set: Record<string, unknown>;
+  remove: string[];
+  expected: "accept" | "reject";
+  value?: unknown;
+}
+
+interface AdmissionVectorFixture {
+  contract: string;
+  schema: string;
+  connectFinalPin: string;
+  base: Record<string, unknown>;
+  vectors: readonly AdmissionVector[];
+  rawVectors: readonly AdmissionVector[];
+}
+
+test("connect R1 admission vectors: canonical valid + refused vectors match Sound admission (and Connect final pin)", () => {
+  const fixture = JSON.parse(readFileSync(join(process.cwd(), "tests", "fixtures", "connect-admission-r1-vectors.json"), "utf8")) as AdmissionVectorFixture;
+  assert.equal(fixture.contract, "simon.sound.connect-admission-r1-vectors.v1");
+  assert.equal(fixture.schema, LIVE_ENVELOPE_SCHEMA);
+  assert.equal(fixture.connectFinalPin, "0ccf68ae564a17cc69a7a2481e2ba03e58b3c906");
+  assert.ok(fixture.vectors.length >= 60);
+  let accepts = 0; let rejects = 0;
+  for (const v of fixture.vectors) {
+    const ev: Record<string, unknown> = { ...fixture.base };
+    for (const k of v.remove) delete ev[k];
+    Object.assign(ev, v.set);
+    const err = validateRealtimeEvent(ev);
+    const accepted = err === null;
+    assert.equal(accepted, v.expected === "accept", `${v.id} expected ${v.expected} but got ${err ?? "accept"}`);
+    if (accepted) accepts++; else rejects++;
+  }
+  for (const v of fixture.rawVectors) {
+    assert.equal(validateRealtimeEvent(v.value) === null, false, `${v.id} must be rejected`);
+  }
+  // undefined raw input (not representable in JSON) is also rejected.
+  assert.notEqual(validateRealtimeEvent(undefined), null);
+  assert.ok(accepts > 10 && rejects > 30, `fixture has both valid (${accepts}) and refused (${rejects}) vectors`);
+  // The R1-F02 base and four one-at-a-time mutations are represented explicitly.
+  const byId = new Map(fixture.vectors.map((v) => [v.id, v]));
+  for (const id of ["base-valid", "sourceId-empty", "stale-neg", "priority-1e12", "id-1024"]) assert.ok(byId.has(id), `fixture includes ${id}`);
+  assert.equal(byId.get("base-valid")!.expected, "accept");
+  for (const id of ["sourceId-empty", "stale-neg", "priority-1e12", "id-1024"]) assert.equal(byId.get(id)!.expected, "reject");
+});
+
 test("connect interop fixture: actual Connect producer envelopes validate against Sound's consumer contract", () => {
   const fixture = loadFixture();
   assert.equal(fixture.contract, "simon.sound.connect-live-envelope.fixture.v1");

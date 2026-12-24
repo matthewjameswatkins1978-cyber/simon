@@ -373,6 +373,40 @@ if (typeof connect.LiveEnvelopeSourceGate === "function") {
   };
 }
 
+// --- Node: committed canonical admission vectors (valid + refused) accepted by both Connect and Sound ---
+{
+  const fixturePath = join(repo, "tests", "fixtures", "connect-admission-r1-vectors.json");
+  const fixture = JSON.parse(readFileSync(fixturePath, "utf8"));
+  const mismatches = [];
+  let accepts = 0; let rejects = 0;
+  const checkExpected = (id, ev, expected) => {
+    let connectErr = null;
+    try { connectErr = connect.validateLiveEnvelope(ev); } catch (err) { connectErr = `throw:${err instanceof Error ? err.message : String(err)}`; }
+    const soundErr = validateRealtimeEvent(ev);
+    const connectAccepted = connectErr === null || connectErr === undefined;
+    const soundAccepted = soundErr === null;
+    const wantAccepted = expected === "accept";
+    if (wantAccepted) accepts++; else rejects++;
+    if (connectAccepted !== wantAccepted || soundAccepted !== wantAccepted || connectAccepted !== soundAccepted) {
+      mismatches.push({ id, expected, connectErr, soundErr });
+    }
+  };
+  for (const v of fixture.vectors) {
+    const ev = { ...fixture.base };
+    for (const k of v.remove) delete ev[k];
+    Object.assign(ev, v.set);
+    checkExpected(v.id, ev, v.expected);
+  }
+  for (const v of fixture.rawVectors) checkExpected(v.id, v.value, v.expected);
+  result.checks.nodeAdmissionFixture = {
+    ok: mismatches.length === 0 && fixture.vectors.length >= 60,
+    fixture: "tests/fixtures/connect-admission-r1-vectors.json",
+    connectPin: fixture.connectFinalPin,
+    vectorCount: fixture.vectors.length + fixture.rawVectors.length,
+    accepts, rejects, mismatches,
+  };
+}
+
 // --- Emit committed fixture (only if requested) ---
 if (emitFixture) {
   const fixture = {
@@ -569,7 +603,7 @@ window.addEventListener("unhandledrejection", (e) => { result.unhandled = String
 result.ok = producerInvalid.length === 0 && soundValid.length === 0 &&
   !!result.checks.nodeOrdering?.ok && !!result.checks.nodeEngine?.ok && !!result.checks.nodeSafetyReserve?.ok &&
   !!result.checks.nodeMuteEpoch?.ok && !!result.checks.nodeGateParity?.ok && !!result.checks.nodeAdmissionParity?.ok &&
-  (result.checks.browser?.ok === true);
+  !!result.checks.nodeAdmissionFixture?.ok && (result.checks.browser?.ok === true);
 console.log(JSON.stringify(result, null, 2));
 try { rmSync(producerDir, { recursive: true, force: true }); } catch { /* ignore */ }
 process.exit(result.ok ? 0 : 1);
