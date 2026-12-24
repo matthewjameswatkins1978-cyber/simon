@@ -22,6 +22,9 @@ import {
   ALL_BUILTIN_COMPONENTS,
   connectRegistry,
 } from "../src/baby/connect/index.js";
+import { BABY_CONNECT_LIBRARY, envelopeCheckValue, TYPE_ENVELOPE_RECORD } from "../src/baby/connect/library.js";
+import { LIVE_ENVELOPE_SCHEMA, type LiveEnvelopeEvent } from "../src/baby/connect/live/live-envelope.js";
+import { DEFAULT_LIMITS, type PureFnContext, type SimonType, type SimonValue } from "../src/core/types.js";
 import { defineSubpatch, composeSubpatch } from "../src/baby/connect/subpatch.js";
 import {
   fingerprintRequest,
@@ -95,7 +98,9 @@ const DST_KERNEL: NodeKernel = (inputs) => new Map<string, SignalValue>([["out",
 test("BABY_CONNECT_CONTRIBUTION registers every built-in as a validated overlay", () => {
   const contribution = BABY_CONNECT_CONTRIBUTION;
   assert.equal(contribution.framework, "connect");
-  assert.equal(contribution.pureLibraries.length, 0, "no competing registry: facade wiring is Antigravity's");
+  assert.equal(contribution.pureLibraries.length, 1, "finite Connect ops projected through the shared pipeline (SIMON-02-INTEGRATE-001); no competing registry");
+  assert.equal(contribution.pureLibraries[0]!.id, "baby.connect");
+  assert.ok(contribution.capabilities && contribution.capabilities.capabilities.size >= 5, "granted host adapters projected as host-scoped capability entries");
   assert.equal(Object.keys(contribution.overlays).length, ALL_BUILTIN_COMPONENTS.length);
   assert.equal(ALL_BUILTIN_COMPONENTS.length, 25, "5 graph components + 20 adapters");
   assert.equal(typeof BABY_CONNECT_MANIFEST_DIGEST, "string");
@@ -108,6 +113,60 @@ test("BABY_CONNECT_CONTRIBUTION registers every built-in as a validated overlay"
     const errors = validateCreativeComponentContract(contract);
     assert.deepEqual(errors, [], `contract ${contract.componentId} invalid: ${errors.join("; ")}`);
     assert.ok(overlay.failureCodes && overlay.failureCodes.length > 10);
+  }
+});
+
+test("baby.connect@1 projection: pure ops are finite, refusals structured, capabilities host-scoped", () => {
+  const lib = BABY_CONNECT_LIBRARY;
+  assert.equal(lib.id, "baby.connect");
+  assert.equal(lib.version, "1");
+  assert.ok(lib.functions.length >= 4, "four finite pure ops");
+  const ctx = (used: { fuel: number; alloc: number }): PureFnContext => ({
+    burnFuel: (n) => void (used.fuel += n ?? 1),
+    alloc: (n) => void (used.alloc += n ?? 1),
+    limits: DEFAULT_LIMITS,
+  });
+  const used = { fuel: 0, alloc: 0 };
+  const byName = (name: string) => lib.functions.find((f) => f.name === name)!;
+  // envelope_priority: canonical ladder + structured refusal
+  const prio = byName("connect.envelope_priority");
+  assert.deepEqual(prio.impl(["mute"], ctx(used)), { ok: true, priority: 0, error: "" });
+  assert.deepEqual(prio.impl(["noteOff"], ctx(used)), { ok: true, priority: 2, error: "" });
+  const badKind = prio.impl(["wobble"], ctx(used)) as { ok: boolean; error: string };
+  assert.equal(badKind.ok, false);
+  assert.match(badKind.error, /unknown kind 'wobble'/);
+  const mute = { schema: LIVE_ENVELOPE_SCHEMA, seq: 11, onsetSample: 0, offsetInBlock: -1, kind: "mute", channel: 0, key: -1, value: 1, target: "", arrivalOrder: -1, id: "m", sourceId: "console", staleAfterFrames: -1, priority: 0, epoch: -1 } as LiveEnvelopeEvent;
+  const okReport = envelopeCheckValue(mute, ctx(used)) as { ok: boolean; error: string };
+  assert.equal(okReport.ok, true);
+  const badMute = { ...mute, value: 2 } as LiveEnvelopeEvent;
+  const badReport = envelopeCheckValue(badMute, ctx(used)) as { ok: boolean; error: string };
+  assert.equal(badReport.ok, false);
+  assert.match(badReport.error, /value 0 \(unmute\) or 1 \(mute\)/);
+  assert.equal((envelopeCheckValue("nope", ctx(used)) as { ok: boolean }).ok, false); // non-record structured refusal
+  // burns fuel: the impls are accountable pure functions, not free decorations
+  const before = used.fuel;
+  prio.impl(["mute"], ctx(used));
+  assert.ok(used.fuel > before);
+  // envelope_stale mirrors contract staleness rule
+  const stale = byName("connect.envelope_stale");
+  assert.equal(stale.impl([0, 4801, 4800], ctx(used)), true);
+  assert.equal(stale.impl([0, 4800, 4800], ctx(used)), false);
+  assert.equal(stale.impl([0, Number.NaN, 4800], ctx(used)), true);
+  // mask_frame bounds
+  const mask = byName("connect.mask_frame");
+  assert.deepEqual(mask.impl([0, 128], ctx(used)), { ok: true, error: "" });
+  assert.equal((mask.impl([128, 128], ctx(used)) as { ok: boolean }).ok, false);
+  assert.ok(used.fuel > 0, "fuel charged");
+  // canonical record type carries the final v1 field names only
+  const fields = Object.keys((TYPE_ENVELOPE_RECORD as Extract<SimonType, { kind: "record" }>).fields);
+  for (const f of ["schema", "seq", "onsetSample", "kind", "channel", "sourceId", "priority", "epoch"]) assert.ok(fields.includes(f), `field ${f}`);
+  // capability entries: host-scoped grants with explicit params/units, result action
+  const caps = BABY_CONNECT_CONTRIBUTION.capabilities!.capabilities;
+  for (const [name, c] of caps) {
+    assert.equal(c.result, "action");
+    assert.match(c.effect, /^live\./);
+    assert.ok(c.version === "1");
+    void name;
   }
 });
 
