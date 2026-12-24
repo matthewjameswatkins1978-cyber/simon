@@ -1,6 +1,6 @@
 {
   "schema": "simon.suite.manifest.v0.2",
-  "status": "prep",
+  "status": "integrated-candidate",
   "baseline": {
     "ref": "main",
     "sha": "97940851e41d95d380c350f68196e0b6664bdaec",
@@ -8,6 +8,7 @@
     "verifiedRemote": true
   },
   "integrationBranch": "integration/simon-0.2",
+  "integratedFrom": {"baseline": "97940851e41d95d380c350f68196e0b6664bdaec", "prep": "9ddf22c84b3539b27a93c5bbbae16b174708828e"},
   "candidateOrder": ["baby-maths", "baby-connect", "baby-sound", "baby-graphics"],
   "packagingProposal": {
     "shape": "one monorepo package with independent optional subpath entrypoints; no new package split, no runtime dependencies",
@@ -71,23 +72,23 @@
     {
       "id": "baby-connect",
       "package": "./baby/connect",
-      "entrypoints": ["./baby/connect"],
-      "newEntrypointsOnPin": ["./baby/connect/live", "./live-host"],
+      "entrypoints": ["./baby/connect", "./baby/connect/live", "./live-host"],
       "dependsOn": ["core", "shared"],
-      "pin": "0f498677f44248c6fa2a7adf5414cf888137731b",
-      "pinStatus": "tested-pin",
-      "receipt": "npm run build pass; npm test 618/618 pass at 0f49867; supersedes baf9954/b5c5447/ce5b6c3; canonical fixture tests/fixtures/live-envelope-v1-fixture.json (19 envelopes, unchanged across baf9954..0f49867)",
-      "notes": "Owns SharedClock, ParamRegistry and simon.connect.live-envelope.v1; no parallel registry."
+      "pin": "83143010d1c8d510477e91efaad253bf0e6233a1",
+      "pinStatus": "tested-pin-pushed",
+      "receipt": "npm run build pass; npm test 619/619 pass at 8314301; closes projection gap via shared registry: baby.connect 4 finite pure SIMON ops (envelope_priority/envelope_check/envelope_stale/mask_frame) + cap.baby.connect 7 granted host-scoped action adapters; supersedes 0f49867/baf9954/b5c5447/ce5b6c3; fixture tests/fixtures/live-envelope-v1-fixture.json byte-identical through 8314301",
+      "notes": "Owns SharedClock, ParamRegistry and simon.connect.live-envelope.v1; no parallel registry; no unsafe pure mutators."
     },
     {
       "id": "baby-sound",
       "package": "./baby/sound",
       "entrypoints": ["./baby/sound"],
       "dependsOn": ["core", "shared"],
-      "pin": "d93665f4889efa04c71ce2b86591d6270974d341",
+      "contractDependency": "baby-connect (simon.connect.live-envelope.v1; no runtime import)",
+      "pin": "817fcc7f86e7030c12b50eaf707d21e3992f3a12",
       "pinStatus": "tested-pin-pushed",
-      "receipt": "implementation 571464f08f2246245311d491924f68780331f3f1 + receipt/evidence d93665f; npm test 456/456 pass; doctor ok (14 modules, 164 symbols, 0 issues); creative suite 5/5; interop clean Connect baf9954 16 producer envelopes 0 invalid; 900s browser soak ok (wall 901.22s, 43256704 frames, 23194 envelopes, 0 invalid, 1 deadline miss max 3ms, mean 0.239ms p99 1ms; safety accepted 6394/processed 6345); bench Host LOC 10015, core 9806 unchanged; receipt docs/SIMON-SOUND-REPAIR-002-RECEIPT.md + docs/evidence/*",
-      "notes": "BABY_SOUND_CONTRIBUTION.capabilities = real REALTIME_CONTROL_MANIFEST (13 capabilities incl. get_state/get_contract) with overlays; grant refusal + accepted SIMON check->plan->run invocation proven; no new top-level exports; no cross-branch runtime import of Connect (interop script only); central default ecosystem registration left to integration."
+      "receipt": "implementation 7f1c72a + receipt/evidence 817fcc7; npm test 457/457 pass; doctor ok (14 modules, 164 symbols, 0 issues); creative 5/5; interop verified at Connect 0f49867 committed blob + canonical LiveEnvelopeSourceGate parity (10-step vector matched, 4/4 interop tests, shared 19-envelope fixture passes); 70s browser soak ok (wall 71.22s, 3418624 frames, 1694 envelopes, 0 invalid, 1 deadline miss max 3ms, mean 0.264ms p99 1ms; safety accepted 490 = processed 487 + pending 0 + clearedPendingSafety 3; accepted 1538 identity exact); bench Host LOC 10042, core 9806 unchanged; receipt docs/SIMON-SOUND-REPAIR-002-RECEIPT.md §9 + docs/evidence/*",
+      "notes": "BABY_SOUND_CONTRIBUTION.capabilities = real REALTIME_CONTROL_MANIFEST (13 capabilities incl. get_state/get_contract) with overlays; grant refusal + accepted SIMON check->plan->run invocation proven; explicit counters/identities separate panic-cleared pending from lost release; bounded LRU source gate (maxSources 128, max 1024) matches Connect; no new top-level exports; no cross-branch runtime import of Connect."
     },
     {
       "id": "baby-graphics",
@@ -103,6 +104,7 @@
   "compatibilityMatrix": [
     { "id": "core-only", "modules": ["core"], "expectNoBaby": true },
     { "id": "core-maths", "modules": ["core", "baby-maths"], "forbiddenFrameworks": ["connect", "sound", "graphics"] },
+    { "id": "core-maths-graphics", "modules": ["core", "baby-maths", "baby-graphics"], "forbiddenFrameworks": ["connect", "sound"] },
     { "id": "core-maths-connect", "modules": ["core", "baby-maths", "baby-connect"], "forbiddenFrameworks": ["sound", "graphics"] },
     { "id": "core-maths-sound", "modules": ["core", "baby-maths", "baby-sound"], "forbiddenFrameworks": ["connect", "graphics"] },
     { "id": "full-suite", "modules": ["core", "baby-maths", "baby-connect", "baby-sound", "baby-graphics"], "forbiddenFrameworks": [] }
@@ -115,7 +117,6 @@
     "Specialist branch tests were run on older baselines, not on 97940851; integrated tests must be rerun on integration/simon-0.2."
   ],
   "blockers": [
-    "All four tested pins collected: Maths 17c769d (impl 5aabf29c), Connect 0f49867, Sound d93665f (impl 571464f), Graphics 35b3a95 (impl 8699186).",
-    "Wave 2 merge authorization from Lucy still required before porting specialist heads onto integration/simon.0.2; no merges performed."
+    "Independent review by Lucy required before any release; main/release/publishing/POST expansion remain unauthorized and untouched."
   ]
 }

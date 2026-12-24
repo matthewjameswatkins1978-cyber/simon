@@ -12,7 +12,7 @@ test("simon 0.2 suite manifest keeps pinned prep contract and optional entrypoin
   const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
 
   assert.equal(manifest.schema, "simon.suite.manifest.v0.2");
-  assert.equal(manifest.status, "prep");
+  assert.equal(manifest.status, "integrated-candidate");
   assert.equal(manifest.baseline.sha, "97940851e41d95d380c350f68196e0b6664bdaec");
   assert.equal(manifest.packagingProposal.mandatoryBabyInCore, false);
   assert.deepEqual(manifest.candidateOrder, ["baby-maths", "baby-connect", "baby-sound", "baby-graphics"]);

@@ -66,6 +66,7 @@ const frameworkDirs = {
   "baby-sound": "dist/src/baby/sound/",
   "baby-graphics": "dist/src/baby/graphics/",
 };
+const allowedFrameworkDeps = { "baby-graphics": ["baby-maths"] };
 const entries = {
   core: "dist/src/index.js",
   "baby/registration": "dist/src/baby/registration.js",
@@ -114,15 +115,16 @@ for (const [id, entry] of Object.entries(entries)) {
     continue;
   }
   const b = await bundle({ code: importCode([entry]) });
+  const allowed = allowedFrameworkDeps[id] ?? [];
   const forbidden = Object.entries(frameworkDirs)
-    .filter(([mod]) => mod !== id)
+    .filter(([mod]) => mod !== id && !allowed.includes(mod))
     .filter(([, prefix]) => b.inputs.some((p) => p.startsWith(prefix)))
     .map(([mod]) => mod);
   const babyInputs = b.inputs.filter((p) => p.startsWith("dist/src/baby/")).length;
   if (id === "core") {
     check("core-only bundle loads no Baby framework", babyInputs === 0, `${babyInputs} baby inputs`);
   } else {
-    check(`${id} bundle loads no other Baby framework`, forbidden.length === 0, forbidden.join(", ") || "none");
+    check(`${id} bundle loads only allowed frameworks`, forbidden.length === 0, forbidden.length ? forbidden.join(", ") : (`allowed=[${allowed.join(",")}]`));
   }
   measurements.push({ id, ...b, inputs: undefined });
 }
