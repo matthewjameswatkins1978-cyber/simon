@@ -4,7 +4,8 @@
  * TypeScript does not turn the example layer into a runtime dependency.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+const existsFileSync = (p: string): boolean => existsSync(p);
 import { resolve } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
@@ -114,6 +115,32 @@ test("the collection review keeps eight artworks and programmable studies togeth
   const grammar = review.pieces.find((piece) => piece.name.startsWith("A Grammar of Weather"));
   assert.ok(grammar);
   assert.ok(!grammar.warnings.some((warning) => warning.includes("WCAG")))
+});
+
+test("the AI-first walkthrough demonstrates discovery, edits, shared parameter and replay", () => {
+  const report = JSON.parse(readFileSync(
+    "examples/baby/graphics/out/ai-first-walkthrough-report.json", "utf8",
+  )) as {
+    steps: {
+      A_discovery: { functionCount: number; entryCount: number; exampleEntry: { symbolId: string } };
+      B_create: { motifElements: number; eyes: { textObstructions: number } };
+      C_namedEdits: { selectedStipple: number; editsAsRecordTransformsOnly: boolean };
+      DE_parameter: { humanValue: number; sampledPressure: number };
+      F_previewCommitReplay: { deterministicReplay: boolean; committed: string[] };
+      G_structuredError: { code: string; message: string };
+    };
+  };
+  assert.equal(report.steps.A_discovery.functionCount, report.steps.A_discovery.entryCount);
+  assert.ok(report.steps.A_discovery.exampleEntry.symbolId.endsWith("#gfx.edit_element"));
+  assert.ok(report.steps.B_create.motifElements > 0);
+  assert.equal(report.steps.B_create.eyes.textObstructions, 0);
+  assert.ok(report.steps.C_namedEdits.selectedStipple > 100);
+  assert.equal(report.steps.C_namedEdits.editsAsRecordTransformsOnly, true);
+  assert.equal(report.steps.DE_parameter.humanValue, 0.4);
+  assert.equal(report.steps.DE_parameter.sampledPressure, 0.4);
+  assert.equal(report.steps.F_previewCommitReplay.deterministicReplay, true);
+  assert.ok(report.steps.F_previewCommitReplay.committed.every((file) => existsFileSync(file)));
+  assert.equal(report.steps.G_structuredError.code, "INVALID_ARGUMENT");
 });
 
 test("the AI-first capability reference exists and is complete over the live surface", () => {

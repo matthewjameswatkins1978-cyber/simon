@@ -1,0 +1,85 @@
+{
+  "note": "AI-first walkthrough evidence; every number below is produced by a live call above",
+  "steps": {
+    "A_discovery": {
+      "module": "baby.graphics",
+      "version": "1",
+      "functionCount": 113,
+      "entryCount": 113,
+      "exampleEntry": {
+        "symbolId": "baby.graphics#gfx.edit_element",
+        "signature": "gfx.edit_element(scene: { background: text, elements: list<{ content: text, cx: num, cy: num, fill: text, height: num, opacity: num, points: list<{ x: num, y: num }>, r: num, shape: text, size: num, stroke: text, strokeWidth: num, transform: text, width: num, x: num, x1: num, x2: num, y: num, y1: num, y2: num }>, kind: text }, index: num, patch: {  }) -> { background: text, elements: list<{ content: text, cx: num, cy: num, fill: text, height: num, opacity: num, points: list<{ x: num, y: num }>, r: num, shape: text, size: num, stroke: text, strokeWidth: num, transform: text, width: num, x: num, x1: num, x2: num, y: num, y1: num, y2: num }>, kind: text }",
+        "domains": [
+          "gfx"
+        ]
+      },
+      "semantic": {
+        "params": [
+          {
+            "name": "scene",
+            "type": "{ background: text, elements: list<{ content: text, cx: num, cy: num, fill: text, height: num, opacity: num, points: list<{ x: num, y: num }>, r: num, shape: text, size: num, stroke: text, strokeWidth: num, transform: text, width: num, x: num, x1: num, x2: num, y: num, y1: num, y2: num }>, kind: text }",
+            "meaning": "scene input",
+            "constraints": []
+          },
+          {
+            "name": "index",
+            "type": "num",
+            "meaning": "index input",
+            "constraints": []
+          },
+          {
+            "name": "patch",
+            "type": "{  }",
+            "meaning": "patch input",
+            "constraints": []
+          }
+        ],
+        "guarantees": [
+          "Replace named element fields by index in a copied scene: targeted art edit without regenerating the plate; fails closed on unknown fields, shape changes or invalid values"
+        ]
+      }
+    },
+    "B_create": {
+      "motifElements": 8,
+      "stippleAccepted": 234,
+      "eyes": {
+        "negativeSpace": 0.228,
+        "textObstructions": 0,
+        "elementCount": 242
+      }
+    },
+    "C_namedEdits": {
+      "selectedStipple": 234,
+      "sceneElementsBefore": 244,
+      "sceneElementsAfter": 244,
+      "editsAsRecordTransformsOnly": true
+    },
+    "DE_parameter": {
+      "parameterName": "pose.plate.pressure",
+      "unit": "normalized",
+      "minMax": [
+        0,
+        1
+      ],
+      "humanValue": 0.4,
+      "aiEquivalent": "gfx.scene_opacity(relit, 0.4)",
+      "sampleAtBeat": "1/1",
+      "sampledPressure": 0.4,
+      "note": "the human lane (swept stylus/MIDI pressure through Connect pose commands) and the AI lane (typed scale factor) land on the same normalized 0..1 parameter"
+    },
+    "F_previewCommitReplay": {
+      "svgBytes": 29744,
+      "committed": [
+        "examples/baby/graphics/out/ai-first-walkthrough.svg",
+        "examples/baby/graphics/out/ai-first-walkthrough.json",
+        "examples/baby/graphics/out/ai-first-walkthrough-undo-state.json"
+      ],
+      "deterministicReplay": true,
+      "undoScope": "host session (per contract section 9); Graphics states shown as discrete snapshots"
+    },
+    "G_structuredError": {
+      "code": "INVALID_ARGUMENT",
+      "message": "gfx.edit_element.elements[0].opacity must be in [0,1]"
+    }
+  }
+}
