@@ -66,7 +66,7 @@ const envelopeEvent = (overrides: Record<string, unknown> = {}): Record<string, 
 
 test("live surface is registered while all 113 prior operations remain discoverable", () => {
   const names = BABY_GRAPHICS_LIBRARY.functions.map((fn) => fn.name);
-  assert.equal(names.length, 118, "113 prior operations + 5 live operations");
+  assert.equal(names.length, 132, "113 prior operations + 5 live + 14 material operations");
   assert.equal(new Set(names).size, names.length, "operation names must stay unique");
   for (const name of [
     "gfx.get_element", "gfx.edit_element", "gfx.remove_element", "gfx.insert_element", "gfx.select_elements",

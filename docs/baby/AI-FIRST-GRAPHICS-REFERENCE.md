@@ -12,7 +12,7 @@ with an out-of-range value.
 ## How an AI discovers this instrument
 
 1. **Discover by meaning.** The library ecosystem projects every one of
-   the 118 pure functions into a catalogue entry
+   the 132 pure functions into a catalogue entry
    (deterministic signature, domains, roles, authority) plus a semantic
    contract (typed parameters with meanings, guarantees, failure codes,
    cost). Family overlays deepen annotations where art direction matters.
@@ -1638,6 +1638,179 @@ Refuses with (measured):
 - `height` → INVALID_ARGUMENT: gfx.live_frame.scene must be a graphic_scene
 - `heldSvg` → INVALID_ARGUMENT: gfx.live_frame.scene must be a graphic_scene
 - `controlsJson` → INVALID_ARGUMENT: gfx.live_frame.scene must be a graphic_scene
+
+## Material field, liquid light and temporal seam — bounded explicit state
+
+Bounded explicit-state 2D material field (<=40x40, <=1024 cells) with deterministic seed, economically bounded gesture injection, Heat/Viscosity/Diffusion/Agitation/Flow controls (normalized [0,1] with documented actual mappings/units), silent liquid-light recipe in three OKLab palettes, persistent trails using Maths expSmooth feedback, bounded field history (<=4 frames), explicit reset/clear and deterministic JSON checkpoint/restore. The host/Connect owns clocks, display/brightness/flash safety and physical installation safety; no strobe defaults, no real-time/physical-accuracy claims; reaction-diffusion deferred.
+
+### gfx.material_controls
+
+Machine-readable semantic control definitions for the material field: Heat, Viscosity, Diffusion, Agitation and Flow with normalized ranges, defaults and actual output mappings/units
+
+```
+gfx.material_controls() -> list<record{contract,name,field,label,unit,min,max,defaultValue,outputMin,outputMax,outputUnit,description}>
+```
+
+### gfx.material_field_create
+
+Create a deterministic bounded 2D material field (density, heat, flow) with seeded soft pigment pools; grid dims 4..40 and <=1024 cells
+
+```
+gfx.material_field_create(width: num, height: num, seed: num, heat: num) -> record{contract,version,width,height,step,seed,density,heat,flowX,flowY}
+```
+
+Refuses with (measured):
+- `width` → INVALID_ARGUMENT: gfx.material_field_create.width must be finite within [-100000, 100000], got NaN
+- `height` → INVALID_ARGUMENT: gfx.material_field_create.height must be finite within [-100000, 100000], got NaN
+- `seed` → INVALID_ARGUMENT: gfx.material_field_create.seed must be a non-negative safe integer, got NaN
+- `heat` → INVALID_ARGUMENT: gfx.material_field_create.heat must be finite within [-100000, 100000], got NaN
+
+### gfx.material_step
+
+One bounded material step: gesture injection, buoyancy/agitation/viscosity, semi-Lagrangian advection with uniform flow bias and explicit 5-point diffusion; deterministic explicit state with elapsed step counter
+
+```
+gfx.material_step(field: record{contract,version,width,height,step,seed,density,heat,flowX,flowY}, controls: record{heat,viscosity,diffusion,agitation,flow}, gestures: list<record{x,y,radius,ink,heat,force}>) -> record{contract,version,width,height,step,seed,density,heat,flowX,flowY}
+```
+
+Refuses with (measured):
+- `field` → INVALID_ARGUMENT: gfx.material_step.field.contract must be 'baby.graphics.material_field.v1'
+- `controls` → INVALID_ARGUMENT: gfx.material_step.field.contract must be 'baby.graphics.material_field.v1'
+- `gestures` → INVALID_ARGUMENT: gfx.material_step.field.contract must be 'baby.graphics.material_field.v1'
+
+### gfx.material_liquid_light
+
+Silent liquid-light recipe: render a material field as <=400 editable luminous circles in one of three OKLab palettes (laminar, plume, caustic); smooth opacity, no strobe defaults
+
+```
+gfx.material_liquid_light(field: record{contract,version,width,height,step,seed,density,heat,flowX,flowY}, style: text, width: num, height: num) -> record{kind,background,elements}
+```
+
+Refuses with (measured):
+- `field` → INVALID_ARGUMENT: gfx.material_liquid_light.field.contract must be 'baby.graphics.material_field.v1'
+- `style` → INVALID_ARGUMENT: gfx.material_liquid_light.field.contract must be 'baby.graphics.material_field.v1'
+- `width` → INVALID_ARGUMENT: gfx.material_liquid_light.field.contract must be 'baby.graphics.material_field.v1'
+- `height` → INVALID_ARGUMENT: gfx.material_liquid_light.field.contract must be 'baby.graphics.material_field.v1'
+
+### gfx.material_trails_create
+
+Create zeroed persistent-trail state matching a material field grid for feedback/decay composition
+
+```
+gfx.material_trails_create(field: record{contract,version,width,height,step,seed,density,heat,flowX,flowY}) -> record{contract,width,height,values}
+```
+
+Refuses with (measured):
+- `field` → INVALID_ARGUMENT: gfx.material_trails_create.field.contract must be 'baby.graphics.material_field.v1'
+
+### gfx.material_trails_step
+
+Advance persistent trails one frame with one-pole decay (Maths expSmooth semantics): persistence in [0,0.99], bounded and deterministic
+
+```
+gfx.material_trails_step(trails: record{contract,width,height,values}, field: record{contract,version,width,height,step,seed,density,heat,flowX,flowY}, persistence: num) -> record{contract,width,height,values}
+```
+
+Refuses with (measured):
+- `trails` → INVALID_ARGUMENT: gfx.material_trails_step.trails.contract must be 'baby.graphics.material_trails.v1'
+- `field` → INVALID_ARGUMENT: gfx.material_trails_step.trails.contract must be 'baby.graphics.material_trails.v1'
+- `persistence` → INVALID_ARGUMENT: gfx.material_trails_step.trails.contract must be 'baby.graphics.material_trails.v1'
+
+### gfx.material_trails_reset
+
+Clear persistent trails to zero on the same bounded grid (explicit reset)
+
+```
+gfx.material_trails_reset(trails: record{contract,width,height,values}) -> record{contract,width,height,values}
+```
+
+Refuses with (measured):
+- `trails` → INVALID_ARGUMENT: gfx.material_trails_reset.trails.contract must be 'baby.graphics.material_trails.v1'
+
+### gfx.material_history_create
+
+Create empty bounded material-frame history for a field grid; maxFrames integer 1..4
+
+```
+gfx.material_history_create(field: record{contract,version,width,height,step,seed,density,heat,flowX,flowY}, maxFrames: num) -> record{contract,width,height,maxFrames,count,frames}
+```
+
+Refuses with (measured):
+- `field` → INVALID_ARGUMENT: gfx.material_history_create.field.contract must be 'baby.graphics.material_field.v1'
+- `maxFrames` → INVALID_ARGUMENT: gfx.material_history_create.field.contract must be 'baby.graphics.material_field.v1'
+
+### gfx.material_history_push
+
+Push a field snapshot into bounded history (oldest evicted above maxFrames) with monotonic total count; pure and deterministic
+
+```
+gfx.material_history_push(history: record{contract,width,height,maxFrames,count,frames}, field: record{contract,version,width,height,step,seed,density,heat,flowX,flowY}) -> record{contract,width,height,maxFrames,count,frames}
+```
+
+Refuses with (measured):
+- `history` → INVALID_ARGUMENT: gfx.material_history_push.history.contract must be 'baby.graphics.material_history.v1'
+- `field` → INVALID_ARGUMENT: gfx.material_history_push.history.contract must be 'baby.graphics.material_history.v1'
+
+### gfx.material_history_reset
+
+Clear material history frames and count while keeping grid dimensions and maxFrames
+
+```
+gfx.material_history_reset(history: record{contract,width,height,maxFrames,count,frames}) -> record{contract,width,height,maxFrames,count,frames}
+```
+
+Refuses with (measured):
+- `history` → INVALID_ARGUMENT: gfx.material_history_reset.history.contract must be 'baby.graphics.material_history.v1'
+
+### gfx.material_trails_scene
+
+Render persistent trails as a transparent editable layer (<=400 circles) for compositing with liquid-light scenes via gfx.svg_composite/scene_opacity
+
+```
+gfx.material_trails_scene(trails: record{contract,width,height,values}, field: record{contract,version,width,height,step,seed,density,heat,flowX,flowY}, style: text, width: num, height: num) -> record{kind,background,elements}
+```
+
+Refuses with (measured):
+- `trails` → INVALID_ARGUMENT: gfx.material_trails_scene.trails.contract must be 'baby.graphics.material_trails.v1'
+- `field` → INVALID_ARGUMENT: gfx.material_trails_scene.trails.contract must be 'baby.graphics.material_trails.v1'
+- `style` → INVALID_ARGUMENT: gfx.material_trails_scene.trails.contract must be 'baby.graphics.material_trails.v1'
+- `width` → INVALID_ARGUMENT: gfx.material_trails_scene.trails.contract must be 'baby.graphics.material_trails.v1'
+- `height` → INVALID_ARGUMENT: gfx.material_trails_scene.trails.contract must be 'baby.graphics.material_trails.v1'
+
+### gfx.material_checkpoint_create
+
+Bundle field, trails and history on the same grid into one explicit deterministic checkpoint state record
+
+```
+gfx.material_checkpoint_create(field: record{contract,version,width,height,step,seed,density,heat,flowX,flowY}, trails: record{contract,width,height,values}, history: record{contract,width,height,maxFrames,count,frames}) -> record{contract,field,trails,history}
+```
+
+Refuses with (measured):
+- `field` → INVALID_ARGUMENT: gfx.material_checkpoint_create.field.contract must be 'baby.graphics.material_field.v1'
+- `trails` → INVALID_ARGUMENT: gfx.material_checkpoint_create.field.contract must be 'baby.graphics.material_field.v1'
+- `history` → INVALID_ARGUMENT: gfx.material_checkpoint_create.field.contract must be 'baby.graphics.material_field.v1'
+
+### gfx.material_checkpoint_export
+
+Deterministic canonical JSON checkpoint export for bundled material field, trails and history state
+
+```
+gfx.material_checkpoint_export(checkpoint: record{contract,field,trails,history}) -> text
+```
+
+Refuses with (measured):
+- `checkpoint` → INVALID_ARGUMENT: gfx.material_checkpoint_export.checkpoint.contract must be 'baby.graphics.material_checkpoint.v1'
+
+### gfx.material_checkpoint_import
+
+Validate and restore a bundled material checkpoint from JSON text; rejects malformed, non-finite, oversize or out-of-range state deterministically
+
+```
+gfx.material_checkpoint_import(json: text) -> record{contract,field,trails,history}
+```
+
+Refuses with (measured):
+- `json` → SIZE_LIMIT: gfx.material_checkpoint_import.json must contain 1..4000000 characters
 
 ## Named-part edits and selection — inspect, change, insert, remove, select
 
