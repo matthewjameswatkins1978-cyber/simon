@@ -333,6 +333,7 @@ export async function collectAllBenchmarks() {
     capabilities: await measureBundleSize("src/host/reference-capabilities.ts"),
     edtAtlasTooling: await measureBundleSize("src/host/edt-atlas.ts"),
     audioRenderTooling: await measureBundleSize("src/host/audio-capabilities.ts"),
+    dspReuseTooling: await measureBundleSize("src/host/baby-sound-dsp.ts"),
     musicVoicingTooling: await measureBundleSize("src/stdlib/music-voicing.ts"),
     cartridgeTooling: await measureBundleSize("src/cartridge/index.ts"),
     stdlibAll: await measureBundleSize("src/stdlib/index.ts"),

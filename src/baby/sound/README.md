@@ -39,6 +39,10 @@ Host additions (SIMON-SOUND-THEORY-INSTRUMENTS-002):
   registry, next-integration decision matrix (Signalsmith/FluCoMa/Beat This!/Basic Pitch/
   source separation), and in-house tempo/beat + monophonic pitch baselines.
 - `schema/baby-sound-animation-fold.schema.json` — Graphics fold contract schema.
+- `src/host/baby-sound-effects.ts` — audited MIT DSP effects (DaisySP SVF/delay/chorus/phaser, Dattorro reverb, mda dynamics/Leslie, Airwindows tape), typed stereo block contract (prepare/process/reset/parameter/bypass/dry-wet, latency/tail/state budget) and standalone effects rack (instrument inserts, pre/post, sends, parallel branches, master).
+- `src/host/baby-sound-oscillators.ts` — three-slot oscillator bank (Plaits-inspired band-limited analogue, FM/PM, wavetable/user-table, deterministic noise) with dual main/aux stereo paths and phase offsets.
+- `src/host/baby-sound-granular.ts` — Clouds-inspired granular capture buffer/freeze processor with deterministic seed and overlap-add grains.
+- `src/host/baby-sound-dsp.ts` — unified re-export surface for the above; attribution in `THIRD_PARTY_NOTICES.md`.
 
 ## Artificial Ears inventory (all labelled estimates, never hearing)
 
