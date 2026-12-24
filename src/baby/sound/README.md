@@ -44,6 +44,15 @@ Host additions (SIMON-SOUND-THEORY-INSTRUMENTS-002):
 - `src/host/baby-sound-granular.ts` — Clouds-inspired granular capture buffer/freeze processor with deterministic seed and overlap-add grains.
 - `src/host/baby-sound-dsp.ts` — unified re-export surface for the above; attribution in `THIRD_PARTY_NOTICES.md`.
 
+Realtime / AudioWorklet layer (SIMON-SOUND-REALTIME-003):
+
+- `src/host/baby-sound-realtime-events.ts` — Connect-aligned timestamped `ScheduledAudioEvent` contract (`onsetSample`, `offsetInBlock`, `seq`, `sourceId`, capture kinds + parameter/patchChange/panic/mute/suspend/resume), bounded preallocated event queue with deterministic `(offset, priority, seq, arrival)` ordering, per-source stale seq watermarks, staleAfterFrames age rejection, late policies (`drop` default, `applyAtBlockStart`, `reject`), overflow policies, MIDI CC mapping table and pitch-bend normalization.
+- `src/host/baby-sound-realtime-engine.ts` — optional realtime engine: preallocated stereo scratch buffers, voice pool (max voices + bounded steal-tail reserve), deterministic voice stealing, ADSR + sustain pedal + safe release/panic/mute, pitch bend, modulation LFO, expression, microtonal cents, 13 playable patches (three-oscillator house synth, analogue, FM/PM, wavetable, noise, synth bass, acoustic piano, tine/reed electric pianos, drawbar organ, digital drum kit with hat choke, authorised sample playback, granular cloud), live effects rack with smoothed parameter automation and safe patch changes.
+- `src/host/baby-sound-realtime-controls.ts` — AI-first discovery/control API: every meaningful instrument/effect/rack/granular/master parameter is machine-readable (path, group, kind, unit, range, current value, default, smoothing) with clamped safe set, read-only status, grant-checked `createRealtimeControlHost(engine, grants)`, `REALTIME_CONTROL_MANIFEST` and capability executors.
+- `src/host/baby-sound-realtime-worklet.ts` + `src/host/baby-sound-realtime-browser.ts` — AudioWorkletProcessor entry (actual device sample rate, variable render quantum, preallocated processing, optional throttled telemetry, timing distribution with declared warmup) and browser host (`AudioContext`/`AudioWorkletNode`, message/request bridge, latency separation). Offline `RealtimeEngine.process` remains usable without a browser.
+- `exhibit/realtime.html` + `exhibit/realtime.ts` + build script `scripts/build-realtime-host.mjs` — minimal diagnostic host (activation, patch selection, note/offset input, live controls, meters, status/latency estimates, master/mute/panic, Connect bridge hook).
+- `benchmarks/realtime-qualification.ts`, `scripts/browser-realtime-check.mjs`, `scripts/browser-diagnostic-check.mjs` — performance and live AudioWorklet/browser qualification.
+
 ## Artificial Ears inventory (all labelled estimates, never hearing)
 
 | Where | What |

@@ -81,9 +81,13 @@ export interface OscillatorBankState {
   readonly seed: number;
 }
 
+export type OscillatorSlotField = "enabled" | "level" | "pan" | "phaseOffset" | "phaseOffsetRight" | "detuneCents" | "path" | "timbre" | "morph" | "harmonics" | "fmRatio" | "fmIndex" | "fmFeedback";
+
 export interface OscillatorBank {
   readonly config: OscillatorBankConfig;
   setSlot(index: number, config: OscillatorSlotConfig | undefined): void;
+  /** Allocation-free live update of a numeric/boolean/path slot field (realtime-safe). */
+  setSlotField(index: number, field: OscillatorSlotField, value: number | boolean | string): void;
   getSlot(index: number): Readonly<Required<Pick<OscillatorSlotConfig, "type" | "enabled" | "level" | "pan" | "phaseOffset" | "phaseOffsetRight" | "detuneCents" | "path" | "timbre" | "morph" | "harmonics" | "fmRatio" | "fmIndex" | "fmFeedback">>> & { readonly wavetableKind: "builtin" | "morph" | "user" };
   prepare(sampleRate: number, maxBlockFrames: number): void;
   reset(): void;
@@ -198,7 +202,8 @@ function buildUserTableMips(table: Float32Array): readonly Float32Array[] {
 // Slot runtime state
 // ---------------------------------------------------------------------------
 
-type NormalizedSlot = Required<Pick<OscillatorSlotConfig, "type" | "enabled" | "level" | "pan" | "phaseOffset" | "phaseOffsetRight" | "detuneCents" | "path" | "timbre" | "morph" | "harmonics" | "fmRatio" | "fmIndex" | "fmFeedback">> & { readonly wavetableKind: "builtin" | "morph" | "user"; readonly wavetableId?: BuiltinWavetableId; readonly userMips?: readonly Float32Array[] };
+type MutableSlotFields = { -readonly [K in "type" | "enabled" | "level" | "pan" | "phaseOffset" | "phaseOffsetRight" | "detuneCents" | "path" | "timbre" | "morph" | "harmonics" | "fmRatio" | "fmIndex" | "fmFeedback"]: Required<Pick<OscillatorSlotConfig, K>>[K] };
+type NormalizedSlot = MutableSlotFields & { readonly wavetableKind: "builtin" | "morph" | "user"; readonly wavetableId?: BuiltinWavetableId; readonly userMips?: readonly Float32Array[] };
 
 function norm01(name: string, value: unknown, def: number): number {
   if (value === undefined) return def;
@@ -215,11 +220,11 @@ function normRange(name: string, value: unknown, min: number, max: number, def: 
 
 function normalizeSlot(config: OscillatorSlotConfig | undefined): NormalizedSlot {
   if (config === undefined) {
-    return Object.freeze({
+    return {
       type: "analog" as const, enabled: false, level: 0, pan: 0, phaseOffset: 0, phaseOffsetRight: 0, detuneCents: 0,
       path: "main" as const, timbre: 0.5, morph: 0.5, harmonics: 0.5, fmRatio: 2, fmIndex: 2, fmFeedback: 0,
       wavetableKind: "morph" as const,
-    });
+    };
   }
   if (!config || typeof config !== "object") bad("INVALID_OSCILLATOR", "slot config must be an object");
   const type = config.type;
@@ -249,14 +254,14 @@ function normalizeSlot(config: OscillatorSlotConfig | undefined): NormalizedSlot
     if (config.wavetable !== undefined) {
       if (typeof config.wavetable === "string") {
         if (!(BUILTIN_ORDER as readonly string[]).includes(config.wavetable)) bad("INVALID_WAVETABLE", `unknown builtin wavetable '${config.wavetable}'. Known: ${BUILTIN_ORDER.join(", ")}`);
-        return Object.freeze({ ...base, wavetableKind: "builtin" as const, wavetableId: config.wavetable as BuiltinWavetableId });
+        return { ...base, wavetableKind: "builtin" as const, wavetableId: config.wavetable as BuiltinWavetableId };
       }
       const table = resampleToTable(config.wavetable as ArrayLike<number>);
-      return Object.freeze({ ...base, wavetableKind: "user" as const, userMips: buildUserTableMips(table) });
+      return { ...base, wavetableKind: "user" as const, userMips: buildUserTableMips(table) };
     }
-    return Object.freeze({ ...base, wavetableKind: "morph" as const });
+    return { ...base, wavetableKind: "morph" as const };
   }
-  return Object.freeze({ ...base, wavetableKind: "morph" as const });
+  return { ...base, wavetableKind: "morph" as const };
 }
 
 interface SlotRuntime {
@@ -393,11 +398,48 @@ export function createOscillatorBank(config: OscillatorBankConfig): OscillatorBa
       if (!Number.isFinite(sr) || sr < OSCILLATOR_LIMITS.minSampleRate || sr > OSCILLATOR_LIMITS.maxSampleRate) bad("INVALID_SAMPLE_RATE", "sampleRate out of bounds");
       if (!isInt(maxBlock) || maxBlock < 1 || maxBlock > OSCILLATOR_LIMITS.maxBlockFrames) bad("INVALID_BLOCK_SIZE", "maxBlockFrames out of bounds");
       sampleRate = sr; maxBlockFrames = maxBlock;
+      buildBuiltinTables(); // warm wavetable cache outside the realtime process path
       prepared = true;
       bank.reset();
     },
     reset(): void {
-      for (let i = 0; i < runtimes.length; i++) runtimes[i] = makeRuntime(i, runtimes[i]!.cfg);
+      // Allocation-free in-place reset so realtime voices can retrigger without GC pressure.
+      for (let i = 0; i < runtimes.length; i++) {
+        const rt = runtimes[i]!;
+        const cfg = rt.cfg;
+        rt.phaseL = cfg.phaseOffset % 1; rt.phaseR = cfg.phaseOffsetRight % 1;
+        rt.auxPhaseL = cfg.phaseOffset % 1; rt.auxPhaseR = cfg.phaseOffsetRight % 1;
+        rt.modPhaseL = cfg.phaseOffset % 1; rt.modPhaseR = cfg.phaseOffsetRight % 1;
+        rt.prevSampleL = 0; rt.prevSampleR = 0;
+        rt.noiseStateL = (seed ^ Math.imul(0x9e3779b9, i + 1)) >>> 0 || 0x9e3779b9;
+        rt.noiseStateR = (seed ^ 0x85ebca6b ^ Math.imul(0x9e3779b9, i + 1)) >>> 0 || 0x85ebca6b;
+        rt.noiseLpL = 0; rt.noiseLpR = 0;
+        rt.subPhaseL = cfg.phaseOffset % 1; rt.subPhaseR = cfg.phaseOffsetRight % 1;
+      }
+    },
+    setSlotField(index: number, field: OscillatorSlotField, value: number | boolean | string): void {
+      if (!isInt(index) || index < 0 || index >= OSCILLATOR_LIMITS.maxSlots) bad("INVALID_SLOT", `slot index must be 0..${OSCILLATOR_LIMITS.maxSlots - 1}`);
+      const cfg = runtimes[index]!.cfg;
+      switch (field) {
+        case "enabled":
+          if (typeof value !== "boolean") bad("INVALID_PARAMETER", "enabled must be boolean");
+          cfg.enabled = value as boolean; break;
+        case "level": cfg.level = norm01("level", value, cfg.level); break;
+        case "pan": cfg.pan = normRange("pan", value, -1, 1, cfg.pan); break;
+        case "phaseOffset": cfg.phaseOffset = normRange("phaseOffset", value, 0, 1, cfg.phaseOffset); break;
+        case "phaseOffsetRight": cfg.phaseOffsetRight = normRange("phaseOffsetRight", value, 0, 1, cfg.phaseOffsetRight); break;
+        case "detuneCents": cfg.detuneCents = normRange("detuneCents", value, -OSCILLATOR_LIMITS.maxDetuneCents, OSCILLATOR_LIMITS.maxDetuneCents, cfg.detuneCents); break;
+        case "path":
+          if (value !== "main" && value !== "aux" && value !== "both") bad("INVALID_PARAMETER", "path must be main, aux or both");
+          cfg.path = value as OscillatorPath; break;
+        case "timbre": cfg.timbre = norm01("timbre", value, cfg.timbre); break;
+        case "morph": cfg.morph = norm01("morph", value, cfg.morph); break;
+        case "harmonics": cfg.harmonics = norm01("harmonics", value, cfg.harmonics); break;
+        case "fmRatio": cfg.fmRatio = normRange("fmRatio", value, 0.25, OSCILLATOR_LIMITS.maxFmRatio, cfg.fmRatio); break;
+        case "fmIndex": cfg.fmIndex = normRange("fmIndex", value, 0, OSCILLATOR_LIMITS.maxFmIndex, cfg.fmIndex); break;
+        case "fmFeedback": cfg.fmFeedback = normRange("fmFeedback", value, -1, 1, cfg.fmFeedback); break;
+        default: bad("INVALID_PARAMETER", `unknown oscillator slot field '${String(field)}'`);
+      }
     },
     renderBlock(frequencyHz: number, main: StereoBlockIO, frames: number, aux?: StereoBlockIO): void {
       if (!prepared) bad("NOT_PREPARED", "call prepare before renderBlock");

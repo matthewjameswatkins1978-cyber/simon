@@ -83,6 +83,8 @@ export interface EffectProcessor {
   readonly id: string;
   readonly type: EffectType;
   readonly descriptor: EffectDescriptor;
+  readonly mix: number;
+  readonly bypass: boolean;
   prepare(sampleRate: number, maxBlockFrames: number): void;
   reset(): void;
   setParameter(name: string, value: number): void;
