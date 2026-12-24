@@ -70,6 +70,20 @@ export const LIVE_ENVELOPE_PRIORITY = Object.freeze({
 
 export const LIVE_ENVELOPE_DEFAULT_STALE_FRAMES = 4800;
 
+/**
+ * Canonical admission limits for v1 envelopes (SIMON-02-CONNECT-REVIEW-R1 F02).
+ * Mirroring Sound's consumer bounds (maxSourceId/maxId 128, maxPriorityMagnitude
+ * 1e6, maxBlockFrames 8192, maxStaleAfterFrames 480000) so admission is one
+ * shared policy; the host may not silently widen them.
+ */
+export const LIVE_ENVELOPE_LIMITS = Object.freeze({
+  maxSourceIdLength: 128,
+  maxIdLength: 128,
+  maxPriorityMagnitude: 1e6,
+  maxBlockFrames: 8192,
+  maxStaleAfterFrames: 480000,
+} as const);
+
 const SEVEN_BIT_KINDS: ReadonlySet<LiveEnvelopeKind> = new Set(["noteOn", "noteOff", "controlChange", "channelPressure"]);
 /** Kinds whose semantic value could not be represented by a numeric key/value: they carry `target` instead. */
 const VALUELESS_BUTTON_KINDS: ReadonlySet<LiveEnvelopeKind> = new Set(["panic", "suspend", "resume"]);
@@ -110,16 +124,34 @@ export interface LiveEnvelopeEvent {
 
 /** Validate one envelope; returns an error message or null. Never coerces. */
 export function validateLiveEnvelope(ev: LiveEnvelopeEvent): string | null {
+  if (typeof ev !== "object" || ev === null || Array.isArray(ev)) return "event must be a canonical record";
   if (ev.schema !== LIVE_ENVELOPE_SCHEMA) return `schema must be ${LIVE_ENVELOPE_SCHEMA}`;
   if (!Number.isSafeInteger(ev.seq) || ev.seq < 0) return "seq must be a non-negative safe integer";
   if (!Number.isSafeInteger(ev.onsetSample) || ev.onsetSample < 0) return "onsetSample must be a non-negative safe integer";
   if (!Number.isInteger(ev.channel) || ev.channel < 0 || ev.channel > 15) return "channel must be integer 0..15";
-  if (ev.offsetInBlock !== undefined && (!Number.isSafeInteger(ev.offsetInBlock) || ev.offsetInBlock < 0)) {
-    return "offsetInBlock must be a non-negative safe integer";
+  if (typeof ev.sourceId !== "string" || ev.sourceId.length === 0 || ev.sourceId.length > LIVE_ENVELOPE_LIMITS.maxSourceIdLength) {
+    return `sourceId must be a non-empty string of at most ${LIVE_ENVELOPE_LIMITS.maxSourceIdLength} characters`;
+  }
+  if (ev.id !== undefined && (typeof ev.id !== "string" || ev.id.length > LIVE_ENVELOPE_LIMITS.maxIdLength)) {
+    return `id must be a string of at most ${LIVE_ENVELOPE_LIMITS.maxIdLength} characters`;
+  }
+  if (ev.offsetInBlock !== undefined) {
+    if (!Number.isSafeInteger(ev.offsetInBlock) || ev.offsetInBlock < 0 || ev.offsetInBlock > LIVE_ENVELOPE_LIMITS.maxBlockFrames) {
+      return `offsetInBlock must be a non-negative safe integer <= ${LIVE_ENVELOPE_LIMITS.maxBlockFrames}`;
+    }
+  }
+  if (ev.staleAfterFrames !== undefined) {
+    if (!Number.isSafeInteger(ev.staleAfterFrames) || ev.staleAfterFrames < 0 || ev.staleAfterFrames > LIVE_ENVELOPE_LIMITS.maxStaleAfterFrames) {
+      return `staleAfterFrames must be a non-negative safe integer <= ${LIVE_ENVELOPE_LIMITS.maxStaleAfterFrames}`;
+    }
+  }
+  if (ev.priority !== undefined && (typeof ev.priority !== "number" || !Number.isFinite(ev.priority) || Math.abs(ev.priority) > LIVE_ENVELOPE_LIMITS.maxPriorityMagnitude)) {
+    return `priority must be finite with magnitude <= ${LIVE_ENVELOPE_LIMITS.maxPriorityMagnitude}`;
   }
   const v = ev.value as number | undefined;
   const k = ev.key as number | undefined;
   const kind = ev.kind;
+  if (typeof kind !== "string") return "kind must be a string";
   if (ev.target !== undefined && (typeof ev.target !== "string" || ev.target.length === 0 || ev.target.length > 256)) {
     return "target must be a non-empty string of at most 256 characters";
   }
@@ -148,7 +180,10 @@ export function validateLiveEnvelope(ev: LiveEnvelopeEvent): string | null {
     if (v === undefined || !Number.isInteger(v) || !MUTE_VALUE_SET.has(v)) return "mute requires value 0 (unmute) or 1 (mute)";
     return null;
   }
-  if (kind === "pitchBend") return badInt(v, 0, 16383, "value");
+  if (kind === "pitchBend") {
+    if (k !== undefined) return "pitchBend carries no key";
+    return badInt(v, 0, 16383, "value");
+  }
   if (kind === "polyPressure") {
     return intInRange(k, 0, 127, "key") ? badInt(v, 0, 16383, "value") : badInt(k, 0, 127, "key");
   }

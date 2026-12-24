@@ -82,7 +82,8 @@ test("live envelope v1: mint from ScheduledAudioEvent, validate kind-dependent r
   bad({ seq: -1 }, /seq/);
   bad({ channel: 16 }, /channel/);
   bad({ kind: "panic", value: 0, key: 0 }, /carries no/);
-  bad({ kind: "pitchBend", value: 16384 }, /0\.\.16383/);
+  bad({ kind: "pitchBend", value: 16384, key: undefined }, /0\.\.16383/);
+  bad({ kind: "pitchBend", key: 60, value: 60 }, /pitchBend carries no key/);
   bad({ kind: "parameter", value: NaN }, /finite/);
   bad({ kind: "channelPressure", value: 200 }, /0\.\.127/);
   bad({ kind: "programChange", key: 3, value: 5 }, /not key/);

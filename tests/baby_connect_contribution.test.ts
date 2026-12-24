@@ -22,7 +22,8 @@ import {
   ALL_BUILTIN_COMPONENTS,
   connectRegistry,
 } from "../src/baby/connect/index.js";
-import { BABY_CONNECT_LIBRARY, envelopeCheckValue, TYPE_ENVELOPE_RECORD } from "../src/baby/connect/library.js";
+import { envelopeCheckValue, TYPE_ENVELOPE_RECORD } from "../src/baby/connect/library.js";
+import { BABY_CONNECT_ADAPTERS } from "../src/baby/connect/library.js";
 import { LIVE_ENVELOPE_SCHEMA, type LiveEnvelopeEvent } from "../src/baby/connect/live/live-envelope.js";
 import { DEFAULT_LIMITS, type PureFnContext, type SimonType, type SimonValue } from "../src/core/types.js";
 import { defineSubpatch, composeSubpatch } from "../src/baby/connect/subpatch.js";
@@ -33,11 +34,11 @@ import {
   RECORDING_SCHEMA,
 } from "../src/baby/connect/record.js";
 import { executePatch, type ExecuteRequest, type NodeKernel, type SignalValue } from "../src/baby/connect/execute.js";
-import type {
-  ConnectComponentContract,
-  ConnectNode,
-  PatchGraph,
-} from "../src/baby/connect/types.js";
+import type { ConnectComponentContract, ConnectNode, PatchGraph } from "../src/baby/connect/types.js";
+import { BABY_CONNECT_LIBRARY } from "../src/baby/connect/library.js";
+import { createConnectHost } from "../src/host/baby-connect-capabilities.js";
+import { run } from "../src/host/runner.js";
+import type { HostGrants } from "../src/host/runner.js";
 
 const TIMEBASE: Timebase = {
   tempoBpm: { n: 120, d: 1 },
@@ -135,10 +136,10 @@ test("baby.connect@1 projection: pure ops are finite, refusals structured, capab
   const badKind = prio.impl(["wobble"], ctx(used)) as { ok: boolean; error: string };
   assert.equal(badKind.ok, false);
   assert.match(badKind.error, /unknown kind 'wobble'/);
-  const mute = { schema: LIVE_ENVELOPE_SCHEMA, seq: 11, onsetSample: 0, offsetInBlock: -1, kind: "mute", channel: 0, key: -1, value: 1, target: "", arrivalOrder: -1, id: "m", sourceId: "console", staleAfterFrames: -1, priority: 0, epoch: -1 } as LiveEnvelopeEvent;
+  const mute = { schema: LIVE_ENVELOPE_SCHEMA, seq: 11, onsetSample: 0, kind: "mute", channel: 0, sourceId: "console", has_value: true, value: 1 } as unknown as LiveEnvelopeEvent;
   const okReport = envelopeCheckValue(mute, ctx(used)) as { ok: boolean; error: string };
-  assert.equal(okReport.ok, true);
-  const badMute = { ...mute, value: 2 } as LiveEnvelopeEvent;
+  assert.equal(okReport.ok, true, `canonical presence-form mute must pass: ${okReport.error}`);
+  const badMute = { ...mute, value: 2 } as unknown as LiveEnvelopeEvent;
   const badReport = envelopeCheckValue(badMute, ctx(used)) as { ok: boolean; error: string };
   assert.equal(badReport.ok, false);
   assert.match(badReport.error, /value 0 \(unmute\) or 1 \(mute\)/);
@@ -166,8 +167,40 @@ test("baby.connect@1 projection: pure ops are finite, refusals structured, capab
     assert.equal(c.result, "action");
     assert.match(c.effect, /^live\./);
     assert.ok(c.version === "1");
-    void name;
+    // R1-F01: one namespace separator only (grammar-compatible names).
+    assert.equal((name.match(/\./g) ?? []).length, 1, `capability name ${name} must be one-dot`);
+    assert.ok(name.startsWith("connect."));
+    void c;
   }
+});
+
+test("R1-F01/F03: connect.* actions check, plan and run with grants; deny without grants; lossless envelope dispatch", () => {
+  const envelopeRecord = `{ schema: "simon.connect.live-envelope.v1", seq: 7, onsetSample: 0, kind: "parameter", channel: 0, sourceId: "review", has_offset: false, offsetInBlock: 0, has_key: false, key: 0, has_value: true, value: -1, has_target: true, target: "sound.pan", has_arrival_order: false, arrivalOrder: 0, has_id: false, id: "", has_stale_frames: false, staleAfterFrames: 0, has_priority: true, priority: -3, has_epoch: false, epoch: 0 }`;
+  const src = `on go() -> { state: num, actions: list<action> } {
+  { state: 0, actions: [connect.clock_set_tempo(120), connect.envelope_dispatch(${envelopeRecord})] }
+}`;
+  const checked = check(src, { manifest: BABY_CONNECT_ADAPTERS });
+  assert.equal(checked.diagnostics.length, 0, `SIMON check must accept one-dot names: ${JSON.stringify(checked.diagnostics)}`);
+  // plan and execute the REAL actions on the wired host (grants on -> state changes)
+  const host = createConnectHost({ timebase: { tempoBpm: { n: 120, d: 1 }, meter: { num: 4, den: 4, beatUnit: "quarter" as const }, ppq: 480, sampleRate: 48000, fps: 24 } });
+  assert.equal(checked.status, "valid");
+  const planned = plan(checked, "go");
+  assert.ok(planned.ok, `plan must succeed: ${JSON.stringify((planned as { error?: unknown }).error)}`);
+  const runOk = run({ ok: true, actions: planned.actions }, host.manifest, host.grants, host.executors);
+  assert.equal(runOk.status, "ok");
+  assert.equal(runOk.executedCount, 2);
+  // actual state change: live tempo override applied, envelope admitted (dispatch log)
+  assert.deepEqual({ bpm: host.clock.liveTempoBpm!.n, dd: host.clock.liveTempoBpm!.d }, { bpm: 120, dd: 1 });
+  assert.equal(host.dispatches.length, 1, "one dispatch attempt logged");
+  assert.deepEqual({ accepted1: host.dispatches[0]!.accepted, reason1: host.dispatches[0]!.reason }, { accepted1: true, reason1: "" });
+  // deny path: revoked grants -> zero effects, unchanged state
+  const hostDenied = createConnectHost({ timebase: { tempoBpm: { n: 120, d: 1 }, meter: { num: 4, den: 4, beatUnit: "quarter" as const }, ppq: 480, sampleRate: 48000, fps: 24 } });
+  const noGrants: HostGrants = { allowedCapabilities: new Set(), allowedEffects: new Set(), maxActions: 256, maxPayloadBytes: 65536 };
+  const runDenied = run({ ok: true, actions: planned.actions }, hostDenied.manifest, noGrants, hostDenied.executors);
+  assert.equal(runDenied.status, "denied");
+  assert.equal(runDenied.executedCount, 0);
+  assert.equal(hostDenied.clock.liveTempoBpm, null); // tempo unchanged
+  assert.equal(hostDenied.dispatches.length, 0); // no admission attempts
 });
 
 test("contribution Layer C examples are executable Simon sources, not concepts", () => {
