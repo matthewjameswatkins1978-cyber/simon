@@ -39,13 +39,28 @@ const gitText = (cwd, gitArgs) => {
   try { return execFileSync("git", ["-C", cwd, ...gitArgs], { encoding: "utf8" }).trim(); } catch { return ""; }
 };
 const connectSha = gitText(connectDir, ["rev-parse", "HEAD"]);
-const connectDirty = gitText(connectDir, ["status", "--porcelain"]).length > 0;
+const connectWorktreeDirty = gitText(connectDir, ["status", "--porcelain"]).length > 0;
 const soundSha = gitText(repo, ["rev-parse", "HEAD"]);
 const soundDirty = gitText(repo, ["status", "--porcelain"]).length > 0;
 
-// Load the actual Connect producer module (esbuild in-memory, no write).
+// Load the ACTUAL Connect producer source at the pinned commit: prefer the
+// committed git blob (git show <sha>:path) so unrelated worktree edits in the
+// sibling checkout can never leak into the verification, falling back to the
+// worktree file only when git is unavailable.
+let producerContents = null;
+let usedCommittedBlob = false;
+try {
+  producerContents = execFileSync("git", ["-C", connectDir, "show", `${connectSha}:src/baby/connect/live/live-envelope.ts`], { encoding: "utf8" });
+  usedCommittedBlob = true;
+} catch { producerContents = readFileSync(connectEntry, "utf8"); }
+const producerDir = mkdtempSync(join(tmpdir(), "simon-connect-producer-"));
+const producerPath = join(producerDir, "live-envelope.ts");
+writeFileSync(producerPath, producerContents);
+const connectDirty = usedCommittedBlob ? false : connectWorktreeDirty;
+
+// Bundle the pinned Connect producer module (esbuild in-memory).
 const connectBuilt = await build({
-  entryPoints: [connectEntry], bundle: true, format: "esm", platform: "neutral",
+  entryPoints: [producerPath], bundle: true, format: "esm", platform: "neutral",
   write: false, target: "es2022",
 });
 const connectCode = connectBuilt.outputFiles[0].text;
@@ -94,8 +109,10 @@ for (const e of minted) {
 }
 const result = {
   contract: "simon.sound.connect-interop.v1",
-  connectSha, connectDirty, soundSha, soundDirty,
-  producerModule: connectEntry,
+  connectSha, connectWorktreeDirty, connectDirty, soundSha, soundDirty,
+  producerModule: "src/baby/connect/live/live-envelope.ts",
+  producerSource: usedCommittedBlob ? "git-show committed blob at connectSha" : "worktree file",
+  producerPath,
   schema: connect.LIVE_ENVELOPE_SCHEMA,
   mintedCount: minted.length,
   producerInvalid,
@@ -183,6 +200,48 @@ const result = {
   };
 }
 
+// --- Node: source-gate parity with Connect LiveEnvelopeSourceGate (epoch + LRU + refusal reasons) ---
+if (typeof connect.LiveEnvelopeSourceGate === "function") {
+  const gate = new connect.LiveEnvelopeSourceGate(2);
+  const q = new RealtimeEventQueue({ capacity: 32, maxSources: 2 });
+  const mk = (id, src, seqv, epoch) => connect.makeLiveEnvelope(
+    { id, kind: "noteOn", channel: 0, key: 60, value: 100, onsetSample: 0, sourceId: src },
+    seqv,
+    epoch === undefined ? {} : { epoch },
+  );
+  const vector = [
+    ["a1", "a", 1, 1], ["b1", "b", 1, 1], ["a2", "a", 2, 1], ["c1", "c", 1, 1],
+    ["b1-again", "b", 1, 1], ["b1-replay", "b", 1, 1], ["b1-noepoch-replay", "b", 1, undefined],
+    ["a9", "a", 9, 1], ["d1-epoch2", "d", 1, 2], ["a1-epoch1-stale", "a", 1, 1],
+  ];
+  const steps = [];
+  let parity = true;
+  for (const [id, src, seqv, epoch] of vector) {
+    const ev = mk(id, src, seqv, epoch);
+    const gateReason = gate.check(ev);
+    const soundRes = q.enqueue(ev);
+    const soundReason = soundRes.accepted ? null : soundRes.reason;
+    const match = gateReason === soundReason;
+    if (!match) parity = false;
+    steps.push({ id, gateReason, soundReason, match });
+  }
+  const trackedMatch = gate.trackedSources === q.stats().activeSources;
+  const lastMatch = gate.lastSeq("d") === q.lastSeq("d") && gate.lastSeq("a") === q.lastSeq("a") && gate.epoch === q.epoch;
+  const evictionsMatch = q.stats().sourceEvictions === 3;
+  result.checks.nodeGateParity = {
+    ok: parity && trackedMatch && lastMatch && evictionsMatch,
+    connectGate: "LiveEnvelopeSourceGate(capacity=2)",
+    steps,
+    trackedSources: { gate: gate.trackedSources, sound: q.stats().activeSources, match: trackedMatch },
+    lastSeq: { gateD: gate.lastSeq("d"), soundD: q.lastSeq("d"), gateA: gate.lastSeq("a"), soundA: q.lastSeq("a"), match: lastMatch },
+    epoch: { gate: gate.epoch, sound: q.epoch },
+    sourceEvictions: q.stats().sourceEvictions,
+    evictionsMatch,
+  };
+} else {
+  result.checks.nodeGateParity = { ok: false, skipped: true, reason: "Connect LiveEnvelopeSourceGate not exported by this producer pin" };
+}
+
 // --- Emit committed fixture (only if requested) ---
 if (emitFixture) {
   const fixture = {
@@ -192,6 +251,7 @@ if (emitFixture) {
       producer: "matthewjameswatkins1978-cyber/simon baby/connect-001",
       producerModule: "src/baby/connect/live/live-envelope.ts",
       producerSha: connectSha,
+      producerSource: usedCommittedBlob ? "git-show committed blob at producerSha" : "worktree file",
       producerWorktreeDirty: connectDirty,
       generatedBy: "scripts/connect-sound-interop-check.mjs --emit-fixture",
     },
@@ -232,7 +292,7 @@ if (runBrowser) {
 import { createBrowserRealtimeHost } from ${JSON.stringify(join(repo, "src", "host", "baby-sound-realtime-browser.ts").replace(/\\\\/g, "/"))};
 import {
   LIVE_ENVELOPE_SCHEMA, LiveEnvelopeSequencer, makeLiveEnvelope, validateLiveEnvelope, compareLiveEnvelopes,
-} from ${JSON.stringify(connectEntry.replace(/\\\\/g, "/"))};
+} from ${JSON.stringify(producerPath.replace(/\\\\/g, "/"))};
 const result: Record<string, unknown> = { stages: [] as string[] };
 window.addEventListener("error", (e) => { result.windowError = String(e.message); });
 window.addEventListener("unhandledrejection", (e) => { result.unhandled = String(e.reason); });
@@ -377,6 +437,7 @@ window.addEventListener("unhandledrejection", (e) => { result.unhandled = String
 
 result.ok = producerInvalid.length === 0 && soundValid.length === 0 &&
   !!result.checks.nodeOrdering?.ok && !!result.checks.nodeEngine?.ok && !!result.checks.nodeSafetyReserve?.ok &&
-  !!result.checks.nodeMuteEpoch?.ok && (result.checks.browser?.ok === true);
+  !!result.checks.nodeMuteEpoch?.ok && !!result.checks.nodeGateParity?.ok && (result.checks.browser?.ok === true);
 console.log(JSON.stringify(result, null, 2));
+try { rmSync(producerDir, { recursive: true, force: true }); } catch { /* ignore */ }
 process.exit(result.ok ? 0 : 1);

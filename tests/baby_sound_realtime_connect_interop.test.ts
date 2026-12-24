@@ -48,12 +48,17 @@ test("connect shared fixture (Connect commit baf9954): every envelope validates 
   assert.equal(staleSameEpoch.reason, "stale_seq");
   assert.equal(q.enqueue(byId.get("fx.epoch2.noteOn")!).accepted, true);
   assert.equal(byId.get("fx.epoch2.noteOn")!.seq, 0, "epoch 2 resets seq to 0");
-  // Epoch 1 event from the same source after epoch 2 is stale.
+  // Epoch 1 event after global epoch 2 is stale (canonical global epoch gate).
   const staleEpoch = q.enqueue({ ...byId.get("fx.noteOn.1")!, seq: 99, epoch: 1 });
   assert.equal(staleEpoch.accepted, false);
   assert.equal(staleEpoch.reason, "stale_epoch");
-  // Independent source (connect.console) keeps its own epoch/seq watermark.
-  assert.equal(q.enqueue(byId.get("fx.panic.1")!).accepted, true);
+  // Even another source's epoch-1 envelope is stale after global epoch 2.
+  const staleConsole = q.enqueue(byId.get("fx.panic.1")!);
+  assert.equal(staleConsole.accepted, false);
+  assert.equal(staleConsole.reason, "stale_epoch");
+  // In its own stream, connect.console epoch 1 is accepted normally.
+  const qConsole = new RealtimeEventQueue({ capacity: 8 });
+  assert.equal(qConsole.enqueue(byId.get("fx.panic.1")!).accepted, true);
   // Legacy no-epoch event continues on the current (epoch 2) watermark, so seq 17 is accepted.
   assert.equal(q.enqueue(byId.get("fx.legacy.noepoch")!).accepted, true);
   // mute on/off/target semantics are explicit value 0|1; target is accepted and ignored.

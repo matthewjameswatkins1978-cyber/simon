@@ -63,7 +63,7 @@ export const REALTIME_EVENT_LIMITS = Object.freeze({
   maxQueueCapacity: 4096,
   defaultSafetyReserve: 64,
   maxSafetyReserve: 256,
-  defaultMaxSources: 256,
+  defaultMaxSources: 128,
   maxSources: 1024,
   maxSourceIdLength: 128,
   maxIdLength: 128,
@@ -252,7 +252,7 @@ export function describeRealtimeEventContract(): Record<string, unknown> {
     requiredFields: Object.freeze(["schema", "seq", "onsetSample", "kind", "channel", "sourceId"]),
     fields: Object.freeze({
       seq: { type: "safeInteger", min: 0, max: Number.MAX_SAFE_INTEGER, note: "monotonic per source/epoch; exhaustion requires a new epoch" },
-      epoch: { type: "safeInteger", min: 0, optional: true, note: "lower epoch rejected as stale; higher epoch adopts fresh session and resets seq watermark" },
+      epoch: { type: "safeInteger", min: 0, optional: true, note: "global transport epoch: lower epoch rejected as stale_epoch; higher epoch adopts fresh session and clears every tracked source seq watermark; absent keeps current watermarks (Connect LiveEnvelopeSourceGate semantics)" },
       onsetSample: { type: "safeInteger", unit: "frames", min: 0 },
       offsetInBlock: { type: "safeInteger", unit: "frames", min: 0, max: REALTIME_EVENT_LIMITS.maxBlockFrames, optional: true },
       staleAfterFrames: { type: "safeInteger", unit: "frames", min: 0, max: REALTIME_EVENT_LIMITS.maxStaleAfterFrames, optional: true },
@@ -267,6 +267,12 @@ export function describeRealtimeEventContract(): Record<string, unknown> {
     priorityLadder: LIVE_ENVELOPE_PRIORITY,
     ordering: "sample offset, priority ascending, seq ascending, arrival order, id",
     mute: "explicit state value 0|1 (no toggle, no key)",
+    sourceGate: Object.freeze({
+      epoch: "global transport epoch; higher clears all tracked source watermarks",
+      seq: "per-source last accepted seq; seq <= last refuses stale_seq when epoch is present, replay_or_reorder when epoch is absent",
+      tracking: "bounded LRU map sourceId -> lastSeq (maxSources, default 128); at capacity the least-recently-seen source is evicted (counted sourceEvictions), never refusing an event for source-map capacity",
+      accounting: "acceptedSafety = processedSafety + pendingSafety + clearedPendingSafety (safety events are never late-dropped, age-expired or overflow-evicted; clearPending/panic counts explicit)",
+    }),
     safetyCritical: Object.freeze(["noteOff", "controlChange CC64 sustain", "controlChange CC120 all-sound-off", "controlChange CC123 all-notes-off", "panic", "mute", "suspend", "resume"]),
     limits: REALTIME_EVENT_LIMITS,
     latePolicies: Object.freeze(["drop", "applyAtBlockStart", "reject"]),
@@ -276,6 +282,6 @@ export function describeRealtimeEventContract(): Record<string, unknown> {
       late: "Safety events are applied at block start instead of being dropped/rejected as late or stale.",
       overflow: "On safety overflow the queue raises a transition flag and the engine performs an emergency all-notes-off.",
     }),
-    rejectionCodes: Object.freeze(["invalid", "stale_seq", "stale_epoch", "queue_full", "source_limit", "batch_limit", "safety_overflow"]),
+    rejectionCodes: Object.freeze(["invalid", "stale_seq", "replay_or_reorder", "stale_epoch", "queue_full", "batch_limit", "safety_overflow"]),
   });
 }

@@ -71,7 +71,7 @@ test("realtime events: stale seq per source and staleAfterFrames age rejection",
   assert.equal(q.enqueue({ kind: "noteOn", seq: 10, key: 60, value: 100, onsetSample: 0, sourceId: "connect" }).accepted, true);
   const stale = q.enqueue({ kind: "noteOn", seq: 9, key: 62, value: 100, onsetSample: 0, sourceId: "connect" });
   assert.equal(stale.accepted, false);
-  assert.equal(stale.reason, "stale_seq");
+  assert.equal(stale.reason, "replay_or_reorder"); // no epoch present: canonical Connect gate refuses replay/reorder
   const duplicate = q.enqueue({ kind: "noteOn", seq: 10, key: 62, value: 100, onsetSample: 0, sourceId: "connect" });
   assert.equal(duplicate.accepted, false);
   // independent source has own seq watermark
@@ -79,7 +79,7 @@ test("realtime events: stale seq per source and staleAfterFrames age rejection",
   // age stale: onset 0, block starts at 6000, default staleAfter 4800
   q.beginBlock(6000, 128);
   while (q.nextDue() !== null) { /* drained? age stale should remove before due */ }
-  assert.equal(q.stats().rejectedStale >= 1, true);
+  assert.equal(q.stats().expiredStale >= 1, true);
   // late event inside stale window is dropped by default policy
   const q2 = new RealtimeEventQueue({ latePolicy: "drop" });
   q2.enqueue({ kind: "controlChange", key: 1, value: 64, onsetSample: 100, sourceId: "c" });
