@@ -49,6 +49,18 @@ import {
 export const GRAPHICS_LIVE_BINDINGS_CONTRACT = "baby.graphics.live_bindings.v1";
 export const GRAPHICS_LIVE_FRAME_CONTRACT = "baby.graphics.live_frame.v1";
 export const LIVE_ENVELOPE_SCHEMA = "simon.connect.live-envelope.v1";
+/**
+ * Canonical Connect live-envelope v1 admission limits (R1-F02 parity).
+ * Mirrors Connect LIVE_ENVELOPE_LIMITS and Sound REALTIME_EVENT_LIMITS; kept
+ * local to preserve the no-Connect-import structural adapter boundary.
+ */
+export const LIVE_ENVELOPE_LIMITS = Object.freeze({
+  maxSourceIdLength: 128,
+  maxIdLength: 128,
+  maxPriorityMagnitude: 1e6,
+  maxBlockFrames: 8192,
+  maxStaleAfterFrames: 480000,
+} as const);
 export const MAX_LIVE_BINDINGS = MAX_ELEMENTS * 2;
 export const MAX_LIVE_VALUES = MAX_ELEMENTS * 2;
 export const MAX_LIVE_ENVELOPE_EVENTS = 4096;
@@ -417,18 +429,30 @@ export function liveEnvelopeValues(eventsRaw: unknown): readonly GraphicsLivePar
       fail("INVALID_ARGUMENT", `${label}[${index}].channel must be an integer in [0,15]`);
     }
     if (ev.offsetInBlock !== undefined &&
-        (!Number.isSafeInteger(ev.offsetInBlock) || (ev.offsetInBlock as number) < 0)) {
-      fail("INVALID_ARGUMENT", `${label}[${index}].offsetInBlock must be a non-negative safe integer`);
+        (!Number.isSafeInteger(ev.offsetInBlock) || (ev.offsetInBlock as number) < 0 ||
+         (ev.offsetInBlock as number) > LIVE_ENVELOPE_LIMITS.maxBlockFrames)) {
+      fail("INVALID_ARGUMENT", `${label}[${index}].offsetInBlock must be a non-negative safe integer <= ${LIVE_ENVELOPE_LIMITS.maxBlockFrames}`);
+    }
+    if (ev.staleAfterFrames !== undefined &&
+        (!Number.isSafeInteger(ev.staleAfterFrames) || (ev.staleAfterFrames as number) < 0 ||
+         (ev.staleAfterFrames as number) > LIVE_ENVELOPE_LIMITS.maxStaleAfterFrames)) {
+      fail("INVALID_ARGUMENT", `${label}[${index}].staleAfterFrames must be a non-negative safe integer <= ${LIVE_ENVELOPE_LIMITS.maxStaleAfterFrames}`);
     }
     if (ev.priority !== undefined &&
-        (typeof ev.priority !== "number" || !Number.isFinite(ev.priority))) {
-      fail("INVALID_ARGUMENT", `${label}[${index}].priority must be finite when present`);
+        (typeof ev.priority !== "number" || !Number.isFinite(ev.priority) ||
+         Math.abs(ev.priority as number) > LIVE_ENVELOPE_LIMITS.maxPriorityMagnitude)) {
+      fail("INVALID_ARGUMENT", `${label}[${index}].priority must be finite with magnitude <= ${LIVE_ENVELOPE_LIMITS.maxPriorityMagnitude}`);
     }
     if (ev.arrivalOrder !== undefined && !Number.isSafeInteger(ev.arrivalOrder)) {
       fail("INVALID_ARGUMENT", `${label}[${index}].arrivalOrder must be a safe integer when present`);
     }
-    if (typeof ev.sourceId !== "string" || ev.sourceId.length === 0) {
-      fail("INVALID_ARGUMENT", `${label}[${index}].sourceId must be a non-empty string`);
+    if (typeof ev.sourceId !== "string" || ev.sourceId.length === 0 ||
+        ev.sourceId.length > LIVE_ENVELOPE_LIMITS.maxSourceIdLength) {
+      fail("INVALID_ARGUMENT", `${label}[${index}].sourceId must be a non-empty string of at most ${LIVE_ENVELOPE_LIMITS.maxSourceIdLength} characters`);
+    }
+    if (ev.id !== undefined &&
+        (typeof ev.id !== "string" || ev.id.length > LIVE_ENVELOPE_LIMITS.maxIdLength)) {
+      fail("INVALID_ARGUMENT", `${label}[${index}].id must be a string of at most ${LIVE_ENVELOPE_LIMITS.maxIdLength} characters`);
     }
     if (ev.epoch !== undefined && (!Number.isSafeInteger(ev.epoch) || (ev.epoch as number) < 0)) {
       fail("INVALID_ARGUMENT", `${label}[${index}].epoch must be a non-negative safe integer when present`);

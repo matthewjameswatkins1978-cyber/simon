@@ -401,7 +401,7 @@ export const BABY_GRAPHICS_OVERLAYS: Readonly<Record<string, ContractOverlay>> =
     paramConstraints: {
       events: [
         "JSON text 1..1000000 chars; array 0..4096 events",
-        "consumed kind=parameter events: schema simon.connect.live-envelope.v1, named string target 1..256 chars, key absent, finite value, seq non-negative safe int, onsetSample non-negative safe int, channel 0..15, non-empty sourceId, optional epoch non-negative safe int, optional offsetInBlock non-negative safe int, optional priority finite, optional arrivalOrder safe int",
+        "consumed kind=parameter events: schema simon.connect.live-envelope.v1, named string target 1..256 chars, key absent, finite signed value (negative preserved; Graphics binding enforces [0,1] later), seq non-negative safe int, onsetSample non-negative safe int, channel 0..15, sourceId non-empty string 1..128 chars, optional id string <=128 chars, optional epoch non-negative safe int, optional offsetInBlock non-negative safe int <=8192, optional staleAfterFrames safe int 0..480000, optional priority finite with magnitude <=1000000 (signed allowed), optional arrivalOrder signed safe int",
         "non-parameter kinds (noteOn/noteOff/controlChange/pitchBend/channelPressure/polyPressure/programChange/patchChange/mute/panic/suspend/resume) and key-addressed parameter events are ignored; mute/panic/suspend/resume remain Connect-owned control kinds",
         "named parameter events from epochs below the highest explicit epoch are dropped (fresh-session seq reset); legacy epoch-absent and explicit-epoch events must not be mixed; Connect's 4800-frame staleness remains host/Connect-owned because Graphics has no frame clock",
       ],
@@ -614,7 +614,7 @@ export const BABY_GRAPHICS_DOCS: readonly ExtendedDoc[] = Object.freeze([
   {
     symbolId: "baby.graphics#gfx.live_envelope_values",
     explanation:
-      "Structural adapter for Connect live-envelope v1 JSON: validates kind=parameter events with named string targets, keeps the highest explicit transport epoch (dropping lower-epoch stale events and refusing legacy/explicit mixes), orders them with Connect's comparator (offsetInBlock, priority ?? 0, seq, arrivalOrder/id) and returns the latest normalized value per target. Non-parameter kinds (including mute/panic/suspend/resume control kinds) and key-addressed parameter events are ignored; Connect's 4800-frame staleness stays host-owned because Graphics has no clock; no Connect import is needed.",
+      "Structural adapter for Connect live-envelope v1 JSON: validates kind=parameter events with named string targets against canonical admission limits (R1-F02 parity: sourceId/id <=128 chars, offsetInBlock <=8192, staleAfterFrames <=480000, priority magnitude <=1e6, signed values/priority/arrivalOrder preserved), keeps the highest explicit transport epoch (dropping lower-epoch stale events and refusing legacy/explicit mixes), orders them with Connect's comparator (offsetInBlock, priority ?? 0, seq, arrivalOrder/id) and returns the latest normalized value per target. Non-parameter kinds (including mute/panic/suspend/resume control kinds) and key-addressed parameter events are ignored; Connect's 4800-frame staleness stays host-owned because Graphics has no clock; no Connect import is needed.",
     examples: Object.freeze([BABY_GRAPHICS_EXAMPLES[8]!]),
     compositionNotes: "Feed the returned list directly to gfx.live_scene_apply or gfx.live_frame; Connect remains the sole clock, staleness and ParamRegistry owner.",
     diagnosticsHints: Object.freeze([

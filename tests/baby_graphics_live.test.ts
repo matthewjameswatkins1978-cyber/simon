@@ -516,3 +516,72 @@ test("live discovery descriptors carry param meanings, bounds/limits and paired 
   assert.match(frameText, /visualFrozen/);
   assert.match(frameText, /100000/);
 });
+test("R1-F02/F03: Graphics envelope adapter mirrors canonical admission limits and preserves signed values", () => {
+  const envBase = {
+    schema: LIVE_ENVELOPE_SCHEMA, seq: 1, onsetSample: 0, kind: "parameter", channel: 0,
+    sourceId: "review", target: "sound.pan", value: -1,
+  };
+  // F03 lossless signed value and signed priority/arrivalOrder
+  assert.deepEqual(liveEnvelopeValues(JSON.stringify([envBase])), [{ id: "sound.pan", value: -1 }]);
+  assert.deepEqual(liveEnvelopeValues(JSON.stringify([
+    { ...envBase, priority: -1, arrivalOrder: -1 },
+  ])), [{ id: "sound.pan", value: -1 }]);
+  // signed priority participates in Connect order (-1 sorts before 0)
+  assert.deepEqual(liveEnvelopeValues(JSON.stringify([
+    { ...envBase, value: 0.1, priority: -1 },
+    { ...envBase, value: 0.9, priority: 0 },
+  ])), [{ id: "sound.pan", value: 0.9 }]);
+  // signed arrivalOrder tiebreak for equal offset/priority/seq (-1 before 1)
+  assert.deepEqual(liveEnvelopeValues(JSON.stringify([
+    { ...envBase, value: 0.2, arrivalOrder: -1 },
+    { ...envBase, value: 0.8, arrivalOrder: 1 },
+  ])), [{ id: "sound.pan", value: 0.8 }]);
+
+  // valid admission boundaries accepted and preserved
+  const boundary = {
+    ...envBase,
+    id: "i".repeat(128), sourceId: "s".repeat(128), offsetInBlock: 8192,
+    staleAfterFrames: 480000, priority: 1e6, arrivalOrder: -5, value: -1.5,
+  };
+  assert.deepEqual(liveEnvelopeValues(JSON.stringify([boundary])), [{ id: "sound.pan", value: -1.5 }]);
+
+  // R1-F02 adversarial malformed witnesses refused with structured errors
+  const malformed: Array<Record<string, unknown>> = [
+    { ...envBase, sourceId: "" },
+    { ...envBase, sourceId: "s".repeat(129) },
+    { ...envBase, id: "x".repeat(1024) },
+    { ...envBase, id: 7 },
+    { ...envBase, staleAfterFrames: -1 },
+    { ...envBase, staleAfterFrames: 480001 },
+    { ...envBase, staleAfterFrames: 1.5 },
+    { ...envBase, priority: 1e12 },
+    { ...envBase, priority: -1e12 },
+    { ...envBase, offsetInBlock: 8193 },
+    { ...envBase, offsetInBlock: -1 },
+    { ...envBase, offsetInBlock: 1.5 },
+    { ...envBase, arrivalOrder: 1.5 },
+    { ...envBase, target: "" },
+    { ...envBase, target: "t".repeat(257) },
+    { ...envBase, value: "loud" },
+  ];
+  for (const event of malformed) {
+    assert.throws(
+      () => liveEnvelopeValues(JSON.stringify([event])),
+      (error: unknown) => error instanceof DataBoundaryError && error.code === "INVALID_ARGUMENT",
+      `malformed event must be refused: ${JSON.stringify(event).slice(0, 120)}`,
+    );
+  }
+
+  // signed negative value remains lossless through extraction; normalized Graphics binding
+  // refuses it at apply time rather than silently clamping or dropping it
+  const negativeGraphics = { ...envBase, target: "graphics.element.0.opacity", value: -1 };
+  assert.deepEqual(liveEnvelopeValues(JSON.stringify([negativeGraphics])), [
+    { id: "graphics.element.0.opacity", value: -1 },
+  ]);
+  assert.throws(
+    () => applyLiveScene(base, liveEnvelopeValues(JSON.stringify([negativeGraphics])) as unknown as SimonValue),
+    (error: unknown) => error instanceof DataBoundaryError
+      && error.code === "INVALID_ARGUMENT"
+      && /finite number in \[0,1\]/.test(error.message),
+  );
+});
