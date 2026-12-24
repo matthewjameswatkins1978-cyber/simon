@@ -90,11 +90,27 @@ Graphics consumes JSON wire envelopes directly (no SIMON numeric absence sentine
 
 ## 5. Remaining risks
 
-1. Connect R1 pin pending push at test time; verify final Connect `LIVE_ENVELOPE_LIMITS`
-   and fixture against Graphics mirror constants when published (Mummy reintegration gate).
+1. Resolved — final Connect R1 pin `0ccf68ae564a17cc69a7a2481e2ba03e58b3c906` confirmed the
+   exact mirrored limits and unchanged fixture (see §6); no Graphics code change was needed.
 2. Graphics adapter validates only consumed named `parameter` events; other kinds remain
    Connect validation authority (including `mute` target ignored).
 3. Host staleness policy (default 4800 frames) is not applied here by design; caller /
    Connect `LiveEnvelopeSourceGate` owns it.
 4. Mirror constants are a structural-boundary duplicate of Connect/Sound limits; a future
    shared cross-framework constant could consolidate them without changing behavior.
+
+## 6. Final Connect R1 pin confirmation (post-test verification)
+
+Connect published final R1 pin `0ccf68ae564a17cc69a7a2481e2ba03e58b3c906`
+(`baby/connect-001`, pushed, Connect npm test 620/620). Verified read-only against that
+pin's build and fixture:
+
+- Graphics `LIVE_ENVELOPE_LIMITS` equals Connect `LIVE_ENVELOPE_LIMITS` exactly:
+  `{maxSourceIdLength:128, maxIdLength:128, maxPriorityMagnitude:1000000,
+  maxBlockFrames:8192, maxStaleAfterFrames:480000}`.
+- Canonical fixture blob is unchanged (`ea662be1a40c9bf27d6dcb68c20836b8d7a444df` at both
+  `baf9954` and `0ccf68a`), 19 envelopes, 0 validation failures, Graphics extraction
+  `[{"id":"sound.cutoff","value":0.75}]`.
+- Connect confirmed no further limit/fixture changes are planned; inline adversarial/boundary
+  cases remain the Graphics-owned regression set. Tested implementation pin remains
+  `f96205cff3ba7e805faf9e9c625bb3cb66d53aa6`.
