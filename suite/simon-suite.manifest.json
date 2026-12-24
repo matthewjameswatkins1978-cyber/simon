@@ -84,10 +84,10 @@
       "package": "./baby/sound",
       "entrypoints": ["./baby/sound"],
       "dependsOn": ["core", "shared"],
-      "pin": "7e2b7b331663c25441fc80b0e2a1fbf2e0695df8",
-      "pinStatus": "wip-no-final-pin",
-      "receipt": "SIMON-02-SOUND-REPAIR in progress on top of 7e2b7b3; final pin and test receipt pending",
-      "notes": "Consumes Connect live envelope contract; no runtime import of Connect."
+      "pin": "d93665f4889efa04c71ce2b86591d6270974d341",
+      "pinStatus": "tested-pin-pushed",
+      "receipt": "implementation 571464f08f2246245311d491924f68780331f3f1 + receipt/evidence d93665f; npm test 456/456 pass; doctor ok (14 modules, 164 symbols, 0 issues); creative suite 5/5; interop clean Connect baf9954 16 producer envelopes 0 invalid; 900s browser soak ok (wall 901.22s, 43256704 frames, 23194 envelopes, 0 invalid, 1 deadline miss max 3ms, mean 0.239ms p99 1ms; safety accepted 6394/processed 6345); bench Host LOC 10015, core 9806 unchanged; receipt docs/SIMON-SOUND-REPAIR-002-RECEIPT.md + docs/evidence/*",
+      "notes": "BABY_SOUND_CONTRIBUTION.capabilities = real REALTIME_CONTROL_MANIFEST (13 capabilities incl. get_state/get_contract) with overlays; grant refusal + accepted SIMON check->plan->run invocation proven; no new top-level exports; no cross-branch runtime import of Connect (interop script only); central default ecosystem registration left to integration."
     },
     {
       "id": "baby-graphics",
@@ -115,7 +115,7 @@
     "Specialist branch tests were run on older baselines, not on 97940851; integrated tests must be rerun on integration/simon-0.2."
   ],
   "blockers": [
-    "Final tested pins pending from Maths (SIMON-02-MATHS-FINAL) and Sound (SIMON-02-SOUND-REPAIR).",
+    "Final tested pin pending from Maths (SIMON-02-MATHS-FINAL); Sound final pin d93665f collected.",
     "Graphics receipt/push complete at 76282c0 (tested code c16f363); final integration pin accepted as head 76282c0.",
     "Wave 2 merge authorization from Lucy still required before merging specialist heads."
   ]
