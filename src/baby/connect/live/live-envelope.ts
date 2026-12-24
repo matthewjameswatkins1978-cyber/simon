@@ -283,3 +283,69 @@ export function isStale(ev: LiveEnvelopeEvent, hostFrame: number, defaultStaleAf
   if (!Number.isFinite(budget) || budget < 0) return true;
   return hostFrame - ev.onsetSample > budget;
 }
+
+/**
+ * Canonical consumer-side acceptance gate for a stream of envelopes from many
+ * sources, enforcing the agreed epoch/reconnect and bounded per-source sequence
+ * policy (mirrored by Sound's worklet consumer; this is the Connect oracle):
+ * - `epoch` absent: legacy watermark per sourceId (strict monotonic seq).
+ * - `epoch` below the gate's current epoch: rejected as a stale reconnect.
+ * - `epoch` above the gate's current epoch: adopted as a fresh transport
+ *   session; every per-source watermark resets and the new epoch becomes current.
+ * - equal epoch (or legacy): seq must exceed the source's last accepted seq.
+ * The source map is bounded: at capacity, the least-recently-seen source is
+ * evicted (deterministic, oldest-wins) rather than growing without bound.
+ * Callers run validateLiveEnvelope first; this gate adds no kind/range logic.
+ */
+export class LiveEnvelopeSourceGate {
+  private readonly watermarks = new Map<string, number>(); // sourceId -> last accepted seq
+  private currentEpoch: number | undefined;
+
+  constructor(private readonly capacity = 128) {
+    if (!Number.isSafeInteger(capacity) || capacity < 1) throw new Error("SourceGate capacity must be a positive safe integer");
+  }
+
+  /** Returns null when the envelope is acceptable, else a stable refusal reason. */
+  check(ev: LiveEnvelopeEvent): string | null {
+    const err = validateLiveEnvelope(ev);
+    if (err) return err;
+    if (ev.epoch !== undefined) {
+      if (this.currentEpoch !== undefined && ev.epoch < this.currentEpoch) return "stale_epoch";
+      if (this.currentEpoch === undefined || ev.epoch > this.currentEpoch) {
+        // Fresh transport session: adopt and reset every tracked watermark deterministically.
+        this.currentEpoch = ev.epoch;
+        this.watermarks.clear();
+      }
+    }
+    const last = this.watermarks.get(ev.sourceId);
+    if (last !== undefined && ev.seq <= last) {
+      return ev.epoch !== undefined ? "stale_seq" : "replay_or_reorder";
+    }
+    // Bounded bookkeeping: evict the least-recently-seen source at capacity.
+    if (last === undefined && this.watermarks.size >= this.capacity) {
+      const oldest = this.watermarks.keys().next().value;
+      if (oldest !== undefined) this.watermarks.delete(oldest);
+    }
+    this.watermarks.delete(ev.sourceId);
+    this.watermarks.set(ev.sourceId, ev.seq); // refresh recency
+    return null;
+  }
+
+  get epoch(): number | undefined {
+    return this.currentEpoch;
+  }
+
+  /** Last accepted seq for a source, or undefined. */
+  lastSeq(sourceId: string): number | undefined {
+    return this.watermarks.get(sourceId);
+  }
+
+  get trackedSources(): number {
+    return this.watermarks.size;
+  }
+
+  reset(): void {
+    this.watermarks.clear();
+    this.currentEpoch = undefined;
+  }
+}

@@ -28,6 +28,7 @@ import { UniversalControllerRouter, validateControllerMap, type ControllerBindin
 import {
   LIVE_ENVELOPE_SCHEMA,
   LIVE_ENVELOPE_PRIORITY,
+  LiveEnvelopeSourceGate,
   defaultPriorityForKind,
   LiveEnvelopeSequencer,
   compareLiveEnvelopes,
@@ -167,6 +168,46 @@ test("live envelope v1: producer mints canonical target-mode and key-less envelo
   const program = makeLiveEnvelope(source({ kind: "programChange", key: 0, value: 41 }), seq.next(), { kind: "programChange" });
   assert.equal(program.key, undefined);
   assert.equal(validateLiveEnvelope(program), null);
+});
+
+test("live envelope v1: SourceGate epoch/reconnect and bounded per-source sequence policy", () => {
+  const gate = new LiveEnvelopeSourceGate();
+  const ev = (sourceId: string, seqN: number, epoch?: number, patch: Partial<LiveEnvelopeEvent> = {}): LiveEnvelopeEvent =>
+    ({ schema: LIVE_ENVELOPE_SCHEMA, seq: seqN, onsetSample: 0, kind: "noteOn", channel: 0, key: 60, value: 100, sourceId, ...(epoch !== undefined ? { epoch } : {}), ...patch } as LiveEnvelopeEvent);
+  // Legacy (epoch absent): strict per-source seq.
+  assert.equal(gate.check(ev("s1", 5)), null);
+  assert.equal(gate.check(ev("s1", 5)), "replay_or_reorder");
+  assert.equal(gate.check(ev("s2", 0)), null);
+  assert.equal(gate.check(ev("s1", 6)), null);
+  assert.equal(gate.lastSeq("s1"), 6);
+  // First epoch-carrying envelope adopts its epoch when the gate had none.
+  assert.equal(gate.check(ev("s2", 7, 0)), null);
+  assert.equal(gate.epoch, 0);
+  // Higher epoch = fresh session: watermarks reset, new epoch adopted.
+  assert.equal(gate.check(ev("s1", 0, 2)), null);
+  assert.equal(gate.epoch, 2);
+  assert.equal(gate.lastSeq("s2"), undefined);
+  // Equal epoch: strict seq again.
+  assert.equal(gate.check(ev("s1", 0, 2)), "stale_seq");
+  assert.equal(gate.check(ev("s1", 3, 2)), null);
+  // Epoch less than gate epoch after adoption is stale.
+  assert.equal(gate.check(ev("s3", 9, 1)), "stale_epoch");
+  // Validation passthrough: malformed envelopes get validator reasons, not gate reasons.
+  assert.match(String(gate.check(ev("s4", 99, 2, { key: 999 }))), /0\.\.127/);
+  // Bounded sources: capacity 2 evicts the least-recently-seen source.
+  const small = new LiveEnvelopeSourceGate(2);
+  assert.equal(small.check(ev("a", 1)), null);
+  assert.equal(small.check(ev("b", 1)), null);
+  assert.equal(small.check(ev("c", 1)), null); // evicts "a"
+  assert.equal(small.trackedSources, 2);
+  assert.equal(small.check(ev("a", 2)), null); // "a" re-accepted as new source (bounded behaviour, documented)
+  // Ordered per-source stream through the gate mirrors Sound consumer semantics.
+  const gate2 = new LiveEnvelopeSourceGate();
+  for (let i = 0; i < 50; i++) assert.equal(gate2.check(ev("stream", i, 1)), null);
+  assert.equal(gate2.check(ev("stream", 49, 1)), "stale_seq");
+  assert.equal(gate2.check(ev("stream", 50, 1)), null);
+  gate2.reset();
+  assert.equal(gate2.check(ev("stream", 0, 1)), null);
 });
 
 test("live envelope v1: deterministic comparator (offset, priority, seq, id) and sequencer gates", () => {
