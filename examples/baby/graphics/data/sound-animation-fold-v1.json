@@ -1,0 +1,532 @@
+{
+  "contract": "baby.sound.animation_fold.v1",
+  "timing": {
+    "unit": "beat",
+    "beatsPerBar": 4,
+    "bpm": 120,
+    "rational": "n/d"
+  },
+  "provenance": {
+    "seed": 7,
+    "profileId": "graphics-interop",
+    "deterministic": true,
+    "digest": "sha256:344286514f2489d0fae5164e86823859c4bbc63cd72470ad81aceb4461f0feb1"
+  },
+  "bars": [
+    {
+      "index": 0,
+      "startBeat": {
+        "n": 0,
+        "d": 1
+      },
+      "durationBeats": {
+        "n": 4,
+        "d": 1
+      },
+      "harmonicTension01": 0.0833,
+      "rootMotionSemi": 0,
+      "mode": "major",
+      "profileId": "graphics-interop"
+    },
+    {
+      "index": 1,
+      "startBeat": {
+        "n": 4,
+        "d": 1
+      },
+      "durationBeats": {
+        "n": 4,
+        "d": 1
+      },
+      "harmonicTension01": 0.0833,
+      "rootMotionSemi": 9,
+      "mode": "major",
+      "profileId": "graphics-interop"
+    }
+  ],
+  "events": [
+    {
+      "beat": {
+        "n": 0,
+        "d": 1
+      },
+      "durationBeats": {
+        "n": 1,
+        "d": 2
+      },
+      "articulation": "normal",
+      "velocity01": 0.45,
+      "pitch": {
+        "midi": 60,
+        "degree": 0,
+        "register01": 0,
+        "contourSlope": 0
+      },
+      "rhythm": {
+        "onsetStrength01": 0.4,
+        "swingOffsetBeats": {
+          "n": 0,
+          "d": 1
+        }
+      },
+      "harmony": {
+        "symbol": "C",
+        "roman": "I",
+        "function": "tonic",
+        "tension01": 0.0833,
+        "voiceLeadingCost": 0
+      },
+      "motif": {
+        "id": null,
+        "recurrence01": 0
+      }
+    },
+    {
+      "beat": {
+        "n": 1,
+        "d": 2
+      },
+      "durationBeats": {
+        "n": 1,
+        "d": 2
+      },
+      "articulation": "normal",
+      "velocity01": 0.5,
+      "pitch": {
+        "midi": 62,
+        "degree": 2,
+        "register01": 0.2222,
+        "contourSlope": 0.1667
+      },
+      "rhythm": {
+        "onsetStrength01": 0.5,
+        "swingOffsetBeats": {
+          "n": 0,
+          "d": 1
+        }
+      },
+      "harmony": {
+        "symbol": "C",
+        "roman": "I",
+        "function": "tonic",
+        "tension01": 0.0833,
+        "voiceLeadingCost": 0
+      },
+      "motif": {
+        "id": "motif:-2,-3,-2",
+        "recurrence01": 0.6667
+      }
+    },
+    {
+      "beat": {
+        "n": 1,
+        "d": 1
+      },
+      "durationBeats": {
+        "n": 1,
+        "d": 2
+      },
+      "articulation": "normal",
+      "velocity01": 0.55,
+      "pitch": {
+        "midi": 64,
+        "degree": 4,
+        "register01": 0.4444,
+        "contourSlope": 0.1667
+      },
+      "rhythm": {
+        "onsetStrength01": 0.6,
+        "swingOffsetBeats": {
+          "n": 0,
+          "d": 1
+        }
+      },
+      "harmony": {
+        "symbol": "C",
+        "roman": "I",
+        "function": "tonic",
+        "tension01": 0.0833,
+        "voiceLeadingCost": 0
+      },
+      "motif": {
+        "id": "motif:-2,-3,-2",
+        "recurrence01": 0.6667
+      }
+    },
+    {
+      "beat": {
+        "n": 3,
+        "d": 2
+      },
+      "durationBeats": {
+        "n": 1,
+        "d": 2
+      },
+      "articulation": "normal",
+      "velocity01": 0.6,
+      "pitch": {
+        "midi": 67,
+        "degree": 7,
+        "register01": 0.7778,
+        "contourSlope": 0.25
+      },
+      "rhythm": {
+        "onsetStrength01": 0.7,
+        "swingOffsetBeats": {
+          "n": 0,
+          "d": 1
+        }
+      },
+      "harmony": {
+        "symbol": "C",
+        "roman": "I",
+        "function": "tonic",
+        "tension01": 0.0833,
+        "voiceLeadingCost": 0
+      },
+      "motif": {
+        "id": "motif:-2,-3,-2",
+        "recurrence01": 0.6667
+      }
+    },
+    {
+      "beat": {
+        "n": 2,
+        "d": 1
+      },
+      "durationBeats": {
+        "n": 1,
+        "d": 2
+      },
+      "articulation": "normal",
+      "velocity01": 0.65,
+      "pitch": {
+        "midi": 69,
+        "degree": 9,
+        "register01": 1,
+        "contourSlope": 0.1667
+      },
+      "rhythm": {
+        "onsetStrength01": 0.4,
+        "swingOffsetBeats": {
+          "n": 0,
+          "d": 1
+        }
+      },
+      "harmony": {
+        "symbol": "G",
+        "roman": "V",
+        "function": "dominant",
+        "tension01": 0.0833,
+        "voiceLeadingCost": 1
+      },
+      "motif": {
+        "id": "motif:-2,-3,-2",
+        "recurrence01": 0.6667
+      }
+    },
+    {
+      "beat": {
+        "n": 5,
+        "d": 2
+      },
+      "durationBeats": {
+        "n": 1,
+        "d": 2
+      },
+      "articulation": "normal",
+      "velocity01": 0.7,
+      "pitch": {
+        "midi": 67,
+        "degree": 7,
+        "register01": 0.7778,
+        "contourSlope": -0.1667
+      },
+      "rhythm": {
+        "onsetStrength01": 0.5,
+        "swingOffsetBeats": {
+          "n": 0,
+          "d": 1
+        }
+      },
+      "harmony": {
+        "symbol": "G",
+        "roman": "V",
+        "function": "dominant",
+        "tension01": 0.0833,
+        "voiceLeadingCost": 0
+      },
+      "motif": {
+        "id": "motif:-2,-3,-2",
+        "recurrence01": 0.6667
+      }
+    },
+    {
+      "beat": {
+        "n": 3,
+        "d": 1
+      },
+      "durationBeats": {
+        "n": 1,
+        "d": 2
+      },
+      "articulation": "normal",
+      "velocity01": 0.75,
+      "pitch": {
+        "midi": 64,
+        "degree": 4,
+        "register01": 0.4444,
+        "contourSlope": -0.25
+      },
+      "rhythm": {
+        "onsetStrength01": 0.6,
+        "swingOffsetBeats": {
+          "n": 0,
+          "d": 1
+        }
+      },
+      "harmony": {
+        "symbol": "G",
+        "roman": "V",
+        "function": "dominant",
+        "tension01": 0.0833,
+        "voiceLeadingCost": 0
+      },
+      "motif": {
+        "id": "motif:-2,-3,-2",
+        "recurrence01": 0.6667
+      }
+    },
+    {
+      "beat": {
+        "n": 7,
+        "d": 2
+      },
+      "durationBeats": {
+        "n": 1,
+        "d": 1
+      },
+      "articulation": "normal",
+      "velocity01": 0.8,
+      "pitch": {
+        "midi": 62,
+        "degree": 2,
+        "register01": 0.2222,
+        "contourSlope": -0.1667
+      },
+      "rhythm": {
+        "onsetStrength01": 0.7,
+        "swingOffsetBeats": {
+          "n": 0,
+          "d": 1
+        }
+      },
+      "harmony": {
+        "symbol": "G",
+        "roman": "V",
+        "function": "dominant",
+        "tension01": 0.0833,
+        "voiceLeadingCost": 0
+      },
+      "motif": {
+        "id": "motif:-2,-3,-2",
+        "recurrence01": 0.6667
+      }
+    }
+  ],
+  "melody": {
+    "contourNormalized": [
+      -1,
+      -0.555556,
+      -0.111111,
+      0.555556,
+      1,
+      0.555556,
+      -0.111111,
+      -0.555556
+    ],
+    "phraseBoundaries": [
+      {
+        "afterIndex": 7,
+        "beat": {
+          "n": 9,
+          "d": 2
+        },
+        "reason": "end"
+      }
+    ],
+    "facts": {
+      "rangeSemitones": 9,
+      "lowestPitch": 60,
+      "highestPitch": 69,
+      "lowestNote": "C4",
+      "highestNote": "A4",
+      "stepwiseRatio": 0.714286,
+      "leapRatio": 0,
+      "repeatedNoteRatio": 0,
+      "directionChanges": 1,
+      "ascendingCount": 4,
+      "descendingCount": 3,
+      "contourShape": "arch",
+      "contourNormalized": [
+        -1,
+        -0.555556,
+        -0.111111,
+        0.555556,
+        1,
+        0.555556,
+        -0.111111,
+        -0.555556
+      ],
+      "phraseBoundaries": [
+        {
+          "afterIndex": 7,
+          "reason": "end",
+          "gapBeats": 0
+        }
+      ],
+      "motifs": [
+        {
+          "motifId": "motif:-2,-3,-2",
+          "intervalPattern": [
+            -2,
+            -3,
+            -2
+          ],
+          "rhythmPattern": [
+            500,
+            500,
+            500,
+            1000
+          ],
+          "occurrences": [
+            {
+              "startIndex": 1,
+              "endIndex": 4,
+              "transposedBy": 0,
+              "inverted": true
+            },
+            {
+              "startIndex": 4,
+              "endIndex": 7,
+              "transposedBy": 0,
+              "inverted": false
+            }
+          ],
+          "exactTranspositions": 2,
+          "approximateMatches": 0
+        },
+        {
+          "motifId": "motif:2,3,2",
+          "intervalPattern": [
+            2,
+            3,
+            2
+          ],
+          "rhythmPattern": [
+            500,
+            500,
+            500,
+            500
+          ],
+          "occurrences": [
+            {
+              "startIndex": 1,
+              "endIndex": 4,
+              "transposedBy": 0,
+              "inverted": false
+            },
+            {
+              "startIndex": 4,
+              "endIndex": 7,
+              "transposedBy": 0,
+              "inverted": true
+            }
+          ],
+          "exactTranspositions": 2,
+          "approximateMatches": 0
+        }
+      ]
+    }
+  },
+  "rhythm": {
+    "eventCount": 8,
+    "sortedOnsets": [
+      0,
+      0.5,
+      1,
+      1.5,
+      2,
+      2.5,
+      3,
+      3.5
+    ],
+    "ioIs": [
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5
+    ],
+    "medianIoiBeats": 0.5,
+    "meanIoiBeats": 0.5,
+    "ioiSdBeats": 0,
+    "densityPerBeat": 2,
+    "pulseClarity": 1,
+    "syncopationIndex": 0.328125,
+    "swing": {
+      "ratio": 1,
+      "straightRatio": 1,
+      "tripletRatio": 2,
+      "pairsMeasured": 6,
+      "confidence": 0.75,
+      "description": "Straight (even subdivision); long/short median 1.000 over 6 pair(s)."
+    },
+    "expressiveTiming": {
+      "meanDeviationBeats": 0,
+      "sdDeviationBeats": 0,
+      "meanDeviationMsAt120Bpm": 0,
+      "maxAbsDeviationBeats": 0,
+      "gridUsed": 0.25,
+      "description": "Grid 0.25 beats; deviations are direct onset offsets, not a judgement of feel."
+    },
+    "velocity": {
+      "mean": 0.55,
+      "sd": 0.111803,
+      "dynamicRange": 0.3
+    },
+    "facts": [
+      "8 onsets over 3.5 beats",
+      "pulse clarity 1 on 0.25-beat grid",
+      "syncopation index 0.328125",
+      "swing ratio 1"
+    ],
+    "interpretation": "Straight (even subdivision); long/short median 1.000 over 6 pair(s). Expressive timing: mean 0 ms off grid at 120 BPM (sd 0 ms), maximum 0 ms."
+  },
+  "sections": [
+    {
+      "label": "A",
+      "startBeat": {
+        "n": 0,
+        "d": 1
+      },
+      "durationBeats": {
+        "n": 4,
+        "d": 1
+      }
+    },
+    {
+      "label": "B",
+      "startBeat": {
+        "n": 4,
+        "d": 1
+      },
+      "durationBeats": {
+        "n": 4,
+        "d": 1
+      }
+    }
+  ]
+}

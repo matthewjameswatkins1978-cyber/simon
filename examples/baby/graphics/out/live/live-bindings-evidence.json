@@ -1,0 +1,233 @@
+{
+  "contract": "baby.graphics.live_bindings_evidence.v1",
+  "silent": true,
+  "bindings": [
+    {
+      "contract": "baby.graphics.live_bindings.v1",
+      "id": "graphics.element.0.opacity",
+      "label": "Element 0 opacity",
+      "kind": "continuous",
+      "unit": "normalized",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.9,
+      "disconnectPolicy": "safe-default",
+      "description": "Continuous live opacity of scene element 0: normalized [0,1] maps linearly to opacity [0,1]. Absolute stateless per-frame binding; static field edits use gfx.edit_element.",
+      "mode": "live",
+      "target": {
+        "kind": "element",
+        "index": 0,
+        "field": "opacity"
+      },
+      "outputRange": {
+        "min": 0,
+        "max": 1,
+        "unit": "normalized"
+      },
+      "baseValue": 0.9,
+      "staticEditOp": "gfx.edit_element"
+    },
+    {
+      "contract": "baby.graphics.live_bindings.v1",
+      "id": "graphics.element.0.radius",
+      "label": "Element 0 radius",
+      "kind": "continuous",
+      "unit": "normalized",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.04,
+      "disconnectPolicy": "safe-default",
+      "description": "Continuous live radius of scene element 0 (circle): normalized [0,1] maps linearly to px [0,1000]. Absolute stateless per-frame binding; static field edits use gfx.edit_element.",
+      "mode": "live",
+      "target": {
+        "kind": "element",
+        "index": 0,
+        "field": "radius"
+      },
+      "outputRange": {
+        "min": 0,
+        "max": 1000,
+        "unit": "px"
+      },
+      "baseValue": 40,
+      "staticEditOp": "gfx.edit_element"
+    },
+    {
+      "contract": "baby.graphics.live_bindings.v1",
+      "id": "graphics.element.1.opacity",
+      "label": "Element 1 opacity",
+      "kind": "continuous",
+      "unit": "normalized",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.6,
+      "disconnectPolicy": "safe-default",
+      "description": "Continuous live opacity of scene element 1: normalized [0,1] maps linearly to opacity [0,1]. Absolute stateless per-frame binding; static field edits use gfx.edit_element.",
+      "mode": "live",
+      "target": {
+        "kind": "element",
+        "index": 1,
+        "field": "opacity"
+      },
+      "outputRange": {
+        "min": 0,
+        "max": 1,
+        "unit": "normalized"
+      },
+      "baseValue": 0.6,
+      "staticEditOp": "gfx.edit_element"
+    },
+    {
+      "contract": "baby.graphics.live_bindings.v1",
+      "id": "graphics.element.2.opacity",
+      "label": "Element 2 opacity",
+      "kind": "continuous",
+      "unit": "normalized",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 1,
+      "disconnectPolicy": "safe-default",
+      "description": "Continuous live opacity of scene element 2: normalized [0,1] maps linearly to opacity [0,1]. Absolute stateless per-frame binding; static field edits use gfx.edit_element.",
+      "mode": "live",
+      "target": {
+        "kind": "element",
+        "index": 2,
+        "field": "opacity"
+      },
+      "outputRange": {
+        "min": 0,
+        "max": 1,
+        "unit": "normalized"
+      },
+      "baseValue": 1,
+      "staticEditOp": "gfx.edit_element"
+    }
+  ],
+  "registry": {
+    "schema": "simon.connect.param-registry.v1",
+    "params": [
+      {
+        "id": "graphics.element.0.opacity",
+        "label": "Element 0 opacity",
+        "kind": "continuous",
+        "unit": "normalized",
+        "min": 0,
+        "max": 1,
+        "defaultValue": 0.9,
+        "disconnectPolicy": "safe-default",
+        "description": "Continuous live opacity of scene element 0: normalized [0,1] maps linearly to opacity [0,1]. Absolute stateless per-frame binding; static field edits use gfx.edit_element.",
+        "suggestedCurve": "linear"
+      },
+      {
+        "id": "graphics.element.0.radius",
+        "label": "Element 0 radius",
+        "kind": "continuous",
+        "unit": "normalized",
+        "min": 0,
+        "max": 1,
+        "defaultValue": 0.04,
+        "disconnectPolicy": "safe-default",
+        "description": "Continuous live radius of scene element 0 (circle): normalized [0,1] maps linearly to px [0,1000]. Absolute stateless per-frame binding; static field edits use gfx.edit_element.",
+        "suggestedCurve": "linear"
+      },
+      {
+        "id": "graphics.element.1.opacity",
+        "label": "Element 1 opacity",
+        "kind": "continuous",
+        "unit": "normalized",
+        "min": 0,
+        "max": 1,
+        "defaultValue": 0.6,
+        "disconnectPolicy": "safe-default",
+        "description": "Continuous live opacity of scene element 1: normalized [0,1] maps linearly to opacity [0,1]. Absolute stateless per-frame binding; static field edits use gfx.edit_element.",
+        "suggestedCurve": "linear"
+      },
+      {
+        "id": "graphics.element.2.opacity",
+        "label": "Element 2 opacity",
+        "kind": "continuous",
+        "unit": "normalized",
+        "min": 0,
+        "max": 1,
+        "defaultValue": 1,
+        "disconnectPolicy": "safe-default",
+        "description": "Continuous live opacity of scene element 2: normalized [0,1] maps linearly to opacity [0,1]. Absolute stateless per-frame binding; static field edits use gfx.edit_element.",
+        "suggestedCurve": "linear"
+      }
+    ],
+    "controls": []
+  },
+  "envelopeValuesA": [
+    {
+      "id": "graphics.element.0.opacity",
+      "value": 0.5
+    },
+    {
+      "id": "graphics.element.0.radius",
+      "value": 0.1
+    },
+    {
+      "id": "graphics.element.2.opacity",
+      "value": 0.75
+    }
+  ],
+  "envelopeValuesB": [
+    {
+      "id": "graphics.element.0.opacity",
+      "value": 0.2
+    },
+    {
+      "id": "graphics.element.0.radius",
+      "value": 0.45
+    }
+  ],
+  "frameA": {
+    "applied": [
+      {
+        "id": "graphics.element.0.opacity",
+        "value": 0.5
+      },
+      {
+        "id": "graphics.element.0.radius",
+        "value": 0.1
+      },
+      {
+        "id": "graphics.element.2.opacity",
+        "value": 0.75
+      }
+    ],
+    "svgSha": "sha256:8f12db2ebd56c2f8b9b5fa5865b75fb333274cef4b5f38041962592b747660af",
+    "circleRadius": 100,
+    "circleOpacity": 0.5,
+    "textOpacity": 0.75
+  },
+  "frameFrozen": {
+    "frozen": true,
+    "blackoutLevel": 0.5,
+    "heldSvgSha": "sha256:8f12db2ebd56c2f8b9b5fa5865b75fb333274cef4b5f38041962592b747660af",
+    "displayedSvgSha": "sha256:6bf601e5b8d42d54375f7d4d0f12c2dad1983f6e882f48e92fb6a00cf0505e24",
+    "liveSceneCircleRadius": 450,
+    "heldFrameUnchanged": true,
+    "displayMatchesHeldWithBlackout": true
+  },
+  "frameUnfrozen": {
+    "svgSha": "sha256:5fe2ed44be3998ee9d97cd40fd5e4d543e7fc664c27f49844627d0cf0af49859",
+    "liveSceneCircleRadius": 450,
+    "liveSceneCircleOpacity": 0.2
+  },
+  "deterministicReplay": {
+    "frameASvgIdentical": true,
+    "frameAHeldIdentical": true,
+    "appliedIdentical": true
+  },
+  "restore": {
+    "liveSceneBaselineSvgIdentical": true,
+    "restoredSvgSha": "sha256:f9b4b20131fb52bc771023d3891d9f2fc27bb1248d68a654e9bdeb37a3ff0cc7",
+    "baselineSvgSha": "sha256:caac1bb142e940d8d13d08f91691b61833305f1116934db68a9e5f9742083ea5"
+  },
+  "limits": [
+    "no live clock in Graphics: frames are caller-driven and stateless",
+    "bindings cover element opacity and circle radius only (pose remains on the existing pose.* surface)",
+    "Connect envelopes are validated structurally (no Connect runtime import); no hardware/browser frame timing is claimed"
+  ]
+}
