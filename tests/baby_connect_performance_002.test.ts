@@ -19,6 +19,7 @@ import {
 } from "../src/baby/connect/live/params.js";
 import { PerformanceConsole, type CueAction } from "../src/baby/connect/live/performance.js";
 import { BrowserMidiTransport, type BrowserMidiAccessLike, type BrowserMidiPortLike } from "../src/baby/connect/live/browser-midi.js";
+import { buildAudioSchedule, audioScheduleForTake, LiveAudioScheduler, type AudioBlockPoll, type ScheduledAudioEvent } from "../src/baby/connect/live/audio-schedule.js";
 import { encodeMidi1, type Midi1Event } from "../src/baby/connect/live/midi.js";
 import { UniversalControllerRouter, validateControllerMap, type ControllerBinding } from "../src/baby/connect/live/cv.js";
 
@@ -412,6 +413,102 @@ test("performance: log is bounded with counted eviction and cue budgets refuse o
   const over = many.console.addCue({ id: "c-over", label: "L", atBeat: makeRat(999, 1), actions: CUE_ACTIONS });
   assert.equal(over.ok, false);
   if (!over.ok) assert.ok(over.error.includes("budget"));
+});
+
+// ---------------------------------------------------------------------------
+// Audio scheduling seam
+// ---------------------------------------------------------------------------
+
+test("audio schedule: exact beat->sample onsets; buildAudioSchedule sorts and budgets", () => {
+  // 120 BPM, 48 kHz: 1 quarter-beat = 0.5 s = 24000 samples exactly.
+  const r = buildAudioSchedule(
+    [
+      { id: "ev.2", kind: "noteOn", channel: 0, key: 60, value: 100, beat: makeRat(3, 2), hostMs: 2500, sourceId: "virtual" },
+      { id: "ev.1", kind: "noteOn", channel: 0, key: 55, value: 100, beat: makeRat(1, 1), hostMs: 1500, sourceId: "virtual" },
+      { id: "ev.3", kind: "pitchBend", channel: 0, key: 0, value: 8192, beat: makeRat(9, 4), hostMs: 3375, sourceId: "virtual" },
+    ],
+    TB
+  );
+  assert.ok(r.ok);
+  if (!r.ok) return;
+  assert.deepEqual(r.result.map((e) => e.id), ["ev.1", "ev.2", "ev.3"]);
+  assert.equal(r.result[0]!.onsetSample, 24000);
+  assert.equal(r.result[1]!.onsetSample, 36000);
+  assert.equal(r.result[2]!.onsetSample, 54000); // floor of 2.25 beats
+  const big = buildAudioSchedule(
+    Array.from({ length: 4097 }, (_, i) => ({ id: `ev.${i}`, kind: "controlChange" as const, channel: 0, key: 1, value: 1, beat: makeRat(i, 4), hostMs: 1000 + i, sourceId: "virtual" })),
+    TB
+  );
+  assert.ok(!big.ok && big.code === "SCHEDULE_FULL");
+  assert.ok(!buildAudioSchedule([{ id: "x", kind: "noteOn", channel: 0, key: 60, value: 1, beat: makeRat(1, 1), hostMs: NaN, sourceId: "v" }], TB).ok);
+});
+
+function makeSchedulerFixture(): { tb: Timebase; events: ScheduledAudioEvent[] } {
+  const ev = (id: string, kind: "noteOn" | "noteOff" | "controlChange", key: number, onset: number): ScheduledAudioEvent =>
+    ({ id, kind, channel: 0, key, value: 100, onsetSample: onset, sourceId: "virtual" });
+  return {
+    tb: TB,
+    events: [
+      ev("ev.1", "noteOn", 60, 24000),
+      ev("ev.2", "noteOn", 62, 48000),
+      ev("ev.3", "noteOff", 60, 53000),
+      ev("ev.4", "controlChange", 74, 60000),
+    ],
+  };
+}
+
+test("audio schedule: LiveAudioScheduler polls contiguous blocks with offsets and pairs note-offs", () => {
+  const fx = makeSchedulerFixture();
+  const s = new LiveAudioScheduler(fx.tb);
+  const loaded = s.load(fx.events);
+  assert.ok(loaded.ok && loaded.loaded === 4);
+  assert.ok(!s.poll(0, 512).ok); // not started
+  assert.ok(s.start(0).ok);
+  const b0 = s.poll(0, 512);
+  assert.ok(b0.ok);
+  if (!b0.ok) return;
+  assert.equal(b0.result.started.length, 0); // first onset at 24000
+  assert.ok(b0.result.futureOnsetSample === 24000);
+  const onsetBlocks: AudioBlockPoll[] = [];
+  // March contiguously from 512 (b0 already consumed [0,512)).
+  for (let start = 512; start <= 24000 + 512; start += 512) {
+    const p = s.poll(start, 512);
+    assert.ok(p.ok);
+    if (p.ok) onsetBlocks.push(p.result);
+  }
+  const onsetBlock = onsetBlocks.find((b) => b.started.length > 0)!;
+  assert.equal(onsetBlock.started[0]!.id, "ev.1");
+  assert.ok(onsetBlock.started[0]!.offsetInBlock! >= 0 && onsetBlock.started[0]!.offsetInBlock! < 512);
+  // Non-contiguity is refused, never silently dropped.
+  const gap = s.poll(999999, 512);
+  assert.ok(!gap.ok && gap.code === "WRONG_STATE" && gap.message.includes("non-contiguous"));
+  s.stop();
+  assert.ok(!s.poll(26048, 512).ok);
+});
+
+test("audio schedule: derived take playback through the scheduler matches edited onsets", () => {
+  const { clock } = playingClock();
+  const engine = new CaptureEngine(TB);
+  engine.armImmediate(clock, 1000, METER_4_4);
+  engine.record(clock, { kind: "noteOn", channel: 0, note: 60, velocity: 90 }, 1750); // beat 3/2
+  const stopped = engine.stopReview(3600);
+  assert.ok(stopped.ok);
+  if (!stopped.ok) return;
+  const derived = engine.derive(stopped.result.id, [{ kind: "quantize", grid: makeRat(1, 4), mode: "floor" }]);
+  assert.ok(derived.ok);
+  if (!derived.ok) return;
+  const built = audioScheduleForTake(derived.result, TB);
+  assert.ok(built.ok);
+  if (!built.ok) return;
+  // floor quantize of 3/2 on a 1/4 grid = 3/2 (already on grid).
+  assert.equal(built.result[0]!.onsetSample, 36000);
+  const sched = new LiveAudioScheduler(TB);
+  sched.load(built.result);
+  sched.start(0);
+  const due = sched.poll(36000 - 128, 256);
+  assert.ok(due.ok);
+  if (due.ok && due.result.started.length === 1) assert.equal(due.result.started[0]!.id, built.result[0]!.id);
+  assert.equal(sched.remainingCount(), 0);
 });
 
 // ---------------------------------------------------------------------------

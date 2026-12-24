@@ -15,6 +15,7 @@ export * from "./audio.js";
 export * from "./cv.js";
 export * from "./lighting.js";
 export * from "./media.js";
+export * from "./audio-schedule.js";
 export * from "./capture.js";
 export * from "./params.js";
 export * from "./performance.js";
@@ -45,6 +46,7 @@ export const LIVE_CAPABILITY_MATRIX: readonly CapabilityRow[] = Object.freeze([
   { area: "capture", capability: "Count-in transport, exact timestamped MIDI capture, frozen takes with bounded derived edits", maturity: "native-tested", detail: "CaptureEngine over the authoritative SharedClock: 1..8 bar count-in with exact beat boundary, dual timestamps (rational beat + monotonic hostMs), immutable takes, quantize/transpose/velocityScale/trim derived takes with explicit edit lists and bounded budgets." },
   { area: "performance", capability: "Cue console: current/next cue, preview/take, hold/resume, visual freeze, blackout, stop-all-media, safe stop, deterministic bounded state log with replay", maturity: "native-tested", detail: "PerformanceConsole over SharedClock + ParamRegistry; preview never mutates; every state change logged with hostMs + exact beat; bounded log with counted eviction and in-order replay." },
   { area: "control", capability: "Discoverable typed parameter registry and dynamic virtual controls with disconnect-safe policy", maturity: "native-tested", detail: "ParamSpec (continuous/momentary/toggle/enum, units, ranges, defaults), discover() queries, virtual knob/fader/button/pad/encoder definitions, per-parameter hold-last vs safe-default disconnect resolution." },
+  { area: "audio", capability: "Take -> sample-domain schedule seam with contiguous block polling and voice pairing", maturity: "native-tested", detail: "buildAudioSchedule / LiveAudioScheduler: exact rational-beat-to-sample onsets, half-open block windows with offsetInBlock, note-on/off pairing, budgeted events, explicit non-contiguity refusal. Host synthesis stays outside this module; real-time device timing remains host-measured." },
   { area: "lighting", capability: "Semantic fixtures, groups, cues, fades, preview, blackout, override, disconnect policy", maturity: "native-tested", detail: "Fixture safety validation refuses lasers/pyrotechnics; strobe off by default; output limits enforced." },
   { area: "lighting", capability: "DMX512 / Art-Net / sACN / DDP / WLED encoders", maturity: "native-tested", detail: "Pure packet encoders; UDP/serial host transmission in src/live-host/lighting-node.ts." },
   { area: "media", capability: "WebSocket bounded control frame validation", maturity: "native-tested", detail: "Pure frame validation/encoding with allowlist and size/depth bounds; transport in host." },
