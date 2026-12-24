@@ -12,7 +12,7 @@ with an out-of-range value.
 ## How an AI discovers this instrument
 
 1. **Discover by meaning.** The library ecosystem projects every one of
-   the 113 pure functions into a catalogue entry
+   the 118 pure functions into a catalogue entry
    (deterministic signature, domains, roles, authority) plus a semantic
    contract (typed parameters with meanings, guarantees, failure codes,
    cost). Family overlays deepen annotations where art direction matters.
@@ -1573,6 +1573,71 @@ Refuses with (measured):
 - `sceneId` → INVALID_ARGUMENT: sceneId must be 1..64 word/dot/colon/hyphen characters
 - `commands` → INVALID_RATIONAL: Invalid rational { n: undefined, d: undefined }
 - `beat` → INVALID_RATIONAL: Invalid rational { n: undefined, d: undefined }
+
+## Live typed named parameter bindings — per-frame binding, Connect envelopes
+
+Stateless per-frame binding of typed normalized parameters to editable scene fields: opacity for every element and radius for circles, with explicit output ranges, safe defaults and static-edit separation. gfx.live_param_snapshot emits Connect param-registry.v1 ParamSpecs; gfx.live_envelope_values structurally validates Connect live-envelope v1 named parameter events; gfx.live_scene_apply and gfx.live_frame apply values deterministically with visual freeze/blackout and byte-identical replay/restore. Connect remains the sole clock/ParamRegistry owner; recipes are not multiplied.
+
+### gfx.live_bindings
+
+Machine-readable catalogue of typed live-bindable named parameters for a scene (element opacity, circle radius); normalized [0,1] with explicit output ranges and static-edit separation
+
+```
+gfx.live_bindings(scene: record{kind,background,elements}) -> list<record{contract,id,label,kind,unit,min,max,defaultValue,disconnectPolicy,description,mode,target,outputRange,baseValue,staticEditOp}>
+```
+
+Refuses with (measured):
+- `scene` → INVALID_ARGUMENT: gfx.live_bindings.scene.background must be #rrggbb or "none"
+
+### gfx.live_param_snapshot
+
+Connect param-registry.v1 envelope (params only) for a scene's live typed named parameters, ready for Connect registration/discovery
+
+```
+gfx.live_param_snapshot(scene: record{kind,background,elements}) -> record{schema,params,controls}
+```
+
+Refuses with (measured):
+- `scene` → INVALID_ARGUMENT: gfx.live_param_snapshot.scene.background must be #rrggbb or "none"
+
+### gfx.live_scene_apply
+
+Stateless per-frame live binding: apply typed normalized {id,value} updates to a copied scene (absolute opacity/radius); never mutates the input or regenerates a recipe
+
+```
+gfx.live_scene_apply(scene: record{kind,background,elements}, values: list<record{id,value}>) -> record{kind,background,elements}
+```
+
+Refuses with (measured):
+- `scene` → INVALID_ARGUMENT: gfx.live_scene_apply.scene.background must be #rrggbb or "none"
+- `values` → INVALID_ARGUMENT: gfx.live_scene_apply.scene must be a graphic_scene
+
+### gfx.live_envelope_values
+
+Validate Connect live-envelope v1 JSON (kind parameter with named target) and return latest normalized values per target in Connect's deterministic comparator order
+
+```
+gfx.live_envelope_values(events: text) -> list<record{id,value}>
+```
+
+Refuses with (measured):
+- `events` → SIZE_LIMIT: gfx.live_envelope_values.events must contain 1..1000000 characters
+
+### gfx.live_frame
+
+Complete per-frame live step: apply typed named values, render deterministic SVG, then resolve Connect visualFrozen/blackout against held raw output; deterministic replay/restore
+
+```
+gfx.live_frame(scene: record{kind,background,elements}, values: list<record{id,value}>, width: num, height: num, heldSvg: text, controlsJson: text) -> record{contract,liveScene,svg,heldSvg,frozen,blackoutLevel,applied}
+```
+
+Refuses with (measured):
+- `scene` → INVALID_ARGUMENT: gfx.live_frame.scene.background must be #rrggbb or "none"
+- `values` → INVALID_ARGUMENT: gfx.live_frame.scene must be a graphic_scene
+- `width` → INVALID_ARGUMENT: gfx.live_frame.scene must be a graphic_scene
+- `height` → INVALID_ARGUMENT: gfx.live_frame.scene must be a graphic_scene
+- `heldSvg` → INVALID_ARGUMENT: gfx.live_frame.scene must be a graphic_scene
+- `controlsJson` → INVALID_ARGUMENT: gfx.live_frame.scene must be a graphic_scene
 
 ## Named-part edits and selection — inspect, change, insert, remove, select
 

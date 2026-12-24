@@ -75,6 +75,9 @@ const FAMILIES = [
   { title: "Performance controls — Connect-friendly blackout, freeze, pose", prefixes: ["gfx.performance", "gfx.visual", "gfx.pose", "gfx.blackout"], prose: [
     "Connect-aligned performance surface: blackoutLevel (Connect's exact spelling) scales a display-only editable group; visual freeze holds raw output while Connect time continues; sampled pose commands ({id, beat n/d, x, y, pressure, phase}) are Graphics-owned; discovery uses Connect's param-registry v1 envelope. Graphics never calls media-stop authority.",
   ] },
+  { title: "Live typed named parameter bindings — per-frame binding, Connect envelopes", prefixes: ["gfx.live"], prose: [
+    "Stateless per-frame binding of typed normalized parameters to editable scene fields: opacity for every element and radius for circles, with explicit output ranges, safe defaults and static-edit separation. gfx.live_param_snapshot emits Connect param-registry.v1 ParamSpecs; gfx.live_envelope_values structurally validates Connect live-envelope v1 named parameter events; gfx.live_scene_apply and gfx.live_frame apply values deterministically with visual freeze/blackout and byte-identical replay/restore. Connect remains the sole clock/ParamRegistry owner; recipes are not multiplied.",
+  ] },
   { title: "Named-part edits and selection — inspect, change, insert, remove, select", prefixes: ["gfx.get_element", "gfx.edit_element", "gfx.remove_element", "gfx.insert_element", "gfx.select_elements"], prose: [
     "Targeted art edits on named parts: read one element by its stable index (the order SVG stamps data-el), patch individual fields inside a copied scene, insert at an index with documented defaults, remove, and select indices through plain-data criteria (shape list, hex fill/stroke, content substring, opacity bounds, axis windows). Shapes never mutate silently: a shape change is refused and must be remove+insert.",
   ] },
