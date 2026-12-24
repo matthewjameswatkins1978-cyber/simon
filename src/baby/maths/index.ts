@@ -32,6 +32,11 @@ export * from "./complex.js";
 export * from "./vecmat.js";
 export * from "./stats.js";
 export * from "./signal.js";
+export * from "./correlation.js";
+export * from "./controlTransfer.js";
+export * from "./clockEstimation.js";
+export * from "./curves.js";
+export * from "./predicates.js";
 export * from "./explain.js";
 export * from "./export.js";
 
@@ -59,6 +64,9 @@ export const MATHS_FAILURE_CODES: readonly string[] = Object.freeze([
   "BAD_WINDOW",
   "BAD_PATH",
   "BAD_BEAT",
+  "EMPTY_PATH",
+  "DEGENERATE_PATH",
+  "BAD_TOLERANCE",
 ]);
 
 // ---------------------------------------------------------------------------
@@ -140,6 +148,51 @@ const FAMILY_SPECS: readonly FamilyOverlaySpec[] = Object.freeze([
     guarantees: [
       "FFT lengths are powers of two within a hard ceiling; the O(N log N) iteration count is fixed before running",
       "smoothed outputs are honest during warm-up (true means of the actual window, never silently scaled)",
+    ],
+  },
+  {
+    id: "maths.correlation",
+    roles: ["estimator", "analysis"],
+    guarantees: [
+      "Pearson r and mean-centred biased sample autocorrelation are bounded to 4096 finite samples and 1024 lags",
+      "zero-variance inputs refuse RANGE rather than returning NaN or a fabricated association",
+      "Student-t mean intervals report their confidence, degrees of freedom, critical value, margin and normality caveat explicitly",
+    ],
+  },
+  {
+    id: "maths.control_transfer",
+    roles: ["control", "mapping"],
+    guarantees: [
+      "eight named transfer curves are total maps from float64 to [0, 1], with NaN -> 0 and explicit out-of-range clamping",
+      "one-pole smoothing uses expm1, is allocation-free and stays inside the convex hull of prev and target",
+      "soft pickup fails closed on non-finite or out-of-range inputs; Connect owns mapping state and contracts",
+    ],
+  },
+  {
+    id: "maths.clock_estimation",
+    roles: ["estimator", "analysis"],
+    guarantees: [
+      "Theil-Sen drift returns Connect's DriftEstimate shape from at most 512 observations and bounded pairwise slopes",
+      "BPM smoothing uses an explicit convergence window (<=5% old error after one window) and is advisory; Connect SharedClock remains authoritative",
+      "all estimator refusals are returned as data for non-finite, non-positive, non-monotonic or invalid-window inputs",
+    ],
+  },
+  {
+    id: "maths.curves",
+    roles: ["geometry", "sampling"],
+    guarantees: [
+      "arc-length polyline resampling is bounded to 4096 input/output points, coordinates and total length <=1e6",
+      "count, spacing and fractions modes have explicit endpoint/closure rules; closed count/spacing never duplicates the closing sample unless fractions requests it",
+      "tangents are unit direction-of-travel vectors with deterministic vertex averaging; normals are left-hand perpendiculars; duplicate points are collapsed explicitly",
+    ],
+  },
+  {
+    id: "maths.planar_predicates",
+    roles: ["geometry", "oracle"],
+    guarantees: [
+      "orientation and intersection classifications take an explicit positive caller tolerance and echo it; coordinates are never silently snapped",
+      "segment intersections distinguish none, point and collinearOverlap with parameters on both segments; polylines are bounded to 256 vertices and 4096 reported hits",
+      "polygon area/winding and boundary-aware point-in-polygon report signed/abs area, orientation, winding number and boundary location explicitly",
     ],
   },
   {
