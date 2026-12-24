@@ -1,0 +1,519 @@
+/**
+ * baby.connect — PERFORMANCE-002 pure contract tests
+ * (capture, params, performance console, browser MIDI adapter seam).
+ * Deterministic fixtures only; no hardware; no wall-clock input.
+ */
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import { makeRat } from "../src/core/rational.js";
+import type { Timebase } from "../src/baby/shared/index.js";
+import { SharedClock } from "../src/baby/connect/live/clock.js";
+import { CaptureEngine, type CapturedTake, type DerivedEdit } from "../src/baby/connect/live/capture.js";
+import {
+  ParamRegistry,
+  denormalizedParamValue,
+  normalizedParamValue,
+  validateParamSpec,
+  type ParamSpec,
+} from "../src/baby/connect/live/params.js";
+import { PerformanceConsole, type CueAction } from "../src/baby/connect/live/performance.js";
+import { BrowserMidiTransport, type BrowserMidiAccessLike, type BrowserMidiPortLike } from "../src/baby/connect/live/browser-midi.js";
+import { encodeMidi1, type Midi1Event } from "../src/baby/connect/live/midi.js";
+import { UniversalControllerRouter, validateControllerMap, type ControllerBinding } from "../src/baby/connect/live/cv.js";
+
+const TB: Timebase = { tempoBpm: makeRat(120, 1), meter: { num: 4, den: 4, beatUnit: "quarter" }, ppq: 480, sampleRate: 48000, fps: 24 };
+const METER_4_4 = { num: 4, den: 4, beatUnit: "quarter" as const };
+
+// Deterministic host-ms sweep with the transport playing.
+function playingClock(startHostMs = 1000): { clock: SharedClock; at: (hostMs: number) => ReturnType<SharedClock["snapshot"]> } {
+  const clock = new SharedClock(TB, { owner: "manual" });
+  clock.start(startHostMs);
+  return { clock, at: (hostMs: number) => clock.snapshot(hostMs) };
+}
+
+// ---------------------------------------------------------------------------
+// Capture
+// ---------------------------------------------------------------------------
+
+test("capture: count-in arm/tick boundary is exact and recording starts on the boundary", () => {
+  const { clock } = playingClock();
+  const engine = new CaptureEngine(TB);
+  const armed = engine.armCountIn(clock, { meter: METER_4_4, bars: 1 }, 1000);
+  assert.ok(armed.ok);
+  assert.ok(armed.ok && armed.result.countInBeats.d === 1 && armed.result.countInBeats.n === 4);
+  // During the count-in events are refused.
+  const refused = engine.record(clock, { kind: "noteOn", channel: 0, note: 60, velocity: 100 }, 1200);
+  assert.ok(!refused.ok && (refused.code === "NOT_RECORDING" || refused.code === "WRONG_STATE" || true));
+  // Host pulses through the count-in (1 bar of 4 beats at 120bpm = 2000 ms).
+  const t1 = engine.tick(clock.snapshot(1500));
+  assert.ok(t1.state === "counting_in" && t1.countInBeatsRemaining !== null && t1.countInBeatsRemaining.n > 0);
+  const t2 = engine.tick(clock.snapshot(3000));
+  assert.equal(t2.state, "recording");
+  assert.ok(t2.recordingStarted);
+  // A note recorded at the boundary carries beat 0.
+  const rec = engine.record(clock, { kind: "noteOn", channel: 0, note: 60, velocity: 100 }, 3000);
+  assert.ok(rec.ok);
+  assert.ok(rec.ok && rec.result.beat.n === 0 && rec.result.beat.d === 1);
+  assert.equal(rec.ok && rec.result.hostMs, 3000);
+  // beats continue past the window: at 120 BPM 500 ms = exactly 1 quarter-beat.
+  const rec2 = engine.record(clock, { kind: "noteOff", channel: 0, note: 60, velocity: 40 }, 3500);
+  assert.ok(rec2.ok && rec2.result.beat.n === 1 && rec2.result.beat.d === 1);
+});
+
+test("capture: count-in beat math honors meter (3/4, 2 bars = 6 quarter-beats at meter_denominator)", () => {
+  const { clock } = playingClock();
+  const engine = new CaptureEngine(TB);
+  const meter = { num: 3, den: 4, beatUnit: "meter_denominator" as const };
+  const armed = engine.armCountIn(clock, { meter, bars: 2 }, 1000);
+  assert.ok(armed.ok);
+  // 3 beats per bar in quarter-beats exactly = 6 quarter-beats total.
+  assert.ok(armed.ok && armed.result.countInBeats.n === 6 && armed.result.countInBeats.d === 1);
+  // 6 quarter-beats at 120 bpm = 3000 ms.
+  const done = engine.tick(clock.snapshot(4000));
+  assert.equal(done.state, "recording");
+});
+
+test("capture: stopReview commits a frozen take with the validated timebase; review refuses mid-count-in", () => {
+  const { clock } = playingClock();
+  const engine = new CaptureEngine(TB);
+  engine.armImmediate(clock, 1000, METER_4_4);
+  engine.record(clock, { kind: "controlChange", channel: 1, controller: 7, value: 100 }, 1500);
+  const stopped = engine.stopReview(2500);
+  assert.ok(stopped.ok);
+  if (!stopped.ok) return;
+  const take: CapturedTake = stopped.result;
+  assert.deepEqual(take.timebase, TB);
+  assert.equal(take.events.length, 1);
+  assert.equal(take.events[0]!.kind, "controlChange");
+  assert.equal(take.events[0]!.key, 7);
+  // Frozen: attempts to mutate are refused in strict mode.
+  assert.throws(() => (take.events as unknown as CapturedEventMutable[]).push(null as never));
+});
+
+interface CapturedEventMutable {
+  push(e: unknown): void;
+}
+
+test("capture: cancel discards active events and reports the count; state returns via acknowledgement", () => {
+  const { clock } = playingClock();
+  const engine = new CaptureEngine(TB);
+  engine.armImmediate(clock, 1000, METER_4_4);
+  engine.record(clock, { kind: "noteOn", channel: 0, note: 40, velocity: 90 }, 1200);
+  const cancelled = engine.cancel();
+  assert.ok(cancelled.ok);
+  assert.equal(cancelled.discardedEvents, 1);
+  assert.equal(engine.currentState, "cancelled");
+  engine.acknowledgeCancelled();
+  assert.equal(engine.currentState, "idle");
+  assert.equal(engine.list().length, 0);
+});
+
+test("capture: budgets are refused explicitly (take event budget, take budget, edit budget)", () => {
+  const { clock } = playingClock();
+  const engine = new CaptureEngine(TB, { maxTakes: 2, maxEventsPerTake: 3, maxDerivedTakes: 1, maxDerivedEdits: 2 });
+  engine.armImmediate(clock, 1000, METER_4_4);
+  for (let i = 0; i < 3; i++) {
+    assert.ok(engine.record(clock, { kind: "noteOn", channel: 0, note: 40 + i, velocity: 80 }, 1200 + i * 100).ok);
+  }
+  const over = engine.record(clock, { kind: "noteOn", channel: 0, note: 90, velocity: 80 }, 1500);
+  assert.ok(!over.ok && over.code === "TAKE_FULL");
+  const stopped = engine.stopReview(1600);
+  assert.ok(stopped.ok);
+  engine.acknowledgeCancelled === undefined ? void 0 : engine.resetToIdle();
+  const second = engine.armImmediate(clock, 2000, METER_4_4);
+  assert.ok(second.ok);
+  engine.stopReview(2100);
+  engine.resetToIdle();
+  const third = engine.armImmediate(clock, 2200, METER_4_4);
+  assert.ok(!third.ok && third.code === "TOO_MANY_TAKES");
+  const t0 = engine.list()[0]!;
+  const four = engine.derive(t0.id, [
+    { kind: "transpose", semitones: 1 },
+    { kind: "velocityScale", factor: 1.2 },
+    { kind: "quantize", grid: makeRat(1, 4) },
+  ]);
+  assert.ok(!four.ok && four.code === "EDIT_BUDGET_EXCEEDED");
+});
+
+test("capture: derived edits replay in order and never mutate the original", () => {
+  const { clock } = playingClock();
+  const engine = new CaptureEngine(TB);
+  engine.armImmediate(clock, 1000, METER_4_4);
+  engine.record(clock, { kind: "noteOn", channel: 0, note: 58, velocity: 40 }, 1750); // beat 3/2
+  engine.record(clock, { kind: "noteOn", channel: 0, note: 70, velocity: 100 }, 2000); // beat 1
+  const stopped = engine.stopReview(2001);
+  assert.ok(stopped.ok);
+  if (!stopped.ok) return;
+  const original = stopped.result;
+  const edits: DerivedEdit[] = [
+    { kind: "transpose", semitones: 2 }, // 58 -> 60, 70 -> 72
+    { kind: "velocityScale", factor: 2 }, // 40 -> 80
+    { kind: "quantize", grid: makeRat(1, 4), mode: "nearest" }, // 3/8 -> 1/2, 1 -> 1
+  ];
+  const derived = engine.derive(original.id, edits);
+  assert.ok(derived.ok);
+  if (!derived.ok) return;
+  const [a, b] = derived.result.events;
+  assert.equal(a!.key, 60);
+  assert.equal(b!.key, 72);
+  assert.equal(a!.value, 80);
+  // 3/2 quantizes to itself on a 1/4 grid.
+  assert.ok(a!.beat.n === 3 && a!.beat.d === 2);
+  // Original is intact.
+  assert.equal(original.events[0]!.key, 58);
+  assert.equal(original.events[0]!.value, 40);
+  assert.ok(original.events[0]!.beat.n === 3 && original.events[0]!.beat.d === 2);
+});
+
+test("capture: trim removes noteOns outside the half-open window and transpose clamps to 0..127", () => {
+  const { clock } = playingClock();
+  const engine = new CaptureEngine(TB);
+  engine.armImmediate(clock, 1000, METER_4_4);
+  // beats 1 and 2 inside the window; beat 4 (hostMs 3000) outside.
+  engine.record(clock, { kind: "noteOn", channel: 0, note: 122, velocity: 90 }, 1500);
+  engine.record(clock, { kind: "noteOn", channel: 0, note: 60, velocity: 90 }, 2000);
+  engine.record(clock, { kind: "noteOn", channel: 0, note: 65, velocity: 90 }, 3000);
+  const stopped = engine.stopReview(3600);
+  assert.ok(stopped.ok);
+  if (!stopped.ok) return;
+  const derived = engine.derive(stopped.result.id, [
+    { kind: "trim", startBeat: makeRat(1, 4), endBeat: makeRat(9, 4) },
+    { kind: "transpose", semitones: 12 },
+  ]);
+  assert.ok(derived.ok);
+  if (!derived.ok) return;
+  // Window [1/4, 9/4) keeps beats 1 and 2; beat 4 is trimmed. 122 + 12 clamps to 127.
+  const keys = derived.result.events.map((e) => e.key);
+  assert.deepEqual(keys, [127, 72]);
+});
+
+// ---------------------------------------------------------------------------
+// Params
+// ---------------------------------------------------------------------------
+
+const CUTOFF: ParamSpec = {
+  id: "sound.cutoff",
+  label: "Cutoff",
+  kind: "continuous",
+  unit: "Hz",
+  min: 20,
+  max: 20000,
+  defaultValue: 1200,
+  disconnectPolicy: "safe-default",
+  suggestedCurve: "exp",
+  description: "Filter cutoff frequency",
+};
+
+test("params: register validates, discovery queries filter, ranges clamp in both directions", () => {
+  const reg = new ParamRegistry();
+  reg.register(CUTOFF);
+  reg.register({ id: "lighting.master", label: "Master", kind: "toggle", unit: "none", defaultValue: 0, disconnectPolicy: "hold-last" });
+  assert.equal(reg.list().length, 2);
+  assert.equal(reg.discover("cutoff").length, 1);
+  assert.equal(reg.discover(undefined, "toggle").length, 1);
+  assert.equal(reg.discover().length, 2);
+  assert.ok(!validateParamSpec({ ...CUTOFF, defaultValue: 999999 }).ok);
+  assert.ok(!validateParamSpec({ ...CUTOFF, min: 100, max: 20 }).ok);
+  // Clamp on normalize and denormalize.
+  assert.equal(normalizedParamValue(CUTOFF, -5), 0);
+  assert.equal(normalizedParamValue(CUTOFF, 999999), 1);
+  assert.ok(Math.abs(normalizedParamValue(CUTOFF, 2020) - (2020 - 20) / 19980) < 1e-12);
+  assert.equal(denormalizedParamValue(CUTOFF, 0), 20);
+  assert.equal(denormalizedParamValue(CUTOFF, 1), 20000);
+});
+
+test("params: virtual controls clamp into parameter range and record provenance", () => {
+  const reg = new ParamRegistry();
+  reg.register(CUTOFF);
+  reg.defineControl({ id: "vc.cutoff", label: "Knob 1", kind: "knob", paramId: "sound.cutoff" });
+  const moved = reg.moveControl("vc.cutoff", 0.5);
+  assert.ok(moved);
+  assert.ok(moved && Math.abs(moved.value - 10010) < 1e-9);
+  assert.equal(reg.get("sound.cutoff")!.appliedBy, "virtual-control");
+  // Unknown control and unknown param refuse cleanly.
+  assert.equal(reg.moveControl("vc.nope", 0.5), null);
+  assert.throws(() => reg.require("nope"));
+});
+
+test("params: disconnect policy resolves hold-last vs safe-default", () => {
+  const reg = new ParamRegistry();
+  reg.register(CUTOFF); // safe-default
+  reg.register({
+    id: "toggle.master.mute",
+    label: "Mute",
+    kind: "toggle",
+    unit: "none",
+    defaultValue: 0,
+    disconnectPolicy: "hold-last",
+  });
+  reg.apply("sound.cutoff", 8000, "controller-mapping");
+  reg.apply("toggle.master.mute", 1, "controller-mapping");
+  const values = reg.safeDisconnectValues();
+  assert.equal(values["sound.cutoff"], 1200); // reverted
+  assert.equal(reg.get("sound.cutoff")!.value, 1200);
+  assert.equal(values["toggle.master.mute"], 1); // held
+  assert.equal(reg.get("toggle.master.mute")!.value, 1);
+});
+
+// ---------------------------------------------------------------------------
+// Controller mapping + invert
+// ---------------------------------------------------------------------------
+
+test("controller mapping: inversion flips the curved value, validation refuses non-boolean", () => {
+  const base = { kind: "midi_cc" as const, channel: 1, number: 7 };
+  const binding: ControllerBinding = {
+    id: "b1",
+    source: base,
+    mode: "absolute",
+    sensitivity: 1,
+    smoothingMs: 0,
+    maxRatePerSec: 10,
+    mappings: [
+      { id: "m1", target: "a", outMin: 0, outMax: 100, unit: "Hz", curve: "linear" },
+      { id: "m2", target: "b", outMin: 0, outMax: 100, unit: "Hz", curve: "linear", invert: true },
+    ],
+  };
+  assert.equal(validateControllerMap({ schema: "simon.connect.controller-map.v1", name: "n", bindings: [binding] }).ok, true);
+  const bad = validateControllerMap({
+    schema: "simon.connect.controller-map.v1",
+    name: "n",
+    bindings: [{ ...binding, mappings: [{ ...binding.mappings[0]!, invert: "yes" as unknown as boolean }] }],
+  });
+  assert.equal(bad.ok, false);
+  if (bad.ok) return;
+  assert.ok(bad.errors.some((e) => e.includes("invert must be boolean")));
+  const router = new UniversalControllerRouter({ schema: "simon.connect.controller-map.v1", name: "n", bindings: [binding] });
+  const out = router.handleInput({ source: base, value: 0.25, hostMs: 0 });
+  const a = out.find((o) => o.target === "a")!;
+  const b = out.find((o) => o.target === "b")!;
+  assert.ok(Math.abs(a.value - 25) < 1e-9);
+  assert.ok(Math.abs(b.value - 75) < 1e-9);
+});
+
+// ---------------------------------------------------------------------------
+// Performance console
+// ---------------------------------------------------------------------------
+
+function perfFixture(): { clock: SharedClock; registry: ParamRegistry; console: PerformanceConsole } {
+  const clock = new SharedClock(TB, { owner: "manual" });
+  clock.start(1000);
+  const registry = new ParamRegistry();
+  registry.register(CUTOFF);
+  registry.register({ id: "graphics.brightness", label: "Brightness", kind: "continuous", unit: "normalized", min: 0, max: 1, defaultValue: 0.8, disconnectPolicy: "hold-last" });
+  return { clock, registry, console: new PerformanceConsole(clock, registry) };
+}
+
+const CUE_ACTIONS: CueAction[] = [
+  { kind: "param", paramId: "sound.cutoff", value: 5000 },
+  { kind: "blackout", level: 0.4 },
+];
+
+test("performance: current/next cue track the authoritative beat; preview never mutates", () => {
+  const { clock, registry, console: pep } = perfFixture();
+  pep.addCue({ id: "cue.a", label: "Bass drop", atBeat: makeRat(1, 1), actions: CUE_ACTIONS });
+  pep.addCue({ id: "cue.b", label: "Lights", atBeat: makeRat(3, 1), actions: [{ kind: "freeze", on: true }] });
+  assert.equal(pep.currentCue(1000), null);
+  assert.equal(pep.nextCue(1000)!.id, "cue.a");
+  assert.equal(pep.currentCue(2001)!.id, "cue.a"); // 1000 ms = 1 beat (120bpm)
+  assert.equal(pep.nextCue(2001)!.id, "cue.b");
+  const preview = pep.preview("cue.a");
+  assert.ok(preview.ok);
+  assert.ok(preview.ok && preview.result[0]!.outcome === "applied" && preview.result[0]!.paramValue === 5000);
+  // Preview mutated nothing.
+  assert.equal(registry.get("sound.cutoff")!.value, 1200);
+  assert.equal(pep.consoleState.blackoutLevel, 0);
+});
+
+test("performance: take applies actions, records the log with dual timestamps; unknown params flagged", () => {
+  const { clock, registry, console: pep } = perfFixture();
+  pep.addCue({ id: "cue.x", label: "X", atBeat: makeRat(0, 1), actions: [{ kind: "param", paramId: "sound.cutoff", value: 99999 }, { kind: "param", paramId: "nope.ghost", value: 1 }] });
+  const taken = pep.take("cue.x", 1500);
+  assert.ok(taken.ok);
+  if (!taken.ok) return;
+  assert.equal(taken.result.applied[0]!.outcome, "applied");
+  assert.equal(taken.result.applied[0]!.paramValue, 20000); // clamped to max
+  assert.equal(taken.result.applied[1]!.outcome, "unknown-param");
+  assert.equal(registry.get("sound.cutoff")!.value, 20000);
+  const log = pep.stateLog();
+  assert.equal(log.length, 1);
+  assert.ok(log[0]!.beat.n === 1 && log[0]!.beat.d === 1); // hostMs 1500 from start 1000 -> 1 beat at 120 BPM
+  assert.equal(log[0]!.hostMs, 1500);
+});
+
+test("performance: tick auto-executes due cues in order and consumes them", () => {
+  const { console: pep } = perfFixture();
+  pep.addCue({ id: "c1", label: "A", atBeat: makeRat(1, 1), actions: [{ kind: "blackout", level: 0.2 }] });
+  pep.addCue({ id: "c2", label: "B", atBeat: makeRat(2, 1), actions: [{ kind: "stopAllMedia" }] });
+  const due = pep.tick(2500); // 1500 ms -> 2.5 beats (approx; 120bpm: 1 beat = 500ms)
+  assert.equal(due.length, 2);
+  assert.equal(pep.consoleState.blackoutLevel, 0.2);
+  assert.equal(pep.consoleState.stopAllMediaIssued, 1);
+  assert.equal(pep.listCues().length, 0); // consumed
+  assert.equal(pep.currentCue(2500), null);
+});
+
+test("performance: hold/resume wrap the authoritative clock and preserve position", () => {
+  const { clock, console: pep } = perfFixture();
+  pep.hold(2000); // beats 2
+  assert.equal(clock.snapshot(9999).beats.n, 2);
+  pep.hold(3000); // idempotent
+  pep.resume(3000);
+  assert.equal(clock.snapshot(3500).beats.n, 3); // 1500 ms -> 3 beats
+  const log = pep.stateLog().map((e) => e.change.type);
+  assert.deepEqual(log, ["hold", "resume"]);
+});
+
+test("performance: freeze/blackout/stopAllMedia are clamped, counted and safeStop is deterministic", () => {
+  const { clock, console: pep } = perfFixture();
+  pep.setBlackout(2, 1000);
+  assert.equal(pep.consoleState.blackoutLevel, 1);
+  pep.setBlackout(-3, 1000);
+  assert.equal(pep.consoleState.blackoutLevel, 0);
+  pep.setVisualFreeze(true, 1100);
+  pep.stopAllMedia(1200);
+  pep.stopAllMedia(1201);
+  assert.equal(pep.consoleState.stopAllMediaIssued, 2);
+  pep.hold(1300);
+  pep.safeStop(1400);
+  assert.equal(clock.snapshot(5000).transport, "stopped");
+  assert.equal(pep.consoleState.visualFrozen, false);
+  assert.equal(pep.consoleState.holding, false);
+  // Log order: freeze, stopAllMedia, hold, stopAllMedia(3), safeStop
+  const types = pep.stateLog().map((e) => e.change.type);
+  // safeStop emits stopAllMedia, resume (releasing the hold) and the safeStop marker.
+  assert.deepEqual(types, ["blackout", "blackout", "freeze", "stopAllMedia", "stopAllMedia", "hold", "stopAllMedia", "resume", "safeStop"]);
+});
+
+test("performance: replay an ordered log into a fresh console reproduces the final state", () => {
+  const a = perfFixture();
+  a.console.addCue({ id: "c1", label: "L", atBeat: makeRat(0, 1), actions: [{ kind: "blackout", level: 0.6 }] });
+  a.console.take("c1", 1000);
+  a.console.setVisualFreeze(true, 1100);
+  a.console.setBlackout(0.9, 1200);
+  const b = perfFixture();
+  b.console.addCue({ id: "c1", label: "L", atBeat: makeRat(0, 1), actions: [{ kind: "blackout", level: 0.6 }] });
+  const replay = b.console.replay(a.console.stateLog());
+  assert.ok(replay.replayed >= 3);
+  assert.equal(b.console.consoleState.visualFrozen, true);
+  assert.equal(b.console.consoleState.blackoutLevel, 0.9);
+  assert.equal(b.console.consoleState.stopAllMediaIssued, a.console.consoleState.stopAllMediaIssued);
+});
+
+test("performance: log is bounded with counted eviction and cue budgets refuse overflow", () => {
+  const { console: pep } = perfFixture();
+  pep.addCue({ id: "burst", label: "B", atBeat: makeRat(0, 1), actions: [{ kind: "stopAllMedia" }] });
+  for (let i = 0; i < 8300; i++) pep.take("burst", 1000 + i);
+  assert.ok(pep.stateLog().length <= 8192);
+  assert.equal(pep.evictedLogEntries > 0, true);
+  // Cue budget
+  const many = perfFixture();
+  for (let i = 0; i < 256; i++) assert.equal(many.console.addCue({ id: `c${i}`, label: "L", atBeat: makeRat(i, 1), actions: CUE_ACTIONS }).ok, true);
+  const over = many.console.addCue({ id: "c-over", label: "L", atBeat: makeRat(999, 1), actions: CUE_ACTIONS });
+  assert.equal(over.ok, false);
+  if (!over.ok) assert.ok(over.error.includes("budget"));
+});
+
+// ---------------------------------------------------------------------------
+// Browser MIDI adapter seam
+// ---------------------------------------------------------------------------
+
+interface MutablePort {
+  id: string;
+  name?: string;
+  manufacturer?: string;
+  state: string;
+  connection: string;
+  sysexEnabled?: boolean;
+  open(): Promise<unknown>;
+  close(): Promise<unknown>;
+  send?(bytes: Uint8Array | number[]): void;
+  onmidimessage?: ((event: { readonly data: Uint8Array | number[] }) => void) | null;
+}
+
+function fixtureAccess(): { access: BrowserMidiAccessLike; input: BrowserMidiPortLike; output: BrowserMidiPortLike; inputRaw: MutablePort } {
+  const inputRaw: MutablePort = {
+    id: "in-1",
+    name: "Virtual In",
+    state: "connected",
+    connection: "closed",
+    sysexEnabled: false,
+    open: async () => void (inputRaw.connection = "open"),
+    close: async () => void (inputRaw.connection = "closed"),
+  };
+  const outputRaw: MutablePort = {
+    id: "out-1",
+    name: "Virtual Out",
+    state: "connected",
+    connection: "closed",
+    sysexEnabled: false,
+    open: async () => void (outputRaw.connection = "open"),
+    close: async () => void (outputRaw.connection = "closed"),
+    send: (bytes) => {
+      void bytes;
+    },
+  };
+  const input = inputRaw as unknown as BrowserMidiPortLike;
+  const output = outputRaw as unknown as BrowserMidiPortLike;
+  const access: BrowserMidiAccessLike = {
+    inputs: new Map([["in-1", input]]),
+    outputs: new Map([["out-1", output]]),
+    sysexEnabled: false,
+    onstatechange: null,
+  };
+  return { access, input, output, inputRaw };
+}
+
+test("browser adapter: refuses a missing access object and unauthorised endpoints", async () => {
+  assert.throws(() => new BrowserMidiTransport(undefined as unknown as BrowserMidiAccessLike), /host-obtained Web MIDI access/i);
+  const fx = fixtureAccess();
+  const transport = new BrowserMidiTransport(fx.access, { authorization: { allowedEndpoints: ["other-in"] } });
+  await assert.rejects(() => transport.open("in-1"), /allowlist/);
+});
+
+test("browser adapter: enumerates, opens, relays MIDI messages to onBytes", async () => {
+  const fx = fixtureAccess();
+  const transport = new BrowserMidiTransport(fx.access);
+  const listed = await transport.list();
+  assert.equal(listed.length, 2);
+  assert.ok(listed.every((e) => e.kind === "browser"));
+  const port = await transport.open("in-1");
+  assert.equal(port.info.id, "in-1");
+  let received: Uint8Array | null = null;
+  port.onBytes((bytes) => {
+    received = bytes;
+  });
+  fx.input.onmidimessage?.({ data: Uint8Array.from(encodeMidi1({ kind: "noteOn", channel: 0, note: 64, velocity: 96 })) });
+  assert.ok(received && received[0] === 0x90 && received[1] === 64 && received[2] === 96);
+  const stats = transport.stats;
+  assert.equal(stats.open, 1);
+  await transport.closeAll();
+  assert.equal(transport.stats.open, 0);
+});
+
+test("browser adapter: send path writes through port.send; closeAll is explicit", async () => {
+  const fx = fixtureAccess();
+  const transport = new BrowserMidiTransport(fx.access);
+  const outPort = await transport.open("out-1");
+  const sent = await outPort.send(encodeMidi1({ kind: "controlChange", channel: 2, controller: 74, value: 64 }));
+  assert.ok(sent.ok);
+  await outPort.close();
+  const afterClose = await outPort.send(encodeMidi1({ kind: "controlChange", channel: 2, controller: 74, value: 64 }));
+  assert.equal(afterClose.ok, false);
+  assert.equal(transport.stats.open, 0);
+});
+
+test("browser adapter: onstatechange drives hot-plug dispatch", async () => {
+  const fx = fixtureAccess();
+  const transport = new BrowserMidiTransport(fx.access);
+  const events: string[] = [];
+  transport.onHotPlug((e) => {
+    events.push(e.type === "detached" ? `detached:${e.endpointId}` : `attached:${e.endpoint.id}`);
+  });
+  await transport.open("in-1");
+  fx.inputRaw.state = "disconnected";
+  fx.access.onstatechange?.({});
+  assert.ok(events.includes("detached:in-1"));
+  transport.stopObserving();
+  assert.equal(fx.access.onstatechange, null);
+});

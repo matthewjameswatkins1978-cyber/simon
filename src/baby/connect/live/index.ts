@@ -15,6 +15,10 @@ export * from "./audio.js";
 export * from "./cv.js";
 export * from "./lighting.js";
 export * from "./media.js";
+export * from "./capture.js";
+export * from "./params.js";
+export * from "./performance.js";
+export * from "./browser-midi.js";
 
 import type { CapabilityRow } from "./types.js";
 
@@ -31,13 +35,16 @@ export const LIVE_CAPABILITY_MATRIX: readonly CapabilityRow[] = Object.freeze([
   { area: "midi", capability: "MPE voice allocation and recovery", maturity: "native-tested", detail: "Zone allocator, deterministic steal, releaseAll disconnect/panic recovery, channel expression." },
   { area: "midi", capability: "MIDI 2.0 UMP transport, endpoint/group negotiation, MIDI-CI / Property Exchange tracking", maturity: "native-tested", detail: "Opaque UMP word transport with injected Sound codec; no duplicate UMP packet representation. Sound codec round-trip is fixture-tested on Sound branch; live UMP hardware not tested." },
   { area: "midi", capability: "MIDI 1.0 conversion-loss reporting", maturity: "native-tested", detail: "Delegated to injected Sound UMP codec (`toMidi1`), loss records preserved and counted by the Connect session." },
-  { area: "midi", capability: "Browser Web MIDI 1.0", maturity: "planned", detail: "Transport seam supports a browser adapter; no native browser MIDI 2.0 claim is made. Web MIDI 1.0 host adapter not yet implemented in this repository." },
+  { area: "midi", capability: "Browser Web MIDI 1.0 adapter seam (over host-provided access)", maturity: "native-tested", detail: "Pure adapter seam: enumeration, open, hot-plug wiring, bounded inbound buffering, explicit authorization; the host obtains permission via navigator.requestMIDIAccess. Real hardware/browser qualification remains unverified until exercised on devices." },
   { area: "osc", capability: "OSC 1.0 typed messages, bundles, timetags, allowlists, bounds, discovery", maturity: "native-tested", detail: "Pure codec + endpoint state; UDP host adapter in src/live-host/osc-node.ts." },
   { area: "audio", capability: "Host-owned ring buffer, format negotiation, channel routing, metrics", maturity: "native-tested", detail: "Pre-allocated planar ring, explicit sample-rate/buffer negotiation, virtual audio host fixture." },
   { area: "audio", capability: "Real device backends (WASAPI/ALSA/PipeWire/JACK/Core Audio/Web Audio)", maturity: "planned", detail: "Adapter contract ready; native device I/O requires a compiled host bridge (miniaudio candidate) and real-device qualification. No hardware-tested live audio claim." },
   { area: "cv", capability: "CV pitch/gate/trigger/clock/modulation calibration and safe idle", maturity: "virtual", detail: "Specs, calibration, clipping/refusal, simulated backend tested; hardware requires DC-coupled interface and is not tested." },
   { area: "cv", capability: "HID / serial / pedals / encoders / motorized control surface", maturity: "planned", detail: "Controller mapping model accepts these sources; physical HID/serial host adapters deferred." },
-  { area: "control", capability: "Universal controller mapping (learn, curves, relative/absolute, soft takeover, smoothing/slew, saved maps, feedback)", maturity: "native-tested", detail: "One physical control maps coherently to sound/graphics/lighting targets." },
+  { area: "control", capability: "Universal controller mapping (learn, curves incl. inversion, relative/absolute, soft takeover, smoothing/slew, saved maps, feedback)", maturity: "native-tested", detail: "One physical control maps coherently to sound/graphics/lighting targets; mapping targets validate against the typed parameter registry." },
+  { area: "capture", capability: "Count-in transport, exact timestamped MIDI capture, frozen takes with bounded derived edits", maturity: "native-tested", detail: "CaptureEngine over the authoritative SharedClock: 1..8 bar count-in with exact beat boundary, dual timestamps (rational beat + monotonic hostMs), immutable takes, quantize/transpose/velocityScale/trim derived takes with explicit edit lists and bounded budgets." },
+  { area: "performance", capability: "Cue console: current/next cue, preview/take, hold/resume, visual freeze, blackout, stop-all-media, safe stop, deterministic bounded state log with replay", maturity: "native-tested", detail: "PerformanceConsole over SharedClock + ParamRegistry; preview never mutates; every state change logged with hostMs + exact beat; bounded log with counted eviction and in-order replay." },
+  { area: "control", capability: "Discoverable typed parameter registry and dynamic virtual controls with disconnect-safe policy", maturity: "native-tested", detail: "ParamSpec (continuous/momentary/toggle/enum, units, ranges, defaults), discover() queries, virtual knob/fader/button/pad/encoder definitions, per-parameter hold-last vs safe-default disconnect resolution." },
   { area: "lighting", capability: "Semantic fixtures, groups, cues, fades, preview, blackout, override, disconnect policy", maturity: "native-tested", detail: "Fixture safety validation refuses lasers/pyrotechnics; strobe off by default; output limits enforced." },
   { area: "lighting", capability: "DMX512 / Art-Net / sACN / DDP / WLED encoders", maturity: "native-tested", detail: "Pure packet encoders; UDP/serial host transmission in src/live-host/lighting-node.ts." },
   { area: "media", capability: "WebSocket bounded control frame validation", maturity: "native-tested", detail: "Pure frame validation/encoding with allowlist and size/depth bounds; transport in host." },

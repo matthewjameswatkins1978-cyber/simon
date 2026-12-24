@@ -273,6 +273,8 @@ export interface ControllerParamMapping {
   readonly curve: ResponseCurve;
   /** Depth in [0,1] bounds the contribution; used by bipolar controls. */
   readonly depth?: number;
+  /** Invert the normalized input (1 - x) before curve and out-range application. */
+  readonly invert?: boolean;
 }
 
 export interface ControllerBinding {
@@ -363,6 +365,7 @@ export function validateControllerMap(doc: ControllerMapDocument): { readonly ok
       if (!m.target) errors.push(`binding '${b.id}': mapping target required`);
       if (!Number.isFinite(m.outMin) || !Number.isFinite(m.outMax)) errors.push(`binding '${b.id}': mapping bounds must be finite`);
       if (m.outMax < m.outMin) errors.push(`binding '${b.id}': outMax < outMin`);
+      if (m.invert !== undefined && typeof m.invert !== "boolean") errors.push(`binding '${b.id}': invert must be boolean`);
     }
   }
   return errors.length === 0 ? { ok: true } : { ok: false, errors };
@@ -483,7 +486,7 @@ export class UniversalControllerRouter {
       const deadband = binding.deadband ?? 0;
       for (const m of binding.mappings) {
         if (deadband > 0 && Math.abs(smoothed - 0.5) < deadband && binding.mode === "absolute") continue;
-        const curved = applyResponseCurve(m.curve, smoothed);
+        const curved = applyResponseCurve(m.curve, m.invert ? 1 - smoothed : smoothed);
         const depth = m.depth ?? 1;
         const value = m.outMin + (m.outMax - m.outMin) * curved * depth;
         outputs.push({ bindingId: binding.id, target: m.target, value, unit: m.unit, normalized: smoothed });
