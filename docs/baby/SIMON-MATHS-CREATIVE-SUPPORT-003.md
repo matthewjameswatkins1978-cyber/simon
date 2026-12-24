@@ -163,3 +163,11 @@ and checked oracles.
   - Poisson toroidal 1024 maxPoints: ~55 ms/op
   - springTrajectory 16384 steps: ~1.4 ms/op (no cap), ~1.3 ms/op (capped)
 - Remaining Graphics lead: OKLCH gamut mapping (deferred, not claimed).
+
+## Realtime timing quantiles (Sound SIMON-SOUND-REALTIME-003 support)
+
+- **`src/baby/maths/stats.ts`:** added `DEFAULT_PERCENTILES = [0.5, 0.9, 0.95, 0.99]`, `quantile(values, q)` and `percentiles(values, probabilities?)`.
+  - Convention: type-7 linear interpolation on ascending order, `j = q*(n-1)`, `x[j_lo] + (j-j_lo)*(x[j_hi]-x[j_lo])`; matches `summarize()` median/Q1/Q3. `q`/probabilities are fractions in [0,1] (P99 = 0.99).
+  - Bounds: values 1..65,536, probabilities 1..256, finite only; output probability order preserved and frozen. Validation refusals `BAD_INPUT`, `NON_FINITE`, `RANGE`, `SIZE_LIMIT`.
+  - No bootstrap helper in Maths; `sampleUniform(seed,n)` remains the deterministic seeded stream for reproducible resampling in host tests if needed.
+- Full suite: **686/686 pass** (previous 683 + 3 quantile tests).

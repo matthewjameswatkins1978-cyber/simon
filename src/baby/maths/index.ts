@@ -142,6 +142,7 @@ const FAMILY_SPECS: readonly FamilyOverlaySpec[] = Object.freeze([
     guarantees: [
       "means are Neumaier-compensated so cancellation cannot silently corrupt them",
       "spread and fences describe THIS dataset only; they are never distributional estimates",
+      "quantile/percentiles use the documented type-7 linear interpolation matching summarize median/Q1/Q3, bounded to 65536 values and 256 probabilities",
     ],
   },
   {
