@@ -23,6 +23,18 @@
  * - `parameter` carries either numeric `key` 0..127 or a canonical `target`
  *   control path, never both; `patchChange` carries `target` (patch id) only.
  * - Default priority ladder in LIVE_ENVELOPE_PRIORITY; stale default 4800.
+ * - `mute` carries REQUIRED numeric `value` 0|1 (0=unmute, 1=mute) and no
+ *   `key`; optional `target` is accepted and ignored. No toggle semantics:
+ *   producers mint explicit state (agreed with Sound's worklet).
+ * - Optional `epoch`: safe integer >= 0, minted by Connect per transport
+ *   session; absence is valid (legacy surfaces). Consumers reject events
+ *   whose epoch (when present) does not match their current epoch.
+ * - makeLiveEnvelope drops key/value for canonical key-less/value-less
+ *   kinds, and mints target-mode parameter/patchChange via `options.target`.
+ * - Unknown extra fields are ignored by consumers, never rejected
+ *   (forward-compatible within v1; renames only ever ship as v2 schemas).
+ * - seq is bounded by Number.MAX_SAFE_INTEGER: LiveEnvelopeSequencer.next()
+ *   throws once exhausted; restarting transport mints a fresh epoch.
  *
  * Browser + Node pure (zero node:*, eval, Function, runtime dependencies).
  */
@@ -60,7 +72,13 @@ export const LIVE_ENVELOPE_DEFAULT_STALE_FRAMES = 4800;
 
 const SEVEN_BIT_KINDS: ReadonlySet<LiveEnvelopeKind> = new Set(["noteOn", "noteOff", "controlChange", "channelPressure"]);
 /** Kinds whose semantic value could not be represented by a numeric key/value: they carry `target` instead. */
-const VALUELESS_BUTTON_KINDS: ReadonlySet<LiveEnvelopeKind> = new Set(["panic", "mute", "suspend", "resume"]);
+const VALUELESS_BUTTON_KINDS: ReadonlySet<LiveEnvelopeKind> = new Set(["panic", "suspend", "resume"]);
+/** mute carries explicit state only; no key, no free-form numeric. */
+const MUTE_VALUE_SET: ReadonlySet<number> = new Set([0, 1]);
+/** Kinds whose canonical envelope carries no key (producer drops source.key). */
+const KEY_ABSENT_KINDS: ReadonlySet<LiveEnvelopeKind> = new Set(["programChange", "mute", "panic", "suspend", "resume", "patchChange"]);
+/** Kinds whose canonical envelope carries no value (producer drops source.value). */
+const VALUE_ABSENT_KINDS: ReadonlySet<LiveEnvelopeKind> = new Set(["panic", "suspend", "resume", "patchChange"]);
 
 export interface LiveEnvelopeEvent {
   readonly schema: typeof LIVE_ENVELOPE_SCHEMA;
@@ -86,6 +104,8 @@ export interface LiveEnvelopeEvent {
   readonly staleAfterFrames?: number;
   /** Optional deterministic ordering assist ahead of seq (lower runs first). */
   readonly priority?: number;
+  /** Connect-minted transport-session identity (safe integer >= 0); absent is valid. */
+  readonly epoch?: number;
 }
 
 /** Validate one envelope; returns an error message or null. Never coerces. */
@@ -116,8 +136,16 @@ export function validateLiveEnvelope(ev: LiveEnvelopeEvent): string | null {
         : x < lo || x > hi
           ? `${label} must be integer ${lo}..${hi}`
           : null;
+  if (ev.epoch !== undefined && (!Number.isSafeInteger(ev.epoch) || ev.epoch < 0)) {
+    return "epoch must be a non-negative safe integer";
+  }
   if (VALUELESS_BUTTON_KINDS.has(kind)) {
     if (v !== undefined || k !== undefined) return `${kind} carries no key/value`;
+    return null;
+  }
+  if (kind === "mute") {
+    if (k !== undefined) return "mute carries no key";
+    if (v === undefined || !Number.isInteger(v) || !MUTE_VALUE_SET.has(v)) return "mute requires value 0 (unmute) or 1 (mute)";
     return null;
   }
   if (kind === "pitchBend") return badInt(v, 0, 16383, "value");
@@ -152,7 +180,7 @@ export function validateLiveEnvelope(ev: LiveEnvelopeEvent): string | null {
 
 /** Default priority for a kind via the agreed ladder; explicit priority always wins. */
 export function defaultPriorityForKind(kind: LiveEnvelopeKind): number {
-  if (VALUELESS_BUTTON_KINDS.has(kind)) return LIVE_ENVELOPE_PRIORITY.control;
+  if (VALUELESS_BUTTON_KINDS.has(kind) || kind === "mute") return LIVE_ENVELOPE_PRIORITY.control;
   if (kind === "parameter" || kind === "patchChange") return LIVE_ENVELOPE_PRIORITY.patch;
   if (kind === "noteOn" || kind === "noteOff") return LIVE_ENVELOPE_PRIORITY.notes;
   if (kind === "programChange") return LIVE_ENVELOPE_PRIORITY.program;
@@ -181,21 +209,33 @@ export function compareLiveEnvelopes(a: LiveEnvelopeEvent, b: LiveEnvelopeEvent)
 export function makeLiveEnvelope(
   source: ScheduledAudioEvent,
   seq: number,
-  options: { readonly kind?: LiveEnvelopeKind; readonly priority?: number; readonly staleAfterFrames?: number } = {}
+  options: { readonly kind?: LiveEnvelopeKind; readonly priority?: number; readonly staleAfterFrames?: number; readonly epoch?: number; readonly target?: string } = {}
 ): LiveEnvelopeEvent {
+  const kind = options.kind ?? (source.kind as LiveEnvelopeKind);
+  // Target mode: parameter/patchChange take the canonical control-path / patch id.
+  // ScheduledAudioEvent itself never carries target; callers pass it via options
+  // (or a source widened with a target field, which is honoured when present).
+  const target = options.target ?? ("target" in source ? (source as { readonly target?: string }).target : undefined);
+  const keyAbsent = KEY_ABSENT_KINDS.has(kind) || (kind === "parameter" && target !== undefined);
   return Object.freeze({
     schema: LIVE_ENVELOPE_SCHEMA,
     seq,
     onsetSample: source.onsetSample,
     offsetInBlock: source.offsetInBlock,
-    kind: options.kind ?? (source.kind as LiveEnvelopeKind),
+    kind,
     channel: source.channel,
-    key: source.kind === "programChange" ? undefined : source.key,
-    // programChange encodes the program number in source.value (see capture fields).
-    value: source.value,
+    // Canonical kinds without key/value drop the always-present ScheduledAudioEvent fields.
+    key: keyAbsent ? undefined : source.key,
+    // programChange encodes the program number in source.value (see capture fields);
+    // patchChange/panic/suspend/resume carry neither; mute copies value only when it is already canonical 0|1.
+    value: kind === "mute"
+      ? source.value === 0 || source.value === 1 ? source.value : undefined
+      : VALUE_ABSENT_KINDS.has(kind) ? undefined : source.value,
+    ...(target !== undefined ? { target } : {}),
     ...(source.id !== undefined ? { id: source.id } : {}),
     sourceId: source.sourceId,
     ...(options.staleAfterFrames !== undefined ? { staleAfterFrames: options.staleAfterFrames } : {}),
+    ...(options.epoch !== undefined ? { epoch: options.epoch } : {}),
     // Stamp the agreed kind-ladder priority unless an explicit finer value is supplied.
     priority: options.priority ?? defaultPriorityForKind(options.kind ?? (source.kind as LiveEnvelopeKind)),
   });
@@ -208,8 +248,11 @@ export function makeLiveEnvelope(
 export class LiveEnvelopeSequencer {
   private last = -1;
 
-  /** Mint the next seq; rejects non-monotonic asks from a reset younger seq. */
+  /** Mint the next seq; throws once Number.MAX_SAFE_INTEGER is exhausted (mint a new epoch). */
   next(): number {
+    if (this.last >= Number.MAX_SAFE_INTEGER) {
+      throw new Error("LiveEnvelopeSequencer exhausted: restart transport and mint a new epoch");
+    }
     return ++this.last;
   }
 

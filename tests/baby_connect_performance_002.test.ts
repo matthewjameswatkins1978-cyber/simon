@@ -6,6 +6,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 import { makeRat } from "../src/core/rational.js";
 import type { Timebase } from "../src/baby/shared/index.js";
 import { SharedClock } from "../src/baby/connect/live/clock.js";
@@ -40,6 +43,16 @@ const METER_4_4 = { num: 4, den: 4, beatUnit: "quarter" as const };
 // ---------------------------------------------------------------------------
 // Live event envelope v1 (simon.connect.live-envelope.v1)
 // ---------------------------------------------------------------------------
+
+test("live envelope v1: shared producer→worklet fixture validates against the contract", () => {
+  const fixturePath = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests", "fixtures", "live-envelope-v1-fixture.json");
+  const fixture = JSON.parse(readFileSync(fixturePath, "utf8")) as { meta: { schema: string }; envelopes: LiveEnvelopeEvent[] };
+  assert.equal(fixture.meta.schema, LIVE_ENVELOPE_SCHEMA);
+  assert.ok(fixture.envelopes.length >= 10);
+  for (const ev of fixture.envelopes) {
+    assert.equal(validateLiveEnvelope(ev), null, `fixture envelope ${String(ev.id)} must satisfy the v1 contract`);
+  }
+});
 
 test("live envelope v1: mint from ScheduledAudioEvent, validate kind-dependent ranges", () => {
   const base: ScheduledAudioEvent = { id: "ev.1", kind: "noteOn", channel: 0, key: 60, value: 100, onsetSample: 24000, sourceId: "virtual" };
@@ -77,11 +90,83 @@ test("live envelope v1: mint from ScheduledAudioEvent, validate kind-dependent r
   assert.equal(validateLiveEnvelope({ ...ev0, kind: "programChange", key: undefined, value: 12, seq: seq.next() } as LiveEnvelopeEvent), null);
   assert.equal(validateLiveEnvelope({ ...ev0, kind: "patchChange", key: undefined, value: undefined, target: "org.example.patch.1", seq: seq.next() } as LiveEnvelopeEvent), null);
   assert.equal(validateLiveEnvelope({ ...ev0, kind: "parameter", key: undefined, value: 0.5, target: "sound.cutoff", seq: seq.next() } as LiveEnvelopeEvent), null);
+  bad({ epoch: -1 }, /epoch/);
+  bad({ epoch: 1.5 }, /epoch/);
   bad({ kind: "parameter", key: 10, value: 0.5, target: "sound.cutoff" }, /must not carry numeric key/);
   bad({ kind: "parameter", key: undefined, value: 0.5 }, /need key.*or target/);
   bad({ target: "" }, /target/);
   // zero-data kinds validate clean without key/value
   assert.equal(validateLiveEnvelope({ ...ev0, seq: seq.next(), kind: "panic", key: undefined, value: undefined } as LiveEnvelopeEvent), null);
+});
+
+test("live envelope v1: mute carries explicit state; epoch optional; seq exhaustion bounds", () => {
+  const base: ScheduledAudioEvent = { id: "ev.m", kind: "noteOn", channel: 0, key: 60, value: 100, onsetSample: 0, sourceId: "virtual" };
+  const seq = new LiveEnvelopeSequencer();
+  // mute stays control class; canonical form is value 0|1, no key.
+  assert.equal(defaultPriorityForKind("mute"), LIVE_ENVELOPE_PRIORITY.control);
+  // mute validation happens on the envelope: build canonical envelopes directly.
+  const canon = (patch: Partial<LiveEnvelopeEvent>): LiveEnvelopeEvent =>
+    ({ schema: LIVE_ENVELOPE_SCHEMA, seq: 0, onsetSample: 0, kind: "mute", channel: 0, sourceId: "console", ...patch } as LiveEnvelopeEvent);
+  assert.equal(validateLiveEnvelope(canon({ value: 1 })), null);
+  assert.equal(validateLiveEnvelope(canon({ value: 0 })), null);
+  assert.equal(validateLiveEnvelope(canon({ value: 1, target: "sound.rack" })), null); // target accepted and ignored
+  const bad = (patch: Partial<LiveEnvelopeEvent>, expect: RegExp) => {
+    const err = validateLiveEnvelope(canon(patch));
+    assert.ok(err && expect.test(err), `expected refusal matching ${expect}, got ${String(err)}`);
+  };
+  bad({ value: 2 }, /0 \(unmute\) or 1 \(mute\)/);
+  bad({ value: 0.5 }, /0 \(unmute\) or 1 \(mute\)/);
+  bad({}, /requires value/);
+  bad({ key: 7, value: 1 }, /no key/);
+  // epoch: safe non-negative integer when present; absent is valid.
+  assert.equal(validateLiveEnvelope({ schema: LIVE_ENVELOPE_SCHEMA, seq: 0, onsetSample: 0, kind: "noteOn", channel: 0, key: 60, value: 100, sourceId: "s" } as LiveEnvelopeEvent), null);
+  bad({ epoch: -1 }, /epoch/);
+  bad({ epoch: 1.5 }, /epoch/);
+  // makeLiveEnvelope propagates an explicit epoch.
+  const withEpoch = makeLiveEnvelope(base, seq.next(), { epoch: 7 });
+  assert.equal((withEpoch as LiveEnvelopeEvent).epoch, 7);
+  const noEpoch = makeLiveEnvelope(base, seq.next());
+  assert.equal((noEpoch as LiveEnvelopeEvent).epoch, undefined);
+  // seq exhaustion is an explicit deterministic error, not silent wraparound.
+  const ex = new LiveEnvelopeSequencer();
+  (ex as unknown as { last: number }).last = Number.MAX_SAFE_INTEGER;
+  assert.throws(() => ex.next(), /exhausted/);
+  assert.equal(ex.accepts(Number.MAX_SAFE_INTEGER), false);
+});
+
+test("live envelope v1: producer mints canonical target-mode and key-less envelopes (Sound interop gaps 1+2)", () => {
+  const seq = new LiveEnvelopeSequencer();
+  const source = (patch: Partial<ScheduledAudioEvent>): ScheduledAudioEvent =>
+    ({ id: "px", kind: "controlChange", channel: 0, key: 74, value: 100, onsetSample: 0, sourceId: "connect.console", ...patch } as ScheduledAudioEvent);
+  // Gap 1: target passes through (options.target, or a widened source.target).
+  const paramTarget = makeLiveEnvelope(source({}), seq.next(), { kind: "parameter", target: "sound.cutoff" });
+  assert.equal(paramTarget.target, "sound.cutoff");
+  assert.equal(paramTarget.key, undefined, "parameter with target must not carry a numeric key");
+  assert.equal(paramTarget.value, 100); // float passthrough is allowed for parameter
+  assert.equal(validateLiveEnvelope(paramTarget), null);
+  const patchChange = makeLiveEnvelope(source({}), seq.next(), { kind: "patchChange", target: "sound.patch.bass.12" });
+  assert.equal(patchChange.target, "sound.patch.bass.12");
+  assert.equal(patchChange.key, undefined);
+  assert.equal(patchChange.value, undefined, "patchChange carries target only");
+  assert.equal(validateLiveEnvelope(patchChange), null);
+  const widenedMint = makeLiveEnvelope({ ...source({}), target: "sound.resonance" } as ScheduledAudioEvent & { target?: string }, seq.next(), { kind: "parameter" });
+  assert.equal(widenedMint.target, "sound.resonance");
+  assert.equal(validateLiveEnvelope(widenedMint), null);
+  // Gap 2: canonical key-less/value-less kinds drop the scheduled source key/value.
+  const panic = makeLiveEnvelope(source({ key: 5, value: 9 }), seq.next(), { kind: "panic" });
+  assert.equal(panic.key, undefined);
+  assert.equal(panic.value, undefined);
+  assert.equal(validateLiveEnvelope(panic), null);
+  const mute = makeLiveEnvelope(source({ key: 7, value: 100 }), seq.next(), { kind: "mute" });
+  assert.equal(mute.key, undefined);
+  assert.equal(mute.value, undefined, "producer never copies a generic scheduled value into mute state");
+  const muteState = { ...mute, value: 1 } as LiveEnvelopeEvent;
+  assert.equal(validateLiveEnvelope(muteState), null);
+  const muteMint = makeLiveEnvelope({ ...source({}), value: 1 } as ScheduledAudioEvent, seq.next(), { kind: "mute" });
+  assert.equal(validateLiveEnvelope(muteMint), null); // widened source with explicit mute state
+  const program = makeLiveEnvelope(source({ kind: "programChange", key: 0, value: 41 }), seq.next(), { kind: "programChange" });
+  assert.equal(program.key, undefined);
+  assert.equal(validateLiveEnvelope(program), null);
 });
 
 test("live envelope v1: deterministic comparator (offset, priority, seq, id) and sequencer gates", () => {
