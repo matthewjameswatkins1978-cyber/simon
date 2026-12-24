@@ -24,6 +24,7 @@ export const STATS_LIMITS = Object.freeze({
   maxValues: 65_536,
   maxSamplePoints: 65_536,
   maxBins: 1024,
+  maxProbabilities: 256,
 });
 
 // std cell impls (resolved once; the PureLibrary tables are frozen at import)
@@ -72,7 +73,7 @@ export interface Summary {
 }
 
 /** Linear-interpolation quantile on an ascending-sorted array. */
-function quantile(sorted: readonly number[], p: number): number {
+function quantileSorted(sorted: readonly number[], p: number): number {
   const j = p * (sorted.length - 1);
   const lo = Math.floor(j);
   const hi = Math.min(lo + 1, sorted.length - 1);
@@ -117,16 +118,92 @@ export function summarize(valuesRaw: readonly number[]): Summary {
     min: sorted[0]!,
     max: sorted[n - 1]!,
     mean,
-    median: quantile(sorted, 0.5),
+    median: quantileSorted(sorted, 0.5),
     variance,
     stdDev,
-    q1: quantile(sorted, 0.25),
-    q3: quantile(sorted, 0.75),
+    q1: quantileSorted(sorted, 0.25),
+    q3: quantileSorted(sorted, 0.75),
     method: "math.sum_compensated (std.math, Neumaier) + two-pass deviations",
   });
 }
 
 const isFiniteSafe = (v: number): boolean => Number.isFinite(v);
+
+/** Default probability grid for percentiles(): median, P90, P95, P99. */
+export const DEFAULT_PERCENTILES: readonly number[] = Object.freeze([0.5, 0.9, 0.95, 0.99]);
+
+function sortedFiniteValues(valuesRaw: readonly number[], what: string): number[] {
+  if (!Array.isArray(valuesRaw)) fail("BAD_INPUT", `${what} needs an array of numbers`);
+  const n = valuesRaw.length;
+  if (n < 1) fail("BAD_INPUT", `${what} needs at least one value`);
+  if (n > STATS_LIMITS.maxValues) fail("SIZE_LIMIT", `too many values: ${n} > ${STATS_LIMITS.maxValues}`);
+  const values: number[] = [];
+  for (let i = 0; i < n; i++) values.push(asNum(valuesRaw[i]!, `${what}[${i}]`));
+  values.sort((a, b) => a - b);
+  return values;
+}
+
+/**
+ * Linear-interpolation quantile for q in [0, 1] on ascending order:
+ * j = q*(n-1), x[j_lo] + (j-j_lo)*(x[j_hi]-x[j_lo]). This matches the
+ * median/Q1/Q3 convention of summarize() and is the common type-7 quantile.
+ * Refuses non-finite values, empty/oversized arrays and q outside [0,1].
+ */
+export function quantile(valuesRaw: readonly number[], q: number): number {
+  if (!isFin(q)) fail("NON_FINITE", "q must be a finite number");
+  if (q < 0 || q > 1) fail("RANGE", `q must be in [0, 1], got ${q}`);
+  const sorted = sortedFiniteValues(valuesRaw, "quantile values");
+  const out = quantileSorted(sorted, q);
+  if (!isFiniteSafe(out)) fail("NON_FINITE", "quantile produced a non-finite value");
+  return out === 0 ? 0 : out;
+}
+
+export interface PercentilesResult {
+  readonly kind: "baby.maths.percentiles";
+  readonly count: number;
+  readonly probabilities: readonly number[];
+  readonly values: readonly number[];
+  readonly method: "linear interpolation on ascending order (type 7, j = p*(n-1)); matches summarize median and quartiles";
+}
+
+/**
+ * Bounded simultaneous quantiles for probabilities in [0,1] (up to 256,
+ * input order preserved; sorted once). Linear-interpolation convention matches
+ * summarize()'s median/Q1/Q3: type 7, j=p*(n-1). The default probability grid
+ * is [0.5, 0.9, 0.95, 0.99].
+ */
+export function percentiles(
+  valuesRaw: readonly number[],
+  probabilities: readonly number[] = DEFAULT_PERCENTILES
+): PercentilesResult {
+  if (!Array.isArray(probabilities) || probabilities.length < 1) {
+    fail("BAD_INPUT", "probabilities must be a non-empty array");
+  }
+  if (probabilities.length > STATS_LIMITS.maxProbabilities) {
+    fail("SIZE_LIMIT", `probabilities ${probabilities.length} exceeds ${STATS_LIMITS.maxProbabilities}`);
+  }
+  const probs: number[] = [];
+  for (let i = 0; i < probabilities.length; i++) {
+    const p = probabilities[i]!;
+    if (!isFin(p)) fail("NON_FINITE", `probabilities[${i}] must be a finite number`);
+    if (p < 0 || p > 1) fail("RANGE", `probabilities[${i}] must be in [0, 1], got ${p}`);
+    probs.push(p);
+  }
+  const sorted = sortedFiniteValues(valuesRaw, "percentiles values");
+  const out: number[] = [];
+  for (const p of probs) {
+    const v = quantileSorted(sorted, p);
+    if (!isFiniteSafe(v)) fail("NON_FINITE", "percentiles produced a non-finite value");
+    out.push(v === 0 ? 0 : v);
+  }
+  return Object.freeze({
+    kind: "baby.maths.percentiles",
+    count: sorted.length,
+    probabilities: Object.freeze(probs),
+    values: Object.freeze(out),
+    method: "linear interpolation on ascending order (type 7, j = p*(n-1)); matches summarize median and quartiles",
+  });
+}
 
 /** Deterministic sample record: the seed plus the frozen drawn values. */
 export interface SeededSample {

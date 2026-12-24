@@ -15,6 +15,13 @@
 import type { ExecutableExample, ExtendedDoc } from "../../library/contract.js";
 import type { ContractOverlay } from "../../library/registry.js";
 import type { BabyFrameworkContribution } from "../shared/contracts.js";
+import { MATHS_FAILURE_CODES } from "./failures.js";
+import {
+  BABY_MATHS_LIBRARY,
+  MATHS_CALLABLE_DOCS,
+  MATHS_CALLABLE_EXAMPLES,
+  MATHS_CALLABLE_OVERLAYS,
+} from "./callables.js";
 
 // --- engines ---------------------------------------------------------------
 export * from "./field.js";
@@ -32,34 +39,25 @@ export * from "./complex.js";
 export * from "./vecmat.js";
 export * from "./stats.js";
 export * from "./signal.js";
+export * from "./correlation.js";
+export * from "./controlTransfer.js";
+export * from "./clockEstimation.js";
+export * from "./curves.js";
+export * from "./predicates.js";
+export * from "./poisson.js";
+export * from "./spring.js";
 export * from "./explain.js";
 export * from "./export.js";
+export * from "./failures.js";
+export * from "./gamut.js";
+export * from "./callables.js";
 
 // ---------------------------------------------------------------------------
-// Shared failure codes surfaced by this framework (diagnose/explain channel)
+// Shared failure codes surfaced by this framework (diagnose/explain channel):
+// the canonical frozen vocabulary lives in failures.ts and is re-exported
+// through the export block above, so callables.ts can share it without an
+// import cycle. Single source of truth.
 // ---------------------------------------------------------------------------
-
-export const MATHS_FAILURE_CODES: readonly string[] = Object.freeze([
-  "BAD_INPUT",
-  "BAD_DIM",
-  "NON_FINITE",
-  "DOMAIN",
-  "FUEL",
-  "ALLOC",
-  "SORT",
-  "NOT_POWER_OF_TWO",
-  "EMPTY",
-  "RANGE",
-  "BAD_COUNT",
-  "BAD_SEED",
-  "BAD_STATE",
-  "BAD_DT",
-  "BAD_WAVEFORM",
-  "BAD_MODE",
-  "BAD_WINDOW",
-  "BAD_PATH",
-  "BAD_BEAT",
-]);
 
 // ---------------------------------------------------------------------------
 // Layer B overlays for the maths engine families (local contracts)
@@ -132,6 +130,7 @@ const FAMILY_SPECS: readonly FamilyOverlaySpec[] = Object.freeze([
     guarantees: [
       "means are Neumaier-compensated so cancellation cannot silently corrupt them",
       "spread and fences describe THIS dataset only; they are never distributional estimates",
+      "quantile/percentiles use the documented type-7 linear interpolation matching summarize median/Q1/Q3, bounded to 65536 values and 256 probabilities",
     ],
   },
   {
@@ -140,6 +139,69 @@ const FAMILY_SPECS: readonly FamilyOverlaySpec[] = Object.freeze([
     guarantees: [
       "FFT lengths are powers of two within a hard ceiling; the O(N log N) iteration count is fixed before running",
       "smoothed outputs are honest during warm-up (true means of the actual window, never silently scaled)",
+    ],
+  },
+  {
+    id: "maths.correlation",
+    roles: ["estimator", "analysis"],
+    guarantees: [
+      "Pearson r and mean-centred biased sample autocorrelation are bounded to 4096 finite samples and 1024 lags",
+      "zero-variance inputs refuse RANGE rather than returning NaN or a fabricated association",
+      "Student-t mean intervals report their confidence, degrees of freedom, critical value, margin and normality caveat explicitly",
+    ],
+  },
+  {
+    id: "maths.control_transfer",
+    roles: ["control", "mapping"],
+    guarantees: [
+      "eight named transfer curves are total maps from float64 to [0, 1], with NaN -> 0 and explicit out-of-range clamping",
+      "one-pole smoothing uses expm1, is allocation-free and stays inside the convex hull of prev and target",
+      "soft pickup fails closed on non-finite or out-of-range inputs; Connect owns mapping state and contracts",
+    ],
+  },
+  {
+    id: "maths.clock_estimation",
+    roles: ["estimator", "analysis"],
+    guarantees: [
+      "Theil-Sen drift returns Connect's DriftEstimate shape from at most 512 observations and bounded pairwise slopes",
+      "BPM smoothing uses an explicit convergence window (<=5% old error after one window) and is advisory; Connect SharedClock remains authoritative",
+      "all estimator refusals are returned as data for non-finite, non-positive, non-monotonic or invalid-window inputs",
+    ],
+  },
+  {
+    id: "maths.curves",
+    roles: ["geometry", "sampling"],
+    guarantees: [
+      "arc-length polyline resampling is bounded to 4096 input/output points, coordinates and total length <=1e6",
+      "count, spacing and fractions modes have explicit endpoint/closure rules; closed count/spacing never duplicates the closing sample unless fractions requests it",
+      "tangents are unit direction-of-travel vectors with deterministic vertex averaging; normals are left-hand perpendiculars; duplicate points are collapsed explicitly",
+    ],
+  },
+  {
+    id: "maths.planar_predicates",
+    roles: ["geometry", "oracle"],
+    guarantees: [
+      "orientation and intersection classifications take an explicit positive caller tolerance and echo it; coordinates are never silently snapped",
+      "segment intersections distinguish none, point and collinearOverlap with parameters on both segments; polylines are bounded to 256 vertices and 4096 reported hits",
+      "polygon area/winding and boundary-aware point-in-polygon report signed/abs area, orientation, winding number and boundary location explicitly",
+    ],
+  },
+  {
+    id: "maths.poisson_disc",
+    roles: ["generator", "sampling"],
+    guarantees: [
+      "Bridson-style Poisson-disc sampling is bounded to extents <=4096, points <=4096, attempts <=1e6 and grid dimensions <=1e6 per axis",
+      "the initial point reuses std.rand Mulberry32 (identical to stats.sampleUniform) and replay is bit-identical for the same seed and spec",
+      "exhausted is true whenever maxPoints or maxAttempts capped the run before the active frontier emptied; toroidal mode uses minimum-image distance",
+    ],
+  },
+  {
+    id: "maths.spring",
+    roles: ["generator", "physics", "control"],
+    guarantees: [
+      "critically damped spring trajectory uses the exact closed form with omega=2*response/smoothTime and no per-frame trig",
+      "maxSpeed explicitly caps velocity and per-step displacement and reports every affected index in clampedSteps",
+      "steps are bounded to 16384 and settledStep is the first sample inside declared position/velocity tolerances or null",
     ],
   },
   {
@@ -203,6 +265,15 @@ const FAMILY_SPECS: readonly FamilyOverlaySpec[] = Object.freeze([
     guarantees: [
       "JSON evidence is canonical (key-sorted shortest-round-trip) with an FNV-1a fingerprint",
       "CSV quoting, LaTeX escaping and number formatting are deterministic single-pass conversions of inspected data",
+    ],
+  },
+  {
+    id: "maths.gamut",
+    roles: ["converter", "mapping"],
+    guarantees: [
+      "OKLCH gamut mapping preserves L and h exactly and reduces only chroma (bounded bisection, <= 32 steps, 1e-6 chroma tolerance)",
+      "in-gamut colours pass through untouched (chromaScale 1, iterations 0) and mapped colours are inside the sRGB cube up to 2e-6 channel tolerance (the measured conversion noise floor)",
+      "refusals are explicit for non-finite or out-of-domain L/C/h before any conversion runs",
     ],
   },
 ]);
@@ -458,15 +529,17 @@ const MATHS_DOCS: readonly ExtendedDoc[] = Object.freeze([
 // ---------------------------------------------------------------------------
 
 /**
- * Local `baby.maths` contribution: overlays for every engine family plus
- * checked Layer C docs/examples. `pureLibraries` is empty deliberately: the
- * Simon-syntax facade requires central registry wiring (Antigravity owns
- * `src/library/`), and the TS API above is the complete Stage B surface.
+ * Local `baby.maths` contribution: the SIMON-callable BABY_MATHS_LIBRARY
+ * (closed types over the canonical families, Graphics wrapper pattern),
+ * overlays for every engine family and callable, plus checked Layer C
+ * docs/examples. The library rides this contribution exactly like Graphics;
+ * central registration stays Antigravity's (src/library/ via baby/registry.ts)
+ * and nothing here registers itself or grants authority.
  */
 export const BABY_MATHS_CONTRIBUTION: BabyFrameworkContribution = Object.freeze({
   framework: "maths" as const,
-  pureLibraries: [],
-  overlays: familyOverlays(),
-  docs: MATHS_DOCS,
-  examples: MATHS_EXAMPLES,
+  pureLibraries: [BABY_MATHS_LIBRARY],
+  overlays: { ...familyOverlays(), ...MATHS_CALLABLE_OVERLAYS },
+  docs: [...MATHS_DOCS, ...MATHS_CALLABLE_DOCS],
+  examples: [...MATHS_EXAMPLES, ...MATHS_CALLABLE_EXAMPLES],
 });
