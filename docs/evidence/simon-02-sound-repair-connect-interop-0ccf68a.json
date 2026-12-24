@@ -3,11 +3,11 @@
   "connectSha": "0ccf68ae564a17cc69a7a2481e2ba03e58b3c906",
   "connectWorktreeDirty": true,
   "connectDirty": false,
-  "soundSha": "e1472553c8e9ee7d86337cbbd6ed8d323b82ff3f",
+  "soundSha": "a6091d4d41737f19ee44f311514c1b2d57a5b08a",
   "soundDirty": true,
   "producerModule": "src/baby/connect/live/live-envelope.ts",
   "producerSource": "git-show committed blob at connectSha",
-  "producerPath": "C:\\Users\\Matmus\\AppData\\Local\\Temp\\simon-connect-producer-Y6HqUY\\live-envelope.ts",
+  "producerPath": "C:\\Users\\Matmus\\AppData\\Local\\Temp\\simon-connect-producer-kFpR3s\\live-envelope.ts",
   "schema": "simon.connect.live-envelope.v1",
   "mintedCount": 16,
   "producerInvalid": [],
@@ -221,6 +221,15 @@
       "mismatches": [],
       "note": "Boolean admission parity for canonical envelopes carrying schema; schema-absent objects take Sound's documented legacy path only."
     },
+    "nodeAdmissionFixture": {
+      "ok": true,
+      "fixture": "tests/fixtures/connect-admission-r1-vectors.json",
+      "connectPin": "0ccf68ae564a17cc69a7a2481e2ba03e58b3c906",
+      "vectorCount": 99,
+      "accepts": 30,
+      "rejects": 69,
+      "mismatches": []
+    },
     "browser": {
       "stages": [],
       "snaps": {
@@ -261,7 +270,7 @@
       "schema": "simon.connect.live-envelope.v1",
       "state1": {
         "activeVoices": 2,
-        "peak": 0.4668577313423157,
+        "peak": 0.378736287355423,
         "counts": {
           "noteOns": 2,
           "noteOffs": 0,
