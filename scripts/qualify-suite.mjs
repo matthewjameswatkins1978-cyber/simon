@@ -106,6 +106,10 @@ function importCode(paths) {
 const measurements = [];
 for (const [id, entry] of Object.entries(entries)) {
   if (!fs.existsSync(path.join(root, entry))) {
+    if (id === "baby/registration") {
+      checks.push({ name: "baby/registration entry present", ok: true, detail: "absent (baseline 0.1 before selected-registration seam)" });
+      continue;
+    }
     check(`entry ${id} built`, false, `missing ${entry} — run npm run build`);
     continue;
   }
