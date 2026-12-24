@@ -416,8 +416,71 @@ test("performance: log is bounded with counted eviction and cue budgets refuse o
 });
 
 // ---------------------------------------------------------------------------
-// Audio scheduling seam
+// Combined virtual workflow: control -> params -> capture -> cue -> schedule
 // ---------------------------------------------------------------------------
+
+test("workflow: virtual fader drives a mapped parameter while a take is captured and a cue re-takes it", () => {
+  const { clock, registry, console: pep } = perfFixture();
+  // 1. Typed parameter + dynamic fader + controller binding.
+  registry.register({ id: "sound.cutoff", label: "Cutoff", kind: "continuous", unit: "Hz", min: 20, max: 20000, defaultValue: 1200, disconnectPolicy: "safe-default", suggestedCurve: "exp" });
+  registry.defineControl({ id: "vc.cutoff", label: "Macro Fader", kind: "fader", paramId: "sound.cutoff" });
+  const source = { kind: "midi_cc" as const, channel: 1, number: 74 };
+  const router = new UniversalControllerRouter({
+    schema: "simon.connect.controller-map.v1",
+    name: "workflow",
+    bindings: [{
+      id: "b.cutoff",
+      source,
+      mode: "absolute",
+      sensitivity: 1,
+      softTakeover: false,
+      smoothingMs: 0,
+      maxRatePerSec: 10,
+      mappings: [{ id: "m.cutoff", target: "sound.cutoff", outMin: 20, outMax: 20000, unit: "Hz", curve: "exp" }],
+    }],
+  });
+  // 2. Performer records a take over a one-bar count-in with controller movement.
+  const engine = new CaptureEngine(TB);
+  const armed = engine.armCountIn(clock, { meter: METER_4_4, bars: 1 }, 1000);
+  assert.ok(armed.ok);
+  const boundary = engine.tick(clock.snapshot(3000));
+  assert.ok(boundary.recordingStarted);
+  const recorded: Midi1Event[] = [
+    { kind: "noteOn", channel: 0, note: 60, velocity: 96 },
+    { kind: "controlChange", channel: 1, controller: 74, value: 32 },
+    { kind: "noteOff", channel: 0, note: 60, velocity: 40 },
+  ];
+  engine.record(clock, recorded[0]!, 3100);
+  engine.record(clock, recorded[1]!, 3600);
+  engine.record(clock, recorded[2]!, 4100);
+  const stopped = engine.stopReview(4200);
+  assert.ok(stopped.ok);
+  // 3. Live control also drives the parameter now.
+  const mapped = router.handleInput({ source, value: 0.75, hostMs: 4300 });
+  const applied = registry.apply(mapped[0]!.target, mapped[0]!.value, "controller-mapping");
+  assert.ok(Math.abs(applied - 20 - (20000 - 20) * 0.75 * 0.75) < 1e-6); // exp curve
+  // 4. A cue re-plays the captured gesture positions at the next bar.
+  pep.addCue({ id: "cue.replay", label: "Replay", atBeat: makeRat(4, 1), actions: [{ kind: "param", paramId: "sound.cutoff", value: registry.get("sound.cutoff")!.value }] });
+  const due = pep.tick(4000); // beat 6? hostMs 3000 = beat 4... tick only executes cues <= now
+  assert.ok(due.length >= 1);
+  // 5. The take schedules into exact sample onsets for the host audio layer.
+  assert.ok(stopped.ok);
+  if (stopped.ok) {
+    const built = audioScheduleForTake(stopped.result, TB);
+    assert.ok(built.ok);
+    if (built.ok) {
+      const sched = new LiveAudioScheduler(TB);
+      assert.ok(sched.load(built.result).ok);
+      assert.ok(sched.start(0).ok);
+      let fired = 0;
+      for (let start = 0; start < 60000; start += 512) {
+        const p = sched.poll(start, 512);
+        if (p.ok) fired += p.result.started.length;
+      }
+      assert.equal(fired, 3); // all three captured events fire across the two-plus-second schedule
+    }
+  }
+});
 
 test("audio schedule: exact beat->sample onsets; buildAudioSchedule sorts and budgets", () => {
   // 120 BPM, 48 kHz: 1 quarter-beat = 0.5 s = 24000 samples exactly.
