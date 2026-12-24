@@ -1,0 +1,715 @@
+[
+  {
+    "subjectId": "soft-machines-0",
+    "framework": "graphics",
+    "kind": "structure",
+    "metrics": [
+      {
+        "name": "elementCount",
+        "value": 40,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "bboxWidth",
+        "value": 730,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "bboxHeight",
+        "value": 930,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "uniqueColours",
+        "value": 5,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "textCount",
+        "value": 3,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "minTextSize",
+        "value": 14,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "contrastMin",
+        "value": 5.95,
+        "unit": "ratio",
+        "precision": "exact"
+      },
+      {
+        "name": "contrastFailures",
+        "value": 0,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "coverageRatio",
+        "value": 1,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "negativeSpace",
+        "value": 0,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "edgeDensity",
+        "value": 0,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "overlapPairs",
+        "value": 42,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "textOverlapPairs",
+        "value": 0,
+        "unit": "count",
+        "precision": "approximate"
+      },
+      {
+        "name": "textObstructions",
+        "value": 3,
+        "unit": "count",
+        "precision": "approximate"
+      },
+      {
+        "name": "symmetryScore",
+        "value": 0.829,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ1",
+        "value": 0.156,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ2",
+        "value": 0.008,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ3",
+        "value": 0.338,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ4",
+        "value": 0.498,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "focalQuadrant",
+        "value": 4,
+        "unit": "index",
+        "precision": "estimated"
+      }
+    ],
+    "descriptors": [
+      "dense",
+      "text-legible",
+      "weight-concentrated"
+    ],
+    "warnings": [
+      "bbox overlaps are numerous (expected for layered texture); unintended occlusion shows up in textObstructions",
+      "text is crossed by 3 other element(s); check legibility"
+    ],
+    "uncertainty": [
+      "visual weight is a geometric ink proxy (area x opacity); colour salience is not modelled",
+      "coverage comes from a 32x32 occupancy grid over axis-aligned bounding boxes (approximate shapes; overlaps do not double count)",
+      "symmetry compares element centroids only (mirror about the vertical axis)",
+      "text metrics approximate glyph mass from character count and size"
+    ]
+  },
+  {
+    "subjectId": "soft-machines-6",
+    "framework": "graphics",
+    "kind": "structure",
+    "metrics": [
+      {
+        "name": "elementCount",
+        "value": 40,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "bboxWidth",
+        "value": 730,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "bboxHeight",
+        "value": 930,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "uniqueColours",
+        "value": 5,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "textCount",
+        "value": 3,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "minTextSize",
+        "value": 14,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "contrastMin",
+        "value": 5.95,
+        "unit": "ratio",
+        "precision": "exact"
+      },
+      {
+        "name": "contrastFailures",
+        "value": 0,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "coverageRatio",
+        "value": 1,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "negativeSpace",
+        "value": 0,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "edgeDensity",
+        "value": 0,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "overlapPairs",
+        "value": 54,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "textOverlapPairs",
+        "value": 0,
+        "unit": "count",
+        "precision": "approximate"
+      },
+      {
+        "name": "textObstructions",
+        "value": 3,
+        "unit": "count",
+        "precision": "approximate"
+      },
+      {
+        "name": "symmetryScore",
+        "value": 0.833,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ1",
+        "value": 0.15,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ2",
+        "value": 0.175,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ3",
+        "value": 0.191,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ4",
+        "value": 0.484,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "focalQuadrant",
+        "value": 4,
+        "unit": "index",
+        "precision": "estimated"
+      }
+    ],
+    "descriptors": [
+      "dense",
+      "text-legible",
+      "weight-concentrated"
+    ],
+    "warnings": [
+      "bbox overlaps are numerous (expected for layered texture); unintended occlusion shows up in textObstructions",
+      "text is crossed by 3 other element(s); check legibility"
+    ],
+    "uncertainty": [
+      "visual weight is a geometric ink proxy (area x opacity); colour salience is not modelled",
+      "coverage comes from a 32x32 occupancy grid over axis-aligned bounding boxes (approximate shapes; overlaps do not double count)",
+      "symmetry compares element centroids only (mirror about the vertical axis)",
+      "text metrics approximate glyph mass from character count and size"
+    ]
+  },
+  {
+    "subjectId": "soft-machines-12",
+    "framework": "graphics",
+    "kind": "structure",
+    "metrics": [
+      {
+        "name": "elementCount",
+        "value": 40,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "bboxWidth",
+        "value": 730,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "bboxHeight",
+        "value": 930,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "uniqueColours",
+        "value": 5,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "textCount",
+        "value": 3,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "minTextSize",
+        "value": 14,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "contrastMin",
+        "value": 5.95,
+        "unit": "ratio",
+        "precision": "exact"
+      },
+      {
+        "name": "contrastFailures",
+        "value": 0,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "coverageRatio",
+        "value": 1,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "negativeSpace",
+        "value": 0,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "edgeDensity",
+        "value": 0,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "overlapPairs",
+        "value": 66,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "textOverlapPairs",
+        "value": 0,
+        "unit": "count",
+        "precision": "approximate"
+      },
+      {
+        "name": "textObstructions",
+        "value": 3,
+        "unit": "count",
+        "precision": "approximate"
+      },
+      {
+        "name": "symmetryScore",
+        "value": 0.885,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ1",
+        "value": 0.132,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ2",
+        "value": 0.154,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ3",
+        "value": 0.243,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ4",
+        "value": 0.471,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "focalQuadrant",
+        "value": 4,
+        "unit": "index",
+        "precision": "estimated"
+      }
+    ],
+    "descriptors": [
+      "dense",
+      "text-legible",
+      "near-symmetric",
+      "weight-concentrated"
+    ],
+    "warnings": [
+      "bbox overlaps are numerous (expected for layered texture); unintended occlusion shows up in textObstructions",
+      "text is crossed by 3 other element(s); check legibility"
+    ],
+    "uncertainty": [
+      "visual weight is a geometric ink proxy (area x opacity); colour salience is not modelled",
+      "coverage comes from a 32x32 occupancy grid over axis-aligned bounding boxes (approximate shapes; overlaps do not double count)",
+      "symmetry compares element centroids only (mirror about the vertical axis)",
+      "text metrics approximate glyph mass from character count and size"
+    ]
+  },
+  {
+    "subjectId": "soft-machines-18",
+    "framework": "graphics",
+    "kind": "structure",
+    "metrics": [
+      {
+        "name": "elementCount",
+        "value": 40,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "bboxWidth",
+        "value": 730,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "bboxHeight",
+        "value": 930,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "uniqueColours",
+        "value": 5,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "textCount",
+        "value": 3,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "minTextSize",
+        "value": 14,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "contrastMin",
+        "value": 5.95,
+        "unit": "ratio",
+        "precision": "exact"
+      },
+      {
+        "name": "contrastFailures",
+        "value": 0,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "coverageRatio",
+        "value": 1,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "negativeSpace",
+        "value": 0,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "edgeDensity",
+        "value": 0,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "overlapPairs",
+        "value": 67,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "textOverlapPairs",
+        "value": 0,
+        "unit": "count",
+        "precision": "approximate"
+      },
+      {
+        "name": "textObstructions",
+        "value": 3,
+        "unit": "count",
+        "precision": "approximate"
+      },
+      {
+        "name": "symmetryScore",
+        "value": 0.887,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ1",
+        "value": 0.129,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ2",
+        "value": 0.151,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ3",
+        "value": 0.255,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ4",
+        "value": 0.465,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "focalQuadrant",
+        "value": 4,
+        "unit": "index",
+        "precision": "estimated"
+      }
+    ],
+    "descriptors": [
+      "dense",
+      "text-legible",
+      "near-symmetric",
+      "weight-concentrated"
+    ],
+    "warnings": [
+      "bbox overlaps are numerous (expected for layered texture); unintended occlusion shows up in textObstructions",
+      "text is crossed by 3 other element(s); check legibility"
+    ],
+    "uncertainty": [
+      "visual weight is a geometric ink proxy (area x opacity); colour salience is not modelled",
+      "coverage comes from a 32x32 occupancy grid over axis-aligned bounding boxes (approximate shapes; overlaps do not double count)",
+      "symmetry compares element centroids only (mirror about the vertical axis)",
+      "text metrics approximate glyph mass from character count and size"
+    ]
+  },
+  {
+    "subjectId": "soft-machines-23",
+    "framework": "graphics",
+    "kind": "structure",
+    "metrics": [
+      {
+        "name": "elementCount",
+        "value": 40,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "bboxWidth",
+        "value": 730,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "bboxHeight",
+        "value": 930,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "uniqueColours",
+        "value": 5,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "textCount",
+        "value": 3,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "minTextSize",
+        "value": 14,
+        "unit": "px",
+        "precision": "exact"
+      },
+      {
+        "name": "contrastMin",
+        "value": 5.95,
+        "unit": "ratio",
+        "precision": "exact"
+      },
+      {
+        "name": "contrastFailures",
+        "value": 0,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "coverageRatio",
+        "value": 1,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "negativeSpace",
+        "value": 0,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "edgeDensity",
+        "value": 0,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "overlapPairs",
+        "value": 67,
+        "unit": "count",
+        "precision": "exact"
+      },
+      {
+        "name": "textOverlapPairs",
+        "value": 0,
+        "unit": "count",
+        "precision": "approximate"
+      },
+      {
+        "name": "textObstructions",
+        "value": 3,
+        "unit": "count",
+        "precision": "approximate"
+      },
+      {
+        "name": "symmetryScore",
+        "value": 0.886,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ1",
+        "value": 0.29,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ2",
+        "value": 0.15,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ3",
+        "value": 0.095,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "weightQ4",
+        "value": 0.464,
+        "unit": "ratio",
+        "precision": "approximate"
+      },
+      {
+        "name": "focalQuadrant",
+        "value": 4,
+        "unit": "index",
+        "precision": "estimated"
+      }
+    ],
+    "descriptors": [
+      "dense",
+      "text-legible",
+      "near-symmetric",
+      "weight-concentrated"
+    ],
+    "warnings": [
+      "bbox overlaps are numerous (expected for layered texture); unintended occlusion shows up in textObstructions",
+      "text is crossed by 3 other element(s); check legibility"
+    ],
+    "uncertainty": [
+      "visual weight is a geometric ink proxy (area x opacity); colour salience is not modelled",
+      "coverage comes from a 32x32 occupancy grid over axis-aligned bounding boxes (approximate shapes; overlaps do not double count)",
+      "symmetry compares element centroids only (mirror about the vertical axis)",
+      "text metrics approximate glyph mass from character count and size"
+    ]
+  }
+]

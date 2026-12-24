@@ -169,6 +169,65 @@
         "weight-concentrated"
       ],
       "artisticNotes": "Sound+Maths+Graphics on one grid; the spiral draws itself in over beats 0-24; field-verified interop (cartridge gradient probe checked at build)."
+    },
+    {
+      "name": "The Expressive Machine (data score)",
+      "metrics": {
+        "negativeSpace": 0.096,
+        "symmetryScore": 0.897,
+        "textObstructions": 11,
+        "textOverlapPairs": 0,
+        "contrastMin": 5.22,
+        "focalQuadrant": 1,
+        "weightQ": [
+          0.337,
+          0.166,
+          0.265,
+          0.231
+        ],
+        "elementCount": 437
+      },
+      "clippedElements": 0,
+      "warnings": [
+        "bbox overlaps are numerous (expected for layered texture); unintended occlusion shows up in textObstructions",
+        "text is crossed by 11 other element(s); check legibility"
+      ],
+      "descriptors": [
+        "dense",
+        "text-legible",
+        "near-symmetric"
+      ],
+      "artisticNotes": "The dense machine bed is intentional: velocity, bend and articulation remain visible as separate marks rather than being normalised into a generic visualiser. Its analysis record uses the report envelope."
+    },
+    {
+      "name": "A Grammar of Weather (programmable plate)",
+      "metrics": {
+        "negativeSpace": 0.151,
+        "symmetryScore": 0.902,
+        "textObstructions": 6,
+        "textOverlapPairs": 0,
+        "contrastMin": 5.1,
+        "focalQuadrant": 3,
+        "weightQ": [
+          0.074,
+          0.001,
+          0.668,
+          0.257
+        ],
+        "elementCount": 224
+      },
+      "clippedElements": 0,
+      "warnings": [
+        "bbox overlaps are numerous (expected for layered texture); unintended occlusion shows up in textObstructions",
+        "text is crossed by 6 other element(s); check legibility"
+      ],
+      "descriptors": [
+        "dense",
+        "text-legible",
+        "near-symmetric",
+        "weight-concentrated"
+      ],
+      "artisticNotes": "Blue-noise weather, three pressure fronts and a Sound-fold staff share one seeded field. The staff is an opaque reading plate, so Artificial Eyes bbox obstruction count includes its own backing and the pressure geometry behind it; the rendered text remains clear. Small-text contrast was darkened after measurement."
     }
   ]
 }
