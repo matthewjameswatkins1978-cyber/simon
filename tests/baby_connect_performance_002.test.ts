@@ -237,6 +237,24 @@ test("params: virtual controls clamp into parameter range and record provenance"
   assert.throws(() => reg.require("nope"));
 });
 
+test("params: snapshot round-trip preserves specs and controls; invalid payloads refuse", () => {
+  const reg = new ParamRegistry();
+  reg.register(CUTOFF);
+  reg.defineControl({ id: "vc.cutoff", label: "Knob 1", kind: "knob", paramId: "sound.cutoff" });
+  const snapshot = reg.exportSnapshot();
+  assert.equal(snapshot.schema, "simon.connect.param-registry.v1");
+  assert.equal(snapshot.params.length, 1);
+  assert.equal(snapshot.controls.length, 1);
+  const rebuilt = ParamRegistry.fromSnapshot(snapshot);
+  assert.ok(rebuilt.ok);
+  if (rebuilt.ok) {
+    assert.deepEqual(rebuilt.registry.exportSnapshot(), snapshot);
+    assert.equal(rebuilt.registry.moveControl("vc.cutoff", 0.25)!.value > 20, true);
+  }
+  assert.ok(!ParamRegistry.fromSnapshot({ schema: "other", params: [], controls: [] } as never).ok);
+  assert.ok(!ParamRegistry.fromSnapshot({ ...snapshot, params: [{ ...CUTOFF, min: 5, max: 1 }] }).ok);
+});
+
 test("params: disconnect policy resolves hold-last vs safe-default", () => {
   const reg = new ParamRegistry();
   reg.register(CUTOFF); // safe-default

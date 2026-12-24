@@ -56,6 +56,12 @@ export interface VirtualControl {
   readonly initialNormalized: number;
 }
 
+export interface ParamRegistrySnapshot {
+  readonly schema: "simon.connect.param-registry.v1";
+  readonly params: readonly ParamSpec[];
+  readonly controls: readonly VirtualControl[];
+}
+
 export const PARAM_LIMITS = Object.freeze({
   maxParams: 256,
   maxChoices: 32,
@@ -254,6 +260,42 @@ export class ParamRegistry {
       unit: p.spec.unit,
       curve,
     };
+  }
+
+  /** Persistable, deterministically ordered snapshot (re-registering validates). */
+  exportSnapshot(): ParamRegistrySnapshot {
+    const params = [...this.params.values()].map((p) => p.spec).sort((a, b) => (a.id < b.id ? -1 : 1));
+    const controls = [...this.controls.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+    return { schema: "simon.connect.param-registry.v1", params, controls };
+  }
+
+  /** Rebuild a registry from a snapshot; invalid specs or ranges are refused, never coerced. */
+  static fromSnapshot(snapshot: ParamRegistrySnapshot): { readonly ok: true; readonly registry: ParamRegistry } | { readonly ok: false; readonly error: string } {
+    if (!snapshot || snapshot.schema !== "simon.connect.param-registry.v1") {
+      return { ok: false, error: "snapshot schema must be simon.connect.param-registry.v1" };
+    }
+    const registry = new ParamRegistry();
+    if (Array.isArray(snapshot.params)) {
+      for (const spec of snapshot.params) {
+        try {
+          registry.register({ ...spec });
+        } catch (err) {
+          return { ok: false, error: err instanceof Error ? err.message : String(err) };
+        }
+      }
+    }
+    if (Array.isArray(snapshot.controls)) {
+      for (const c of snapshot.controls) {
+        try {
+          registry.defineControl({ ...c });
+        } catch (err) {
+          return { ok: false, error: err instanceof Error ? err.message : String(err) };
+        }
+      }
+    } else if (snapshot.controls !== undefined && !Array.isArray(snapshot.controls)) {
+      return { ok: false, error: "controls must be an array when present" };
+    }
+    return { ok: true, registry };
   }
 
   get stats(): { readonly params: number; readonly controls: number } {
