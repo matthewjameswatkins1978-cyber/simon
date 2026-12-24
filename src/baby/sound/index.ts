@@ -9,6 +9,7 @@ import { TYPE_NUM, TYPE_TEXT, type PureLibrary } from "../../core/types.js";
 import type { BabyFrameworkContribution } from "../shared/contracts.js";
 import { FACTORY_PRESETS, clamp01 } from "./presets.js";
 import { BABY_SOUND_CREATIVE_CONTRACTS } from "./contracts.js";
+import { THEORY_CAPABILITIES, searchTheoryCapabilities } from "./theory/index.js";
 
 export const STD_BABY_SOUND: PureLibrary = {
   id: "baby.sound",
@@ -45,6 +46,28 @@ export const STD_BABY_SOUND: PureLibrary = {
       returnType: TYPE_NUM,
       summary: "Maximum steps per pattern/track in Stage B (64)",
       impl: (_args, ctx) => { ctx.burnFuel(1); return 64; },
+    },
+    {
+      name: "sound.theory_capability_count",
+      library: "baby.sound",
+      version: "1",
+      params: [],
+      returnType: TYPE_NUM,
+      summary: "Number of searchable machine-readable musical-theory capabilities",
+      impl: (_args, ctx) => { ctx.burnFuel(1); return THEORY_CAPABILITIES.length; },
+    },
+    {
+      name: "sound.theory_search_count",
+      library: "baby.sound",
+      version: "1",
+      params: [{ name: "query", type: TYPE_TEXT }],
+      returnType: TYPE_NUM,
+      summary: "Deterministic count of theory capabilities matching a text query",
+      impl: ([qRaw], ctx) => {
+        ctx.burnFuel(2);
+        if (typeof qRaw !== "string") throw new DataBoundaryError("INVALID_ARGUMENT", "query must be text");
+        return searchTheoryCapabilities(qRaw, 12).matches.length;
+      },
     },
     {
       name: "sound.preset_category",
@@ -96,11 +119,43 @@ export const BABY_SOUND_CONTRIBUTION: BabyFrameworkContribution = {
         },
       ],
     },
+    {
+      symbolId: "baby.sound#sound.theory_capability_count",
+      explanation: "Baby Sound exposes a modular pure music-theory engine (tunings/scales, melody, functional/chromatic/jazz harmony, voice-leading/counterpoint, pitch-class sets, twelve-tone rows, rhythm/groove, style profiles, animation fold) plus host-owned offline instruments. Capability metadata is searchable and includes examples; analytical facts and interpretive labels are separated in every result.",
+      compositionNotes: "Use theory primitives for quantitative analysis, then select an explicit style profile for interpretation. Instruments are host-side offline renderers with bounded polyphony; no raw audio crosses the interpreter.",
+      diagnosticsHints: ["INVALID_CHORD", "INVALID_ROW", "UNKNOWN_PROFILE", "UNKNOWN_SCALE", "INVALID_EVENT", "POLYPHONY_LIMIT"],
+      examples: [
+        {
+          title: "Count searchable theory capabilities",
+          source: "on go() -> { state: num, actions: list<action> } = { state: sound.theory_capability_count(), actions: [] }",
+          libraries: ["baby.sound"],
+          capabilities: [],
+          event: "go",
+          expectedStatus: "valid",
+        },
+        {
+          title: "Search theory capabilities by query",
+          source: "on go() -> { state: num, actions: list<action> } = { state: sound.theory_search_count(\"twelve tone matrix\"), actions: [] }",
+          libraries: ["baby.sound"],
+          capabilities: [],
+          event: "go",
+          expectedStatus: "valid",
+        },
+      ],
+    },
   ],
   examples: [
     {
       title: "Baby Sound preset count smoke",
       source: "on go() -> { state: num, actions: list<action> } = { state: sound.preset_count(), actions: [] }",
+      libraries: ["baby.sound"],
+      capabilities: [],
+      event: "go",
+      expectedStatus: "valid",
+    },
+    {
+      title: "Baby Sound theory capability search smoke",
+      source: "on go() -> { state: num, actions: list<action> } = { state: sound.theory_search_count(\"modal profile\"), actions: [] }",
       libraries: ["baby.sound"],
       capabilities: [],
       event: "go",
@@ -140,3 +195,4 @@ export type { SyncopationReport } from "./groovebox.js";
 export type { CarrierSummary, SpectrumFrameView, SpectrumView } from "./ears.js";
 export type { DemoComposition } from "./composition.js";
 export { BABY_SOUND_CREATIVE_CONTRACTS } from "./contracts.js";
+export * from "./theory/index.js";
