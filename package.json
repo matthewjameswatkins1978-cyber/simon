@@ -6,6 +6,10 @@
   "private": true,
   "type": "module",
   "sideEffects": false,
+  "files": [
+    "dist",
+    "scripts/copy-bridges.mjs"
+  ],
   "main": "dist/src/index.js",
   "types": "dist/src/index.d.ts",
   "exports": {
@@ -163,7 +167,7 @@
     }
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/copy-bridges.mjs",
     "gen:schema": "node scripts/gen-node-schema.mjs",
     "build:exhibit": "npm run build && node scripts/build-exhibit.mjs",
     "build:greyhound": "npm run build && node scripts/build-greyhound.mjs",

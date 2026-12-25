@@ -103,8 +103,9 @@ $script:callback = [SimonWinMidi+MidiInProc]{
   }
 }
 
-function Reply($id, $obj) {
-  $obj.id = $id
+# Replies carry reqId: the host's correlation id (distinct from the endpoint `id` payload field).
+function Reply($reqId, $obj) {
+  $obj.reqId = $reqId
   [Console]::Out.WriteLine(($obj | ConvertTo-Json -Compress -Depth 6))
   [Console]::Out.Flush()
 }
@@ -120,41 +121,40 @@ while ($true) {
         $eps = @()
         foreach ($d in [SimonWinMidi]::ListInputs()) { $eps += @{ id="in:$($d[0])"; name=$d[1]; direction="in"; kind="os"; connected=$true } }
         foreach ($d in [SimonWinMidi]::ListOutputs()) { $eps += @{ id="out:$($d[0])"; name=$d[1]; direction="out"; kind="os"; connected=$true } }
-        Reply $req.id @{ ok=$true; endpoints=$eps }
+        Reply $req.reqId @{ ok=$true; endpoints=$eps }
       }
       "open" {
-        $parts = $req.id_str
         $target = $req.id
         if ($target -like "in:*") {
           $dev = [uint32]($target.Substring(3))
           $h = [SimonWinMidi]::OpenIn($dev, $script:callback)
           $inputs[$target] = $h
           $script:activeInputPort = $target
-          Reply $req.id @{ ok=$true; info=@{ id=$target; name=$target; direction="in"; kind="os"; connected=$true } }
+          Reply $req.reqId @{ ok=$true; info=@{ id=$target; name=$target; direction="in"; kind="os"; connected=$true } }
         } elseif ($target -like "out:*") {
           $dev = [uint32]($target.Substring(4))
           $h = [SimonWinMidi]::OpenOut($dev)
           $outputs[$target] = $h
-          Reply $req.id @{ ok=$true; info=@{ id=$target; name=$target; direction="out"; kind="os"; connected=$true } }
-        } else { Reply $req.id @{ ok=$false; error="invalid endpoint id" } }
+          Reply $req.reqId @{ ok=$true; info=@{ id=$target; name=$target; direction="out"; kind="os"; connected=$true } }
+        } else { Reply $req.reqId @{ ok=$false; error="invalid endpoint id" } }
       }
       "send" {
         $h = $outputs[$req.id]
-        if ($null -eq $h) { Reply $req.id @{ ok=$false; error="output not open" } }
-        elseif ($req.data.Length -ne 6) { Reply $req.id @{ ok=$false; error="WinMM short message requires exactly 3 bytes" } }
+        if ($null -eq $h) { Reply $req.reqId @{ ok=$false; error="output not open" } }
+        elseif ($req.data.Length -ne 6) { Reply $req.reqId @{ ok=$false; error="WinMM short message requires exactly 3 bytes" } }
         else {
           $msg = [Convert]::ToUInt32($req.data.Substring(4,2) + $req.data.Substring(2,2) + $req.data.Substring(0,2), 16)
           [SimonWinMidi]::ShortMsg($h, $msg)
-          Reply $req.id @{ ok=$true }
+          Reply $req.reqId @{ ok=$true }
         }
       }
       "close" {
         $target = $req.id
         if ($inputs.ContainsKey($target)) { [SimonWinMidi]::StopCloseIn($inputs[$target]); $inputs.Remove($target) }
         if ($outputs.ContainsKey($target)) { [SimonWinMidi]::CloseOut($outputs[$target]); $outputs.Remove($target) }
-        Reply $req.id @{ ok=$true }
+        Reply $req.reqId @{ ok=$true }
       }
-      default { Reply $req.id @{ ok=$false; error="unknown command" } }
+      default { Reply $req.reqId @{ ok=$false; error="unknown command" } }
     }
   } catch {
     Reply ($req.id) @{ ok=$false; error=$_.Exception.Message }

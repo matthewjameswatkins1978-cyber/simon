@@ -731,9 +731,9 @@ test("workflow: virtual fader drives a mapped parameter while a take is captured
       let fired = 0;
       for (let start = 0; start < 60000; start += 512) {
         const p = sched.poll(start, 512);
-        if (p.ok) fired += p.result.started.length;
+        if (p.ok) fired += p.result.started.length + p.result.pairEvents.length;
       }
-      assert.equal(fired, 3); // all three captured events fire across the two-plus-second schedule
+      assert.equal(fired, 3); // all three captured events dispatch: note-offs pair via pairEvents (correct noteOn ownership)
     }
   }
 });

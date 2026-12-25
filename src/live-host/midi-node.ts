@@ -184,10 +184,17 @@ export class WindowsWinMidiTransport implements MidiTransport {
   private readonly openPorts = new Map<string, { listeners: Set<(bytes: Uint8Array) => void>; close(): Promise<void> }>();
   private readonly hotPlug = new Set<(event: MidiHotPlugEvent) => void>();
 
-  constructor(options: { readonly scriptPath?: string } = {}) {
+  constructor(options: { readonly scriptPath?: string; readonly requestTimeoutMs?: number } = {}) {
+    // Resolution order (no caller-cwd dependence, release repair F02):
+    // 1. explicit option; 2. beside this module (packaged dist/live-host/bridges);
+    // 3. this package's own src tree, located via module URL (walks up to repo root),
+    // never process.cwd().
     const beside = join(dirname(fileURLToPath(import.meta.url)), "bridges", "winmm-midi-bridge.ps1");
-    const source = join(process.cwd(), "src", "live-host", "bridges", "winmm-midi-bridge.ps1");
-    this.scriptPath = options.scriptPath ?? (existsSync(beside) ? beside : source);
+    const moduleRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+    const source = join(moduleRoot, "src", "live-host", "bridges", "winmm-midi-bridge.ps1");
+    this.scriptPath = options.scriptPath ?? (existsSync(beside) ? beside : existsSync(source) ? source : beside);
+    const timeout = options.requestTimeoutMs;
+    this.requestTimeoutMs = typeof timeout === 'number' && Number.isFinite(timeout) && timeout > 0 ? timeout : 10000;
   }
 
   private ensureBridge(): ChildProcessWithoutNullStreams {
@@ -207,10 +214,10 @@ export class WindowsWinMidiTransport implements MidiTransport {
         } catch {
           continue;
         }
-        if (typeof msg.id === "number") {
-          const resolve = this.pending.get(msg.id);
+        if (typeof msg.reqId === "number") {
+          const resolve = this.pending.get(msg.reqId);
           if (resolve) {
-            this.pending.delete(msg.id);
+            this.pending.delete(msg.reqId);
             resolve(msg);
           }
         } else if (msg.event === "midi" && typeof msg.data === "string") {
@@ -237,12 +244,31 @@ export class WindowsWinMidiTransport implements MidiTransport {
     return child;
   }
 
-  private request(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+  /** Bounded request timeout; requests carry an independent reqId so an endpoint
+   * string payload (`id`) can never collide with the correlation field.
+   * setRequestTimeoutMs(ms) adjusts it for host-owned bounded waiting. */
+  private requestTimeoutMs: number;
+  setRequestTimeoutMs(ms: number): void {
+    if (Number.isFinite(ms) && ms > 0) this.requestTimeoutMs = ms;
+  }
+
+  async request(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
     const child = this.ensureBridge();
-    const id = this.nextRequestId++;
+    const reqId = this.nextRequestId++;
     return new Promise((resolve) => {
-      this.pending.set(id, (v) => resolve(v as Record<string, unknown>));
-      child.stdin.write(`${JSON.stringify({ id, ...payload })}\n`);
+      const timer = setTimeout(() => {
+        const pending = this.pending.get(reqId);
+        if (pending) {
+          this.pending.delete(reqId);
+          pending({ ok: false, error: `WinMM bridge request timeout after ${this.requestTimeoutMs}ms (cmd ${String(payload.cmd ?? "?")})` });
+        }
+      }, this.requestTimeoutMs);
+      this.pending.set(reqId, (v) => {
+        clearTimeout(timer);
+        resolve(v as Record<string, unknown>);
+      });
+      // reqId is written LAST-wins-proof: it is a distinct key, never shadowed by payload fields.
+      child.stdin.write(`${JSON.stringify({ cmd: payload.cmd, ...payload, reqId })}\n`);
     });
   }
 
@@ -302,8 +328,9 @@ export function createOsMidiTransport(): MidiTransport | null {
   if (process.platform === "linux") return new LinuxAlsaMidiTransport();
   if (process.platform === "win32") {
     const beside = join(dirname(fileURLToPath(import.meta.url)), "bridges", "winmm-midi-bridge.ps1");
-    const source = join(process.cwd(), "src", "live-host", "bridges", "winmm-midi-bridge.ps1");
-    const script = existsSync(beside) ? beside : source;
+    const moduleRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+    const source = join(moduleRoot, "src", "live-host", "bridges", "winmm-midi-bridge.ps1");
+    const script = existsSync(beside) ? beside : existsSync(source) ? source : beside;
     if (existsSync(script)) return new WindowsWinMidiTransport({ scriptPath: script });
   }
   return null;

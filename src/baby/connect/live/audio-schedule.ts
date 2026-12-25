@@ -115,7 +115,7 @@ export class LiveAudioScheduler {
   private readonly timebase: Timebase;
   private events: ScheduledAudioEvent[] = [];
   private cursor = 0;
-  private readonly activeKeys = new Set<string>();
+  private readonly activeKeys = new Map<string, number>(); // multiset: repeated same-pitch overlaps pair correctly
   private running = false;
   private lastBlockEnd = -1;
 
@@ -170,13 +170,25 @@ export class LiveAudioScheduler {
       const ev = this.events[i]!;
       if (ev.onsetSample >= blockStartSample) {
         const withOffset: ScheduledAudioEvent = { ...ev, offsetInBlock: ev.onsetSample - blockStartSample };
-        const key = `${ev.kind}:${ev.channel}:${ev.key}`;
+        // Active-note identity pairs noteOn/noteOff by channel/pitch ONLY — not by event
+        // kind (a noteOff key would otherwise never equal a tracked noteOn key). The
+        // multiset count preserves ownership for repeated same-pitch overlaps; separate
+        // channels are independent; unmatched noteOffs surface in `started` without
+        // disturbing active state.
         if (ev.kind === "noteOn") {
-          this.activeKeys.add(key);
+          const voice = `${ev.channel}:${ev.key}`;
+          this.activeKeys.set(voice, (this.activeKeys.get(voice) ?? 0) + 1);
           started.push(withOffset);
-        } else if (ev.kind === "noteOff" && this.activeKeys.has(key)) {
-          this.activeKeys.delete(key);
-          pairEvents.push(withOffset);
+        } else if (ev.kind === "noteOff") {
+          const voice = `${ev.channel}:${ev.key}`;
+          const count = this.activeKeys.get(voice) ?? 0;
+          if (count > 0) {
+            if (count === 1) this.activeKeys.delete(voice);
+            else this.activeKeys.set(voice, count - 1);
+            pairEvents.push(withOffset);
+          } else {
+            started.push(withOffset);
+          }
         } else {
           started.push(withOffset);
         }
