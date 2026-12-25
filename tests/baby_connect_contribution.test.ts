@@ -36,7 +36,7 @@ import {
 import { executePatch, type ExecuteRequest, type NodeKernel, type SignalValue } from "../src/baby/connect/execute.js";
 import type { ConnectComponentContract, ConnectNode, PatchGraph } from "../src/baby/connect/types.js";
 import { BABY_CONNECT_LIBRARY } from "../src/baby/connect/library.js";
-import { createConnectHost } from "../src/host/baby-connect-capabilities.js";
+import { createConnectHost, BoundedReceiptLog, type ConnectActionResult } from "../src/host/baby-connect-capabilities.js";
 import { run } from "../src/host/runner.js";
 import type { HostGrants } from "../src/host/runner.js";
 
@@ -201,6 +201,59 @@ test("R1-F01/F03: connect.* actions check, plan and run with grants; deny withou
   assert.equal(runDenied.executedCount, 0);
   assert.equal(hostDenied.clock.liveTempoBpm, null); // tempo unchanged
   assert.equal(hostDenied.dispatches.length, 0); // no admission attempts
+});
+
+test("R2-F01: capture_start honours requested count-in bars (1 vs 4 distinct starts), bounded fixture with recovery", () => {
+  const TB = { tempoBpm: { n: 120, d: 1 }, meter: { num: 4, den: 4, beatUnit: "quarter" as const }, ppq: 480, sampleRate: 48000, fps: 24 };
+  const host = createConnectHost({ timebase: TB });
+  host.clock.start(0);
+  const r1 = host.executors["connect.capture_start"]!([1]) as ConnectActionResult;
+  assert.equal(r1.ok, true, r1.message);
+  assert.match(r1.message, /1 bars; recording starts at beat 4\/1/);
+  assert.equal(host.capture.captureState, "counting_in");
+  // tick through the count-in with an authoritative bounded clock advance: 1 bar @ 120bpm, 4/4 = 2s = 2000 hostMs
+  const reached = host.capture.tick(host.clock.snapshot(2000));
+  assert.equal(reached.state, "recording");
+  assert.equal(reached.recordingStarted, true);
+  const stop = host.executors["connect.capture_stop"]!([]) as ConnectActionResult;
+  assert.equal(stop.ok, true, stop.message);
+  host.capture.resetToIdle();
+  assert.equal(host.capture.captureState, "idle");
+  assert.equal(host.capture.list().length, 1);
+  const r4 = host.executors["connect.capture_start"]!([4]) as ConnectActionResult;
+  assert.equal(r4.ok, true, r4.message);
+  // 4 bars -> distinct start: 16/1 quarter-beats ahead
+  assert.match(r4.message, /4 bars; recording starts at beat 16\/1/);
+  const tick4 = host.capture.tick(host.clock.snapshot(2000)); // still inside count-in
+  assert.notEqual(tick4.state, "recording");
+  const dup = host.executors["connect.capture_start"]!([2]) as ConnectActionResult;
+  assert.equal(dup.ok, false);
+  assert.equal(dup.code, "WRONG_STATE");
+  assert.equal(host.capture.list().length, 1); // no second take while busy
+  host.capture.cancel();
+});
+
+test("R2-F02: receipt retention is bounded under sustained load including refusals; monotonic seq; explicit drain", () => {
+  const log = new BoundedReceiptLog(8);
+  const accepted = () => log.add({ accepted: true, reason: "" });
+  const refused = () => log.add({ accepted: false, reason: "stale_seq" });
+  for (let i = 0; i < 30; i++) { accepted(); refused(); } // 60 attempts, mixed outcomes
+  assert.equal(log.total, 60, "monotonic counter survives overflow window");
+  assert.equal(log.all.length, 8, "retention is strictly bounded");
+  assert.equal(log.overflowDropped, 52, "dropped oldest counted, not lost silently");
+  const seqs = log.all.map((r) => r.seq);
+  assert.deepEqual(seqs, seqs.slice().sort((a, b) => a - b), "retained receipts remain in monotonic order");
+  assert.equal(log.all[0]!.seq, 52); // oldest retained is the (60-8)th
+  const drained = log.drain();
+  assert.equal(drained.retained.length, 8);
+  assert.equal(drained.overflowDropped, 52);
+  assert.equal(drained.totalIssued, 60);
+  assert.equal(log.all.length, 0);
+  assert.equal(log.overflowDropped, 0); // counters cleared with the window
+  // refusal path alone also bounded: sustained refusals never grow the window
+  for (let i = 0; i < 25; i++) refused();
+  assert.equal(log.all.length, 8);
+  assert.equal(log.total, 85);
 });
 
 test("contribution Layer C examples are executable Simon sources, not concepts", () => {

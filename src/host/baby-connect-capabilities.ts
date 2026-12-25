@@ -1,5 +1,5 @@
 /**
- * Simon Baby Connect — granted host adapter capabilities (R1-F01).
+ * Simon Baby Connect — granted host adapter capabilities (R1-F01, R1-F02).
  *
  * Connect's executors wired through the EXISTING host grant/executor boundary
  * (`src/host/runner.ts`): constructing these capabilities in SIMON produces
@@ -11,9 +11,9 @@
  * is NOT claimed here — those executors return a structured
  * DEVICE_UNAVAILABLE refusal (zero effects) rather than a fake effect.
  * Transport tempo, capture takes and envelope admission use the REAL
- * Connect owners (SharedClock.setTempo / CaptureEngine / live-envelope
- * validators + LiveEnvelopeSourceGate) so state changes are actual, bounded
- * and reproducible in tests.
+ * Connect owners (SharedClock.setTempo / CaptureEngine.armCountIn /
+ * live-envelope validators + LiveEnvelopeSourceGate) so state changes are
+ * actual, bounded and reproducible in tests.
  *
  * Host-time note: executors use hostMs 0 for bounded fixtures; a real host
  * integration drives SharedClock with its own host clock.
@@ -23,12 +23,11 @@
 
 import { DEFAULT_LIMITS } from "../core/types.js";
 import type { CapabilityExecutor, HostGrants } from "./runner.js";
-import { BABY_CONNECT_ADAPTERS, envelopeCheckValue } from "../baby/connect/library.js";
+import { BABY_CONNECT_ADAPTERS, envelopeCheckValue, envelopeRecordToEvent } from "../baby/connect/library.js";
 import { LiveEnvelopeSourceGate, type LiveEnvelopeEvent } from "../baby/connect/live/live-envelope.js";
 import { CaptureEngine } from "../baby/connect/live/capture.js";
 import { SharedClock } from "../baby/connect/live/clock.js";
 import type { Timebase } from "../baby/shared/index.js";
-import { envelopeRecordToEvent } from "../baby/connect/library.js";
 
 export interface ConnectHostOptions {
   readonly timebase: Timebase;
@@ -51,12 +50,64 @@ const unavailable = (what: string): ConnectActionResult => ({
   message: `${what} is not available in this runtime: real device I/O is host-qualified separately and is explicitly NOT claimed here`,
 });
 
+/**
+ * Bounded receipt retention (SIMON-02-CONNECT-REVIEW-R2 F02): every dispatch
+ * attempt gets a monotonic sequence number; at capacity the OLDEST receipts
+ * are dropped (counted, never silently pruned from the counter) so the host
+ * cannot grow without bound under sustained load. `drain()` returns and
+ * clears the retained window explicitly.
+ */
+export class BoundedReceiptLog {
+  private items: { readonly seq: number; readonly accepted: boolean; readonly reason: string }[] = [];
+  private droppedCount = 0;
+  private nextSeq = 0;
+
+  constructor(private readonly capacity = 256) {
+    if (!Number.isSafeInteger(capacity) || capacity < 1) throw new Error("receipt capacity must be a positive safe integer");
+  }
+
+  add(receipt: { readonly accepted: boolean; readonly reason: string }): { readonly seq: number; readonly accepted: boolean; readonly reason: string } {
+    const rec = { seq: this.nextSeq++, accepted: receipt.accepted, reason: receipt.reason }; // monotonic, never reused
+    this.items.push(rec);
+    if (this.items.length > this.capacity) {
+      this.items.shift();
+      this.droppedCount++;
+    }
+    return rec;
+  }
+
+  get all(): readonly { readonly seq: number; readonly accepted: boolean; readonly reason: string }[] {
+    return this.items;
+  }
+
+  get overflowDropped(): number {
+    return this.droppedCount;
+  }
+
+  get total(): number {
+    return this.nextSeq;
+  }
+
+  /** Explicit drain: returns the retained window and counters, then clears the window and dropped counter. */
+  drain(): { readonly retained: readonly { seq: number; accepted: boolean; reason: string }[]; readonly overflowDropped: number; readonly totalIssued: number } {
+    const out = { retained: [...this.items], overflowDropped: this.droppedCount, totalIssued: this.nextSeq };
+    this.items = [];
+    this.droppedCount = 0;
+    return out;
+  }
+
+  reset(): void {
+    this.items = [];
+    this.droppedCount = 0;
+    this.nextSeq = 0;
+  }
+}
+
 export function createConnectHost(options: ConnectHostOptions) {
   const clock = options.clock ?? new SharedClock(options.timebase);
   const capture = options.capture ?? new CaptureEngine(options.timebase);
   const gate = new LiveEnvelopeSourceGate();
-  const dispatches: { readonly messageId: string; readonly accepted: boolean; readonly reason: string }[] = [];
-  let dispatchCounter = 0;
+  const receipts = new BoundedReceiptLog();
 
   const grants: HostGrants = {
     allowedCapabilities: new Set([
@@ -100,14 +151,20 @@ export function createConnectHost(options: ConnectHostOptions) {
       if (clock.state !== "playing") {
         return { ok: false, code: "WRONG_STATE", message: `transport is ${clock.state}: start the shared clock first` } as ConnectActionResult;
       }
-      const armed = capture.armImmediate(clock, 0, options.timebase.meter, "connect.host");
+      if (capture.captureState !== "idle") {
+        return { ok: false, code: "WRONG_STATE", message: `capture engine is '${capture.captureState}': cancel/resetToIdle before arming` } as ConnectActionResult;
+      }
+      // R2-F01: the requested count-in is honoured (armCountIn), not discarded — recording
+      // starts exactly countInBars measures ahead of the authoritative clock position.
+      const armed = capture.armCountIn(clock, { meter: options.timebase.meter, bars }, 0, "connect.host");
       if (!armed.ok) {
         return { ok: false, code: "WRONG_STATE", message: String(armed.code ?? "capture could not be armed") } as ConnectActionResult;
       }
+      const start = armed.result.recordingStartsAtBeat;
       return {
         ok: true,
         code: "OK",
-        message: `capture armed; recording starts at beat ${armed.result.recordingStartsAtBeat.n}/${armed.result.recordingStartsAtBeat.d}`,
+        message: `count-in armed: ${bars} bars; recording starts at beat ${start.n}/${start.d} (countInBeats ${armed.result.countInBeats.n}/${armed.result.countInBeats.d})`,
       } as ConnectActionResult;
     },
     "connect.capture_stop": () => {
@@ -122,27 +179,23 @@ export function createConnectHost(options: ConnectHostOptions) {
       const raw = args[0];
       const report = envelopeCheckValue(raw, NO_CTX) as { ok: boolean; error: string };
       if (report.ok !== true) {
-        const messageId = `d${++dispatchCounter}`;
-        dispatches.push({ messageId, accepted: false, reason: report.error });
-        return { ok: false, code: "ADMISSION_REFUSED", message: report.error, messageId } as ConnectActionResult & { messageId: string };
+        const receipt = receipts.add({ accepted: false, reason: report.error });
+        return { ok: false, code: "ADMISSION_REFUSED", message: report.error, receiptSeq: receipt.seq } as ConnectActionResult & { receiptSeq: number };
       }
       // Gate and downstream consumers see the losslessly converted event, never the presence-annotation record.
       const conversion = envelopeRecordToEvent(raw);
-      if (conversion.reject) {
-        const messageId = `d${++dispatchCounter}`;
-        dispatches.push({ messageId, accepted: false, reason: conversion.reject });
-        return { ok: false, code: "ADMISSION_REFUSED", message: conversion.reject, messageId } as ConnectActionResult & { messageId: string };
+      if (conversion.reject !== null) {
+        const receipt = receipts.add({ accepted: false, reason: String(conversion.reject) });
+        return { ok: false, code: "ADMISSION_REFUSED", message: String(conversion.reject), receiptSeq: receipt.seq } as ConnectActionResult & { receiptSeq: number };
       }
       const ev = conversion.event as LiveEnvelopeEvent;
       const gateReason = gate.check(ev);
       if (gateReason !== null) {
-        const messageId = `d${++dispatchCounter}`;
-        dispatches.push({ messageId, accepted: false, reason: gateReason });
-        return { ok: false, code: "ADMISSION_REFUSED", message: gateReason, messageId } as ConnectActionResult & { messageId: string };
+        const receipt = receipts.add({ accepted: false, reason: gateReason });
+        return { ok: false, code: "ADMISSION_REFUSED", message: gateReason, receiptSeq: receipt.seq } as ConnectActionResult & { receiptSeq: number };
       }
-      const messageId = `d${++dispatchCounter}`;
-      dispatches.push({ messageId, accepted: true, reason: "" });
-      return { ok: true, code: "OK", message: `admitted envelope seq ${ev.seq} from ${ev.sourceId}`, messageId } as ConnectActionResult & { messageId: string };
+      const receipt = receipts.add({ accepted: true, reason: "" });
+      return { ok: true, code: "OK", message: `admitted envelope seq ${ev.seq} from ${ev.sourceId}`, receiptSeq: receipt.seq } as ConnectActionResult & { receiptSeq: number };
     },
   };
 
@@ -153,6 +206,11 @@ export function createConnectHost(options: ConnectHostOptions) {
     clock,
     capture,
     gate,
-    dispatches,
+    receipts,
+    /** Compat view for existing callers/tests: the current retained receipt window. */
+    get dispatches() {
+      return receipts.all;
+    },
+    drainReceipts: () => receipts.drain(),
   };
 }
