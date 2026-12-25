@@ -1,0 +1,95 @@
+{
+  "contract": "simon.sound.realtime.diagnostic-browser-check.v1",
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+  "url": "http://127.0.0.1:56158/realtime.html",
+  "ok": true,
+  "controlsAfterActivate": 128,
+  "patchOptions": 13,
+  "noteState": {
+    "active": 1,
+    "peak": 0.2878842353820801,
+    "status": "AudioContext\nrunning\nSample rate\n48000 Hz\nRender quantum\n128 frames\nPatch\nhouse_synth\nVoices\n1 active / 0 tail\nSuspended\nfalse\nMuted\nfalse\nQueue pending/max\n0 / 1 max\nDropped events\n0\nLast block ms\n0.000 ms\nDeadline misses\n1\nBlocks rendered\n272\nBrowser pipeline est.\n50.00 ms (browser est.)\nPhysical latency\nnot measured",
+    "badge": "running · running"
+  },
+  "mutedState": {
+    "muted": true,
+    "gain": null,
+    "masterVal": "0.60",
+    "logLen": 294
+  },
+  "bridgeState": {
+    "bridge": true,
+    "contract": "simon.connect.live-envelope.v1-pending",
+    "connectBadge": "Connect bridge ready: window.__simonRealtimeBridge.enqueueEvent(ScheduledAudioEvent) · sample-offset + deterministic ordering · Connect owns transport",
+    "latencyNote": "Latency separation: browser-estimated baseLatency=10.00 ms, outputLatency=40.00 ms, render quantum=2.667 ms. Physical end-to-end latency NOT measured."
+  },
+  "finalState": {
+    "telemetry": {
+      "type": "telemetry",
+      "block": 768,
+      "frame": 98304,
+      "time": 2.0453333333333332,
+      "meters": {
+        "peakLeft": 0.00003405803727218881,
+        "peakRight": 0.00007552229362772778,
+        "rmsLeft": 0.000018173252177304548,
+        "rmsRight": 0.00004858104830976051,
+        "clippedSamples": 0
+      },
+      "activeVoices": 0,
+      "tailVoices": 0,
+      "suspended": false,
+      "muted": false,
+      "activePatchId": "fm_synth",
+      "queue": {
+        "capacity": 512,
+        "safetyReserve": 64,
+        "pending": 0,
+        "pendingNormal": 0,
+        "pendingSafety": 0,
+        "maxPending": 1,
+        "enqueued": 4,
+        "accepted": 4,
+        "acceptedSafety": 2,
+        "processed": 3,
+        "processedSafety": 1,
+        "droppedLate": 0,
+        "rejectedLate": 0,
+        "safetyLateApplied": 0,
+        "safetyStaleApplied": 0,
+        "rejectedStale": 0,
+        "rejectedStaleEpoch": 0,
+        "rejectedInvalid": 0,
+        "rejectedBatchLimit": 0,
+        "expiredStale": 0,
+        "overflowRejected": 0,
+        "evictedOverflow": 0,
+        "overflowDropped": 0,
+        "clearedPending": 1,
+        "clearedPendingNormal": 0,
+        "clearedPendingSafety": 1,
+        "safetyEvictions": 0,
+        "safetyOverflowRejected": 0,
+        "safetyTransitions": 0,
+        "deferredByBudget": 0,
+        "activeSources": 1,
+        "sourceEvictions": 0,
+        "maxSources": 128,
+        "maxEventsPerQuantum": 128,
+        "latePolicy": "drop",
+        "overflowPolicy": "dropNew"
+      },
+      "lastProcessMs": 1,
+      "deadlineMisses": 1
+    },
+    "status": "running · running",
+    "logTail": [
+      "[17:55:43.769] fxPatch=bright_clean",
+      "[17:55:43.770] mute=true",
+      "[17:55:44.083] mute=false",
+      "[17:55:44.302] noteOff note=60 vel=105",
+      "[17:55:44.304] panic",
+      ""
+    ]
+  }
+}

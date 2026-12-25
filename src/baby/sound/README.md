@@ -17,7 +17,8 @@ contribution (`BABY_SOUND_CONTRIBUTION`) and host modules are in
 | `glassfield.ts` | Glass Field: 19-EDO ambient self-sampling piece |
 | `ears.ts` | Spectrum-summary seam: consumes Maths `spectrum-analysis.v1` structurally, carrier/envelope/honesty judgements |
 | `contracts.ts` | `CreativeComponentContract` overlays (groovebox, synth voice, sampler, artificial ears) |
-| `index.ts` | `baby.sound` pure Simon library + `BabyFrameworkContribution` |
+| `theory/*.ts` | Music-theory and analysis engine (THEORY-INSTRUMENTS-002): tunings/scales, melody/motifs, functional+chromatic+jazz+quartal harmony, voice-leading/counterpoint, pitch-class sets, twelve-tone rows/matrix, rhythm/swing/groove, explicit style profiles, searchable capability registry, deterministic `animation_fold.v1` export |
+| `index.ts` | `baby.sound` pure Simon library + `BabyFrameworkContribution` (includes `sound.theory_capability_count` / `sound.theory_search_count` and theory re-exports) |
 
 Host: `src/host/baby-sound-render.ts` (grant-gated offline ADAA2-LUT renderer
 reusing unchanged `audio-synth.ts`; deterministic headroom normalization;
@@ -27,6 +28,30 @@ simultaneous-voice polyphony; pitch/reverse/loop/slice; OLA time-stretch,
 tempo warp, granular cloud, stutter, linear/hold interpolation character).
 `samples` cross the host boundary only; `src/host/baby-sound-transients.ts`
 holds time-domain onset detection + transient-anchored slicing.
+
+Host additions (SIMON-SOUND-THEORY-INSTRUMENTS-002):
+
+- `src/host/baby-sound-instruments.ts` — offline playable instruments: acoustic piano,
+  tine/reed electric pianos, drawbar/tonewheel organ, synthesis drum kit, sampled drum kit
+  for authorised user-supplied libraries (velocity layers, round-robin, choke groups),
+  with velocity/sustain/articulation/tuning/polyphony controls and voice cleanup accounting.
+- `src/host/baby-sound-audio-intel.ts` — optional host-owned audio-intelligence adapter
+  registry, next-integration decision matrix (Signalsmith/FluCoMa/Beat This!/Basic Pitch/
+  source separation), and in-house tempo/beat + monophonic pitch baselines.
+- `schema/baby-sound-animation-fold.schema.json` — Graphics fold contract schema.
+- `src/host/baby-sound-effects.ts` — audited MIT DSP effects (DaisySP SVF/delay/chorus/phaser, Dattorro reverb, mda dynamics/Leslie, Airwindows tape), typed stereo block contract (prepare/process/reset/parameter/bypass/dry-wet, latency/tail/state budget) and standalone effects rack (instrument inserts, pre/post, sends, parallel branches, master).
+- `src/host/baby-sound-oscillators.ts` — three-slot oscillator bank (Plaits-inspired band-limited analogue, FM/PM, wavetable/user-table, deterministic noise) with dual main/aux stereo paths and phase offsets.
+- `src/host/baby-sound-granular.ts` — Clouds-inspired granular capture buffer/freeze processor with deterministic seed and overlap-add grains.
+- `src/host/baby-sound-dsp.ts` — unified re-export surface for the above; attribution in `THIRD_PARTY_NOTICES.md`.
+
+Realtime / AudioWorklet layer (SIMON-SOUND-REALTIME-003):
+
+- `src/host/baby-sound-realtime-events.ts` — Connect-aligned timestamped `ScheduledAudioEvent` contract (`onsetSample`, `offsetInBlock`, `seq`, `sourceId`, capture kinds + parameter/patchChange/panic/mute/suspend/resume), bounded preallocated event queue with deterministic `(offset, priority, seq, arrival)` ordering, per-source stale seq watermarks, staleAfterFrames age rejection, late policies (`drop` default, `applyAtBlockStart`, `reject`), overflow policies, MIDI CC mapping table and pitch-bend normalization.
+- `src/host/baby-sound-realtime-engine.ts` — optional realtime engine: preallocated stereo scratch buffers, voice pool (max voices + bounded steal-tail reserve), deterministic voice stealing, ADSR + sustain pedal + safe release/panic/mute, pitch bend, modulation LFO, expression, microtonal cents, 13 playable patches (three-oscillator house synth, analogue, FM/PM, wavetable, noise, synth bass, acoustic piano, tine/reed electric pianos, drawbar organ, digital drum kit with hat choke, authorised sample playback, granular cloud), live effects rack with smoothed parameter automation and safe patch changes.
+- `src/host/baby-sound-realtime-controls.ts` — AI-first discovery/control API: every meaningful instrument/effect/rack/granular/master parameter is machine-readable (path, group, kind, unit, range, current value, default, smoothing) with clamped safe set, read-only status, grant-checked `createRealtimeControlHost(engine, grants)`, `REALTIME_CONTROL_MANIFEST` and capability executors.
+- `src/host/baby-sound-realtime-worklet.ts` + `src/host/baby-sound-realtime-browser.ts` — AudioWorkletProcessor entry (actual device sample rate, variable render quantum, preallocated processing, optional throttled telemetry, timing distribution with declared warmup) and browser host (`AudioContext`/`AudioWorkletNode`, message/request bridge, latency separation). Offline `RealtimeEngine.process` remains usable without a browser.
+- `exhibit/realtime.html` + `exhibit/realtime.ts` + build script `scripts/build-realtime-host.mjs` — minimal diagnostic host (activation, patch selection, note/offset input, live controls, meters, status/latency estimates, master/mute/panic, Connect bridge hook).
+- `benchmarks/realtime-qualification.ts`, `scripts/browser-realtime-check.mjs`, `scripts/browser-diagnostic-check.mjs` — performance and live AudioWorklet/browser qualification.
 
 ## Artificial Ears inventory (all labelled estimates, never hearing)
 
@@ -52,6 +77,7 @@ holds time-domain onset detection + transient-anchored slicing.
 - Space send = max resolved `spaceMix` across presets in the score (one global feedback delay), not per-track sends.
 - Sampler polyphony is enforced as simultaneous voices (scheduled-window sweep), not total scheduled voices; looped/frozen voices count to window end.
 - Transient detection is time-domain energy flux with a -60dBFS floor: sub-LSB flux is ignored by design; non-window-aligned steady tones can false-positive (frequency confirmation is Maths FFT lane).
+- Instrument models are offline approximations, not sampled/human-auditioned instruments; no real-time claim. Sample libraries must be authorised user material. Theory interpretation labels (key, cadence, profile, tension) are separated from measured facts; audio-intel neural, heavy integrations are adapter scaffolds only (not bundled).
 - OLA time-stretch is texture-grade, not transient-perfect warp; granular cloud is seeded scatter, not formant-aware.
 - Pocket analysis counts co-timed drum stacks once; detector window-start bias (~-12ms at 512/22050) sits in the mean, the sd is the pocket.
 - Orchestral presets are labelled approximations (phase/FM/sine), never sampled instruments.

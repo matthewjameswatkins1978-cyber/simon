@@ -1,0 +1,13 @@
+SIMON-TERRABAT-CORE-AND-INTEGRATE fresh detached remote clone at cf9da2f33c3694bd42e110663fdd03f00b1bdebe
+prebuilt greyhound dist absent; node_modules absent; no Windows absolute paths in tests
+npm ci exit 0; npm test:
+✔ W6: targeted modification, typed hole repair, and invalid program diagnostics (10.1267ms)
+ℹ tests 1123
+ℹ suites 0
+ℹ pass 1123
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 65433.3225
+

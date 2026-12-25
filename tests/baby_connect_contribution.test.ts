@@ -22,6 +22,10 @@ import {
   ALL_BUILTIN_COMPONENTS,
   connectRegistry,
 } from "../src/baby/connect/index.js";
+import { envelopeCheckValue, TYPE_ENVELOPE_RECORD } from "../src/baby/connect/library.js";
+import { BABY_CONNECT_ADAPTERS } from "../src/baby/connect/library.js";
+import { LIVE_ENVELOPE_SCHEMA, type LiveEnvelopeEvent } from "../src/baby/connect/live/live-envelope.js";
+import { DEFAULT_LIMITS, type PureFnContext, type SimonType, type SimonValue } from "../src/core/types.js";
 import { defineSubpatch, composeSubpatch } from "../src/baby/connect/subpatch.js";
 import {
   fingerprintRequest,
@@ -30,11 +34,11 @@ import {
   RECORDING_SCHEMA,
 } from "../src/baby/connect/record.js";
 import { executePatch, type ExecuteRequest, type NodeKernel, type SignalValue } from "../src/baby/connect/execute.js";
-import type {
-  ConnectComponentContract,
-  ConnectNode,
-  PatchGraph,
-} from "../src/baby/connect/types.js";
+import type { ConnectComponentContract, ConnectNode, PatchGraph } from "../src/baby/connect/types.js";
+import { BABY_CONNECT_LIBRARY } from "../src/baby/connect/library.js";
+import { createConnectHost, BoundedReceiptLog, type ConnectActionResult } from "../src/host/baby-connect-capabilities.js";
+import { run } from "../src/host/runner.js";
+import type { HostGrants } from "../src/host/runner.js";
 
 const TIMEBASE: Timebase = {
   tempoBpm: { n: 120, d: 1 },
@@ -95,7 +99,9 @@ const DST_KERNEL: NodeKernel = (inputs) => new Map<string, SignalValue>([["out",
 test("BABY_CONNECT_CONTRIBUTION registers every built-in as a validated overlay", () => {
   const contribution = BABY_CONNECT_CONTRIBUTION;
   assert.equal(contribution.framework, "connect");
-  assert.equal(contribution.pureLibraries.length, 0, "no competing registry: facade wiring is Antigravity's");
+  assert.equal(contribution.pureLibraries.length, 1, "finite Connect ops projected through the shared pipeline (SIMON-02-INTEGRATE-001); no competing registry");
+  assert.equal(contribution.pureLibraries[0]!.id, "baby.connect");
+  assert.ok(contribution.capabilities && contribution.capabilities.capabilities.size >= 5, "granted host adapters projected as host-scoped capability entries");
   assert.equal(Object.keys(contribution.overlays).length, ALL_BUILTIN_COMPONENTS.length);
   assert.equal(ALL_BUILTIN_COMPONENTS.length, 25, "5 graph components + 20 adapters");
   assert.equal(typeof BABY_CONNECT_MANIFEST_DIGEST, "string");
@@ -109,6 +115,145 @@ test("BABY_CONNECT_CONTRIBUTION registers every built-in as a validated overlay"
     assert.deepEqual(errors, [], `contract ${contract.componentId} invalid: ${errors.join("; ")}`);
     assert.ok(overlay.failureCodes && overlay.failureCodes.length > 10);
   }
+});
+
+test("baby.connect@1 projection: pure ops are finite, refusals structured, capabilities host-scoped", () => {
+  const lib = BABY_CONNECT_LIBRARY;
+  assert.equal(lib.id, "baby.connect");
+  assert.equal(lib.version, "1");
+  assert.ok(lib.functions.length >= 4, "four finite pure ops");
+  const ctx = (used: { fuel: number; alloc: number }): PureFnContext => ({
+    burnFuel: (n) => void (used.fuel += n ?? 1),
+    alloc: (n) => void (used.alloc += n ?? 1),
+    limits: DEFAULT_LIMITS,
+  });
+  const used = { fuel: 0, alloc: 0 };
+  const byName = (name: string) => lib.functions.find((f) => f.name === name)!;
+  // envelope_priority: canonical ladder + structured refusal
+  const prio = byName("connect.envelope_priority");
+  assert.deepEqual(prio.impl(["mute"], ctx(used)), { ok: true, priority: 0, error: "" });
+  assert.deepEqual(prio.impl(["noteOff"], ctx(used)), { ok: true, priority: 2, error: "" });
+  const badKind = prio.impl(["wobble"], ctx(used)) as { ok: boolean; error: string };
+  assert.equal(badKind.ok, false);
+  assert.match(badKind.error, /unknown kind 'wobble'/);
+  const mute = { schema: LIVE_ENVELOPE_SCHEMA, seq: 11, onsetSample: 0, kind: "mute", channel: 0, sourceId: "console", has_value: true, value: 1 } as unknown as LiveEnvelopeEvent;
+  const okReport = envelopeCheckValue(mute, ctx(used)) as { ok: boolean; error: string };
+  assert.equal(okReport.ok, true, `canonical presence-form mute must pass: ${okReport.error}`);
+  const badMute = { ...mute, value: 2 } as unknown as LiveEnvelopeEvent;
+  const badReport = envelopeCheckValue(badMute, ctx(used)) as { ok: boolean; error: string };
+  assert.equal(badReport.ok, false);
+  assert.match(badReport.error, /value 0 \(unmute\) or 1 \(mute\)/);
+  assert.equal((envelopeCheckValue("nope", ctx(used)) as { ok: boolean }).ok, false); // non-record structured refusal
+  // burns fuel: the impls are accountable pure functions, not free decorations
+  const before = used.fuel;
+  prio.impl(["mute"], ctx(used));
+  assert.ok(used.fuel > before);
+  // envelope_stale mirrors contract staleness rule
+  const stale = byName("connect.envelope_stale");
+  assert.equal(stale.impl([0, 4801, 4800], ctx(used)), true);
+  assert.equal(stale.impl([0, 4800, 4800], ctx(used)), false);
+  assert.equal(stale.impl([0, Number.NaN, 4800], ctx(used)), true);
+  // mask_frame bounds
+  const mask = byName("connect.mask_frame");
+  assert.deepEqual(mask.impl([0, 128], ctx(used)), { ok: true, error: "" });
+  assert.equal((mask.impl([128, 128], ctx(used)) as { ok: boolean }).ok, false);
+  assert.ok(used.fuel > 0, "fuel charged");
+  // canonical record type carries the final v1 field names only
+  const fields = Object.keys((TYPE_ENVELOPE_RECORD as Extract<SimonType, { kind: "record" }>).fields);
+  for (const f of ["schema", "seq", "onsetSample", "kind", "channel", "sourceId", "priority", "epoch"]) assert.ok(fields.includes(f), `field ${f}`);
+  // capability entries: host-scoped grants with explicit params/units, result action
+  const caps = BABY_CONNECT_CONTRIBUTION.capabilities!.capabilities;
+  for (const [name, c] of caps) {
+    assert.equal(c.result, "action");
+    assert.match(c.effect, /^live\./);
+    assert.ok(c.version === "1");
+    // R1-F01: one namespace separator only (grammar-compatible names).
+    assert.equal((name.match(/\./g) ?? []).length, 1, `capability name ${name} must be one-dot`);
+    assert.ok(name.startsWith("connect."));
+    void c;
+  }
+});
+
+test("R1-F01/F03: connect.* actions check, plan and run with grants; deny without grants; lossless envelope dispatch", () => {
+  const envelopeRecord = `{ schema: "simon.connect.live-envelope.v1", seq: 7, onsetSample: 0, kind: "parameter", channel: 0, sourceId: "review", has_offset: false, offsetInBlock: 0, has_key: false, key: 0, has_value: true, value: -1, has_target: true, target: "sound.pan", has_arrival_order: false, arrivalOrder: 0, has_id: false, id: "", has_stale_frames: false, staleAfterFrames: 0, has_priority: true, priority: -3, has_epoch: false, epoch: 0 }`;
+  const src = `on go() -> { state: num, actions: list<action> } {
+  { state: 0, actions: [connect.clock_set_tempo(120), connect.envelope_dispatch(${envelopeRecord})] }
+}`;
+  const checked = check(src, { manifest: BABY_CONNECT_ADAPTERS });
+  assert.equal(checked.diagnostics.length, 0, `SIMON check must accept one-dot names: ${JSON.stringify(checked.diagnostics)}`);
+  // plan and execute the REAL actions on the wired host (grants on -> state changes)
+  const host = createConnectHost({ timebase: { tempoBpm: { n: 120, d: 1 }, meter: { num: 4, den: 4, beatUnit: "quarter" as const }, ppq: 480, sampleRate: 48000, fps: 24 } });
+  assert.equal(checked.status, "valid");
+  const planned = plan(checked, "go");
+  assert.ok(planned.ok, `plan must succeed: ${JSON.stringify((planned as { error?: unknown }).error)}`);
+  const runOk = run({ ok: true, actions: planned.actions }, host.manifest, host.grants, host.executors);
+  assert.equal(runOk.status, "ok");
+  assert.equal(runOk.executedCount, 2);
+  // actual state change: live tempo override applied, envelope admitted (dispatch log)
+  assert.deepEqual({ bpm: host.clock.liveTempoBpm!.n, dd: host.clock.liveTempoBpm!.d }, { bpm: 120, dd: 1 });
+  assert.equal(host.dispatches.length, 1, "one dispatch attempt logged");
+  assert.deepEqual({ accepted1: host.dispatches[0]!.accepted, reason1: host.dispatches[0]!.reason }, { accepted1: true, reason1: "" });
+  // deny path: revoked grants -> zero effects, unchanged state
+  const hostDenied = createConnectHost({ timebase: { tempoBpm: { n: 120, d: 1 }, meter: { num: 4, den: 4, beatUnit: "quarter" as const }, ppq: 480, sampleRate: 48000, fps: 24 } });
+  const noGrants: HostGrants = { allowedCapabilities: new Set(), allowedEffects: new Set(), maxActions: 256, maxPayloadBytes: 65536 };
+  const runDenied = run({ ok: true, actions: planned.actions }, hostDenied.manifest, noGrants, hostDenied.executors);
+  assert.equal(runDenied.status, "denied");
+  assert.equal(runDenied.executedCount, 0);
+  assert.equal(hostDenied.clock.liveTempoBpm, null); // tempo unchanged
+  assert.equal(hostDenied.dispatches.length, 0); // no admission attempts
+});
+
+test("R2-F01: capture_start honours requested count-in bars (1 vs 4 distinct starts), bounded fixture with recovery", () => {
+  const TB = { tempoBpm: { n: 120, d: 1 }, meter: { num: 4, den: 4, beatUnit: "quarter" as const }, ppq: 480, sampleRate: 48000, fps: 24 };
+  const host = createConnectHost({ timebase: TB });
+  host.clock.start(0);
+  const r1 = host.executors["connect.capture_start"]!([1]) as ConnectActionResult;
+  assert.equal(r1.ok, true, r1.message);
+  assert.match(r1.message, /1 bars; recording starts at beat 4\/1/);
+  assert.equal(host.capture.captureState, "counting_in");
+  // tick through the count-in with an authoritative bounded clock advance: 1 bar @ 120bpm, 4/4 = 2s = 2000 hostMs
+  const reached = host.capture.tick(host.clock.snapshot(2000));
+  assert.equal(reached.state, "recording");
+  assert.equal(reached.recordingStarted, true);
+  const stop = host.executors["connect.capture_stop"]!([]) as ConnectActionResult;
+  assert.equal(stop.ok, true, stop.message);
+  host.capture.resetToIdle();
+  assert.equal(host.capture.captureState, "idle");
+  assert.equal(host.capture.list().length, 1);
+  const r4 = host.executors["connect.capture_start"]!([4]) as ConnectActionResult;
+  assert.equal(r4.ok, true, r4.message);
+  // 4 bars -> distinct start: 16/1 quarter-beats ahead
+  assert.match(r4.message, /4 bars; recording starts at beat 16\/1/);
+  const tick4 = host.capture.tick(host.clock.snapshot(2000)); // still inside count-in
+  assert.notEqual(tick4.state, "recording");
+  const dup = host.executors["connect.capture_start"]!([2]) as ConnectActionResult;
+  assert.equal(dup.ok, false);
+  assert.equal(dup.code, "WRONG_STATE");
+  assert.equal(host.capture.list().length, 1); // no second take while busy
+  host.capture.cancel();
+});
+
+test("R2-F02: receipt retention is bounded under sustained load including refusals; monotonic seq; explicit drain", () => {
+  const log = new BoundedReceiptLog(8);
+  const accepted = () => log.add({ accepted: true, reason: "" });
+  const refused = () => log.add({ accepted: false, reason: "stale_seq" });
+  for (let i = 0; i < 30; i++) { accepted(); refused(); } // 60 attempts, mixed outcomes
+  assert.equal(log.total, 60, "monotonic counter survives overflow window");
+  assert.equal(log.all.length, 8, "retention is strictly bounded");
+  assert.equal(log.overflowDropped, 52, "dropped oldest counted, not lost silently");
+  const seqs = log.all.map((r) => r.seq);
+  assert.deepEqual(seqs, seqs.slice().sort((a, b) => a - b), "retained receipts remain in monotonic order");
+  assert.equal(log.all[0]!.seq, 52); // oldest retained is the (60-8)th
+  const drained = log.drain();
+  assert.equal(drained.retained.length, 8);
+  assert.equal(drained.overflowDropped, 52);
+  assert.equal(drained.totalIssued, 60);
+  assert.equal(log.all.length, 0);
+  assert.equal(log.overflowDropped, 0); // counters cleared with the window
+  // refusal path alone also bounded: sustained refusals never grow the window
+  for (let i = 0; i < 25; i++) refused();
+  assert.equal(log.all.length, 8);
+  assert.equal(log.total, 85);
 });
 
 test("contribution Layer C examples are executable Simon sources, not concepts", () => {

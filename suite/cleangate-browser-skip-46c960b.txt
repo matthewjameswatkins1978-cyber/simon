@@ -1,0 +1,9 @@
+﹣ realtime browser: genuine AudioContext + AudioWorklet live qualification (headless Chrome/Edge) (0.5943ms) # no operational Chrome/Chromium/Edge browser (C:\nonexistent\chrome.exe: missing file); set CHROME_PATH or SIMON_STRICT_BROWSER=1 to require a genuine browser
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 81.4114

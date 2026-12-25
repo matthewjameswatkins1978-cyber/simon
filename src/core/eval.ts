@@ -7,6 +7,7 @@ import {
   ByteBudget,
   DataBoundaryError,
   exportBoundedJsonWithBudget,
+  inspectOwnDataDescriptors,
   snapshotPlainValue,
   snapshotUntypedPlainData,
   utf8ByteLength,
@@ -176,14 +177,14 @@ function validateCapabilityArgValue(
   const p = contract.parameters[idx]!;
   const checkNested = (v: SimonValue, d: number): void => {
     if (d > maxDepth) throw new EvalError("INPUT_TOO_DEEP", `Capability argument exceeds maxNesting (${maxDepth})`, span);
-    if (isActionValue(v)) {
-      throw new EvalError("NESTED_ACTION_FORBIDDEN", "Action values cannot be nested inside capability arguments", span);
+    if (typeof v === "object" && v !== null) {
+      inspectOwnDataDescriptors(v, `Capability argument '${p.name}'`, isUnitValue(v) || isVariantValue(v));
     }
     if (typeof v === "number" && !Number.isFinite(v)) {
       throw new EvalError("NON_FINITE_NUMBER", `Non-finite argument for '${p.name}'`, span);
     }
     if (Array.isArray(v)) {
-      for (const item of v) checkNested(item, d + 1);
+      for (let i = 0; i < v.length; i++) checkNested(v[i]!, d + 1);
     } else if (typeof v === "object" && v !== null && !isUnitValue(v)) {
       for (const k of Object.keys(v)) checkNested((v as Record<string, SimonValue>)[k]!, d + 1);
     }

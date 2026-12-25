@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Simon Realtime Audio Host</title>
+  <style>
+    :root { --bg:#0f172a; --panel:#1e293b; --border:#334155; --fg:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --err:#f87171; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--fg); font-family:system-ui,-apple-system,sans-serif; line-height:1.45; }
+    .wrap { max-width:1180px; margin:0 auto; padding:14px; display:grid; gap:12px; }
+    header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px 14px; }
+    h1 { margin:0; font:700 1.05rem var(--mono); color:var(--accent); }
+    .muted { color:var(--muted); font-size:.85rem; }
+    .row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+    button, select, input[type=number] { background:#0b1220; color:var(--fg); border:1px solid var(--border); border-radius:6px; padding:6px 10px; font:inherit; }
+    button { cursor:pointer; }
+    button.primary { border-color:var(--accent); color:var(--accent); }
+    button.danger { border-color:var(--err); color:var(--err); }
+    button:disabled { opacity:.45; cursor:not-allowed; }
+    .panel { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px; }
+    .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:12px; }
+    .status-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:6px 12px; font:0.82rem var(--mono); }
+    .status-grid div { display:flex; justify-content:space-between; gap:8px; border-bottom:1px dashed #263349; padding:2px 0; }
+    .status-grid span:first-child { color:var(--muted); }
+    .meters { display:grid; gap:6px; }
+    .meter-row { display:grid; grid-template-columns:68px 1fr 68px; align-items:center; gap:8px; font:0.78rem var(--mono); }
+    .bar { height:12px; background:#0b1220; border:1px solid var(--border); border-radius:4px; overflow:hidden; }
+    .bar > i { display:block; height:100%; width:0%; background:linear-gradient(90deg,#22c55e,#eab308,#ef4444); }
+    details { border:1px solid var(--border); border-radius:6px; padding:6px 8px; background:#162132; }
+    summary { cursor:pointer; font:600 0.84rem var(--mono); color:var(--accent); }
+    .controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:6px 12px; margin-top:8px; }
+    .ctrl { display:grid; grid-template-columns:1fr 90px; gap:4px 8px; align-items:center; font:0.78rem var(--mono); padding:4px 0; border-bottom:1px dashed #263349; }
+    .ctrl label { grid-column:1 / -1; color:var(--fg); overflow-wrap:anywhere; }
+    .ctrl input[type=range] { width:100%; }
+    .ctrl .val { color:var(--accent); text-align:right; }
+    .log { font:0.76rem var(--mono); color:var(--muted); max-height:120px; overflow:auto; white-space:pre-wrap; }
+    pre { margin:0; font:0.75rem var(--mono); color:var(--muted); white-space:pre-wrap; }
+    .ok { color:var(--ok); } .err { color:var(--err); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>SIMON SOUND — REALTIME HOST</h1>
+        <div class="muted">AudioWorklet host · Connect owns transport/beat/MIDI/scheduling · Sound owns DSP</div>
+      </div>
+      <div class="row">
+        <button id="activate" class="primary">Activate audio</button>
+        <button id="muteBtn">Mute</button>
+        <button id="panicBtn" class="danger">Panic</button>
+        <button id="stopBtn">Stop</button>
+      </div>
+    </header>
+
+    <div class="grid2">
+      <div class="panel">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <strong>Processor status &amp; latency</strong>
+          <span id="stateBadge" class="muted">not started</span>
+        </div>
+        <div class="status-grid" id="statusGrid"></div>
+        <div class="muted" id="latencyNote" style="margin-top:8px"></div>
+      </div>
+      <div class="panel">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <strong>Audio meters</strong>
+          <span class="muted">worklet telemetry</span>
+        </div>
+        <div class="meters">
+          <div class="meter-row"><span>L</span><div class="bar"><i id="meterL"></i></div><span id="meterLVal">0.00</span></div>
+          <div class="meter-row"><span>R</span><div class="bar"><i id="meterR"></i></div><span id="meterRVal">0.00</span></div>
+          <div class="meter-row"><span>RMS L</span><div class="bar"><i id="rmsL"></i></div><span id="rmsLVal">0.00</span></div>
+          <div class="meter-row"><span>RMS R</span><div class="bar"><i id="rmsR"></i></div><span id="rmsRVal">0.00</span></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <label class="muted" for="masterGain">Master <span id="masterGainVal">1.00</span></label>
+          <input id="masterGain" type="range" min="0" max="2" step="0.01" value="1" />
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="row">
+        <label>Instrument patch <select id="patchSelect"></select></label>
+        <label>Effects patch <select id="fxPatchSelect">
+          <option value="warm_room">warm_room</option>
+          <option value="bright_clean">bright_clean</option>
+        </select></label>
+        <label>Note <input id="noteInput" type="number" min="0" max="127" value="60" style="width:72px" /></label>
+        <label>Velocity <input id="velInput" type="number" min="0" max="127" value="105" style="width:72px" /></label>
+        <button id="noteOnBtn">Note on</button>
+        <button id="noteOffBtn">Note off</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label>Sample-offset inject (offsetInBlock) <input id="offsetInput" type="number" min="0" max="511" value="16" style="width:76px" /></label>
+        <button id="offsetNoteBtn">Offset note</button>
+        <span id="connectBadge" class="muted">Connect: waiting for host activation · ScheduledAudioEvent contract (onsetSample / offsetInBlock / seq)</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="row" style="justify-content:space-between">
+        <strong>Live parameters (AI-discoverable, same contract as host/Connect)</strong>
+        <input id="filterInput" placeholder="filter parameters..." style="min-width:220px" />
+      </div>
+      <div id="controlsHost" style="display:grid;gap:8px;margin-top:8px"></div>
+    </div>
+
+    <div class="panel">
+      <strong>Diagnostics log</strong>
+      <div id="log" class="log"></div>
+    </div>
+  </div>
+  <script type="module" src="./realtime.bundle.js"></script>
+</body>
+</html>

@@ -14,6 +14,7 @@
  */
 import { DataBoundaryError } from "../../core/data.js";
 import {
+  PureFnContext,
   PureFnContract,
   SimonValue,
   TYPE_NUM,
@@ -64,7 +65,7 @@ export const INK_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_SCENE,
     summary:
       "Engraving cross-hatching: hatch a polygon at tone in [0,1]; tone adds cross-hatch layers at rotating angles; natural line weights and ink-bleed endpoint jitter from the seed",
-    impl: (args: readonly SimonValue[]): SimonValue => {
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
       const poly = ptsFrom(args[0], "gfx.ink_hatch.region", 3);
       const tone = assertTone(args[1], "gfx.ink_hatch.tone");
       const angleDeg = assertFinite(args[2], "gfx.ink_hatch.angleDeg");
@@ -78,7 +79,7 @@ export const INK_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       const segs: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
       for (let l = 0; l < layers; l++) {
         const angle = angleDeg + l * (45 + (hash2(l, 9, seed) * 2 - 1) * 6);
-        for (const [a, b] of hatchPolygon(poly, effSpacing, angle)) {
+        for (const [a, b] of hatchPolygon(poly, effSpacing, angle, ctx)) {
           segs.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
         }
       }
@@ -207,7 +208,7 @@ export const INK_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_SCENE,
     summary:
       "Line-engraving shading (bank-note/plate engraving): contour lines whose WEIGHT follows the tone gradient — tone is built by engraved line thickness, the way a burin shades; segments split per line for smooth weight travel",
-    impl: (args: readonly SimonValue[]): SimonValue => {
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
       const poly = ptsFrom(args[0], "gfx.ink_engrave.region", 3);
       const tone0 = clamp01(assertFinite(args[1], "gfx.ink_engrave.tone0"));
       const tone1 = clamp01(assertFinite(args[2], "gfx.ink_engrave.tone1"));
@@ -215,7 +216,7 @@ export const INK_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       const spacing = assertPos(args[4], "gfx.ink_engrave.spacing", 500);
       const seed = assertSeed(args[5], "gfx.ink_engrave.seed");
 
-      const segs = hatchPolygon(poly, spacing, angleDeg);
+      const segs = hatchPolygon(poly, spacing, angleDeg, ctx);
       const elements: unknown[] = [];
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
       for (const p of poly) {
@@ -494,14 +495,14 @@ export const INK_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_SCENE,
     summary:
       "Engraver's mesh: two interlaced hatch families crossed at +-angle - the woven screen tint of plate engraving (weave alternates segments where the families cross)",
-    impl: (args: readonly SimonValue[]): SimonValue => {
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
       const poly = ptsFrom(args[0], "gfx.ink_mesh.region", 3);
       const spacing = assertPos(args[1], "gfx.ink_mesh.spacing", 500);
       const angleDeg = assertFinite(args[2], "gfx.ink_mesh.angleDeg");
       const seed = assertSeed(args[3], "gfx.ink_mesh.seed");
       const elements: unknown[] = [];
       for (const [family, angle] of [[0, angleDeg], [1, -angleDeg]] as Array<[number, number]>) {
-        for (const [a, b] of hatchPolygon(poly, spacing, angle)) {
+        for (const [a, b] of hatchPolygon(poly, spacing, angle, ctx)) {
           // weave: the family alternates which segments sit on top
           const K = 6;
           for (let k = 0; k < K; k++) {

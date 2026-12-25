@@ -43,6 +43,14 @@ const PIECES = [
     file: "velvet-spiral-analysis.json", name: "Velvet Spiral (three lanes)",
     notes: "Sound+Maths+Graphics on one grid; the spiral draws itself in over beats 0-24; field-verified interop (cartridge gradient probe checked at build).",
   },
+  {
+    file: "expressive-machine-analysis.json", name: "The Expressive Machine (data score)",
+    notes: "The dense machine bed is intentional: velocity, bend and articulation remain visible as separate marks rather than being normalised into a generic visualiser. Its analysis record uses the report envelope.",
+  },
+  {
+    file: "grammar-of-weather-analysis.json", name: "A Grammar of Weather (programmable plate)",
+    notes: "Blue-noise weather, three pressure fronts and a Sound-fold staff share one seeded field. The staff is an opaque reading plate, so Artificial Eyes bbox obstruction count includes its own backing and the pressure geometry behind it; the rendered text remains clear. Small-text contrast was darkened after measurement.",
+  },
 ];
 
 function metricsOf(record) {
@@ -54,9 +62,10 @@ function metricsOf(record) {
 const rows = [];
 for (const piece of PIECES) {
   const raw = JSON.parse(fs.readFileSync(path.join(outDir, piece.file), "utf8"));
-  // sleeve carries faces; use front for the headline metrics and merge warnings
-  const analysis = raw.faces ? raw.faces.front.analysis : raw.analysis;
-  const clipped = raw.faces ? [...raw.faces.front.clipped, ...raw.faces.back.clipped] : raw.clipped;
+  // sleeve carries faces; use front for the headline metrics and merge warnings.
+  // Later plates may wrap their report or be the analysis record directly.
+  const analysis = raw.faces ? raw.faces.front.analysis : (raw.analysis ?? raw.report ?? raw);
+  const clipped = raw.faces ? [...raw.faces.front.clipped, ...raw.faces.back.clipped] : (raw.clipped ?? []);
   const m = metricsOf(analysis);
   rows.push({
     name: piece.name,
@@ -85,7 +94,7 @@ const json = {
 fs.writeFileSync(path.join(outDir, "collection-review.json"), JSON.stringify(json, null, 2) + "\n", "utf8");
 
 const md = [];
-md.push("# Collection Review — P5 feedback pass");
+md.push("# Collection Review — eight artworks and the programmable study");
 md.push("");
 md.push("Measurements below are machine output (Artificial Eyes over committed");
 md.push("analysis records). Artistic notes are judgement, kept separate by design.");
@@ -106,9 +115,10 @@ for (const r of rows) {
 md.push("");
 md.push("## Recommended improvements (from the two sections above)");
 md.push("");
-md.push("- The quiet-machine's density and the sleeve front's intended bleed are");
-md.push("  the only flagged readings, both deliberate; no unintended collisions");
-md.push("  remain in the collection.");
+md.push("- The quiet-machine's density, the sleeve front's intended bleed and the");
+md.push("  Grammar of Weather staff/backing overlap are deliberate and documented.");
+md.push("  The programmable plate also ships with a 24-frame spring study, a");
+md.push("  nine-frame non-looping showreel and representative editable frame SVGs.");
 md.push("- Weight balance (quadrants) is recorded per piece in");
 md.push("  collection-review.json for future composition tuning.");
 md.push("");

@@ -1,0 +1,96 @@
+{
+  "schema": "greyhound.exhibit.v1",
+  "id": "velvet-funk",
+  "title": "Velvet Funk",
+  "description": "98 BPM, 9-bar musical engraving driven by checked Simon computation and pinned 48 kHz audio.",
+  "attribution": {
+    "author": "Simon Project (Baby Collection)",
+    "license": "MIT"
+  },
+  "poster": {
+    "path": "velvet_funk_hero.svg",
+    "width": 640,
+    "height": 480,
+    "alt": "Velvet Funk editorial engraving poster."
+  },
+  "fallback": {
+    "summary": "Velvet Funk (98 BPM, 9 bars, seed 77): bass, kick, snare, hi-hats, keys, and lead melody.",
+    "mediaPath": "velvet_funk.wav"
+  },
+  "profile": "cross-media",
+  "playerVersion": "0.1.0",
+  "cartridge": {
+    "path": "velvet_funk_engraving.cartridge.json",
+    "rawSha256": "sha256:b4e78a6a82fdeef09a7a3de58a736a02b65a3cca2b1ca4890ccf9f3e609fc103",
+    "canonicalDigest": "sha256:3d1206ff0c2d0cdce0701e5623e7927f3a39020081e943d40aac4f11ea47f330",
+    "bytes": 8564
+  },
+  "preparedMedia": [
+    {
+      "id": "velvet-funk-audio",
+      "path": "velvet_funk.wav",
+      "sha256": "sha256:6c093c3fe506cd3e1c3f2bf5f20ea1968deceee957a80b9a9c8a038af31cf0b0",
+      "bytes": 2115962,
+      "mimeType": "audio/wav",
+      "kind": "audio",
+      "durationSec": 22.0408125,
+      "channels": 1,
+      "sampleRate": 48000,
+      "decodedBytes": 4231836,
+      "derivation": {
+        "cartridgeDigest": "sha256:3d1206ff0c2d0cdce0701e5623e7927f3a39020081e943d40aac4f11ea47f330",
+        "seed": 77,
+        "manifestVersion": "SIMON-BABY-INTEGRATE-004",
+        "settingsHash": "velvet_funk_98bpm_48khz_seed77"
+      }
+    },
+    {
+      "id": "velvet-funk-cues",
+      "path": "velvet_funk.cues.json",
+      "sha256": "sha256:cbbcd1c68854dd9266381790460b0bdc26f04f6e9d4e328b3d4a5e30557457bd",
+      "bytes": 32356,
+      "mimeType": "application/json",
+      "kind": "data",
+      "derivation": {
+        "cartridgeDigest": "sha256:3d1206ff0c2d0cdce0701e5623e7927f3a39020081e943d40aac4f11ea47f330",
+        "seed": 77,
+        "manifestVersion": "SIMON-BABY-INTEGRATE-004",
+        "settingsHash": "velvet_funk_318_cues"
+      }
+    }
+  ],
+  "controls": [
+    {
+      "id": "density",
+      "type": "number",
+      "label": "Engraving Density",
+      "event": "render",
+      "param": "density",
+      "min": 1,
+      "max": 3,
+      "step": 1,
+      "initial": 2
+    },
+    {
+      "id": "palette",
+      "type": "enum",
+      "label": "Ink Palette",
+      "event": "render",
+      "param": "palette",
+      "options": [
+        "toolglass-warm",
+        "cobalt-ink",
+        "vermilion"
+      ],
+      "initial": "toolglass-warm"
+    }
+  ],
+  "presentation": {
+    "mode": "svg",
+    "width": 640,
+    "height": 480,
+    "maxFps": 60,
+    "maxDurationSec": 22.0408125,
+    "reducedMotion": "manual-step"
+  }
+}

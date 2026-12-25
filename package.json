@@ -6,6 +6,10 @@
   "private": true,
   "type": "module",
   "sideEffects": false,
+  "files": [
+    "dist",
+    "scripts/copy-bridges.mjs"
+  ],
   "main": "dist/src/index.js",
   "types": "dist/src/index.d.ts",
   "exports": {
@@ -129,6 +133,14 @@
       "types": "./dist/src/baby/connect/index.d.ts",
       "import": "./dist/src/baby/connect/index.js"
     },
+    "./baby/connect/live": {
+      "types": "./dist/src/baby/connect/live/index.d.ts",
+      "import": "./dist/src/baby/connect/live/index.js"
+    },
+    "./live-host": {
+      "types": "./dist/src/live-host/index.d.ts",
+      "import": "./dist/src/live-host/index.js"
+    },
     "./baby/sound": {
       "types": "./dist/src/baby/sound/index.d.ts",
       "import": "./dist/src/baby/sound/index.js"
@@ -141,6 +153,10 @@
       "types": "./dist/src/baby/registry.d.ts",
       "import": "./dist/src/baby/registry.js"
     },
+    "./baby/registration": {
+      "types": "./dist/src/baby/registration.d.ts",
+      "import": "./dist/src/baby/registration.js"
+    },
     "./baby/sound-host": {
       "types": "./dist/src/host/baby-sound-render.d.ts",
       "import": "./dist/src/host/baby-sound-render.js"
@@ -151,10 +167,14 @@
     }
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/copy-bridges.mjs",
     "gen:schema": "node scripts/gen-node-schema.mjs",
     "build:exhibit": "npm run build && node scripts/build-exhibit.mjs",
     "build:greyhound": "npm run build && node scripts/build-greyhound.mjs",
+    "build:realtime": "node scripts/build-realtime-host.mjs",
+    "bench:realtime": "npm run build && node dist/benchmarks/realtime-qualification.js",
+    "check:browser-realtime": "node scripts/browser-realtime-check.mjs",
+    "check:browser-diagnostic": "node scripts/browser-diagnostic-check.mjs",
     "test": "npm run build && node --test dist/tests/*.test.js",
     "bench": "npm run build && node dist/benchmarks/run.js",
     "eval:models": "npm run build && node dist/benchmarks/eval_cli.js",
