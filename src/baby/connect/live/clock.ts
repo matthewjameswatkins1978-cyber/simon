@@ -419,8 +419,7 @@ export class SharedClock<T = unknown> {
     const elapsedMs = this.transport === "playing" ? Math.max(0, hostMs - this.anchorHostMs) : 0;
     let remaining = makeRat(Math.round(elapsedMs * 1000), 1_000_000);
     let beats = this.anchorBeat;
-    let tempo = this.tempoOverride ?? tempoAt(beats, this.tempoMap, this.timebase.tempoBpm);
-    if (this.tempoMap && this.tempoMap.length > 0) {
+    let tempo = this.tempoOverride ?? tempoAt(beats, this.tempoMap, this.timebase.tempoBpm);    if (this.tempoMap && this.tempoMap.length > 0) {
       for (const point of this.tempoMap) {
         if (cmpRat(point.beat, beats) <= 0) continue;
         const segBeats = subRat(point.beat, beats);
@@ -439,9 +438,13 @@ export class SharedClock<T = unknown> {
     }
     const grooveOffset = grooveOffsetAt(beats, this.grooveMap);
     const soundingBeats = addRat(beats, grooveOffset);
-    const totalSec = quarterBeatsToSeconds(beats, this.timebase.tempoBpm);
+    // R2-aware timeline coherence (SIMON-TERRABAT-CONNECT-REMAINING): domain
+    // positions integrate the LIVE tempo (override replaces any tempo map),
+    // so transportSeconds / audioSample / videoFrame agree exactly with
+    // beatToSeconds/beatToSamples at the current beat.
+    const totalSec = this.secondsForBeats(beats);
     const totalSecFloat = totalSec.n / totalSec.d;
-    const midiTicks = Math.floor((beats.n * MIDI_CLOCK_PPQ * 4) / (beats.d * 4));
+    const midiTicks = Math.floor((beats.n * MIDI_CLOCK_PPQ) / beats.d);
     return Object.freeze({
       hostMs,
       transport: this.transport,
@@ -455,6 +458,30 @@ export class SharedClock<T = unknown> {
       lightingCueSeconds: totalSecFloat,
       oscTimetagSeconds: (hostMs + this.options.oscEpochOffsetMs) / 1000,
     });
+  }
+
+  /**
+   * Exact integration of the live timeline: seconds from the musical origin
+   * to `beats`, under the effective tempo (live override replaces any tempo
+   * map; otherwise timebase tempo, else per-point integration). Interior
+   * helper only; never advanced by wall-time input.
+   */
+  private secondsForBeats(beats: RatValue): RatValue {
+    if (this.tempoOverride) return quarterBeatsToSeconds(beats, this.tempoOverride);
+    if (!this.tempoMap || this.tempoMap.length === 0) return quarterBeatsToSeconds(beats, this.timebase.tempoBpm);
+    let acc = makeRat(0, 1);
+    let from = makeRat(0, 1);
+    let tempo = this.tempoMap[0]!.bpm;
+    for (const point of this.tempoMap) {
+      if (cmpRat(point.beat, beats) <= 0) {
+        acc = addRat(acc, quarterBeatsToSeconds(subRat(point.beat, from), tempo));
+        from = point.beat;
+        tempo = point.bpm;
+      } else {
+        break;
+      }
+    }
+    return addRat(acc, quarterBeatsToSeconds(subRat(beats, from), tempo));
   }
 
   /** Convert an exact beat position to a target domain through the shared timebase. */
@@ -526,8 +553,13 @@ export class SharedClock<T = unknown> {
         remaining.push(event);
         continue;
       }
-      const dueSec = this.beatToSeconds(event.atBeat);
-      const dueMs = (dueSec.n / dueSec.d) * 1000;
+      // Lateness is measured on the transport timeline, not the absolute host
+      // epoch: an event due at the transport's due-time-at-beat is on time even
+      // when the transport started later than host 0 (TerraBat W1 witness).
+      const dueSec = this.secondsForBeats(event.atBeat);
+      const anchorSec = this.secondsForBeats(this.anchorBeat);
+      const delta = subRat(dueSec, anchorSec);
+      const dueMs = this.anchorHostMs + (delta.n / delta.d) * 1000;
       const latenessMs = Math.max(0, hostMs - dueMs);
       if (latenessMs > this.options.lateToleranceMs && policy !== "fire") {
         if (policy === "drop") {

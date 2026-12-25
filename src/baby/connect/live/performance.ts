@@ -303,8 +303,11 @@ export class PerformanceConsole {
           replayed += 1;
           break;
         case "safeStop":
+          // The safe-stop gesture's stopAllMedia was already recorded (and counted)
+          // as its own entry in the same log; replaying it again here would
+          // double-count the media stop (witness: live 1 / replay 2). Telemetry
+          // only — the stop effect itself is still applied to the visual/hold state.
           this.visualFrozen = false;
-          this.stopAllMediaIssued += 1;
           this.holding = false;
           replayed += 1;
           break;
@@ -369,7 +372,9 @@ function clampedPreview(registry: ParamRegistry, paramId: string, value: number)
   return value < 0 ? 0 : value > 1 ? 1 : value;
 }
 
-/** Served time proportion utility reused by the console in tests. */
+/** Served time proportion utility reused by the console in tests. Exact rational clamped into [0,1]: makeRat canonicalizes the millisecond fraction, so .5 -> 1/2 -> 0.5 (not a hardcoded /1000). */
 export function blackoutAtLevel(level: number): number {
-  return makeRat(Math.round(level * 1000), 1000).n / 1000;
+  const clamped = level < 0 ? 0 : level > 1 ? 1 : level;
+  const rat = makeRat(Math.round(clamped * 1000), 1000);
+  return rat.n / rat.d;
 }
