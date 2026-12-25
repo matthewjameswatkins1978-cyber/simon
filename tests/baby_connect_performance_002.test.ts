@@ -45,6 +45,24 @@ const METER_4_4 = { num: 4, den: 4, beatUnit: "quarter" as const };
 // Live event envelope v1 (simon.connect.live-envelope.v1)
 // ---------------------------------------------------------------------------
 
+test("live envelope v1: TerraBat witness — capture→schedule→mint→admit end-to-end for pitchBend; polyPressure key preserved", () => {
+  const schedule = buildAudioSchedule([{ id: "pitch", kind: "pitchBend", channel: 0, key: 0, value: 8192, beat: { n: 0, d: 1 }, hostMs: 0, sourceId: "capture" }], TB);
+  assert.equal(schedule.ok, true);
+  const ev = schedule.result[0]!;
+  const minted = makeLiveEnvelope(ev, 1);
+  assert.equal(minted.kind, "pitchBend");
+  assert.equal(minted.key, undefined, "minter must drop the captured key placeholder for pitchBend");
+  assert.equal(minted.value, 8192);
+  assert.equal(validateLiveEnvelope(minted), null, "real capture path must admit the pitchBend envelope");
+  // polyPressure key must be preserved (key IS semantically meaningful): mint keeps it.
+  const poly = makeLiveEnvelope({ id: "pp", kind: "polyPressure", channel: 3, key: 64, value: 4096, onsetSample: 1, sourceId: "capture" }, 2);
+  assert.equal(poly.key, 64);
+  assert.equal(validateLiveEnvelope(poly), null);
+  // genuine malformed externally supplied envelope remains refused (not silently repaired by the minter).
+  const malformed = validateLiveEnvelope({ schema: LIVE_ENVELOPE_SCHEMA, seq: 3, onsetSample: 0, kind: "pitchBend", channel: 0, value: 16383, key: 5, sourceId: "external" } as LiveEnvelopeEvent);
+  assert.match(String(malformed), /pitchBend carries no key/);
+});
+
 test("live envelope v1: shared producer→worklet fixture validates against the contract", () => {
   const fixturePath = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests", "fixtures", "live-envelope-v1-fixture.json");
   const fixture = JSON.parse(readFileSync(fixturePath, "utf8")) as { meta: { schema: string }; envelopes: LiveEnvelopeEvent[] };
