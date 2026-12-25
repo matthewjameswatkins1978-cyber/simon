@@ -627,8 +627,10 @@ test("AI-first discovery, semantic contracts, packaging isolation, and BPE token
 
   // BPE token cost comparison: Simon std.music_voicing call vs manual DP prototype
   const simonSrc = fs.readFileSync(path.resolve("examples/creative/06_voicing_four_part.simon"), "utf8");
+  // Exact original research prototype retained as a tracked fixture with provenance
+  // (tests/fixtures/PROVENANCE.md); repo-relative for clean-clone reproducibility.
   const manualDpSrc = fs.readFileSync(
-    path.resolve("F:/Projects/simon-research-music/research/music/round6/prototypes/voicing.mjs"),
+    path.resolve("tests/fixtures/creative_voicing_prototype_round6.mjs"),
     "utf8"
   );
   const simonO200k = encodeO200k(simonSrc).length;
