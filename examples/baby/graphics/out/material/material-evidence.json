@@ -1,0 +1,278 @@
+{
+  "contract": "baby.graphics.material_liquid_light_evidence.v1",
+  "silent": true,
+  "node": "v24.22.3",
+  "platform": "win32",
+  "controls": [
+    {
+      "contract": "baby.graphics.material_controls.v1",
+      "name": "Heat",
+      "field": "heat",
+      "label": "Heat / buoyancy",
+      "unit": "normalized",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.35,
+      "outputMin": 0,
+      "outputMax": 1.2,
+      "outputUnit": "cells/step^2",
+      "description": "Upward buoyancy acceleration gain: flowY -= (heat * 1.2) * (heatField * 0.5); heatField is clamped [0,2]. Higher values lift warm pigment."
+    },
+    {
+      "contract": "baby.graphics.material_controls.v1",
+      "name": "Viscosity",
+      "field": "viscosity",
+      "label": "Viscosity / damping",
+      "unit": "normalized",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.45,
+      "outputMin": 0.02,
+      "outputMax": 0.26,
+      "outputUnit": "damping/step",
+      "description": "Velocity damping per step: factor = 1 - (0.02 + 0.24 * viscosity); higher viscosity calms flow and softens gestures."
+    },
+    {
+      "contract": "baby.graphics.material_controls.v1",
+      "name": "Diffusion",
+      "field": "diffusion",
+      "label": "Scalar diffusion",
+      "unit": "normalized",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.45,
+      "outputMin": 0,
+      "outputMax": 0.18,
+      "outputUnit": "5-point Laplacian coefficient/step",
+      "description": "Explicit 5-point diffusion coefficient alpha = diffusion * 0.18 (bounded below 2D stability limit 0.25) applied to density and heat; flow uses 0.5 * alpha."
+    },
+    {
+      "contract": "baby.graphics.material_controls.v1",
+      "name": "Agitation",
+      "field": "agitation",
+      "label": "Agitation / seeded stirring",
+      "unit": "normalized",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.25,
+      "outputMin": 0,
+      "outputMax": 1.2,
+      "outputUnit": "cells/step^2",
+      "description": "Smooth deterministic body force amplitude from value noise at cell scale 0.22 with seed offset step*131; no random state and no strobing."
+    },
+    {
+      "contract": "baby.graphics.material_controls.v1",
+      "name": "Flow",
+      "field": "flow",
+      "label": "Uniform flow bias",
+      "unit": "normalized",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.25,
+      "outputMin": 0,
+      "outputMax": 0.8,
+      "outputUnit": "cells/step",
+      "description": "Uniform advection drift vector flow * 0.8 * (cos 25deg, sin 25deg) cells/step used during semi-Lagrangian advection."
+    }
+  ],
+  "limits": {
+    "maxCells": 1024,
+    "maxHistoryFrames": 4,
+    "maxGestures": 32,
+    "renderElementCap": 400
+  },
+  "states": [
+    {
+      "name": "laminar",
+      "style": "laminar",
+      "seed": 101,
+      "steps": 12,
+      "controls": {
+        "heat": 0.35,
+        "viscosity": 0.45,
+        "diffusion": 0.45,
+        "agitation": 0.25,
+        "flow": 0.25
+      },
+      "gesture": {
+        "x": 0.35,
+        "y": 0.55,
+        "radius": 0.24,
+        "ink": 0.7,
+        "heat": 0.3,
+        "force": 0.25
+      },
+      "elements": 192,
+      "background": "#041f26",
+      "svgBytes": 22425,
+      "svgSha256": "sha256:1b203f82af2104973be2a9d8b1be0f82022874759d9699622b17f960394d28a0",
+      "stateJsonBytes": 14191,
+      "contract": "baby.graphics.material_field.v1"
+    },
+    {
+      "name": "plume",
+      "style": "plume",
+      "seed": 202,
+      "steps": 14,
+      "controls": {
+        "heat": 0.9,
+        "viscosity": 0.35,
+        "diffusion": 0.35,
+        "agitation": 0.45,
+        "flow": 0.15
+      },
+      "gesture": {
+        "x": 0.5,
+        "y": 0.7,
+        "radius": 0.22,
+        "ink": 0.8,
+        "heat": 0.8,
+        "force": 0.35
+      },
+      "elements": 192,
+      "background": "#130f2b",
+      "svgBytes": 22440,
+      "svgSha256": "sha256:306d000ba0514d7398f2174a55315275ad36f1e3d5c47be8004071205ac2f6fd",
+      "stateJsonBytes": 11922,
+      "contract": "baby.graphics.material_field.v1"
+    },
+    {
+      "name": "caustic",
+      "style": "caustic",
+      "seed": 303,
+      "steps": 16,
+      "controls": {
+        "heat": 0.25,
+        "viscosity": 0.2,
+        "diffusion": 0.6,
+        "agitation": 0.85,
+        "flow": 0.55
+      },
+      "gesture": {
+        "x": 0.7,
+        "y": 0.4,
+        "radius": 0.2,
+        "ink": 0.9,
+        "heat": 0.4,
+        "force": 0.75
+      },
+      "elements": 192,
+      "background": "#051a2d",
+      "svgBytes": 22442,
+      "svgSha256": "sha256:7d97e78be803cb0a2c8ca2dc45505a8687969f49b1bc5cf21fa72536ced66545",
+      "stateJsonBytes": 15066,
+      "contract": "baby.graphics.material_field.v1"
+    }
+  ],
+  "distinctStateSvgHashes": 3,
+  "feedback": {
+    "steps": 15,
+    "historyCount": 15,
+    "historyFrames": 4,
+    "trailNonZeroSeries": [
+      {
+        "step": 1,
+        "nonZeroTrailCells": 120
+      },
+      {
+        "step": 2,
+        "nonZeroTrailCells": 137
+      },
+      {
+        "step": 3,
+        "nonZeroTrailCells": 148
+      },
+      {
+        "step": 4,
+        "nonZeroTrailCells": 159
+      },
+      {
+        "step": 5,
+        "nonZeroTrailCells": 169
+      },
+      {
+        "step": 6,
+        "nonZeroTrailCells": 177
+      },
+      {
+        "step": 7,
+        "nonZeroTrailCells": 180
+      },
+      {
+        "step": 8,
+        "nonZeroTrailCells": 188
+      },
+      {
+        "step": 9,
+        "nonZeroTrailCells": 192
+      },
+      {
+        "step": 10,
+        "nonZeroTrailCells": 192
+      },
+      {
+        "step": 11,
+        "nonZeroTrailCells": 192
+      },
+      {
+        "step": 12,
+        "nonZeroTrailCells": 192
+      },
+      {
+        "step": 13,
+        "nonZeroTrailCells": 192
+      },
+      {
+        "step": 14,
+        "nonZeroTrailCells": 192
+      },
+      {
+        "step": 15,
+        "nonZeroTrailCells": 192
+      }
+    ],
+    "liquidElements": 192,
+    "trailElements": 192,
+    "compositeBytes": 45645,
+    "compositeSha256": "sha256:b0d34493ddb761b69cf3e913d1830652460f2abf50950a5c88fa89ba350b86b6",
+    "checkpointChars": 74491,
+    "checkpointRoundtripIdentical": true,
+    "restoredRenderIdentical": true,
+    "resetTrailsZero": true
+  },
+  "measurements": [
+    {
+      "grid": "24x16",
+      "cells": 384,
+      "steps": 20,
+      "stepMsTotal": 8.584,
+      "stepMsMean": 0.4292,
+      "renderMs": 3.261,
+      "renderSvgBytes": 45742,
+      "renderElements": 384,
+      "stateJsonBytes": 28233,
+      "stateNumericPayloadBytes": 12288,
+      "observedHeapDeltaBytes": -846232,
+      "note": "single-run observation on this Windows machine; not a real-time fps or hardware qualification claim"
+    },
+    {
+      "grid": "32x32",
+      "cells": 1024,
+      "steps": 20,
+      "stepMsTotal": 19.197,
+      "stepMsMean": 0.9598,
+      "renderMs": 1.893,
+      "renderSvgBytes": 30260,
+      "renderElements": 256,
+      "stateJsonBytes": 68114,
+      "stateNumericPayloadBytes": 32768,
+      "observedHeapDeltaBytes": 1633064,
+      "note": "single-run observation on this Windows machine; not a real-time fps or hardware qualification claim"
+    }
+  ],
+  "limitations": [
+    "Economical artistic advection/diffusion approximation, not a physically accurate fluid solver; not real-time fps or hardware-qualified.",
+    "Host owns clocks, frame scheduling, display brightness/flash safety and physical installation safety; no strobe defaults.",
+    "Reaction-diffusion (Gray-Scott/Pearson) deferred: not required for this bounded slice; local bounded Laplacian/bilinear helpers flagged to Maths for post-freeze consolidation."
+  ]
+}
