@@ -138,6 +138,9 @@ export class ParamRegistry {
   register(spec: ParamSpec, appliedBy: ParamRecord["appliedBy"] = "default"): ParamRecord {
     const checked = validateParamSpec(spec);
     if (!checked.ok) throw new LiveContractError("INVALID_PARAM", `param '${spec.id}': ${checked.errors.join("; ")}`);
+    if (!this.params.has(spec.id) && this.params.size >= PARAM_LIMITS.maxParams) {
+      throw new LiveContractError("PARAM_BUDGET", `parameter budget (${PARAM_LIMITS.maxParams}) reached`);
+    }
     const record: ParamRecord = { spec: { ...spec }, value: spec.defaultValue, appliedBy };
     this.params.set(spec.id, record);
     return record;
@@ -206,10 +209,14 @@ export class ParamRegistry {
     return [...this.controls.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
   }
 
-  /** Move a virtual control: clamps into the bound parameter's range and records the applier. */
+  /**
+   * Move a virtual control: clamps into the bound parameter's range and records the applier.
+   * Non-finite input is refused with zero effects (NaN never reaches state).
+   */
   moveControl(controlId: string, normalized: number): { readonly controlId: string; readonly paramId: string; readonly value: number; readonly unit: string } | null {
     const c = this.controls.get(controlId);
     if (!c) return null;
+    if (!Number.isFinite(normalized)) return null;
     const p = this.require(c.paramId);
     const n = normalized < 0 ? 0 : normalized > 1 ? 1 : normalized;
     const value = denormalizedParamValue(p.spec, n);
@@ -220,7 +227,20 @@ export class ParamRegistry {
   /** Host/automation write path (bypasses controls). */
   apply(id: string, value: number, appliedBy: ParamRecord["appliedBy"] = "host"): number {
     const p = this.require(id);
-    const n = normalizedParamValue(p.spec, value);
+    // R-registry admission (TerraBat witness): refusals are structured and zero-effect.
+    if (!Number.isFinite(value)) throw new LiveContractError("NOT_FINITE", `param '${id}': value must be finite`);
+    const spec = p.spec;
+    if (spec.kind === "toggle" && value !== 0 && value !== 1) {
+      throw new LiveContractError("TOGGLE_VALUE", `param '${id}': toggle requires 0 or 1`);
+    }
+    if (spec.kind === "enum") {
+      if (!Number.isInteger(value) || value < 0 || value > (spec.choices?.length ?? 1) - 1) {
+        throw new LiveContractError("ENUM_INDEX", `param '${id}': enum requires integer choice index 0..${(spec.choices?.length ?? 1) - 1}`);
+      }
+      this.params.set(id, { ...p, value, appliedBy });
+      return value;
+    }
+    const n = normalizedParamValue(spec, value);
     const clamped = denormalizedParamValue(p.spec, n);
     this.params.set(id, { ...p, value: clamped, appliedBy });
     return clamped;

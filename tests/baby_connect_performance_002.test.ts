@@ -20,7 +20,8 @@ import {
   validateParamSpec,
   type ParamSpec,
 } from "../src/baby/connect/live/params.js";
-import { PerformanceConsole, type CueAction } from "../src/baby/connect/live/performance.js";
+import { PerformanceConsole, blackoutAtLevel, type CueAction } from "../src/baby/connect/live/performance.js";
+import { PARAM_LIMITS } from "../src/baby/connect/live/params.js";
 import { BrowserMidiTransport, type BrowserMidiAccessLike, type BrowserMidiPortLike } from "../src/baby/connect/live/browser-midi.js";
 import { buildAudioSchedule, audioScheduleForTake, LiveAudioScheduler, type AudioBlockPoll, type ScheduledAudioEvent } from "../src/baby/connect/live/audio-schedule.js";
 import { encodeMidi1, type Midi1Event } from "../src/baby/connect/live/midi.js";
@@ -44,6 +45,24 @@ const METER_4_4 = { num: 4, den: 4, beatUnit: "quarter" as const };
 // ---------------------------------------------------------------------------
 // Live event envelope v1 (simon.connect.live-envelope.v1)
 // ---------------------------------------------------------------------------
+
+test("live envelope v1: TerraBat witness — capture→schedule→mint→admit end-to-end for pitchBend; polyPressure key preserved", () => {
+  const schedule = buildAudioSchedule([{ id: "pitch", kind: "pitchBend", channel: 0, key: 0, value: 8192, beat: { n: 0, d: 1 }, hostMs: 0, sourceId: "capture" }], TB);
+  assert.equal(schedule.ok, true);
+  const ev = schedule.result[0]!;
+  const minted = makeLiveEnvelope(ev, 1);
+  assert.equal(minted.kind, "pitchBend");
+  assert.equal(minted.key, undefined, "minter must drop the captured key placeholder for pitchBend");
+  assert.equal(minted.value, 8192);
+  assert.equal(validateLiveEnvelope(minted), null, "real capture path must admit the pitchBend envelope");
+  // polyPressure key must be preserved (key IS semantically meaningful): mint keeps it.
+  const poly = makeLiveEnvelope({ id: "pp", kind: "polyPressure", channel: 3, key: 64, value: 4096, onsetSample: 1, sourceId: "capture" }, 2);
+  assert.equal(poly.key, 64);
+  assert.equal(validateLiveEnvelope(poly), null);
+  // genuine malformed externally supplied envelope remains refused (not silently repaired by the minter).
+  const malformed = validateLiveEnvelope({ schema: LIVE_ENVELOPE_SCHEMA, seq: 3, onsetSample: 0, kind: "pitchBend", channel: 0, value: 16383, key: 5, sourceId: "external" } as LiveEnvelopeEvent);
+  assert.match(String(malformed), /pitchBend carries no key/);
+});
 
 test("live envelope v1: shared producer→worklet fixture validates against the contract", () => {
   const fixturePath = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests", "fixtures", "live-envelope-v1-fixture.json");
@@ -913,4 +932,59 @@ test("browser adapter: onstatechange drives hot-plug dispatch", async () => {
   assert.ok(events.includes("detached:in-1"));
   transport.stopObserving();
   assert.equal(fx.access.onstatechange, null);
+});
+
+test("TerraBat witnesses: pollDue transport-relative lateness, live-tempo snapshot coherence, registry NaN/cap/discrete, safeStop replay single-count, blackoutAtLevel rational", () => {
+  // W1: absolutely-offset transport start must not drop on-time events.
+  const w1 = new SharedClock(TB, { lateToleranceMs: 50 });
+  w1.start(100000);
+  const sched = w1.schedule({ id: "due.beat1", atBeat: makeRat(1, 1), priority: 5, payload: null });
+  assert.equal(sched.ok, true);
+  const poll = w1.pollDue(100500, "drop");
+  assert.equal(poll.dropped, 0, "on-time event at transport offset 500ms must not be counted late");
+  assert.equal(poll.due.length, 1);
+  assert.equal(poll.due[0]!.action, "fire");
+  // W2: live tempo coherence — snapshot domain positions agree with beatToSamples.
+  const w2 = new SharedClock(TB);
+  w2.start(0);
+  w2.setTempo(60, 0);
+  const s = w2.snapshot(1000);
+  assert.equal(s.beats.n, 1);
+  assert.equal(s.transportSeconds, 1);
+  assert.equal(s.audioSample, 48000);
+  assert.equal(s.videoFrame, 24);
+  assert.equal(w2.beatToSamples(makeRat(1, 1)), 48000, "beatToSamples(1) must agree with snapshot positions at live tempo");
+  // Registry: cap enforced; NaN zero-effect; discrete semantics structured refusal.
+  const reg = new ParamRegistry();
+  reg.register(CUTOFF);
+  assert.throws(() => reg.apply(CUTOFF.id, Number.NaN), /finite/);
+  assert.equal(reg.require(CUTOFF.id).value, CUTOFF.defaultValue, "NaN must not mutate state");
+  reg.register({ id: "g.on", label: "On", kind: "toggle", unit: "none", defaultValue: 0, disconnectPolicy: "safe-default" });
+  assert.throws(() => reg.apply("g.on", 0.5), /toggle requires 0 or 1/);
+  assert.equal(reg.get("g.on")!.value, 0, "refused toggle left zero effects");
+  reg.register({ id: "g.choice", label: "Choice", kind: "enum", unit: "none", min: 0, max: 2, defaultValue: 0, choices: ["a", "b", "c"], disconnectPolicy: "safe-default" });
+  assert.throws(() => reg.apply("g.choice", 7), /choice index/);
+  assert.throws(() => reg.apply("g.choice", 0.4), /choice index/);
+  for (let i = 0; i < PARAM_LIMITS.maxParams - 3; i++) {
+    reg.register({ ...CUTOFF, id: `cap.p${i}`, label: `Cap p${i}` });
+  }
+  assert.throws(() => reg.register({ ...CUTOFF, id: "cap.over", label: "Cap over" }), /parameter budget \(256\) reached/, "advertised maxParams must bind at exactly 256 params");
+  const snap = reg.exportSnapshot();
+  assert.equal(snap.params.length, PARAM_LIMITS.maxParams);
+  assert.equal(ParamRegistry.fromSnapshot(snap).ok, true, "snapshot survives with the full param set");
+  // Console: safeStop replay must not double-count the media stop; blackoutAtLevel exact rational.
+  const pc = new PerformanceConsole(new SharedClock(TB), new ParamRegistry());
+  pc.stopAllMedia(100);
+  assert.equal(pc.consoleState.stopAllMediaIssued, 1);
+  pc.safeStop(200);
+  assert.equal(pc.consoleState.stopAllMediaIssued, 2, "live gesture counts once");
+  const hostPc = new PerformanceConsole(new SharedClock(TB), new ParamRegistry());
+  const replay = hostPc.replay(pc.stateLog());
+  assert.ok(replay.replayed >= 2);
+  assert.equal(hostPc.consoleState.stopAllMediaIssued, 2, "replay stays 1:1 with the live gesture, not double-counted");
+  assert.equal(blackoutAtLevel(0.5), 0.5);
+  assert.equal(blackoutAtLevel(1), 1);
+  assert.equal(blackoutAtLevel(0), 0);
+  assert.equal(blackoutAtLevel(-0.4), 0);
+  assert.equal(blackoutAtLevel(1.7), 1);
 });

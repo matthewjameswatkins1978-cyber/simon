@@ -89,8 +89,8 @@ const SEVEN_BIT_KINDS: ReadonlySet<LiveEnvelopeKind> = new Set(["noteOn", "noteO
 const VALUELESS_BUTTON_KINDS: ReadonlySet<LiveEnvelopeKind> = new Set(["panic", "suspend", "resume"]);
 /** mute carries explicit state only; no key, no free-form numeric. */
 const MUTE_VALUE_SET: ReadonlySet<number> = new Set([0, 1]);
-/** Kinds whose canonical envelope carries no key (producer drops source.key). */
-const KEY_ABSENT_KINDS: ReadonlySet<LiveEnvelopeKind> = new Set(["programChange", "mute", "panic", "suspend", "resume", "patchChange"]);
+/** Kinds whose canonical envelope carries no key (producer drops source.key; pitchBend added by TerraBat witness SIMON-TERRABAT-CONNECT-PITCHBEND). */
+const KEY_ABSENT_KINDS: ReadonlySet<LiveEnvelopeKind> = new Set(["programChange", "mute", "panic", "suspend", "resume", "patchChange", "pitchBend"]);
 /** Kinds whose canonical envelope carries no value (producer drops source.value). */
 const VALUE_ABSENT_KINDS: ReadonlySet<LiveEnvelopeKind> = new Set(["panic", "suspend", "resume", "patchChange"]);
 
