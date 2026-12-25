@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 
 import { DataBoundaryError } from "../src/core/data.js";
 import { check } from "../src/core/checker.js";
-import type { PureFnContext, SimonValue } from "../src/core/types.js";
+import { DEFAULT_LIMITS, type PureFnContext, type SimonValue } from "../src/core/types.js";
 import { REFERENCE_MANIFEST } from "../src/host/reference-capabilities.js";
 import {
   BABY_MATHS_LIBRARY,
@@ -26,7 +26,13 @@ import { samplePoissonDisc2D } from "../src/baby/maths/poisson.js";
 import { springTrajectory } from "../src/baby/maths/spring.js";
 import { histogram, percentiles, quantile, sampleUniform, summarize } from "../src/baby/maths/stats.js";
 
-const ctx = {} as PureFnContext;
+// Permissive metering ctx: the L-suite checks value agreement, so budget
+// accounting is a no-op here; M1-M6 in baby_maths_metering.test.ts cover it.
+const ctx: PureFnContext = {
+  burnFuel: () => {},
+  alloc: () => {},
+  limits: DEFAULT_LIMITS,
+};
 
 function call(name: string, args: SimonValue[]): SimonValue {
   const fn = MATHS_FUNCTIONS.find((f) => f.name === name);
