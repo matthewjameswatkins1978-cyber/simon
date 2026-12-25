@@ -315,6 +315,15 @@ export function histogram(valuesRaw: readonly number[], bins: number, lo: number
   let under = 0;
   let over = 0;
   const span = hi - lo;
+  // Scale-safe binning (SIMON-TERRABAT-MATHS-NUMERIC): when lo and hi carry
+  // opposite signs near the double ceiling, span = hi - lo overflows to
+  // Infinity and (v - lo) can overflow too, so the naive ratio becomes
+  // Inf/Inf = NaN and the observation is silently dropped, violating the
+  // counted-not-dropped contract below. In that case bin through a normalised
+  // form that cannot overflow: t = (v/s - lo/s) / (hi/s - lo/s) with
+  // s = max(|lo|, |hi|). Normal inputs keep the original expression
+  // bit-identically.
+  const s = Math.max(Math.abs(lo), Math.abs(hi));
   for (const vRaw of valuesRaw) {
     const v = asNum(vRaw, "histogram value");
     if (v < lo) {
@@ -325,8 +334,20 @@ export function histogram(valuesRaw: readonly number[], bins: number, lo: number
       over++;
       continue;
     }
-    const b = span === 0 || v === hi ? bins - 1 : Math.floor(((v - lo) / span) * bins);
-    counts[Math.min(bins - 1, Math.max(0, b))]!++;
+    let b: number;
+    if (span === 0 || v === hi) {
+      b = bins - 1;
+    } else {
+      const d = v - lo;
+      const ratio =
+        Number.isFinite(d) && Number.isFinite(span)
+          ? (d / span) * bins
+          : ((v / s - lo / s) / (hi / s - lo / s)) * bins;
+      b = Math.floor(ratio);
+    }
+    // Conservation: every in-range value lands in exactly one bin even if a
+    // pathological ratio produced a non-finite index.
+    counts[Number.isFinite(b) ? Math.min(bins - 1, Math.max(0, b)) : bins - 1]!++;
   }
   return Object.freeze({
     kind: "baby.maths.histogram",

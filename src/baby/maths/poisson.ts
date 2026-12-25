@@ -173,6 +173,12 @@ export function samplePoissonDisc2D(spec: PoissonDiscSpec): PoissonDiscResult {
 
   const r2 = minDistance * minDistance;
   if (!isFin(r2)) fail("NON_FINITE", "minDistance squared is not finite");
+  // Scale-safe separation (SIMON-TERRABAT-MATHS-NUMERIC): minDistance^2
+  // underflows to 0 for tiny radii (e.g. 5e-201 squares to 0), which turned
+  // the squared comparison below into a no-op and silently violated the
+  // >= minDistance guarantee. When the square has underflowed, compare with
+  // scale-safe hypot instead; normal scales keep the squared path exactly.
+  const r2Underflowed = r2 === 0;
   const active: number[] = [0];
   const failures: number[] = [0];
 
@@ -203,7 +209,7 @@ export function samplePoissonDisc2D(spec: PoissonDiscSpec): PoissonDiscResult {
             if (dx > width / 2) dx = width - dx;
             if (dy > height / 2) dy = height - dy;
           }
-          if (dx * dx + dy * dy < r2) return false;
+          if (r2Underflowed ? Math.hypot(dx, dy) < minDistance : dx * dx + dy * dy < r2) return false;
         }
       }
     }

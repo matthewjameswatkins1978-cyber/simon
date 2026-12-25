@@ -31,6 +31,7 @@
 import { DataBoundaryError } from "../../core/data.js";
 import {
   type PureFnContract,
+  type PureFnContext,
   type PureLibrary,
   type SimonValue,
   TYPE_BOOL,
@@ -43,10 +44,10 @@ import type { ExecutableExample, ExtendedDoc } from "../../library/contract.js";
 import type { ContractOverlay } from "../../library/registry.js";
 import { MATHS_FAILURE_CODES } from "./failures.js";
 import type { Point2 } from "./curves.js";
-import { resamplePolyline } from "./curves.js";
+import { POLYLINE_LIMITS, resamplePolyline } from "./curves.js";
 import { orient2d, polygonAreaAndWinding, pointInPolygon, removeDegenerateEdges } from "./predicates.js";
-import { samplePoissonDisc2D } from "./poisson.js";
-import { springTrajectory } from "./spring.js";
+import { POISSON_DISC_LIMITS, samplePoissonDisc2D } from "./poisson.js";
+import { SPRING_LIMITS, springTrajectory } from "./spring.js";
 import {
   histogram,
   percentiles,
@@ -54,8 +55,9 @@ import {
   sampleUniform,
   summarize,
   quantile,
+  STATS_LIMITS,
 } from "./stats.js";
-import { gamutMapOklch, isInSrgbGamut, oklchToSrgb, validatedOklch } from "./gamut.js";
+import { GAMUT_LIMITS, gamutMapOklch, isInSrgbGamut, oklchToSrgb, validatedOklch } from "./gamut.js";
 
 /* ---------------------------------------------------------------------------
  * Boundary marshalling: shape/type checks refuse BAD_INPUT before delegation.
@@ -236,6 +238,44 @@ const TYPE_RGB = typeRecord({ r: TYPE_NUM, g: TYPE_NUM, b: TYPE_NUM });
  * maths.<family>_<operation>.
  * ------------------------------------------------------------------------- */
 
+/* ---------------------------------------------------------------------------
+ * Metering (SIMON-TERRABAT-MATHS-METER). TerraBat showed repeated wrapper
+ * calls could sail past plan-time budgets because impls ignored ctx: 100
+ * maths.stats_quantile calls over a 2000-element list reported fuel 2606 and
+ * alloc 2 while performing 100 copies and sorts. Every wrapper now PRECHARGES
+ * the evaluator budget through ctx in proportion to validated input size,
+ * cell counts and iteration bounds BEFORE the engine runs, fulfilling the
+ * cost formula declared in its overlay. Units: fuel ~= elementary steps (one
+ * comparison or element move = 1 fuel, matching the evaluator's own import
+ * metering); allocations ~= heap objects. Only in-range arguments meter, so
+ * an out-of-range argument falls through to the engine's own structured
+ * refusal (RANGE, BAD_INPUT, ...) unchanged instead of being preempted by a
+ * metering error; on genuine budget exhaustion the evaluator raises the
+ * structured FUEL_EXHAUSTED / ALLOCATION_LIMIT refusals. Direct TypeScript
+ * calls to the engine modules stay unmetered trusted API (no ctx there); only
+ * the SIMON surface is metered.
+ * ------------------------------------------------------------------------- */
+
+const log2ceil = (n: number): number => (n <= 1 ? 0 : Math.ceil(Math.log2(n)));
+
+/** Sort-shaped work over n values: validation scan + copy + comparison sort. */
+const sortFuel = (n: number): number => 16 + 2 * n + n * log2ceil(n);
+
+/** One linear pass over n values. */
+const linearFuel = (n: number): number => 16 + 4 * n;
+
+/** Charge component from a raw argument: only in-range values meter; anything
+ *  else meters 0 and lets the engine refuse authoritatively. */
+const metered = (v: number, min: number, max: number): number =>
+  Number.isFinite(v) && v >= min && v <= max ? Math.floor(v) : 0;
+
+/** Precharge the evaluator budget (integral, non-negative, never throws). */
+const precharge = (ctx: PureFnContext, fuel: number, alloc: number): void => {
+  ctx.burnFuel(Math.max(0, Math.ceil(fuel)));
+  const a = Math.max(0, Math.ceil(alloc));
+  if (a > 0) ctx.alloc(a);
+};
+
 export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
   {
     name: "maths.stats_summarize",
@@ -245,8 +285,11 @@ export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_SUMMARY,
     summary:
       "Frozen descriptive summary of a numeric sample: compensated mean (Neumaier), type-7 median/quartiles and two-pass sample variance (n-1). Bounded to 65536 finite values.",
-    impl: (args: readonly SimonValue[]): SimonValue => {
-      const out = summarize(asNums(args[0], "values"));
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const values = asNums(args[0], "values");
+      const n = metered(values.length, 0, STATS_LIMITS.maxValues);
+      precharge(ctx, sortFuel(n), n + 8);
+      const out = summarize(values);
       return rec({ ...out });
     },
   },
@@ -261,8 +304,13 @@ export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_NUM,
     summary:
       "Type-7 linear-interpolation quantile at q in [0, 1] over a bounded sample (<= 65536 finite values); matches summarize median/Q1/Q3. The canonical timing-distribution helper for Sound.",
-    impl: (args: readonly SimonValue[]): SimonValue =>
-      quantile(asNums(args[0], "values"), asNum(args[1], "q")),
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const values = asNums(args[0], "values");
+      const q = asNum(args[1], "q");
+      const n = metered(values.length, 0, STATS_LIMITS.maxValues);
+      precharge(ctx, sortFuel(n), n + 1);
+      return quantile(values, q);
+    },
   },
   {
     name: "maths.stats_percentiles",
@@ -275,8 +323,13 @@ export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_PERCENTILES,
     summary:
       "Simultaneous type-7 quantiles for up to 256 probabilities in [0, 1] (input order preserved, sorted once) over a bounded sample (<= 65536 finite values).",
-    impl: (args: readonly SimonValue[]): SimonValue => {
-      const out = percentiles(asNums(args[0], "values"), asNums(args[1], "probabilities"));
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const values = asNums(args[0], "values");
+      const probabilities = asNums(args[1], "probabilities");
+      const n = metered(values.length, 0, STATS_LIMITS.maxValues);
+      const p = metered(probabilities.length, 0, STATS_LIMITS.maxProbabilities);
+      precharge(ctx, sortFuel(n) + 4 * p, n + p + 1);
+      const out = percentiles(values, probabilities);
       return rec({ ...out });
     },
   },
@@ -293,8 +346,15 @@ export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_HISTOGRAM,
     summary:
       "Histogram on [lo, hi] with explicit under/over counts: out-of-range values are accounted, never dropped silently. bins in [1, 1024], values bounded to 65536.",
-    impl: (args: readonly SimonValue[]): SimonValue => {
-      const out = histogram(asNums(args[0], "values"), asNum(args[1], "bins"), asNum(args[2], "lo"), asNum(args[3], "hi"));
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const values = asNums(args[0], "values");
+      const bins = asNum(args[1], "bins");
+      const lo = asNum(args[2], "lo");
+      const hi = asNum(args[3], "hi");
+      const n = metered(values.length, 0, STATS_LIMITS.maxValues);
+      const b = metered(bins, 1, STATS_LIMITS.maxBins);
+      precharge(ctx, linearFuel(n) + 4 * b, b + 4);
+      const out = histogram(values, bins, lo, hi);
       return rec({ ...out });
     },
   },
@@ -311,13 +371,14 @@ export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_SEEDED_SAMPLE,
     summary:
       "Seeded uniform sample on [lo, hi] from the std.rand Mulberry32 engine: bit-identical replay for the same seed and bounds, seed recorded in the frozen result.",
-    impl: (args: readonly SimonValue[]): SimonValue => {
-      const out = sampleUniform(
-        asNum(args[0], "seed"),
-        asNum(args[1], "n"),
-        asNum(args[2], "lo"),
-        asNum(args[3], "hi")
-      );
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const seed = asNum(args[0], "seed");
+      const nRaw = asNum(args[1], "n");
+      const lo = asNum(args[2], "lo");
+      const hi = asNum(args[3], "hi");
+      const n = metered(nRaw, 0, STATS_LIMITS.maxSamplePoints);
+      precharge(ctx, linearFuel(n), n + 1);
+      const out = sampleUniform(seed, nRaw, lo, hi);
       return rec({ ...out });
     },
   },
@@ -334,13 +395,14 @@ export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_SEEDED_SAMPLE,
     summary:
       "Seeded normal sample (Box-Muller over std.rand Mulberry32 pairs): deterministic replay, seed recorded; sigma must be finite >= 0, n bounded to 65536.",
-    impl: (args: readonly SimonValue[]): SimonValue => {
-      const out = sampleNormal(
-        asNum(args[0], "seed"),
-        asNum(args[1], "n"),
-        asNum(args[2], "mu"),
-        asNum(args[3], "sigma")
-      );
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const seed = asNum(args[0], "seed");
+      const nRaw = asNum(args[1], "n");
+      const mu = asNum(args[2], "mu");
+      const sigma = asNum(args[3], "sigma");
+      const n = metered(nRaw, 0, STATS_LIMITS.maxSamplePoints);
+      precharge(ctx, 16 + 8 * n, n + 1);
+      const out = sampleNormal(seed, nRaw, mu, sigma);
       return rec({ ...out });
     },
   },
@@ -357,11 +419,18 @@ export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_RESAMPLED_POLYLINE,
     summary:
       "Count-mode arc-length polyline resampling with unit tangents and left-hand normals always included: points are spaced equally by traversal distance with explicit endpoint/closure rules. Bounded to 4096 input/output points, coordinates and total length <= 1e6. Spacing/fractions modes stay TypeScript-API only.",
-    impl: (args: readonly SimonValue[]): SimonValue => {
-      const out = resamplePolyline(asPoints(args[0], "points"), {
-        closed: asBool(args[1], "closed"),
-        count: asNum(args[2], "count"),
-        startOffset: asNum(args[3], "startOffset"),
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const points = asPoints(args[0], "points");
+      const closed = asBool(args[1], "closed");
+      const count = asNum(args[2], "count");
+      const startOffset = asNum(args[3], "startOffset");
+      const m = metered(points.length, 0, POLYLINE_LIMITS.maxPoints);
+      const c = metered(count, 0, POLYLINE_LIMITS.maxPoints);
+      precharge(ctx, 16 + 4 * m + 8 * c, 2 * m + 3 * c + 4);
+      const out = resamplePolyline(points, {
+        closed,
+        count,
+        startOffset,
         includeTangents: true,
       });
       return rec({
@@ -394,8 +463,13 @@ export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_ORIENT2D,
     summary:
       "Robust orientation of triangle (a, b, c) with an explicit positive perpendicular-distance tolerance: raw determinant, sign (-1 right/CW, 0 within tolerance, +1 left/CCW) and the echoed tolerance. Coordinates are never snapped.",
-    impl: (args: readonly SimonValue[]): SimonValue => {
-      const out = orient2d(asPoint(args[0], "a"), asPoint(args[1], "b"), asPoint(args[2], "c"), asNum(args[3], "tol"));
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const a = asPoint(args[0], "a");
+      const b = asPoint(args[1], "b");
+      const c = asPoint(args[2], "c");
+      const tol = asNum(args[3], "tol");
+      precharge(ctx, 8, 1);
+      const out = orient2d(a, b, c, tol);
       return rec({ ...out });
     },
   },
@@ -410,8 +484,11 @@ export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_POLYGON_AREA,
     summary:
       "Signed/absolute polygon area, winding (-1/0/+1) and orientation with perimeter and an explicit tolerance (degenerate when |signedArea| <= tol * perimeter). Bounded to 4096 vertices.",
-    impl: (args: readonly SimonValue[]): SimonValue => {
-      const out = polygonAreaAndWinding(asPoints(args[0], "points"), asNum(args[1], "tol"));
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const points = asPoints(args[0], "points");
+      const tol = asNum(args[1], "tol");
+      precharge(ctx, 16 + 6 * metered(points.length, 0, POLYLINE_LIMITS.maxPoints), 2);
+      const out = polygonAreaAndWinding(points, tol);
       return rec({ ...out });
     },
   },
@@ -427,8 +504,12 @@ export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_POINT_IN_POLYGON,
     summary:
       "Boundary-aware point-in-polygon: reports location (inside/outside/boundary), strict inside flag, onBoundary flag and winding number at an explicit tolerance. Bounded to 4096 vertices.",
-    impl: (args: readonly SimonValue[]): SimonValue => {
-      const out = pointInPolygon(asPoint(args[0], "point"), asPoints(args[1], "polygon"), asNum(args[2], "tol"));
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const point = asPoint(args[0], "point");
+      const polygon = asPoints(args[1], "polygon");
+      const tol = asNum(args[2], "tol");
+      precharge(ctx, 16 + 8 * metered(polygon.length, 0, POLYLINE_LIMITS.maxPoints), 2);
+      const out = pointInPolygon(point, polygon, tol);
       return rec({ ...out });
     },
   },
@@ -444,10 +525,15 @@ export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_DEGENERATE_EDGES,
     summary:
       "Remove consecutive points closer than tol (and the closure point for closed input), reporting every removed input index; kept coordinates are returned unchanged, never snapped. Bounded to 4096 vertices.",
-    impl: (args: readonly SimonValue[]): SimonValue => {
-      const out = removeDegenerateEdges(asPoints(args[0], "points"), {
-        tol: asNum(args[1], "tol"),
-        closed: asBool(args[2], "closed"),
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const points = asPoints(args[0], "points");
+      const tol = asNum(args[1], "tol");
+      const closed = asBool(args[2], "closed");
+      const m = metered(points.length, 0, POLYLINE_LIMITS.maxPoints);
+      precharge(ctx, 16 + 4 * m, m + 2);
+      const out = removeDegenerateEdges(points, {
+        tol,
+        closed,
       });
       return rec({
         points: out.points.map((p) => rec({ x: p.x, y: p.y })),
@@ -473,15 +559,36 @@ export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_POISSON_RESULT,
     summary:
       "Seeded Bridson-style Poisson-disc blue-noise sampling on a width x height rectangle with minimum separation minDistance; replay is bit-identical. exhausted is true whenever maxPoints or maxAttempts capped the run before the active frontier emptied. Extents <= 4096, points <= 4096, attempts <= 1e6.",
-    impl: (args: readonly SimonValue[]): SimonValue => {
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const width = asNum(args[0], "width");
+      const height = asNum(args[1], "height");
+      const minDistance = asNum(args[2], "minDistance");
+      const seed = asNum(args[3], "seed");
+      const maxPoints = asNum(args[4], "maxPoints");
+      const maxAttempts = asNum(args[5], "maxAttempts");
+      const toroidal = asBool(args[6], "toroidal");
+      // Work bound: the engine grids the rectangle at minDistance/sqrt(2).
+      // Only in-range components meter; a degenerate minDistance or oversized
+      // cap meters nothing here and the engine refuses authoritatively.
+      const cell = minDistance > 0 && Number.isFinite(minDistance) ? minDistance / Math.SQRT2 : 0;
+      const rawW = cell > 0 ? Math.ceil(width / cell) : 0;
+      const rawH = cell > 0 ? Math.ceil(height / cell) : 0;
+      const gridOk =
+        rawW >= 1 && rawH >= 1 &&
+        rawW <= POISSON_DISC_LIMITS.maxGridDimension &&
+        rawH <= POISSON_DISC_LIMITS.maxGridDimension;
+      const cells = gridOk ? rawW * rawH : 0;
+      const P = metered(maxPoints, 1, POISSON_DISC_LIMITS.maxPoints);
+      const A = metered(maxAttempts, 1, POISSON_DISC_LIMITS.maxAttempts);
+      precharge(ctx, 32 + 4 * cells + 24 * P + 2 * A, cells + P + 4);
       const out = samplePoissonDisc2D({
-        width: asNum(args[0], "width"),
-        height: asNum(args[1], "height"),
-        minDistance: asNum(args[2], "minDistance"),
-        seed: asNum(args[3], "seed"),
-        maxPoints: asNum(args[4], "maxPoints"),
-        maxAttempts: asNum(args[5], "maxAttempts"),
-        toroidal: asBool(args[6], "toroidal"),
+        width,
+        height,
+        minDistance,
+        seed,
+        maxPoints,
+        maxAttempts,
+        toroidal,
       });
       return rec({
         points: out.points.map((p) => rec({ x: p.x, y: p.y })),
@@ -508,8 +615,10 @@ export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_SPRING_RESULT,
     summary:
       "Critically damped spring / smooth-damp trajectory from `from` toward `to` (exact closed form, omega = 2*response/smoothTime): xs/vs carry steps+1 samples at fixed dt. maxSpeed caps velocity and per-step displacement when finite >= 0 (negative requests the uncapped trajectory); every affected index is reported in clampedSteps. settledStep is the first sample inside the declared tolerances or -1 when not settled within steps. Bounded to 16384 steps.",
-    impl: (args: readonly SimonValue[]): SimonValue => {
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
       const maxSpeed = asNum(args[7], "maxSpeed");
+      const s = metered(asNum(args[5], "steps"), 0, SPRING_LIMITS.maxSteps);
+      precharge(ctx, 16 + 8 * s, 2 * s + 8);
       const out = springTrajectory({
         from: asNum(args[0], "from"),
         to: asNum(args[1], "to"),
@@ -549,8 +658,9 @@ export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_GAMUT_MAP,
     summary:
       "Map an OKLCH colour into the sRGB gamut by bisecting chroma at constant L and h: lightness and hue are preserved exactly, only chroma shrinks. wasInGamut reports untouched passthrough; chromaScale = mappedC/requestedC; iterations reports bisection steps used (<= 32). L in [0, 1], C in [0, 2], h in degrees normalised to [0, 360). hex is 8-bit quantised.",
-    impl: (args: readonly SimonValue[]): SimonValue => {
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
       const lch = validatedOklch(asNum(args[0], "L"), asNum(args[1], "C"), asNum(args[2], "h"));
+      precharge(ctx, 64 + 24 * GAMUT_LIMITS.maxIterations, 2);
       const out = gamutMapOklch(lch);
       return rec({
         kind: out.kind,
@@ -584,8 +694,11 @@ export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_BOOL,
     summary:
       "True exactly when the OKLCH colour lands inside the sRGB cube (all channels in [0, 1] up to 2e-6, the measured conversion noise floor). Honest predicate: out-of-gamut answers false rather than clamping.",
-    impl: (args: readonly SimonValue[]): SimonValue =>
-      isInSrgbGamut(validatedOklch(asNum(args[0], "L"), asNum(args[1], "C"), asNum(args[2], "h"))),
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const lch = validatedOklch(asNum(args[0], "L"), asNum(args[1], "C"), asNum(args[2], "h"));
+      precharge(ctx, 16, 1);
+      return isInSrgbGamut(lch);
+    },
   },
   {
     name: "maths.gamut_oklch_srgb",
@@ -599,8 +712,10 @@ export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_RGB,
     summary:
       "Unclamped OKLCH to sRGB conversion: channels may leave [0, 1] for out-of-gamut inputs — that is the signal. Use maths.gamut_map_oklch for an in-gamut guarantee. L in [0, 1], C in [0, 2], h in degrees.",
-    impl: (args: readonly SimonValue[]): SimonValue => {
-      const out = oklchToSrgb(validatedOklch(asNum(args[0], "L"), asNum(args[1], "C"), asNum(args[2], "h")));
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const lch = validatedOklch(asNum(args[0], "L"), asNum(args[1], "C"), asNum(args[2], "h"));
+      precharge(ctx, 16, 1);
+      const out = oklchToSrgb(lch);
       return rec({ r: out.r, g: out.g, b: out.b });
     },
   },
@@ -758,7 +873,10 @@ const overlay = (
     roles: [...roles],
     paramMeanings,
     paramConstraints,
-    guarantees: [...guarantees],
+    guarantees: [
+      ...guarantees,
+      "metered: precharges fuel/allocations through the evaluator budget in proportion to the declared cost formula; budget exhaustion refuses structurally (FUEL_EXHAUSTED / ALLOCATION_LIMIT)",
+    ],
     failureCodes: ALL_CODES,
     cost: Object.freeze({
       kind: cost,
