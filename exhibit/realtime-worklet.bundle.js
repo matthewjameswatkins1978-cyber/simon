@@ -2581,6 +2581,8 @@ function freshSlot() {
   return {
     active: false,
     arrivalOrder: 0,
+    explicitArrivalOrder: 0,
+    hasExplicitArrivalOrder: false,
     id: "",
     seq: 0,
     hasSeq: false,
@@ -2887,13 +2889,14 @@ var RealtimeEventQueue = class {
           return Object.freeze({ accepted: false, reason: "safety_overflow", detail: "safety capacity exhausted; engine all-notes-off transition raised", safety: true });
         }
       }
-    } else if (this.activeNormalCount >= this.normalCapacity) {
+    } else if (this.activeNormalCount >= this.normalCapacity || this.freeTop === 0) {
+      const normalRegionFull = this.activeNormalCount >= this.normalCapacity;
       if (this.overflowPolicy === "dropOldest") {
         const victim = this.evictOldestNormal();
         if (victim < 0) {
           this.overflowDroppedCount++;
           this.overflowRejectedCount++;
-          return Object.freeze({ accepted: false, reason: "queue_full", detail: "normal event region full" });
+          return Object.freeze({ accepted: false, reason: "queue_full", detail: normalRegionFull ? "normal event region full" : "queue capacity occupied by safety events" });
         }
         this.overflowDroppedCount++;
         this.evictedOverflowCount++;
@@ -2901,13 +2904,20 @@ var RealtimeEventQueue = class {
       } else {
         this.overflowDroppedCount++;
         this.overflowRejectedCount++;
-        return Object.freeze({ accepted: false, reason: "queue_full", detail: "event queue capacity reached" });
+        return Object.freeze({ accepted: false, reason: "queue_full", detail: normalRegionFull ? "event queue capacity reached" : "queue capacity occupied by safety events" });
       }
     } else {
+      if (this.freeTop <= 0) {
+        this.overflowDroppedCount++;
+        this.overflowRejectedCount++;
+        return Object.freeze({ accepted: false, reason: "queue_full", detail: "event queue capacity reached" });
+      }
       slotIdx = this.popFree();
     }
     const slot = this.slots[slotIdx];
     slot.arrivalOrder = this.nextArrival++;
+    slot.hasExplicitArrivalOrder = event.arrivalOrder !== void 0;
+    slot.explicitArrivalOrder = event.arrivalOrder ?? 0;
     slot.id = event.id ?? "";
     slot.seq = event.seq ?? 0;
     slot.hasSeq = hasSeq;
@@ -3012,7 +3022,13 @@ var RealtimeEventQueue = class {
       this.dueCount = this.maxEventsPerQuantum;
     }
   }
-  /** Canonical comparator: offset, priority ascending, seq, arrival order, id. */
+  /**
+   * Canonical comparator aligned with Connect compareLiveEnvelopes: offset,
+   * priority ascending, seq, then explicit arrivalOrder when BOTH copies carry
+   * one (signed safe integer), else id. Internal admission serial is only a
+   * final deterministic tiebreak/legacy ordering fallback, never a canonical
+   * ordering key and never used for overflow age (which uses arrivalOrder).
+   */
   isGreater(aIdx, bIdx, blockStartFrame) {
     const a = this.slots[aIdx];
     const b = this.slots[bIdx];
@@ -3023,8 +3039,11 @@ var RealtimeEventQueue = class {
     const as = a.hasSeq ? a.seq : 0;
     const bs = b.hasSeq ? b.seq : 0;
     if (as !== bs) return as > bs;
-    if (a.arrivalOrder !== b.arrivalOrder) return a.arrivalOrder > b.arrivalOrder;
-    return a.id > b.id;
+    if (a.hasExplicitArrivalOrder && b.hasExplicitArrivalOrder && a.explicitArrivalOrder !== b.explicitArrivalOrder) {
+      return a.explicitArrivalOrder > b.explicitArrivalOrder;
+    }
+    if (a.id !== b.id) return a.id > b.id;
+    return a.arrivalOrder > b.arrivalOrder;
   }
   siftDue(root, end, blockStartFrame) {
     let r = root;

@@ -321,14 +321,15 @@ test("repair-002 contract: default priority ladder mirrors Connect and explicit 
 
 test("repair-002 contract: same-offset cross-source ordering matches Connect compareLiveEnvelopes (offset, priority, seq, arrival, id)", () => {
   const q = new RealtimeEventQueue();
-  // Same offset/priority/seq across two sources: arrival order breaks the tie deterministically.
+  // Same offset/priority/seq across two sources with no explicit arrivalOrder: canonical
+  // Connect compareLiveEnvelopes falls back to id (not internal admission serial).
   q.enqueue(env({ sourceId: "b", seq: 5, id: "b5", kind: "noteOn", key: 62, onsetSample: 32 }));
   q.enqueue(env({ sourceId: "a", seq: 5, id: "a5", kind: "noteOn", key: 61, onsetSample: 32 }));
   q.beginBlock(0, 128);
   const first = q.nextDue();
   const second = q.nextDue();
-  assert.equal(first?.key, 62, "earlier arrival first when offset/priority/seq equal");
-  assert.equal(second?.key, 61);
+  assert.equal(first?.key, 61, "id tiebreak first when offset/priority/seq equal and no explicit arrivalOrder");
+  assert.equal(second?.key, 62);
 
   // Same-offset notes share priority 2; ascending seq decides (seq 1 noteOff runs before seq 2 noteOn).
   const q2 = new RealtimeEventQueue();

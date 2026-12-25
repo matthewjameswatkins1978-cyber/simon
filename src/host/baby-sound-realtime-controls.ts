@@ -141,7 +141,14 @@ export function createRealtimeControlHost(engine: RealtimeEngine, grants: HostGr
   }
   let actionsUsed = 0;
   const requireCap = (name: string): void => {
+    // Canonical manifest effect per capability (SIMON runner semantics): granting a
+    // capability is not enough when its declared effect is not in allowedEffects.
+    const contract = REALTIME_CONTROL_MANIFEST.capabilities.get(name);
     if (!grants.allowedCapabilities.has(name)) bad("UNAUTHORIZED_CAPABILITY", `capability '${name}' is not granted`);
+    const effect = contract?.effect;
+    if (grants.allowedEffects && effect !== undefined && !grants.allowedEffects.has(effect)) {
+      bad("UNAUTHORIZED_CAPABILITY", `effect '${effect}' required by capability '${name}' is not granted`);
+    }
     actionsUsed++;
     if (actionsUsed > grants.maxActions) bad("ACTION_LIMIT", `granted maxActions (${grants.maxActions}) exceeded`);
   };

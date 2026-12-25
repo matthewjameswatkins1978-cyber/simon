@@ -38,7 +38,11 @@ const bad = (code: string, msg: string): never => { throw new BabySoundError(cod
 
 export interface RealtimeEventSlot {
   active: boolean;
+  /** Internal admission serial (overflow age/eviction + legacy deterministic tiebreak). */
   arrivalOrder: number;
+  /** Explicit canonical arrivalOrder supplied by Connect (signed safe integer), when present. */
+  explicitArrivalOrder: number;
+  hasExplicitArrivalOrder: boolean;
   id: string;
   seq: number;
   hasSeq: boolean;
@@ -128,7 +132,7 @@ export interface QueueStats {
 
 function freshSlot(): RealtimeEventSlot {
   return {
-    active: false, arrivalOrder: 0, id: "", seq: 0, hasSeq: false, epoch: 0, hasEpoch: false,
+    active: false, arrivalOrder: 0, explicitArrivalOrder: 0, hasExplicitArrivalOrder: false, id: "", seq: 0, hasSeq: false, epoch: 0, hasEpoch: false,
     kind: "noteOn", priority: 0, isSafety: false,
     channel: 0, key: 0, value: 0, hasValue: false, muted: false,
     onsetSample: 0, hasOnset: false, offsetInBlock: 0, hasOffset: false,
@@ -408,13 +412,18 @@ export class RealtimeEventQueue {
           return Object.freeze({ accepted: false, reason: "safety_overflow", detail: "safety capacity exhausted; engine all-notes-off transition raised", safety: true });
         }
       }
-    } else if (this.activeNormalCount >= this.normalCapacity) {
+    } else if (this.activeNormalCount >= this.normalCapacity || this.freeTop === 0) {
+      // Normal admission requires BOTH normal-region capacity and a physically free slot.
+      // Safety events may occupy the whole queue (including beyond their reserve); when no
+      // normal victim exists dropOldest must refuse with structured queue_full, never
+      // sacrifice safety and never pop an empty free stack.
+      const normalRegionFull = this.activeNormalCount >= this.normalCapacity;
       if (this.overflowPolicy === "dropOldest") {
         const victim = this.evictOldestNormal();
         if (victim < 0) {
           this.overflowDroppedCount++;
           this.overflowRejectedCount++;
-          return Object.freeze({ accepted: false, reason: "queue_full", detail: "normal event region full" });
+          return Object.freeze({ accepted: false, reason: "queue_full", detail: normalRegionFull ? "normal event region full" : "queue capacity occupied by safety events" });
         }
         this.overflowDroppedCount++;
         this.evictedOverflowCount++;
@@ -422,13 +431,21 @@ export class RealtimeEventQueue {
       } else {
         this.overflowDroppedCount++;
         this.overflowRejectedCount++;
-        return Object.freeze({ accepted: false, reason: "queue_full", detail: "event queue capacity reached" });
+        return Object.freeze({ accepted: false, reason: "queue_full", detail: normalRegionFull ? "event queue capacity reached" : "queue capacity occupied by safety events" });
       }
     } else {
+      if (this.freeTop <= 0) {
+        // Defensive invariant: callers above guarantee a free slot before popFree().
+        this.overflowDroppedCount++;
+        this.overflowRejectedCount++;
+        return Object.freeze({ accepted: false, reason: "queue_full", detail: "event queue capacity reached" });
+      }
       slotIdx = this.popFree();
     }
     const slot = this.slots[slotIdx]!;
-    slot.arrivalOrder = this.nextArrival++;
+    slot.arrivalOrder = this.nextArrival++; // internal admission serial (never the canonical comparator key)
+    slot.hasExplicitArrivalOrder = event.arrivalOrder !== undefined;
+    slot.explicitArrivalOrder = event.arrivalOrder ?? 0;
     slot.id = event.id ?? "";
     slot.seq = event.seq ?? 0;
     slot.hasSeq = hasSeq;
@@ -526,7 +543,13 @@ export class RealtimeEventQueue {
     }
   }
 
-  /** Canonical comparator: offset, priority ascending, seq, arrival order, id. */
+  /**
+   * Canonical comparator aligned with Connect compareLiveEnvelopes: offset,
+   * priority ascending, seq, then explicit arrivalOrder when BOTH copies carry
+   * one (signed safe integer), else id. Internal admission serial is only a
+   * final deterministic tiebreak/legacy ordering fallback, never a canonical
+   * ordering key and never used for overflow age (which uses arrivalOrder).
+   */
   private isGreater(aIdx: number, bIdx: number, blockStartFrame: number): boolean {
     const a = this.slots[aIdx]!;
     const b = this.slots[bIdx]!;
@@ -537,8 +560,11 @@ export class RealtimeEventQueue {
     const as = a.hasSeq ? a.seq : 0;
     const bs = b.hasSeq ? b.seq : 0;
     if (as !== bs) return as > bs;
-    if (a.arrivalOrder !== b.arrivalOrder) return a.arrivalOrder > b.arrivalOrder;
-    return a.id > b.id;
+    if (a.hasExplicitArrivalOrder && b.hasExplicitArrivalOrder && a.explicitArrivalOrder !== b.explicitArrivalOrder) {
+      return a.explicitArrivalOrder > b.explicitArrivalOrder;
+    }
+    if (a.id !== b.id) return a.id > b.id;
+    return a.arrivalOrder > b.arrivalOrder;
   }
 
   private siftDue(root: number, end: number, blockStartFrame: number): void {
