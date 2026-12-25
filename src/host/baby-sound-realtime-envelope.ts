@@ -89,6 +89,8 @@ export interface RealtimeScheduledEventInput {
   readonly kind: RealtimeEventKind;
   /** Explicit ordering priority (lower runs first); defaults to the kind ladder. */
   readonly priority?: number;
+  /** Explicit canonical tiebreak after seq (signed safe integer; used when both events carry one, else id). */
+  readonly arrivalOrder?: number;
   readonly channel?: number;
   readonly key?: number;
   readonly value?: number;
@@ -269,7 +271,8 @@ export function describeRealtimeEventContract(): Record<string, unknown> {
       tuningCents: { type: "finiteNumber", unit: "cents", min: -REALTIME_EVENT_LIMITS.maxTuningCents, max: REALTIME_EVENT_LIMITS.maxTuningCents, optional: true, soundExtension: true, note: "Sound extension outside canonical Connect v1; valid values within bounds apply; out-of-range/malformed values are ignored as unknown extras on canonical envelopes (never rejected), while legacy Sound events keep strict validation" },
     }),
     priorityLadder: LIVE_ENVELOPE_PRIORITY,
-    ordering: "sample offset, priority ascending, seq ascending, arrival order, id",
+    ordering: "sample offset, priority ascending, seq ascending, explicit arrivalOrder (signed safe integer) when both events carry one, else id (Connect compareLiveEnvelopes); internal admission serial is only a final deterministic tiebreak/legacy fallback and overflow-age key",
+    arrivalOrder: "optional signed safe integer tiebreak after seq when both events carry it; otherwise comparator falls back to id (matches Connect compareLiveEnvelopes)",
     mute: "explicit state value 0|1 (no toggle, no key)",
     admission: Object.freeze({
       canonical: "Envelopes carrying schema='simon.connect.live-envelope.v1' follow the single shared Connect/Sound admission policy (Connect LIVE_ENVELOPE_LIMITS: sourceId/id <=128, priority |p|<=1e6, offsetInBlock<=8192, staleAfterFrames<=480000, pitchBend carries no key, raw-type guard).",

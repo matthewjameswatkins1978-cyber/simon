@@ -60,6 +60,7 @@
     { "id": "epoch-neg", "set": { "epoch": -1 }, "remove": [], "expected": "reject" },
     { "id": "epoch-float", "set": { "epoch": 1.5 }, "remove": [], "expected": "reject" },
     { "id": "arrival-ok", "set": { "arrivalOrder": 3 }, "remove": [], "expected": "accept" },
+    { "id": "arrival-neg-ok", "description": "signed arrivalOrder is a valid safe-integer tiebreak", "set": { "arrivalOrder": -3 }, "remove": [], "expected": "accept" },
     { "id": "arrival-float", "set": { "arrivalOrder": 1.5 }, "remove": [], "expected": "reject" },
     { "id": "target-256", "set": { "target": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt" }, "remove": [], "expected": "accept" },
     { "id": "target-257", "set": { "target": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt" }, "remove": [], "expected": "reject" },

@@ -407,6 +407,41 @@ if (typeof connect.LiveEnvelopeSourceGate === "function") {
   };
 }
 
+// --- Node: canonical arrivalOrder comparator parity vs Connect compareLiveEnvelopes ---
+{
+  const mk = (id, value, sourceId, arrivalOrder) => ({
+    schema: connect.LIVE_ENVELOPE_SCHEMA, seq: 1, onsetSample: 0, offsetInBlock: 0, priority: 1,
+    kind: "parameter", channel: 0, target: "sound.pan", value, id, sourceId,
+    ...(arrivalOrder !== undefined ? { arrivalOrder } : {}),
+  });
+  const pairs = [
+    ["terrabat-repro", [mk("last", 0.8, "b", 20), mk("first", 0.3, "a", 10)]],
+    ["signed", [mk("pos", 0.8, "b", 10), mk("neg", 0.3, "a", -5)]],
+    ["equal-arrival-id", [mk("b", 0.5, "b", 5), mk("a", 0.5, "a", 5)]],
+    ["one-missing-arrival-id", [mk("b", 0.5, "b", 5), mk("a", 0.5, "a")]],
+    ["reverse-admitted", [mk("first", 0.3, "a", 10), mk("last", 0.8, "b", 20)]],
+  ];
+  const cases = [];
+  let allOk = true;
+  for (const [id, envelopes] of pairs) {
+    const expected = [...envelopes].sort(connect.compareLiveEnvelopes).map((e) => `${e.id}:${e.value}`);
+    const q = new RealtimeEventQueue();
+    const rejects = [];
+    for (const ev of envelopes) {
+      const r = q.enqueue(ev);
+      if (!r.accepted) rejects.push({ id: ev.id, reason: r.reason, detail: r.detail });
+    }
+    q.beginBlock(0, 128);
+    const got = [];
+    let slot;
+    while ((slot = q.nextDue()) !== null) got.push(`${slot.id}:${slot.value}`);
+    const match = rejects.length === 0 && JSON.stringify(got) === JSON.stringify(expected);
+    if (!match) allOk = false;
+    cases.push({ id, expected, got, match, rejects });
+  }
+  result.checks.nodeArrivalOrderParity = { ok: allOk, cases };
+}
+
 // --- Emit committed fixture (only if requested) ---
 if (emitFixture) {
   const fixture = {
@@ -603,7 +638,7 @@ window.addEventListener("unhandledrejection", (e) => { result.unhandled = String
 result.ok = producerInvalid.length === 0 && soundValid.length === 0 &&
   !!result.checks.nodeOrdering?.ok && !!result.checks.nodeEngine?.ok && !!result.checks.nodeSafetyReserve?.ok &&
   !!result.checks.nodeMuteEpoch?.ok && !!result.checks.nodeGateParity?.ok && !!result.checks.nodeAdmissionParity?.ok &&
-  !!result.checks.nodeAdmissionFixture?.ok && (result.checks.browser?.ok === true);
+  !!result.checks.nodeAdmissionFixture?.ok && !!result.checks.nodeArrivalOrderParity?.ok && (result.checks.browser?.ok === true);
 console.log(JSON.stringify(result, null, 2));
 try { rmSync(producerDir, { recursive: true, force: true }); } catch { /* ignore */ }
 process.exit(result.ok ? 0 : 1);
