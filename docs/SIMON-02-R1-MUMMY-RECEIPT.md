@@ -64,3 +64,14 @@ Owner suites executed as part of full/targeted runs provide the detailed checks 
 - `suite/simon-suite.manifest.json` (pins/provenance, candidateRevision updated in evidence commit)
 - `suite/r1-test-summary-d6ab980.txt`, `suite/r1-bench-d6ab980.txt`, `suite/r1-qualification-d6ab980.json`, `suite/r1-interop-d6ab980.json`
 - earlier baseline/qualification evidence retained under `suite/` (main 0.1 data, previous integrated candidate `4fcc870` files)
+## 5. Final material gate addendum (SIMON-02-FINAL-MATERIAL-GATE, 2026-12-25)
+
+Narrow release-gate evidence gap closed with **no source defect and no production-source change** (only a new integrated test + evidence; candidate `6cec1f392c470d63b6c15aa5dcbab836f19014d6`).
+
+- New test `tests/simon_final_material_gate.test.ts` (2/2 pass) uses genuine SIMON source with `libraries: [BABY_GRAPHICS_LIBRARY]` and `REFERENCE_MANIFEST`:
+  - `gfx.material_field_create(4,4,7,0.5)` → `gfx.material_step(field, controls, [])` checks `status=valid`, plan ok, real deterministic output equal to canonical `materialStep(materialFieldCreate(...))` density (16 cells), replay identical, and positive real evaluator `fuelUsed`/`allocationsUsed`.
+  - actual SIMON invocation refusals are structured: width 3 → plan `ok:false`, `error.code=INVALID_ARGUMENT` (width integer [4,40]); 40×40 → `ok:false`, `error.code=SIZE_LIMIT` (1600 cells above 1024).
+  - cumulative repeated material calls exhaust real evaluator budgets: single create+step chain uses fuel 336 / alloc 150; repeated create+4 steps uses fuel 870 / alloc 372; mid-budget `maxFuel` allows single chain and refuses repeated with `FUEL_EXHAUSTED`; mid-budget `maxAllocations` allows single and refuses repeated with `ALLOCATION_LIMIT` (no generic range/loop overhead involved).
+- Targeted run: `node --test dist/tests/simon_final_material_gate.test.js dist/tests/simon_r1_integration.test.js dist/tests/simon_suite_ai_first.test.js` → **12/12 pass, 0 fail**.
+- Full `npm test` after adding test → **1097/1097 pass, 0 fail** (~67.8 s), exit 0. Evidence: `suite/final-material-gate-summary-6cec1f3.txt`.
+- Transport reconciliation (reported separately, no workload re-run): original `LUCY-SIMON-02-R1-MUMMY-20261224` wake record remains `JOB_BLOCKED`; completion was recorded on authorized continuation `LUCY-SIMON-02-R1-MUMMY-AUTH-R2-20261225` (`JOB_COMPLETED`); re-sending complete to the blocked record was refused `blocked-record-resumes-via-evidence-or-explicit-resume` (message queued `PI-MY2G3HST-38A007`, wake state unchanged). Work remains fulfilled at candidate `d6ab980` / evidence `d233259`; this gate adds `6cec1f3`.

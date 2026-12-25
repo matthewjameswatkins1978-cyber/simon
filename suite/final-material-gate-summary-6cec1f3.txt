@@ -1,0 +1,13 @@
+SIMON-02-FINAL-MATERIAL-GATE at 6cec1f392c470d63b6c15aa5dcbab836f19014d6
+targeted: 12/12 pass (final material gate 2, R1 integration 5, AI-first 5)
+full npm test:
+✔ W6: targeted modification, typed hole repair, and invalid program diagnostics (12.3008ms)
+ℹ tests 1097
+ℹ suites 0
+ℹ pass 1097
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 67834.6198
+
