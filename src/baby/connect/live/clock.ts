@@ -278,6 +278,7 @@ export class SharedClock<T = unknown> {
   private anchorBeat: RatValue = makeRat(0, 1);
   private pausedHostMs: number | null = null;
   private lastHostMs = 0;
+  private tempoOverride: RatValue | null = null;
   private scheduleItems: ScheduledEvent<T>[] = [];
   private readonly tempoMap?: readonly TempoPoint[];
   private readonly grooveMap: readonly GroovePoint[];
@@ -304,6 +305,11 @@ export class SharedClock<T = unknown> {
     return this.options.owner;
   }
 
+  /** Live tempo override (centi-BPM exact rational) or null when following the configured timebase. */
+  get liveTempoBpm(): RatValue | null {
+    return this.tempoOverride;
+  }
+
   get state(): TransportState {
     return this.transport;
   }
@@ -324,6 +330,31 @@ export class SharedClock<T = unknown> {
     this.anchorHostMs = hostMs;
     this.pausedHostMs = null;
     this.transport = "playing";
+    this.lastHostMs = hostMs;
+  }
+
+  /**
+   * Live tempo mutation on the authoritative clock (granted host executor
+   * seam). Deterministic: a playing clock is re-anchored against its current
+   * exact beat with the OLD tempo, then the override applies; a stopped or
+   * paused clock keeps its transport state. Centi-BPM exact rational; persists
+   * until changed again (no silent reset).
+   */
+  setTempo(bpm: number, hostMs: number): void {
+    assertNonNegativeFinite(hostMs, "hostMs");
+    if (!(Number.isFinite(bpm) && bpm >= 10 && bpm <= 999)) {
+      throw new Error("bpm must be a finite number between 10 and 999");
+    }
+    if (this.transport === "playing") {
+      const snap = this.snapshot(hostMs);
+      this.anchorBeat = snap.beats;
+      this.anchorHostMs = hostMs;
+      this.pausedHostMs = null;
+    } else if (this.transport === "paused") {
+      this.lastHostMs = hostMs;
+    }
+    const centi = Math.round(bpm * 100);
+    this.tempoOverride = makeRat(centi, 100);
     this.lastHostMs = hostMs;
   }
 
@@ -388,7 +419,7 @@ export class SharedClock<T = unknown> {
     const elapsedMs = this.transport === "playing" ? Math.max(0, hostMs - this.anchorHostMs) : 0;
     let remaining = makeRat(Math.round(elapsedMs * 1000), 1_000_000);
     let beats = this.anchorBeat;
-    let tempo = tempoAt(beats, this.tempoMap, this.timebase.tempoBpm);
+    let tempo = this.tempoOverride ?? tempoAt(beats, this.tempoMap, this.timebase.tempoBpm);
     if (this.tempoMap && this.tempoMap.length > 0) {
       for (const point of this.tempoMap) {
         if (cmpRat(point.beat, beats) <= 0) continue;
@@ -429,7 +460,7 @@ export class SharedClock<T = unknown> {
   /** Convert an exact beat position to a target domain through the shared timebase. */
   beatToSeconds(beat: RatValue, tempo?: RatValue): RatValue {
     const b = assertCanonicalRat(beat);
-    return quarterBeatsToSeconds(b, tempo ?? tempoAt(b, this.tempoMap, this.timebase.tempoBpm));
+    return quarterBeatsToSeconds(b, tempo ?? this.tempoOverride ?? tempoAt(b, this.tempoMap, this.timebase.tempoBpm));
   }
 
   beatToSamples(beat: RatValue): number {

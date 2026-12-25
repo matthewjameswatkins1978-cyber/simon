@@ -171,6 +171,16 @@ export class CaptureEngine {
   private readonly derived: DerivedTake[] = [];
   private active: ActiveCapture | null = null;
   private countInEndBeat: RatValue | null = null;
+
+  /** Read-only observation for hosts/integration (no mutation authority). */
+  get captureState(): CaptureState {
+    return this.state;
+  }
+
+  /** Count of frozen takes taken so far (read-only observation). */
+  get takenCount(): number {
+    return this.takes.length;
+  }
   private lastEventCounter = 0;
   private takeCounter = 0;
 
