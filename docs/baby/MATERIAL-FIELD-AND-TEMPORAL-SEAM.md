@@ -122,8 +122,8 @@ Actual observed from the committed run (`material-evidence.json`):
 
 Test/verification commands at built tree:
 
-- `npm test` -> **601/601 pass**, 0 fail/skip (24,049 ms).
-- `node --test dist/tests/baby_graphics_material.test.js` -> **12/12 pass**.
+- `npm test` -> **605/605 pass**, 0 fail/skip (23,983 ms).
+- `node --test dist/tests/baby_graphics_material.test.js` -> **16/16 pass**.
 - `node examples/baby/graphics/live-bindings-demo.mjs` -> R1 live replay/freeze/blackout/restore all true.
 - `node examples/baby/graphics/ai-first/probe-refusals.mjs` -> 132 functions, 130 refusal evidence.
 - `npm run bench` -> exit 0; core bundle unchanged raw 347,220 B / min 194,033 B / gzip 53,030 B / brotli 45,064 B; zero runtime dependencies.
@@ -135,3 +135,30 @@ records. It does not own wall clocks, frame timing, image decoding, hardware bri
 flash/strobe safety, physical installation safety or runtime health monitoring; those
 belong to the installation host. No strobe behavior or claim of physically accurate liquid
 simulation is made.
+
+## 8. Pure evaluator fuel/resource accounting (review R1-F03)
+
+Material functions are wrapped by a meter adapter using the existing `PureFnContext`
+`burnFuel`/`alloc` hooks (no shared ABI change):
+
+- field create/step: fuel proportional to cells (`cells*3` / `cells*6`) and allocations
+  `4 + cells*4`; capture/step loops are bounded by cells <= 1024 and gestures <= 32.
+- trails create/step/reset and trail scene: fuel/alloc proportional to cells/rendered
+  elements; history create/push/reset proportional to `cells*4*(1+frames)` (frames <= 4).
+- render scenes: fuel proportional to emitted circles (<= 400); descriptor list: proportional
+  to 5 descriptors; checkpoint export/import: proportional to JSON text length and state
+  cells/frames.
+- Many expensive calls now stack against the evaluator's existing `maxFuel` and
+  `maxAllocations` budgets and fail with `FUEL_EXHAUSTED`/`ALLOCATION_LIMIT` instead of
+  accumulating unbounded work. A single call was already bounded by fixed caps; direct TS
+  callers bypass the evaluator meter by design, while interpreter calls always receive a
+  meter context. No shared ABI or core metering convention change was needed.
+
+## 9. Review boundary hardening (F01/F02)
+
+- Style gate uses an explicit own-value enum (`laminar|plume|caustic`); inherited object names
+  (`constructor`, `toString`, `__proto__`) now fail closed with structured
+  `INVALID_ARGUMENT` for both `gfx.material_liquid_light` and `gfx.material_trails_scene`.
+- Sparse gesture and history arrays are explicitly rejected as `INVALID_ARGUMENT`
+  (no sparse holes becoming raw TypeErrors or JSON `null` roundtrip surprises); dense valid
+  inputs are unchanged and replay hashes stay identical.

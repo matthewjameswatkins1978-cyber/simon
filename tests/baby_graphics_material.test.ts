@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import type { PureFnContext, PureFnContract, SimonValue } from "../src/core/types.js";
+import { DEFAULT_LIMITS } from "../src/core/types.js";
 import { DataBoundaryError } from "../src/core/data.js";
 import {
   MAX_MATERIAL_CELLS,
@@ -291,9 +292,10 @@ test("liquid_light renders three distinct deterministic states with bounded smoo
   const maxScene = materialLiquidLight(maxField, "plume", 512, 512) as unknown as { elements: unknown[] };
   assert.ok(maxScene.elements.length <= 400);
 
+  const validField = materialFieldCreate(8, 6, 1, 0.4);
   assert.throws(
-    () => materialLiquidLight(frames[0]!.scene, "unknown", 320, 240),
-    (e: unknown) => e instanceof DataBoundaryError && e.code === "INVALID_ARGUMENT",
+    () => materialLiquidLight(validField, "unknown", 320, 240),
+    (e: unknown) => e instanceof DataBoundaryError && e.code === "INVALID_ARGUMENT" && /style/.test(e.message),
   );
   assert.throws(
     () => materialLiquidLight(materialFieldCreate(8, 6, 1, 0.4), "laminar", 0, 240),
@@ -551,4 +553,100 @@ test("material checkpoint is portable through the accepted cartridge schema", ()
   const restored = materialCheckpointImport(JSON.stringify(reparsed.cartridge.initialState)) as unknown as typeof cp;
   assert.deepEqual(restored, cp);
   assert.equal(materialCheckpointExport(restored), materialCheckpointExport(cp));
+});
+test("F01 style gate rejects inherited object names with structured errors for both renderers", () => {
+  const field = materialFieldCreate(8, 6, 7, 0.4);
+  const trails = materialTrailsCreate(field);
+  for (const style of ["constructor", "toString", "__proto__"]) {
+    assert.throws(
+      () => materialLiquidLight(field, style, 320, 240),
+      (e: unknown) => e instanceof DataBoundaryError && e.code === "INVALID_ARGUMENT" && /style/.test(e.message),
+      `liquid_light style ${style} must fail closed`,
+    );
+    assert.throws(
+      () => materialTrailsScene(trails, field, style, 320, 240),
+      (e: unknown) => e instanceof DataBoundaryError && e.code === "INVALID_ARGUMENT" && /style/.test(e.message),
+      `trails_scene style ${style} must fail closed`,
+    );
+  }
+});
+
+test("F02 sparse gesture and history arrays reject holes with structured errors", () => {
+  const field = materialFieldCreate(8, 6, 7, 0.4);
+  const target = field.density.length;
+  assert.equal(target, 48);
+  const gesture = { x: 0.5, y: 0.5, radius: 0.2, ink: 0.5, heat: 0.5, force: 0.5 };
+  const sparseGestures: unknown[] = new Array(2);
+  sparseGestures[0] = gesture;
+  assert.throws(
+    () => materialStep(field, controls(), sparseGestures as unknown as SimonValue),
+    (e: unknown) => e instanceof DataBoundaryError && e.code === "INVALID_ARGUMENT" && /sparse hole/.test(e.message),
+  );
+  const sparseSingle: unknown[] = new Array(1);
+  assert.throws(
+    () => materialStep(field, controls(), sparseSingle as unknown as SimonValue),
+    (e: unknown) => e instanceof DataBoundaryError && e.code === "INVALID_ARGUMENT" && /sparse hole/.test(e.message),
+  );
+
+  const trails = materialTrailsCreate(field);
+  const history = materialHistoryCreate(field, 2);
+  const sparseFrames: unknown[] = new Array(2);
+  sparseFrames[0] = field;
+  const sparseHistory = { ...(history as unknown as Record<string, unknown>), frames: sparseFrames };
+  assert.throws(
+    () => materialHistoryPush(sparseHistory, field),
+    (e: unknown) => e instanceof DataBoundaryError && e.code === "INVALID_ARGUMENT" && /sparse hole/.test(e.message),
+  );
+  assert.throws(
+    () => materialHistoryReset(sparseHistory),
+    (e: unknown) => e instanceof DataBoundaryError && e.code === "INVALID_ARGUMENT" && /sparse hole/.test(e.message),
+  );
+  assert.throws(
+    () => materialCheckpointCreate(field, trails, sparseHistory),
+    (e: unknown) => e instanceof DataBoundaryError && e.code === "INVALID_ARGUMENT" && /sparse hole/.test(e.message),
+  );
+  const nullHistory = { ...(history as unknown as Record<string, unknown>), frames: [null] };
+  assert.throws(
+    () => materialCheckpointImport(JSON.stringify({
+      contract: "baby.graphics.material_checkpoint.v1", field, trails, history: nullHistory,
+    })),
+    (e: unknown) => e instanceof DataBoundaryError && e.code === "INVALID_ARGUMENT",
+  );
+});
+
+test("F03 material ops meter work proportionately when evaluator supplies fuel/alloc", () => {
+  let fuel = 0;
+  let allocations = 0;
+  const meterCtx = {
+    burnFuel: (n = 1) => { fuel += n; },
+    alloc: (n = 1) => { allocations += n; },
+    limits: DEFAULT_LIMITS,
+  } as PureFnContext;
+  const fieldFn = named(MATERIAL_FUNCTIONS, "gfx.material_field_create");
+  const field = fieldFn.impl([8, 8, 5, 0.4], meterCtx) as unknown as {
+    density: number[];
+  };
+  assert.ok(fuel > 0 && allocations > 0, "field create meters work");
+  const createFuel = fuel;
+  const createAlloc = allocations;
+  assert.ok(createFuel >= field.density.length);
+  assert.ok(createAlloc >= field.density.length);
+
+  fuel = 0;
+  allocations = 0;
+  const stepFn = named(MATERIAL_FUNCTIONS, "gfx.material_step");
+  stepFn.impl([field as unknown as SimonValue, controls() as unknown as SimonValue, [] as unknown as SimonValue], meterCtx);
+  assert.ok(fuel >= field.density.length * 6, `step fuel ${fuel} proportional to cells`);
+  assert.ok(allocations >= field.density.length * 4, `step alloc ${allocations} proportional to cells`);
+
+  const controlsFn = named(MATERIAL_FUNCTIONS, "gfx.material_controls");
+  fuel = 0;
+  allocations = 0;
+  const list = controlsFn.impl([], meterCtx) as unknown as unknown[];
+  assert.equal(list.length, 5);
+  assert.ok(fuel >= 5 && allocations >= 5, "descriptor emission metered");
+
+  // lightweight empty context (unit-test legacy stub) remains safe
+  const ctl = named(MATERIAL_FUNCTIONS, "gfx.material_controls");
+  assert.equal((ctl.impl([], ctx) as unknown as unknown[]).length, 5);
 });

@@ -23,6 +23,7 @@
 import { DataBoundaryError } from "../../core/data.js";
 import {
   PureFnContract,
+  PureFnContext,
   SimonValue,
   TYPE_NUM,
   TYPE_TEXT,
@@ -313,6 +314,9 @@ function assertHistory(raw: unknown, label: string): MaterialHistoryRec {
   if (h.frames.length > (maxFrames as number)) {
     fail("INVALID_ARGUMENT", `${label}.frames exceeds its maxFrames ${String(maxFrames)}`);
   }
+  for (let i = 0; i < h.frames.length; i++) {
+    if (!(i in h.frames)) fail("INVALID_ARGUMENT", `${label}.frames[${i}] must not be a sparse hole; history frames must be dense`);
+  }
   const frames = h.frames.map((frame, i) => {
     const field = assertField(frame, `${label}.frames[${i}]`);
     if (field.width !== width || field.height !== height) {
@@ -367,6 +371,9 @@ function parseGestures(raw: unknown, label: string): readonly MaterialGestureRec
   if (raw.length > MAX_MATERIAL_GESTURES) {
     fail("SIZE_LIMIT", `${label} exceeds ${MAX_MATERIAL_GESTURES} gestures`);
   }
+  for (let i = 0; i < raw.length; i++) {
+    if (!(i in raw)) fail("INVALID_ARGUMENT", `${label}[${i}] must not be a sparse hole; gestures must be dense records`);
+  }
   return Object.freeze(raw.map((entry, i) => {
     if (!isRecord(entry)) fail("INVALID_ARGUMENT", `${label}[${i}] must be a gesture record`);
     const g = entry as Record<string, unknown>;
@@ -382,10 +389,11 @@ function parseGestures(raw: unknown, label: string): readonly MaterialGestureRec
 }
 
 function parseStyle(raw: unknown, label: string): MaterialStyle {
-  if (typeof raw !== "string" || !(raw in MATERIAL_STYLES)) {
+  // Explicit own-enum check: inherited object names (constructor, toString, __proto__) must fail closed.
+  if (raw !== "laminar" && raw !== "plume" && raw !== "caustic") {
     fail("INVALID_ARGUMENT", `${label} must be one of laminar, plume, caustic`);
   }
-  return raw as MaterialStyle;
+  return raw;
 }
 
 function parseSceneDims(widthRaw: unknown, heightRaw: unknown): { width: number; height: number } {
@@ -863,7 +871,62 @@ const TYPE_MATERIAL_CHECKPOINT = typeRecord({
   history: TYPE_MATERIAL_HISTORY,
 });
 
-export const MATERIAL_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
+function meterMaterialWork(name: string, result: unknown, ctx: PureFnContext): void {
+  if (!ctx || typeof ctx.burnFuel !== "function" || typeof ctx.alloc !== "function") return;
+  let fuel = 1;
+  let alloc = 1;
+  if (Array.isArray(result)) {
+    fuel = 1 + result.length;
+    alloc = 1 + result.length;
+  } else if (isRecord(result)) {
+    const r = result as Record<string, unknown>;
+    if (Array.isArray(r.density)) {
+      const cells = r.density.length;
+      const factor = name === "gfx.material_step" ? 6 : 3;
+      fuel = 2 + cells * factor;
+      alloc = 4 + cells * 4;
+    } else if (Array.isArray(r.values)) {
+      const cells = r.values.length;
+      const factor = name === "gfx.material_trails_step" ? 3 : 1;
+      fuel = 2 + cells * factor;
+      alloc = 2 + cells;
+    } else if (Array.isArray(r.frames) && typeof r.maxFrames === "number") {
+      const cells = (r.width as number) * (r.height as number);
+      const frames = r.frames.length;
+      fuel = 2 + cells * 4 * (1 + frames);
+      alloc = 2 + cells * 4 + frames;
+    } else if (Array.isArray(r.elements)) {
+      const n = r.elements.length;
+      fuel = 2 + n;
+      alloc = 1 + n;
+    } else if (isRecord(r.field) && isRecord(r.trails) && isRecord(r.history)) {
+      const f = r.field;
+      const cells = (f.width as number) * (f.height as number);
+      const history = r.history as Record<string, unknown>;
+      const frames = Array.isArray(history.frames) ? history.frames.length : 0;
+      fuel = 3 + cells * 4 * (2 + frames);
+      alloc = 2 + cells * 4 + frames;
+    }
+  } else if (typeof result === "string") {
+    fuel = 2 + Math.ceil(result.length / 64);
+    alloc = 1 + Math.ceil(result.length / 1024);
+  }
+  ctx.burnFuel(Math.max(1, Math.ceil(fuel)));
+  ctx.alloc(Math.max(0, Math.ceil(alloc)));
+}
+
+function meterMaterialFn(fn: PureFnContract): PureFnContract {
+  return Object.freeze({
+    ...fn,
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const result = fn.impl(args, ctx);
+      meterMaterialWork(fn.name, result, ctx);
+      return result;
+    },
+  });
+}
+
+const RAW_MATERIAL_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
   {
     name: "gfx.material_controls",
     library: "baby.graphics",
@@ -1049,3 +1112,7 @@ export const MATERIAL_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       materialCheckpointImport(args[0]),
   },
 ]);
+
+export const MATERIAL_FUNCTIONS: readonly PureFnContract[] = Object.freeze(
+  RAW_MATERIAL_FUNCTIONS.map(meterMaterialFn),
+);
