@@ -1,0 +1,12 @@
+SIMON-02-CLEAN-CLONE-RELEASE-GATE fresh detached clone at 46c960bc9b042893142f4d9e1e25eac81ef22dff
+npm ci exit 0; npm test:
+✔ W6: targeted modification, typed hole repair, and invalid program diagnostics (15.9244ms)
+ℹ tests 1097
+ℹ suites 0
+ℹ pass 1097
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 72566.3377
+

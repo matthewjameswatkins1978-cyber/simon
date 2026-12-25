@@ -9,10 +9,11 @@
   },
   "integrationBranch": "integration/simon-0.2",
   "integratedFrom": {"baseline": "97940851e41d95d380c350f68196e0b6664bdaec", "prep": "9ddf22c84b3539b27a93c5bbbae16b174708828e", "wave2Candidate": "4fcc8704b51a87f87855f6fc102ef328b05b7f07"},
-  "candidateRevision": "6cec1f392c470d63b6c15aa5dcbab836f19014d6",
+  "candidateRevision": "46c960bc9b042893142f4d9e1e25eac81ef22dff",
   "receipt": "docs/SIMON-02-INTEGRATION-RECEIPT.md",
   "r1Receipt": "docs/SIMON-02-R1-MUMMY-RECEIPT.md",
   "retestPlan": "docs/SIMON-02-R1-RETEST-PLAN.md",
+  "cleanCloneReceipt": "docs/SIMON-02-CLEAN-CLONE-RELEASE-GATE.md",
   "candidateOrder": ["baby-maths", "baby-connect", "baby-sound", "baby-graphics"],
   "packagingProposal": {
     "shape": "one monorepo package with independent optional subpath entrypoints; no new package split, no runtime dependencies",
