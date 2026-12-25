@@ -1,0 +1,18 @@
+{
+  "study": "elastic-time",
+  "source": "velvetFunkScore",
+  "sampleRate": 22050,
+  "factor": 1.5,
+  "medianIoiSamples": {
+    "raw": 3200,
+    "wsola": 4864,
+    "ola": 4864
+  },
+  "onsetPeakAround": {
+    "wsola": 0.3837452334009718,
+    "ola": 0.33272498671431094
+  },
+  "meanAlignmentOffset": 127.79768177028451,
+  "window": 1024,
+  "tolerance": 128
+}

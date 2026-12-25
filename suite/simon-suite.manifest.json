@@ -1,0 +1,131 @@
+{
+  "schema": "simon.suite.manifest.v0.2",
+  "status": "integrated-candidate",
+  "baseline": {
+    "ref": "main",
+    "sha": "97940851e41d95d380c350f68196e0b6664bdaec",
+    "version": "0.1.0-exp",
+    "verifiedRemote": true
+  },
+  "integrationBranch": "integration/simon-0.2",
+  "integratedFrom": {"baseline": "97940851e41d95d380c350f68196e0b6664bdaec", "prep": "9ddf22c84b3539b27a93c5bbbae16b174708828e", "wave2Candidate": "4fcc8704b51a87f87855f6fc102ef328b05b7f07"},
+  "candidateRevision": "cf9da2f33c3694bd42e110663fdd03f00b1bdebe",
+  "receipt": "docs/SIMON-02-INTEGRATION-RECEIPT.md",
+  "r1Receipt": "docs/SIMON-02-R1-MUMMY-RECEIPT.md",
+  "retestPlan": "docs/SIMON-02-R1-RETEST-PLAN.md",
+  "cleanCloneReceipt": "docs/SIMON-02-CLEAN-CLONE-RELEASE-GATE.md",
+  "terrabatReceipt": "docs/SIMON-TERRABAT-CORE-AND-INTEGRATE.md",
+  "candidateOrder": ["baby-maths", "baby-connect", "baby-sound", "baby-graphics"],
+  "packagingProposal": {
+    "shape": "one monorepo package with independent optional subpath entrypoints; no new package split, no runtime dependencies",
+    "coreEntrypoints": [".", "./runtime", "./core", "./embedded", "./host", "./core-host", "./runtime-host", "./capabilities", "./baby/registration"],
+    "optionalModuleEntrypoints": ["baby/maths", "baby/connect", "baby/sound", "baby/graphics"],
+    "mandatoryBabyInCore": false
+  },
+  "contracts": {
+    "clockTransportParamRegistry": {
+      "owner": "baby-connect",
+      "source": "src/baby/connect/live/{clock,params,live-envelope}.ts",
+      "schemas": ["simon.connect.live-envelope.v1"],
+      "fixture": "tests/fixtures/live-envelope-v1-fixture.json (Connect pin 0f49867; also consumed by Sound/Graphics interop tests)",
+      "acceptanceGate": "LiveEnvelopeSourceGate: stale_epoch | stale_seq | replay_or_reorder",
+      "note": "Connect owns the single clock, ParamRegistry and versioned live envelope; other modules consume, never fork."
+    },
+    "canonicalMaths": {
+      "owner": "baby-maths",
+      "source": "src/baby/maths/*",
+      "dedupe": [
+        "baby-graphics copies of curves.ts, poisson.ts, predicates.ts, spring.ts are byte-identical and must be dropped at consolidation",
+        "baby-graphics stats.ts copy is stale vs canonical (missing quantile/percentiles increment)"
+      ]
+    },
+    "sharedRegistry": {
+      "owner": "baseline shared",
+      "source": "src/baby/shared/* and src/baby/registry.ts",
+      "note": "Reuse existing shared registry and BabyFrameworkContribution; no parallel registry."
+    },
+    "selectedRegistration": {
+      "owner": "core/baby registration seam",
+      "source": "src/baby/registration.ts",
+      "entrypoint": "./baby/registration",
+      "note": "Thin registerBabyContributions seam imports no framework contribution; all-framework ./baby/registry (ALL_BABY_CONTRIBUTIONS, createIntegratedBabyEcosystem) remains backward-compatible."
+    },
+    "descriptorProjection": {
+      "owner": "baby-connect + mummy",
+      "note": "One projection from CapabilityManifest/describe(); envelope kinds/ranges surface under exact v1 field names; rename only via new schema string."
+    }
+  },
+  "modules": [
+    {
+      "id": "core",
+      "package": "simon-lang",
+      "entrypoints": [".", "./runtime", "./core", "./embedded", "./host", "./core-host", "./runtime-host", "./baby/registration"],
+      "dependsOn": [],
+      "pin": "97940851e41d95d380c350f68196e0b6664bdaec",
+      "pinStatus": "baseline-verified",
+      "notes": "No Baby dependency; zero runtime dependencies."
+    },
+    {
+      "id": "baby-maths",
+      "package": "./baby/maths",
+      "entrypoints": ["./baby/maths"],
+      "dependsOn": ["core", "shared"],
+      "pin": "b74cd9179f36bd695e3acca640f7f0c6fcf7dd8e",
+      "pinStatus": "tested-pin-pushed-terrabat-successor",
+      "receipt": "successor of 94ac068 (TerraBat METER + NUMERIC; implementation 77e3eaa on top of a9a22d5/5aabf29c, receipt b74cd91); npm run build clean; npm test 713/713 pass (708 after METER: 16 wrappers precharge proportional fuel/alloc; 713 after NUMERIC: scale-safe poisson underflow separation and extreme-span histogram binning, +5 regressions); no API/type changes; receipts docs/SIMON-TERRABAT-MATHS-METER-RECEIPT.md + SIMON-TERRABAT-MATHS-NUMERIC-RECEIPT.md",
+      "notes": "Sole writer of src/baby/maths/*; pure deterministic, no clock authority, no host-only operations. BABY_MATHS_LIBRARY (baby.maths@1) in contribution.pureLibraries = 16 callables with closed SimonType inputs/outputs over canonical families (statsx6, curves, predicatesx4, poisson, spring, gamutx3) plus per-callable overlays and maths.gamut; refusal probes L4-L5 cover unknown op/wrong type/out-of-range/non-finite. MATHS_FAILURE_CODES moved to src/baby/maths/failures.ts (single source, re-exported via index). Central registration left to integration."
+    },
+    {
+      "id": "baby-connect",
+      "package": "./baby/connect",
+      "entrypoints": ["./baby/connect", "./baby/connect/live", "./live-host"],
+      "dependsOn": ["core", "shared"],
+      "pin": "ca4fc11c199fdcaa4b0d46839cdaa8c3c124274a",
+      "pinStatus": "tested-pin-pushed-terrabat-successor",
+      "receipt": "successor of f11bde1/4ef2209 (R1/R2 + TerraBat pitchBend minter key drop + remaining repairs); npm run build clean; npm test 624/624 pass. TerraBat: SharedClock.pollDue lateness transport-relative; snapshots transportSeconds/audioSample/videoFrame/lightingCueSeconds integrate live tempo; ParamRegistry maxParams 256 PARAM_BUDGET, apply refuses NaN NOT_FINITE zero effects, toggle 0|1 TOGGLE_VALUE, enum integer choice index ENUM_INDEX, moveControl NaN zero effects; PerformanceConsole replay safeStop no double-increment, blackoutAtLevel canonical rational. R1/R2 semantics retained: one-dot capability names + createConnectHost grant executors, LIVE_ENVELOPE_LIMITS parity, lossless presence has_* record, real armCountIn 1-vs-4-bar, BoundedReceiptLog; envelope/validator/fixture unchanged.",
+      "notes": "Owns SharedClock, ParamRegistry and simon.connect.live-envelope.v1; no parallel registry; no unsafe pure mutators. Installed registry exposes baby.connect@1 4 pure ops + cap.baby.connect 7 granted host-scoped action adapters."
+    },
+    {
+      "id": "baby-sound",
+      "package": "./baby/sound",
+      "entrypoints": ["./baby/sound"],
+      "dependsOn": ["core", "shared"],
+      "contractDependency": "baby-connect (simon.connect.live-envelope.v1; no runtime import)",
+      "pin": "faf61f2c64ba858cdaddf04497aab6ac3664f971",
+      "pinStatus": "tested-pin-pushed-terrabat-successor",
+      "receipt": "successor of 4a8de01 (implementation 809ee3ed30b0af70562fd5dbf105751950988a9b + receipt/evidence faf61f2); npm test 465/465 pass; doctor ok; creative 5/5; TerraBat fixes: (1) queue underflow safety-full normal admission both policies -> structured queue_full, safety never sacrificed, emergency all-notes-off/accounting intact; (2) canonical arrivalOrder comparator parity offset->priority->seq->explicit signed arrivalOrder->id, 5/5 tie pairs match Connect compareLiveEnvelopes at f11bde1; (3) requireCap enforces canonical manifest effect per capability (wrong-effect denied before mutation/actionsUsed, undefined allowedEffects preserved); interop at Connect f11bde1 committed blob 100-vector fixture 0 mismatches + 99-case admission parity 0 mismatches + gate parity + browser worklet ok; no DSP/safety semantics lost; receipt docs/SIMON-SOUND-REPAIR-002-RECEIPT.md §9.7 + docs/evidence/simon-03-terrabat-*",
+      "notes": "BABY_SOUND_CONTRIBUTION.capabilities = real REALTIME_CONTROL_MANIFEST (13 capabilities incl. get_state/get_contract) with overlays; grant refusal + accepted check->plan->run proven; explicit safety accounting identities; canonical admission bounds shared with Connect (sourceId/id 128, priority |p|<=1e6, offset<=8192, stale<=480000, pitchBend key rejection, raw-type guard); host queue limits documented separately (capacity 512/4096, reserve 64, quantum 128, LRU sources 128/1024 evicting); schema-absent legacy path separate; no new top-level exports; no cross-branch runtime import of Connect."
+    },
+    {
+      "id": "baby-graphics",
+      "package": "./baby/graphics",
+      "entrypoints": ["./baby/graphics"],
+      "dependsOn": ["core", "shared", "baby-maths"],
+      "pin": "23f5decdc4f7f3b7306986438854132e32a0aeb0",
+      "pinStatus": "tested-pin-pushed-terrabat-successor",
+      "r1BaselinePin": "3b1170996fc1f876bd5a8499ba326b7addccf862",
+      "testedImplementationPin": "b78b8d96fb467a5ebbeb88c73c02ddb79d81555d",
+      "receipt": "qualified descendant of aa04aa2/prefreeze + R1 baseline 3b11709 (ancestry verified). TerraBat repair tested impl b78b8d96fb467a5ebbeb88c73c02ddb79d81555d (head 23f5decd adds receipt): npm test 610/610 pass, targeted 5/5; HatchPolygon degenerate zero-area refusal, MAX_HATCH_SCANS=4096 pre-loop bound, structured SIZE_LIMIT for subnormal/tiny spacing, ctx fuel/alloc metering across 5 consumers, material history count>=frames.length invariant; R1/prefreeze op surface (132) and canonical fixture preserved; receipt docs/baby/SIMON-TERRABAT-GRAPHICS-HATCH-RECEIPT.md.",
+      "notes": "Preserve distinct provenance: R1 baseline pin 3b11709 and qualified prefreeze descendant aa04aa2 (non-release integration only). Canonical baby/maths-001 retained; Graphics local S1 Laplacian/S2 bilinear helpers in material.ts flagged for post-freeze Maths consolidation (drop copies then; preserve diffusion alpha <=0.18 vs r<=0.25). material_controls returns baby.graphics.material_controls.v1 semantic descriptors (normalized 0..1, units/mappings/defaults), NOT a Connect ParamRegistry snapshot; host mapping needed; no second registry/clock."
+    }
+  ],
+  "compatibilityMatrix": [
+    { "id": "core-only", "modules": ["core"], "expectNoBaby": true },
+    { "id": "core-maths", "modules": ["core", "baby-maths"], "forbiddenFrameworks": ["connect", "sound", "graphics"] },
+    { "id": "core-maths-graphics", "modules": ["core", "baby-maths", "baby-graphics"], "forbiddenFrameworks": ["connect", "sound"] },
+    { "id": "core-maths-connect", "modules": ["core", "baby-maths", "baby-connect"], "forbiddenFrameworks": ["sound", "graphics"] },
+    { "id": "core-maths-sound", "modules": ["core", "baby-maths", "baby-sound"], "forbiddenFrameworks": ["connect", "graphics"] },
+    { "id": "full-suite", "modules": ["core", "baby-maths", "baby-connect", "baby-sound", "baby-graphics"], "forbiddenFrameworks": [] }
+  ],
+  "knownMergeHazards": [
+    "All four specialist branches fork from older main ancestors (merge-bases c358c6d/520bef2/89cf1a1/cfd26bc) and are hundreds of commits behind baseline 97940851; never merge the branch heads wholesale onto baseline. Port each branch's own delta (merge-base..branch) or rebase onto 97940851.",
+    "Package.json on all four branches removes build:greyhound relative to newer baseline; integration must keep baseline package.json and add only new export entries.",
+    "baby-graphics and baby-maths both modify src/baby/maths/index.ts and tests/baby_maths_contribution.test.ts; resolve to canonical baby-maths versions.",
+    "baby-sound and baby-connect both modify package.json; keep baseline plus Connect live entries plus any Sound realtime scripts after review.",
+    "Specialist branch tests were run on older baselines, not on 97940851; integrated tests must be rerun on integration/simon-0.2."
+  ],
+  "blockers": [
+    "Independent review by Lucy required before any release; main/release/publishing/POST expansion/final freeze remain unauthorized and untouched.",
+    "The historical integration revision contains a research prototype with no explicit source license. The main review candidate excludes the prototype and its introducing commit. Its voicing test uses the recorded token counts. See tests/fixtures/PROVENANCE.md."
+  ]
+}

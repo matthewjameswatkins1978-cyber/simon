@@ -1,0 +1,28 @@
+{
+  "study": "unmixing-machine",
+  "source": "velvetFunkScore",
+  "sampleRate": 22050,
+  "fftSize": 4096,
+  "hopSize": 1024,
+  "reconstructionError": 5.3734794391857577e-14,
+  "meanHarmonicShareActive": 0.4926666044857481,
+  "transients": {
+    "mix": 128,
+    "harmonic": 128,
+    "percussive": 84
+  },
+  "crestFactorDb": {
+    "harmonic": 13.569025860833072,
+    "percussive": 19.108054937364056
+  },
+  "rms": {
+    "mix": 0.15109394485614858,
+    "harmonic": 0.10998031994571793,
+    "percussive": 0.07286862754368656
+  },
+  "centroidHz": {
+    "mix": 850.5582056420261,
+    "harmonic": 614.4807677607023,
+    "percussive": 1560.5592011249328
+  }
+}

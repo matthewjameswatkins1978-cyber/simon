@@ -1,0 +1,442 @@
+{
+  "schema": "simon.bench.baseline.v0.2",
+  "generatedAt": "2026-12-24T14:38:26.661Z",
+  "checkout": {
+    "root": "F:\\Projects\\simon-bench-baseline",
+    "headSha": "97940851e41d95d380c350f68196e0b6664bdaec",
+    "branch": "HEAD",
+    "trackedClean": true,
+    "untrackedNote": "Untracked harness/evidence files may be present in the isolated measurement checkout; tracked source files are unmodified."
+  },
+  "environment": {
+    "platform": "win32",
+    "arch": "x64",
+    "osRelease": "10.0.26320",
+    "cpuModel": "AMD Ryzen 9 3900X 12-Core Processor            ",
+    "cpuCount": 24,
+    "totalMemGiB": 31.9,
+    "node": "v24.22.3",
+    "v8": "13.6.233.17-node.63",
+    "flags": {
+      "warmup": 3,
+      "samplesPerMeasurement": 7
+    },
+    "concurrencyNote": "Measured on the shared Windows host while other Pi agent sessions were running; not a quiet-machine or isolated container. Spread (min/max) is reported; compare like-for-like medians, not inflated precision.",
+    "scopeNote": "In-process warm timings use performance.now(); cold import timings spawn a fresh Node process per sample and therefore include process startup. No physical MIDI/audio latency or A/V playback is claimed."
+  },
+  "coldImportMs": {
+    "embedded": {
+      "n": 7,
+      "warmup": 3,
+      "medianMs": 18.4172,
+      "minMs": 17.6537,
+      "maxMs": 18.8717,
+      "samplesMs": [
+        18.5555,
+        18.4172,
+        18.2993,
+        17.9622,
+        17.6537,
+        18.5726,
+        18.8717
+      ]
+    },
+    "runtime": {
+      "n": 7,
+      "warmup": 3,
+      "medianMs": 20.4482,
+      "minMs": 19.478,
+      "maxMs": 21.1397,
+      "samplesMs": [
+        20.84,
+        20.4482,
+        19.478,
+        19.7501,
+        21.1397,
+        19.8412,
+        20.7209
+      ]
+    },
+    "runtimeHost": {
+      "n": 7,
+      "warmup": 3,
+      "medianMs": 22.2231,
+      "minMs": 21.4494,
+      "maxMs": 24.147,
+      "samplesMs": [
+        21.926,
+        22.8149,
+        23.3858,
+        21.4494,
+        24.147,
+        21.741,
+        22.2231
+      ]
+    },
+    "coreHost": {
+      "n": 7,
+      "warmup": 3,
+      "medianMs": 23.9274,
+      "minMs": 23.3281,
+      "maxMs": 25.0315,
+      "samplesMs": [
+        23.9274,
+        23.8345,
+        23.3281,
+        23.912,
+        25.0315,
+        24.0606,
+        24.1124
+      ]
+    },
+    "authoringDefault": {
+      "n": 7,
+      "warmup": 3,
+      "medianMs": 44.0417,
+      "minMs": 41.9845,
+      "maxMs": 45.7699,
+      "samplesMs": [
+        45.7699,
+        42.9205,
+        44.7001,
+        41.9845,
+        43.7856,
+        44.0417,
+        44.5748
+      ]
+    },
+    "registrationOnly": null
+  },
+  "discovery": {
+    "allFrameworkRegistry": {
+      "entry": "dist/src/baby/registry.js",
+      "coldImport": {
+        "n": 7,
+        "warmup": 3,
+        "medianMs": 103.6616,
+        "minMs": 101.3294,
+        "maxMs": 112.2227,
+        "samplesMs": [
+          112.2227,
+          112.1541,
+          108.747,
+          102.5306,
+          103.6616,
+          101.3294,
+          103.4179
+        ]
+      },
+      "catalogueBuild": {
+        "n": 7,
+        "warmup": 3,
+        "medianMs": 4.8804,
+        "minMs": 3.4786,
+        "maxMs": 6.294,
+        "samplesMs": [
+          6.294,
+          5.1788,
+          4.8804,
+          5.8297,
+          4.2518,
+          3.6864,
+          3.4786
+        ]
+      },
+      "counts": {
+        "modules": 16,
+        "entries": 249,
+        "contracts": 249,
+        "docs": 16
+      },
+      "catalogueJsonChars": 238404
+    }
+  },
+  "coreTimings": {
+    "describe": {
+      "timing": {
+        "n": 7,
+        "warmup": 3,
+        "medianMs": 0.0238,
+        "minMs": 0.0224,
+        "maxMs": 0.0303,
+        "samplesMs": [
+          0.028,
+          0.026,
+          0.0303,
+          0.0238,
+          0.0224,
+          0.0229,
+          0.0237
+        ]
+      },
+      "chars": 4251
+    },
+    "fixtures": [
+      {
+        "id": "W1",
+        "file": "examples/w1_turtle_star.simon",
+        "check": {
+          "n": 7,
+          "warmup": 3,
+          "medianMs": 1.0342,
+          "minMs": 0.7029,
+          "maxMs": 2.136,
+          "samplesMs": [
+            1.2378,
+            1.129,
+            0.8839,
+            2.136,
+            0.7029,
+            0.8561,
+            1.0342
+          ]
+        },
+        "plan": {
+          "n": 7,
+          "warmup": 3,
+          "medianMs": 0.8623,
+          "minMs": 0.536,
+          "maxMs": 0.9817,
+          "samplesMs": [
+            0.6741,
+            0.8947,
+            0.9203,
+            0.9817,
+            0.6497,
+            0.8623,
+            0.536
+          ]
+        },
+        "hostRun": {
+          "n": 7,
+          "warmup": 3,
+          "medianMs": 0.4665,
+          "minMs": 0.3522,
+          "maxMs": 0.5637,
+          "samplesMs": [
+            0.3556,
+            0.3526,
+            0.5141,
+            0.5637,
+            0.4665,
+            0.5016,
+            0.3522
+          ]
+        },
+        "fuelUsed": 776
+      },
+      {
+        "id": "W2",
+        "file": "examples/w2_music_pattern.simon",
+        "check": {
+          "n": 7,
+          "warmup": 3,
+          "medianMs": 1.2103,
+          "minMs": 1.1032,
+          "maxMs": 1.7796,
+          "samplesMs": [
+            1.353,
+            1.2825,
+            1.1032,
+            1.2103,
+            1.1521,
+            1.128,
+            1.7796
+          ]
+        },
+        "plan": {
+          "n": 7,
+          "warmup": 3,
+          "medianMs": 0.3023,
+          "minMs": 0.294,
+          "maxMs": 0.3705,
+          "samplesMs": [
+            0.294,
+            0.299,
+            0.3229,
+            0.2962,
+            0.3205,
+            0.3023,
+            0.3705
+          ]
+        },
+        "hostRun": {
+          "n": 7,
+          "warmup": 3,
+          "medianMs": 0.075,
+          "minMs": 0.0544,
+          "maxMs": 0.0876,
+          "samplesMs": [
+            0.0544,
+            0.0556,
+            0.0593,
+            0.0876,
+            0.075,
+            0.0782,
+            0.082
+          ]
+        },
+        "fuelUsed": 295
+      },
+      {
+        "id": "W3",
+        "file": "examples/w3_stateful_counter.simon",
+        "check": {
+          "n": 7,
+          "warmup": 3,
+          "medianMs": 0.7275,
+          "minMs": 0.6727,
+          "maxMs": 1.6499,
+          "samplesMs": [
+            0.8054,
+            0.6769,
+            0.6727,
+            0.9456,
+            0.7275,
+            0.6942,
+            1.6499
+          ]
+        },
+        "plan": {
+          "n": 7,
+          "warmup": 3,
+          "medianMs": 0.0653,
+          "minMs": 0.0573,
+          "maxMs": 0.1033,
+          "samplesMs": [
+            0.1033,
+            0.0653,
+            0.0868,
+            0.0694,
+            0.0634,
+            0.0589,
+            0.0573
+          ]
+        },
+        "hostRun": {
+          "n": 7,
+          "warmup": 3,
+          "medianMs": 0.0707,
+          "minMs": 0.0303,
+          "maxMs": 0.076,
+          "samplesMs": [
+            0.0303,
+            0.0707,
+            0.0735,
+            0.0544,
+            0.0702,
+            0.076,
+            0.0735
+          ]
+        },
+        "fuelUsed": 80
+      },
+      {
+        "id": "W4",
+        "file": "examples/w4_physics_oscillator.simon",
+        "check": {
+          "n": 7,
+          "warmup": 3,
+          "medianMs": 1.3916,
+          "minMs": 0.943,
+          "maxMs": 1.8919,
+          "samplesMs": [
+            1.6833,
+            1.5174,
+            1.3173,
+            1.8919,
+            0.943,
+            1.2827,
+            1.3916
+          ]
+        },
+        "plan": {
+          "n": 7,
+          "warmup": 3,
+          "medianMs": 0.3461,
+          "minMs": 0.3304,
+          "maxMs": 0.4981,
+          "samplesMs": [
+            0.4981,
+            0.4009,
+            0.3461,
+            0.3343,
+            0.3304,
+            0.3412,
+            0.3642
+          ]
+        },
+        "hostRun": {
+          "n": 7,
+          "warmup": 3,
+          "medianMs": 0.0348,
+          "minMs": 0.0288,
+          "maxMs": 0.0865,
+          "samplesMs": [
+            0.0348,
+            0.0564,
+            0.0374,
+            0.0303,
+            0.0288,
+            0.0308,
+            0.0865
+          ]
+        },
+        "fuelUsed": 2559
+      },
+      {
+        "id": "W5",
+        "file": "examples/w5_data_transform.simon",
+        "check": {
+          "n": 7,
+          "warmup": 3,
+          "medianMs": 1.6178,
+          "minMs": 1.4282,
+          "maxMs": 2.379,
+          "samplesMs": [
+            1.5932,
+            2.379,
+            1.6178,
+            1.4962,
+            1.4282,
+            2.3651,
+            1.6338
+          ]
+        },
+        "plan": {
+          "n": 7,
+          "warmup": 3,
+          "medianMs": 0.3142,
+          "minMs": 0.2511,
+          "maxMs": 0.5965,
+          "samplesMs": [
+            0.3287,
+            0.3204,
+            0.5965,
+            0.2511,
+            0.3142,
+            0.3032,
+            0.2511
+          ]
+        },
+        "hostRun": {
+          "n": 7,
+          "warmup": 3,
+          "medianMs": 0.0237,
+          "minMs": 0.0178,
+          "maxMs": 0.0297,
+          "samplesMs": [
+            0.0178,
+            0.0207,
+            0.0237,
+            0.029,
+            0.0297,
+            0.0272,
+            0.0179
+          ]
+        },
+        "fuelUsed": 396
+      }
+    ]
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "kind": "baby.maths.sound-theory-vectors.v1",
+  "authority": "SIMON-MATHS-CREATIVE-SUPPORT-003",
+  "consumer": "SIMON-SOUND-THEORY-INSTRUMENTS-002",
+  "precision": "double; use 1e-9 cents and 1e-12 relative tolerances for transcendental round trips",
+  "conventions": {
+    "pitchClass": "C=0, C#=1, ..., B=11; pc = ((x % 12) + 12) % 12; MIDI C4=60, pc=midi%12",
+    "tuning": "cents = 1200*log2(ratio), ratio = 2^(cents/1200), ratio > 0 finite",
+    "normalOrder": "ascending circular rotations; minimum total span (last-first); ties broken by Forte left-packed rule (smallest first-to-second, then first-to-third, ...)",
+    "primeForm": "normal-order the set and its inversion (-x mod 12); transpose each winner to start at 0; take the lexicographically smaller vector. Forte and Rahn/Straus differ on exactly six set classes (5-20, 6-Z29, 6-31, 7-Z18, 7-20, 8-26); this artifact follows Forte and avoids those contested sets.",
+    "intervalClassVector": "array [ic1, ic2, ic3, ic4, ic5, ic6]; unordered pairs; ic = min(d, 12-d); sum = C(k,2); invariant under transposition and inversion",
+    "twelveToneMatrix": "validate 12 distinct PCs; normalise input so P0 starts at 0; P_n = P0+n, I_n = n-P0 (mod 12); M[r][c] = (P0[c]-P0[r]) mod 12; top row = P0 left-to-right; left column = I0 top-to-bottom; row r is P_{M[r][0]} and column c is I_{M[0][c]}, labels by first PC; R_n = reverse(P_n), RI_n = reverse(I_n); R_n need not start on n",
+    "voiceLeading": "equal cardinality K; L1 octave-free pitch-class cost c(a,b)=min(|a-b|, 12-|a-b|), assignment cost = min over bijections of sum c; Hamming cost is 0 for equal PCs else 1, minimised by K minus maximum bipartite matching of equal PCs; registered MIDI heights use |p-q| without modulo"
+  },
+  "tuning": {
+    "ratioToCents": [
+      { "ratio": 2, "cents": 1200 },
+      { "ratio": 1.5, "cents": 701.9550008653874 },
+      { "ratio": 1.25, "cents": 386.3137138648348 },
+      { "ratio": 3, "cents": 1901.9550008653873 }
+    ],
+    "centsToRatio": [
+      { "cents": 1200, "ratio": 2 },
+      { "cents": 701.9550008653874, "ratio": 1.5 },
+      { "cents": 100, "ratio": 1.0594630943592953 },
+      { "cents": 0, "ratio": 1 },
+      { "cents": -1200, "ratio": 0.5 }
+    ]
+  },
+  "pitchClassSets": [
+    { "input": [0, 4, 7], "primeForm": [0, 3, 7], "intervalClassVector": [0, 0, 1, 1, 1, 0] },
+    { "input": [9, 0, 4], "primeForm": [0, 3, 7], "intervalClassVector": [0, 0, 1, 1, 1, 0] },
+    { "input": [0, 1, 2, 3], "primeForm": [0, 1, 2, 3], "intervalClassVector": [3, 2, 1, 0, 0, 0] },
+    { "input": [0, 2, 4, 7, 9], "primeForm": [0, 2, 4, 7, 9], "intervalClassVector": [0, 3, 2, 1, 4, 0] },
+    { "input": [0, 2, 4, 5, 7, 9, 11], "primeForm": [0, 1, 3, 5, 6, 8, 10], "intervalClassVector": [2, 5, 4, 3, 6, 1] },
+    { "input": [0, 2, 4, 6, 8, 10], "primeForm": [0, 2, 4, 6, 8, 10], "intervalClassVector": [0, 6, 0, 6, 0, 3] }
+  ],
+  "twelveTone": {
+    "normalisedRowP0": [0, 2, 4, 7, 9, 11, 1, 3, 5, 6, 8, 10],
+    "I0": [0, 10, 8, 5, 3, 1, 11, 9, 7, 6, 4, 2],
+    "P5": [5, 7, 9, 0, 2, 4, 6, 8, 10, 11, 1, 3],
+    "I5": [5, 3, 1, 10, 8, 6, 4, 2, 0, 11, 9, 7],
+    "R0": [10, 8, 6, 5, 3, 1, 11, 9, 7, 4, 2, 0],
+    "RI0": [2, 4, 6, 7, 9, 11, 1, 3, 5, 8, 10, 0],
+    "matrix": [
+      [0, 2, 4, 7, 9, 11, 1, 3, 5, 6, 8, 10],
+      [10, 0, 2, 5, 7, 9, 11, 1, 3, 4, 6, 8],
+      [8, 10, 0, 3, 5, 7, 9, 11, 1, 2, 4, 6],
+      [5, 7, 9, 0, 2, 4, 6, 8, 10, 11, 1, 3],
+      [3, 5, 7, 10, 0, 2, 4, 6, 8, 9, 11, 1],
+      [1, 3, 5, 8, 10, 0, 2, 4, 6, 7, 9, 11],
+      [11, 1, 3, 6, 8, 10, 0, 2, 4, 5, 7, 9],
+      [9, 11, 1, 4, 6, 8, 10, 0, 2, 3, 5, 7],
+      [7, 9, 11, 2, 4, 6, 8, 10, 0, 1, 3, 5],
+      [6, 8, 10, 1, 3, 5, 7, 9, 11, 0, 2, 4],
+      [4, 6, 8, 11, 1, 3, 5, 7, 9, 10, 0, 2],
+      [2, 4, 6, 9, 11, 1, 3, 5, 7, 8, 10, 0]
+    ]
+  },
+  "voiceLeading": [
+    { "from": [0, 4, 7], "to": [11, 3, 6], "l1PitchClass": 3, "hamming": 3 },
+    { "from": [0, 4, 7], "to": [0, 5, 9], "l1PitchClass": 3, "hamming": 2 },
+    { "from": [0, 4, 7], "to": [0, 4, 9], "l1PitchClass": 2, "hamming": 1 },
+    { "from": [0, 4, 7, 11], "to": [2, 5, 7, 9], "l1PitchClass": 5, "hamming": 3 }
+  ]
+}

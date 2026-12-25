@@ -8,7 +8,12 @@ import assert from "node:assert/strict";
 
 import { check } from "../src/core/checker.js";
 import { REFERENCE_MANIFEST } from "../src/host/reference-capabilities.js";
-import { BABY_MATHS_CONTRIBUTION, MATHS_FAILURE_CODES } from "../src/baby/maths/index.js";
+import {
+  BABY_MATHS_CONTRIBUTION,
+  BABY_MATHS_LIBRARY,
+  MATHS_FAILURE_CODES,
+  MATHS_FUNCTIONS,
+} from "../src/baby/maths/index.js";
 
 test("C1: contribution is frozen plain data with the maths identity", () => {
   const c = BABY_MATHS_CONTRIBUTION;
@@ -22,6 +27,13 @@ test("C1: contribution is frozen plain data with the maths identity", () => {
     "maths.vecmat",
     "maths.stats",
     "maths.signal",
+    "maths.correlation",
+    "maths.control_transfer",
+    "maths.clock_estimation",
+    "maths.curves",
+    "maths.planar_predicates",
+    "maths.poisson_disc",
+    "maths.spring",
     "maths.explain",
     "maths.export",
     "maths.control",
@@ -29,11 +41,24 @@ test("C1: contribution is frozen plain data with the maths identity", () => {
     "maths.trace",
     "maths.beat",
     "maths.filter",
+    "maths.gamut",
   ];
-  assert.equal(c.pureLibraries.length, 0, "no competing registry: facade wiring is Antigravity's");
+  assert.equal(
+    c.pureLibraries.length,
+    1,
+    "one shared PureLibrary rides the contribution (Graphics wrapper pattern); central facade wiring stays Antigravity's"
+  );
+  assert.equal(c.pureLibraries[0]!.id, "baby.maths");
+  assert.equal(c.pureLibraries[0]!.version, "1");
+  assert.ok(Object.isFrozen(c.pureLibraries[0]!.functions), "functions frozen");
   assert.ok(Object.isFrozen(c));
-  assert.deepEqual(JSON.parse(JSON.stringify(c)), c, "JSON round trip");
-  assert.equal(Object.keys(c.overlays).length, expectedFamilies.length);
+  const plain = { framework: c.framework, overlays: c.overlays, docs: c.docs, examples: c.examples };
+  assert.deepEqual(JSON.parse(JSON.stringify(plain)), plain, "JSON round trip of plain data");
+  assert.equal(
+    Object.keys(c.overlays).length,
+    expectedFamilies.length + MATHS_FUNCTIONS.length,
+    "family overlays plus one overlay per callable"
+  );
   // every family declared in the maths lane has an overlay with guarantees
   for (const id of expectedFamilies) {
     const overlay = c.overlays[id];
@@ -47,7 +72,7 @@ test("C1: contribution is frozen plain data with the maths identity", () => {
 
 test("C2: contribution Layer C examples are executable Simon sources, not concepts", () => {
   for (const example of BABY_MATHS_CONTRIBUTION.examples) {
-    const result = check(example.source, { manifest: REFERENCE_MANIFEST, libraries: [] });
+    const result = check(example.source, { manifest: REFERENCE_MANIFEST, libraries: [BABY_MATHS_LIBRARY] });
     assert.equal(
       result.status,
       example.expectedStatus,
@@ -82,7 +107,31 @@ test("C3: module surface re-export is complete (index pulls every engine)", asyn
     "vecAdd",
     "matInv",
     "summarize",
+    "quantile",
+    "percentiles",
+    "gamutMapOklch",
+    "isInSrgbGamut",
+    "oklchToSrgb",
+    "srgbToOklch",
+    "validatedOklch",
     "fftReal",
+    "pearsonCorrelation",
+    "autocorrelation",
+    "meanConfidenceInterval",
+    "applyControlCurve",
+    "smoothOnePole",
+    "softPickupGate",
+    "estimateClockDriftTheilSen",
+    "smoothBpmObservations",
+    "resamplePolyline",
+    "samplePoissonDisc2D",
+    "springTrajectory",
+    "orient2d",
+    "segmentIntersection",
+    "polylineIntersections",
+    "polygonAreaAndWinding",
+    "pointInPolygon",
+    "removeDegenerateEdges",
     "explainGradient",
     "toCsv",
     "toJsonEvidence",

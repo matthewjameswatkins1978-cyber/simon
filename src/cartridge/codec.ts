@@ -105,22 +105,61 @@ function checkCleanData(
     return;
   }
   seen.add(v);
-  if (Array.isArray(v)) {
-    for (let i = 0; i < v.length; i++) {
-      checkCleanData(v[i], `${path}[${i}]`, seen, issues, depth + 1);
-    }
-  } else if (isPlainRecord(v)) {
-    for (const k of Object.keys(v)) {
-      if (FORBIDDEN_KEYS.has(k)) {
-        issues.push({ code: "FORBIDDEN_KEY", path: `${path}.${k}`, message: `Forbidden property key '${k}'` });
-        continue;
+  try {
+    if (Array.isArray(v)) {
+      for (const key of Reflect.ownKeys(v)) {
+        if (key === "length") continue;
+        if (typeof key === "symbol") {
+          issues.push({ code: "INVALID_SCHEMA", path, message: `Symbol property key at ${path} is not allowed` });
+          continue;
+        }
+        if (!/^(0|[1-9]\d*)$/.test(key) || Number(key) >= v.length) {
+          issues.push({ code: "INVALID_SCHEMA", path, message: `Non-index array property '${key}' at ${path}` });
+        }
       }
-      checkCleanData(v[k], `${path}.${k}`, seen, issues, depth + 1);
+      for (let i = 0; i < v.length; i++) {
+        const desc = Object.getOwnPropertyDescriptor(v, String(i));
+        if (!desc) {
+          issues.push({ code: "INVALID_SCHEMA", path: `${path}[${i}]`, message: `Missing array element at ${path}[${i}]` });
+          continue;
+        }
+        if ("get" in desc || "set" in desc) {
+          issues.push({ code: "INVALID_SCHEMA", path: `${path}[${i}]`, message: `Accessor getter/setter forbidden at ${path}[${i}]` });
+          continue;
+        }
+        if (!desc.enumerable) {
+          issues.push({ code: "INVALID_SCHEMA", path: `${path}[${i}]`, message: `Hidden non-enumerable property at ${path}[${i}]` });
+          continue;
+        }
+        checkCleanData(desc.value, `${path}[${i}]`, seen, issues, depth + 1);
+      }
+    } else if (isPlainRecord(v)) {
+      for (const key of Reflect.ownKeys(v)) {
+        if (typeof key === "symbol") {
+          issues.push({ code: "INVALID_SCHEMA", path, message: `Symbol property key at ${path} is not allowed` });
+          continue;
+        }
+        const desc = Object.getOwnPropertyDescriptor(v, key)!;
+        if ("get" in desc || "set" in desc) {
+          issues.push({ code: "INVALID_SCHEMA", path: `${path}.${key}`, message: `Accessor getter/setter forbidden at ${path}.${key}` });
+          continue;
+        }
+        if (!desc.enumerable) {
+          issues.push({ code: "INVALID_SCHEMA", path: `${path}.${key}`, message: `Hidden non-enumerable property at ${path}.${key}` });
+          continue;
+        }
+        if (FORBIDDEN_KEYS.has(key)) {
+          issues.push({ code: "FORBIDDEN_KEY", path: `${path}.${key}`, message: `Forbidden property key '${key}'` });
+          continue;
+        }
+        checkCleanData(desc.value, `${path}.${key}`, seen, issues, depth + 1);
+      }
+    } else {
+      issues.push({ code: "INVALID_SCHEMA", path, message: `Non-plain object prototype at ${path}` });
     }
-  } else {
-    issues.push({ code: "INVALID_SCHEMA", path, message: `Non-plain object prototype at ${path}` });
+  } finally {
+    seen.delete(v);
   }
-  seen.delete(v);
 }
 
 function failValidation(issues: CartridgeIssue[]): CartridgeValidationResult {
@@ -140,7 +179,7 @@ export function validateCartridge(
   }
 
   checkCleanData(raw, "$", new Set(), issues);
-  if (issues.some((i) => i.code === "FORBIDDEN_KEY")) {
+  if (issues.length > 0) {
     return failValidation(issues);
   }
 

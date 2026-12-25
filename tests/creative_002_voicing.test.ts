@@ -625,18 +625,13 @@ test("AI-first discovery, semantic contracts, packaging isolation, and BPE token
     assert.equal(text.includes("std.music_voicing"), false, `${entryPoint} must not bundle std.music_voicing`);
   }
 
-  // BPE token cost comparison: Simon std.music_voicing call vs manual DP prototype
-  const simonSrc = fs.readFileSync(path.resolve("examples/creative/06_voicing_four_part.simon"), "utf8");
-  const manualDpSrc = fs.readFileSync(
-    path.resolve("F:/Projects/simon-research-music/research/music/round6/prototypes/voicing.mjs"),
-    "utf8"
-  );
-  const simonO200k = encodeO200k(simonSrc).length;
-  const manualO200k = encodeO200k(manualDpSrc).length;
-  const simonCl100k = encodeCl100k(simonSrc).length;
-  const manualCl100k = encodeCl100k(manualDpSrc).length;
-  assert.ok(simonO200k < manualO200k);
-  assert.ok(simonCl100k < manualCl100k);
+  // Pinned manual-DP counts from docs/SIMON-CREATIVE-002-RECEIPT.md.
+  // The source prototype lacks an explicit licence. Recompute only the Simon side.
+  const simonSrc = fs.readFileSync(path.resolve("examples/creative/06_voicing_four_part.simon"), "utf8").replaceAll("\r\n", "\n");
+  const manualO200k = 7_026;
+  const manualCl100k = 7_045;
+  assert.ok(encodeO200k(simonSrc).length < manualO200k);
+  assert.ok(encodeCl100k(simonSrc).length < manualCl100k);
 });
 
 test("F01: complete pitch enumeration across partial octaves, negative/single-note registers, and boundaries", () => {

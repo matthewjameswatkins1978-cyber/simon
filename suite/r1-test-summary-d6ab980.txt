@@ -1,0 +1,12 @@
+SIMON-02-R1-MUMMY npm test at d6ab980bcf747a2233a38107580ddff906db5cc
+✔ W5: structured data filter/map/fold matches oracle (9.4747ms)
+✔ W6: targeted modification, typed hole repair, and invalid program diagnostics (13.0143ms)
+ℹ tests 1095
+ℹ suites 0
+ℹ pass 1095
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 69138.2835
+

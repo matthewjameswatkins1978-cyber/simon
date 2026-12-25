@@ -9,6 +9,8 @@ import { TYPE_NUM, TYPE_TEXT, type PureLibrary } from "../../core/types.js";
 import type { BabyFrameworkContribution } from "../shared/contracts.js";
 import { FACTORY_PRESETS, clamp01 } from "./presets.js";
 import { BABY_SOUND_CREATIVE_CONTRACTS } from "./contracts.js";
+import { THEORY_CAPABILITIES, searchTheoryCapabilities } from "./theory/index.js";
+import { REALTIME_CONTROL_MANIFEST } from "../../host/baby-sound-realtime-controls.js";
 
 export const STD_BABY_SOUND: PureLibrary = {
   id: "baby.sound",
@@ -47,6 +49,28 @@ export const STD_BABY_SOUND: PureLibrary = {
       impl: (_args, ctx) => { ctx.burnFuel(1); return 64; },
     },
     {
+      name: "sound.theory_capability_count",
+      library: "baby.sound",
+      version: "1",
+      params: [],
+      returnType: TYPE_NUM,
+      summary: "Number of searchable machine-readable musical-theory capabilities",
+      impl: (_args, ctx) => { ctx.burnFuel(1); return THEORY_CAPABILITIES.length; },
+    },
+    {
+      name: "sound.theory_search_count",
+      library: "baby.sound",
+      version: "1",
+      params: [{ name: "query", type: TYPE_TEXT }],
+      returnType: TYPE_NUM,
+      summary: "Deterministic count of theory capabilities matching a text query",
+      impl: ([qRaw], ctx) => {
+        ctx.burnFuel(2);
+        if (typeof qRaw !== "string") throw new DataBoundaryError("INVALID_ARGUMENT", "query must be text");
+        return searchTheoryCapabilities(qRaw, 12).matches.length;
+      },
+    },
+    {
       name: "sound.preset_category",
       library: "baby.sound",
       version: "1",
@@ -67,10 +91,28 @@ const SOUND_OVERLAYS: BabyFrameworkContribution["overlays"] = Object.fromEntries
   BABY_SOUND_CREATIVE_CONTRACTS.map((c) => [c.componentId, { creative: c }]),
 ) as BabyFrameworkContribution["overlays"];
 
+/** Common-catalogue overlays for the real realtime capability manifest (keyed by capability name). */
+const REALTIME_CAPABILITY_OVERLAYS: BabyFrameworkContribution["overlays"] = Object.fromEntries(
+  [...REALTIME_CONTROL_MANIFEST.capabilities.keys()].map((name) => [name, {
+    domains: ["sound", "realtime", "capabilities"],
+    guarantees: [
+      "Backed by the live RealtimeEngine control contract (path, group, kind, unit, min/max, step, options, current value, default, readOnly/access, updateRate, smoothingMs, description).",
+      "Host invocation is grant-checked: allowedCapabilities + allowedEffects (sound_realtime or control) + maxActions are enforced by createRealtimeControlHost/runner.",
+      "Discovery reports authority availability without granting permission; descriptors are compact and paginated by the shared library index.",
+    ],
+    failureCodes: [
+      "UNAUTHORIZED_CAPABILITY", "ACTION_LIMIT", "INVALID_ARGUMENT", "UNKNOWN_CONTROL",
+      "INVALID_CONTROL_VALUE", "READ_ONLY_CONTROL", "UNKNOWN_PATCH", "UNKNOWN_FX_PATCH",
+    ],
+    compositionNotes: "Use through a host with explicit grants. Discovery and control share the same engine descriptor/contract; no model runs in the realtime audio loop and no second clock or registry is created.",
+  }]),
+) as BabyFrameworkContribution["overlays"];
+
 export const BABY_SOUND_CONTRIBUTION: BabyFrameworkContribution = {
   framework: "sound",
   pureLibraries: [STD_BABY_SOUND],
-  overlays: SOUND_OVERLAYS,
+  capabilities: REALTIME_CONTROL_MANIFEST,
+  overlays: { ...SOUND_OVERLAYS, ...REALTIME_CAPABILITY_OVERLAYS },
   docs: [
     {
       symbolId: "baby.sound#sound.semantic_cutoff",
@@ -96,11 +138,43 @@ export const BABY_SOUND_CONTRIBUTION: BabyFrameworkContribution = {
         },
       ],
     },
+    {
+      symbolId: "baby.sound#sound.theory_capability_count",
+      explanation: "Baby Sound exposes a modular pure music-theory engine (tunings/scales, melody, functional/chromatic/jazz harmony, voice-leading/counterpoint, pitch-class sets, twelve-tone rows, rhythm/groove, style profiles, animation fold) plus host-owned offline instruments. Capability metadata is searchable and includes examples; analytical facts and interpretive labels are separated in every result.",
+      compositionNotes: "Use theory primitives for quantitative analysis, then select an explicit style profile for interpretation. Instruments are host-side offline renderers with bounded polyphony; no raw audio crosses the interpreter.",
+      diagnosticsHints: ["INVALID_CHORD", "INVALID_ROW", "UNKNOWN_PROFILE", "UNKNOWN_SCALE", "INVALID_EVENT", "POLYPHONY_LIMIT"],
+      examples: [
+        {
+          title: "Count searchable theory capabilities",
+          source: "on go() -> { state: num, actions: list<action> } = { state: sound.theory_capability_count(), actions: [] }",
+          libraries: ["baby.sound"],
+          capabilities: [],
+          event: "go",
+          expectedStatus: "valid",
+        },
+        {
+          title: "Search theory capabilities by query",
+          source: "on go() -> { state: num, actions: list<action> } = { state: sound.theory_search_count(\"twelve tone matrix\"), actions: [] }",
+          libraries: ["baby.sound"],
+          capabilities: [],
+          event: "go",
+          expectedStatus: "valid",
+        },
+      ],
+    },
   ],
   examples: [
     {
       title: "Baby Sound preset count smoke",
       source: "on go() -> { state: num, actions: list<action> } = { state: sound.preset_count(), actions: [] }",
+      libraries: ["baby.sound"],
+      capabilities: [],
+      event: "go",
+      expectedStatus: "valid",
+    },
+    {
+      title: "Baby Sound theory capability search smoke",
+      source: "on go() -> { state: num, actions: list<action> } = { state: sound.theory_search_count(\"modal profile\"), actions: [] }",
       libraries: ["baby.sound"],
       capabilities: [],
       event: "go",
@@ -140,3 +214,4 @@ export type { SyncopationReport } from "./groovebox.js";
 export type { CarrierSummary, SpectrumFrameView, SpectrumView } from "./ears.js";
 export type { DemoComposition } from "./composition.js";
 export { BABY_SOUND_CREATIVE_CONTRACTS } from "./contracts.js";
+export * from "./theory/index.js";

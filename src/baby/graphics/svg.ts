@@ -32,9 +32,9 @@ export const TYPE_ART = typeRecord({
   layers: typeList(TYPE_LAYER),
 });
 
-const MAX_SVG_CHARS = 200000;
+export const MAX_SVG_CHARS = 200000;
 
-function fmt(n: number): string {
+export function fmt(n: number): string {
   if (!Number.isFinite(n)) {
     throw new DataBoundaryError("INVALID_ARGUMENT", `svg export met non-finite coordinate ${n}`);
   }
@@ -43,7 +43,7 @@ function fmt(n: number): string {
   return s;
 }
 
-function esc(text: string): string {
+export function esc(text: string): string {
   return text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -79,19 +79,19 @@ function elSvg(e: ElRec, index: number): string {
       return `<${e.shape}${tag} points="${pts}" ${paint}${tf}/>`;
     }
     case "text":
-      return `<text${tag} x="${fmt(e.x)}" y="${fmt(e.y)}" font-size="${fmt(e.size)}" fill="${e.fill}" opacity="${fmt(e.opacity)}"${tf}>${esc(e.content)}</text>`;
+      return `<text${tag} x="${fmt(e.x)}" y="${fmt(e.y)}" font-size="${fmt(e.size)}" font-family="serif" fill="${e.fill}" opacity="${fmt(e.opacity)}"${tf}>${esc(e.content)}</text>`;
     default:
       throw new DataBoundaryError("INVALID_ARGUMENT", `svg export met unknown shape '${e.shape}'`);
   }
 }
 
-interface SceneRec {
+export interface SceneRec {
   kind: string;
   background: string;
   elements: ReadonlyArray<Record<string, unknown>>;
 }
 
-function sceneBody(scene: SceneRec, width: number, height: number, includeBackground = true): string[] {
+export function sceneBody(scene: SceneRec, width: number, height: number, includeBackground = true): string[] {
   const lines: string[] = [];
   if (includeBackground && scene.background !== "none") {
     lines.push(`<rect data-background="true" x="0" y="0" width="${fmt(width)}" height="${fmt(height)}" fill="${scene.background}"/>`);
@@ -100,13 +100,13 @@ function sceneBody(scene: SceneRec, width: number, height: number, includeBackgr
   return lines;
 }
 
-function wrapSvg(width: number, height: number, body: string[]): string {
+export function wrapSvg(width: number, height: number, body: string[], maxChars = MAX_SVG_CHARS): string {
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(width)}" height="${fmt(height)}" viewBox="0 0 ${fmt(width)} ${fmt(height)}">\n` +
     body.join("\n") +
     `\n</svg>\n`;
-  if (svg.length > MAX_SVG_CHARS) {
-    throw new DataBoundaryError("INVALID_ARGUMENT", `svg export would exceed ${MAX_SVG_CHARS} chars (${svg.length})`);
+  if (svg.length > maxChars) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `svg export would exceed ${maxChars} chars (${svg.length})`);
   }
   return svg;
 }

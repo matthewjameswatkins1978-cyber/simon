@@ -14,6 +14,8 @@ import type { ExecutableExample, ExtendedDoc } from "../../library/contract.js";
 import type { ContractOverlay } from "../../library/registry.js";
 import type { BabyFrameworkContribution } from "../shared/index.js";
 import { ALL_BUILTIN_COMPONENTS, CONNECT_BUILTIN_MANIFEST_DIGEST, TYPE_CONNECT_EVENT } from "./builtins.js";
+import { BABY_CONNECT_ADAPTERS, BABY_CONNECT_LIBRARY, TYPE_ENVELOPE_RECORD } from "./library.js";
+export { BABY_CONNECT_ADAPTERS, BABY_CONNECT_LIBRARY, TYPE_ENVELOPE_RECORD };
 
 // --- core model, validation, adapters -------------------------------------
 export * from "./types.js";
@@ -52,6 +54,7 @@ export * from "./project.js";
 export * from "./subpatch.js";
 export * from "./guidance.js";
 export * from "./record.js";
+export * from "./live/index.js";
 
 // ---------------------------------------------------------------------------
 // Shared failure codes surfaced by this framework (diagnoseWithContract channel)
@@ -190,15 +193,17 @@ const CONNECT_DOCS: readonly ExtendedDoc[] = Object.freeze([
 
 /**
  * Local `baby.connect` contribution: overlays for every built-in patchbay
- * component plus checked Layer C docs/examples. `pureLibraries` is empty for
- * now deliberately: the Simon-syntax facade requires central registry wiring
- * (Antigravity owns `src/library/`), and duplicating stdlib symbols here would
- * violate the single-source-of-truth invariant. The TS API above is the
- * complete Stage B surface.
+ * component plus checked Layer C docs/examples, plus the SIMON-callable
+ * projection of finite Connect operations (SIMON-02-INTEGRATE-001):
+ * `baby.connect@1` host-pure ops (structured refusals, no mutators, no
+ * transport access) and granted host adapter capabilities, projected through
+ * the shared registry pipeline — no parallel registry and no duplicated
+ * stdlib symbols. The TS API above remains the complete Stage B surface.
  */
 export const BABY_CONNECT_CONTRIBUTION: BabyFrameworkContribution = Object.freeze({
   framework: "connect" as const,
-  pureLibraries: [],
+  pureLibraries: [BABY_CONNECT_LIBRARY],
+  capabilities: BABY_CONNECT_ADAPTERS,
   overlays: builtinOverlays(),
   docs: CONNECT_DOCS,
   examples: CONNECT_EXAMPLES,

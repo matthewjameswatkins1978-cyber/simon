@@ -1,0 +1,180 @@
+{
+  "schema": "simon.suite.qualification.v0.2",
+  "baseline": {
+    "ref": "main",
+    "sha": "97940851e41d95d380c350f68196e0b6664bdaec",
+    "version": "0.1.0-exp",
+    "verifiedRemote": true
+  },
+  "integrationBranch": "integration/simon-0.2",
+  "manifestStatus": "prep",
+  "generatedAt": "2026-12-24T14:29:00.676Z",
+  "checks": [
+    {
+      "name": "zero runtime dependencies",
+      "ok": true,
+      "detail": "package.json has no dependencies field"
+    },
+    {
+      "name": "src/core has no node:* imports",
+      "ok": true,
+      "detail": "20 files clean"
+    },
+    {
+      "name": "src/host has no node:* imports",
+      "ok": true,
+      "detail": "15 files clean"
+    },
+    {
+      "name": "manifest schema",
+      "ok": true,
+      "detail": "simon.suite.manifest.v0.2"
+    },
+    {
+      "name": "manifest pins are 40-hex",
+      "ok": true,
+      "detail": "core:97940851 baby-maths:4ba22c0c baby-connect:baf99548 baby-sound:7e2b7b33 baby-graphics:76282c0d"
+    },
+    {
+      "name": "candidate order Maths->Connect->Sound->Graphics",
+      "ok": true,
+      "detail": "baby-maths -> baby-connect -> baby-sound -> baby-graphics"
+    },
+    {
+      "name": "core-only bundle loads no Baby framework",
+      "ok": true,
+      "detail": "0 baby inputs"
+    },
+    {
+      "name": "baby/registration bundle loads no other Baby framework",
+      "ok": true,
+      "detail": "none"
+    },
+    {
+      "name": "baby-maths bundle loads no other Baby framework",
+      "ok": true,
+      "detail": "none"
+    },
+    {
+      "name": "baby-connect bundle loads no other Baby framework",
+      "ok": true,
+      "detail": "none"
+    },
+    {
+      "name": "baby-sound bundle loads no other Baby framework",
+      "ok": true,
+      "detail": "none"
+    },
+    {
+      "name": "baby-graphics bundle loads no other Baby framework",
+      "ok": true,
+      "detail": "none"
+    },
+    {
+      "name": "combination core-only loads exactly core",
+      "ok": true,
+      "detail": "loaded=[] missing=[] unexpected=[]"
+    },
+    {
+      "name": "combination core-maths loads exactly baby-maths",
+      "ok": true,
+      "detail": "loaded=[baby-maths] missing=[] unexpected=[]"
+    },
+    {
+      "name": "combination core-maths-connect loads exactly baby-maths+baby-connect",
+      "ok": true,
+      "detail": "loaded=[baby-maths,baby-connect] missing=[] unexpected=[]"
+    },
+    {
+      "name": "combination core-maths-sound loads exactly baby-maths+baby-sound",
+      "ok": true,
+      "detail": "loaded=[baby-maths,baby-sound] missing=[] unexpected=[]"
+    },
+    {
+      "name": "combination full-suite loads exactly baby-maths+baby-connect+baby-sound+baby-graphics",
+      "ok": true,
+      "detail": "loaded=[baby-maths,baby-connect,baby-sound,baby-graphics] missing=[] unexpected=[]"
+    },
+    {
+      "name": "selected registration (maths) loads only baby-maths",
+      "ok": true,
+      "detail": "loaded=[baby-maths]"
+    }
+  ],
+  "measurements": [
+    {
+      "id": "core",
+      "minifiedBytes": 337331,
+      "gzipBytes": 93771,
+      "brotliBytes": 78693
+    },
+    {
+      "id": "baby/registration",
+      "minifiedBytes": 8374,
+      "gzipBytes": 3950,
+      "brotliBytes": 3308
+    },
+    {
+      "id": "baby-maths",
+      "minifiedBytes": 154440,
+      "gzipBytes": 46999,
+      "brotliBytes": 40601
+    },
+    {
+      "id": "baby-connect",
+      "minifiedBytes": 102456,
+      "gzipBytes": 30864,
+      "brotliBytes": 26540
+    },
+    {
+      "id": "baby-sound",
+      "minifiedBytes": 102768,
+      "gzipBytes": 31829,
+      "brotliBytes": 27122
+    },
+    {
+      "id": "baby-graphics",
+      "minifiedBytes": 119367,
+      "gzipBytes": 36832,
+      "brotliBytes": 30406
+    },
+    {
+      "id": "core-only",
+      "minifiedBytes": 337331,
+      "gzipBytes": 93771,
+      "brotliBytes": 78693
+    },
+    {
+      "id": "core-maths",
+      "minifiedBytes": 482535,
+      "gzipBytes": 137694,
+      "brotliBytes": 115968
+    },
+    {
+      "id": "core-maths-connect",
+      "minifiedBytes": 579606,
+      "gzipBytes": 165623,
+      "brotliBytes": 138568
+    },
+    {
+      "id": "core-maths-sound",
+      "minifiedBytes": 550304,
+      "gzipBytes": 157724,
+      "brotliBytes": 132179
+    },
+    {
+      "id": "full-suite",
+      "minifiedBytes": 762535,
+      "gzipBytes": 219728,
+      "brotliBytes": 181190
+    },
+    {
+      "id": "selected-registration-maths",
+      "minifiedBytes": 168115,
+      "gzipBytes": 48349,
+      "brotliBytes": 41767
+    }
+  ],
+  "failures": [],
+  "ok": true
+}

@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "gate": "greyhound-descriptor-strict",
+  "trackedPath": "tests/fixtures/velvet_funk.exhibit.json",
+  "builtPath": "greyhound/dist/exhibits/velvet_funk/velvet_funk.exhibit.json",
+  "bytes": 2774,
+  "sha256": "f841c41fee63bc72377311f199fc6c66499a05efc3ff5229fc1a33430cd1b6aa",
+  "admission": true,
+  "overDurationRefused": true,
+  "overDecodedRefused": true
+}

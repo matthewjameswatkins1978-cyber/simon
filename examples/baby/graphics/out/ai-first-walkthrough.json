@@ -1,0 +1,14 @@
+{
+  "contract": "baby.graphics.ai_first_walkthrough.v1",
+  "id": "still-life-with-weather",
+  "seedArgs": {
+    "poisson": {
+      "seed": 1701,
+      "maxPoints": 260,
+      "maxAttempts": 90000
+    },
+    "bauhaus": 443
+  },
+  "replayHash": "sha256:70772f00c192572cf5f84dd3e01a9e9026ce030b827496bf34d8b4e0e1ebc885",
+  "silent": true
+}

@@ -121,6 +121,31 @@ function jsonStringBytes(s: string): number {
   return utf8ByteLength(JSON.stringify(s));
 }
 
+/**
+ * Descriptor-only own-data gate: rejects symbols, accessors, non-index array
+ * properties, actions, reserved keys (except the canonical __simon tag where
+ * allowed), and hidden non-enumerable properties WITHOUT invoking any getter.
+ */
+export function inspectOwnDataDescriptors(obj: object, path: string, allowTagKey: boolean): void {
+  const isArray = Array.isArray(obj);
+  const keys = Reflect.ownKeys(obj);
+  for (const key of keys) {
+    if (isArray && key === "length") continue;
+    if (typeof key === "symbol") throw new DataBoundaryError("INVALID_INPUT", `symbol key: ${path}`);
+    const desc = Object.getOwnPropertyDescriptor(obj, key)!;
+    if ("get" in desc || "set" in desc) throw new DataBoundaryError("ACCESSOR_FORBIDDEN", `accessor ${key}`);
+  }
+  if (isActionValue(obj)) throw new DataBoundaryError("NESTED_ACTION_FORBIDDEN", "action forbidden");
+  for (const key of keys as string[]) {
+    if (isArray && key === "length") continue;
+    if (FORBIDDEN_KEYS.has(key) && !(allowTagKey && key === "__simon")) {
+      throw new DataBoundaryError("FORBIDDEN_KEY", `Forbidden key '${key}'`);
+    }
+    const desc = Object.getOwnPropertyDescriptor(obj, key)!;
+    if (!desc.enumerable) throw new DataBoundaryError("INVALID_INPUT", "hidden non-enumerable");
+  }
+}
+
 export function snapshotPlainValue(
   raw: unknown,
   expected: SimonType,
@@ -137,10 +162,11 @@ export function snapshotPlainValue(
   if (typeof raw === "function" || typeof raw === "symbol") {
     throw new DataBoundaryError("INVALID_INPUT", `${path}: executable or symbol value forbidden`);
   }
-  if (isActionValue(raw)) {
-    throw new DataBoundaryError("NESTED_ACTION_FORBIDDEN", `${path}: action value forbidden`);
+  const rawIsObject = typeof raw === "object" && raw !== null;
+  if (rawIsObject) {
+    inspectOwnDataDescriptors(raw, path, expected.kind === "variant" || expected.kind === "unit");
   }
-  if (typeof raw === "object" && raw !== null && seen.has(raw)) {
+  if (rawIsObject && seen.has(raw)) {
     throw new DataBoundaryError("CYCLIC_INPUT", `${path}: cyclic reference forbidden`);
   }
 
@@ -277,6 +303,7 @@ export function snapshotPlainValue(
       if (!isPlainObject(rawFields) || seen.has(rawFields)) {
         throw new DataBoundaryError("INVALID_INPUT", `${path}.fields must be a non-cyclic plain object`);
       }
+      inspectOwnDataDescriptors(rawFields, `${path}.fields`, false);
       const fKeys = Object.keys(rawFields);
       if (fKeys.length !== ctor.fields.length) {
         throw new DataBoundaryError("INVALID_INPUT", `${path}.fields count mismatch for '${ctor.tag}'`);
@@ -342,9 +369,11 @@ export function snapshotUntypedPlainData(
       addBytes(budget, jsonStringBytes(v), path);
       return v;
     }
-    if (typeof v !== "object" || isActionValue(v)) {
+    if (typeof v !== "object") {
       throw new DataBoundaryError("INVALID_INPUT", `${path}: unsupported or executable value in state`);
     }
+    if (isActionValue(v)) throw new DataBoundaryError("INVALID_INPUT", `${path}: unsupported or executable value in state`);
+    inspectOwnDataDescriptors(v, path, false);
     if (seen.has(v)) throw new DataBoundaryError("CYCLIC_INPUT", `${path}: cyclic reference`);
     seen.add(v);
     try {

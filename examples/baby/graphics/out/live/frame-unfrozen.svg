@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+<rect data-background="true" x="0" y="0" width="800" height="600" fill="#f3eddf"/>
+<circle data-el="0" cx="200" cy="300" r="450" fill="#244d68" stroke="none" stroke-width="1.5" opacity="0.2"/>
+<rect data-el="1" x="100" y="500" width="220" height="80" fill="#a9432d" stroke="none" stroke-width="1.5" opacity="0.6"/>
+<text data-el="2" x="60" y="120" font-size="42" font-family="serif" fill="#182b3a" opacity="1">LIVE BINDING</text>
+</svg>

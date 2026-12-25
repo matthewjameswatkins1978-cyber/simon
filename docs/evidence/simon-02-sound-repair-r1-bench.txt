@@ -1,0 +1,55 @@
+
+> simon-lang@0.1.0-exp bench
+> npm run build && node dist/benchmarks/run.js
+
+
+> simon-lang@0.1.0-exp build
+> tsc
+
+=== SIMON-003 BENCHMARK MEASUREMENTS ===
+Core meaningful LOC: 9806 | Host: 10049 | Experiments: 2055
+
+=== MODULAR PACKAGING & TREE-SHAKING FOOTPRINT (esbuild ESM browser) ===
+embedded                : raw=296590 B, min=162339 B, gzip=44220 B, brotli=37776 B
+runtime                 : raw=322352 B, min=176853 B, gzip=47767 B, brotli=40715 B
+runtimeHost             : raw=332021 B, min=182449 B, gzip=49312 B, brotli=42010 B
+summaryTooling          : raw=58001 B, min=35919 B, gzip=10249 B, brotli=8908 B
+computeTooling          : raw=100670 B, min=56151 B, gzip=16764 B, brotli=14727 B
+testingTooling          : raw=411302 B, min=232996 B, gzip=61162 B, brotli=52071 B
+core                    : raw=347220 B, min=194033 B, gzip=53030 B, brotli=45064 B
+coreHost                : raw=356889 B, min=199627 B, gzip=54552 B, brotli=46365 B
+capabilities            : raw=8691 B, min=5220 B, gzip=2017 B, brotli=1780 B
+edtAtlasTooling         : raw=3818 B, min=2253 B, gzip=1110 B, brotli=974 B
+audioRenderTooling      : raw=39106 B, min=21941 B, gzip=8009 B, brotli=6976 B
+dspReuseTooling         : raw=107938 B, min=68170 B, gzip=20379 B, brotli=17647 B
+realtimeEngineTooling   : raw=233301 B, min=146372 B, gzip=42247 B, brotli=36355 B
+realtimeWorkletTooling  : raw=237817 B, min=148100 B, gzip=42014 B, brotli=36342 B
+realtimeBrowserTooling  : raw=33047 B, min=25053 B, gzip=6658 B, brotli=5535 B
+musicVoicingTooling     : raw=61165 B, min=31966 B, gzip=10128 B, brotli=9036 B
+cartridgeTooling        : raw=356375 B, min=196729 B, gzip=53130 B, brotli=45048 B
+stdlibAll               : raw=101130 B, min=55116 B, gzip=14760 B, brotli=12921 B
+batteriesIncluded       : raw=600067 B, min=337147 B, gzip=93656 B, brotli=78702 B
+treeShakenCheckPlanRun  : min=180031 B, gzip=48527 B, brotli=41280 B
+
+=== POCKET REFERENCE TOKEN COUNTS ===
+Full reference describe(): 1447 o200k / 1433 cl100k (4251 chars)
+Turtle-only describe():    1247 o200k / 1239 cl100k (3633 chars)
+
+=== 7-REPRESENTATION WORKLOAD TOKEN COMPARISON (o200k_base) ===
+W1: A=112t | B=91t | C(sexp)=100t | Lisp=89t | IR=179t | JS=118t | ValJS=163t | eval=0.4727ms
+W2: A=198t | B=180t | C(sexp)=178t | Lisp=144t | IR=300t | JS=111t | ValJS=204t | eval=0.2784ms
+W3: A=242t | B=213t | C(sexp)=216t | Lisp=189t | IR=374t | JS=197t | ValJS=262t | eval=0.0608ms
+W4: A=327t | B=321t | C(sexp)=324t | Lisp=265t | IR=513t | JS=198t | ValJS=299t | eval=0.3136ms
+W5: A=372t | B=350t | C(sexp)=355t | Lisp=318t | IR=562t | JS=208t | ValJS=282t | eval=0.3089ms
+TOTAL: A=1251t | B=1155t | C=1173t | Lisp=1005t | IR=1928t | JS=832t | ValJS=1210t
+
+=== SEMANTIC WORKFLOW DEMO (patch vs full source) ===
+{"referenceChars":4251,"initialStatus":"incomplete","holeCount":1,"repairedStatus":"valid","patchChars":3,"fullSourceChars":257,"planOk":true,"hostStatus":"ok","executedCount":10}
+Model benchmark status: PENDING_MODEL_ACCESS — API keys detected (openai (OPENAI_API_KEY), gemini (GEMINI_API_KEY), nebius (NEBIUS_API_KEY)), but paid API inference is disabled by default; pass --local-url <url> for local/Bertha trials or --allow-paid with explicit authorization.
+
+=== SIMON-P 5-WAY SYNTAX ABLATION (o200k_base tokens & AST nodes) ===
+1. Control (brace + rat/hold/range) : 107t | astNodes=55
+2. Expr bodies + .. range           : 100t | astNodes=54
+3. Expr + .. + 1/4r literal         : 97t | astNodes=45
+4. Expr + .. + @ (explicit rat)     : 97t | astNodes=51
+5. Full Simon-P (= + .. + 1/4r + @) : 94t | astNodes=42
