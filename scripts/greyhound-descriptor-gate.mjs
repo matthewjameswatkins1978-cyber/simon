@@ -22,9 +22,12 @@ if (!fs.existsSync(trackedPath)) throw new Error(`tracked fixture missing: ${tra
 if (!fs.existsSync(builtPath)) {
   throw new Error(`built descriptor missing: ${builtPath} — run npm run build:greyhound first`);
 }
-const trackedBuf = fs.readFileSync(trackedPath);
-const builtBuf = fs.readFileSync(builtPath);
-assert.equal(builtBuf.equals(trackedBuf), true, "canonical built descriptor bytes must equal tracked fixture");
+// Canonicalize Git working-tree line endings (Windows core.autocrlf may check
+// text fixtures out as CRLF while the build writes LF). Content drift still fails.
+const normalizeLf = (buf) => Buffer.from(buf.toString("utf8").replace(/\r\n/g, "\n"), "utf8");
+const trackedBuf = normalizeLf(fs.readFileSync(trackedPath));
+const builtBuf = normalizeLf(fs.readFileSync(builtPath));
+assert.equal(builtBuf.equals(trackedBuf), true, "canonical built descriptor (LF-normalized) must equal tracked fixture");
 const sha256 = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
 assert.equal(sha256(builtBuf), sha256(trackedBuf));
 
