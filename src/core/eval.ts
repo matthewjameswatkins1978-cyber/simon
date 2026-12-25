@@ -7,6 +7,7 @@ import {
   ByteBudget,
   DataBoundaryError,
   exportBoundedJsonWithBudget,
+  inspectOwnDataDescriptors,
   snapshotPlainValue,
   snapshotUntypedPlainData,
   utf8ByteLength,
@@ -16,7 +17,6 @@ import {
   ActionValue,
   BlockExpr,
   CapabilityContract,
-  FORBIDDEN_KEYS,
   CheckedFnSig,
   CheckedProgram,
   Expr,
@@ -175,42 +175,11 @@ function validateCapabilityArgValue(
     throw new EvalError("INPUT_TOO_DEEP", `Capability argument exceeds maxNesting (${maxDepth})`, span);
   }
   const p = contract.parameters[idx]!;
-  const inspectObject = (obj: object): void => {
-    const isArray = Array.isArray(obj);
-    // Surface first: symbols, accessors, and non-index array properties are
-    // refused before any tag or value lookup (zero getter invocation).
-    for (const key of Reflect.ownKeys(obj)) {
-      if (isArray && key === "length") continue;
-      if (typeof key === "symbol") {
-        throw new EvalError("INVALID_INPUT", `Capability argument '${p.name}': symbol property key forbidden`, span);
-      }
-      const desc = Object.getOwnPropertyDescriptor(obj, key)!;
-      if ("get" in desc || "set" in desc) {
-        throw new EvalError("ACCESSOR_FORBIDDEN", `Capability argument '${p.name}.${key}': accessor getter/setter forbidden`, span);
-      }
-      if (isArray && (!/^(0|[1-9]\d*)$/.test(key) || Number(key) >= (obj as unknown[]).length)) {
-        throw new EvalError("INVALID_INPUT", `Capability argument '${p.name}': non-index array property '${key}' forbidden`, span);
-      }
-    }
-    if (isActionValue(obj)) {
-      throw new EvalError("NESTED_ACTION_FORBIDDEN", "Action values cannot be nested inside capability arguments", span);
-    }
-    const allowTag = isUnitValue(obj) || isVariantValue(obj);
-    for (const key of Reflect.ownKeys(obj)) {
-      if (isArray && key === "length") continue;
-      if (typeof key === "symbol") continue;
-      if (FORBIDDEN_KEYS.has(key) && !(allowTag && key === "__simon")) {
-        throw new EvalError("FORBIDDEN_KEY", `Capability argument '${p.name}': forbidden key '${key}'`, span);
-      }
-      const desc = Object.getOwnPropertyDescriptor(obj, key)!;
-      if (!desc.enumerable) {
-        throw new EvalError("INVALID_INPUT", `Capability argument '${p.name}.${key}': hidden non-enumerable property forbidden`, span);
-      }
-    }
-  };
   const checkNested = (v: SimonValue, d: number): void => {
     if (d > maxDepth) throw new EvalError("INPUT_TOO_DEEP", `Capability argument exceeds maxNesting (${maxDepth})`, span);
-    if (typeof v === "object" && v !== null) inspectObject(v);
+    if (typeof v === "object" && v !== null) {
+      inspectOwnDataDescriptors(v, `Capability argument '${p.name}'`, isUnitValue(v) || isVariantValue(v));
+    }
     if (typeof v === "number" && !Number.isFinite(v)) {
       throw new EvalError("NON_FINITE_NUMBER", `Non-finite argument for '${p.name}'`, span);
     }

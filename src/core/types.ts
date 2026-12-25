@@ -263,7 +263,7 @@ export type SimonValue =
 function ownSimonTag(v: unknown): unknown {
   if (typeof v !== "object" || v === null) return undefined;
   const desc = Object.getOwnPropertyDescriptor(v, "__simon");
-  return desc !== undefined && Object.prototype.hasOwnProperty.call(desc, "value") ? desc.value : undefined;
+  return desc !== undefined && "value" in desc ? desc.value : undefined;
 }
 
 export function isUnitValue(v: unknown): v is UnitValue {

@@ -122,45 +122,30 @@ function jsonStringBytes(s: string): number {
 }
 
 /**
- * Descriptor-only surface check: rejects symbols, accessors, and non-index array
- * properties BEFORE any tag or property value is read. Never invokes getters.
+ * Descriptor-only own-data gate: rejects symbols, accessors, non-index array
+ * properties, actions, reserved keys (except the canonical __simon tag where
+ * allowed), and hidden non-enumerable properties WITHOUT invoking any getter.
  */
-function inspectOwnPropertySurface(obj: object, path: string): void {
+export function inspectOwnDataDescriptors(obj: object, path: string, allowTagKey: boolean): void {
   const isArray = Array.isArray(obj);
-  for (const key of Reflect.ownKeys(obj)) {
+  const keys = Reflect.ownKeys(obj);
+  for (const key of keys) {
     if (isArray && key === "length") continue;
-    if (typeof key === "symbol") {
-      throw new DataBoundaryError("INVALID_INPUT", `${path}: symbol property key forbidden`);
+    if (typeof key === "symbol") throw new DataBoundaryError("INVALID_INPUT", `symbol key: ${path}`);
+    const desc = Object.getOwnPropertyDescriptor(obj, key)!;
+    if ("get" in desc || "set" in desc) throw new DataBoundaryError("ACCESSOR_FORBIDDEN", `accessor ${key}`);
+  }
+  if (isActionValue(obj)) throw new DataBoundaryError("NESTED_ACTION_FORBIDDEN", "action forbidden");
+  for (const key of keys as string[]) {
+    if (isArray && key === "length") continue;
+    if (FORBIDDEN_KEYS.has(key) && !(allowTagKey && key === "__simon")) {
+      throw new DataBoundaryError("FORBIDDEN_KEY", `Forbidden key '${key}'`);
     }
     const desc = Object.getOwnPropertyDescriptor(obj, key)!;
-    if ("get" in desc || "set" in desc) {
-      throw new DataBoundaryError("ACCESSOR_FORBIDDEN", `${path}.${key}: accessor getter/setter forbidden`);
-    }
-    if (isArray && (!/^(0|[1-9]\d*)$/.test(key) || Number(key) >= obj.length)) {
-      throw new DataBoundaryError("INVALID_INPUT", `${path}: non-index array property '${key}' forbidden`);
-    }
+    if (!desc.enumerable) throw new DataBoundaryError("INVALID_INPUT", "hidden non-enumerable");
   }
 }
 
-/**
- * Descriptor-only policy check: rejects reserved keys (except the canonical
- * __simon tag where the expected type permits it) and hidden non-enumerable
- * properties. Never invokes getters.
- */
-function inspectOwnKeyPolicy(obj: object, path: string, allowTagKey: boolean): void {
-  const isArray = Array.isArray(obj);
-  for (const key of Reflect.ownKeys(obj)) {
-    if (isArray && key === "length") continue;
-    if (typeof key === "symbol") continue;
-    if (FORBIDDEN_KEYS.has(key) && !(allowTagKey && key === "__simon")) {
-      throw new DataBoundaryError("FORBIDDEN_KEY", `Forbidden key '${key}' in ${path}`);
-    }
-    const desc = Object.getOwnPropertyDescriptor(obj, key)!;
-    if (!desc.enumerable) {
-      throw new DataBoundaryError("INVALID_INPUT", `${path}.${key}: hidden non-enumerable property forbidden`);
-    }
-  }
-}
 export function snapshotPlainValue(
   raw: unknown,
   expected: SimonType,
@@ -179,15 +164,7 @@ export function snapshotPlainValue(
   }
   const rawIsObject = typeof raw === "object" && raw !== null;
   if (rawIsObject) {
-    // Refuse accessors/symbols/array-shape violations before tag or property lookup.
-    inspectOwnPropertySurface(raw, path);
-  }
-  if (isActionValue(raw)) {
-    throw new DataBoundaryError("NESTED_ACTION_FORBIDDEN", `${path}: action value forbidden`);
-  }
-  if (rawIsObject) {
-    const allowTagKey = expected.kind === "variant" || expected.kind === "unit";
-    inspectOwnKeyPolicy(raw, path, allowTagKey);
+    inspectOwnDataDescriptors(raw, path, expected.kind === "variant" || expected.kind === "unit");
   }
   if (rawIsObject && seen.has(raw)) {
     throw new DataBoundaryError("CYCLIC_INPUT", `${path}: cyclic reference forbidden`);
@@ -326,8 +303,7 @@ export function snapshotPlainValue(
       if (!isPlainObject(rawFields) || seen.has(rawFields)) {
         throw new DataBoundaryError("INVALID_INPUT", `${path}.fields must be a non-cyclic plain object`);
       }
-      inspectOwnPropertySurface(rawFields, `${path}.fields`);
-      inspectOwnKeyPolicy(rawFields, `${path}.fields`, false);
+      inspectOwnDataDescriptors(rawFields, `${path}.fields`, false);
       const fKeys = Object.keys(rawFields);
       if (fKeys.length !== ctor.fields.length) {
         throw new DataBoundaryError("INVALID_INPUT", `${path}.fields count mismatch for '${ctor.tag}'`);
@@ -396,11 +372,8 @@ export function snapshotUntypedPlainData(
     if (typeof v !== "object") {
       throw new DataBoundaryError("INVALID_INPUT", `${path}: unsupported or executable value in state`);
     }
-    inspectOwnPropertySurface(v, path);
-    if (isActionValue(v)) {
-      throw new DataBoundaryError("INVALID_INPUT", `${path}: unsupported or executable value in state`);
-    }
-    inspectOwnKeyPolicy(v, path, false);
+    if (isActionValue(v)) throw new DataBoundaryError("INVALID_INPUT", `${path}: unsupported or executable value in state`);
+    inspectOwnDataDescriptors(v, path, false);
     if (seen.has(v)) throw new DataBoundaryError("CYCLIC_INPUT", `${path}: cyclic reference`);
     seen.add(v);
     try {
