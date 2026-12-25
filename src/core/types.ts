@@ -257,16 +257,25 @@ export type SimonValue =
   | { readonly [key: string]: SimonValue }
   | ActionValue;
 
+// Descriptor-only own-data tag check: never invokes accessors and never reads
+// inherited properties. Canonical unit/variant/action values carry an own
+// enumerable data property `__simon`; raw wasm/JS getter tags are not tags.
+function ownSimonTag(v: unknown): unknown {
+  if (typeof v !== "object" || v === null) return undefined;
+  const desc = Object.getOwnPropertyDescriptor(v, "__simon");
+  return desc !== undefined && Object.prototype.hasOwnProperty.call(desc, "value") ? desc.value : undefined;
+}
+
 export function isUnitValue(v: unknown): v is UnitValue {
-  return typeof v === "object" && v !== null && (v as UnitValue).__simon === "unit";
+  return ownSimonTag(v) === "unit";
 }
 
 export function isVariantValue(v: unknown): v is VariantValue {
-  return typeof v === "object" && v !== null && (v as VariantValue).__simon === "variant";
+  return ownSimonTag(v) === "variant";
 }
 
 export function isActionValue(v: unknown): v is ActionValue {
-  return typeof v === "object" && v !== null && (v as ActionValue).__simon === "action";
+  return ownSimonTag(v) === "action";
 }
 
 export const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype", "__simon"]);
