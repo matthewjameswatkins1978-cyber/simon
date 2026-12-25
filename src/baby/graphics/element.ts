@@ -44,6 +44,11 @@ export const TYPE_SCENE = typeRecord({
 
 export const MAX_ELEMENTS = 500; // matches std.scene MAX_SCENE_ELEMENTS
 export const MAX_POINTS = 256; // matches std.scene MAX_POINTS
+export const MAX_HATCH_SCANS = 4096; // hard scanline cap before hatch loops (TerraBat blocker)
+export interface HatchMeter {
+  burnFuel?(amount?: number): void;
+  alloc?(count?: number): void;
+}
 
 export interface Pt {
   readonly x: number;
@@ -119,7 +124,21 @@ export function hatchPolygon(
   poly: readonly Pt[],
   spacing: number,
   angleDeg: number,
+  meter?: HatchMeter,
 ): Array<[Pt, Pt]> {
+  if (typeof spacing !== "number" || !Number.isFinite(spacing) || spacing <= 0) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", `hatchPolygon.spacing must be finite and > 0, got ${String(spacing)}`);
+  }
+  // Refuse degenerate zero-area/collinear polygons explicitly: they can never yield
+  // even-odd hatch pairs and would otherwise scan until the line budget ends.
+  let twiceArea = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i]!, b = poly[(i + 1) % poly.length]!;
+    twiceArea += a.x * b.y - b.x * a.y;
+  }
+  if (!Number.isFinite(twiceArea) || twiceArea === 0) {
+    throw new DataBoundaryError("INVALID_ARGUMENT", "hatchPolygon.poly must be a non-degenerate polygon with nonzero area");
+  }
   const rad = (-angleDeg * Math.PI) / 180;
   const cos = Math.cos(rad), sin = Math.sin(rad);
   // rotate polygon so hatch lines are horizontal in rotated space
@@ -129,9 +148,20 @@ export function hatchPolygon(
     if (p.y < minY) minY = p.y;
     if (p.y > maxY) maxY = p.y;
   }
+  const spanY = maxY - minY;
+  const rawLines = spanY / spacing;
+  if (!Number.isFinite(spanY) || !Number.isFinite(rawLines) || rawLines < 0 || rawLines > MAX_HATCH_SCANS - 1) {
+    throw new DataBoundaryError("SIZE_LIMIT", `hatchPolygon scanlines exceed the ${MAX_HATCH_SCANS} scan budget (extent ${String(spanY)}, spacing ${String(spacing)}); increase spacing or reduce region extent`);
+  }
+  const lines = Math.floor(rawLines) + 1;
+  if (!Number.isSafeInteger(lines) || lines < 1 || lines > MAX_HATCH_SCANS) {
+    throw new DataBoundaryError("SIZE_LIMIT", `hatchPolygon scanlines exceed the ${MAX_HATCH_SCANS} scan budget`);
+  }
+  // Proportionate work accounting through existing evaluator hooks when exposed.
+  if (meter && typeof meter.burnFuel === "function") meter.burnFuel(Math.max(1, lines * Math.max(1, rot.length)));
+  if (meter && typeof meter.alloc === "function") meter.alloc(2 + rot.length + Math.min(lines, MAX_ELEMENTS));
   const out: Array<[Pt, Pt]> = [];
   const back = (p: Pt): Pt => ({ x: p.x * cos + p.y * sin, y: -p.x * sin + p.y * cos });
-  const lines = Math.floor((maxY - minY) / spacing) + 1;
   for (let i = 0; i < lines && out.length < MAX_ELEMENTS; i++) {
     const y = minY + i * spacing + spacing / 2;
     const xs: number[] = [];

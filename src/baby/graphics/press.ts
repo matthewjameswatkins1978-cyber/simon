@@ -16,6 +16,7 @@
  */
 import { DataBoundaryError } from "../../core/data.js";
 import {
+  PureFnContext,
   PureFnContract,
   SimonValue,
   TYPE_NUM,
@@ -74,7 +75,7 @@ export const PRESS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_SCENE,
     summary:
       "Woodcut/linocut block contrast: tone bands across the polygon, stroke weight rising with darkness; seeded gouge irregularity on every band",
-    impl: (args: readonly SimonValue[]): SimonValue => {
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
       const poly = ptsFrom(args[0], "gfx.press_woodcut.region", 3);
       const tone = clamp01(assertFinite(args[1], "gfx.press_woodcut.tone"));
       const bands = assertCount(args[2], "gfx.press_woodcut.bands", 24);
@@ -97,7 +98,7 @@ export const PRESS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
       const spacing = Math.max(1e-3, (maxY - minY) / bands);
 
       // dark tones carve fewer (thicker) bands; light tones keep thin bands
-      const segs = hatchPolygon(poly, spacing, angleDeg);
+      const segs = hatchPolygon(poly, spacing, angleDeg, ctx);
       assertElementCount(segs.length, "gfx.press_woodcut");
       const rng = mulberry32(seed);
       const elements = segs.map((s, i) => {
