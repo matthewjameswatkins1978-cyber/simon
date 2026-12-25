@@ -324,6 +324,9 @@ function assertHistory(raw: unknown, label: string): MaterialHistoryRec {
     }
     return field;
   });
+  if ((count as number) < frames.length) {
+    fail("INVALID_ARGUMENT", `${label}.count must be >= frames.length (${frames.length}) for monotonic total pushes, got ${String(count)}`);
+  }
   return Object.freeze({
     contract: GRAPHICS_MATERIAL_HISTORY_CONTRACT,
     width,

@@ -13,6 +13,7 @@
  */
 import { DataBoundaryError } from "../../core/data.js";
 import {
+  PureFnContext,
   PureFnContract,
   SimonValue,
   TYPE_NUM,
@@ -352,13 +353,13 @@ export const PIGMENT_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
     returnType: TYPE_SCENE,
     summary:
       "Graphite pencil tone: fine parallel strokes whose weight and opacity are modulated by the paper tooth (smooth tonal ramps of pencil work, distinct from hatching's structural lines)",
-    impl: (args: readonly SimonValue[]): SimonValue => {
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
       const poly = ptsFrom(args[0], "gfx.pigment_graphite.region", 3);
       const tone = clamp01(assertFinite(args[1], "gfx.pigment_graphite.tone"));
       const angleDeg = assertFinite(args[2], "gfx.pigment_graphite.angleDeg");
       const spacing = assertPos(args[3], "gfx.pigment_graphite.spacing", 60);
       const seed = assertSeed(args[4], "gfx.pigment_graphite.seed");
-      const segs = hatchPolygon(poly, spacing, angleDeg);
+      const segs = hatchPolygon(poly, spacing, angleDeg, ctx);
       const elements: unknown[] = [];
       for (const [a, b] of segs) {
         const K = 4; // tooth grain travels along each stroke
