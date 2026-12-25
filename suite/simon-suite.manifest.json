@@ -9,11 +9,12 @@
   },
   "integrationBranch": "integration/simon-0.2",
   "integratedFrom": {"baseline": "97940851e41d95d380c350f68196e0b6664bdaec", "prep": "9ddf22c84b3539b27a93c5bbbae16b174708828e", "wave2Candidate": "4fcc8704b51a87f87855f6fc102ef328b05b7f07"},
-  "candidateRevision": "46c960bc9b042893142f4d9e1e25eac81ef22dff",
+  "candidateRevision": "cf9da2f33c3694bd42e110663fdd03f00b1bdebe",
   "receipt": "docs/SIMON-02-INTEGRATION-RECEIPT.md",
   "r1Receipt": "docs/SIMON-02-R1-MUMMY-RECEIPT.md",
   "retestPlan": "docs/SIMON-02-R1-RETEST-PLAN.md",
   "cleanCloneReceipt": "docs/SIMON-02-CLEAN-CLONE-RELEASE-GATE.md",
+  "terrabatReceipt": "docs/SIMON-TERRABAT-CORE-AND-INTEGRATE.md",
   "candidateOrder": ["baby-maths", "baby-connect", "baby-sound", "baby-graphics"],
   "packagingProposal": {
     "shape": "one monorepo package with independent optional subpath entrypoints; no new package split, no runtime dependencies",
@@ -124,6 +125,7 @@
     "Specialist branch tests were run on older baselines, not on 97940851; integrated tests must be rerun on integration/simon-0.2."
   ],
   "blockers": [
-    "Independent review by Lucy required before any release; main/release/publishing/POST expansion remain unauthorized and untouched."
+    "Independent review by Lucy required before any release; main/release/publishing/POST expansion/final freeze remain unauthorized and untouched.",
+    "Copied creative voicing prototype fixture has no explicit source license; test-only fixture flagged in tests/fixtures/PROVENANCE.md; public inclusion/redistribution requires Matthew's explicit licensing decision and must not be described as MIT-licensed."
   ]
 }
