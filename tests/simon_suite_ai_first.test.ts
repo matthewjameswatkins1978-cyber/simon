@@ -57,7 +57,7 @@ test("AI-first integrated: fresh client discovers all four frameworks through on
     ["baby.connect", "connect.envelope_priority", false],
     ["baby.graphics", "gfx.live_frame", false],
     ["baby.sound", "sound.preset_count", false],
-    ["cap.baby.connect", "connect.midi.open", true],
+    ["cap.baby.connect", "connect.midi_open", true],
     ["cap.baby.sound", "realtime.set_number", true],
   ];
   for (const [moduleId, name, requiresGrant] of expected) {
