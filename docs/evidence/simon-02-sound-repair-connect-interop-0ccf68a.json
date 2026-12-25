@@ -1,0 +1,342 @@
+{
+  "contract": "simon.sound.connect-interop.v1",
+  "connectSha": "0ccf68ae564a17cc69a7a2481e2ba03e58b3c906",
+  "connectWorktreeDirty": true,
+  "connectDirty": false,
+  "soundSha": "a6091d4d41737f19ee44f311514c1b2d57a5b08a",
+  "soundDirty": true,
+  "producerModule": "src/baby/connect/live/live-envelope.ts",
+  "producerSource": "git-show committed blob at connectSha",
+  "producerPath": "C:\\Users\\Matmus\\AppData\\Local\\Temp\\simon-connect-producer-kFpR3s\\live-envelope.ts",
+  "schema": "simon.connect.live-envelope.v1",
+  "mintedCount": 16,
+  "producerInvalid": [],
+  "soundValidationErrors": [],
+  "checks": {
+    "nodeOrdering": {
+      "ok": true,
+      "got": [
+        "panic:3:d",
+        "parameter:1:b",
+        "noteOn:0:a",
+        "noteOff:2:c",
+        "controlChange:4:e"
+      ],
+      "expected": [
+        "panic:3:d",
+        "parameter:1:b",
+        "noteOn:0:a",
+        "noteOff:2:c",
+        "controlChange:4:e"
+      ],
+      "enqueueErrors": []
+    },
+    "nodeOrderingNote": "Sound queue order matches Connect compareLiveEnvelopes for the same-offset batch",
+    "nodeEngine": {
+      "ok": true,
+      "noteOns": 2,
+      "peak": 0.2304428368806839,
+      "queue": {
+        "capacity": 512,
+        "safetyReserve": 64,
+        "pending": 0,
+        "pendingNormal": 0,
+        "pendingSafety": 0,
+        "maxPending": 16,
+        "enqueued": 16,
+        "accepted": 16,
+        "acceptedSafety": 7,
+        "processed": 16,
+        "processedSafety": 7,
+        "droppedLate": 0,
+        "rejectedLate": 0,
+        "safetyLateApplied": 0,
+        "safetyStaleApplied": 0,
+        "rejectedStale": 0,
+        "rejectedStaleEpoch": 0,
+        "rejectedInvalid": 0,
+        "rejectedBatchLimit": 0,
+        "expiredStale": 0,
+        "overflowRejected": 0,
+        "evictedOverflow": 0,
+        "overflowDropped": 0,
+        "clearedPending": 0,
+        "clearedPendingNormal": 0,
+        "clearedPendingSafety": 0,
+        "safetyEvictions": 0,
+        "safetyOverflowRejected": 0,
+        "safetyTransitions": 0,
+        "deferredByBudget": 0,
+        "activeSources": 1,
+        "sourceEvictions": 0,
+        "maxSources": 128,
+        "maxEventsPerQuantum": 128,
+        "latePolicy": "drop",
+        "overflowPolicy": "dropNew"
+      }
+    },
+    "nodeSafetyReserve": {
+      "ok": true,
+      "normalOverflowRejected": "queue_full",
+      "safetyAccepted": [
+        true,
+        true
+      ],
+      "stats": {
+        "capacity": 8,
+        "safetyReserve": 2,
+        "pending": 8,
+        "pendingNormal": 6,
+        "pendingSafety": 2,
+        "maxPending": 8,
+        "enqueued": 9,
+        "accepted": 8,
+        "acceptedSafety": 2,
+        "processed": 0,
+        "processedSafety": 0,
+        "droppedLate": 0,
+        "rejectedLate": 0,
+        "safetyLateApplied": 0,
+        "safetyStaleApplied": 0,
+        "rejectedStale": 0,
+        "rejectedStaleEpoch": 0,
+        "rejectedInvalid": 0,
+        "rejectedBatchLimit": 0,
+        "expiredStale": 0,
+        "overflowRejected": 1,
+        "evictedOverflow": 0,
+        "overflowDropped": 1,
+        "clearedPending": 0,
+        "clearedPendingNormal": 0,
+        "clearedPendingSafety": 0,
+        "safetyEvictions": 0,
+        "safetyOverflowRejected": 0,
+        "safetyTransitions": 0,
+        "deferredByBudget": 0,
+        "activeSources": 1,
+        "sourceEvictions": 0,
+        "maxSources": 128,
+        "maxEventsPerQuantum": 8,
+        "latePolicy": "drop",
+        "overflowPolicy": "dropNew"
+      }
+    },
+    "nodeMuteEpoch": {
+      "ok": true,
+      "mutedAfter1": true,
+      "mutedAfter0": false,
+      "staleEpoch": {
+        "accepted": false,
+        "reason": "stale_epoch",
+        "detail": "epoch 0 is older than 1"
+      }
+    },
+    "nodeGateParity": {
+      "ok": true,
+      "connectGate": "LiveEnvelopeSourceGate(capacity=2)",
+      "steps": [
+        {
+          "id": "a1",
+          "gateReason": null,
+          "soundReason": null,
+          "match": true
+        },
+        {
+          "id": "b1",
+          "gateReason": null,
+          "soundReason": null,
+          "match": true
+        },
+        {
+          "id": "a2",
+          "gateReason": null,
+          "soundReason": null,
+          "match": true
+        },
+        {
+          "id": "c1",
+          "gateReason": null,
+          "soundReason": null,
+          "match": true
+        },
+        {
+          "id": "b1-again",
+          "gateReason": null,
+          "soundReason": null,
+          "match": true
+        },
+        {
+          "id": "b1-replay",
+          "gateReason": "stale_seq",
+          "soundReason": "stale_seq",
+          "match": true
+        },
+        {
+          "id": "b1-noepoch-replay",
+          "gateReason": "replay_or_reorder",
+          "soundReason": "replay_or_reorder",
+          "match": true
+        },
+        {
+          "id": "a9",
+          "gateReason": null,
+          "soundReason": null,
+          "match": true
+        },
+        {
+          "id": "d1-epoch2",
+          "gateReason": null,
+          "soundReason": null,
+          "match": true
+        },
+        {
+          "id": "a1-epoch1-stale",
+          "gateReason": "stale_epoch",
+          "soundReason": "stale_epoch",
+          "match": true
+        }
+      ],
+      "trackedSources": {
+        "gate": 1,
+        "sound": 1,
+        "match": true
+      },
+      "lastSeq": {
+        "gateD": 1,
+        "soundD": 1,
+        "match": true
+      },
+      "epoch": {
+        "gate": 2,
+        "sound": 2
+      },
+      "sourceEvictions": 3,
+      "evictionsMatch": true
+    },
+    "nodeAdmissionParity": {
+      "ok": true,
+      "vectorSize": 99,
+      "accepted": 29,
+      "rejected": 70,
+      "mismatches": [],
+      "note": "Boolean admission parity for canonical envelopes carrying schema; schema-absent objects take Sound's documented legacy path only."
+    },
+    "nodeAdmissionFixture": {
+      "ok": true,
+      "fixture": "tests/fixtures/connect-admission-r1-vectors.json",
+      "connectPin": "0ccf68ae564a17cc69a7a2481e2ba03e58b3c906",
+      "vectorCount": 99,
+      "accepts": 30,
+      "rejects": 69,
+      "mismatches": []
+    },
+    "browser": {
+      "stages": [],
+      "snaps": {
+        "mute0": {
+          "accepted": 7,
+          "invalid": 0,
+          "overflow": 0,
+          "safety": 2
+        },
+        "resume": {
+          "accepted": 9,
+          "invalid": 0,
+          "overflow": 0,
+          "safety": 4
+        },
+        "panic": {
+          "accepted": 10,
+          "invalid": 0,
+          "overflow": 0,
+          "safety": 5
+        },
+        "safety": {
+          "accepted": 36,
+          "invalid": 0,
+          "overflow": 4,
+          "safety": 7
+        }
+      },
+      "producerEnvelopeCount": 5,
+      "producerInvalid": [],
+      "sortedExpected": [
+        "parameter:2",
+        "noteOn:0",
+        "noteOn:1",
+        "pitchBend:3",
+        "channelPressure:4"
+      ],
+      "schema": "simon.connect.live-envelope.v1",
+      "state1": {
+        "activeVoices": 2,
+        "peak": 0.378736287355423,
+        "counts": {
+          "noteOns": 2,
+          "noteOffs": 0,
+          "steals": 0,
+          "chokes": 0,
+          "panics": 0,
+          "droppedEvents": 0,
+          "batchRejected": 0,
+          "safetyTransitions": 0
+        },
+        "queue": {
+          "capacity": 32,
+          "safetyReserve": 8,
+          "pending": 0,
+          "pendingNormal": 0,
+          "pendingSafety": 0,
+          "maxPending": 5,
+          "enqueued": 5,
+          "accepted": 5,
+          "acceptedSafety": 0,
+          "processed": 5,
+          "processedSafety": 0,
+          "droppedLate": 0,
+          "rejectedLate": 0,
+          "safetyLateApplied": 0,
+          "safetyStaleApplied": 0,
+          "rejectedStale": 0,
+          "rejectedStaleEpoch": 0,
+          "rejectedInvalid": 0,
+          "rejectedBatchLimit": 0,
+          "expiredStale": 0,
+          "overflowRejected": 0,
+          "evictedOverflow": 0,
+          "overflowDropped": 0,
+          "clearedPending": 0,
+          "clearedPendingNormal": 0,
+          "clearedPendingSafety": 0,
+          "safetyEvictions": 0,
+          "safetyOverflowRejected": 0,
+          "safetyTransitions": 0,
+          "deferredByBudget": 0,
+          "activeSources": 1,
+          "sourceEvictions": 0,
+          "maxSources": 128,
+          "maxEventsPerQuantum": 32,
+          "latePolicy": "drop",
+          "overflowPolicy": "dropNew"
+        }
+      },
+      "mute": {
+        "muted1": true,
+        "muted0": false
+      },
+      "suspendResume": {
+        "suspended": true,
+        "resumed": false
+      },
+      "safety": {
+        "accepted": 36,
+        "acceptedSafety": 7,
+        "rejectedInvalid": 0,
+        "overflowDropped": 4,
+        "pending": 0
+      },
+      "ok": true
+    }
+  },
+  "ok": true
+}

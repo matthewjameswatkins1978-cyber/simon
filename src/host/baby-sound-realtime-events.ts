@@ -447,7 +447,8 @@ export class RealtimeEventQueue {
     slot.offsetInBlock = event.offsetInBlock ?? 0;
     slot.sourceId = sourceId;
     slot.target = event.target ?? "";
-    slot.tuningCents = event.tuningCents ?? 0;
+    const tc = event.tuningCents;
+    slot.tuningCents = typeof tc === "number" && Number.isFinite(tc) && Math.abs(tc) <= REALTIME_EVENT_LIMITS.maxTuningCents ? tc : 0;
     slot.order = event.order ?? 0;
     slot.staleAfterFrames = event.staleAfterFrames ?? -1;
     // Commit watermark/epoch bookkeeping only for accepted events (LRU bounded).

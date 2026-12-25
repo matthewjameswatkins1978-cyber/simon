@@ -160,6 +160,44 @@ Raw evidence: `docs/evidence/simon-02-sound-repair-connect-interop-0f49867.json`
 
 Physical hardware latency remains unmeasured. No change pushed to integration worktree; integration pins/merge remain Mummy/Lucy-owned.
 
+### 9.5 R1-F02 canonical admission alignment (Connect final R1 pin `0ccf68a`, Sound `e1472553`)
+
+Connect R1 final pin: `baby/connect-001` @ `0ccf68ae564a17cc69a7a2481e2ba03e58b3c906` (pushed; R1-F01/F02/F03; Connect reports npm test 620/620; shared fixture bytes unchanged). Sound R1 implementation commit: `e1472553c8e9ee7d86337cbbd6ed8d323b82ff3f`.
+
+**Resolution of Mummy's R1-F02 reproduction:** base envelope `{schema:"simon.connect.live-envelope.v1",seq:1,onsetSample:0,kind:"parameter",channel:0,sourceId:"review",target:"sound.pan",value:-1}` validates in both, and each one-at-a-time mutation `sourceId:""`, `staleAfterFrames:-1`, `priority:1e12`, `id:"x".repeat(1024)` is now refused by BOTH Connect `validateLiveEnvelope` and Sound `validateRealtimeEvent`. Connect adopted the shared canonical bounds (Sound host limits), and Sound mirrored Connect's remaining decisions:
+
+| Canonical v1 rule (schema present) | Connect `0ccf68a` | Sound `e1472553` |
+|---|---|---|
+| `sourceId` | non-empty string, ≤128 chars | same |
+| `id` (optional) | string, ≤128 chars | same |
+| `staleAfterFrames` (optional) | safe integer 0..480000 | same |
+| `priority` (optional) | finite, magnitude ≤1e6 | same |
+| `offsetInBlock` (optional) | safe integer 0..8192 | same |
+| `target` (optional) | non-empty string, ≤256 chars | same |
+| `channel` / `seq` / `onsetSample` / `epoch` / `arrivalOrder` | channel int 0..15; seq/onset safe int ≥0; epoch safe int ≥0; arrivalOrder safe int | same |
+| `pitchBend` key | rejected (`pitchBend carries no key`) | same |
+| raw non-object / array / string / number input | rejected (`event must be a canonical record`) | rejected (`event must be an object`) |
+| kind key/value ranges & type checks | seven-bit key/value 0..127; pitchBend/polyPressure value 0..16383; programChange value-only; parameter target XOR key + finite value; patchChange target only; mute value 0\|1 no key; panic/suspend/resume valueless | same |
+| unknown extra fields | ignored within v1 | same; **Sound extension `tuningCents`**: valid finite ±2400 cents applies, malformed/out-of-range values are ignored on canonical envelopes (never reject) and sanitised to 0; legacy strict path still validates it |
+| schema absent | rejected by canonical validator (schema required) | takes Sound's **documented separate legacy** `ScheduledAudioEvent` path (historical optional defaults, strict legacy checks); not canonical v1 admission and not used for canonical Connect envelopes |
+
+**Adversarial parity evidence:** `scripts/connect-sound-interop-check.mjs` now runs a **99-case admission vector** against the committed Connect blob (`git show 0ccf68a:src/baby/connect/live/live-envelope.ts`, never dirty worktree): base + Mummy's 4 mutations + sourceId/id/stale/priority/offset/channel/seq/onset/epoch/arrivalOrder/target boundary accept+reject cases + all kinds key/value/null/missing/typed-wrong cases + raw non-object inputs. Result at Connect `0ccf68a`: **99 cases, 29 accepted / 70 rejected, 0 accept/reject mismatches**; plus 10-step `LiveEnvelopeSourceGate` parity (reasons, LRU evictions, tracked sources/lastSeq/epoch), 16 producer envelopes 0 invalid, same-offset ordering equal, Node engine finite, safety reserve, mute/epoch, and headless Chrome producer→AudioWorklet all pass (`ok: true`). Connect shared 19-envelope fixture copied from `0ccf68a` (bytes unchanged); `tests/baby_sound_realtime_connect_interop.test.ts` 4/4 passes. Sound unit test `repair-002 contract: R1-F02 adversarial malformed boundaries and canonical admission parity` covers the same malformed boundaries locally without a Connect checkout.
+
+**Sound host-specific resource limits explicitly documented (separate from canonical admission):** queue capacity 512 (max 4096), safety reserve 64 default, maxEventsPerQuantum 128, batch size 128 (oversized batch refused `BATCH_LIMIT`/`batch_limit`), LRU source watermark map 128 entries (max 1024, evicts oldest rather than refusing canonical envelopes; `sourceEvictions`), comparator/heap bound. These are queue/host capacity outcomes (`queue_full`, `batch_limit`, `safety_overflow`) after canonical admission, and are exposed in `realtime.get_contract` / `engine.getState().queue`.
+
+**Verification at Sound `e1472553`:** `npm test` **458/458 pass** (+1 R1 adversarial test); doctor ok (14 modules, 164 symbols, 0 issues); creative suite 5/5; bench Core LOC 9,806, Host 10,049, 0 runtime deps, realtimeEngineTooling gzip 42,247 B / brotli 36,355 B, realtimeWorkletTooling gzip 42,014 B / brotli 36,342 B, realtimeBrowserTooling gzip 6,658 B / brotli 5,535 B; browser-realtime-check ok (120 controls; complex4 1 miss, simple8 0, UI 0); browser-diagnostic-check ok; interop ok at Connect committed blob `0ccf68a` (admission parity 99/0 mismatch, gate parity, browser path). Raw evidence: `docs/evidence/simon-02-sound-repair-connect-interop-0ccf68a.json`, `simon-02-sound-repair-r1-bench.txt`, `simon-02-sound-repair-r1-browser-check.json`, `simon-02-sound-repair-r1-browser-diagnostic.json`.
+
+### 9.6 Switchboard job SIMON-02-R1-SOUND (attempt 1) — targeted R1-F02 closeout
+
+Assignment `LUCY-SIMON-02-R1-SOUND-20261224` (attempt 1) pointed at issue #7 comment `8041173155` (SIMON-02-INDEPENDENT-REVIEW-R1). Sound source was already aligned at `e1472553`; this closeout adds the shared canonical valid+refused fixture vectors and a committed Connect-validator parity check, with no instrument/DSP, safety or queue changes.
+
+- **Independent reproduction on clean Sound branch:** base `{schema:"simon.connect.live-envelope.v1",seq:1,onsetSample:0,kind:"parameter",channel:0,sourceId:"review",target:"sound.pan",value:-1}` → Sound `validateRealtimeEvent` returns `null`; each one-at-a-time mutation returns: `sourceId:""` → `sourceId must be a non-empty string of at most 128 characters`; `staleAfterFrames:-1` → `staleAfterFrames must be a non-negative safe integer <= 480000`; `priority:1e12` → `priority must be finite in [-1000000, 1000000]`; `id:"x".repeat(1024)` → `id must be a string of at most 128 characters`. Connect `0ccf68a` `validateLiveEnvelope` refuses the same four and accepts the base.
+- **Committed canonical fixture vectors:** `tests/fixtures/connect-admission-r1-vectors.json` (`simon.sound.connect-admission-r1-vectors.v1`, Connect final pin `0ccf68ae564a17cc69a7a2481e2ba03e58b3c906`): 95 structured vectors + 4 raw-input vectors = **99 vectors (30 accepted / 69 refused)** covering Mummy's 4 F02 mutations, sourceId/id/stale/priority/offset/channel/seq/onset/epoch/arrivalOrder/target boundaries, all kinds key/value/absence/typed-malformed cases, pitchBend key rejection, schema mismatch, and raw non-objects. `tests/baby_sound_realtime_connect_interop.test.ts` replays it against Sound admission; interop check replays it against both Connect's committed `0ccf68a` validator and Sound: **0 mismatches** (both sides match every expected accept/refuse).
+- **Connect coordination:** Connect R1 final pin `0ccf68ae564a17cc69a7a2481e2ba03e58b3c906` (pushed; LIVE_ENVELOPE_LIMITS shared; pitchBend key rejection; raw guard; tuningCents ignored as extension confirmed; Connect reports 620/620). Connect fixture bytes unchanged and copied from the commit. Sound final pins and requirements were exchanged via Intercom with Connect and Mummy.
+- **Urgent release safety preserved:** no safety/queue/accounting code changed in R1 closeout; panic/noteOff/CC64/CC120/CC123 reserved-capacity, late/stale bypass, emergency all-notes-off transition, and acceptedSafety = processedSafety + pendingSafety + clearedPendingSafety tests all remain green.
+- **Sound closeout commit:** `5d5d4d72746693828d3813a3ba77f04f82649bc3` (fixture + test + script) on top of `a6091d4`; `npm test` **459/459 pass**, doctor ok, creative 5/5, interop ok at Connect committed blob `0ccf68a` (admission parity 99/0, fixture parity 99/0, gate parity, browser producer→AudioWorklet). No package.json exports, no runtime deps, no merge, integration worktree untouched.
+- **Remaining risks:** physical hardware latency still unmeasured; browser worklet timing uses coarse `Date.now` (1 ms); Sound keeps a documented separate legacy path for schema-absent `ScheduledAudioEvent` objects (canonical v1 envelopes require schema and are parity-verified); Connect's separate R1-F01/F03 repairs remain Connect/Graphics-owned.
+
 ## 10. Reproduction
 
 ```powershell

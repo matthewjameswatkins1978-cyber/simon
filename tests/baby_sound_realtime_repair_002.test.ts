@@ -112,7 +112,8 @@ test("repair-002 contract: canonical simon.connect.live-envelope.v1 field/unit v
   bad({ priority: Number.NaN });
   bad({ priority: REALTIME_EVENT_LIMITS.maxPriorityMagnitude + 1 });
   bad({ arrivalOrder: 1.5 });
-  bad({ tuningCents: 2401 });
+  // tuningCents is a Sound extension outside canonical Connect v1: out-of-range values are ignored, never reject canonical envelopes.
+  assert.equal(validateRealtimeEvent(env({ tuningCents: 2401 })), null);
   bad({ target: "" });
   bad({ target: "t".repeat(REALTIME_EVENT_LIMITS.maxTargetLength + 1) });
   // kind-specific ranges/units
@@ -137,6 +138,137 @@ test("repair-002 contract: canonical simon.connect.live-envelope.v1 field/unit v
   bad({ kind: "mute", key: undefined, value: undefined });
   bad({ kind: "mute", key: undefined, value: 2 });
   bad({ kind: "mute", key: 0, value: 1 });
+});
+
+test("repair-002 contract: R1-F02 adversarial malformed boundaries and canonical admission parity", () => {
+  const base = env({ kind: "parameter", key: undefined, target: "sound.pan", value: -1, sourceId: "review" });
+  assert.equal(validateRealtimeEvent(base), null, "base envelope validates");
+  const accept = (patch: Record<string, unknown>): void => {
+    assert.equal(validateRealtimeEvent({ ...base, ...patch }), null, `should accept ${JSON.stringify(patch).slice(0, 120)}`);
+  };
+  const reject = (patch: Record<string, unknown>): void => {
+    assert.notEqual(validateRealtimeEvent({ ...base, ...patch }), null, `should reject ${JSON.stringify(patch).slice(0, 120)}`);
+  };
+  // Mummy R1-F02 reproduction set: each one-at-a-time mutation must reject on both sides.
+  reject({ sourceId: "" });
+  reject({ staleAfterFrames: -1 });
+  reject({ priority: 1e12 });
+  reject({ id: "x".repeat(1024) });
+  // Exact boundary acceptance/rejection for common fields.
+  accept({ sourceId: "s".repeat(128) });
+  reject({ sourceId: "s".repeat(129) });
+  reject({ sourceId: 5 });
+  reject({ sourceId: undefined });
+  accept({ id: "x".repeat(128) });
+  reject({ id: "x".repeat(129) });
+  reject({ id: 7 });
+  accept({ id: undefined });
+  accept({ staleAfterFrames: 0 });
+  accept({ staleAfterFrames: 480000 });
+  reject({ staleAfterFrames: 480001 });
+  reject({ staleAfterFrames: 1.5 });
+  reject({ staleAfterFrames: "10" });
+  accept({ priority: 1e6 });
+  accept({ priority: -1e6 });
+  reject({ priority: 1000001 });
+  reject({ priority: -1000001 });
+  reject({ priority: Number.NaN });
+  reject({ priority: Number.POSITIVE_INFINITY });
+  reject({ priority: "1" });
+  accept({ offsetInBlock: 0 });
+  accept({ offsetInBlock: 8192 });
+  reject({ offsetInBlock: 8193 });
+  reject({ offsetInBlock: -1 });
+  reject({ offsetInBlock: 1.5 });
+  reject({ offsetInBlock: "5" });
+  accept({ channel: 0 });
+  accept({ channel: 15 });
+  reject({ channel: -1 });
+  reject({ channel: 16 });
+  reject({ channel: 1.5 });
+  reject({ channel: "0" });
+  reject({ channel: undefined });
+  accept({ seq: 0 });
+  accept({ seq: Number.MAX_SAFE_INTEGER });
+  reject({ seq: -1 });
+  reject({ seq: 1.5 });
+  reject({ seq: Number.MAX_SAFE_INTEGER + 1 });
+  reject({ seq: undefined });
+  accept({ onsetSample: 0 });
+  accept({ onsetSample: Number.MAX_SAFE_INTEGER });
+  reject({ onsetSample: -1 });
+  reject({ onsetSample: 1.5 });
+  reject({ onsetSample: undefined });
+  accept({ epoch: 0 });
+  reject({ epoch: -1 });
+  reject({ epoch: 1.5 });
+  reject({ epoch: "1" });
+  accept({ arrivalOrder: 0 });
+  reject({ arrivalOrder: 1.5 });
+  accept({ target: "t".repeat(256) });
+  reject({ target: "t".repeat(257) });
+  reject({ target: "" });
+  reject({ target: 5 });
+  reject({ schema: "simon.connect.live-envelope.v2" });
+  // Absent schema takes the documented legacy Sound ScheduledAudioEvent path (accepted), not canonical v1.
+  accept({ schema: undefined });
+  // Kind-specific key/value/offset boundaries mirroring Connect validateLiveEnvelope.
+  accept({ kind: "pitchBend", key: undefined, target: undefined, value: 0 });
+  accept({ kind: "pitchBend", key: undefined, target: undefined, value: 16383 });
+  reject({ kind: "pitchBend", key: undefined, target: undefined, value: -1 });
+  reject({ kind: "pitchBend", key: undefined, target: undefined, value: 16384 });
+  // Canonical pitchBend carries no key (Connect/Sound parity).
+  reject({ kind: "pitchBend", target: undefined, value: 8192, key: 300 });
+  reject({ kind: "pitchBend", target: undefined, value: 8192, key: "ignored" });
+  reject({ kind: "pitchBend", target: undefined, value: 8192, key: 60 });
+  accept({ kind: "polyPressure", target: undefined, key: 60, value: 16383 });
+  reject({ kind: "polyPressure", target: undefined, key: 60, value: 16384 });
+  reject({ kind: "polyPressure", target: undefined, key: undefined, value: 100 });
+  accept({ kind: "noteOn", target: undefined, key: 0, value: 0 });
+  accept({ kind: "noteOn", target: undefined, key: 127, value: 127 });
+  reject({ kind: "noteOn", target: undefined, key: -1, value: 100 });
+  reject({ kind: "noteOn", target: undefined, key: 128, value: 100 });
+  reject({ kind: "noteOn", target: undefined, key: 1.5, value: 100 });
+  reject({ kind: "noteOn", target: undefined, key: 60, value: 128 });
+  reject({ kind: "noteOn", target: undefined, key: 60, value: -1 });
+  reject({ kind: "noteOn", target: undefined, key: 60, value: "100" });
+  reject({ kind: "parameter", key: 1, target: "sound.pan", value: 0.5 });
+  accept({ kind: "parameter", key: 1, target: undefined, value: 0.5 });
+  accept({ kind: "patchChange", key: undefined, target: "fm_synth", value: undefined });
+  reject({ kind: "patchChange", key: undefined, target: "fm_synth", value: 1 });
+  reject({ kind: "patchChange", key: 1, target: "fm_synth", value: undefined });
+  reject({ kind: "patchChange", key: undefined, target: undefined, value: undefined });
+  reject({ kind: "programChange", key: 0, value: 12 });
+  accept({ kind: "programChange", target: undefined, value: 127 });
+  reject({ kind: "programChange", target: undefined, value: 128 });
+  accept({ kind: "mute", target: undefined, value: 1 });
+  accept({ kind: "mute", target: undefined, value: 0 });
+  reject({ kind: "mute", target: undefined, value: 2 });
+  reject({ kind: "mute", target: undefined, value: undefined });
+  reject({ kind: "mute", target: undefined, value: 1, key: 0 });
+  for (const k of ["panic", "suspend", "resume"] as const) {
+    accept({ kind: k, key: undefined, target: undefined, value: undefined });
+    reject({ kind: k, key: undefined, target: undefined, value: 1 });
+    reject({ kind: k, key: 1, target: undefined, value: undefined });
+  }
+  reject({ kind: "bogus" });
+  // Malformed non-object inputs are rejected locally without throwing.
+  assert.notEqual(validateRealtimeEvent(null), null);
+  assert.notEqual(validateRealtimeEvent(undefined), null);
+  assert.notEqual(validateRealtimeEvent([]), null);
+  assert.notEqual(validateRealtimeEvent("nope"), null);
+  // Sound extension tuningCents: canonical ignores malformed/out-of-range values as unknown extras;
+  // legacy Sound events keep strict validation.
+  assert.equal(validateRealtimeEvent({ ...base, tuningCents: 99999 }), null);
+  assert.equal(validateRealtimeEvent({ ...base, tuningCents: "bad" }), null);
+  assert.equal(validateRealtimeEvent({ ...base, kind: "noteOn", key: 60, value: 100, target: undefined, tuningCents: 12 }), null);
+  assert.notEqual(validateRealtimeEvent({ kind: "noteOn", key: 60, value: 100, tuningCents: 5000 }), null);
+  // Sanitised canonical extension reaches the engine safely (no NaN audio).
+  const engine = makeEngine({ effects: undefined });
+  assert.equal(engine.enqueueEvent({ ...base, kind: "noteOn", key: 60, value: 100, target: undefined, tuningCents: 99999 } as never).accepted, true);
+  assert.equal(engine.enqueueEvent({ ...base, seq: 2, kind: "noteOn", key: 62, value: 100, target: undefined, tuningCents: "bad" } as never).accepted, true);
+  const out = runBlocks(engine, 4);
+  assert.ok(out.left.every((x) => Number.isFinite(x)) && out.right.every((x) => Number.isFinite(x)));
 });
 
 test("repair-002 contract: legacy Sound shape stays accepted with canonical ranges", () => {
