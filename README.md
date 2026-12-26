@@ -8,7 +8,19 @@ The ambition is a lightweight environment for making music, drawing, animation, 
 
 Simon is an independent, open-source research and engineering project by Matthew Watkins, developed in collaboration with AI agents.
 
-**Status:** Simon `0.1` release candidate (`0.1.0-exp`) · MIT licensed · Source available now · Experimental creative & browser runtime
+**Status:** Simon `main` tracks the experimental 0.2 development snapshot. The previous qualified Simon/Greyhound 0.1 release remains the baseline; package metadata remains `0.1.0-exp` pending a versioned release. MIT licensed · Source available now.
+
+## What changed since 0.1?
+
+The 0.2 development line brings all four optional Baby frameworks into one integrated creative runtime:
+
+- **Sound:** real-time browser AudioContext/AudioWorklet engine, discoverable instrument and effects controls, timestamped event queues, and offline synthesis and analysis.
+- **Connect:** shared transport clock, controller mapping and safety controls, typed live-event routing, virtual/device-adapter MIDI and OSC, and lighting encoders. Physical MIDI and audio hardware remain unqualified.
+- **Graphics:** named-element editing, continuous typed parameter bindings, deterministic live frames, graphic material studies and bounded procedural drawing.
+- **Maths:** shared canonical geometry, sampling, statistics, gamut mapping and metered callables, used across the other frameworks.
+- **Core:** stricter action/value admission, bounded cartridge validation and packaging checks; a modular runtime with zero mandatory runtime dependencies remains central to the design.
+
+See the [integration receipt](docs/SIMON-02-INTEGRATION-RECEIPT.md), [TerraBat qualification](docs/SIMON-TERRABAT-CORE-AND-INTEGRATE.md), [main snapshot verification](docs/SIMON-02-MAIN-SNAPSHOT-VERIFICATION.md), and [third-party notices](THIRD_PARTY_NOTICES.md). These document tested revisions and their specific limits, not a claim of hardware or stage readiness. POST remains an experimental Studio branch rather than part of this snapshot.
 
 ## Why Simon?
 
@@ -118,9 +130,9 @@ No AI API key is required to build, run the language, render audio/graphics or e
 
 The package uses the local name `simon-lang` and is currently marked `"private": true` while its public API stabilises; install and build it from a repository checkout rather than the npm registry.
 
-### Modular package exports & measured footprint
+### Modular package exports & measured 0.1 baseline footprint
 
-The package is split into tree-shakeable entry points so an embedding host pays only for the capabilities it imports (measured via `npm run bench`, `esbuild` browser ESM minify + gzip level 9):
+The package is split into tree-shakeable entry points so an embedding host pays only for the capabilities it imports. These are the historical 0.1 baseline measurements (`npm run bench`, `esbuild` browser ESM minify + gzip level 9); rerun the benchmark for the current snapshot:
 
 | Package subpath | Contents | Browser Gzip |
 | --- | --- | ---: |
@@ -138,12 +150,12 @@ The package is split into tree-shakeable entry points so an embedding host pays 
 
 Consult [Experimental Semantics](docs/SEMANTICS.md) for value types, event-handler forms, resource budgets and the host execution boundary.
 
-## Current limitations (Simon 0.1)
+## Current limitations (0.2 development snapshot)
 
-- **Experimental status:** Surface syntax, standard-library modules and cartridge schemas (`0.1.0-exp`) may still evolve after real-world authoring feedback.
+- **Experimental status:** Surface syntax, standard-library modules, live contracts and cartridge schemas may still evolve after real-world authoring feedback. This is a development snapshot, not a new versioned release.
 - **Browser matrix:** Greyhound 0.1 Profile B is verified on desktop Chrome and Edge; Firefox, Safari, physical Android/iOS devices and physical wired audio/video loopback latency are not yet qualified (exhibits degrade cleanly to static poster and downloadable media).
-- **Offline audio & MIDI boundaries:** Audio synthesis (`renderBabyScore`) is offline/bounded PCM/WAV rendering rather than a real-time `AudioWorklet` synthesizer. `src/host/baby-sound-midi2.ts` implements an offline M2-104-UM Channel Voice UMP subset (`MT=0x2` 32-bit and `MT=0x4` 64-bit); live hardware MIDI drivers, MIDI-CI negotiation, and M2-116-U `SMF2CLIP` file export are not implemented in 0.1.
-- **External connectors:** Baby Connect includes bounded in-memory and fixture file connectors only; live network and hardware device I/O are out of scope for 0.1.
+- **Audio & MIDI boundaries:** Offline bounded PCM/WAV rendering remains available. The optional real-time engine has been exercised in Chromium AudioContext/AudioWorklet tests; live physical audio and MIDI latency, hardware device operation, and wired A/V synchronisation are not qualified. The MIDI 2.0 support remains the documented offline Channel Voice UMP subset; full MIDI-CI and SMF2CLIP support are not claimed.
+- **External connectors:** Baby Connect now has typed live adapters and virtual/localhost qualification, including Windows WinMM bridge implementation and Linux ALSA raw MIDI adapter. Real hardware operation and stage qualification remain open.
 
 ## Documentation and release records
 
