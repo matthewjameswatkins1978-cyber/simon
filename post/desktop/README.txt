@@ -1,9 +1,18 @@
-POST   /   0.7.0 beta 2   /   Windows x64
+POST   /   0.8.0 beta 1   /   Windows x64
 
 Extract the entire folder and open POST.exe. This is the current desk.
 POST-Web.html is the same build for offline use with local commands.
 System & materials shows host CPU and RAM on Windows, pressure policy,
 audio continuity and picture recovery. A dash means unavailable.
+
+First groove
+  Click Groovebox, choose B, click Apply now, then Start.
+  A S D F play drums and bass. J K L and semicolon play visual effects.
+  Use Live edit to hear step changes. M instantly mutes a part.
+  Choose C and Queue groove for a variation at the next boundary.
+  With picture takes the groove and your private picture together.
+  Read GROOVEBOX.md for recording, swing, pitch, slide and modulation.
+  These new patterns are session-only and are not in Save/Open yet.
 
 Live video and audio
   Click Program or Audio to open Groovebox while the video keeps moving.

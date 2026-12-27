@@ -15,6 +15,7 @@ try {
     node post/build-offline.mjs (Join-Path $folder 'POST-Web.html')
     if ($LASTEXITCODE) {throw 'Offline build failed'}
     Copy-Item post/desktop/README.txt,post/desktop/Browser.cmd,post/desktop/Visualiser.cmd $folder
+    Copy-Item post/GROOVEBOX.md (Join-Path $folder 'GROOVEBOX.md')
     Copy-Item LICENSE (Join-Path $folder 'LICENSE.txt')
     $files = Get-ChildItem $folder -File | Sort-Object Name | ForEach-Object {
         [ordered]@{name=$_.Name;sha256=(Get-FileHash $_.FullName -Algorithm SHA256).Hash}

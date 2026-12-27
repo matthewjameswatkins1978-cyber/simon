@@ -1,4 +1,6 @@
 import {whole,bounds,sameClip,frameAt,clipFor,filmPanel,bindHand} from './film.mjs'
+import {createGroove,banks} from './groove.mjs'
+import {groovePanel} from './groove-ui.mjs'
 import {assistantDesk} from './assistant.mjs'
 import {bucket} from './bucket.mjs'
 import {createVisualiser} from './visualiser.mjs'
@@ -26,6 +28,9 @@ registry.defineControl({id:'desk.mix',kind:'fader',paramId,label:'Crossfade'})
 const desk=new PerformanceConsole(clock,registry)
 const audio=new AudioContext({sampleRate:48000}),gain=audio.createGain()
 const viz=createVisualiser(audio)
+const bus=audio.createGain(),grooveBox=createGroove(audio,bus),plans=new WeakMap()
+let grooveView=null
+bus.connect(gain)
 viz.state.on=location.hash==='#visualiser'
 function vizSync(){viz.sync(ui,!!source||starting,assets.get(sound)?.name,source?.trackName)}
 function vizMode(on){
@@ -385,19 +390,22 @@ function cueControls(){
  $('fadeBeats').value=fadeBeats;$('fadeBeats').disabled=!!pending
  $('beatPush').value=beatPush*100
  $('quant').value=grid;$('quant').disabled=!!pending
+ grooveView?.transport(!!source,pending)
  $('cancel').disabled=!pending
  $('take').textContent=edited?'Update cue':pending?'Queued · '+beatLabel(pending.target):({1:'Take next beat',4:'Take next bar →',8:'Take · 2 bars',16:'Take · 4 bars'})[grid]
  $('cut').disabled=starting
  $('take').disabled=starting||(!!pending&&!edited)
  $('cut').title=pending?'Replace the queued look with the current preview now':'Send the current preview to Program, even while stopped'
- $('cueState').textContent=pending?(edited?'Edited · '+beatLabel(pending.target):'Queued · '+Math.round(pending.value*100)+'% B'):'Next look'
+ $('cueState').textContent=pending?.kind==='pattern'?'Groove '+banks[pending.bank]:pending?(edited?'Edited · '+beatLabel(pending.target):'Queued · '+Math.round(pending.value*100)+'% B'):'Next look'
 }
 function cancel(){
  desk.removeCue('next')
  pending=null
  receipt('cancel','applied','Cue cleared')
 }
-function arm(value,immediate=false,replace=false){
+function arm(value,immediate=false,replace=false,kind='picture'){
+ if(replace&&pending)kind=pending.kind
+ if(kind==='pattern')value=registry.get(paramId).value
  if(viz.state.on)return receipt('arm','refused','Switch to the desk to take a cue')
  if(!ready||starting||cache.length!==96||!Number.isFinite(value)||value<0||value>1)
  return receipt('arm','refused','Wait for media and transport')
@@ -408,6 +416,7 @@ function arm(value,immediate=false,replace=false){
  if(pending&&!immediate&&!replace)return receipt('arm','refused','Use Update cue to replace the queued look')
  const target=immediate?0:pending?.target??grid*(1+Math.floor(beat(now())/grid))
  if(replace&&beat(now())>=target)return receipt('arm','refused','Bar reached · use Take now')
+ const prepared=kind==='picture'?null:grooveBox.prepare(grooveBox.snapshot())
  const old=pending
  if(old)desk.removeCue('next')
  const request={id:'next',atBeat:makeRat(target,1),label:'Next look',actions:[{kind:'param',paramId,value}]}
@@ -416,7 +425,8 @@ function arm(value,immediate=false,replace=false){
  if(old)desk.addCue(old.request)
  return receipt('arm','refused','Invalid cue')
  }
- pending={target,value,duration:immediate?0:fadeBeats,look:cloneLook(work),workRevision,immediate,request}
+ pending={kind,bank:prepared?.bank,target,value,duration:immediate?0:fadeBeats,look:cloneLook(work),workRevision,immediate,request}
+ if(prepared)plans.set(pending,prepared)
  if(immediate){render(true);return stats.receipts.at(-1)}
  return receipt('arm','applied','Queued for '+beatLabel(target)+' · '+Math.round(value*100)+'% B',{request,look:pending.look,workRevision})
 }
@@ -459,7 +469,25 @@ function paint(b){
  ctx.lineWidth=2.8;ctx.stroke()
  }
 }
-const main=target(),preview=target(),held=target(),outgoing=target()
+const main=target(),preview=target(),held=target(),outgoing=target(),effect=target()
+function modulate(b,[zoom,tint,tilt,mirror],direct){
+ if(!direct)effect.drawImage(main.canvas,0,0)
+ const turn=tilt*.19*Math.sin(b*Math.PI/2),scale=1+zoom*.18+Math.abs(turn)*1.8
+ main.save()
+ try{
+   main.translate(320,180);main.rotate(turn);main.scale(scale,scale)
+   main.drawImage(effect.canvas,-320,-180)
+   if(mirror>.002){
+     main.globalAlpha=mirror;main.scale(-1,1)
+     main.drawImage(effect.canvas,0,0,320,360,-320,-180,320,360)
+   }
+   if(tint>.002){
+     main.globalAlpha=tint*.32
+     main.fillStyle='hsl('+Math.floor(190+110*Math.sin(b*Math.PI/8))+' 85% 52%)'
+     main.fillRect(-320,-180,640,360)
+   }
+ }finally{main.restore()}
+}
 function blend(b){
  const x=Math.max(0,Math.min(1,(b-dissolve.start)/dissolve.duration))
  dissolve.progress=x
@@ -528,7 +556,8 @@ function compose(force){
  if(!ready)return
  const t=now(),b=beat(t),index=Math.floor(b*12)
  if(pending&&b>=pending.target){
- const {target,value,look,immediate,duration}=pending
+ const {target,value,look,immediate,duration,kind}=pending
+ const prepared=plans.get(pending)
  const outgoingMix=registry.get(paramId).value
  const late=immediate?0:(b-target)*500
  pending=null
@@ -538,11 +567,14 @@ function compose(force){
  const applied=immediate?desk.take('next',t).result?.applied[0]:desk.tick(t)[0]?.applied[0]
  if(immediate)desk.removeCue('next')
  if(applied?.outcome==='applied'){
+ if(prepared)grooveBox.perform(prepared)
+ if(kind!=='pattern'){
  dissolve=duration?{start:target,duration,look:live,mix:outgoingMix,progress:0}:null
  hold=null;live=look;chooseLiveTargets()
+ }
  rev++;refreshMaterials();syncArt()
  if(!immediate){if(stats.late.length===64)stats.late.shift();stats.late.push(late)}
- const name=sourceName(look,value>=.5?'b':'a')
+ const name=(prepared?'Groove '+banks[prepared.bank]+' · ':'')+sourceName(live,value>=.5?'b':'a')
  receipt('commit','applied','Taken · '+name+' · '+Math.round(value*100)+'% B'+(desk.consoleState.blackoutLevel?' · Blackout on':''),{target,value,late,immediate})
  }else receipt('commit','refused','Take failed')
  }
@@ -569,15 +601,20 @@ function compose(force){
  previous=index
  viz.tick(b/2,!!source)
  const f=position(b,live,filmTarget),v=registry.get(paramId).value
+ const motion=source&&!desk.consoleState.blackoutLevel&&!desk.consoleState.visualFrozen?grooveBox.modulation(b,viz.state):null
+ const modulated=motion&&motion[0]+motion[1]+motion[2]+motion[3]>=.002
+ const direct=modulated&&!dissolve&&!beatPush
+ const surface=direct?effect:main
+ surface.globalAlpha=1
 
  if(desk.consoleState.blackoutLevel){main.fillStyle='black';main.fillRect(0,0,640,360)}
  else if(desk.consoleState.visualFrozen)main.drawImage(held.canvas,0,0)
  else if(viz.state.on){
-   main.drawImage(artLive(viz.state.fx,viz.state.travel,null,viz.state),0,0)
+   surface.drawImage(artLive(viz.state.fx,viz.state.travel,null,viz.state),0,0)
    if(dissolve)blend(b)
  }
  else {
-   draw(main,v,live,b,artLive)
+   draw(surface,v,live,b,artLive)
    if(dissolve)blend(b)
    const push=beatPush*viz.state.groove.pulse
    if(push>.001){
@@ -585,6 +622,7 @@ function compose(force){
      main.drawImage(main.canvas,-pad,-pad*9/16,640+2*pad,360+pad*9/8)
    }
  }
+ if(modulated)modulate(b,motion,direct)
  restored('program')
  publish()
  const amount=viz.state.on?viz.state.fx.morph:morphAt(liveFx(),b,viz.state.music)
@@ -598,7 +636,7 @@ function compose(force){
  const refreshProgram=force||index%health.uiDivider===0
  if(refreshProgram)$('program').getContext('2d')?.drawImage(main.canvas,0,0)
  viz.display(ui)
- const shared=!viz.state.on&&!dissolve&&!beatPush&&matchesProgram(v)
+ const shared=!viz.state.on&&!dissolve&&!beatPush&&!grooveBox.state().live.rows.slice(4).some(r=>r.route!=='Steps'||r.steps.some(Boolean))&&matchesProgram(v)
  if(!viz.state.on&&!$('private').hidden&&(shared?refreshProgram:force||index%health.previewDivider===0)){
    const small=!shared&&health.previewDivider>1
    const surface=$('preview')
@@ -611,6 +649,7 @@ function compose(force){
      else draw(p,previewMix,work,b,artPreview)
    }
  }
+ grooveView?.tick(b,!!source,pending)
  const groove=viz.state.groove
  $('grooveBpm').textContent=!source?'Waiting for audio':groove.bpm?'≈ '+groove.bpm+' BPM · '+Math.round(100*groove.confidence)+'% confidence':'Listening for a regular beat'
  $('hit').style.opacity=.22+.78*groove.pulse
@@ -674,12 +713,14 @@ async function start(){
  const track=viz.player()
  source=track||audio.createBufferSource()
  if(!track){source.buffer=buffer;source.loop=true}
- source.connect(gain);source.connect(meter);source.connect(viz.tap)
+ source.connect(grooveBox.backing)
+ bus.connect(meter);bus.connect(viz.tap)
  const at=audio.currentTime+(track?0:.05);stats.audioStart=at
  if(track)await track.start()
  else source.start(at)
  if(token!==epoch)return {version:1,result:'refused',detail:'Start superseded',revision:rev}
  clock.reset(0);clock.start(at*1000)
+ grooveBox.start(at)
  lastIndex=-1;previous=-1;origin=transportB.origin=0;rev++
  receipt('start','applied','Running · '+(track?track.trackName:assets.get(sound).name));refreshMaterials()
  render(true)
@@ -690,7 +731,8 @@ function stop(){
  dissolve=null;hold=null;epoch++;starting=false
  audioWait?.()
  if(pending)cancel()
- if(source){source.stop();source.disconnect();source=null}
+ grooveBox.stop()
+ if(source){source.stop();source.disconnect();source=null;bus.disconnect(meter);bus.disconnect(viz.tap)}
  desk.safeStop(now());clock.reset(now());origin=offset=transportB.origin=transportB.offset=0;previous=-1;rev++
  transportButton()
  receipt('stop','applied','Stopped · queue empty');syncControls();refreshMaterials()
@@ -739,7 +781,35 @@ function syncControls(){
  $('status').textContent=stats.receipts.at(-1)?.detail??'Preparing media'
  if(ready)$('health').textContent='96 frames · '+Math.round(stats.prepMs)+' ms prep'
 }
+function patternEdit(action,value,liveWrite=false){
+ if(!liveWrite)grooveView?.leave()
+ grooveBox.change(action,value);dirty=true;workRevision++;cueControls();grooveView?.sync()
+ return {version:1,result:'applied',action,detail:'Private groove '+banks[grooveBox.state().bank],revision:rev,workRevision}
+}
 const actions={
+ ...Object.fromEntries(['grooveEdit','groovePreset','grooveUndo','grooveCopy','grooveBank'].map(action=>[action,v=>patternEdit(action,v)])),
+ grooveLiveEdit(v){
+   if(!ready||pending||starting)return receipt('grooveLiveEdit','refused','Clear the queued take or wait for readiness')
+   patternEdit('grooveEdit',v,true)
+   return actions.grooveNow()
+ },
+ grooveHit(v){
+   if(!source||starting||audio.state!=='running')return receipt('grooveHit','refused','Start playback for performance pads')
+   const step=grooveBox.hit(v,beat(now()))
+   if(step){
+     workRevision++;grooveView?.sync();cueControls()
+     return receipt('grooveHit','applied','Recorded in draft · step '+step)
+   }
+   return receipt('grooveHit','applied','Pad played')
+ },
+ grooveMute(v){grooveBox.mute(v);rev++;grooveView?.sync()},
+ grooveNow(){
+   if(!ready||starting||pending)return receipt('grooveNow','refused','Wait for readiness or cancel the queued take')
+   grooveBox.perform(grooveBox.prepare(grooveBox.snapshot()));rev++;dirty=true
+   return receipt('grooveNow','applied','Live groove '+banks[grooveBox.state().liveBank])
+ },
+ grooveTake:()=>arm(previewMix,false,false,'pattern'),
+ sceneTake:()=>arm(previewMix,false,false,'scene'),
  stageInk({side,fx}){
    if(!ready||loading||viz.state.on)return receipt('stageInk','refused','Wait for prepared media in Desk')
    editSide=side
@@ -762,7 +832,7 @@ const actions={
  beatPush(value){beatPush=value;dirty=true;rev++;cueControls()},
  quantize(value){
    if(pending)return receipt('quantize','refused','Cancel the queued take before changing its boundary')
-   grid=value;cueControls()
+   grid=value;dirty=true;cueControls()
    return receipt('quantize','applied','Take grid · '+grid+' beats')
  },
  clip(value){
@@ -810,7 +880,7 @@ const actions={
  reverse:on=>seek(position(beat(now()),live,filmTarget),on?-1:1),
  retrigger:()=>seek(0)
 }
-const state=()=>({audioState:audio.state,visualiser:viz.state,transition:transitionState(),audioMonitor:{startup:stats.warmup??null,playback:stats.meter},appliedMorph:registry.get('post.graphics.morph').value,...layers(),rev,ready,running:!!source,pending,previewMix,muted,black:!!desk.consoleState.blackoutLevel,
+const state=()=>({groove:grooveBox.state(),audioState:audio.state,visualiser:viz.state,transition:transitionState(),audioMonitor:{startup:stats.warmup??null,playback:stats.meter},appliedMorph:registry.get('post.graphics.morph').value,...layers(),rev,ready,running:!!source,pending,previewMix,muted,black:!!desk.consoleState.blackoutLevel,
  mix:registry.get(paramId).value,beat:beat(now()),direction,health:{...health,picture},cacheBytes:stats.cacheBytes,
  displays:{operator:!!ui,program:!!external&&!external.closed,source:[640,360,24],output:[1920,1080]},
  permissions:{input:false,externalPeer:false},profile:'performance'})
@@ -845,6 +915,7 @@ function attach(){
    if(['stop','cancel','mute','blackout'].includes(action))assistant.cancel('Operator override')
    return operator.send({version:1,action,value,expectedRevision:rev})
  }
+ grooveView=groovePanel(owner,send,grooveBox.state)
  assistant.bind(owner)
  viz.bind(owner,send)
  bindArt(send)
@@ -911,16 +982,24 @@ function attach(){
    d.defaultView.addEventListener('keydown',shortcuts)
  }
  terminal.onload=adaptTerminal;adaptTerminal()
+ owner.addEventListener('keydown',e=>{
+   if(ui===owner&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!e.target.matches?.('input,textarea,select,[contenteditable]')&&
+     !viz.state.on&&!$('groovePanel').hidden&&!$('commands').matches('[aria-expanded=true]')){
+     const index=['KeyA','KeyS','KeyD','KeyF','KeyJ','KeyK','KeyL','Semicolon'].indexOf(e.code)
+     if(index>=0){e.preventDefault();grooveView.play(index,e.shiftKey)}
+   }
+ })
  $('audioOpen').onclick=()=>$('grooveTab').click()
  $('scope').onclick=()=>$('grooveTab').click()
  $('backToVideo').onclick=()=>$('previewTab').click()
  $('program').onclick=()=>{if(!viz.state.on)$( $('groovePanel').hidden?'grooveTab':'previewTab').click()}
  for(const id of ['previewTab','terminalTab','grooveTab'])$(id).onclick=()=>{
+   if(id!=='grooveTab')grooveView?.leave()
    terminal.hidden=id!=='terminalTab';$('private').hidden=id!=='previewTab';$('groovePanel').hidden=id!=='grooveTab'
    for(const key of ['previewTab','terminalTab','grooveTab'])$(key).classList.toggle('active',id===key)
    render(true)
  }
- if(shell)owner.defaultView.addEventListener('pagehide',()=>{if(ui===owner){assistant.detach();hold=null;tray=syncFilm=null;ui=null}},{once:true})
+ if(shell)owner.defaultView.addEventListener('pagehide',()=>{if(ui===owner){assistant.detach();hold=null;grooveView=null;tray=syncFilm=null;ui=null}},{once:true})
  $('recover').hidden=!shell
  $('recover').onclick=()=>{if(shell)shell.src='jam.html'}
  syncControls();refreshMaterials();render(true)
@@ -973,7 +1052,7 @@ window.onpagehide=()=>{assistant.detach();stop();external?.close();viz.dispose()
 export function report(){
  const {intervals,...data}=stats;data.heap=performance.memory?.usedJSHeapSize??null;const stamp=audio.getOutputTimestamp?.();data.outputLagMs=stamp?(audio.currentTime-stamp.contextTime)*1000:null
  function percentile(p){let n=0;for(let i=0;i<intervals.length;i++)if((n+=intervals[i])>=p*(stats.frames-1))return i}
- return structuredClone({audioState:audio.state,visualiser:viz.state,transition:transitionState(),...data,...layers(),health:{...health,picture},previewMix,direction,outputOpen:!!external&&!external.closed,operatorAttached:!!ui,p50:percentile(.5),p95:percentile(.95),mix:registry.get(paramId).value,rev,pending,frame:position(beat(now())),frameB:position(beat(now()),live,'b'),muted,black:desk.consoleState.blackoutLevel,running:!!source,beat:beat(now()),sampleRate:audio.sampleRate,baseLatency:audio.baseLatency,latency:audio.outputLatency??null})
+ return structuredClone({groove:grooveBox.state(),audioState:audio.state,visualiser:viz.state,transition:transitionState(),...data,...layers(),health:{...health,picture},previewMix,direction,outputOpen:!!external&&!external.closed,operatorAttached:!!ui,p50:percentile(.5),p95:percentile(.95),mix:registry.get(paramId).value,rev,pending,frame:position(beat(now())),frameB:position(beat(now()),live,'b'),muted,black:desk.consoleState.blackoutLevel,running:!!source,beat:beat(now()),sampleRate:audio.sampleRate,baseLatency:audio.baseLatency,latency:audio.outputLatency??null})
 }
 async function prepare(){
  const begin=performance.now()
@@ -1011,6 +1090,7 @@ async function prepare(){
  stats.prepMs=performance.now()-begin;stats.cacheBytes=cache.length*640*360*4
  assets.set('tide',{id:'tide',builtin:true,kind:'video',name:'Solar tide',frames:cache,start:0,duration:4})
  assets.set('pulse',{id:'pulse',builtin:true,kind:'audio',name:'Pulse',buffer,duration:4})
+ grooveBox.init()
  ready=stats.prepared=true;refreshMaterials();vizSync()
  $('health').textContent='96 frames · '+Math.round(stats.prepMs)+' ms prep'
  $('start').disabled=false

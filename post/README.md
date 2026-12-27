@@ -1,8 +1,8 @@
 # POST · Current Windows and web beta
 
-**0.7.0 beta 2** lives on [post/living-graphics](https://github.com/matthewjameswatkins1978-cyber/simon/tree/post/living-graphics/post). Keep the SIMON baseline at 6cec1f3. This branch owns the current POST work.
+**0.8.0 beta 1** lives on [post/living-graphics](https://github.com/matthewjameswatkins1978-cyber/simon/tree/post/living-graphics/post). Keep the SIMON baseline at 6cec1f3. This branch owns the current POST work.
 
-[Live VJ controls, research and test sequence](VJ-WORKFLOW.md)
+[Start playing the eight-part Groovebox](GROOVEBOX.md) · [Live VJ controls, research and test sequence](VJ-WORKFLOW.md)
 
 ## Start here
 
@@ -18,6 +18,10 @@ From a clean checkout with Node, npm dependencies and the .NET 8 Windows SDK ins
 npm ci
 New-Item -ItemType Directory ../release
 ./post/package.ps1 -Destination ../release
+node post/instrument.test.mjs
+node post/reader.test.cjs
+node post/performance.test.cjs ../release/POST-Current/POST.exe
+node post/performance.test.cjs ../release/POST-Current/POST-Web.html
 node post/groove.test.mjs
 node post/continuous.test.cjs ../release/POST-Current/POST.exe
 node post/governor.test.mjs

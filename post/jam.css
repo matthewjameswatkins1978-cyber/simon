@@ -128,3 +128,73 @@ strong{font-size:18px}
 @media(max-width:1400px){header{gap:5px}#steps b{width:8px}#audioName{max-width:92px}}
 #scope{height:40px;aspect-ratio:auto;cursor:pointer;object-fit:fill;background:#10141c;margin-top:4px}
 @media(max-height:800px){#scope{height:28px}}
+/* Eight aligned parts. Draft pads and live mutes have distinct indications. */
+#groovePanel{padding:4px 0}
+#groovePanel .levels{margin:4px 0;padding-bottom:4px}
+#grooveTrack{font-size:14px;color:#c6cbd7;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sequencer{--gold:#ffae72;--sky:#7ee4db;--lane:62px;font:12px system-ui}
+.gbline,#gbBanks{display:flex;gap:5px;align-items:center;margin:6px 0}
+.gbline[hidden]{display:none}
+#gbLive{color:var(--mint);margin:0;font:12px Consolas}
+#gbCue{color:var(--gold)}
+#sequencer button,#sequencer select,#sequencer input[type=number]{padding:6px 4px;font-size:12px;min-width:0}
+#sequencer input[type=number]{width:50px;background:#20232c;color:white;border:1px solid #51586f}
+#gbBanks button{flex:1}
+#gbBanks .active,#gbNow{background:var(--gold);color:#24170f;border-color:var(--gold)}
+#gbLive{margin-left:10px}
+#gbQueue{background:var(--mint);color:#102017}
+#gbScene{color:var(--mint)}
+#gbGrid{background:#101218;border-radius:6px;margin:10px 0}
+.gbrow,.gbruler{display:grid;grid-template-columns:var(--lane) 24px repeat(16,minmax(0,1fr));gap:3px;margin:4px 0;align-items:center}
+.gbrow{--tone:var(--gold)}
+.gbrow[data-kind=image]{--tone:var(--sky)}
+.gbrow:nth-child(6){padding-top:7px;border-top:1px solid #383f4a}
+.gbruler{font:11px Consolas;color:#a9afbf;text-align:center}
+.gbruler b:nth-child(4n+3){color:white}
+#gbGrid button{font-size:11px;height:32px;padding:0;border-radius:4px}
+#gbGrid button:first-child{color:var(--tone)}
+#gbGrid [data-mode]{background:#242832;border:1px solid #383d4b;position:relative}
+#gbGrid [data-mode]:nth-child(4n+3){border-left:2px solid #767e93}
+#gbGrid [data-mode="1"]{background:color-mix(in srgb,var(--tone) 69%,#191d28)}
+#gbGrid [data-mode="2"]{background:var(--tone)}
+#gbGrid [data-mode="2"]:after{content:'+';color:#12141b}
+#gbGrid [data-mode="3"]{background:linear-gradient(90deg,var(--tone) 44%,#181a21 44% 56%,var(--tone) 56%)}
+#gbGrid .routed [data-mode]{opacity:.42}
+#gbGrid [data-mode].playing{box-shadow:inset 0 -4px #fff}
+#gbGrid [data-mode].selected,#gbGrid [data-mode]:hover{outline:1px solid white}
+#gbGrid [data-mode]:disabled{opacity:.18}
+#gbTools button{flex:0 1 auto;padding-inline:8px}
+#gbTools b{color:#eee}
+.gbknobs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:12px 0}
+.gbknobs label{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;min-width:0;font:11px Consolas}
+.gbknobs span{color:#afb6c5}
+.gbknobs input{margin:6px 0;accent-color:var(--gold)}
+.gbfoot span{color:#b2bbcf;font:12px Consolas}
+#gbGridSize{flex:0 0 78px}
+#gbPreset{flex:1.25}
+@media(max-width:1450px),(max-height:850px){
+ #sequencer{--lane:49px}
+ .gbrow,.gbruler{grid-template-columns:var(--lane) 18px repeat(16,minmax(0,1fr));gap:2px;margin:3px 0}
+ #gbGrid button{height:22px;font-size:10px}
+ #sequencer button,#sequencer select{font-size:11px;padding:4px 3px}
+ #gbTools button{padding-inline:5px}
+ .gbline,#gbBanks,.gbknobs,#gbGrid{margin:4px 0}
+ #groovePanel .levels,#groovePanel .compact{margin:0}
+ #grooveTrack,#backToVideo{display:none}
+ .gbknobs{gap:6px}
+ .gbknobs label{font-size:10px}
+ #groovePanel{padding:0}
+}
+#gbWrite,#gbUndo{flex:none}
+#gbPads button{padding:4px;font:600 12px Consolas}
+#gbPads button:nth-child(n+2):nth-child(-n+5){color:var(--gold)}
+#gbPads button:nth-child(n+6){color:var(--sky)}
+#gbPads #gbRecord{flex:0 0 62px}
+#gbWrite[aria-pressed=true],#gbRecord[aria-pressed=true]{color:#fff;background:#b23b48}
+#deskPanel:has(#groovePanel:not([hidden])) #scope{display:none}
+#groovePanel #backToVideo{margin:1px 0}
+@media(max-height:850px){
+ #groovePanel .levels,#groovePanel .compact:has(#grooveEstimate),#deskPanel:has(#groovePanel:not([hidden])) .row:has(#deskMusic){display:none}
+ #gbPads #gbRecord{flex-basis:49px}
+ #groovePanel #backToVideo{display:inline-block;padding:2px 5px;margin:0;font-size:10px}
+}

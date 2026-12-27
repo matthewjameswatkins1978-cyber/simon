@@ -35,6 +35,11 @@ sealed class Planner : IDisposable {
     mix changes LIVE blend instantly. For a timed transition set preview then fadeBeats (0,1,2,4,8,16,32
     show beats, four per bar), then arm. For changes to the next beat use quantize 1 before arm.
     beatPush (0 to 1) adds bass-driven zoom on the desk. Detected tempo never retimes the show clock.
+    Groovebox edits are private. grooveBank 0..7 selects A..H. groovePreset is the zero-based preset index.
+    grooveEdit takes {row:0..7,key,value,step?}. pad key takes step 1..16, value 0 off 1 hit 2 accent 3 double.
+    For bass row 3 set note in semitones or slide boolean per step. Other keys length, level, chance,
+    swing, backing, transpose, route use grooveSpec. grooveMute {row,on} is live. grooveNow applies just
+    the pattern immediately, grooveTake queues it alone, sceneTake queues picture and pattern together.
     Never take or arm private edits unless requested.
     liveMotion, liveMorph and liveCycle affect artTarget side. viz controls are for visualiser mode.
     Never clear looks or remove assets unless explicitly instructed. Only use granted commands.

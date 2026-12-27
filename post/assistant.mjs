@@ -2,7 +2,7 @@
 // per-instruction tools below, never an operator port or browser access.
 import {planInstruction} from './planner.mjs'
 import {label,names} from './living.mjs'
-const privateActions=['channel','editSide','stageInk','art','clip','preview','layer','opacity','recallLook']
+const privateActions=['grooveEdit','grooveBank','groovePreset','grooveUndo','grooveCopy','channel','editSide','stageInk','art','clip','preview','layer','opacity','recallLook']
 const denied=detail=>({result:'refused',detail})
 
 export function assistantDesk(operator,terminal){

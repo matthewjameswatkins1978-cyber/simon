@@ -1,12 +1,17 @@
+import {grooveSpec,validEdit} from './groove.mjs'
 import {validClip,modes,divisions,speeds} from './film.mjs'
 import {names,validFX,cycles} from './living.mjs'
 const commands=Object.freeze({
+ grooveHit:'hit',grooveLiveEdit:'padEdit',grooveEdit:'padEdit',grooveBank:'bank',groovePreset:'pattern',grooveUndo:'none',grooveCopy:'none',grooveMute:'laneMute',grooveNow:'none',grooveTake:'none',sceneTake:'none',
  fadeBeats:'duration',beatPush:'normalized',stageInk:'inkPatch',channel:'route',editSide:'side',artTarget:'side',filmTarget:'side',clip:'clip',quantize:'grid',hand:'delta',punch:'hold',storeLook:'slot',recallLook:'slot',clearLook:'slot',selectLoop:'asset',visualiser:'boolean',music:'track',useLoop:'none',follow:'boolean',vizFrom:'recipe',vizTo:'recipe',vizPalette:'ink',vizMorph:'normalized',vizMotion:'normalized',response:'normalized',
  art:'effect',liveMorph:'normalized',liveCycle:'cycle',liveMotion:'normalized',freeze:'boolean',cut:'none',save:'none',open:'files',import:'localFile',deck:'asset',layer:'asset',opacity:'normalized',sound:'asset',remove:'asset',
  start:'none',stop:'none',mix:'normalized',preview:'normalized',arm:'none',updateCue:'none',cancel:'none',
  reverse:'boolean',seek:'frame',retrigger:'none',mute:'boolean',blackout:'boolean',output:'none'
 })
 const valid={
+ hit:v=>!!v&&Number.isInteger(v.row)&&v.row>=0&&v.row<8&&Number.isInteger(v.note)&&v.note>=-12&&v.note<=24&&typeof v.write==='boolean'&&typeof v.accent==='boolean',
+ padEdit:validEdit,bank:v=>Number.isInteger(v)&&v>=0&&v<8,pattern:v=>Number.isInteger(v)&&v>=0&&v<grooveSpec.presets.length,
+ laneMute:v=>v&&Number.isInteger(v.row)&&v.row>=0&&v.row<8&&typeof v.on==='boolean',
  inkPatch:v=>!!v&&['a','b'].includes(v.side)&&validFX(v.fx),side:v=>v==='a'||v==='b',route:v=>v&&['a','b'].includes(v.side)&&typeof v.id==='string'&&v.id.length<=96,
  duration:v=>[0,1,2,4,8,16,32].includes(v),clip:validClip,grid:v=>[1,4,8,16].includes(v),hold:v=>['off','roll','punch'].includes(v),
  delta:v=>!!v&&['mix','motion','morph','both'].includes(v.target)&&Number.isFinite(v.delta)&&Math.abs(v.delta)<=1,
@@ -30,7 +35,7 @@ export function port(actions,state,allowed=[]){
  return Object.freeze({
    discover:()=>({version:1,commands:{...commands},allowed:[...permits],outcomes:['applied','refused'],
      input:{version:1,action:'command name',expectedRevision:'integer',value:'per command'},
-     transition:{fadeBeats:[0,1,2,4,8,16,32],beatPush:[0,1]},film:{modes:[...modes],divisions:[...divisions],speeds:[...speeds],gridBeats:[1,4,8,16]},hand:{targets:['mix','motion','morph','both'],delta:[-1,1],hold:['off','roll','punch']},channels:{a:['video','still','ink','field'],b:['video','still','ink','field']},lookSlots:[1,2,3,4],recipes:[...names],cycles:[...cycles],sensitivity:{min:0,max:1,default:.8},palettes:['night','paper','source'],parameters:[{id:'post.graphics.morph',min:0,max:1,unit:'normalized'},{id:'post.graphics.motion',min:0,max:1,unit:'normalized'},{id:'post.video.mix',min:0,max:1,unit:'normalized'}],
+     groove:structuredClone(grooveSpec),transition:{fadeBeats:[0,1,2,4,8,16,32],beatPush:[0,1]},film:{modes:[...modes],divisions:[...divisions],speeds:[...speeds],gridBeats:[1,4,8,16]},hand:{targets:['mix','motion','morph','both'],delta:[-1,1],hold:['off','roll','punch']},channels:{a:['video','still','ink','field'],b:['video','still','ink','field']},lookSlots:[1,2,3,4],recipes:[...names],cycles:[...cycles],sensitivity:{min:0,max:1,default:.8},palettes:['night','paper','source'],parameters:[{id:'post.graphics.morph',min:0,max:1,unit:'normalized'},{id:'post.graphics.motion',min:0,max:1,unit:'normalized'},{id:'post.video.mix',min:0,max:1,unit:'normalized'}],
      resources:{maxTrackMiB:512,maxFileMiB:64,maxVideos:2,maxImages:6,maxWavs:3,clipSeconds:4},frames:[0,95],clock:'Baby Connect SharedClock',audio:'web-audio',media:'H264 + PCM16',devices:[],maxPending:1}),
    state:snapshot,
    async send(request){

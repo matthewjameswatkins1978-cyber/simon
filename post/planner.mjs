@@ -6,8 +6,8 @@ function context(s,spec,instruction){
  const {access,techniques,cycles,film,hand,terminal}=spec
  const {live,work,grid,artTarget,filmTarget,editSide,mix,previewMix,muted,black,running,beat,frozen,sound}=s
  const {on,fx,auto,response}=s.visualiser
- return {instruction,access,commands,techniques,cycles,film,hand,terminal,
-   state:{transition:s.transition,detectedBpm:s.visualiser.groove?.bpm,live,work,grid,artTarget,filmTarget,editSide,mix,previewMix,muted,black,running,beat,frozen,sound,
+ return {instruction,grooveSpec:spec.groove,access,commands,techniques,cycles,film,hand,terminal,
+   state:{groove:s.groove,transition:s.transition,detectedBpm:s.visualiser.groove?.bpm,live,work,grid,artTarget,filmTarget,editSide,mix,previewMix,muted,black,running,beat,frozen,sound,
      queued:!!s.pending,slots:s.slots.map(Boolean),visualiser:{on,fx,auto,response},
      materials:s.materials.map(({id,kind,frames})=>({id,kind,frames}))}}
 }

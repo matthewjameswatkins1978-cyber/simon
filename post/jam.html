@@ -32,14 +32,13 @@
 <output id=vizStatus role=status></output>
 </aside><aside id=deskPanel><div class=row><button id=previewTab class=active>Private cue</button><button id=grooveTab>Groovebox</button><button id=terminalTab>SIMON</button></div>
 <div id=groovePanel hidden>
-<div class="row grooveHeading"><small><span>●</span> AUDIO　/　GROOVEBOX</small><i></i><small>48 kHz</small></div>
+<div id=sequencer></div>
 <div id=grooveTrack></div>
 <div class=levels><label>Bass<meter id=grooveBand0></meter></label><label>Mid<meter id=grooveBand1></meter></label><label>High<meter id=grooveBand2></meter></label></div>
-<div class="row compact"><small>SHOW CLOCK</small><i></i><strong>120 BPM</strong></div>
+
 <div class="row compact"><small>DETECTED</small><i></i><small id=grooveEstimate></small></div>
 <div class="row compact"><label for=beatPush>Beat push</label><input id=beatPush type=range min=0 max=100 value=0><small id=pushValue>Off</small></div>
-<p>Beat push gives the live picture a small zoom on each bass attack. The show clock keeps cue timing steady.</p>
-<p>For continuous movement, set the Ink cycle to Music. Use Manual to hold a morph.</p>
+
 <button id=backToVideo>← Private cue</button></div>
 <div id=private><canvas id=preview width=640 height=360></canvas>
 <div class="row compact sources"><button id=editA title="Edit A privately">A</button><select id=deck aria-label="Private A source"></select><button id=editB title="Edit B privately">B</button><select id=deckB aria-label="Private B source"></select></div>
@@ -71,5 +70,5 @@
 <div class=row><button id=a>A only</button><button id=both>A + B</button><button id=b>B only</button></div>
 <div class=row><button id=cut>Take now</button><button id=take>Take next bar →</button><select aria-label="Cue boundary" id=quant><option value="1">Beat</option><option value="4" selected>Bar</option><option value="8">2 bars</option><option value="16">4 bars</option></select><button id=cancel disabled>Cancel</button></div>
 </div><iframe hidden title="SIMON terminal" src="index.html"></iframe>
-<div class="row compact"><button id=deskMusic disabled>Music…</button><select id=sound aria-label="Loop for next start"></select><button id=applyAudio disabled>Use loop</button></div><canvas id=scope width=576 height=40 title="Audio activity · bass / mid / high · white marks are detected attacks" aria-label="Live audio activity"></canvas><output id=status role=status>Preparing the four-second loop</output><details><summary>System &amp; materials · 0.7.0 beta 2</summary><div class="row compact"><select id=unused aria-label="Remove unused material"></select><button id=erase disabled>Remove</button></div><p id=performanceState role=status>Sampling performance…</p><p id=metrics>Reading local counters…</p><p>Ctrl + Alt + B blackout · M mute · S stop · R reload operator</p><button id=recover hidden>Reload operator</button></details></aside></main>
+<div class="row compact"><button id=deskMusic disabled>Music…</button><select id=sound aria-label="Loop for next start"></select><button id=applyAudio disabled>Use loop</button></div><canvas id=scope width=576 height=40 title="Audio activity · bass / mid / high · white marks are detected attacks" aria-label="Live audio activity"></canvas><output id=status role=status>Preparing the four-second loop</output><details><summary>System &amp; materials · 0.8.0 beta 1</summary><div class="row compact"><select id=unused aria-label="Remove unused material"></select><button id=erase disabled>Remove</button></div><p id=performanceState role=status>Sampling performance…</p><p id=metrics>Reading local counters…</p><p>Ctrl + Alt + B blackout · M mute · S stop · R reload operator</p><button id=recover hidden>Reload operator</button></details></aside></main>
 <script type=module src=boot.mjs></script></html>

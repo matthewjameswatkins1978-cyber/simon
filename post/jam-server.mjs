@@ -1,7 +1,7 @@
 import http from 'node:http'
 import {readFileSync} from 'node:fs'
 const assets=new Map()
-for(const name of 'index.html app.mjs style.css model.mjs runtime.html runtime.css boot.mjs contract.mjs governor.mjs jam.html jam.css jam.mjs pulse.wav tide.mp4 engine.js meter.js materials.mjs show.mjs living.mjs plates.js visualiser.mjs bucket.mjs film.mjs assistant.mjs planner.mjs worker.js'.split(' ')){
+for(const name of 'index.html app.mjs style.css model.mjs runtime.html runtime.css boot.mjs contract.mjs governor.mjs jam.html jam.css jam.mjs pulse.wav tide.mp4 engine.js meter.js materials.mjs show.mjs living.mjs plates.js visualiser.mjs bucket.mjs film.mjs groove.mjs groove-ui.mjs assistant.mjs planner.mjs worker.js'.split(' ')){
  const type=({html:'text/html; charset=utf-8',css:'text/css',mp4:'video/mp4',wav:'audio/wav'})[name.split('.').pop()]||'text/javascript'
  assets.set(name==='worker.js'?'/exhibit/repl-worker.bundle.js':'/post/'+name,[type,readFileSync(new URL(name,import.meta.url))])
 }

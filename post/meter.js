@@ -1,3 +1,62 @@
+// Fixed playback port. Baby Sound prepares PCM outside the callback.
+// All cursors use the very same audio frame that anchors Connect.
+class GrooveReader extends AudioWorkletProcessor{
+ constructor(){
+   super()
+   this.anchor=-1
+   this.loops=[null,null,null,null]
+   this.old=[null,null,null,null]
+   this.fade=0
+   this.hits=Array.from({length:16},()=>({row:0,t:0,speed:1,gain:0}))
+   this.index=0
+   this.port.onmessage=({data})=>{
+     if(data.kit){this.kit=data.kit;return}
+     if(data.stop){
+       this.anchor=-1
+       for(const h of this.hits)h.gain=0
+       this.loops.fill(null);this.old.fill(null);this.fade=0
+     }else if(data.loops){
+       this.old=this.loops
+       this.loops=data.loops
+       this.fade=this.anchor<0?0:192
+       this.anchor=data.anchor
+       this.port.postMessage(1)
+     }else if(data.hit&&this.anchor>=0){
+       const h=this.hits[this.index++%16]
+       h.row=data.row;h.t=0;h.gain=data.gain;h.speed=data.speed
+     }
+   }
+ }
+ process(_,out){
+   if(this.anchor<0)return true
+   const n=out[0][0].length,pos=currentFrame-this.anchor
+   for(let row=0;row<4;row++){
+     const dst=out[row][0],a=this.loops[row],b=this.old[row]
+     if(!a&&!b)continue
+     for(let j=Math.max(0,-pos);j<n;j++){
+       const k=pos+j,x=a?a[k%a.length]:0
+       dst[j]=j<this.fade?x+((b?b[k%b.length]:0)-x)*(this.fade-j)/192:x
+     }
+   }
+   if(this.fade>0){
+     this.fade=Math.max(0,this.fade-n)
+     if(!this.fade)this.old.fill(null)
+   }
+   for(let i=0;i<16;i++){
+     const h=this.hits[i]
+     if(!h.gain)continue
+     const src=this.kit[h.row],dst=out[h.row][0]
+     for(let j=0;j<n;j++){
+       const k=Math.floor(h.t)
+       if(k>=src.length-1){h.gain=0;break}
+       dst[j]+=h.gain*(src[k]+(src[k+1]-src[k])*(h.t-k))
+       h.t+=h.speed
+     }
+   }
+   return true
+ }
+}
+registerProcessor('post-groove',GrooveReader)
 // A silent observer branch. The source feeds the program gain directly.
 class Meter extends AudioWorkletProcessor {
  // A short low-frequency envelope catches kick attacks between video frames.
