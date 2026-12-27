@@ -76,3 +76,55 @@ meter::-webkit-meter-optimum-value{background:#6bcda9}
 body:has(#agentPanel:not([hidden])) #preview{max-height:15vh}
 body:has(#agentPanel:not([hidden])) #program{max-height:36vh}
 @media(max-width:1250px){header small{display:none}}
+
+/* Desktop performance desk */
+body{font:13px system-ui}
+header{padding:9px 2vw;gap:8px}
+header b{font-size:24px}
+header small{margin-right:0}
+main{grid-template-columns:minmax(0,1.85fr) minmax(394px,1fr);gap:1.6vw;max-width:2048px;padding:6px 2vw}
+aside{padding-left:1.6vw}
+.row{min-height:34px;gap:8px;margin:3px 0}
+button,select,#private .tabs button,#private .row button{font-size:12px;padding:6px 10px}
+small,output,#health{font-size:12px;letter-spacing:.2px}
+strong{font-size:18px}
+#steps{display:flex;gap:4px}
+#steps b{display:block;width:12px;height:8px;background:#353a45;border-radius:2px}
+#steps[data-beat="0"] b:first-child,#steps[data-beat="1"] b:nth-child(2),#steps[data-beat="2"] b:nth-child(3),#steps[data-beat="3"] b:nth-child(4){background:var(--mint)}
+#transition,#cueState{color:#ffbe88}
+#fadeBeats{flex:0 0 83px;font-size:12px;padding:4px}
+#program{cursor:pointer;max-height:min(62vh,calc(100vh - 406px))}
+#preview{max-height:min(32vh,calc(100vh - 625px))}
+.soundStrip{border-top:1px solid var(--edge);padding-top:7px}
+#hit{color:#ffbe88}
+#audioOpen{max-width:41%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#audioName{max-width:175px;vertical-align:bottom}
+#audioPulse{width:12%;accent-color:#ffbe88}
+#grooveTrack{font-size:21px;overflow-wrap:anywhere;font-weight:600}
+#groovePanel{padding:14px 0;flex:1}
+#groovePanel p{color:#b4b7c7;line-height:1.5;max-width:42ch}
+#beatPush{flex:1;width:0}
+#pushValue{width:45px}
+#grooveEstimate{color:var(--mint)}
+#backToVideo{margin:10px 0}
+.telemetry{min-height:24px}
+#agentVoice{width:auto;vertical-align:middle}
+#agentPanel label{white-space:nowrap}
+#agentPanel button{flex:none}
+#agentReply{font-size:12px;margin:0}
+#agentPanel .row{margin:2px 0}
+@media(max-height:850px){
+ header{padding:5px 1.6vw}
+ .row,.compact,#private .row{min-height:26px;margin:2px 0}
+ .compact button,button,select,#private .row button,#private .tabs button{font-size:12px;padding:4px 7px}
+ .morph{min-height:26px;margin:2px 0}
+ #mix,#look{height:16px;margin:2px 0}
+ #preview{max-height:20vh}
+ #program{max-height:calc(100vh - 353px)}
+ small,output,#health{font-size:11px}
+ #status{margin-top:4px}
+}
+@media(min-height:851px){#preview{min-height:180px}}
+@media(max-width:1400px){header{gap:5px}#steps b{width:8px}#audioName{max-width:92px}}
+#scope{height:40px;aspect-ratio:auto;cursor:pointer;object-fit:fill;background:#10141c;margin-top:4px}
+@media(max-height:800px){#scope{height:28px}}

@@ -32,7 +32,7 @@ function vizMode(on){
  if(viz.state.loading||starting)return receipt('visualiser','refused','Wait until the music is ready')
  if(pending)cancel()
  if(on&&desk.consoleState.visualFrozen)return receipt('visualiser','refused','Release Freeze first')
- hold=null;viz.state.on=on
+ dissolve=null;hold=null;viz.state.on=on
  rev++;syncControls();render(true)
  return receipt('visualiser','applied',on?'Visualiser · live controls':'Desk restored')
 }
@@ -49,7 +49,13 @@ async function selectMusic(file){
 }
 function adjust(key,value){
  if(!viz.state.on)return receipt('visualiser','refused','Open Visualiser first')
- viz.update(key,value);rev++;dirty=true;vizSync()
+ const previousFX=viz.state.fx
+ viz.update(key,value)
+ if(source&&['from','to','palette'].includes(key)&&previousFX[key]!==value){
+   // While editing several selectors in succession keep a single outgoing look.
+   if(!dissolve||dissolve.progress>.5)dissolve={fx:previousFX,start:beat(now()),duration:1,progress:0}
+ }
+ rev++;dirty=true;vizSync()
 }
 gain.gain.value=.36
 gain.connect(audio.destination)
@@ -57,6 +63,11 @@ const now=()=>audio.currentTime*1000
 const beat=t=>{const {n,d}=clock.snapshot(t).beats;return n/d}
 const cache=[],stats={prepared:false,frames:0,missed:0,intervals:new Uint32Array(1001),max:0,late:[],receipts:[],meter:null}
 let buffer,meter,source,ready=false,starting=false,epoch=0,rev=0,pending=null,muted=false,offset=0,origin=0,direction=1,external
+let dissolve=null,fadeBeats=1,beatPush=0
+function transitionState(){
+ return {fadeBeats,beatPush,progress:dissolve?.progress??null}
+}
+let historyIndex=-1
 let dirty=false,previous=-1,lastTime=0,lastIndex=-1
 const artLive=surface(),artPreview=surface()
 const assets=new Map()
@@ -132,6 +143,13 @@ function updateArt(fx){
  return receipt('art','applied',pending?'Editing preview · queued pair unchanged':'Private · '+title(fx))
 }
 function title(fx){return fx.enabled?label(fx.from)+' ↔ '+label(fx.to):'Pigment field'}
+function setMorph(fx,value){
+ if(!fx.cycle||!source)return {...fx,morph:value,cycle:0,phase:0}
+ const b=beat(now()),music=viz.state.music
+ const angle=Math.acos(1-2*value)/(2*Math.PI)
+ const position=phaseAt(fx,b,music)>.5?1-angle:angle
+ return {...fx,morph:value,phase:((position-advanceAt(fx.cycle,b,music))%1+1)%1}
+}
 function setCycle(fx,cycle){
  const b=beat(now()),music=viz.state.music,m=morphAt(fx,b,music)
  const angle=fx.cycle?phaseAt(fx,b,music):Math.acos(1-2*m)/(2*Math.PI)
@@ -140,8 +158,7 @@ function setCycle(fx,cycle){
 function liveArt(key,value){
  if(!usesInk(live,artTarget)||!liveFx().enabled)return receipt('art','refused','Take a Living Ink pair first')
  if(pending)cancel()
- const fx=key==='cycle'?setCycle(liveFx(),value):{...liveFx(),[key]:value}
- if(key==='morph'){fx.cycle=0;fx.phase=0}
+ const fx=key==='cycle'?setCycle(liveFx(),value):key==='morph'?setMorph(liveFx(),value):{...liveFx(),[key]:value}
  live={...live,[fxKey(artTarget)]:fx}
  rev++;dirty=true;syncControls()
  return receipt('liveArt','applied','Live · '+title(fx),{key,value})
@@ -186,7 +203,7 @@ function bindArt(send){
  const cycleOf=e=>e.target.value==='music'?'music':+e.target.value
  const edit=patch=>send('art',{...privateFx(),enabled:true,...patch})
  for(const k of ['from','to','palette'])$(k).onchange=e=>edit({[k]:e.target.value})
- $('morph').oninput=e=>edit({morph:+e.target.value/1000,cycle:0,phase:0})
+ $('morph').oninput=e=>edit(setMorph(privateFx(),+e.target.value/1000))
  $('sensitivity').oninput=e=>edit({sensitivity:+e.target.value/100})
  $('motion').oninput=e=>edit({motion:+e.target.value/100})
  $('cycle').onchange=e=>edit({...setCycle(privateFx(),cycleOf(e)),enabled:true})
@@ -248,7 +265,7 @@ function removeAsset(id){
  if(loading)return receipt('remove','refused','Finish preparing media first')
  if(slots.some(x=>x&&(x.look.a===id||x.look.b===id||x.look.overlay===id)))return receipt('remove','refused','Clear the saved look using this material first')
  const item=assets.get(id)
- if(!item||item.builtin||[live.a,live.b,live.overlay,work.a,work.b,work.overlay,pending?.look.b,pending?.look.a,pending?.look.overlay,sound].includes(id))
+ if(!item||item.builtin||[live.a,live.b,live.overlay,work.a,work.b,work.overlay,pending?.look.b,pending?.look.a,pending?.look.overlay,dissolve?.look?.a,dissolve?.look?.b,dissolve?.look?.overlay,sound].includes(id))
    return receipt('remove','refused','Release from live, preview or cue before removing')
  item.frames?.forEach(f=>f.close())
  assets.delete(id)
@@ -365,6 +382,8 @@ const beatLabel=n=>'bar '+(1+Math.floor(n/4))+'.'+(1+n%4)
 function cueControls(){
  if(!ui)return
  const edited=pending&&workRevision!==pending.workRevision
+ $('fadeBeats').value=fadeBeats;$('fadeBeats').disabled=!!pending
+ $('beatPush').value=beatPush*100
  $('quant').value=grid;$('quant').disabled=!!pending
  $('cancel').disabled=!pending
  $('take').textContent=edited?'Update cue':pending?'Queued · '+beatLabel(pending.target):({1:'Take next beat',4:'Take next bar →',8:'Take · 2 bars',16:'Take · 4 bars'})[grid]
@@ -397,7 +416,7 @@ function arm(value,immediate=false,replace=false){
  if(old)desk.addCue(old.request)
  return receipt('arm','refused','Invalid cue')
  }
- pending={target,value,look:cloneLook(work),workRevision,immediate,request}
+ pending={target,value,duration:immediate?0:fadeBeats,look:cloneLook(work),workRevision,immediate,request}
  if(immediate){render(true);return stats.receipts.at(-1)}
  return receipt('arm','applied','Queued for '+beatLabel(target)+' · '+Math.round(value*100)+'% B',{request,look:pending.look,workRevision})
 }
@@ -440,7 +459,19 @@ function paint(b){
  ctx.lineWidth=2.8;ctx.stroke()
  }
 }
-const main=target(),preview=target(),held=target()
+const main=target(),preview=target(),held=target(),outgoing=target()
+function blend(b){
+ const x=Math.max(0,Math.min(1,(b-dissolve.start)/dissolve.duration))
+ dissolve.progress=x
+ if(x>=1){dissolve=null;return}
+ outgoing.globalAlpha=1
+ if(dissolve.fx){
+   outgoing.drawImage(artLive(dissolve.fx,viz.state.travel,null,viz.state),0,0)
+ }else draw(outgoing,dissolve.mix,dissolve.look,b,artLive)
+ main.globalAlpha=1-x*x*(3-2*x)
+ main.drawImage(outgoing.canvas,0,0)
+ main.globalAlpha=1
+}
 const picture={program:null,audience:null,operator:null,failures:0,recoveries:0}
 function fault(view,error){
  if(!picture[view])picture.failures++
@@ -497,7 +528,8 @@ function compose(force){
  if(!ready)return
  const t=now(),b=beat(t),index=Math.floor(b*12)
  if(pending&&b>=pending.target){
- const {target,value,look,immediate}=pending
+ const {target,value,look,immediate,duration}=pending
+ const outgoingMix=registry.get(paramId).value
  const late=immediate?0:(b-target)*500
  pending=null
  if(late>125||cache.length!==96){
@@ -506,6 +538,7 @@ function compose(force){
  const applied=immediate?desk.take('next',t).result?.applied[0]:desk.tick(t)[0]?.applied[0]
  if(immediate)desk.removeCue('next')
  if(applied?.outcome==='applied'){
+ dissolve=duration?{start:target,duration,look:live,mix:outgoingMix,progress:0}:null
  hold=null;live=look;chooseLiveTargets()
  rev++;refreshMaterials();syncArt()
  if(!immediate){if(stats.late.length===64)stats.late.shift();stats.late.push(late)}
@@ -519,7 +552,7 @@ function compose(force){
    if(!force&&performance.now()<retryAt)return
    retryAt=0;force=true
  }
- if(!force&&!dirty&&index===previous)return
+ if(!force&&index===previous&&(source||!dirty))return
  if(main.isContextLost?.())throw Error('Program canvas unavailable')
  main.globalAlpha=1
  dirty=false
@@ -532,15 +565,26 @@ function compose(force){
  }
  stats.frames++;lastIndex=index;lastTime=performance.now()
  }
- if(!viz.state.on&&(!live.fx.enabled||!work.fx.enabled||!live.fxA.enabled||!work.fxA.enabled))paint(b)
+ if(!viz.state.on&&((dissolve?.look&&(!dissolve.look.fx.enabled||!dissolve.look.fxA.enabled))||!live.fx.enabled||!work.fx.enabled||!live.fxA.enabled||!work.fxA.enabled))paint(b)
  previous=index
  viz.tick(b/2,!!source)
  const f=position(b,live,filmTarget),v=registry.get(paramId).value
 
  if(desk.consoleState.blackoutLevel){main.fillStyle='black';main.fillRect(0,0,640,360)}
  else if(desk.consoleState.visualFrozen)main.drawImage(held.canvas,0,0)
- else if(viz.state.on)main.drawImage(artLive(viz.state.fx,viz.state.travel,null,viz.state),0,0)
- else draw(main,v,live,b,artLive)
+ else if(viz.state.on){
+   main.drawImage(artLive(viz.state.fx,viz.state.travel,null,viz.state),0,0)
+   if(dissolve)blend(b)
+ }
+ else {
+   draw(main,v,live,b,artLive)
+   if(dissolve)blend(b)
+   const push=beatPush*viz.state.groove.pulse
+   if(push>.001){
+     const pad=22*push
+     main.drawImage(main.canvas,-pad,-pad*9/16,640+2*pad,360+pad*9/8)
+   }
+ }
  restored('program')
  publish()
  const amount=viz.state.on?viz.state.fx.morph:morphAt(liveFx(),b,viz.state.music)
@@ -554,7 +598,7 @@ function compose(force){
  const refreshProgram=force||index%health.uiDivider===0
  if(refreshProgram)$('program').getContext('2d')?.drawImage(main.canvas,0,0)
  viz.display(ui)
- const shared=!viz.state.on&&matchesProgram(v)
+ const shared=!viz.state.on&&!dissolve&&!beatPush&&matchesProgram(v)
  if(!viz.state.on&&!$('private').hidden&&(shared?refreshProgram:force||index%health.previewDivider===0)){
    const small=!shared&&health.previewDivider>1
    const surface=$('preview')
@@ -567,8 +611,30 @@ function compose(force){
      else draw(p,previewMix,work,b,artPreview)
    }
  }
+ const groove=viz.state.groove
+ $('grooveBpm').textContent=!source?'Waiting for audio':groove.bpm?'≈ '+groove.bpm+' BPM · '+Math.round(100*groove.confidence)+'% confidence':'Listening for a regular beat'
+ $('hit').style.opacity=.22+.78*groove.pulse
+ $('audioPulse').value=groove.pulse
+ $('grooveEstimate').textContent=$('grooveBpm').textContent
+ $('pushValue').textContent=beatPush?Math.round(beatPush*100)+'%':'Off'
+ const step=Math.floor(b)%4
+ if($('steps').dataset.beat!==String(source?step:-1))$('steps').dataset.beat=source?step:-1
+ for(let i=0;i<3;i++)$('grooveBand'+i).value=viz.state.bands[i]
+ $('grooveTrack').textContent=$('audioName').textContent
+ if(!viz.state.on&&source&&index!==historyIndex){
+   historyIndex=index
+   const ctx=$('scope').getContext('2d')
+   ctx.drawImage(ctx.canvas,-3,0)
+   ctx.fillStyle='#10141c';ctx.fillRect(573,0,3,40)
+   for(let i=0;i<3;i++){
+     ctx.fillStyle=['#71e6c0','#a187fa','#f6b66c'][i]
+     ctx.fillRect(573,13*(i+1),2,-Math.max(1,viz.state.bands[i]*12))
+   }
+   if(groove.pulse>.69){ctx.fillStyle='#fff';ctx.fillRect(573,0,1,40)}
+ }
+ $('transition').textContent=dissolve?'Blend '+Math.round(dissolve.progress*100)+'%':''
  $('beat').textContent=String(1+Math.floor(b/4)).padStart(2,'0')+'.'+(1+Math.floor(b)%4)
- $('rev').textContent=(source?'LIVE':'STOPPED')+'  /  R'+rev
+ $('rev').textContent=(source?audio.state==='running'?'LIVE':'SUSPENDED':'STOPPED')+'  /  R'+rev
  for(const id of ['roll','punch'])$(id).setAttribute('aria-pressed',hold?.kind===id)
  $('frame').textContent=String(f+1).padStart(2,'0')+' / '+assets.get(live[filmTarget]).frames.length
  $('mix').value=v*100;$('value').textContent=Math.round(v*100)+'% B'
@@ -585,7 +651,19 @@ function waitForAudio(){
    audioWait=()=>{clearTimeout(timer);audioWait=null;resolve()}
  })
 }
+function transportButton(){
+ const interrupted=!!source&&audio.state!=='running'
+ $('start').disabled=!ready||starting||!!source&&!interrupted
+ $('start').textContent=interrupted?'▶ Resume':'▶ Start'
+}
 async function start(){
+ if(source&&!starting&&audio.state!=='running'){
+   const token=epoch
+   await audio.resume()
+   if(epoch!==token||!source||audio.state!=='running')return receipt('start','refused','Audio unavailable or stopped')
+   transportButton()
+   return receipt('start','applied','Audio resumed · show position retained')
+ }
  if(!ready||source||starting||viz.state.loading)return receipt('start','refused','Check readiness and transport')
  const token=++epoch
  starting=true;$('start').disabled=true;cueControls();vizSync()
@@ -609,12 +687,12 @@ async function start(){
  finally{if(token===epoch){starting=false;cueControls();vizSync();refreshMaterials()}}
 }
 function stop(){
- hold=null;epoch++;starting=false
+ dissolve=null;hold=null;epoch++;starting=false
  audioWait?.()
  if(pending)cancel()
  if(source){source.stop();source.disconnect();source=null}
  desk.safeStop(now());clock.reset(now());origin=offset=transportB.origin=transportB.offset=0;previous=-1;rev++
- $('start').disabled=!ready
+ transportButton()
  receipt('stop','applied','Stopped · queue empty');syncControls();refreshMaterials()
  render(true)
 }
@@ -654,7 +732,7 @@ function syncControls(){
  $('mute').setAttribute('aria-pressed',muted);$('mute').textContent=muted?'Unmute':'Mute audio'
  const on=!!desk.consoleState.blackoutLevel
  $('black').setAttribute('aria-pressed',on);$('black').textContent=on?'Restore picture':'Blackout'
- $('start').disabled=!ready||!!source||starting
+ transportButton()
  cueControls()
  $('reverse').setAttribute('aria-pressed',filmDirection()===-1)
  $('look').value=Math.round(100*previewMix);$('next').textContent=Math.round(100*previewMix)+'% B'
@@ -676,6 +754,12 @@ const actions={
  },
  artTarget(side){artTarget=side;syncArt();render(true)},
  filmTarget(side){filmTarget=side;hold=null;refreshMaterials();syncControls();render(true)},
+ fadeBeats(value){
+   if(pending)return receipt('fadeBeats','refused','Cancel the queued take first')
+   fadeBeats=value;workRevision++;cueControls()
+   return receipt('fadeBeats','applied',value?'Next take blends over '+value+' beats':'Next take cuts')
+ },
+ beatPush(value){beatPush=value;dirty=true;rev++;cueControls()},
  quantize(value){
    if(pending)return receipt('quantize','refused','Cancel the queued take before changing its boundary')
    grid=value;cueControls()
@@ -720,13 +804,13 @@ const actions={
  import:ingest,deck:id=>chooseVisual(id,'a'),layer:id=>chooseVisual(id,'overlay'),
  sound:chooseAudio,remove:removeAsset,
  opacity(value){work={...work,opacity:value};workRevision++;dirty=true;cueControls()},
- preview(value){workRevision++;previewMix=value;syncControls();render(true)},
+ preview(value){workRevision++;previewMix=value;syncControls();dirty=true;if(!source)render(true)},
  arm:()=>arm(previewMix),
  updateCue:()=>arm(previewMix,false,true),
  reverse:on=>seek(position(beat(now()),live,filmTarget),on?-1:1),
  retrigger:()=>seek(0)
 }
-const state=()=>({visualiser:viz.state,audioMonitor:{startup:stats.warmup??null,playback:stats.meter},appliedMorph:registry.get('post.graphics.morph').value,...layers(),rev,ready,running:!!source,pending,previewMix,muted,black:!!desk.consoleState.blackoutLevel,
+const state=()=>({audioState:audio.state,visualiser:viz.state,transition:transitionState(),audioMonitor:{startup:stats.warmup??null,playback:stats.meter},appliedMorph:registry.get('post.graphics.morph').value,...layers(),rev,ready,running:!!source,pending,previewMix,muted,black:!!desk.consoleState.blackoutLevel,
  mix:registry.get(paramId).value,beat:beat(now()),direction,health:{...health,picture},cacheBytes:stats.cacheBytes,
  displays:{operator:!!ui,program:!!external&&!external.closed,source:[640,360,24],output:[1920,1080]},
  permissions:{input:false,externalPeer:false},profile:'performance'})
@@ -765,6 +849,8 @@ function attach(){
  viz.bind(owner,send)
  bindArt(send)
  bindHand(owner,send)
+ $('fadeBeats').onchange=e=>send('fadeBeats',+e.target.value)
+ $('beatPush').oninput=e=>send('beatPush',+e.target.value/100)
  $('quant').onchange=e=>send('quantize',+e.target.value)
  $('take').onclick=()=>send(pending?'updateCue':'arm')
  for(const [id,action] of Object.entries({start:'start',stop:'stop',cancel:'cancel',trigger:'retrigger',out:'output'})){
@@ -825,9 +911,13 @@ function attach(){
    d.defaultView.addEventListener('keydown',shortcuts)
  }
  terminal.onload=adaptTerminal;adaptTerminal()
- for(const id of ['previewTab','terminalTab'])$(id).onclick=()=>{
-   terminal.hidden=id==='previewTab';$('private').hidden=!terminal.hidden
-   for(const key of ['previewTab','terminalTab'])$(key).classList.toggle('active',id===key)
+ $('audioOpen').onclick=()=>$('grooveTab').click()
+ $('scope').onclick=()=>$('grooveTab').click()
+ $('backToVideo').onclick=()=>$('previewTab').click()
+ $('program').onclick=()=>{if(!viz.state.on)$( $('groovePanel').hidden?'grooveTab':'previewTab').click()}
+ for(const id of ['previewTab','terminalTab','grooveTab'])$(id).onclick=()=>{
+   terminal.hidden=id!=='terminalTab';$('private').hidden=id!=='previewTab';$('groovePanel').hidden=id!=='grooveTab'
+   for(const key of ['previewTab','terminalTab','grooveTab'])$(key).classList.toggle('active',id===key)
    render(true)
  }
  if(shell)owner.defaultView.addEventListener('pagehide',()=>{if(ui===owner){assistant.detach();hold=null;tray=syncFilm=null;ui=null}},{once:true})
@@ -868,15 +958,22 @@ setInterval(()=>{
  ].slice(0,health.level).join(' · ')
  $('performanceState').textContent=(faultView?'Picture fault · '+faultView+' · retrying · ':'')+policy+
    ' · '+picture.recoveries+' picture recoveries'
+ $('runInfo').textContent='CPU '+percent(health.cpu)+' · RAM '+percent(health.memoryPressure)+' · '+stats.missed+' missed · '+(stats.meter?.gaps??'–')+' audio gaps · L'+health.level
  $('metrics').textContent='Host CPU '+percent(health.cpu)+' · RAM '+percent(health.memoryPressure)+' · timer lag '+Math.round(health.lagMs)+' ms · level '+health.level+' · '+stats.missed+' missed frames · '+(stats.meter?.gaps??'–')+' playback gaps · '+(stats.warmup?.startupGaps??'–')+' startup gaps · '+(stats.cacheBytes?(layers().bytes/1048576).toFixed(1)+' MiB media':'preparing')+
    (health.level>=3?' · reduced preview':'')+' · physical xruns unknown'
 },1000)
-audio.onstatechange=()=>{if(source&&audio.state!=='running')stop()}
+audio.onstatechange=()=>{
+ if(!source)return
+ if(audio.state==='closed'){stop();return}
+ transportButton()
+ if(audio.state!=='running')receipt('audio','refused','Audio suspended · Resume retains the cue')
+ dirty=true
+}
 window.onpagehide=()=>{assistant.detach();stop();external?.close();viz.dispose();audio.close()}
 export function report(){
  const {intervals,...data}=stats;data.heap=performance.memory?.usedJSHeapSize??null;const stamp=audio.getOutputTimestamp?.();data.outputLagMs=stamp?(audio.currentTime-stamp.contextTime)*1000:null
  function percentile(p){let n=0;for(let i=0;i<intervals.length;i++)if((n+=intervals[i])>=p*(stats.frames-1))return i}
- return structuredClone({visualiser:viz.state,...data,...layers(),health:{...health,picture},previewMix,direction,outputOpen:!!external&&!external.closed,operatorAttached:!!ui,p50:percentile(.5),p95:percentile(.95),mix:registry.get(paramId).value,rev,pending,frame:position(beat(now())),frameB:position(beat(now()),live,'b'),muted,black:desk.consoleState.blackoutLevel,running:!!source,beat:beat(now()),sampleRate:audio.sampleRate,baseLatency:audio.baseLatency,latency:audio.outputLatency??null})
+ return structuredClone({audioState:audio.state,visualiser:viz.state,transition:transitionState(),...data,...layers(),health:{...health,picture},previewMix,direction,outputOpen:!!external&&!external.closed,operatorAttached:!!ui,p50:percentile(.5),p95:percentile(.95),mix:registry.get(paramId).value,rev,pending,frame:position(beat(now())),frameB:position(beat(now()),live,'b'),muted,black:desk.consoleState.blackoutLevel,running:!!source,beat:beat(now()),sampleRate:audio.sampleRate,baseLatency:audio.baseLatency,latency:audio.outputLatency??null})
 }
 async function prepare(){
  const begin=performance.now()
@@ -899,6 +996,7 @@ async function prepare(){
  meter=new AudioWorkletNode(audio,'meter',{outputChannelCount:[1]})
  meter.port.onmessage=({data})=>{
    if(data.ready){stats.warmup=data;audioWait?.()}
+   else if(data.hit!=null){if(source&&data.hit>=stats.audioStart*audio.sampleRate)viz.groove.hit(data.hit)}
    else stats.meter=data
  }
  meter.connect(audio.destination)

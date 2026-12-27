@@ -165,7 +165,7 @@ export function surface(){
  const s=sample.getContext('2d',{willReadFrequently:true})
  return (fx,beat,image,signal=null)=>{
    const [low,mid,high]=signal?.bands??[0,0,0],response=fx.cycle==='music'?fx.sensitivity:signal?.response??0
-   const zoom=1+response*(low-.42)*.34
+   const zoom=1+response*((low-.42)*.34+(signal?.groove?.pulse??0)*.095)
    const bend=fx.motion*(1+response*(mid-.4)*.97)
    const t=morphAt(fx,beat,signal?.music),time=tau*(beat%16)/16
    const a=plate(fx.from),b=plate(fx.to)
@@ -204,4 +204,3 @@ export function surface(){
    return canvas
  }
 }
-

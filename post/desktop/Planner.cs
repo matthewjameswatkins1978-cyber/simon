@@ -32,7 +32,10 @@ sealed class Planner : IDisposable {
     cycle is bars per morph or music or 0, sensitivity is music response. Use technique IDs for from/to.
     preview sets private blend 0=A to 1=B. cut takes the private picture live immediately.
     arm schedules it at grid beats (quantize 4 for next bar). updateCue replaces a queued take.
-    mix changes LIVE blend instantly. No timed fades. Never take or arm private edits unless requested.
+    mix changes LIVE blend instantly. For a timed transition set preview then fadeBeats (0,1,2,4,8,16,32
+    show beats, four per bar), then arm. For changes to the next beat use quantize 1 before arm.
+    beatPush (0 to 1) adds bass-driven zoom on the desk. Detected tempo never retimes the show clock.
+    Never take or arm private edits unless requested.
     liveMotion, liveMorph and liveCycle affect artTarget side. viz controls are for visualiser mode.
     Never clear looks or remove assets unless explicitly instructed. Only use granted commands.
     """;

@@ -1,9 +1,18 @@
-POST   /   0.7.0 beta 1   /   Windows x64
+POST   /   0.7.0 beta 2   /   Windows x64
 
 Extract the entire folder and open POST.exe. This is the current desk.
 POST-Web.html is the same build for offline use with local commands.
 System & materials shows host CPU and RAM on Windows, pressure policy,
 audio continuity and picture recovery. A dash means unavailable.
+
+Live video and audio
+  Click Program or Audio to open Groovebox while the video keeps moving.
+  Beat push adds a short zoom on bass hits. The estimated tempo uses the
+  incoming music. Cue timing stays on the independent 120 BPM show grid.
+  The history strip shows bass, mid and high levels with attack marks.
+  Blend sets the duration of a scheduled take, from Cut to eight bars.
+  The default is one beat. Take now remains an immediate cut.
+  If browser audio is suspended, Resume keeps the queued cue and position.
 
 Choose Commands on the main desk. Type or focus the box and use Win+H
 for Windows dictation. Check the text and press Enter. Dictation depends
@@ -25,7 +34,7 @@ Agree and enable. Each submitted instruction can incur API charges.
 POST sends your words, available commands, desk settings and asset IDs.
 Raw media and terminal history stay local. Disconnect returns to shortcuts.
 A request is independent of previous conversation. Recheck the show after
-any partial refusal. A timed fade cannot be programmed by this build.
+any partial refusal. The agent can set Blend and schedule a take.
 
 To submit by voice, check Say "run it", focus the instruction box, use
 Win+H and end with "run it". This also submits typed text ending that way.
@@ -78,8 +87,8 @@ Rhythm and the virtual Hand
   The Hand slider moves relative to the current mix, motion, morph or
   both mix and motion. Drag left or right, or focus it and use the arrow
   keys. Its handle returns to centre. The change stays live. Like moving
-  a live fader, the Hand slider cancels any queued take. Adjusting Morph
-  selects manual control. No external controller is required.
+  a live fader, the Hand slider cancels any queued take. Moving Morph while playing
+  preserves the cycle. Choose Manual to hold the new value. No external controller is required.
 
   First Start waits for 2048 continuous audio frames before connecting
   the source. Stop remains available throughout. System distinguishes
@@ -113,11 +122,11 @@ Music visualiser
   Stop to change tracks. Desk loop returns to the assigned loop.
   Local files loop and stay on this PC. WAV, MP3, M4A, AAC, FLAC, OGG
   and Opus depend on browser decoding. The file limit is 512 MiB.
-  No microphone, system capture, uploads or tempo detection.
+  Analysis uses the playing track. No microphone or system capture.
 
   Pick From and To. Music drives morph moves through both techniques
-  and back as the music plays. Drag Morph for manual control. Click
-  Manual morph to turn music control back on. Bass changes scale, mids
+  and back as the music plays. Drag Morph to reposition the cycle.
+  Toggle Music drives morph to switch between automatic and manual. Bass changes scale, mids
   bend the forms and highs add shimmer. Adjust Motion and Response.
   Full screen shows the picture alone. Escape returns to the controls.
   Output opens the clean audience view. Blackout and Mute are separate.

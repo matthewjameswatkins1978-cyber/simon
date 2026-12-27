@@ -1,3 +1,4 @@
+import {estimateTempoFromOnsets} from './engine.js'
 import {initialFX,prepareFX,label,names} from './living.mjs'
 
 // A read-only analyser tap. Neither the analyser nor the operator carries sound
@@ -27,16 +28,45 @@ export function analyser(audio){
  }
  return {tap,level,read}
 }
+export function grooveTracker(rate){
+ const hits=[]
+ const state={bpm:null,confidence:0,pulse:0,count:0}
+ function clear(){
+   hits.length=0;state.bpm=null;state.confidence=state.pulse=state.count=0
+ }
+ function hit(frame){
+   const last=hits.at(-1)
+   if(last!=null&&frame-last<rate*.18)return
+   if(frame-last>rate*2)clear()
+   if(hits.length===16)hits.shift()
+   hits.push(frame);state.count++
+   if(hits.length>=5){
+     const estimate=estimateTempoFromOnsets(hits,rate,{minBpm:70,maxBpm:175})
+     state.confidence=estimate.confidence
+     state.bpm=estimate.confidence>=.25?estimate.bpm:null
+   }
+ }
+ function sample(frame){
+   if(!hits.length)return
+   const age=Math.max(0,(frame-hits.at(-1))/rate)
+   if(age>2)clear()
+   else state.pulse=Math.exp(-age*8)
+ }
+ return {hit,sample,clear,state}
+}
 export function createVisualiser(audio){
+ const groove=grooveTracker(audio.sampleRate)
  const analysis=analyser(audio)
- const state={on:false,fx:{...initialFX,cycle:0,to:'field_phyllotaxis',motion:.68},auto:true,
+ const state={on:false,groove:groove.state,fx:{...initialFX,cycle:0,to:'field_phyllotaxis',motion:.68},auto:true,
    response:.8,track:null,bands:analysis.level,phase:0,travel:0,music:0,loading:false}
  let track=null
  function tick(seconds,playing){
+   if(playing)groove.sample(audio.currentTime*audio.sampleRate)
+   else groove.clear()
    const dt=analysis.read(seconds,playing)
    if(!playing||!dt)return
    const [bass,mid,high]=state.bands
-   const energy=Math.max(0,.55*bass+.32*mid+.23*high-.02)
+   const energy=Math.max(0,.55*bass+.32*mid+.23*high+.32*state.groove.pulse-.02)
    // A bounded integral of the same measured signal for all desk looks.
    // Only Connect transport movement contributes, even during UI reload.
    state.music=(state.music+dt*energy*.63/(2*Math.PI))%1
@@ -51,8 +81,8 @@ export function createVisualiser(audio){
    if(key==='auto')state.auto=value
    else if(key==='response')state.response=value
    else if(key==='morph'){
-     state.auto=false
-     state.phase=Math.acos(1-2*value)
+     const angle=Math.acos(1-2*value)
+     state.phase=state.phase>Math.PI?2*Math.PI-angle:angle
      state.fx.morph=value
    }else{
      const fx={...state.fx,[key]:value}
@@ -140,7 +170,6 @@ export function createVisualiser(audio){
    $('follow').onclick=()=>send('follow',!state.auto)
    $('full').onclick=()=>$('program').requestFullscreen().catch(()=>{})
  }
- return {state,tap:analysis.tap,tick,update,select,player,sync,display,bind,
+ return {state,groove,tap:analysis.tap,tick,update,select,player,sync,display,bind,
    dispose:()=>unload(track)}
 }
-

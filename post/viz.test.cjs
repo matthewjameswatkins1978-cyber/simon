@@ -21,6 +21,10 @@ const {chromium}=require(process.env.PW||'playwright'),assert=require('node:asse
  await wait(1100)
  assert.ok((await state()).visualiser.fx.morph>first.visualiser.fx.morph)
  await el('vizMorph').fill('450');await wait(230)
+ assert.notEqual((await state()).visualiser.fx.morph,.45)
+ assert.equal((await state()).visualiser.auto,true)
+ await click('follow')
+ await el('vizMorph').fill('450');await wait(180)
  assert.equal((await state()).visualiser.fx.morph,.45)
  assert.equal((await state()).visualiser.auto,false)
  await el('vizFrom').selectOption('press_riso')
@@ -64,4 +68,3 @@ const {chromium}=require(process.env.PW||'playwright'),assert=require('node:asse
  console.log('PASS',browser.version())
  }finally{host?.stdin.end();await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
-

@@ -7,7 +7,7 @@ function context(s,spec,instruction){
  const {live,work,grid,artTarget,filmTarget,editSide,mix,previewMix,muted,black,running,beat,frozen,sound}=s
  const {on,fx,auto,response}=s.visualiser
  return {instruction,access,commands,techniques,cycles,film,hand,terminal,
-   state:{live,work,grid,artTarget,filmTarget,editSide,mix,previewMix,muted,black,running,beat,frozen,sound,
+   state:{transition:s.transition,detectedBpm:s.visualiser.groove?.bpm,live,work,grid,artTarget,filmTarget,editSide,mix,previewMix,muted,black,running,beat,frozen,sound,
      queued:!!s.pending,slots:s.slots.map(Boolean),visualiser:{on,fx,auto,response},
      materials:s.materials.map(({id,kind,frames})=>({id,kind,frames}))}}
 }
@@ -40,7 +40,7 @@ export async function planInstruction({text,tools,signal}){
  const plan=await res.json(),steps=prepare(plan,input.commands,initial)
  if(!steps.length)return plan.reply||'No changes'
  // Some desk selectors and cue edits do not bump the live graph revision.
- const deskKey=x=>JSON.stringify([x.pending,x.grid,x.editSide,x.artTarget,x.filmTarget,x.visualiser.on,x.visualiser.fx,x.slots,x.soundSelection])
+ const deskKey=x=>JSON.stringify([x.pending,x.grid,x.editSide,x.artTarget,x.filmTarget,x.visualiser.on,x.visualiser.auto,x.slots,x.soundSelection])
  if(signal.aborted)throw Error('Cancelled')
  if(deskKey(initial)!==deskKey(tools.read()))throw Error('Desk changed · ask again')
  let expected=initial
