@@ -1,0 +1,14 @@
+Discovered 121 controls
+analog_synth peak 0.05509 release OK
+fm_synth peak 0.07643 release OK
+wavetable_synth peak 0.07857 release OK
+noise_synth peak 0.03259 release OK
+acoustic_piano peak 0.09980 release OK
+tine_ep peak 0.06442 release OK
+organ peak 0.03251 release OK
+digital_drums peak 0.09525 release OK
+granular_cloud peak 0.02873 release OK
+Sample asset load / pitch playback / release OK
+Sample-through-grain and freeze control OK
+Polyphony + panic OK
+PASS: actual SIMON 0.2 AudioWorklet processor in simulated host; no hardware or browser qualification.
