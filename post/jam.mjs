@@ -1,0 +1,854 @@
+import {whole,bounds,sameClip,frameAt,clipFor,filmPanel,bindHand} from './film.mjs'
+import {assistantDesk} from './assistant.mjs'
+import {bucket} from './bucket.mjs'
+import {createVisualiser} from './visualiser.mjs'
+import {initialFX,names,label,surface,morphAt,advanceAt,phaseAt,prepareFX,restoreFX} from './living.mjs'
+import {snapshot,download,stageShow} from './show.mjs'
+import {decodeLocal} from './materials.mjs'
+import {SharedClock,ParamRegistry,PerformanceConsole,makeRat,materialFieldCreate,materialStep} from './engine.js'
+import {Governor} from './governor.mjs'
+import {port,humanCommands} from './contract.mjs'
+const shell=document.getElementById('desk')
+let ui=shell?null:document, previewMix=1
+const absent={setAttribute(){},getContext(){return null}}
+const $=id=>ui?.getElementById(id)??absent
+const governor=new Governor()
+let health=governor.sample({}),lastSample=performance.now()
+function target(){
+ const c=document.createElement('canvas')
+ c.width=640;c.height=360
+ return c.getContext('2d')
+}
+const clock=new SharedClock({tempoBpm:makeRat(120,1),meter:{num:4,den:4,beatUnit:'quarter'},ppq:480,sampleRate:48000,fps:24})
+const registry=new ParamRegistry(),paramId='post.video.mix'
+registry.register({id:paramId,label:'A/B',kind:'continuous',unit:'normalized',min:0,max:1,defaultValue:0,disconnectPolicy:'hold-last'})
+registry.defineControl({id:'desk.mix',kind:'fader',paramId,label:'Crossfade'})
+const desk=new PerformanceConsole(clock,registry)
+const audio=new AudioContext({sampleRate:48000}),gain=audio.createGain()
+const viz=createVisualiser(audio)
+viz.state.on=location.hash==='#visualiser'
+function vizSync(){viz.sync(ui,!!source||starting,assets.get(sound)?.name,source?.trackName)}
+function vizMode(on){
+ if(viz.state.loading||starting)return receipt('visualiser','refused','Wait until the music is ready')
+ if(pending)cancel()
+ if(on&&desk.consoleState.visualFrozen)return receipt('visualiser','refused','Release Freeze first')
+ hold=null;viz.state.on=on
+ rev++;syncControls();render(true)
+ return receipt('visualiser','applied',on?'Visualiser · live controls':'Desk restored')
+}
+async function selectMusic(file){
+ if(source||starting||viz.state.loading||loading||!ready)return receipt('music','refused','Stop playback before selecting music')
+ try{
+   const load=viz.select(file)
+   vizSync()
+   await load
+   rev++
+   return receipt('music','applied','Music ready · press Start')
+ }catch(e){return receipt('music','refused',e.message)}
+ finally{vizSync();refreshMaterials()}
+}
+function adjust(key,value){
+ if(!viz.state.on)return receipt('visualiser','refused','Open Visualiser first')
+ viz.update(key,value);rev++;dirty=true;vizSync()
+}
+gain.gain.value=.36
+gain.connect(audio.destination)
+const now=()=>audio.currentTime*1000
+const beat=t=>{const {n,d}=clock.snapshot(t).beats;return n/d}
+const cache=[],stats={prepared:false,frames:0,missed:0,intervals:new Uint32Array(1001),max:0,late:[],receipts:[],meter:null}
+let buffer,meter,source,ready=false,starting=false,epoch=0,rev=0,pending=null,muted=false,offset=0,origin=0,direction=1,external
+let dirty=false,previous=-1,lastTime=0,lastIndex=-1
+const artLive=surface(),artPreview=surface()
+const assets=new Map()
+let editSide=null,artTarget='b',filmTarget='a'
+const transportB={origin:0,offset:0,direction:1}
+const fxOf=(look,side)=>side==='a'?look.fxA:look.fx
+const clipOf=(look,side)=>side==='a'?look.clip:look.clipB
+const usesInk=(look,side)=>side==='a'?look.inkA:look.inkB
+const inkKey=side=>side==='a'?'inkA':'inkB'
+const clipKey=side=>side==='a'?'clip':'clipB'
+const fxKey=side=>side==='a'?'fxA':'fx'
+const artSide=()=>editSide||'b',mediaSide=()=>editSide||'a'
+const privateFx=()=>fxOf(work,artSide())
+const liveFx=()=>fxOf(live,artTarget)
+const filmDirection=()=>filmTarget==='a'?direction:transportB.direction
+const cloneLook=look=>({...look,fx:restoreFX(look.fx),fxA:restoreFX(look.fxA)})
+function sourceName(look,side){
+ return usesInk(look,side)?title(fxOf(look,side)):assets.get(look[side])?.name||'Media'
+}
+function routeValue(look,side){
+ return usesInk(look,side)?fxOf(look,side).enabled?'ink':'field':look[side]
+}
+function syncSources(){
+ if(!ui)return
+ for(const side of ['a','b']){
+   const select=$(side==='a'?'deck':'deckB')
+   select.value=routeValue(work,side)
+   $(side==='a'?'editA':'editB').classList.toggle('active',side===(editSide||(!$('artPanel').hidden||!$('bucketPanel').hidden?'b':'a')))
+ }
+ $('clipSide').textContent='PRIVATE '+mediaSide().toUpperCase()
+ $('pick').textContent='＋ Add file to '+mediaSide().toUpperCase()
+ $('liveA').textContent=sourceName(live,'a')
+ $('liveTitle').textContent=sourceName(live,'b')
+}
+function route(side,id){
+ if(!ready||!['ink','field'].includes(id)&&!assets.get(id)?.frames)return receipt('channel','refused','Select prepared media or Living Ink')
+ editSide=side;syncFilm?.()
+ if(id==='ink'||id==='field'){
+   const result=updateArt({...privateFx(),enabled:id==='ink'});render(true);return result
+ }
+ return chooseVisual(id,side)
+}
+let live={b:'tide',inkA:false,inkB:true,fxA:{...initialFX,from:'field_flow',to:'field_phyllotaxis'},clipB:whole,clip:whole,a:'tide',overlay:'',opacity:.65,fx:initialFX},work={...live},sound='pulse',workRevision=0
+let slots=Array(4).fill(null),tray,syncFilm,grid=4,hold=null
+function slotAction(action,n){
+ if(!ready||loading||viz.state.on)return receipt(action,'refused','Use the desk with prepared media')
+ const i=n-1,item=slots[i]
+ if(action==='storeLook')slots[i]={look:cloneLook(work),mix:previewMix}
+ else if(!item)return receipt(action,'refused','Empty look '+n)
+ else if(action==='clearLook')slots[i]=null
+ else{
+   prepareFX(item.look.fx);prepareFX(item.look.fxA)
+   work=cloneLook(item.look)
+   previewMix=item.mix
+   workRevision++;syncControls();refreshMaterials();render(true)
+ }
+ tray?.refreshSlots()
+ return receipt(action,'applied',({storeLook:'Stored private look ',clearLook:'Cleared look ',recallLook:'Private · recalled look '})[action]+n,{slot:n,workRevision})
+}
+let loading=false,loadMessage='',soundSelection='pulse'
+for(const key of ['morph','motion']){
+ const id='post.graphics.'+key
+ registry.register({id,label:key,kind:'continuous',unit:'normalized',min:0,max:1,defaultValue:initialFX[key],disconnectPolicy:'hold-last'})
+ registry.defineControl({id:'desk.'+key,kind:'fader',paramId:id,label:key})
+}
+prepareFX(initialFX)
+function updateArt(fx){
+ prepareFX(fx)
+ const side=artSide()
+ work={...work,[inkKey(side)]:true,[fxKey(side)]:restoreFX(fx)};workRevision++
+ if(previewMix===(side==='a'?1:0))previewMix=1-previewMix
+ dirty=true;syncControls()
+ return receipt('art','applied',pending?'Editing preview · queued pair unchanged':'Private · '+title(fx))
+}
+function title(fx){return fx.enabled?label(fx.from)+' ↔ '+label(fx.to):'Pigment field'}
+function setCycle(fx,cycle){
+ const b=beat(now()),music=viz.state.music,m=morphAt(fx,b,music)
+ const angle=fx.cycle?phaseAt(fx,b,music):Math.acos(1-2*m)/(2*Math.PI)
+ return {...fx,cycle,morph:m,phase:cycle?((angle-advanceAt(cycle,b,music))%1+1)%1:0}
+}
+function liveArt(key,value){
+ if(!usesInk(live,artTarget)||!liveFx().enabled)return receipt('art','refused','Take a Living Ink pair first')
+ if(pending)cancel()
+ const fx=key==='cycle'?setCycle(liveFx(),value):{...liveFx(),[key]:value}
+ if(key==='morph'){fx.cycle=0;fx.phase=0}
+ live={...live,[fxKey(artTarget)]:fx}
+ rev++;dirty=true;syncControls()
+ return receipt('liveArt','applied','Live · '+title(fx),{key,value})
+}
+function chooseLiveTargets(){
+ const ink=side=>usesInk(live,side)&&fxOf(live,side).enabled
+ const film=side=>!usesInk(live,side)&&assets.get(live[side])?.kind==='video'
+ if(ink('a')!==ink('b'))artTarget=ink('a')?'a':'b'
+ if(film('a')!==film('b'))filmTarget=film('a')?'a':'b'
+}
+function syncArt(){
+ if(!ui)return
+ syncSources()
+ const f=privateFx()
+ for(const k of ['from','to','cycle','palette'])$(k).value=f[k]
+ $('motion').value=f.motion*100
+ $('musicRow').hidden=!f.enabled||f.cycle!=='music'
+ $('sensitivity').value=f.sensitivity*100
+ $('artTarget').value=artTarget
+ $('filmTarget').value=filmTarget
+ $('reverse').setAttribute('aria-pressed',filmDirection()===-1)
+ $('liveCycle').value=liveFx().cycle
+ $('liveMotion').value=liveFx().motion*100
+ $('artTarget').title='Live controls for '+artTarget.toUpperCase()
+ for(const k of ['liveMotion','liveCycle','liveMorph'])$(k).disabled=!usesInk(live,artTarget)||!liveFx().enabled
+ $('original').classList.toggle('active',!f.enabled)
+}
+function bindArt(send){
+ for(const id of ['from','to']){
+   const menu=$(id)
+   menu.replaceChildren()
+   const groups={}
+   for(const key of names){
+     const family=key.split('_')[0]
+     if(!groups[family]){
+       const group=ui.createElement('optgroup');group.label=family.toUpperCase()
+       menu.append(group);groups[family]=group
+     }
+     groups[family].append(new Option(label(key),key))
+   }
+ }
+ const cycleOf=e=>e.target.value==='music'?'music':+e.target.value
+ const edit=patch=>send('art',{...privateFx(),enabled:true,...patch})
+ for(const k of ['from','to','palette'])$(k).onchange=e=>edit({[k]:e.target.value})
+ $('morph').oninput=e=>edit({morph:+e.target.value/1000,cycle:0,phase:0})
+ $('sensitivity').oninput=e=>edit({sensitivity:+e.target.value/100})
+ $('motion').oninput=e=>edit({motion:+e.target.value/100})
+ $('cycle').onchange=e=>edit({...setCycle(privateFx(),cycleOf(e)),enabled:true})
+ $('liveMorph').oninput=e=>send('liveMorph',+e.target.value/1000)
+ $('liveCycle').onchange=e=>send('liveCycle',cycleOf(e))
+ $('liveMotion').oninput=e=>send('liveMotion',+e.target.value/100)
+ $('original').onclick=()=>edit({enabled:false})
+ const preset=fx=>edit(privateFx().cycle==='music'?{...fx,cycle:'music',sensitivity:privateFx().sensitivity,phase:privateFx().phase}:fx)
+ $('rosette').onclick=()=>preset(initialFX)
+ $('press').onclick=()=>preset({...initialFX,from:'press_riso',to:'pixel_halftone',palette:'paper',cycle:4})
+ $('tideFX').onclick=()=>preset({...initialFX,from:'field_flow',to:'field_phyllotaxis',motion:.95})
+ tray=bucket(ui,send,()=>({assets,fx:privateFx(),slots,sourceName}))
+ syncFilm=filmPanel(ui,send,()=>({asset:assets.get(work[mediaSide()]),clip:clipOf(work,mediaSide())}))
+ const tabs=['art','media','bucket','film']
+ for(const id of tabs)$(id+'Tab').onclick=()=>{
+   for(const tab of tabs){
+     $(tab+'Panel').hidden=id!==tab
+     $(tab+'Tab').classList.toggle('active',id===tab)
+   }
+   $('slotMode').value='recall'
+   tray.rows();syncFilm();syncSources()
+ }
+}
+function position(b,look=live,side='a'){
+ const length=assets.get(look[side])?.frames.length||96
+ const index=Math.floor(b*12),clip=clipOf(look,side)
+ const dir=side==='a'?direction:transportB.direction
+ if(hold&&look===live&&side===hold.side){
+   const d=index-hold.index
+   return frameAt(clip,length,hold.kind==='roll'?d%3:d,0,hold.offset,hold.kind==='roll'?dir:-dir)
+ }
+ return frameAt(clip,length,index,side==='a'?origin:transportB.origin,side==='a'?offset:transportB.offset,dir)
+}
+const catalog=()=>[...assets.values()].map(({frames,buffer,...description})=>({...description,frames:frames?.length}))
+function layers(){
+ return {editSide,artTarget,filmTarget,privateArt:artSide(),privateMedia:mediaSide(),directionB:transportB.direction,grid,hold,frozen:desk.consoleState.visualFrozen,live:{...live},work:{...work},sound,soundSelection,slots,workRevision,loading,materials:catalog(),
+   bytes:[...assets.values()].reduce((sum,x)=>sum+(x.frames?x.frames.length*640*360*4:x.buffer.length*x.buffer.numberOfChannels*4),0)}
+}
+function chooseVisual(id,slot){
+ const item=assets.get(id)
+ if(!(slot==='overlay'&&id==='')&&(!item?.frames||(slot==='overlay'&&item.kind!=='still')))
+   return receipt(slot,'refused','Choose a prepared picture')
+ work={...work,[slot]:id};workRevision++
+ if(slot!=='overlay'){work[inkKey(slot)]=false;work[clipKey(slot)]=whole;previewMix=slot==='a'?0:1}
+ refreshMaterials();syncControls();render(true)
+ return receipt(slot,'applied',pending?'Private edit · queued look unchanged':'Private edit · take to send live')
+}
+function chooseAudio(id){
+ if(source||starting||viz.state.loading)return receipt('sound','refused','Stop before changing the loop')
+ if(!assets.get(id)?.buffer)return receipt('sound','refused','Choose a prepared WAV')
+ if(viz.state.track)viz.select(null)
+ sound=soundSelection=id
+ buffer=assets.get(id).buffer
+ rev++
+ refreshMaterials();render(true)
+ return receipt('sound','applied','Ready for Start · '+assets.get(id).name)
+}
+function removeAsset(id){
+ if(loading)return receipt('remove','refused','Finish preparing media first')
+ if(slots.some(x=>x&&(x.look.a===id||x.look.b===id||x.look.overlay===id)))return receipt('remove','refused','Clear the saved look using this material first')
+ const item=assets.get(id)
+ if(!item||item.builtin||[live.a,live.b,live.overlay,work.a,work.b,work.overlay,pending?.look.b,pending?.look.a,pending?.look.overlay,sound].includes(id))
+   return receipt('remove','refused','Release from live, preview or cue before removing')
+ item.frames?.forEach(f=>f.close())
+ assets.delete(id)
+ if(soundSelection===id)soundSelection=sound
+ refreshMaterials()
+ return receipt('remove','applied','Removed from this session')
+}
+function message(text){loadMessage=text;$('fileStatus').textContent=text}
+function refreshMaterials(){
+ if(!ui||!ready)return
+ tray?.rows();tray?.refreshSlots();syncFilm?.()
+ const items=[...assets.values()]
+ for(const [key,selected,kind] of [['deck',routeValue(work,'a'),'visual'],['deckB',routeValue(work,'b'),'visual'],['layer',work.overlay,'still'],['sound',soundSelection,'audio'],['unused',$('unused').value,'unused']]){
+   const select=$(key)
+   select.replaceChildren()
+   if(kind==='visual'){
+     select.add(new Option('Living Ink','ink'))
+     select.add(new Option('Pigment field','field'))
+     select.add(new Option('＋ Add file…','add'))
+   }
+   if(key==='layer')select.add(new Option('No overlay',''))
+   for(const item of items){
+     if(kind==='unused'?item.builtin:kind==='visual'?!item.frames:item.kind!==kind)continue
+     const suffix=item.kind==='video'?' · '+item.start+'s':item.kind==='audio'?' · '+item.duration.toFixed(2)+'s':''
+     select.add(new Option(item.name+suffix,item.id))
+   }
+   if([...select.options].some(o=>o.value===selected))select.value=selected
+ }
+ $('erase').disabled=!$('unused').value
+ $('applyAudio').disabled=!!source||starting||viz.state.loading||(!viz.state.track&&soundSelection===sound)
+ $('alpha').value=work.opacity*100;$('alpha').disabled=!work.overlay
+ $('fileStatus').textContent=loadMessage||'PNG · JPEG · MP4 · PCM WAV'
+ $('pick').disabled=loading
+ syncSources()
+ $('audioName').textContent=source?.trackName||viz.state.track?.name||assets.get(sound).name
+ $('trigger').textContent='↺ Retrigger '+filmTarget.toUpperCase()
+ $('reverse').textContent='← Reverse '+filmTarget.toUpperCase()
+ $('scrub').setAttribute('aria-label','Scrub '+filmTarget.toUpperCase())
+ const range=bounds(clipOf(live,filmTarget),assets.get(live[filmTarget]).frames.length)
+ $('scrub').min=range.start
+ $('scrub').max=range.end-1
+ $('scrub').disabled=range.end-range.start===1
+ $('liveLayer').textContent=live.overlay?' + '+assets.get(live.overlay).name:''
+}
+async function ingest({file,start}){
+ if(!ready||loading)return receipt('import','refused','Wait until preparation finishes')
+ const initialWork=workRevision,side=mediaSide()
+ loading=true;message('Preparing '+file.name);refreshMaterials()
+ try{
+   const item=await decodeLocal(file,start,audio,assets,(i,n)=>message('Preparing frame '+i+' / '+n))
+   assets.set(item.id,item)
+   message(item.kind==='audio'?'WAV ready · stop and select Use loop':'Prepared · choose in A or Overlay')
+   if(item.kind==='audio')soundSelection=item.id
+   else if(workRevision===initialWork&&mediaSide()===side)chooseVisual(item.id,side)
+   return receipt('import','applied','Prepared privately · '+item.name,{id:item.id})
+ }catch(e){
+   message('Unable to load · '+e.message)
+   return receipt('import','refused',e.message)
+ }finally{loading=false;refreshMaterials()}
+}
+function saveShow(){
+ if(!ready||loading)return receipt('save','refused','Wait for prepared assets')
+ download(snapshot(live,work,registry.get(paramId).value,previewMix,sound,direction,assets,slots,transportB.direction))
+ return receipt('save','applied',viz.state.track?'Settings saved · reselect full track on reopen':'Settings saved · retain original files')
+}
+async function openShow(files){
+ if(!ready||loading||source||starting||viz.state.loading)return receipt('open','refused','Stop before reopening a show')
+ const before=rev,edit=workRevision
+ loading=true;message('Checking show and originals');refreshMaterials()
+ try{
+   const draft=await stageShow(files,assets,audio,(n,total)=>message('Restoring '+n+' / '+total))
+   if(source||starting||before!==rev||edit!==workRevision){
+     draft.release()
+     throw Error('Show changed during preparation · reopen when stopped')
+   }
+   for(const [id,item] of draft.prepared)assets.set(id,item)
+   prepareFX(draft.live.fx);prepareFX(draft.work.fx);prepareFX(draft.live.fxA);prepareFX(draft.work.fxA)
+   if(viz.state.track)viz.select(null)
+   slots=draft.slots
+   live=draft.live;work=draft.work;chooseLiveTargets();previewMix=draft.previewMix;direction=draft.direction;transportB.direction=draft.directionB;transportB.origin=transportB.offset=0
+   sound=soundSelection=draft.sound;buffer=assets.get(sound).buffer
+   registry.moveControl('desk.mix',draft.mix)
+   offset=origin=0;previous=-1;rev++;workRevision++
+   desk.setVisualFreeze(false,now())
+   if(external&&!external.closed)desk.setBlackout(1,now())
+   message('Show reopened · press Start')
+   syncControls();refreshMaterials();render(true)
+   return receipt('open','applied','Restored stopped · no cues replayed')
+ }catch(e){
+   message(e.message)
+   return receipt('open','refused',e.message)
+ }finally{loading=false;refreshMaterials()}
+}
+function freeze(on){
+ if(!ready||!source)return receipt('freeze','refused','Start before holding a frame')
+ if(on&&desk.consoleState.blackoutLevel)return receipt('freeze','refused','Restore the picture before freezing')
+ if(on)hold=null
+ if(on&&!desk.consoleState.visualFrozen)held.drawImage(main.canvas,0,0)
+ if(pending)cancel()
+ desk.setVisualFreeze(on,now());rev++;syncControls();render(true)
+ return receipt('freeze','applied',on?'Picture held · sound continues':'Picture released')
+}
+function receipt(action,result,detail,extra={}){
+ const r={version:1,action,result,revision:rev,hostMs:now(),detail,...extra}
+ if(stats.receipts.length===64)stats.receipts.shift()
+ stats.receipts.push(r)
+ $('status').textContent=detail
+ $('vizStatus').textContent=detail
+ cueControls()
+ return r
+}
+const beatLabel=n=>'bar '+(1+Math.floor(n/4))+'.'+(1+n%4)
+function cueControls(){
+ if(!ui)return
+ const edited=pending&&workRevision!==pending.workRevision
+ $('quant').value=grid;$('quant').disabled=!!pending
+ $('cancel').disabled=!pending
+ $('take').textContent=edited?'Update cue':pending?'Queued · '+beatLabel(pending.target):({1:'Take next beat',4:'Take next bar →',8:'Take · 2 bars',16:'Take · 4 bars'})[grid]
+ $('cut').disabled=starting
+ $('take').disabled=starting||(!!pending&&!edited)
+ $('cut').title=pending?'Replace the queued look with the current preview now':'Send the current preview to Program, even while stopped'
+ $('cueState').textContent=pending?(edited?'Edited · '+beatLabel(pending.target):'Queued · '+Math.round(pending.value*100)+'% B'):'Next look'
+}
+function cancel(){
+ desk.removeCue('next')
+ pending=null
+ receipt('cancel','applied','Cue cleared')
+}
+function arm(value,immediate=false,replace=false){
+ if(viz.state.on)return receipt('arm','refused','Switch to the desk to take a cue')
+ if(!ready||starting||cache.length!==96||!Number.isFinite(value)||value<0||value>1)
+ return receipt('arm','refused','Wait for media and transport')
+ if(!immediate&&(!source||audio.state!=='running'))
+ return receipt('arm','refused','Press Start for bar timing or use Take now')
+ if(desk.consoleState.visualFrozen)return receipt('arm','refused','Release Freeze before taking')
+ if(replace&&!pending)return receipt('arm','refused','Cue already cleared')
+ if(pending&&!immediate&&!replace)return receipt('arm','refused','Use Update cue to replace the queued look')
+ const target=immediate?0:pending?.target??grid*(1+Math.floor(beat(now())/grid))
+ if(replace&&beat(now())>=target)return receipt('arm','refused','Bar reached · use Take now')
+ const old=pending
+ if(old)desk.removeCue('next')
+ const request={id:'next',atBeat:makeRat(target,1),label:'Next look',actions:[{kind:'param',paramId,value}]}
+ if(!desk.addCue(request).ok||desk.preview('next').result?.[0]?.outcome!=='applied'){
+ desk.removeCue('next')
+ if(old)desk.addCue(old.request)
+ return receipt('arm','refused','Invalid cue')
+ }
+ pending={target,value,look:cloneLook(work),workRevision,immediate,request}
+ if(immediate){render(true);return stats.receipts.at(-1)}
+ return receipt('arm','applied','Queued for '+beatLabel(target)+' · '+Math.round(value*100)+'% B',{request,look:pending.look,workRevision})
+}
+function seek(frame,dir=filmDirection()){
+ const tick=Math.floor(beat(now())*12)
+ hold=null
+ const {start,end}=bounds(clipOf(live,filmTarget),assets.get(live[filmTarget])?.frames.length||96)
+ const pos=Math.max(0,Math.min(end-start-1,frame-start))
+ if(filmTarget==='a'){origin=tick;offset=pos;direction=dir}
+ else Object.assign(transportB,{origin:tick,offset:pos,direction:dir})
+ $('reverse').setAttribute('aria-pressed',dir===-1)
+ rev++
+ render(true)
+}
+function mix(value){
+ if(pending)cancel()
+ registry.moveControl('desk.mix',value)
+ rev++
+ receipt('mix','applied','Live mix · '+Math.round(value*100)+'% B',{paramId,value})
+ dirty=true
+}
+const field=document.createElement('canvas')
+field.width=640;field.height=360
+const ctx=field.getContext('2d')
+let pigment=materialFieldCreate(40,23,77,.7)
+function paint(b){
+ const t=b*Math.PI/8
+ if(source&&b>0&&Math.floor(b*12)!==previous) pigment=materialStep(pigment,{heat:.6,viscosity:.45,diffusion:.04,agitation:.3,flow:.32},[])
+ ctx.fillStyle='#080d20';ctx.fillRect(0,0,640,360)
+ for(let j=0;j<23;j++){
+ const y=(j-11)*13
+ ctx.beginPath()
+ for(let x=0;x<=640;x+=4){
+ const h=pigment.density[j*40+Math.min(39,x>>4)]
+ const k=(x-320)/320
+ const dy=(1-k*k)*(Math.sin(6*k+t+j*.15)*58+Math.cos(11*k-t*2)*23-48*h)
+ ctx.lineTo(x,180+y+dy)
+ }
+ ctx.strokeStyle='hsl('+(155+j*4+25*Math.sin(t))+',85%,'+(55+18*Math.cos(j*.4+t))+'%)'
+ ctx.lineWidth=2.8;ctx.stroke()
+ }
+}
+const main=target(),preview=target(),held=target()
+// Reuse the rendered frame only while the two compositions still agree.
+// Blackout and Freeze belong to Program alone.
+const fxKeys=Object.keys(initialFX)
+function matchesProgram(v){
+ return !hold&&sameClip(work.clip,live.clip)&&!desk.consoleState.blackoutLevel&&!desk.consoleState.visualFrozen&&previewMix===v&&
+   work.a===live.a&&work.b===live.b&&work.inkA===live.inkA&&work.inkB===live.inkB&&sameClip(work.clipB,live.clipB)&&work.overlay===live.overlay&&work.opacity===live.opacity&&
+   fxKeys.every(k=>work.fx[k]===live.fx[k]&&work.fxA[k]===live.fxA[k])
+}
+function channelFrame(look,side,b,renderArt){
+ const ink=usesInk(look,side),fx=fxOf(look,side)
+ if(ink&&!fx.enabled)return field
+ // Sample the opposite media when available. Never feed one generator into another.
+ const other=side==='a'?'b':'a'
+ const assetSide=ink&&!usesInk(look,other)?other:side
+ const frame=assets.get(look[assetSide]).frames[position(b,look,assetSide)]
+ return ink?renderArt(fx,b,frame,fx.cycle==='music'?viz.state:null):frame
+}
+function draw(c,v,look,b,renderArt){
+ c.fillStyle='black';c.fillRect(0,0,640,360)
+ if(v<1)c.drawImage(channelFrame(look,'a',b,renderArt),0,0)
+ if(v>0){
+   c.globalAlpha=v;c.drawImage(channelFrame(look,'b',b,renderArt),0,0);c.globalAlpha=1
+ }
+ if(look.overlay){c.globalAlpha=look.opacity;c.drawImage(assets.get(look.overlay).frames[0],0,0);c.globalAlpha=1}
+}
+function render(force=false){
+ if(!ready)return
+ const t=now(),b=beat(t),index=Math.floor(b*12)
+ if(pending&&b>=pending.target){
+ const {target,value,look,immediate}=pending
+ const late=immediate?0:(b-target)*500
+ pending=null
+ if(late>125||cache.length!==96){
+ desk.removeCue('next');receipt('commit','refused','Late or missing media · previous mix held',{late})
+ }else{
+ const applied=immediate?desk.take('next',t).result?.applied[0]:desk.tick(t)[0]?.applied[0]
+ if(immediate)desk.removeCue('next')
+ if(applied?.outcome==='applied'){
+ hold=null;live=look;chooseLiveTargets()
+ rev++;refreshMaterials();syncArt()
+ if(!immediate){if(stats.late.length===64)stats.late.shift();stats.late.push(late)}
+ const name=sourceName(look,value>=.5?'b':'a')
+ receipt('commit','applied','Taken · '+name+' · '+Math.round(value*100)+'% B'+(desk.consoleState.blackoutLevel?' · Blackout on':''),{target,value,late,immediate})
+ }else receipt('commit','refused','Take failed')
+ }
+ force=true
+ }
+ if(!force&&!dirty&&index===previous)return
+ dirty=false
+ if(source&&index!==previous){
+ if(lastIndex>=0){
+ stats.missed+=Math.max(0,index-lastIndex-1)
+ const delta=performance.now()-lastTime
+ stats.intervals[Math.min(1000,Math.round(delta))]++
+ stats.max=Math.max(stats.max,delta)
+ }
+ stats.frames++;lastIndex=index;lastTime=performance.now()
+ }
+ if(!viz.state.on&&(!live.fx.enabled||!work.fx.enabled||!live.fxA.enabled||!work.fxA.enabled))paint(b)
+ previous=index
+ viz.tick(b/2,!!source)
+ const f=position(b,live,filmTarget),v=registry.get(paramId).value
+
+ if(desk.consoleState.blackoutLevel){main.fillStyle='black';main.fillRect(0,0,640,360)}
+ else if(desk.consoleState.visualFrozen)main.drawImage(held.canvas,0,0)
+ else if(viz.state.on)main.drawImage(artLive(viz.state.fx,viz.state.travel,null,viz.state),0,0)
+ else draw(main,v,live,b,artLive)
+ if(external&&!external.closed){try{external.document.querySelector('canvas')?.getContext('2d').drawImage(main.canvas,0,0,1920,1080)}catch{external=null}}
+ const amount=viz.state.on?viz.state.fx.morph:morphAt(liveFx(),b,viz.state.music)
+ registry.moveControl('desk.morph',amount)
+ registry.moveControl('desk.motion',viz.state.on?viz.state.fx.motion:liveFx().motion)
+ if(!ui)return
+ try{
+ $('morph').value=morphAt(privateFx(),b,viz.state.music)*1000
+ if(!$('musicRow').hidden)$('pulseLevel').value=Math.max(...viz.state.bands)
+ $('liveMorph').value=amount*1000
+ const refreshProgram=force||index%health.uiDivider===0
+ if(refreshProgram)$('program').getContext('2d')?.drawImage(main.canvas,0,0)
+ viz.display(ui)
+ const shared=!viz.state.on&&matchesProgram(v)
+ if(!viz.state.on&&!$('private').hidden&&(shared?refreshProgram:force||index%health.previewDivider===0)){
+   const small=!shared&&health.previewDivider>1
+   const surface=$('preview')
+   if(surface.width!==(small?320:640)){surface.width=small?320:640;surface.height=small?180:360}
+   const p=surface.getContext('2d')
+   if(p){
+     p.setTransform(small?.5:1,0,0,small?.5:1,0,0)
+     if(shared)p.drawImage(main.canvas,0,0)
+     else draw(p,previewMix,work,b,artPreview)
+   }
+ }
+ $('beat').textContent=String(1+Math.floor(b/4)).padStart(2,'0')+'.'+(1+Math.floor(b)%4)
+ $('rev').textContent=(source?'LIVE':'STOPPED')+'  /  R'+rev
+ for(const id of ['roll','punch'])$(id).setAttribute('aria-pressed',hold?.kind===id)
+ $('frame').textContent=String(f+1).padStart(2,'0')+' / '+assets.get(live[filmTarget]).frames.length
+ $('mix').value=v*100;$('value').textContent=Math.round(v*100)+'% B'
+ $('scrub').value=f
+ }catch{ui=null}
+}
+function loop(){try{render();requestAnimationFrame(loop)}catch(e){if(source){source.stop();source.disconnect();source=null}ready=false;desk.removeCue('next');pending=null;desk.safeStop(now());receipt('render','refused',e.message)}}
+let audioWait
+function waitForAudio(){
+ if(stats.warmup)return Promise.resolve()
+ return new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>{audioWait=null;reject(Error('Audio startup unstable · retry Start'))},1500)
+   audioWait=()=>{clearTimeout(timer);audioWait=null;resolve()}
+ })
+}
+async function start(){
+ if(!ready||source||starting||viz.state.loading)return receipt('start','refused','Check readiness and transport')
+ const token=++epoch
+ starting=true;$('start').disabled=true;cueControls();vizSync()
+ try{
+ await audio.resume()
+ if(token===epoch)await waitForAudio()
+ if(token!==epoch)return {result:'refused',detail:'Start superseded',revision:rev,version:1}
+ const track=viz.player()
+ source=track||audio.createBufferSource()
+ if(!track){source.buffer=buffer;source.loop=true}
+ source.connect(gain);source.connect(meter);source.connect(viz.tap)
+ const at=audio.currentTime+(track?0:.05);stats.audioStart=at
+ if(track)await track.start()
+ else source.start(at)
+ if(token!==epoch)return {version:1,result:'refused',detail:'Start superseded',revision:rev}
+ clock.reset(0);clock.start(at*1000)
+ lastIndex=-1;previous=-1;origin=transportB.origin=0;rev++
+ receipt('start','applied','Running · '+(track?track.trackName:assets.get(sound).name));refreshMaterials()
+ render(true)
+ }catch(e){if(token!==epoch)return {version:1,result:'refused',detail:'Start superseded',revision:rev};stop();return receipt('start','refused',e.message)}
+ finally{if(token===epoch){starting=false;cueControls();vizSync();refreshMaterials()}}
+}
+function stop(){
+ hold=null;epoch++;starting=false
+ audioWait?.()
+ if(pending)cancel()
+ if(source){source.stop();source.disconnect();source=null}
+ desk.safeStop(now());clock.reset(now());origin=offset=transportB.origin=transportB.offset=0;previous=-1;rev++
+ $('start').disabled=!ready
+ receipt('stop','applied','Stopped · queue empty');syncControls();refreshMaterials()
+ render(true)
+}
+function output(){
+ if(external&&!external.closed)return external.focus()
+ external=window.open('','_blank','popup,width=960,height=540')
+ if(!external)return receipt('output','refused','Allow the local output window')
+ const d=external.document
+ d.title='POST / Program'
+ const c=d.createElement('canvas');c.width=1920;c.height=1080
+ Object.assign(c.style,{width:'100vw',height:'100vh',objectFit:'contain',display:'block',cursor:'none'})
+ Object.assign(d.body.style,{margin:'0',background:'black'})
+ d.body.append(c);c.ondblclick=()=>c.requestFullscreen()
+ render(true)
+}
+
+function setMute(on){
+ if(pending)cancel()
+ muted=on;gain.gain.setTargetAtTime(muted?0:.36,audio.currentTime,.004)
+ rev++;syncControls();render(true)
+}
+function setBlack(on){
+ if(on)hold=null
+ if(pending)cancel()
+ desk.setBlackout(+on,now())
+ rev++;syncControls();render(true)
+}
+function syncControls(){
+ vizSync();syncArt()
+ $('freeze').setAttribute('aria-pressed',desk.consoleState.visualFrozen)
+ $('freeze').textContent=desk.consoleState.visualFrozen?'Release':'Freeze'
+ $('mute').setAttribute('aria-pressed',muted);$('mute').textContent=muted?'Unmute':'Mute audio'
+ const on=!!desk.consoleState.blackoutLevel
+ $('black').setAttribute('aria-pressed',on);$('black').textContent=on?'Restore picture':'Blackout'
+ $('start').disabled=!ready||!!source||starting
+ cueControls()
+ $('reverse').setAttribute('aria-pressed',filmDirection()===-1)
+ $('look').value=Math.round(100*previewMix);$('next').textContent=Math.round(100*previewMix)+'% B'
+ $('status').textContent=stats.receipts.at(-1)?.detail??'Preparing media'
+ if(ready)$('health').textContent='96 frames · '+Math.round(stats.prepMs)+' ms prep'
+}
+const actions={
+ stageInk({side,fx}){
+   if(!ready||loading||viz.state.on)return receipt('stageInk','refused','Wait for prepared media in Desk')
+   editSide=side
+   const result=updateArt(fx)
+   syncFilm?.();render(true)
+   return result
+ },
+ channel:({side,id})=>route(side,id),
+ editSide(side){
+   editSide=side;syncControls();syncFilm?.();render(true)
+   return receipt('editSide','applied','Editing '+side.toUpperCase()+' privately')
+ },
+ artTarget(side){artTarget=side;syncArt();render(true)},
+ filmTarget(side){filmTarget=side;hold=null;refreshMaterials();syncControls();render(true)},
+ quantize(value){
+   if(pending)return receipt('quantize','refused','Cancel the queued take before changing its boundary')
+   grid=value;cueControls()
+   return receipt('quantize','applied','Take grid · '+grid+' beats')
+ },
+ clip(value){
+   const side=mediaSide(),frames=assets.get(work[side])?.frames
+   if(!ready||!frames||value.parts>frames.length)return receipt('clip','refused','Choose a longer prepared movie')
+   work={...work,[inkKey(side)]:false,[clipKey(side)]:clipFor(value,frames.length)}
+   if(previewMix===(side==='a'?1:0))previewMix=1-previewMix
+   workRevision++;syncFilm?.();syncControls();render(true)
+   return receipt('clip','applied','Private '+side.toUpperCase()+' · '+value.mode+' · '+value.speed+'×')
+ },
+ punch(kind){
+   if(kind==='off')hold=null
+   else{
+     if(!source||viz.state.on||hold||desk.consoleState.visualFrozen||desk.consoleState.blackoutLevel)return receipt('punch','refused','Start and release the current hold first')
+     const b=beat(now()),range=bounds(clipOf(live,filmTarget),assets.get(live[filmTarget]).frames.length)
+     hold={kind,side:filmTarget,index:Math.floor(b*12),offset:position(b,live,filmTarget)-range.start}
+   }
+   dirty=true;rev++
+   return receipt('punch','applied',hold?'Holding '+filmTarget.toUpperCase()+' · '+kind:'Film follows transport')
+ },
+ hand({target,delta}){
+   if(!ready||viz.state.on||((!usesInk(live,artTarget)||!liveFx().enabled)&&target!=='mix'))return receipt('hand','refused','Choose an available desk target')
+   const shift=v=>Math.max(0,Math.min(1,v+delta))
+   if(target==='mix'||target==='both')mix(shift(registry.get(paramId).value))
+   if(target==='motion'||target==='both')liveArt('motion',shift(liveFx().motion))
+   if(target==='morph')liveArt('morph',shift(morphAt(liveFx(),beat(now()),viz.state.music)))
+   return receipt('hand','applied','Hand · '+target,{target,delta})
+ },
+ storeLook:n=>slotAction('storeLook',n),recallLook:n=>slotAction('recallLook',n),clearLook:n=>slotAction('clearLook',n),
+ selectLoop(id){
+   if(!assets.get(id)?.buffer)return receipt('selectLoop','refused','Choose a prepared loop')
+   soundSelection=id;refreshMaterials()
+   return receipt('selectLoop','applied','Loop selected · stop and choose Use loop')
+ },
+ visualiser:vizMode,music:selectMusic,useLoop:()=>selectMusic(null),vizFrom:v=>adjust('from',v),vizTo:v=>adjust('to',v),vizPalette:v=>adjust('palette',v),vizMorph:v=>adjust('morph',v),vizMotion:v=>adjust('motion',v),follow:v=>adjust('auto',v),response:v=>adjust('response',v),
+ art:updateArt,liveMorph:x=>liveArt('morph',x),liveMotion:x=>liveArt('motion',x),liveCycle:x=>liveArt('cycle',x),
+ start,stop,mix,cancel,output,seek,mute:setMute,blackout:setBlack,
+ freeze,save:saveShow,open:openShow,cut:()=>arm(previewMix,true),
+ import:ingest,deck:id=>chooseVisual(id,'a'),layer:id=>chooseVisual(id,'overlay'),
+ sound:chooseAudio,remove:removeAsset,
+ opacity(value){work={...work,opacity:value};workRevision++;dirty=true;cueControls()},
+ preview(value){workRevision++;previewMix=value;syncControls();render(true)},
+ arm:()=>arm(previewMix),
+ updateCue:()=>arm(previewMix,false,true),
+ reverse:on=>seek(position(beat(now()),live,filmTarget),on?-1:1),
+ retrigger:()=>seek(0)
+}
+const state=()=>({visualiser:viz.state,audioMonitor:{startup:stats.warmup??null,playback:stats.meter},appliedMorph:registry.get('post.graphics.morph').value,...layers(),rev,ready,running:!!source,pending,previewMix,muted,black:!!desk.consoleState.blackoutLevel,
+ mix:registry.get(paramId).value,beat:beat(now()),direction,health,cacheBytes:stats.cacheBytes,
+ displays:{operator:!!ui,program:!!external&&!external.closed,source:[640,360,24],output:[1920,1080]},
+ permissions:{input:false,externalPeer:false},profile:'performance'})
+export const observer=port(actions,state)
+const operator=port(actions,state,humanCommands)
+// Only the trusted host imports this capability. No MessageEvent or HTTP commands.
+export const localOperator=operator
+const assistant=assistantDesk(operator,()=>ui?.querySelector('iframe')?.contentWindow)
+// Trusted host adapters only. Do not expose this function over HTTP or to a model.
+export const connectAssistant=assistant.connect
+function shortcuts(e){
+ if(e.code==='Escape')assistant.cancel()
+ if(!e.ctrlKey||!e.altKey||e.repeat)return
+ if(/^Digit[1-4]$/.test(e.code)&&!viz.state.on&&!e.target?.matches?.('input,textarea,select,[contenteditable]')){
+   e.preventDefault()
+   operator.send({version:1,action:'recallLook',value:Number(e.code.at(-1)),expectedRevision:rev})
+   return
+ }
+ if(e.code==='KeyR'&&shell){e.preventDefault();shell.src='jam.html';return}
+ const action={KeyB:'blackout',KeyM:'mute',KeyS:'stop'}[e.code]
+ if(action){e.preventDefault();assistant.cancel('Operator override');operator.send({version:1,action,value:action==='stop'?undefined:true,expectedRevision:rev})}
+}
+window.addEventListener('keydown',shortcuts)
+function attach(){
+ if(shell&&tray&&ui===shell.contentDocument)return
+ ui=shell?shell.contentDocument:document
+ if(!ui?.getElementById('recover')){ui=null;if(shell)shell.contentWindow?.addEventListener('keydown',shortcuts);return}
+ const owner=ui
+ if(shell)owner.defaultView.addEventListener('keydown',shortcuts)
+ const send=(action,value)=>{
+   if(owner!==ui)return
+   if(['stop','cancel','mute','blackout'].includes(action))assistant.cancel('Operator override')
+   return operator.send({version:1,action,value,expectedRevision:rev})
+ }
+ assistant.bind(owner)
+ viz.bind(owner,send)
+ bindArt(send)
+ bindHand(owner,send)
+ $('quant').onchange=e=>send('quantize',+e.target.value)
+ $('take').onclick=()=>send(pending?'updateCue':'arm')
+ for(const [id,action] of Object.entries({start:'start',stop:'stop',cancel:'cancel',trigger:'retrigger',out:'output'})){
+   $(id).onclick=()=>send(action)
+ }
+ $('mute').onclick=()=>send('mute',!muted)
+ $('black').onclick=()=>send('blackout',!desk.consoleState.blackoutLevel)
+ $('reverse').onclick=()=>send('reverse',filmDirection()===1)
+ $('mix').oninput=e=>send('mix',+e.target.value/100)
+ $('scrub').oninput=e=>send('seek',+e.target.value)
+ $('look').oninput=e=>send('preview',+e.target.value/100)
+ ;['a','both','b'].forEach((id,i)=>$(id).onclick=()=>send('preview',i/2))
+ $('freeze').onclick=()=>send('freeze',!desk.consoleState.visualFrozen)
+ $('cut').onclick=()=>send('cut')
+ $('save').onclick=()=>send('save')
+ $('open').onclick=()=>$('project').click()
+ $('project').onchange=e=>{const files=[...e.target.files];e.target.value='';send('open',files)}
+ $('artTarget').onchange=e=>send('artTarget',e.target.value)
+ $('filmTarget').onchange=e=>send('filmTarget',e.target.value)
+ for(const side of ['a','b']){
+   const sel=$(side==='a'?'deck':'deckB')
+   const focusSide=()=>{
+     send('editSide',side)
+     $(usesInk(work,side)?'artTab':'mediaTab').click()
+   }
+   $(side==='a'?'editA':'editB').onclick=focusSide
+   $(side==='a'?'liveA':'liveTitle').onclick=()=>{
+     $('previewTab').click();focusSide();sel.focus()
+     try{sel.showPicker()}catch{}
+   }
+   sel.onchange=()=>{
+     const id=sel.value
+     if(id==='add'){send('editSide',side);$('mediaTab').click();$('file').click();return}
+     send('channel',{side,id})
+     $(usesInk(work,side)?'artTab':'mediaTab').click()
+   }
+ }
+ $('layer').onchange=e=>send('layer',e.target.value)
+ $('alpha').oninput=e=>send('opacity',+e.target.value/100)
+ $('sound').onchange=e=>send('selectLoop',e.target.value)
+ $('applyAudio').onclick=()=>send('sound',soundSelection)
+ $('erase').onclick=()=>send('remove',$('unused').value)
+ $('pick').onclick=()=>$('file').click()
+ function load(files){
+   if(files.length!==1){message('Choose one file at a time');return}
+   if(viz.state.on||/\.(mp3|m4a|flac|ogg|aac|opus)$/i.test(files[0].name)){send('music',files[0]);return}
+   $('mediaTab').click()
+   send('import',{file:files[0],start:Number($('trim').value)})
+ }
+ $('file').onchange=e=>{load(e.target.files);e.target.value=''}
+ owner.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect='copy'}
+ owner.ondrop=e=>{e.preventDefault();if(owner===ui)load(e.dataTransfer.files)}
+ const terminal=ui.querySelector('iframe')
+ function adaptTerminal(){
+   const d=terminal.contentDocument;if(!d?.getElementById('pair'))return
+   for(const id of ['pair','control'])d.getElementById(id).hidden=true
+   d.getElementById('stop').textContent='Cancel job'
+   d.defaultView.addEventListener('keydown',shortcuts)
+ }
+ terminal.onload=adaptTerminal;adaptTerminal()
+ for(const id of ['previewTab','terminalTab'])$(id).onclick=()=>{
+   terminal.hidden=id==='previewTab';$('private').hidden=!terminal.hidden
+   for(const key of ['previewTab','terminalTab'])$(key).classList.toggle('active',id===key)
+   render(true)
+ }
+ if(shell)owner.defaultView.addEventListener('pagehide',()=>{if(ui===owner){assistant.detach();hold=null;tray=syncFilm=null;ui=null}},{once:true})
+ $('recover').hidden=!shell
+ $('recover').onclick=()=>{if(shell)shell.src='jam.html'}
+ syncControls();refreshMaterials();render(true)
+}
+if(shell)shell.onload=attach
+attach()
+setInterval(()=>{
+ const t=performance.now()
+ health=governor.sample({lagMs:Math.max(0,t-lastSample-1000),missed:stats.missed,gaps:stats.meter?.gaps??0,
+   decodeBacklog:ready&&!loading?0:1,cues:+!!pending})
+ lastSample=t
+ $('metrics').textContent='Level '+health.level+' · '+stats.missed+' missed frames · '+(stats.meter?.gaps??'–')+' playback gaps · '+(stats.warmup?.startupGaps??'–')+' startup gaps · '+(stats.cacheBytes?(layers().bytes/1048576).toFixed(1)+' MiB media':'preparing')+
+   (health.level>=3?' · reduced preview':'')+' · physical xruns unknown'
+},1000)
+audio.onstatechange=()=>{if(source&&audio.state!=='running')stop()}
+window.onpagehide=()=>{assistant.detach();stop();external?.close();viz.dispose();audio.close()}
+export function report(){
+ const {intervals,...data}=stats;data.heap=performance.memory?.usedJSHeapSize??null;const stamp=audio.getOutputTimestamp?.();data.outputLagMs=stamp?(audio.currentTime-stamp.contextTime)*1000:null
+ function percentile(p){let n=0;for(let i=0;i<intervals.length;i++)if((n+=intervals[i])>=p*(stats.frames-1))return i}
+ return structuredClone({visualiser:viz.state,...data,...layers(),health,previewMix,direction,outputOpen:!!external&&!external.closed,operatorAttached:!!ui,p50:percentile(.5),p95:percentile(.95),mix:registry.get(paramId).value,rev,pending,frame:position(beat(now())),frameB:position(beat(now()),live,'b'),muted,black:desk.consoleState.blackoutLevel,running:!!source,beat:beat(now()),sampleRate:audio.sampleRate,baseLatency:audio.baseLatency,latency:audio.outputLatency??null})
+}
+async function prepare(){
+ const begin=performance.now()
+ const v=document.createElement('video')
+ v.muted=true;v.preload='auto'
+ const wait=event=>new Promise((resolve,reject)=>{
+ const timer=setTimeout(()=>reject(Error('Decode timeout')),5000)
+ v.onerror=()=>reject(Error('MP4 unsupported'))
+ v['on'+event]=()=>{clearTimeout(timer);resolve()}
+ })
+ const wav=fetch('pulse.wav').then(r=>r.arrayBuffer()).then(b=>audio.decodeAudioData(b))
+ const work=audio.audioWorklet.addModule('meter.js')
+ const loaded=wait('loadeddata')
+ const url=URL.createObjectURL(await (await fetch('tide.mp4')).blob())
+ try{
+ v.src=url
+ await Promise.all([loaded,wav,work])
+ buffer=await wav
+ if(v.videoWidth!==640||v.videoHeight!==360||Math.abs(v.duration-4)>.001||buffer.length!==192000)throw Error('Media profile mismatch')
+ meter=new AudioWorkletNode(audio,'meter',{outputChannelCount:[1]})
+ meter.port.onmessage=({data})=>{
+   if(data.ready){stats.warmup=data;audioWait?.()}
+   else stats.meter=data
+ }
+ meter.connect(audio.destination)
+ for(let n=0;n<96;n++){
+ const done=wait('seeked');v.currentTime=(n+.5)/24;await done
+ cache.push(await createImageBitmap(v))
+ $('health').textContent='Preparing frame '+(n+1)+' / 96'
+ }
+ }finally{URL.revokeObjectURL(url);v.removeAttribute('src');v.load()}
+ stats.uniqueFrames=new Set(cache.map(image=>{preview.drawImage(image,0,0);return preview.canvas.toDataURL('image/jpeg',.3)})).size
+ if(stats.uniqueFrames!==96)throw Error('Repeated MP4 frames')
+ stats.prepMs=performance.now()-begin;stats.cacheBytes=cache.length*640*360*4
+ assets.set('tide',{id:'tide',builtin:true,kind:'video',name:'Solar tide',frames:cache,start:0,duration:4})
+ assets.set('pulse',{id:'pulse',builtin:true,kind:'audio',name:'Pulse',buffer,duration:4})
+ ready=stats.prepared=true;refreshMaterials();vizSync()
+ $('health').textContent='96 frames · '+Math.round(stats.prepMs)+' ms prep'
+ $('start').disabled=false
+ receipt('prepare','applied','Ready · start when you like')
+ loop()
+}
+prepare().catch(e=>{ready=false;cache.splice(0).forEach(x=>x.close());$('health').textContent='Unavailable';receipt('prepare','refused',e.message)})

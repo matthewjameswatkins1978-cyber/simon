@@ -1,0 +1,52 @@
+import {validClip,modes,divisions,speeds} from './film.mjs'
+import {names,validFX,cycles} from './living.mjs'
+const commands=Object.freeze({
+ stageInk:'inkPatch',channel:'route',editSide:'side',artTarget:'side',filmTarget:'side',clip:'clip',quantize:'grid',hand:'delta',punch:'hold',storeLook:'slot',recallLook:'slot',clearLook:'slot',selectLoop:'asset',visualiser:'boolean',music:'track',useLoop:'none',follow:'boolean',vizFrom:'recipe',vizTo:'recipe',vizPalette:'ink',vizMorph:'normalized',vizMotion:'normalized',response:'normalized',
+ art:'effect',liveMorph:'normalized',liveCycle:'cycle',liveMotion:'normalized',freeze:'boolean',cut:'none',save:'none',open:'files',import:'localFile',deck:'asset',layer:'asset',opacity:'normalized',sound:'asset',remove:'asset',
+ start:'none',stop:'none',mix:'normalized',preview:'normalized',arm:'none',updateCue:'none',cancel:'none',
+ reverse:'boolean',seek:'frame',retrigger:'none',mute:'boolean',blackout:'boolean',output:'none'
+})
+const valid={
+ inkPatch:v=>!!v&&['a','b'].includes(v.side)&&validFX(v.fx),side:v=>v==='a'||v==='b',route:v=>v&&['a','b'].includes(v.side)&&typeof v.id==='string'&&v.id.length<=96,
+ clip:validClip,grid:v=>[1,4,8,16].includes(v),hold:v=>['off','roll','punch'].includes(v),
+ delta:v=>!!v&&['mix','motion','morph','both'].includes(v.target)&&Number.isFinite(v.delta)&&Math.abs(v.delta)<=1,
+ slot:v=>Number.isInteger(v)&&v>=1&&v<=4,recipe:v=>names.includes(v),ink:v=>v==='paper'||v==='night',effect:validFX,cycle:v=>cycles.includes(v),
+ asset:v=>typeof v==='string'&&v.length<=96,
+ track:v=>Object.prototype.toString.call(v)==='[object File]',
+ files:v=>Array.isArray(v)&&v.length>0&&v.length<=10&&v.every(x=>Object.prototype.toString.call(x)==='[object File]'),
+ localFile:v=>Object.prototype.toString.call(v?.file)==='[object File]',
+ none:v=>v===undefined,
+ normalized:v=>Number.isFinite(v)&&v>=0&&v<=1,
+ boolean:v=>typeof v==='boolean',
+ frame:v=>Number.isInteger(v)&&v>=0&&v<96
+}
+export function validCommand(action,value){
+ return Object.hasOwn(commands,action)&&valid[commands[action]](value)
+}
+// Ports are issued locally by the host. The request cannot declare its own grant.
+export function port(actions,state,allowed=[]){
+ const permits=new Set(allowed)
+ const snapshot=()=>structuredClone(state())
+ return Object.freeze({
+   discover:()=>({version:1,commands:{...commands},allowed:[...permits],outcomes:['applied','refused'],
+     input:{version:1,action:'command name',expectedRevision:'integer',value:'per command'},
+     film:{modes:[...modes],divisions:[...divisions],speeds:[...speeds],gridBeats:[1,4,8,16]},hand:{targets:['mix','motion','morph','both'],delta:[-1,1],hold:['off','roll','punch']},channels:{a:['video','still','ink','field'],b:['video','still','ink','field']},lookSlots:[1,2,3,4],recipes:[...names],cycles:[...cycles],sensitivity:{min:0,max:1,default:.8},palettes:['night','paper','source'],parameters:[{id:'post.graphics.morph',min:0,max:1,unit:'normalized'},{id:'post.graphics.motion',min:0,max:1,unit:'normalized'},{id:'post.video.mix',min:0,max:1,unit:'normalized'}],
+     resources:{maxTrackMiB:512,maxFileMiB:64,maxVideos:2,maxImages:6,maxWavs:3,clipSeconds:4},frames:[0,95],clock:'Baby Connect SharedClock',audio:'web-audio',media:'H264 + PCM16',devices:[],maxPending:1}),
+   state:snapshot,
+   async send(request){
+     const {action,value,expectedRevision,version}=request??{}
+     const reject=detail=>({version:1,result:'refused',detail,revision:state().rev})
+     if(version!==1||typeof action!=='string'||!Object.hasOwn(commands,action))return reject('Unknown command or version')
+     if(!permits.has(action))return reject('No grant for '+action)
+     if(!validCommand(action,value))return reject('Expected '+commands[action])
+     const safety=(action==='punch'&&value==='off')||action==='stop'||action==='cancel'||((action==='blackout'||action==='mute')&&value)
+     if(!safety&&expectedRevision!==state().rev)return reject('Refresh state before retrying')
+     try{
+       const r=await actions[action](value)
+       if(r?.result)return structuredClone(r)
+       return {version:1,action,result:'applied',revision:state().rev}
+     }catch(e){return reject(e.message)}
+   }
+ })
+}
+export const humanCommands=Object.freeze(Object.keys(commands))

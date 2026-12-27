@@ -1,0 +1,52 @@
+{"time":9.739333,"frames":233,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":11406088}
+{"time":14.739333,"frames":353,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":10983038}
+{"time":19.75,"frames":473,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":10396993}
+{"time":24.771333,"frames":594,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":13359290}
+{"time":29.79,"frames":714,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":12610466}
+{"time":34.800667,"frames":834,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":9657295}
+{"time":39.800667,"frames":954,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":10692149}
+{"time":44.811333,"frames":1075,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":7346774}
+{"time":49.83,"frames":1195,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":10020911}
+{"time":54.840667,"frames":1316,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":13254363}
+{"time":59.859333,"frames":1436,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":9909613}
+{"time":64.880667,"frames":1556,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":7506683}
+{"time":69.891333,"frames":1677,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":10827551}
+{"time":74.899333,"frames":1797,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":12780450}
+{"time":79.91,"frames":1917,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":8795336}
+{"time":84.931333,"frames":2038,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":11765747}
+{"time":89.939333,"frames":2158,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":12860187}
+{"time":94.95,"frames":2278,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":9511490}
+{"time":99.971333,"frames":2399,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":8062979}
+{"time":104.99,"frames":2519,"missed":1,"gaps":0,"silent":0,"p95":50,"max":98.7000000178814,"heap":11007352}
+{
+  "browser": "159.0.8154.113",
+  "absent": {
+    "beats": 4.416,
+    "frames": 53,
+    "audioBlocks": 750
+  },
+  "mix": 0.5,
+  "rev": 2,
+  "health": {
+    "level": 3,
+    "pressure": false,
+    "backgroundAllowed": false,
+    "aiAllowed": false,
+    "previewDivider": 3,
+    "uiDivider": 1,
+    "missed": 1,
+    "gaps": 0,
+    "underruns": null,
+    "lagMs": 0,
+    "cpu": null,
+    "gpu": null,
+    "memoryPressure": null,
+    "temperatureC": null,
+    "throttled": null,
+    "decodeBacklog": 0,
+    "cues": 0,
+    "deadlinesMissed": null
+  },
+  "restored": true,
+  "errors": []
+}

@@ -1,0 +1,3129 @@
+{
+  "browser": "159.0.8154.113",
+  "first": {
+    "prepared": true,
+    "frames": 106,
+    "missed": 0,
+    "max": 94,
+    "late": [
+      0.6669999999999732
+    ],
+    "receipts": [
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "refused",
+        "revision": 0,
+        "hostMs": 0,
+        "detail": "Start with ready media first"
+      },
+      {
+        "version": 1,
+        "action": "prepare",
+        "result": "applied",
+        "revision": 0,
+        "hostMs": 0,
+        "detail": "Ready · start when you like"
+      },
+      {
+        "version": 1,
+        "action": "start",
+        "result": "applied",
+        "revision": 3,
+        "hostMs": 5.333333333333333,
+        "detail": "Running · 4 second loop"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 3,
+        "hostMs": 320,
+        "detail": "Queued for bar 2 · 50% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 4,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.5
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 3,
+        "hostMs": 360,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 3,
+        "hostMs": 2312,
+        "detail": "Queued for bar 3 · 50% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 8,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.5
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 4,
+        "hostMs": 4050.6666666666665,
+        "detail": "Taken · 50% B",
+        "target": 8,
+        "value": 0.5,
+        "late": 0.6669999999999732
+      }
+    ],
+    "meter": {
+      "blocks": 1500,
+      "gaps": 0,
+      "silent": 0,
+      "peak": 0.5291299223899841,
+      "frame": 192000
+    },
+    "uniqueFrames": 96,
+    "prepMs": 2091.199999988079,
+    "cacheBytes": 88473600,
+    "audioStart": 0.05,
+    "heap": 4101393,
+    "outputLagMs": 53.09333333333299,
+    "p50": 50,
+    "p95": 50,
+    "mix": 0.5,
+    "rev": 4,
+    "pending": null,
+    "frame": 9,
+    "muted": false,
+    "black": 0,
+    "running": true,
+    "beat": 8.822666,
+    "sampleRate": 48000,
+    "latency": 0.04
+  },
+  "end": {
+    "prepared": true,
+    "frames": 29156,
+    "missed": 1,
+    "max": 98.59999999403954,
+    "late": [
+      0.6669999999999732,
+      0.6669999999999732,
+      0.6670000000070786,
+      11.333000000007587,
+      0.6669999999928677,
+      11.333000000007587,
+      0.6669999999928677,
+      0.6670000000212895,
+      11.332999999979165,
+      0.6670000000212895,
+      0.6670000000212895,
+      0.6670000000212895,
+      0.6670000000212895,
+      11.333000000036009,
+      0.6670000000212895,
+      11.333000000036009,
+      11.333000000036009,
+      0.6670000000212895,
+      11.333000000036009,
+      0.6670000000212895,
+      0.6670000000212895,
+      11.333000000036009,
+      0.6670000000212895,
+      11.332999999922322,
+      0.6670000000212895,
+      0.6670000000212895,
+      11.332999999922322
+    ],
+    "receipts": [
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 167,
+        "hostMs": 248061.3333333333,
+        "detail": "Taken · 25% B",
+        "target": 496,
+        "value": 0.25,
+        "late": 0.6669999999928677
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 167,
+        "hostMs": 276952,
+        "detail": "Queued for bar 140 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 556,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 167,
+        "hostMs": 276992,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 167,
+        "hostMs": 307120,
+        "detail": "Queued for bar 155 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 616,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 168,
+        "hostMs": 308050.6666666666,
+        "detail": "Taken · 25% B",
+        "target": 616,
+        "value": 0.25,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 168,
+        "hostMs": 337240,
+        "detail": "Queued for bar 170 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 676,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 169,
+        "hostMs": 338061.3333333333,
+        "detail": "Taken · 75% B",
+        "target": 676,
+        "value": 0.75,
+        "late": 11.332999999979165
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 169,
+        "hostMs": 368221.3333333334,
+        "detail": "Queued for bar 186 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 740,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 169,
+        "hostMs": 368261.3333333333,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 169,
+        "hostMs": 398400,
+        "detail": "Queued for bar 201 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 800,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 170,
+        "hostMs": 400050.6666666666,
+        "detail": "Taken · 75% B",
+        "target": 800,
+        "value": 0.75,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 170,
+        "hostMs": 428520,
+        "detail": "Queued for bar 216 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 860,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 171,
+        "hostMs": 430050.6666666666,
+        "detail": "Taken · 25% B",
+        "target": 860,
+        "value": 0.25,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 171,
+        "hostMs": 458640,
+        "detail": "Queued for bar 231 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 920,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 171,
+        "hostMs": 458680,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 171,
+        "hostMs": 488810.6666666667,
+        "detail": "Queued for bar 246 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 980,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 172,
+        "hostMs": 490050.6666666666,
+        "detail": "Taken · 25% B",
+        "target": 980,
+        "value": 0.25,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 172,
+        "hostMs": 518919.99999999994,
+        "detail": "Queued for bar 261 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1040,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 173,
+        "hostMs": 520050.6666666666,
+        "detail": "Taken · 75% B",
+        "target": 1040,
+        "value": 0.75,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 173,
+        "hostMs": 549050.6666666666,
+        "detail": "Queued for bar 276 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1100,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 173,
+        "hostMs": 549080,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 173,
+        "hostMs": 579210.6666666666,
+        "detail": "Queued for bar 291 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1160,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 174,
+        "hostMs": 580061.3333333334,
+        "detail": "Taken · 75% B",
+        "target": 1160,
+        "value": 0.75,
+        "late": 11.333000000036009
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 174,
+        "hostMs": 609341.3333333333,
+        "detail": "Queued for bar 306 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1220,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 175,
+        "hostMs": 610050.6666666666,
+        "detail": "Taken · 25% B",
+        "target": 1220,
+        "value": 0.25,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 175,
+        "hostMs": 640320,
+        "detail": "Queued for bar 322 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1284,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 175,
+        "hostMs": 640352,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 175,
+        "hostMs": 670480,
+        "detail": "Queued for bar 337 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1344,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 176,
+        "hostMs": 672061.3333333334,
+        "detail": "Taken · 25% B",
+        "target": 1344,
+        "value": 0.25,
+        "late": 11.333000000036009
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 176,
+        "hostMs": 700592,
+        "detail": "Queued for bar 352 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1404,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 177,
+        "hostMs": 702061.3333333334,
+        "detail": "Taken · 75% B",
+        "target": 1404,
+        "value": 0.75,
+        "late": 11.333000000036009
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 177,
+        "hostMs": 730720,
+        "detail": "Queued for bar 367 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1464,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 177,
+        "hostMs": 730752,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 177,
+        "hostMs": 760880,
+        "detail": "Queued for bar 382 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1524,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 178,
+        "hostMs": 762050.6666666666,
+        "detail": "Taken · 75% B",
+        "target": 1524,
+        "value": 0.75,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 178,
+        "hostMs": 790992,
+        "detail": "Queued for bar 397 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1584,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 179,
+        "hostMs": 792061.3333333334,
+        "detail": "Taken · 25% B",
+        "target": 1584,
+        "value": 0.25,
+        "late": 11.333000000036009
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 179,
+        "hostMs": 821120,
+        "detail": "Queued for bar 412 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1644,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 179,
+        "hostMs": 821160,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 179,
+        "hostMs": 851290.6666666666,
+        "detail": "Queued for bar 427 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1704,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 180,
+        "hostMs": 852050.6666666666,
+        "detail": "Taken · 25% B",
+        "target": 1704,
+        "value": 0.25,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 180,
+        "hostMs": 881400,
+        "detail": "Queued for bar 442 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1764,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 181,
+        "hostMs": 882050.6666666666,
+        "detail": "Taken · 75% B",
+        "target": 1764,
+        "value": 0.75,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 181,
+        "hostMs": 912400,
+        "detail": "Queued for bar 458 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1828,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 181,
+        "hostMs": 912432,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 181,
+        "hostMs": 942570.6666666666,
+        "detail": "Queued for bar 473 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1888,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 182,
+        "hostMs": 944061.3333333334,
+        "detail": "Taken · 75% B",
+        "target": 1888,
+        "value": 0.75,
+        "late": 11.333000000036009
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 182,
+        "hostMs": 972690.6666666666,
+        "detail": "Queued for bar 488 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1948,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 183,
+        "hostMs": 974050.6666666666,
+        "detail": "Taken · 25% B",
+        "target": 1948,
+        "value": 0.25,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 183,
+        "hostMs": 1002832,
+        "detail": "Queued for bar 503 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 2008,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 183,
+        "hostMs": 1002872,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 183,
+        "hostMs": 1032992,
+        "detail": "Queued for bar 518 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 2068,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 184,
+        "hostMs": 1034061.3333333334,
+        "detail": "Taken · 25% B",
+        "target": 2068,
+        "value": 0.25,
+        "late": 11.332999999922322
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 184,
+        "hostMs": 1063120,
+        "detail": "Queued for bar 533 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 2128,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 185,
+        "hostMs": 1064050.6666666667,
+        "detail": "Taken · 75% B",
+        "target": 2128,
+        "value": 0.75,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 185,
+        "hostMs": 1093250.6666666665,
+        "detail": "Queued for bar 548 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 2188,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 185,
+        "hostMs": 1093280,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 185,
+        "hostMs": 1123410.6666666667,
+        "detail": "Queued for bar 563 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 2248,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 186,
+        "hostMs": 1124050.6666666667,
+        "detail": "Taken · 75% B",
+        "target": 2248,
+        "value": 0.75,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 186,
+        "hostMs": 1153530.6666666667,
+        "detail": "Queued for bar 578 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 2308,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 187,
+        "hostMs": 1154061.3333333333,
+        "detail": "Taken · 25% B",
+        "target": 2308,
+        "value": 0.25,
+        "late": 11.332999999922322
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 187,
+        "hostMs": 1184512,
+        "detail": "Queued for bar 594 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 2372,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 187,
+        "hostMs": 1184541.3333333333,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 187,
+        "hostMs": 1214672,
+        "detail": "Queued for bar 609 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 2432,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      }
+    ],
+    "meter": {
+      "blocks": 455250,
+      "gaps": 0,
+      "silent": 0,
+      "peak": 0.5291299223899841,
+      "frame": 58272000
+    },
+    "uniqueFrames": 96,
+    "prepMs": 2091.199999988079,
+    "cacheBytes": 88473600,
+    "audioStart": 0.05,
+    "heap": 12524542,
+    "outputLagMs": 53.85899999987487,
+    "p50": 34,
+    "p95": 50,
+    "mix": 0.25,
+    "rev": 187,
+    "pending": {
+      "target": 2432,
+      "value": 0.25
+    },
+    "frame": 37,
+    "muted": false,
+    "black": 0,
+    "running": true,
+    "beat": 2429.724,
+    "sampleRate": 48000,
+    "latency": 0.04
+  },
+  "samples": [
+    {
+      "elapsed": 35844,
+      "frames": 857,
+      "missed": 1,
+      "beat": 71.484,
+      "meter": {
+        "blocks": 13125,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 1680000
+      },
+      "rev": 161,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 8170451,
+      "outputLagMs": 53.7830000000028
+    },
+    {
+      "elapsed": 65971,
+      "frames": 1580,
+      "missed": 1,
+      "beat": 131.74,
+      "meter": {
+        "blocks": 24375,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 3120000
+      },
+      "rev": 162,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 12002525,
+      "outputLagMs": 51.82299999999884
+    },
+    {
+      "elapsed": 96075,
+      "frames": 2303,
+      "missed": 1,
+      "beat": 191.942666,
+      "meter": {
+        "blocks": 36000,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 4608000
+      },
+      "rev": 163,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 5722313,
+      "outputLagMs": 53.119333333327745
+    },
+    {
+      "elapsed": 126257,
+      "frames": 3027,
+      "missed": 1,
+      "beat": 252.3,
+      "meter": {
+        "blocks": 47250,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 6048000
+      },
+      "rev": 163,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 7196937,
+      "outputLagMs": 51.870000000008076
+    },
+    {
+      "elapsed": 156378,
+      "frames": 3750,
+      "missed": 1,
+      "beat": 312.54,
+      "meter": {
+        "blocks": 58500,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 7488000
+      },
+      "rev": 164,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 13570184,
+      "outputLagMs": 51.88199999997778
+    },
+    {
+      "elapsed": 186480,
+      "frames": 4472,
+      "missed": 1,
+      "beat": 372.742666,
+      "meter": {
+        "blocks": 69750,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 8928000
+      },
+      "rev": 165,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 15448080,
+      "outputLagMs": 53.09933333333561
+    },
+    {
+      "elapsed": 216670,
+      "frames": 5197,
+      "missed": 1,
+      "beat": 433.121334,
+      "meter": {
+        "blocks": 81000,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 10368000
+      },
+      "rev": 165,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 9543772,
+      "outputLagMs": 52.49866666667913
+    },
+    {
+      "elapsed": 246790,
+      "frames": 5920,
+      "missed": 1,
+      "beat": 493.361334,
+      "meter": {
+        "blocks": 92250,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 11808000
+      },
+      "rev": 166,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 17211368,
+      "outputLagMs": 52.47266666668793
+    },
+    {
+      "elapsed": 276914,
+      "frames": 6643,
+      "missed": 1,
+      "beat": 553.601334,
+      "meter": {
+        "blocks": 103500,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 13248000
+      },
+      "rev": 167,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 9686108,
+      "outputLagMs": 52.51066666664883
+    },
+    {
+      "elapsed": 307079,
+      "frames": 7367,
+      "missed": 1,
+      "beat": 613.942666,
+      "meter": {
+        "blocks": 115125,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 14736000
+      },
+      "rev": 167,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 17986295,
+      "outputLagMs": 53.10833333339815
+    },
+    {
+      "elapsed": 337196,
+      "frames": 8089,
+      "missed": 1,
+      "beat": 674.161334,
+      "meter": {
+        "blocks": 126375,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 16176000
+      },
+      "rev": 168,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 10204661,
+      "outputLagMs": 52.46666666670308
+    },
+    {
+      "elapsed": 367314,
+      "frames": 8812,
+      "missed": 1,
+      "beat": 734.401334,
+      "meter": {
+        "blocks": 137625,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 17616000
+      },
+      "rev": 169,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 6454170,
+      "outputLagMs": 52.47766666673215
+    },
+    {
+      "elapsed": 398358,
+      "frames": 9557,
+      "missed": 1,
+      "beat": 796.481334,
+      "meter": {
+        "blocks": 149250,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 19104000
+      },
+      "rev": 169,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 16221049,
+      "outputLagMs": 52.48966666670185
+    },
+    {
+      "elapsed": 428484,
+      "frames": 10280,
+      "missed": 1,
+      "beat": 856.721334,
+      "meter": {
+        "blocks": 160500,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 20544000
+      },
+      "rev": 170,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 15206578,
+      "outputLagMs": 52.47466666673972
+    },
+    {
+      "elapsed": 458589,
+      "frames": 11003,
+      "missed": 1,
+      "beat": 916.94,
+      "meter": {
+        "blocks": 171750,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 21984000
+      },
+      "rev": 171,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 18204786,
+      "outputLagMs": 51.8769999999904
+    },
+    {
+      "elapsed": 488774,
+      "frames": 11727,
+      "missed": 1,
+      "beat": 977.302666,
+      "meter": {
+        "blocks": 183000,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 23424000
+      },
+      "rev": 171,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 12887902,
+      "outputLagMs": 53.18333333332248
+    },
+    {
+      "elapsed": 518886,
+      "frames": 12450,
+      "missed": 1,
+      "beat": 1037.521334,
+      "meter": {
+        "blocks": 194250,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 24864000
+      },
+      "rev": 172,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 17445532,
+      "outputLagMs": 52.45466666667653
+    },
+    {
+      "elapsed": 549000,
+      "frames": 13172,
+      "missed": 1,
+      "beat": 1097.74,
+      "meter": {
+        "blocks": 205500,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 26304000
+      },
+      "rev": 173,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 11881000,
+      "outputLagMs": 51.88599999996768
+    },
+    {
+      "elapsed": 579186,
+      "frames": 13897,
+      "missed": 1,
+      "beat": 1158.124,
+      "meter": {
+        "blocks": 217125,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 27792000
+      },
+      "rev": 173,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 6581351,
+      "outputLagMs": 53.85599999988244
+    },
+    {
+      "elapsed": 609303,
+      "frames": 14620,
+      "missed": 1,
+      "beat": 1218.342666,
+      "meter": {
+        "blocks": 228375,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 29232000
+      },
+      "rev": 174,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 16512439,
+      "outputLagMs": 53.17733333322394
+    },
+    {
+      "elapsed": 639429,
+      "frames": 15342,
+      "missed": 1,
+      "beat": 1278.604,
+      "meter": {
+        "blocks": 239625,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 30672000
+      },
+      "rev": 175,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 31963526,
+      "outputLagMs": 53.632999999990716
+    },
+    {
+      "elapsed": 670465,
+      "frames": 16087,
+      "missed": 1,
+      "beat": 1340.662666,
+      "meter": {
+        "blocks": 251250,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 32160000
+      },
+      "rev": 175,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 9633439,
+      "outputLagMs": 53.15333333339822
+    },
+    {
+      "elapsed": 700575,
+      "frames": 16810,
+      "missed": 1,
+      "beat": 1400.881334,
+      "meter": {
+        "blocks": 262500,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 33600000
+      },
+      "rev": 176,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 24382049,
+      "outputLagMs": 52.436666666721976
+    },
+    {
+      "elapsed": 730691,
+      "frames": 17533,
+      "missed": 1,
+      "beat": 1461.1,
+      "meter": {
+        "blocks": 273750,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 35040000
+      },
+      "rev": 177,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 16649524,
+      "outputLagMs": 51.907999999912136
+    },
+    {
+      "elapsed": 760865,
+      "frames": 18257,
+      "missed": 1,
+      "beat": 1521.462666,
+      "meter": {
+        "blocks": 285000,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 36480000
+      },
+      "rev": 177,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 19911491,
+      "outputLagMs": 53.19333333329723
+    },
+    {
+      "elapsed": 790984,
+      "frames": 18980,
+      "missed": 1,
+      "beat": 1581.681334,
+      "meter": {
+        "blocks": 296250,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 37920000
+      },
+      "rev": 178,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 12455106,
+      "outputLagMs": 52.51466666663873
+    },
+    {
+      "elapsed": 821099,
+      "frames": 19702,
+      "missed": 1,
+      "beat": 1641.921334,
+      "meter": {
+        "blocks": 307875,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 39408000
+      },
+      "rev": 179,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 32151693,
+      "outputLagMs": 52.34266666661824
+    },
+    {
+      "elapsed": 851279,
+      "frames": 20427,
+      "missed": 1,
+      "beat": 1702.284,
+      "meter": {
+        "blocks": 319125,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 40848000
+      },
+      "rev": 179,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 23097151,
+      "outputLagMs": 53.8250000000744
+    },
+    {
+      "elapsed": 881384,
+      "frames": 21149,
+      "missed": 1,
+      "beat": 1762.481334,
+      "meter": {
+        "blocks": 330375,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 42288000
+      },
+      "rev": 180,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 14084619,
+      "outputLagMs": 52.546666666671626
+    },
+    {
+      "elapsed": 911514,
+      "frames": 21872,
+      "missed": 1,
+      "beat": 1822.742666,
+      "meter": {
+        "blocks": 341625,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 43728000
+      },
+      "rev": 181,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 10444119,
+      "outputLagMs": 53.161333333378025
+    },
+    {
+      "elapsed": 942563,
+      "frames": 22617,
+      "missed": 1,
+      "beat": 1884.844,
+      "meter": {
+        "blocks": 353250,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 45216000
+      },
+      "rev": 181,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 8173715,
+      "outputLagMs": 53.77099999998336
+    },
+    {
+      "elapsed": 972683,
+      "frames": 23340,
+      "missed": 1,
+      "beat": 1945.062666,
+      "meter": {
+        "blocks": 364500,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 46656000
+      },
+      "rev": 182,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 10804272,
+      "outputLagMs": 53.04333333310751
+    },
+    {
+      "elapsed": 1002802,
+      "frames": 24063,
+      "missed": 1,
+      "beat": 2005.302666,
+      "meter": {
+        "blocks": 375750,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 48096000
+      },
+      "rev": 183,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 26184481,
+      "outputLagMs": 53.14633333330221
+    },
+    {
+      "elapsed": 1032992,
+      "frames": 24787,
+      "missed": 1,
+      "beat": 2065.681334,
+      "meter": {
+        "blocks": 387000,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 49536000
+      },
+      "rev": 183,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 14820671,
+      "outputLagMs": 52.499666666562916
+    },
+    {
+      "elapsed": 1063116,
+      "frames": 25510,
+      "missed": 1,
+      "beat": 2125.921334,
+      "meter": {
+        "blocks": 398625,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 51024000
+      },
+      "rev": 184,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 8326088,
+      "outputLagMs": 52.38766666684569
+    },
+    {
+      "elapsed": 1093233,
+      "frames": 26233,
+      "missed": 1,
+      "beat": 2186.161334,
+      "meter": {
+        "blocks": 409875,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 52464000
+      },
+      "rev": 185,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 25880701,
+      "outputLagMs": 52.52366666695707
+    },
+    {
+      "elapsed": 1123419,
+      "frames": 26958,
+      "missed": 1,
+      "beat": 2246.54,
+      "meter": {
+        "blocks": 421125,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 53904000
+      },
+      "rev": 185,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 23680494,
+      "outputLagMs": 51.866999999901964
+    },
+    {
+      "elapsed": 1153524,
+      "frames": 27680,
+      "missed": 1,
+      "beat": 2306.742666,
+      "meter": {
+        "blocks": 432375,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 55344000
+      },
+      "rev": 186,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 9096617,
+      "outputLagMs": 53.19233333307238
+    },
+    {
+      "elapsed": 1183643,
+      "frames": 28403,
+      "missed": 1,
+      "beat": 2366.961334,
+      "meter": {
+        "blocks": 443625,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 56784000
+      },
+      "rev": 187,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 11777697,
+      "outputLagMs": 52.506666666886304
+    },
+    {
+      "elapsed": 1214677,
+      "frames": 29148,
+      "missed": 1,
+      "beat": 2429.041334,
+      "meter": {
+        "blocks": 455250,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 58272000
+      },
+      "rev": 187,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 9523490,
+      "outputLagMs": 52.46266666677002
+    },
+    {
+      "elapsed": 1215015,
+      "frames": 29156,
+      "missed": 1,
+      "beat": 2429.724,
+      "meter": {
+        "blocks": 455250,
+        "gaps": 0,
+        "silent": 0,
+        "peak": 0.5291299223899841,
+        "frame": 58272000
+      },
+      "rev": 187,
+      "p50": 34,
+      "p95": 50,
+      "max": 98.59999999403954,
+      "heap": 12524542,
+      "outputLagMs": 53.85899999987487
+    }
+  ],
+  "stopped": {
+    "prepared": true,
+    "frames": 29158,
+    "missed": 1,
+    "max": 98.59999999403954,
+    "late": [
+      0.6669999999999732,
+      0.6669999999999732,
+      0.6670000000070786,
+      11.333000000007587,
+      0.6669999999928677,
+      11.333000000007587,
+      0.6669999999928677,
+      0.6670000000212895,
+      11.332999999979165,
+      0.6670000000212895,
+      0.6670000000212895,
+      0.6670000000212895,
+      0.6670000000212895,
+      11.333000000036009,
+      0.6670000000212895,
+      11.333000000036009,
+      11.333000000036009,
+      0.6670000000212895,
+      11.333000000036009,
+      0.6670000000212895,
+      0.6670000000212895,
+      11.333000000036009,
+      0.6670000000212895,
+      11.332999999922322,
+      0.6670000000212895,
+      0.6670000000212895,
+      11.332999999922322
+    ],
+    "receipts": [
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 167,
+        "hostMs": 307120,
+        "detail": "Queued for bar 155 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 616,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 168,
+        "hostMs": 308050.6666666666,
+        "detail": "Taken · 25% B",
+        "target": 616,
+        "value": 0.25,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 168,
+        "hostMs": 337240,
+        "detail": "Queued for bar 170 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 676,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 169,
+        "hostMs": 338061.3333333333,
+        "detail": "Taken · 75% B",
+        "target": 676,
+        "value": 0.75,
+        "late": 11.332999999979165
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 169,
+        "hostMs": 368221.3333333334,
+        "detail": "Queued for bar 186 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 740,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 169,
+        "hostMs": 368261.3333333333,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 169,
+        "hostMs": 398400,
+        "detail": "Queued for bar 201 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 800,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 170,
+        "hostMs": 400050.6666666666,
+        "detail": "Taken · 75% B",
+        "target": 800,
+        "value": 0.75,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 170,
+        "hostMs": 428520,
+        "detail": "Queued for bar 216 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 860,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 171,
+        "hostMs": 430050.6666666666,
+        "detail": "Taken · 25% B",
+        "target": 860,
+        "value": 0.25,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 171,
+        "hostMs": 458640,
+        "detail": "Queued for bar 231 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 920,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 171,
+        "hostMs": 458680,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 171,
+        "hostMs": 488810.6666666667,
+        "detail": "Queued for bar 246 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 980,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 172,
+        "hostMs": 490050.6666666666,
+        "detail": "Taken · 25% B",
+        "target": 980,
+        "value": 0.25,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 172,
+        "hostMs": 518919.99999999994,
+        "detail": "Queued for bar 261 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1040,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 173,
+        "hostMs": 520050.6666666666,
+        "detail": "Taken · 75% B",
+        "target": 1040,
+        "value": 0.75,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 173,
+        "hostMs": 549050.6666666666,
+        "detail": "Queued for bar 276 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1100,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 173,
+        "hostMs": 549080,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 173,
+        "hostMs": 579210.6666666666,
+        "detail": "Queued for bar 291 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1160,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 174,
+        "hostMs": 580061.3333333334,
+        "detail": "Taken · 75% B",
+        "target": 1160,
+        "value": 0.75,
+        "late": 11.333000000036009
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 174,
+        "hostMs": 609341.3333333333,
+        "detail": "Queued for bar 306 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1220,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 175,
+        "hostMs": 610050.6666666666,
+        "detail": "Taken · 25% B",
+        "target": 1220,
+        "value": 0.25,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 175,
+        "hostMs": 640320,
+        "detail": "Queued for bar 322 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1284,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 175,
+        "hostMs": 640352,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 175,
+        "hostMs": 670480,
+        "detail": "Queued for bar 337 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1344,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 176,
+        "hostMs": 672061.3333333334,
+        "detail": "Taken · 25% B",
+        "target": 1344,
+        "value": 0.25,
+        "late": 11.333000000036009
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 176,
+        "hostMs": 700592,
+        "detail": "Queued for bar 352 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1404,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 177,
+        "hostMs": 702061.3333333334,
+        "detail": "Taken · 75% B",
+        "target": 1404,
+        "value": 0.75,
+        "late": 11.333000000036009
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 177,
+        "hostMs": 730720,
+        "detail": "Queued for bar 367 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1464,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 177,
+        "hostMs": 730752,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 177,
+        "hostMs": 760880,
+        "detail": "Queued for bar 382 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1524,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 178,
+        "hostMs": 762050.6666666666,
+        "detail": "Taken · 75% B",
+        "target": 1524,
+        "value": 0.75,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 178,
+        "hostMs": 790992,
+        "detail": "Queued for bar 397 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1584,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 179,
+        "hostMs": 792061.3333333334,
+        "detail": "Taken · 25% B",
+        "target": 1584,
+        "value": 0.25,
+        "late": 11.333000000036009
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 179,
+        "hostMs": 821120,
+        "detail": "Queued for bar 412 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1644,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 179,
+        "hostMs": 821160,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 179,
+        "hostMs": 851290.6666666666,
+        "detail": "Queued for bar 427 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1704,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 180,
+        "hostMs": 852050.6666666666,
+        "detail": "Taken · 25% B",
+        "target": 1704,
+        "value": 0.25,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 180,
+        "hostMs": 881400,
+        "detail": "Queued for bar 442 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1764,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 181,
+        "hostMs": 882050.6666666666,
+        "detail": "Taken · 75% B",
+        "target": 1764,
+        "value": 0.75,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 181,
+        "hostMs": 912400,
+        "detail": "Queued for bar 458 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1828,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 181,
+        "hostMs": 912432,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 181,
+        "hostMs": 942570.6666666666,
+        "detail": "Queued for bar 473 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1888,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 182,
+        "hostMs": 944061.3333333334,
+        "detail": "Taken · 75% B",
+        "target": 1888,
+        "value": 0.75,
+        "late": 11.333000000036009
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 182,
+        "hostMs": 972690.6666666666,
+        "detail": "Queued for bar 488 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 1948,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 183,
+        "hostMs": 974050.6666666666,
+        "detail": "Taken · 25% B",
+        "target": 1948,
+        "value": 0.25,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 183,
+        "hostMs": 1002832,
+        "detail": "Queued for bar 503 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 2008,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 183,
+        "hostMs": 1002872,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 183,
+        "hostMs": 1032992,
+        "detail": "Queued for bar 518 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 2068,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 184,
+        "hostMs": 1034061.3333333334,
+        "detail": "Taken · 25% B",
+        "target": 2068,
+        "value": 0.25,
+        "late": 11.332999999922322
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 184,
+        "hostMs": 1063120,
+        "detail": "Queued for bar 533 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 2128,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 185,
+        "hostMs": 1064050.6666666667,
+        "detail": "Taken · 75% B",
+        "target": 2128,
+        "value": 0.75,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 185,
+        "hostMs": 1093250.6666666665,
+        "detail": "Queued for bar 548 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 2188,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 185,
+        "hostMs": 1093280,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 185,
+        "hostMs": 1123410.6666666667,
+        "detail": "Queued for bar 563 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 2248,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 186,
+        "hostMs": 1124050.6666666667,
+        "detail": "Taken · 75% B",
+        "target": 2248,
+        "value": 0.75,
+        "late": 0.6670000000212895
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 186,
+        "hostMs": 1153530.6666666667,
+        "detail": "Queued for bar 578 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 2308,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "commit",
+        "result": "applied",
+        "revision": 187,
+        "hostMs": 1154061.3333333333,
+        "detail": "Taken · 25% B",
+        "target": 2308,
+        "value": 0.25,
+        "late": 11.332999999922322
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 187,
+        "hostMs": 1184512,
+        "detail": "Queued for bar 594 · 75% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 2372,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.75
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 187,
+        "hostMs": 1184541.3333333333,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "applied",
+        "revision": 187,
+        "hostMs": 1214672,
+        "detail": "Queued for bar 609 · 25% B",
+        "request": {
+          "id": "next",
+          "atBeat": {
+            "n": 2432,
+            "d": 1
+          },
+          "label": "Next look",
+          "actions": [
+            {
+              "kind": "param",
+              "paramId": "post.video.mix",
+              "value": 0.25
+            }
+          ]
+        }
+      },
+      {
+        "version": 1,
+        "action": "arm",
+        "result": "refused",
+        "revision": 187,
+        "hostMs": 1214952,
+        "detail": "Cancel the pending cue first"
+      },
+      {
+        "version": 1,
+        "action": "cancel",
+        "result": "applied",
+        "revision": 187,
+        "hostMs": 1214992,
+        "detail": "Cue cleared"
+      },
+      {
+        "version": 1,
+        "action": "stop",
+        "result": "applied",
+        "revision": 188,
+        "hostMs": 1214992,
+        "detail": "Stopped · queue empty"
+      }
+    ],
+    "meter": {
+      "blocks": 455250,
+      "gaps": 0,
+      "silent": 0,
+      "peak": 0.5291299223899841,
+      "frame": 58272000
+    },
+    "uniqueFrames": 96,
+    "prepMs": 2091.199999988079,
+    "cacheBytes": 88473600,
+    "audioStart": 0.05,
+    "heap": 14078604,
+    "outputLagMs": 51.834999999982756,
+    "p50": 34,
+    "p95": 50,
+    "mix": 0.25,
+    "rev": 188,
+    "pending": null,
+    "frame": 0,
+    "muted": false,
+    "black": 0,
+    "running": false,
+    "beat": 0,
+    "sampleRate": 48000,
+    "latency": 0.04
+  },
+  "errors": []
+}

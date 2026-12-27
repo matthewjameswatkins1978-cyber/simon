@@ -1,0 +1,91 @@
+[
+  {
+    "version": 1,
+    "action": "arm",
+    "result": "refused",
+    "revision": 0,
+    "hostMs": 0,
+    "detail": "Start with ready media first"
+  },
+  {
+    "version": 1,
+    "action": "prepare",
+    "result": "applied",
+    "revision": 0,
+    "hostMs": 0,
+    "detail": "Ready · start when you like"
+  },
+  {
+    "version": 1,
+    "action": "start",
+    "result": "applied",
+    "revision": 3,
+    "hostMs": 5.333333333333333,
+    "detail": "Running · 4 second loop"
+  },
+  {
+    "version": 1,
+    "action": "arm",
+    "result": "applied",
+    "revision": 3,
+    "hostMs": 320,
+    "detail": "Queued for bar 2 · 50% B",
+    "request": {
+      "id": "next",
+      "atBeat": {
+        "n": 4,
+        "d": 1
+      },
+      "label": "Next look",
+      "actions": [
+        {
+          "kind": "param",
+          "paramId": "post.video.mix",
+          "value": 0.5
+        }
+      ]
+    }
+  },
+  {
+    "version": 1,
+    "action": "cancel",
+    "result": "applied",
+    "revision": 3,
+    "hostMs": 360,
+    "detail": "Cue cleared"
+  },
+  {
+    "version": 1,
+    "action": "arm",
+    "result": "applied",
+    "revision": 3,
+    "hostMs": 2312,
+    "detail": "Queued for bar 3 · 50% B",
+    "request": {
+      "id": "next",
+      "atBeat": {
+        "n": 8,
+        "d": 1
+      },
+      "label": "Next look",
+      "actions": [
+        {
+          "kind": "param",
+          "paramId": "post.video.mix",
+          "value": 0.5
+        }
+      ]
+    }
+  },
+  {
+    "version": 1,
+    "action": "commit",
+    "result": "applied",
+    "revision": 4,
+    "hostMs": 4050.6666666666665,
+    "detail": "Taken · 50% B",
+    "target": 8,
+    "value": 0.5,
+    "late": 0.6669999999999732
+  }
+]
