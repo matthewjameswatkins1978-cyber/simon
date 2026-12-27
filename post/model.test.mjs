@@ -1,0 +1,21 @@
+import {parse,grant,incomplete,format} from './model.mjs'
+function assert(value){if(!value) throw Error('Assertion failed')}
+assert(parse('let a = 5')[0]==='define')
+assert(parse('6 * 7')[1].expr==='6 * 7')
+assert(parse(':help length')[1].query==='length')
+assert(parse(':undo')[0]==='undo')
+assert(incomplete('fn a() {'))
+assert(!incomplete('["("]'))
+assert(format({status:'ok',value:0})==='0')
+assert(format({status:'ok',value:false})==='false')
+const g=grant(0)
+const m={seq:1,version:4,op:'draft',text:'2'}
+assert(!g.accept(m,0,3))
+assert(!g.accept({...m,op:'reset'},0,4))
+assert(g.accept(m,0,4))
+assert(!g.accept(m,0,4))
+for(let i=2;i<14;i++) assert(g.accept({...m,op:'submit',seq:i},i,4))
+assert(!g.accept({...m,op:'submit',seq:14},14,4))
+assert(!g.alive(90000))
+g.revoke()
+assert(!g.alive(50))

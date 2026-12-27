@@ -1,0 +1,3 @@
+PASS closed routes, corrupt MP4 and refused cue
+PASS stale cue refusal after deliberate main-thread stall 470.00000000000017
+PASS no cue replay after restart

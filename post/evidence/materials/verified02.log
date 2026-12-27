@@ -1,0 +1,60 @@
+Prepared · choose in A or Overlay false
+{
+  version: 1,
+  action: 'import',
+  result: 'applied',
+  revision: 1,
+  hostMs: 410.6666666666667,
+  detail: 'Prepared privately · Red.png',
+  id: '3d19cbfb386afb9a408236023128b7ffd7818e025609aaa9f3744fac7bfd24d8'
+}
+Prepared · choose in A or Overlay false
+{
+  version: 1,
+  action: 'import',
+  result: 'applied',
+  revision: 3,
+  hostMs: 5480,
+  detail: 'Prepared privately · tide.mp4',
+  id: '7a72a5d0849288c2efc599e86d6abcb2e80a8d570821fab386fc724d6138f0de@2'
+}
+WAV ready · stop and select Use loop false
+{
+  version: 1,
+  action: 'import',
+  result: 'applied',
+  revision: 4,
+  hostMs: 7741.333333333333,
+  detail: 'Prepared privately · pulse.wav',
+  id: '46bab9d4ccf9994d34c3a067851375dac2b8b329b712ccc15459214d27f6e4a9'
+}
+Unable to load · Choose a PNG, JPEG, MP4 or PCM WAV false
+{
+  version: 1,
+  action: 'import',
+  result: 'refused',
+  revision: 7,
+  hostMs: 9192,
+  detail: 'Choose a PNG, JPEG, MP4 or PCM WAV'
+}
+restore {
+  version: 1,
+  action: 'open',
+  result: 'applied',
+  revision: 1,
+  hostMs: 0,
+  detail: 'Restored stopped · no cues replayed'
+}
+PASS private still, frozen cue, overlay, trim, WAV, refusal, reload {
+  blocks: 3375,
+  gaps: 0,
+  silent: 0,
+  peak: 0.5291299223899841,
+  frame: 435840,
+  quantum: 128,
+  missing: 0,
+  repeated: 0,
+  lastDelta: 0,
+  lastAt: 0,
+  longest: 0
+} 135168000

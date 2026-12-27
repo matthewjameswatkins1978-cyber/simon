@@ -1,0 +1,32 @@
+{
+  "browser": "159.0.8154.113",
+  "absent": {
+    "beats": 4.421334,
+    "frames": 54,
+    "audioBlocks": 750
+  },
+  "mix": 0.5,
+  "rev": 2,
+  "health": {
+    "level": 1,
+    "pressure": false,
+    "backgroundAllowed": false,
+    "aiAllowed": true,
+    "previewDivider": 1,
+    "uiDivider": 1,
+    "missed": 0,
+    "gaps": 0,
+    "underruns": null,
+    "lagMs": 8.699999988079071,
+    "cpu": null,
+    "gpu": null,
+    "memoryPressure": null,
+    "temperatureC": null,
+    "throttled": null,
+    "decodeBacklog": 0,
+    "cues": 0,
+    "deadlinesMissed": null
+  },
+  "restored": true,
+  "errors": []
+}

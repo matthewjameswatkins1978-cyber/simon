@@ -1,0 +1,76 @@
+<!doctype html><html lang=en><meta charset="utf-8"><title>POST / Living Ink</title><link rel=stylesheet href=jam.css>
+<header><b>POST<span>✳</span></b><button id=studioTab>Studio</button><button id=commands aria-expanded=false aria-controls=agentPanel>Commands</button><button id=visualiser>Visualiser</button><button id=save>Save</button><button id=open title="Stop, then select your saved JSON and original media together">Open</button><input id=project hidden multiple type=file accept=".json,.png,.jpg,.jpeg,.mp4,.wav"><button id=start disabled>▶ Start</button><button id=stop>■ Stop</button><strong id=beat>01.1</strong><div id=tempoStrip><button id=tempoAuto title="Follow the backing track. Click to switch between automatic and manual tempo">Auto</button><input type=number id=tempoInput min=60 max=188 step=1 value=120 aria-label="Tempo in BPM" title="Enter BPM for manual timing"><small>BPM</small><button id=roomMic title="Follow live music via microphone · analysis only">Mic</button><button id=roomHold hidden>Hold</button><button id=tempoTap title="Tap a steady beat to set manual tempo">Tap</button></div><div id=steps aria-label="Show beat"><b></b><b></b><b></b><b></b></div><i></i><button id=mute>Mute audio</button><button id=black>Blackout</button><button id=out>Output ↗</button></header>
+<div id=agentPanel hidden>
+<div class="row compact"><strong id=agentState>Local commands</strong><select id=agentScope aria-label="Assistant access"><option value=full>Full control</option><option value=private>Preview only</option></select>
+<input id=agentText type=text maxlength=4096 autocomplete=off placeholder="Type or dictate with Win + H, then press Enter" aria-label="Instruction">
+<button id=agentSend>Run</button><button id=agentCancel disabled>Cancel</button><button id=agentDisconnect hidden>Disconnect</button></div>
+<div class="row compact"><output id=agentReply role=status></output><i></i><button id=agentConnect hidden>Enable OpenAI</button><label title="With Win + H, finish dictation with run it to submit"><input type=checkbox id=agentVoice> Say “run it”</label><button id=agentExample>Try an example</button></div></div>
+<main><section><div class=row><small><span>●</span> PROGRAM　/　VIDEO</small><small id=transition></small><i></i><small id=rev>STOPPED</small></div>
+<canvas id=program title="Click to toggle Groovebox" width=640 height=360></canvas>
+<div class=row><b>A</b><button class=route id=liveA title="Choose a new A source in Private cue">Solar tide</button><span id=liveLayer></span><i></i><small id=value>0%</small><i></i> <button class=route id=liveTitle title="Choose a new B source in Private cue">Living Ink</button> <b>B</b></div>
+<input id=mix aria-label="Live crossfade" type=range min=0 max=100 value=0>
+<div class="morph activePair"><select id=artTarget aria-label="Live art channel"><option value=a>Ink A</option><option value=b selected>Ink B</option></select><label for=liveMorph>Morph</label><input id=liveMorph type=range min=0 max=1000><select aria-label="Live morph cycle" id=liveCycle><option value="0">Manual</option><option value="music">Music</option><option value="0.25">1 beat</option><option value="0.5">2 beats</option><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option></select><label for=liveMotion>Motion</label><input type=range min=0 max=100 id=liveMotion></div>
+<div class=row><button id=freeze>Freeze</button><select id=filmTarget aria-label="Live film channel"><option value=a>Film A</option><option value=b>Film B</option></select><button id=trigger>↺ Retrigger A</button><button id=reverse>← Reverse A</button><i></i><small id=frame>00 / 96</small></div>
+<input id=scrub aria-label="Scrub A" type=range min=0 max=95 value=0>
+<div class="row compact" id=hand><small>HAND</small><button id=roll title="Hold for a quarter-beat repeat">Roll</button><button id=punch title="Hold to reverse A">Rewind</button><select id=handTarget aria-label="Hand mapping"><option value=mix>Mix</option><option value=motion>Motion</option><option value=morph>Morph</option><option value=both>Mix + motion</option></select><input id=handPad aria-label="Relative Hand control" type=range min=-100 max=100 value=0></div>
+<div class="row soundStrip"><button id=audioOpen><span id=hit>●</span> AUDIO　/　<span id=audioName>Pulse</span></button><meter id=audioPulse aria-label="Detected attacks"></meter><small id=grooveBpm>Waiting for audio</small><i></i><small>48 kHz</small></div>
+<div class="row telemetry"><small id=health>Preparing media…</small><i></i><small id=runInfo></small></div>
+</section><aside id=visualPanel>
+<div class="row"><small><span>●</span> MUSIC VISUALISER</small><i></i><button id=full>Full screen</button></div>
+<div id=trackName>Pulse</div>
+<div class="row compact"><button id=trackButton>Choose music…</button><button id=useLoop>Desk loop</button></div>
+<input type=file hidden id=trackFile accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac,.opus">
+<div id=vizNote></div>
+<div class=levels><label>Bass<meter id=band0></meter></label><label>Mid<meter id=band1></meter></label><label>High<meter id=band2></meter></label></div>
+<div class=morph><label for=vizFrom>From</label><select id=vizFrom></select></div>
+<div class=morph><label for=vizTo>To</label><select id=vizTo></select></div>
+<div class=morph><label for=vizMorph>Morph</label><input type=range id=vizMorph min=0 max=1000></div>
+<div class="row compact"><button id=follow>Music drives morph</button></div>
+<div class=morph><label for=vizMotion>Motion</label><input type=range min=0 max=100 id=vizMotion></div>
+<div class=morph><label for=response>Response</label><input type=range min=0 max=100 id=response></div>
+<div class=morph><label for=vizPalette>Colour</label><select id=vizPalette><option value=night>Night ink</option><option value=paper>On paper</option></select></div>
+<output id=vizStatus role=status></output>
+</aside><aside id=deskPanel><div class=row><button id=previewTab class=active>Private cue</button><button id=grooveTab>Groovebox</button><button id=terminalTab>SIMON</button></div>
+<details id=scDesk></details>
+<div id=groovePanel hidden>
+<details id=tpDeck></details><div id=sequencer></div>
+<div id=grooveTrack></div>
+<div class=levels><label>Bass<meter id=grooveBand0></meter></label><label>Mid<meter id=grooveBand1></meter></label><label>High<meter id=grooveBand2></meter></label></div>
+
+<div class="row compact"><small>DETECTED</small><i></i><small id=grooveEstimate></small></div>
+<div class="row compact"><label for=beatPush>Beat push</label><input id=beatPush type=range min=0 max=100 value=0><small id=pushValue>Off</small></div>
+
+<button id=backToVideo>← Private cue</button></div>
+<div id=private><canvas id=preview width=640 height=360></canvas>
+<div class="row compact sources"><button id=editA title="Edit A privately">A</button><select id=deck aria-label="Private A source"></select><button id=editB title="Edit B privately">B</button><select id=deckB aria-label="Private B source"></select></div>
+<div class="row compact tabs"><button id=artTab class=active>Living Ink</button><button id=mediaTab>Materials</button><button id=bucketTab>Bucket</button><button id=filmTab>Film</button></div>
+<div id=artPanel>
+<div class="row compact"><select id=from aria-label="First technique"></select><span>↔</span><select id=to aria-label="Second technique"></select></div>
+<div class=morph><label for=morph>Morph</label><input type=range id=morph min=0 max=1000><select id=cycle aria-label="Preview morph cycle"><option value="0">Manual</option><option value="music">Music</option><option value="0.25">1 beat</option><option value="0.5">2 beats</option><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option></select></div>
+<div class=morph><label for=motion>Motion</label><input type=range id=motion min=0 max=100><select id=palette aria-label="Colour treatment"><option value=night>Night ink</option><option value=paper>On paper</option><option value=source>Sample media</option></select></div>
+<div class=morph id=musicRow hidden><label for=sensitivity>Response</label><input id=sensitivity type=range min=0 max=100><meter id=pulseLevel aria-label="Music level"></meter></div>
+<div class="row compact" id=synthStrip><button id=synthPair title="Stage a new pair of synth designs">Synth</button><select id=period aria-label="Motion loop length"><option value=2>2 beats</option><option value=4>1 bar</option><option value=8>2 bars</option><option value=16>4 bars</option><option value=32>8 bars</option></select><button id=vary title="Advance motion phase. Shift-click to go back">Phase 00</button></div>
+<div class="row compact presets"><button id=rosette>Rosette</button><button id=press>Print</button><button id=tideFX>Current</button><button id=original>Field</button></div></div>
+<div id=mediaPanel hidden><div class="row compact"><button id=pick>＋ Add local file</button><label>From <input type=number id=trim min=0 max=86400 step=.5 value=0 aria-label="Movie start in seconds"> s</label></div>
+<input hidden type=file id=file accept=".jpg,.jpeg,.png,.mp4,.wav">
+<div id=fileStatus role=status>Drop a PNG, JPEG, MP4 or WAV here</div>
+
+<div class="row compact"><select id=layer aria-label="Private overlay"></select><input type=range min=0 max=100 value=65 id=alpha aria-label="Overlay opacity"></div>
+</div>
+<div id=filmPanel hidden>
+<div class="row compact"><select id=parts aria-label="Slice count"><option value="1">Whole</option><option value="4">4 slices</option><option value="8">8 slices</option><option value="16">16 slices</option></select>
+<select id=mode aria-label="Play mode"><option value=loop>Loop</option><option value=bounce>Ping-pong</option><option value=beat>Beat reset</option><option value=bar>Bar reset</option></select>
+<select id=speed aria-label="Film speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
+<div id=slices></div><div class="row compact"><small id=clipSide>PRIVATE A</small><i></i><small id=clipInfo></small></div>
+</div>
+<div id=bucketPanel hidden>
+<div class="row compact"><input id=searchBucket type=search placeholder="Search media and art" aria-label="Search Bucket"><select id=bucketKind aria-label="Filter Bucket"><option value="">All</option><option value=art>Art</option><option value=video>Film</option><option value=still>Stills</option><option value=audio>Loops</option></select></div>
+<div id=results></div>
+<div class="row compact"><small>LOOKS</small><select id=slotMode aria-label="Slot operation"><option value=recall>Recall</option><option value=store>Store</option><option value=clear>Clear</option></select><div id=slots></div></div>
+</div><div class=row><small id=cueState>Next look</small><i></i><label for=fadeBeats>Blend</label><select id=fadeBeats title="Duration of the next scheduled take"><option value=0>Cut</option><option value=1 selected>1 beat</option><option value=2>2 beats</option><option value=4>1 bar</option><option value=8>2 bars</option><option value=16>4 bars</option><option value=32>8 bars</option></select><small id=next>100% B</small></div>
+<input id=look type=range aria-label="Private crossfade" min=0 max=100 value=100>
+<div class=row><button id=a>A only</button><button id=both>A + B</button><button id=b>B only</button></div>
+<div class=row><button id=cut>Take now</button><button id=take>Take next bar →</button><select aria-label="Cue boundary" id=quant><option value="1">Beat</option><option value="4" selected>Bar</option><option value="8">2 bars</option><option value="16">4 bars</option></select><button id=cancel disabled>Cancel</button></div>
+</div><iframe hidden title="SIMON terminal" src="index.html"></iframe>
+<div class="row compact"><button id=deskMusic disabled>Music…</button><select id=sound aria-label="Loop for next start"></select><button id=applyAudio disabled>Use loop</button></div><canvas id=scope width=576 height=40 title="Audio activity · bass / mid / high · white marks are detected attacks" aria-label="Live audio activity"></canvas><output id=status role=status>Preparing the four-second loop</output><details><summary>System &amp; materials · 0.8.0 beta 13</summary><div class="row compact"><select id=unused aria-label="Remove unused material"></select><button id=erase disabled>Remove</button></div><p id=performanceState role=status>Sampling performance…</p><p id=metrics>Reading local counters…</p><p>Ctrl + Alt + B blackout · M mute · S stop · R reload operator</p><button id=recover hidden>Reload operator</button></details></aside></main>
+<script type=module src=boot.mjs></script></html>

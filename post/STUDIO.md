@@ -1,0 +1,38 @@
+# POST Studio · Beta 14
+
+## First performance
+
+Extract the whole Windows folder and run POST.exe. For the offline edition open POST-Web.html in desktop Chrome or Edge and click Studio. Start unlocks audio. The built-in Transit groove plays over Solar tide. The track fader is down to avoid doubling the rhythm. Desk ↗ returns to the original controls and terminal without stopping. Use Output for the clean projector feed.
+
+1. Select Compose. In Free sequencers place four hits on Seq A. Set Length to 7. Click the Seq A row name, choose Bass in Link inspector, then Replace. The existing bass notes keep playing with your new rhythm.
+2. Choose Zoom and press Add. The kick still drives zoom and your seven-step rhythm joins it. Select Film A → Seq A to advance slices with those hits. Return to Transport for normal film playback.
+3. Choose Sound. In Synth layers set I to Seq A and Glass pluck. Try Minor run. Set II to Orbit and Silk pad, then Hold chord and Add chords. Switch to Compose to play Film A with Keys live. Select MIDI and an input first. Use Desk → Groovebox → Chords to record notes.
+4. Select Patch. A filled dot is a normal connection, an open dot is suspended, a diamond is a replacement and + is an addition. Choose a cell to inspect it. Depth, hit division and accent filtering apply when you press Replace, Add or Update. Unplug removes one link. Off silences an input. Restore clears overrides on that input.
+5. In Sound or Compose use Store then I–IV to save a routing scene. Click a filled slot to recall it. Set Now, Next beat or Next bar before patching. Cancel removes a pending patch. Undo link reverses a routing change.
+
+## The desk
+
+Drag a header. Resize at the bottom right. Alt bypasses snapping. Focus a header and use arrows to move or Shift + arrows to resize. Diamond locks layout. Minus collapses and × hides a view while it keeps playing. Panels + brings it back. Use Free for overlapping boxes or Rack for automatic arrangement. Reset view leaves locked panels in place. The curved arrow undoes a layout change. View ↓ saves all layouts to a .postview file and ↑ restores them. Export layouts for use across Windows sessions, ports and computers.
+
+Perform lock protects patch and layout edits in Studio. Scene recall, mix and playing controls remain available. Panic stops the transport, releases live notes and closes the mic. Mute and Blackout are independent. Ctrl + Alt + S stops. Ctrl + Alt + M mutes. Ctrl + Alt + B blacks out.
+
+## Timing in a room
+
+Auto follows the digital backing. Enter BPM or tap for manual timing. Start first, then click Mic to grant the default input access for local rhythm analysis. No mic audio is mixed, recorded or transmitted by POST. The mic clock follows repeated low attacks, waits for consistent timing, limits each tempo correction and free-runs when evidence fades. Hold in the status field is automatic. The Hold button forces Held until Resume. Click Mic again to disconnect at the current BPM. Click Manual to return to automatic backing detection.
+
+Half and double time are ambiguous. The clock favours the last reliable pulse. For an intentional octave change tap the pulse, then re-enable Mic. Backing audio plays at its original rate. Use a low Track setting to play along with a band. Verify downbeats, input latency and room spill by ear.
+
+## Signal flow
+
+Patterns edits on the live bank take effect immediately. Select another bank to prepare a draft and Take draft to publish it. In Patterns, source names represent event rows, including the four visual rows. A visual destination following a drum ignores its own steps until you link its raw row or choose Steps on the original desk. Mute lane stops the sequence from feeding its branches. M in Mix silences only the corresponding voice. Routed levels use source strength and destination trim.
+
+Free sequencers, Orbit, synth layers, film source and links belong to the routing scene. Free step edits are immediate. The independent pitch loop uses the first N bass notes. A synth layer can use that lane, the latest chord or an arpeggio. Empty chord patterns use an A minor fallback for layer chords. The sound-source panel uses factory sounds and the first second of each sample on the session shelf. The poly sampler retains its full trim and playback controls. Film A uses up to sixteen slices. With Keys live the last held note selects a slice and release returns to transport.
+
+Bass LP and Keys LP darken their instruments as the signal rises. Try Light → Keys LP at 80%. Motion and Light analyse the preceding program frame. Recorded path axes loop on the beat as patch sources. Hit and the measured bands use audio. Wave is a continuous beat-synchronised oscillator.
+
+## Save and recover
+
+Save captures the desk show, live and draft banks, sampler shelf, routes, four routing scenes, free patterns, paths and Score. Retain original imported movies, stills and backing files alongside the JSON. Stop before Open. Use the separate tape, set and MIDI map saves as before. Save patch exports only the current routing scene. Opening a patch can be quantised without stopping. Avoid very large show saves during critical passages.
+
+This beta has a fixed inventory of panels, sources and destinations. Independent windows for each module, custom macro panels, unrestricted feedback and continuously morphing routes are future work. The local operator contract exposes patch and panel operations with revision checks. Assistant preview scope cannot perform them. Real hardware, projector latency and venue timing need rehearsal.
+

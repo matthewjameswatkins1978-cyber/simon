@@ -1,0 +1,459 @@
+import {trigger,blankLane,inputs,outputs,trace,sequence,validate} from './patch.mjs'
+import {voices,cursor} from './groove.mjs'
+const names=['Program','Patterns','Link inspector','Mix','Pitch & voice','Routing matrix','Orbit','Scenes','Free sequencers','Film instrument','Synth layers','Sound sources']
+const opts=(items,sel=0)=>items.map((s,i)=>'<option value="'+i+'" '+(i===sel?'selected':'')+'>'+s+'</option>').join('')
+const numbered=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
+const btn=(id,text)=>'<button id="sm'+id+'">'+text+'</button>'
+const choices=(id,list)=>'<select id="sm'+id+'" aria-label="'+id+'">'+opts(list)+'</select>'
+const row=(...a)=>'<div class="smRow">'+a.join('')+'</div>'
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
+export function studioView(doc,send,g,patch){
+ const win=doc.defaultView,$=id=>doc.getElementById('sm'+id),by=id=>doc.getElementById(id)
+ const root=doc.createElement('div')
+ root.id='smRoot';root.hidden=true
+ doc.body.append(root)
+ const bodies=[
+ '<canvas width="640" height="360" id="smScreen"></canvas>'+row('A','<input type="range" min="0" max="100" id="smCross" aria-label="Program mix">','B',btn('Output','Projector ↗')),
+ row(choices('Bank','ABCDEFGH'.split('')),btn('Take','Apply bank'),choices('Hit',['Hit','Accent','Double']),'<i></i>',btn('UndoBeat','Undo step'))+
+ '<div id="smSteps">'+numbered(8,i=>'<div><button data-source="'+i+'">'+inputs[i]+'</button>'+numbered(16,j=>'<button data-i="'+i+'" data-j="'+j+'" aria-label="'+inputs[i]+' step '+(j+1)+'"></button>')+'</div>')+'</div>'+
+ row('<b id="smLane"></b>','Length','<input id="smLength" type="number" min="1" max="16">','Chance','<input id="smChance" type="number" min="0" max="100">',btn('SeqMute','Mute lane'),btn('Left','←'),btn('Right','→')),
+ row(choices('Source',inputs),'→',choices('Dest',outputs),btn('Link','LINK'))+
+ row('Depth','<input id="smAmount" type="range" min="-100" max="100" value="100">','<b id="smPct">100%</b>')+
+ row(choices('Every',['All hits','Every 2','Every 4','Every 8']),'<label><input type="checkbox" id="smAccent"> Accents</label>')+
+ row(btn('Replace','Replace'),btn('Add','Add'),btn('Edit','Update'),btn('Off','Off'),btn('Normal','Restore'))+'<div id="smTrace"></div>',
+ numbered(4,i=>row('<button data-dest="'+i+'">'+outputs[i]+'</button>','<input aria-label="'+outputs[i]+' level" type="range" id="smVol'+i+'">',btn('Mute'+i,'M')))+
+ row('Keys','<input aria-label="Keys level" type="range" id="smKeys">')+row('Track','<input aria-label="Backing level" type="range" id="smBack">'),
+ row(choices('Voice',voices),btn('OpenNotes','Notes / MIDI ↗'),'Pitch loop',choices('Pitch',['Auto',...Array.from({length:16},(_,i)=>i+1)]))+
+ '<div id="smNotes">'+numbered(16,i=>'<input type="range" aria-label="Bass pitch '+(i+1)+'" min="-12" max="24" id="smNote'+i+'">')+'</div>'+
+ row('Bass · semitones','<b id="smPitchVal"></b>','<i></i>',btn('Scale','Minor run'),btn('Chords','Add chords')),
+ '<div id="smGrid"><div><b>FROM ↓</b>'+outputs.map((s,i)=>'<button data-dest="'+i+'">'+s+'</button>').join('')+'</div>'+
+ inputs.map((s,i)=>'<div><button data-source="'+i+'">'+s+'</button>'+numbered(outputs.length,d=>'<button title="'+s+' → '+outputs[d]+'" data-cell="'+i+','+d+'" '+(!trigger(i)&&d<4?'disabled':'')+'></button>')+'</div>').join('')+'</div>',
+ row('Steps','<input type="number" min="1" max="16" id="smOrbitLen">','Hits','<input type="number" min="0" max="16" id="smHits">','Turn','<input type="number" min="0" max="15" id="smTurn">')+
+ row('<b id="smEuclid"></b>',btn('OrbitLink','LINK'))+
+ row('Wave · beats',choices('Wave',[1,2,4,8,16,32]),btn('WaveLink','LINK')),
+ row(btn('Store','Store'),...['I','II','III','IV'].map((s,i)=>btn('Slot'+i,s)))+
+ row(btn('Save','Save patch'),btn('Load','Open patch'),btn('Reset','Factory links'),'<input type="file" hidden id="smFile" accept=".json">')+
+ '<div id="smHelp">Select a source and destination. Replace suspends the normal. Unplug restores it. Add layers another signal.</div>',
+ row(choices('FreeID',['Seq A','Seq B','Seq C','Seq D']),choices('FreeHit',['Hit','Accent','Double']),btn('FreeLink','LINK'),btn('FreeClear','Clear'),btn('FreeCopy','Copy next'))+
+ '<div id="smFree">'+numbered(4,i=>'<div><button data-source="'+(26+i)+'">'+inputs[26+i]+'</button>'+numbered(16,j=>'<button data-free="'+i+','+j+'" aria-label="Sequence '+(i+1)+' step '+(j+1)+'"></button>')+'</div>')+'</div>'+
+ row('Length','<input type="number" id="smFreeLen" min="1" max="16">','Chance','<input type="number" id="smFreeChance" min="0" max="100">','Level','<input type="number" id="smFreeLevel" min="0" max="100">',btn('FreeMute','Mute'),btn('FreeRot','Rotate →')),
+ row('Film A',choices('Film',['Transport',...inputs.filter((_,i)=>trigger(i)||i===9||i===30)]))+
+ row(btn('MIDI','MIDI'),'<select id="smDevice" aria-label="MIDI input"></select>')+
+ '<div id="smFilmNote">Triggers advance slices. Chords use the first note. Hold keys to play Film A, release to resume. Mix toward A.</div>',
+ numbered(2,i=>row('<b>'+['I','II'][i]+'</b>',choices('Rhythm'+i,['Off',...inputs.filter((_,k)=>trigger(k)||k===9)]),choices('Tone'+i,voices.slice(0,6)),choices('PitchMode'+i,['Pitch lane','Hold chord','Arpeggio']))+row('Oct','<input type="number" min="-2" max="2" id="smOct'+i+'">','Gate','<input type="number" min="1" max="16" id="smGate'+i+'">','Level','<input type="range" aria-label="Synth '+i+' volume" id="smLayer'+i+'">')),
+ numbered(4,i=>row('<button data-dest="'+i+'">'+outputs[i]+'</button>',choices('Kit'+i,outputs.slice(0,4)),btn('Play'+i,'▶')))+row(btn('Samples','Sampler ↗'),btn('Defaults','Factory kit'))+'<small>One-shots · first second of each sample</small>'
+ ]
+ root.innerHTML='<div id="smTools">'+choices('Space',['Perform','Patch','Sound','Compose'])+choices('Mode',['Snap','Free','Rack'])+choices('Show',['Panels +',...names])+btn('Layout','Reset view')+btn('BackView','↶')+btn('ExportView','View ↓')+btn('ImportView','↑')+'<input type="file" hidden id="smViewFile" accept=".postview,.json">'+'<i></i>'+choices('GridTime',['Now','Next beat','Next bar'])+btn('Undo','Undo link')+btn('Cancel','Cancel')+btn('Lock','Perform lock')+btn('Panic','Panic')+btn('Close','Desk ↗')+'</div><div id="smStage">'+names.map((n,i)=>'<div class="smBox" id="smBox'+i+'"><div class="smHead" tabindex="0"><b>'+String(i+1).padStart(2,'0')+'</b> '+n+'<i></i><button title="Lock position">◇</button><button title="Collapse">−</button><button title="Hide">×</button></div><div class="smBody">'+bodies[i]+'</div><div class="smGrip"></div></div>').join('')+'</div><div id="smFoot"><b id="smMsg" role="status">Ready · click a row name to patch it</b><i></i><span id="smStatus"></span></div>'
+ const stage=$('Stage'),history=[]
+ $('ImportView').title='Open a saved .postview layout'
+ $('ExportView').title='Save all workspace positions and locks'
+ $('BackView').title='Undo the last panel change'
+ let space=0,layouts={},drag=null,high=10,lane=0,store=false,dirty=true,prev='',lastStep=-1,lastPatch=-1
+ const say=text=>$('Msg').textContent=text
+ const storage='post.studio.layouts.v1'
+ try{layouts=JSON.parse(win.localStorage.getItem(storage)||'{}')||{}}catch{}
+ const save=()=>{try{win.localStorage.setItem(storage,JSON.stringify(layouts))}catch{say('Use this session · local layout storage unavailable')}}
+ const defaults=()=>{
+  const w=Math.max(1120,stage.clientWidth-22),gap=10,l=Math.round(w*.38),m=Math.round(w*.34),r=w-l-m-2*gap
+  const make=(x,y,w,h,hide=false)=>({x:x+8,y:y+8,w,h,hide,lock:false,mini:false,z:1})
+  const top=Math.max(318,Math.min(stage.clientHeight-300,Math.floor(l*.5625+82))),a=l+gap,c=a+m+gap
+  const set=[make(0,0,l,top),make(a,0,m+gap+r,top),make(0,top+gap,l,270),make(a,top+gap,m,270),make(c,top+gap,r,270,true),make(a,0,m+gap+r,604,true),make(c,top+gap,r,162),make(c,top+182,r,185,true)]
+  set.push(make(a,0,m+r+gap,230,true),make(c,top+gap,r,240,true),make(a,233,m,242,true),make(c,0,r,260,true))
+  if(space===3){
+   set[1].hide=set[3].hide=set[6].hide=true
+   set[8]=make(a,0,m+r+gap,222)
+   set[4]=make(a,232,m,top+48)
+   set[9]=make(c,232,r,190)
+   set[7]=make(c,432,r,Math.max(170,top-152))
+  }
+  if(space===1){
+   set[1].hide=set[3].hide=set[6].hide=true
+   set[5]=make(a,0,m+r+gap,top+280)
+   set[7]=make(0,top+290,l,155)
+  }
+  if(space===2){
+   set[1].hide=true
+   set[8]=make(a,0,m+r+gap,228)
+   set[10]=make(a,238,m,238)
+   set[6]=make(c,238,r,174)
+   set[3]=make(a,486,m,242)
+   set[2].hide=true
+   set[4]=make(0,top+gap,l,270)
+   set[7]=make(c,684,r,184)
+   set[11]=make(c,422,r,252)
+  }
+  return set
+ }
+ function layout(){
+  if(!Array.isArray(layouts[space])||layouts[space].length!==names.length||!layouts[space].every(o=>o&&['x','y','w','h','z'].every(k=>Number.isFinite(o[k]))))layouts[space]=defaults()
+  return layouts[space]
+ }
+ function validateView(all){
+  if(!all||typeof all!=='object'||Array.isArray(all))throw Error('Invalid workspace')
+  for(const [k,view] of Object.entries(all)){
+   if(!['0','1','2','3'].includes(k)||!Array.isArray(view)||view.length!==names.length)throw Error('Unknown workspace')
+   for(const o of view)if(!o||!['x','y','w','h','z'].every(f=>Number.isFinite(o[f])&&Math.abs(o[f])<1e6)||!['lock','mini','hide'].every(f=>typeof o[f]==='boolean'))throw Error('Invalid panel')
+  }
+  return all
+ }
+ try{validateView(layouts)}catch{layouts={}}
+ $('ExportView').onclick=()=>{
+  const a=doc.createElement('a')
+  a.download='POST-Studio.postview'
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'POST-VIEW-1',layouts,space})],{type:'application/json'}))
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ }
+ $('ImportView').onclick=()=>$('ViewFile').click()
+ $('ViewFile').onchange=async e=>{
+  try{
+   const f=e.target.files[0]
+   if(!f||f.size>65536)throw Error('Select a POST view')
+   const v=JSON.parse(await f.text())
+   if(v.format!=='POST-VIEW-1'||![0,1,2,3].includes(v.space)||patch.locked)throw Error('Check the layout format or Perform lock')
+   const next=validateView(v.layouts)
+   for(const [key,arr] of Object.entries(layouts))if(arr.some(o=>o.lock)){
+    next[key]??=structuredClone(arr)
+    arr.forEach((o,i)=>{if(o.lock)next[key][i]=o})
+   }
+   before();layouts=next;$('Space').value=v.space;resetSpace();save();say('Workspace restored · performance unchanged')
+  }catch(err){say(err.message)}finally{e.target.value=''}
+ }
+ function before(){history.push([space,structuredClone(layout())]);if(history.length>32)history.shift()}
+ function arrange(){
+  let rackY=8,rackX=8,rackH=0
+  const rack=$('Mode').value==='2'
+  layout().forEach((p,i)=>{
+   const el=$('Box'+i)
+   el.hidden=!!p.hide
+   if(p.hide)return
+   high=Math.max(high,p.z)
+   const w=clamp(p.w,232,Math.max(stage.clientWidth-16,232)),h=p.mini?34:clamp(p.h,100,1800)
+   let x=clamp(p.x,0,Math.max(0,stage.clientWidth-w)),y=Math.max(0,p.y)
+   if(rack&&!p.lock){
+    if(rackX+w>stage.clientWidth){rackX=8;rackY+=rackH+8;rackH=0}
+    x=rackX;y=rackY;rackX+=w+8;rackH=Math.max(rackH,h)
+   }
+   Object.assign(el.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',zIndex:p.z})
+   el.classList.toggle('smLocked',!!p.lock||patch.locked)
+   el.querySelector('button').textContent=p.lock?'◆':'◇'
+   el.querySelectorAll('button')[1].textContent=p.mini?'+':'−'
+  })
+ }
+ function reveal(i){
+  const p=layout()[i]
+  if(patch.locked||p.lock)return
+  before();p.hide=p.mini=false;p.z=++high;arrange();save()
+ }
+ function resetSpace(){space=+$('Space').value;stage.scrollTop=0;arrange()}
+ $('Space').onchange=resetSpace
+ $('Show').onchange=e=>{if(+e.target.value)reveal(+e.target.value-1);e.target.value='0'}
+ $('Mode').onchange=()=>{if(patch.locked)$('Mode').value=0;arrange()}
+ $('Layout').onclick=()=>{if(!patch.locked){before();layouts[space]=defaults().map((v,i)=>layout()[i].lock?layout()[i]:v);arrange();save()}}
+ $('BackView').onclick=()=>{if(!patch.locked&&history.length){const [s,p]=history.pop();layouts[s]=p;$('Space').value=s;resetSpace();save()}}
+ names.forEach((n,i)=>{
+  const box=$('Box'+i),head=box.firstElementChild
+  head.querySelectorAll('button').forEach((button,j)=>button.onclick=()=>{
+   const p=layout()[i]
+   if(patch.locked||j&&p.lock)return
+   before()
+   const k=['lock','mini','hide'][j];p[k]=!p[k];arrange();save()
+  })
+  head.onkeydown=e=>{
+   if(e.target!==head||!e.key.startsWith('Arrow')||patch.locked||layout()[i].lock)return
+   e.preventDefault();before()
+   const p=layout()[i],dx=+!!(e.key==='ArrowRight')-+(e.key==='ArrowLeft'),dy=+(e.key==='ArrowDown')-+(e.key==='ArrowUp')
+   if(e.shiftKey){p.w+=dx*10;p.h+=dy*10}else{p.x+=dx*10;p.y+=dy*10}
+   arrange();save()
+  }
+  box.onpointerdown=e=>{
+   if(patch.locked||layout()[i].lock)return
+   const p=layout()[i]
+   p.z=++high;box.style.zIndex=high
+   if(e.button||e.target.closest('button')||!e.target.closest('.smGrip,.smHead'))return
+   if($('Mode').value==='2'){say('Switch to Snap or Free to reposition');return}
+   e.preventDefault();before()
+   drag={i,x:e.clientX,y:e.clientY,old:{...p,x:box.offsetLeft,y:box.offsetTop},size:e.target===box.lastElementChild}
+   box.setPointerCapture(e.pointerId)
+  }
+  box.onpointermove=e=>{
+   if(drag?.i!==i)return
+   const p=layout()[i],{old,x,y,size}=drag,dx=e.clientX-x,dy=e.clientY-y
+   if(size){p.w=Math.max(232,old.w+dx);p.h=Math.max(100,old.h+dy)}
+   else{
+    p.x=clamp(old.x+dx,0,Math.max(0,stage.clientWidth-p.w));p.y=Math.max(0,old.y+dy)
+    if(!e.altKey&&$('Mode').value==='0')layout().forEach((a,j)=>{
+     if(j===i||a.hide)return
+     for(const t of [a.x,a.x+a.w+10,a.x-p.w-10])if(Math.abs(t-p.x)<9)p.x=t
+     for(const t of [a.y,a.y+a.h+10,a.y-p.h-10])if(Math.abs(t-p.y)<9)p.y=t
+    })
+   }
+   arrange()
+  }
+  box.onlostpointercapture=()=>{if(drag?.i===i){drag=null;save()}}
+ })
+ win.addEventListener('resize',()=>{if(!root.hidden)arrange()})
+ win.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){layout()[drag.i]=drag.old;drag=null;arrange()}})
+ function toggle(){
+  root.hidden=!root.hidden
+  by('studioTab').classList.toggle('active',!root.hidden)
+  if(root.hidden){g.audition(null,0);return}
+  syncMIDI()
+  if(location.hash!=='#studio'&&by('start').disabled===false&&g.state().revision===0)g.studio()
+  root.style.top=doc.querySelector('header').offsetHeight+'px'
+  arrange();refresh();dirty=true
+ }
+ by('studioTab').onclick=$('Close').onclick=toggle
+ $('Output').onclick=()=>by('out').click()
+ $('OpenNotes').onclick=()=>{toggle();by('grooveTab').click();if(by('gbKeys').hidden)by('gbChords')?.click()}
+ $('Samples').onclick=()=>{toggle();by('grooveTab').click();if(by('gbSampler').getAttribute('aria-pressed')!=='true')by('gbSampler').click()}
+ $('Defaults').onclick=async()=>{
+  for(let i=0;i<4;i++)await run('grooveEdit',{key:'kit',value:i,row:i})
+  if(g.state().bank===g.state().liveBank)run('grooveNow')
+ }
+ for(let i=0;i<4;i++){
+  $('Kit'+i).onchange=e=>edit('kit',+e.target.value,i)
+  $('Play'+i).onclick=()=>run('grooveHit',{row:i,note:0,accent:true,write:false})
+ }
+ $('Cross').oninput=e=>send('mix',+e.target.value/100)
+ $('Panic').onclick=()=>{g.audition(null,0);send('stop')}
+ $('GridTime').value=1
+
+ async function run(action,v){
+  const r=await send(action,v)
+  if(r?.detail)say(r.detail)
+  dirty=true
+  if(!root.hidden)refresh()
+  return r?.result!=='refused'
+ }
+ const cmd=(op,v={})=>run('patch',{op,grid:[0,1,4][+$('GridTime').value],...v})
+ const edit=(key,value,row=lane,step)=>run(g.state().bank===g.state().liveBank?'grooveLiveEdit':'grooveEdit',{key,value,row,step})
+ const src=()=>+$('Source').value,dest=()=>+$('Dest').value
+ function showLink(){
+  const i=src(),d=dest(),t=patch.active.ports[d]
+  const l=t.links.find(v=>v.src===i)
+  const bad=!trigger(i)&&d<4
+  $('Every').disabled=$('Accent').disabled=!trigger(i)
+  $('Every').value=Math.log2(l?.every||1);$('Accent').checked=!!l?.accent
+  $('Amount').min=d<4?0:-100;$('Amount').value=l?.amount??(d<4?100:55)
+  $('Amount').oninput()
+  $('Replace').disabled=bad;$('Add').disabled=bad||!!l;$('Edit').disabled=!l
+  if(bad)say('Choose a rhythm, Orbit or free sequence for a sound')
+  const tr=trace(patch.active,g.state().live)[d]
+  $('Trace').innerHTML='<div>'+outputs[d]+' · '+(tr.mode==='off'?'OFF · ':'')+'Normal '+tr.normal+(tr.mode==='normal'?' ●':' (asleep)')+'</div>'+tr.links.map(v=>row('<button data-source="'+v.src+'">'+v.source+'</button>',v.role+' · '+v.amount+'%'+(v.every>1?' ÷'+v.every:'')+(v.accent?' accents':''),'<i></i>','<button data-drop="'+v.src+'">Unplug</button>')).join('')
+ }
+ $('Source').onchange=$('Dest').onchange=showLink
+ $('Amount').oninput=()=>$('Pct').textContent=$('Amount').value+'%'
+ for(const op of ['Replace','Add','Edit','Off','Normal'])$(op).onclick=()=>cmd(op.toLowerCase(),{dest:dest(),src:src(),amount:+$('Amount').value,every:2**+$('Every').value,accent:$('Accent').checked})
+ $('Reset').onclick=()=>cmd('restore')
+ $('Lock').onclick=()=>cmd('lock',{value:!patch.locked})
+ $('Cancel').onclick=()=>cmd('cancel')
+ $('Undo').onclick=()=>cmd('undo')
+ $('Link').onclick=()=>{if(space!==1){$('Space').value=1;resetSpace()}showLink();say('Choose a matrix cell, then Add or Replace. ● normal   + added   ◆ main')}
+ function pick(i,d){
+  if(i!=null)$('Source').value=i
+  if(d!=null)$('Dest').value=d
+  if(layout()[2].hide||layout()[2].mini)reveal(2)
+  showLink()
+ }
+ for(let i=0;i<2;i++){
+  for(const k of ['Rhythm','Tone','PitchMode','Oct','Gate','Layer'])$(k+i).onchange=()=>{
+   cmd('synth',{slot:i,value:{src:filmInputs[+$('Rhythm'+i).value],voice:+$('Tone'+i).value,mode:+$('PitchMode'+i).value,octave:+$('Oct'+i).value,gate:+$('Gate'+i).value,level:+$('Layer'+i).value}})
+  }
+ }
+ const filmInputs=[-1,...inputs.map((_,i)=>i).filter(i=>trigger(i)||i===9||i===30)]
+ $('Film').onchange=e=>cmd('film',{value:filmInputs[+e.target.value]})
+ $('MIDI').onclick=()=>by('gbMidi').click()
+ $('Device').onchange=e=>{by('gbInputs').value=e.target.value;by('gbInputs').dispatchEvent(new win.Event('change'))}
+ const freeID=()=>+$('FreeID').value
+ function freeEdit(change,i=freeID(),to=i){
+  const v=structuredClone(patch.active.seq[i])
+  change(v)
+  cmd('seq',{src:26+to,value:v,grid:0})
+ }
+ $('FreeID').onchange=refresh
+ $('FreeLink').onclick=()=>pick(26+freeID())
+ $('FreeRot').onclick=()=>freeEdit(v=>v.steps.unshift(v.steps.splice(v.length-1,1)[0]))
+ $('FreeMute').onclick=()=>cmd('mute',{src:26+freeID()})
+ $('FreeClear').onclick=()=>freeEdit(v=>Object.assign(v,blankLane()))
+ $('FreeCopy').onclick=()=>freeEdit(()=>{},freeID(),(freeID()+1)%4)
+ for(const [label,k] of [['Len','length'],['Chance','chance'],['Level','level']])$('Free'+label).onchange=e=>freeEdit(v=>v[k]=+e.target.value)
+ $('OrbitLink').onclick=()=>pick(8)
+ $('WaveLink').onclick=()=>pick(14,4)
+ root.onclick=e=>{
+  const b=e.target.closest('button')
+  if(!b)return
+  const a=b.dataset
+  if(a.source!=null){
+   if(+a.source>=26&&+a.source<30){$('FreeID').value=+a.source-26;refresh()}
+   if(+a.source<8){lane=+a.source;refresh()}
+   pick(+a.source)
+  }
+  if(a.dest!=null)pick(null,+a.dest)
+  if(a.drop!=null)cmd('remove',{dest:dest(),src:+a.drop})
+  if(a.cell)pick(...a.cell.split(',').map(Number))
+  if(a.free){
+   const [i,j]=a.free.split(',').map(Number)
+   $('FreeID').value=i
+   const mode=+$('FreeHit').value+1
+   freeEdit(v=>v.steps[j]=v.steps[j]===mode?0:mode,i)
+  }
+  if(a.i!=null){
+   lane=+a.i
+   const v=+$('Hit').value+1
+   edit('pad',g.state().work.rows[lane].steps[+a.j]===v?0:v,lane,+a.j+1)
+  }
+ }
+ $('Bank').onchange=()=>run('grooveBank',+$('Bank').value)
+ $('Take').onclick=()=>run('grooveNow')
+ $('UndoBeat').onclick=async()=>{if(await run('grooveUndo')&&g.state().bank===g.state().liveBank)run('grooveNow')}
+ $('Length').onchange=e=>edit('length',+e.target.value)
+ $('Chance').onchange=e=>edit('chance',+e.target.value)
+ $('SeqMute').onclick=()=>cmd('mute',{src:lane})
+ $('Left').onclick=()=>edit('rotate',-1)
+ $('Right').onclick=()=>edit('rotate',1)
+ for(let i=0;i<4;i++){
+  $('Vol'+i).onchange=e=>edit('level',+e.target.value,i)
+  $('Mute'+i).onclick=()=>run('grooveMute',{row:i,on:!g.state().mutes[i]})
+  $('Slot'+i).onclick=()=>{cmd(store?'store':'recall',{slot:i});store=false;$('Store').classList.remove('active')}
+ }
+ $('Store').onclick=()=>{store=!store;$('Store').classList.toggle('active',store);say(store?'Choose a scene to store the current links':'Recall mode')}
+ $('Keys').onchange=e=>edit('keysLevel',+e.target.value)
+ $('Back').onchange=e=>edit('backing',+e.target.value)
+ $('Voice').onchange=e=>edit('voice',+e.target.value)
+ $('Pitch').onchange=e=>cmd('pitch',{value:+e.target.value})
+ $('Wave').onchange=e=>cmd('wave',{value:2**+e.target.value})
+ for(let i=0;i<16;i++){
+  $('Note'+i).oninput=e=>$('PitchVal').textContent='Step '+(i+1)+' · '+e.target.value
+  $('Note'+i).onchange=e=>edit('note',+e.target.value,3,i+1)
+ }
+ $('Scale').onclick=async()=>{
+  for(const [i,value] of [0,3,7,10,12,7,5].entries())if(!await run('grooveEdit',{key:'note',row:3,step:i+1,value}))return
+  if(g.state().bank===g.state().liveBank){await run('grooveNow');cmd('pitch',{value:7})}
+ }
+ $('Chords').onclick=async()=>{
+  for(const [i,notes] of [[60,63,67],[58,62,65],[56,60,63],[55,58,62]].entries())
+   if(!await run('grooveEdit',{row:3,step:i*4+1,key:'chord',value:{gate:3,notes:notes.map(key=>({key,velocity:80}))}}))return
+  if(g.state().bank===g.state().liveBank)run('grooveNow')
+ }
+ for(const key of ['Hits','Turn','OrbitLen'])$(key).onchange=()=>cmd('orbit',{value:{length:+$('OrbitLen').value,hits:Math.min(+$('Hits').value,+$('OrbitLen').value),rotate:+$('Turn').value}})
+ $('Save').onclick=()=>{
+  const a=doc.createElement('a')
+  a.download='POST-Routing.json'
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'POST-PATCH-1',active:patch.active})],{type:'application/json'}))
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ }
+ $('Load').onclick=()=>$('File').click()
+ $('File').onchange=async e=>{
+  try{
+   const file=e.target.files[0];if(!file||file.size>65536)throw Error('Select a patch under 64 KB')
+   const v=JSON.parse(await file.text())
+   if(v.format!=='POST-PATCH-1')throw Error('Choose a POST patch')
+   await cmd('load',{value:validate(v.active)})
+  }catch(err){say(err.message)}finally{e.target.value=''}
+ }
+ function refresh(){
+  const s=g.state(),p=s.work,q=patch.active,t=patch.read()
+  const put=(k,v)=>{if(doc.activeElement!==$(k))$(k).value=v}
+  q.synth.forEach((x,i)=>{
+   $('Rhythm'+i).value=filmInputs.indexOf(x.src)
+   $('Tone'+i).value=x.voice;$('PitchMode'+i).value=x.mode
+   put('Oct'+i,x.octave);put('Gate'+i,x.gate);put('Layer'+i,x.level)
+  })
+  const seq=q.seq[freeID()]
+  put('FreeLen',seq.length);put('FreeChance',seq.chance);put('FreeLevel',seq.level)
+  $('Film').value=filmInputs.indexOf(q.film)
+  for(let i=0;i<4;i++){
+   const cells=$('Free').children[i].children
+   cells[0].classList.toggle('active',freeID()===i)
+   cells[0].classList.toggle('smMute',q.mute.includes(26+i))
+   for(let j=0;j<16;j++){cells[j+1].dataset.hit=q.seq[i].steps[j];cells[j+1].disabled=j>=q.seq[i].length}
+  }
+  put('Bank',s.bank);put('Voice',p.keys.voice);put('Pitch',q.pitch);put('Keys',p.keys.level);put('Back',p.backing)
+  $('Take').textContent=s.bank===s.liveBank?'Apply live':'Take draft '+String.fromCharCode(65+s.bank)
+  $('Lane').textContent=inputs[lane]
+  put('Length',p.rows[lane].length);put('Chance',p.rows[lane].chance)
+  $('SeqMute').classList.toggle('active',q.mute.includes(lane))
+  put('OrbitLen',q.orbit.length);put('Turn',q.orbit.rotate);put('Hits',q.orbit.hits);put('Wave',Math.log2(q.wave))
+  $('Euclid').textContent=sequence(p,q,8).steps.map(x=>x?'●':'·').join(' ')
+  for(let i=0;i<4;i++){
+   const menu=$('Kit'+i)
+   while(menu.options.length>4)menu.remove(4)
+   g.soundshelf.forEach((s,j)=>menu.add(new win.Option(s.name,j+4)))
+   menu.value=p.kit[i]
+   put('Vol'+i,p.rows[i].level)
+   $('Mute'+i).classList.toggle('smMute',s.mutes[i])
+   $('Slot'+i).classList.toggle('active',!!t.scenes[i])
+  }
+  for(let i=0;i<16;i++)put('Note'+i,p.rows[3].notes[i])
+  for(let i=0;i<8;i++){
+   const cells=$('Steps').children[i].children,r=p.rows[i]
+   cells[0].classList.toggle('active',lane===i);cells[0].classList.toggle('smMute',q.mute.includes(i))
+   for(let j=0;j<16;j++){cells[j+1].dataset.hit=r.steps[j];cells[j+1].disabled=j>=r.length}
+  }
+  const paths=trace(q,s.live)
+  for(const el of $('Grid').querySelectorAll('[data-cell]')){
+   const [i,d]=el.dataset.cell.split(',').map(Number),a=paths[d],link=a.links.find(x=>x.src===i)
+   el.textContent=a.mode==='off'?'':link?link.role==='main'?'◆':'+':a.normal===inputs[i]?a.mode==='normal'?'●':'○':''
+   el.classList.toggle('active',!!link)
+  }
+  $('Lock').classList.toggle('active',patch.locked)
+  $('Undo').disabled=!t.canUndo||!!t.queued
+  $('Cancel').disabled=!t.queued
+  if(lastPatch!==patch.serial){showLink();arrange();lastPatch=patch.serial}
+  dirty=false
+ }
+ const midiMenu=by('gbInputs')
+ function syncMIDI(){
+  $('Device').replaceChildren(...Array.from(midiMenu.options,o=>o.cloneNode(true)))
+  $('Device').value=midiMenu.value
+  $('MIDI').textContent=by('gbMidi').textContent
+ }
+ new win.MutationObserver(syncMIDI).observe(midiMenu,{childList:true})
+ syncMIDI()
+ const ctx=$('Screen').getContext('2d')
+ function panel(v){
+  if(v.op==='open'||v.op==='close'){
+   if(root.hidden===(v.op==='open'))toggle()
+   return
+  }
+  if(v.op==='space'&&[0,1,2,3].includes(v.space)){
+   if(root.hidden)toggle()
+   $('Space').value=v.space;resetSpace();return
+  }
+  if(root.hidden||patch.locked)throw Error('Open Studio and release Perform lock')
+  const p=layout()[v.id]
+  if(!Number.isInteger(v.id)||!p)throw Error('Unknown panel')
+  if(p.lock&&v.op!=='unlock')throw Error('Panel is locked')
+  const actions={hide:{hide:true},show:{hide:false,mini:false},collapse:{mini:true},lock:{lock:true},unlock:{lock:false}}
+  if(v.op==='move'&&[v.x,v.y].every(a=>Number.isFinite(a)&&a>=0&&a<20000))actions.move={x:v.x,y:v.y}
+  if(v.op==='resize'&&v.w>=232&&v.h>=100&&v.w<8000&&v.h<=1800&&Number.isFinite(v.w)&&Number.isFinite(v.h))actions.resize={w:v.w,h:v.h}
+  if(!Object.hasOwn(actions,v.op))throw Error('Invalid panel operation')
+  before();Object.assign(p,actions[v.op],{z:++high});arrange();save()
+ }
+ if(location.hash==='#studio')toggle()
+ return {panel,read:()=>({open:!root.hidden,space,panels:names.map((name,id)=>({name,id,...layouts[space]?.[id]}))}),tick(b,running,canvas,draw,motion){
+  if(root.hidden)return
+  const top=doc.querySelector('header').offsetHeight+(by('agentPanel').hidden?0:by('agentPanel').offsetHeight)
+  if(root.style.top!==top+'px')root.style.top=top+'px'
+  const s=g.state(),k=cursor(b,s.work.swing)
+  if(draw&&!layout()[0].hide&&!layout()[0].mini)ctx.drawImage(canvas,0,0)
+  if(doc.activeElement!==$('Cross'))$('Cross').value=by('mix').value
+  const stamp=[s.bank,s.revision,g.soundshelf.length,patch.serial,s.mutes.join('')].join('.')
+  if(dirty||prev!==stamp){refresh();prev=stamp;lastStep=-1}
+  if((running?k:-2)!==lastStep){
+   for(let i=0;i<8;i++){
+    const line=$('Steps').children[i]
+    line.querySelector('.smNow')?.classList.remove('smNow')
+    if(running)line.children[1+k%s.work.rows[i].length]?.classList.add('smNow')
+   }
+   const t=patch.read()
+   if(!layout()[8].hide)for(let i=0;i<4;i++){
+    const line=$('Free').children[i]
+    line.querySelector('.smNow')?.classList.remove('smNow')
+    if(running)line.children[1+k%patch.active.seq[i].length]?.classList.add('smNow')
+   }
+   $('Status').textContent=(t.queued?'QUEUED '+t.queued.at+'  /  ':'')+'LIVE '+String.fromCharCode(65+s.liveBank)+'  ·  '+(running?'STEP '+(k%16+1):'STOPPED')
+   lastStep=running?k:-2
+  }
+ }}
+}

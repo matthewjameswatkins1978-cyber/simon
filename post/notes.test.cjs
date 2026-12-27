@@ -1,0 +1,41 @@
+const {chromium}=require(process.env.PW||'playwright'),assert=require('node:assert/strict')
+;(async()=>{
+ const file=process.argv[2].endsWith('.html')
+ const host=!file&&require('node:child_process').spawn(process.argv[2],['--test-host'],{windowsHide:true})
+ let browser
+ try{
+ const url=file?require('node:url').pathToFileURL(process.argv[2]).href:await new Promise((resolve,reject)=>{host.once('exit',()=>reject(Error('host failed')));host.stdout.once('data',b=>resolve(b.toString().trim()))})
+ browser=await chromium.launch({channel:'chrome',headless:true})
+ const p=await browser.newPage({viewport:{width:1280,height:720},offline:file})
+ p.setDefaultTimeout(10000)
+ const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
+ await p.addInitScript(()=>{
+   const device={id:'keys',name:'Keyboard fixture',state:'connected'}
+   const api={inputs:new Map([['keys',device]])}
+   Object.defineProperty(navigator,'requestMIDIAccess',{value:async opts=>{if(opts.sysex)throw Error('sysex');return api}})
+   window.note=(n,v)=>device.onmidimessage?.({currentTarget:device,data:[144,n,v]})
+ })
+ await p.goto(url)
+ const desk=p.frameLocator('#desk'),el=id=>desk.locator('#'+id),click=id=>el(id).click()
+ await el('start:enabled').waitFor()
+ await click('grooveTab');await click('gbNotes')
+ const note=(n,v=87)=>el('gbInputs').evaluate((e,[n,v])=>e.ownerDocument.defaultView.note(n,v),[n,v])
+ const gate=(i,j)=>el('note-'+i+'-'+j).getAttribute('data-gate')
+ await click('note-3-0');assert.equal(await gate(3,0),'1')
+ await click('note-7-0');assert.equal(await gate(7,0),'1')
+ await click('gbUndo');assert.equal(await gate(3,0),'1')
+ await click('note-3-0');assert.equal(await gate(3,0),'0')
+ await click('gbMidi');await el('gbInputs').selectOption('keys')
+ await click('noteStep15');await click('gbEntry')
+ await note(40,120);await note(40,0);await note(36)
+ assert.equal(await gate(7,15),'2');assert.equal(await gate(3,0),'1')
+ await note(60);assert.equal(await gate(3,1),'1')
+ await click('gbEntry');await click('gbNow');await click('start')
+ await p.waitForTimeout(600);await click('gbRecord');await note(45)
+ assert.match(await el('status').innerText(),/Recorded/)
+ await click('gbMidi');await click('gbNotes');console.log(await el('gbNotes').innerText(),await el('gbGrid').evaluate(e=>[e.hidden,e.getBoundingClientRect().toJSON(),e.ownerDocument.getElementById('groovePanel').hidden]),errors);await click('pad-0-1')
+ assert.equal(await el('pad-0-1').getAttribute('aria-pressed'),'true')
+ await click('stop');assert.deepEqual(errors,[])
+ console.log('PASS piano roll, undo, MIDI step, wrap, fold, velocity, live recording and drum edit')
+ }finally{await browser?.close();if(host)host.kill()}
+})().catch(e=>{console.error(e);process.exitCode=1})
