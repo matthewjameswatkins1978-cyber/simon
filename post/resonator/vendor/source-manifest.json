@@ -1,0 +1,54 @@
+{
+  "repository": "matthewjameswatkins1978-cyber/simon",
+  "ref": "409b85a7eba3eb447da95fe0a7d2d4fc23cb2458",
+  "files": [
+    {
+      "path": "src/host/baby-sound-realtime-browser.ts",
+      "sha": "09423f039dc7c8a626f9be7081c4cb8962a1135e"
+    },
+    {
+      "path": "src/host/baby-sound-realtime-worklet.ts",
+      "sha": "0e8e252c635a2946f3f97d307e70bd985e6243f7"
+    },
+    {
+      "path": "src/baby/connect/live/live-envelope.ts",
+      "sha": "3d19a7736847dc7e38267f68fa0f91903b7fe167"
+    },
+    {
+      "path": "src/baby/sound/presets.ts",
+      "sha": "33a265b42237be695fd3656f9b9385aa122db88f"
+    },
+    {
+      "path": "src/host/baby-sound-realtime-events.ts",
+      "sha": "6e8f5e70dd9173ee7dad76c6556ab958af954d5f"
+    },
+    {
+      "path": "src/host/baby-sound-realtime-engine.ts",
+      "sha": "4917e1f8f2f155c6b19cda35a5e7712dfd52ca87"
+    },
+    {
+      "path": "src/host/baby-sound-realtime-envelope.ts",
+      "sha": "03a01b905a953023a7824eb850170963cfbf12af"
+    },
+    {
+      "path": "src/host/baby-sound-effects.ts",
+      "sha": "a2b4a8f5acd88df3b50280b613febd30f1e9d02b"
+    },
+    {
+      "path": "src/host/baby-sound-oscillators.ts",
+      "sha": "3b8cd89e2f7aa2572310f960301f2215ade5a7b8"
+    },
+    {
+      "path": "src/host/baby-sound-granular.ts",
+      "sha": "9f52b4cae4ec6c4bdfbf55b68d68fb9257a6f164"
+    },
+    {
+      "path": "src/host/audio-synth.ts",
+      "sha": "935ba5406427d46775b35454feb44dba69e1ce6e"
+    },
+    {
+      "path": "src/core/hash.ts",
+      "sha": "bd0e1e8e3fb9c81f4afed5b321de74b672458ed4"
+    }
+  ]
+}
