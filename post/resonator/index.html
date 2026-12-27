@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>POST / Resonator</title><link rel="stylesheet" href="./style.css"></head>
+<body>
+<header class="top"><div class="brand"><span class="mark">R<span>:</span></span><div><h1>RESONATOR</h1><p>POST / SIMON BABY SOUND</p></div></div><div class="transport"><span id="status" role="status">Audio off</span><button id="start" class="primary">Enable audio</button><button id="midi">Connect MIDI</button><button id="panic" class="danger" disabled>All notes off</button></div></header>
+<main>
+<section class="patchbar"><div class="patch-select"><label for="patch">INSTRUMENT</label><select id="patch" disabled></select></div><div class="patchinfo"><strong id="patchTitle">Analogue-style synth</strong><span id="patchDescription">Baby Sound's variable-shape oscillator bank.</span></div><div class="meter"><div>OUTPUT <span id="voices">0 voices</span></div><div class="meterbar"><i id="meterL"></i></div><div class="meterbar"><i id="meterR"></i></div></div></section>
+<nav aria-label="Instrument view"><button data-page="play" aria-selected="true">Play</button><button data-page="shape" aria-selected="false">Shape</button><button data-page="grain" aria-selected="false">Sample / Grain</button><button data-page="effects" aria-selected="false">Effects</button><button data-page="all" aria-selected="false">All controls</button><div class="navspacer"></div><button id="mute" disabled>Mute</button></nav>
+<div class="workbench">
+<section class="screen"><div class="screen-head"><span id="screenMode">PERFORMANCE MONITOR</span><span class="indicator" id="indicator">OFF</span></div><div class="displays">
+<div class="display main-display"><div class="display-title"><span>ENVELOPE</span><span id="envValue">PARAMETERS</span></div><canvas id="env" width="540" height="180" aria-label="Envelope parameter shape"></canvas></div>
+<div class="display"><div class="display-title"><span id="textureTitle">FILTER</span><span id="textureValue">PARAMETERS</span></div><canvas id="texture" width="420" height="180" aria-label="Filter or granular parameter display"></canvas></div>
+<div class="display"><div class="display-title"><span>SAMPLE SOURCE</span><span id="sampleLabel">NO FILE</span></div><canvas id="wave" width="540" height="130" aria-label="Imported audio waveform"></canvas></div>
+<div class="display"><div class="display-title"><span>ACTIVITY</span><span id="activity">IDLE</span></div><canvas id="activityGraph" width="420" height="130" aria-label="Real output meter history"></canvas></div>
+</div><div class="screen-foot"><span>SIMON 0.2 · 409b85a</span><span id="health">No audio device opened</span></div></section>
+<section class="editor"><div class="editorhead"><h2 id="pageTitle">Performance</h2><span id="pageHint">Direct controls</span></div><div id="editorContent"></div></section>
+</div>
+<section class="keys-section"><div class="key-header"><div><b>PLAY</b><span id="keyHelp">Computer keys A–K or touch · connect MIDI for external playing</span></div><div class="key-controls"><button id="octDown" aria-label="Octave down">−</button><span id="octave">C4</span><button id="octUp" aria-label="Octave up">+</button><label class="vol">Level <input type="range" id="volume" min="0" max="1" value=".30" step=".01" disabled></label></div></div><div id="keys" aria-label="Playable keyboard"></div></section>
+<div class="lower"><span id="feedback" role="status">Enable audio to start playing. No network or AI service required.</span><span>Prototype · single instrument · local audio only</span></div>
+</main><script type="module" src="./app.js"></script></body></html>
