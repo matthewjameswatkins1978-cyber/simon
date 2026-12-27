@@ -31,3 +31,9 @@ Read observer.discover().groove for part names, settings, modes and limits. Use 
 ## Design references
 
 The [TR-8S step workflow](https://static.roland.com/assets/media/pdf/TR-8S_Reference_eng03_W.pdf#page=19), [MC-707 track controls](https://static.roland.com/assets/media/pdf/MC-707_Reference_eng01_W.pdf#page=6) and [TB-303 variation editor](https://static.roland.com/assets/media/pdf/TB-303_Software_Bass_Line_eng03_W.pdf#page=7) informed the interaction. All supplied sounds are generated from the existing instrument models.
+
+## Windows beta evidence · 27 December 2026
+
+The first implementation rebuilt the Web Audio graph during pattern edits. A short browser test reported four timing gaps. Fixed playback ports now swap prepared loop buffers. The packaged Groovebox sequence subsequently reported 1,875 worklet blocks, zero detected gaps and seven missed picture slots. That run included step entry, live bass edits, mute, pattern launch, a paired picture take, operator reload and Stop. The standalone player passed the same interaction checks.
+
+A separate 422-edit stress run reported two timing gaps. Three isolated repeats with 420–422 edits each reported zero audio gaps and zero missed slots during each 3.5-second edit burst. Browser audio continuity is still under investigation. The tests use installed Chrome and a virtual output. They do not measure physical DAC underruns or qualify sustained performance. Agent tests use simulated responders.

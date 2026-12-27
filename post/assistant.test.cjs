@@ -43,7 +43,10 @@ const {chromium}=require(process.env.PW||'playwright'),assert=require('node:asse
        return 'Calculated and taken'
      })
    })
-   const admitted=()=>p.waitForFunction(async()=> (await import('./jam.mjs')).observer.state().health.level===0,undefined,{timeout:30000,polling:300})
+   // Resolve the module once, then poll a synchronous predicate. A pending
+   // dynamic import is truthy even while the governor is deferring requests.
+   await p.evaluate(async()=>{window.testDesk=(await import('./jam.mjs')).observer})
+   const admitted=()=>p.waitForFunction(()=>window.testDesk.state().health.level===0,undefined,{timeout:30000,polling:300})
    await admitted()
    await pick('agentScope','private')
    await admitted()
