@@ -294,6 +294,7 @@ function refreshMaterials(){
  $('liveLayer').textContent=live.overlay?' + '+assets.get(live.overlay).name:''
 }
 async function ingest({file,start}){
+ if(source&&!health.backgroundAllowed)return receipt('import','refused','Media preparation deferred · retry after recovery or stop')
  if(!ready||loading)return receipt('import','refused','Wait until preparation finishes')
  const initialWork=workRevision,side=mediaSide()
  loading=true;message('Preparing '+file.name);refreshMaterials()
@@ -440,6 +441,25 @@ function paint(b){
  }
 }
 const main=target(),preview=target(),held=target()
+const picture={program:null,audience:null,operator:null,failures:0,recoveries:0}
+function fault(view,error){
+ if(!picture[view])picture.failures++
+ picture[view]=String(error?.message||'Picture unavailable').slice(0,120)
+}
+function restored(view){
+ if(picture[view]){picture[view]=null;picture.recoveries++}
+}
+let retryAt=0
+function publish(){
+ if(!external||external.closed){restored('audience');return}
+ try{
+   const canvas=external.document.querySelector('canvas'),c=canvas?.getContext('2d')
+   if(!c||c.isContextLost?.())throw Error('Audience canvas unavailable')
+   c.drawImage(main.canvas,0,0,1920,1080)
+   canvas.style.visibility=desk.consoleState.blackoutLevel?'hidden':'visible'
+   restored('audience')
+ }catch(error){fault('audience',error)}
+}
 // Reuse the rendered frame only while the two compositions still agree.
 // Blackout and Freeze belong to Program alone.
 const fxKeys=Object.keys(initialFX)
@@ -466,6 +486,14 @@ function draw(c,v,look,b,renderArt){
  if(look.overlay){c.globalAlpha=look.opacity;c.drawImage(assets.get(look.overlay).frames[0],0,0);c.globalAlpha=1}
 }
 function render(force=false){
+ try{compose(force)}
+ catch(error){
+   // No visual failure owns the audio source, clock or committed cue.
+   fault('program',error)
+   retryAt=performance.now()+250
+ }
+}
+function compose(force){
  if(!ready)return
  const t=now(),b=beat(t),index=Math.floor(b*12)
  if(pending&&b>=pending.target){
@@ -487,7 +515,13 @@ function render(force=false){
  }
  force=true
  }
+ if(retryAt){
+   if(!force&&performance.now()<retryAt)return
+   retryAt=0;force=true
+ }
  if(!force&&!dirty&&index===previous)return
+ if(main.isContextLost?.())throw Error('Program canvas unavailable')
+ main.globalAlpha=1
  dirty=false
  if(source&&index!==previous){
  if(lastIndex>=0){
@@ -507,7 +541,8 @@ function render(force=false){
  else if(desk.consoleState.visualFrozen)main.drawImage(held.canvas,0,0)
  else if(viz.state.on)main.drawImage(artLive(viz.state.fx,viz.state.travel,null,viz.state),0,0)
  else draw(main,v,live,b,artLive)
- if(external&&!external.closed){try{external.document.querySelector('canvas')?.getContext('2d').drawImage(main.canvas,0,0,1920,1080)}catch{external=null}}
+ restored('program')
+ publish()
  const amount=viz.state.on?viz.state.fx.morph:morphAt(liveFx(),b,viz.state.music)
  registry.moveControl('desk.morph',amount)
  registry.moveControl('desk.motion',viz.state.on?viz.state.fx.motion:liveFx().motion)
@@ -526,6 +561,7 @@ function render(force=false){
    if(surface.width!==(small?320:640)){surface.width=small?320:640;surface.height=small?180:360}
    const p=surface.getContext('2d')
    if(p){
+     p.globalAlpha=1
      p.setTransform(small?.5:1,0,0,small?.5:1,0,0)
      if(shared)p.drawImage(main.canvas,0,0)
      else draw(p,previewMix,work,b,artPreview)
@@ -537,9 +573,10 @@ function render(force=false){
  $('frame').textContent=String(f+1).padStart(2,'0')+' / '+assets.get(live[filmTarget]).frames.length
  $('mix').value=v*100;$('value').textContent=Math.round(v*100)+'% B'
  $('scrub').value=f
- }catch{ui=null}
+ restored('operator')
+ }catch(error){fault('operator',error)}
 }
-function loop(){try{render();requestAnimationFrame(loop)}catch(e){if(source){source.stop();source.disconnect();source=null}ready=false;desk.removeCue('next');pending=null;desk.safeStop(now());receipt('render','refused',e.message)}}
+function loop(){render();requestAnimationFrame(loop)}
 let audioWait
 function waitForAudio(){
  if(stats.warmup)return Promise.resolve()
@@ -603,6 +640,11 @@ function setBlack(on){
  if(on)hold=null
  if(pending)cancel()
  desk.setBlackout(+on,now())
+ // Hide the output immediately even if the next program frame cannot draw.
+ if(on&&external&&!external.closed){
+   try{external.document.querySelector('canvas').style.visibility='hidden'}
+   catch(error){fault('audience',error)}
+ }
  rev++;syncControls();render(true)
 }
 function syncControls(){
@@ -685,7 +727,7 @@ const actions={
  retrigger:()=>seek(0)
 }
 const state=()=>({visualiser:viz.state,audioMonitor:{startup:stats.warmup??null,playback:stats.meter},appliedMorph:registry.get('post.graphics.morph').value,...layers(),rev,ready,running:!!source,pending,previewMix,muted,black:!!desk.consoleState.blackoutLevel,
- mix:registry.get(paramId).value,beat:beat(now()),direction,health,cacheBytes:stats.cacheBytes,
+ mix:registry.get(paramId).value,beat:beat(now()),direction,health:{...health,picture},cacheBytes:stats.cacheBytes,
  displays:{operator:!!ui,program:!!external&&!external.closed,source:[640,360,24],output:[1920,1080]},
  permissions:{input:false,externalPeer:false},profile:'performance'})
 export const observer=port(actions,state)
@@ -795,12 +837,38 @@ function attach(){
 }
 if(shell)shell.onload=attach
 attach()
+// At most one sensor read in flight. An unreachable host is an unknown sensor.
+let sensors=null,sampling=false
+const windowsHost=location.hostname==='127.0.0.1'&&new URLSearchParams(location.search).get('host')==='windows'
+async function sampleHost(){
+ if(!windowsHost||sampling)return
+ sampling=true
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),850)
+ try{
+   const r=await fetch('/host/health',{signal:controller.signal,cache:'no-store',headers:{'X-POST-Operator':'1'}})
+   if(!r.ok)throw Error()
+   const {cpu,memoryPressure}=await r.json()
+   const valid=x=>Number.isFinite(x)&&x>=0&&x<=1?x:null
+   sensors={cpu:valid(cpu),memoryPressure:valid(memoryPressure)}
+ }catch{sensors=null}
+ finally{clearTimeout(timer);sampling=false}
+}
+const percent=x=>x==null?'–':Math.round(x*100)+'%'
+sampleHost()
 setInterval(()=>{
  const t=performance.now()
- health=governor.sample({lagMs:Math.max(0,t-lastSample-1000),missed:stats.missed,gaps:stats.meter?.gaps??0,
+ const faultView=['program','audience','operator'].find(k=>picture[k])
+ if(picture.audience||picture.operator)dirty=true
+ health=governor.sample({...sensors,pictureFault:!!faultView,lagMs:Math.max(0,t-lastSample-1000),missed:stats.missed,gaps:stats.meter?.gaps??0,
    decodeBacklog:ready&&!loading?0:1,cues:+!!pending})
  lastSample=t
- $('metrics').textContent='Level '+health.level+' · '+stats.missed+' missed frames · '+(stats.meter?.gaps??'–')+' playback gaps · '+(stats.warmup?.startupGaps??'–')+' startup gaps · '+(stats.cacheBytes?(layers().bytes/1048576).toFixed(1)+' MiB media':'preparing')+
+ sampleHost()
+ const policy=health.level===0?'Normal':[
+   'Media imports deferred','AI deferred','Reduced preview','Reduced operator refresh'
+ ].slice(0,health.level).join(' · ')
+ $('performanceState').textContent=(faultView?'Picture fault · '+faultView+' · retrying · ':'')+policy+
+   ' · '+picture.recoveries+' picture recoveries'
+ $('metrics').textContent='Host CPU '+percent(health.cpu)+' · RAM '+percent(health.memoryPressure)+' · timer lag '+Math.round(health.lagMs)+' ms · level '+health.level+' · '+stats.missed+' missed frames · '+(stats.meter?.gaps??'–')+' playback gaps · '+(stats.warmup?.startupGaps??'–')+' startup gaps · '+(stats.cacheBytes?(layers().bytes/1048576).toFixed(1)+' MiB media':'preparing')+
    (health.level>=3?' · reduced preview':'')+' · physical xruns unknown'
 },1000)
 audio.onstatechange=()=>{if(source&&audio.state!=='running')stop()}
@@ -808,7 +876,7 @@ window.onpagehide=()=>{assistant.detach();stop();external?.close();viz.dispose()
 export function report(){
  const {intervals,...data}=stats;data.heap=performance.memory?.usedJSHeapSize??null;const stamp=audio.getOutputTimestamp?.();data.outputLagMs=stamp?(audio.currentTime-stamp.contextTime)*1000:null
  function percentile(p){let n=0;for(let i=0;i<intervals.length;i++)if((n+=intervals[i])>=p*(stats.frames-1))return i}
- return structuredClone({visualiser:viz.state,...data,...layers(),health,previewMix,direction,outputOpen:!!external&&!external.closed,operatorAttached:!!ui,p50:percentile(.5),p95:percentile(.95),mix:registry.get(paramId).value,rev,pending,frame:position(beat(now())),frameB:position(beat(now()),live,'b'),muted,black:desk.consoleState.blackoutLevel,running:!!source,beat:beat(now()),sampleRate:audio.sampleRate,baseLatency:audio.baseLatency,latency:audio.outputLatency??null})
+ return structuredClone({visualiser:viz.state,...data,...layers(),health:{...health,picture},previewMix,direction,outputOpen:!!external&&!external.closed,operatorAttached:!!ui,p50:percentile(.5),p95:percentile(.95),mix:registry.get(paramId).value,rev,pending,frame:position(beat(now())),frameB:position(beat(now()),live,'b'),muted,black:desk.consoleState.blackoutLevel,running:!!source,beat:beat(now()),sampleRate:audio.sampleRate,baseLatency:audio.baseLatency,latency:audio.outputLatency??null})
 }
 async function prepare(){
  const begin=performance.now()

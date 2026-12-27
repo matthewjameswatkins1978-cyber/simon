@@ -1,4 +1,9 @@
-POST   /   Commands   /   Windows x64 beta
+POST   /   0.7.0 beta 1   /   Windows x64
+
+Extract the entire folder and open POST.exe. This is the current desk.
+POST-Web.html is the same build for offline use with local commands.
+System & materials shows host CPU and RAM on Windows, pressure policy,
+audio continuity and picture recovery. A dash means unavailable.
 
 Choose Commands on the main desk. Type or focus the box and use Win+H
 for Windows dictation. Check the text and press Enter. Dictation depends
@@ -37,7 +42,7 @@ The desktop host requires .NET 8 Desktop, ASP.NET Core 8 and Chrome or
 Edge. These runtimes were found on the development computer. This is
 an unsigned engineering beta. It uses a local loopback address, a
 dedicated browser profile in LocalAppData under POST/Beta in app mode,
-and no cloud services, accounts, installation or media uploads.
+and works offline unless you explicitly enable online commands.
 
 Two independent visual sources
   Under Private cue use either source menu to choose a prepared still,

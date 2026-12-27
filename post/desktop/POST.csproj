@@ -5,6 +5,7 @@
     <OutputType>WinExe</OutputType>
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>POST</AssemblyName>
+    <Version>0.7.0-beta.1</Version>
     <DebugType>none</DebugType>
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>

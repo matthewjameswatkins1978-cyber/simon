@@ -1,22 +1,43 @@
-# POST · Terminal A development preview
+# POST · Current Windows and web beta
 
-From the repository root with Node 24, run `npm ci`, `npm run build:exhibit`, then `node post/serve.mjs`. Open http://127.0.0.1:47821/post/index.html on that computer. The server is loopback only. Closing it stops serving files. Only the layout preference survives a reload.
+**0.7.0 beta 1** lives on [post/living-graphics](https://github.com/matthewjameswatkins1978-cyber/simon/tree/post/living-graphics/post). Keep the SIMON baseline at 6cec1f3. This branch owns the current POST work.
 
-## Try it
+## Start here
 
-Enter `fn twice(x: num) -> num { x * 2 }` then `twice(9)`. Switch to Split to see definitions. Click Connect test harness and Hand over prompt. In the local harness send `twice(missing)`, wait for the visible draft acknowledgement and submit. Repair with `[1, twice(3), 4]` to see three bars. Press Esc in the terminal to reclaim. Run `twice(9)` again.
+Extract POST-Current.zip and open **POST.exe**. The same folder contains POST-Web.html for offline use. Both use the same performance runtime. Check the version under System & materials and the Git source tree in build.json. For installation requirements, voice commands and controls see [the Windows guide](desktop/README.txt).
 
-The trusted same-origin popup exercises a private MessagePort. This is a test peer, not a third-party isolation boundary. Never serve untrusted code on this origin. Each grant allows up to 100 ordered messages and 12 pure requests over 90 seconds. The version and sequence must match. Acquisition is explicit. The worker owns evaluation. No assistant definition writes or host effects. Stop reopens the worker from the latest definitions and loses worker undo history. Display history holds 64 submissions.
+The Windows host opens the desk in a dedicated browser profile. Online OpenAI planning is optional. Only the Windows host includes that service. The web build supports local commands. The assistant operates on POST actions and pure SIMON source. It has no general file or OS control.
 
-## Development receipt · 21 December 2026
+## Build and test
 
-Branch post/terminal-a, runtime revision 81c98a3c2a83746e0ca7a39f3a0459348622f485, based on SIMON v0.1.0 at 97940851e41d95d380c350f68196e0b6664bdaec. POST is isolated under post/. No runtime dependencies added.
+From a clean checkout with Node, npm dependencies and the .NET 8 Windows SDK installed, run these in PowerShell from the repository root. Use an empty output directory for each build.
 
-- Windows, AMD Ryzen 9 3900X, Node 24.22.3, headless Chrome 159.0.8154.60. Run `node post/model.test.mjs` and `node post/browser.test.cjs`. Tests use an existing Playwright installation via PW pointing to its module directory. Real worker returned 18 for twice(n) before and after takeover, diagnosed missing, and evaluated the repaired list to [1,6,4]. The browser checked the bar count and preserved draft. An initial exploratory fixture using number failed as expected for an unknown type. Corrected to num.
-- Inherited suite initially 797/798 due to missing velvet_funk exhibit. After `npm run build:greyhound` then `npm test`, 798/798 passed. This suite covers SIMON independently of the POST browser tests.
-- Gzip estimate using Node gzipSync per file on locally rebuilt exhibit worker (121635 bytes), app (3462), model (1049), CSS (889), HTML (997). Total 128032 bytes. Excludes separately requested harness. Local server sends uncompressed bytes.
-- With server running, use `node post/measure.cjs` with the same PW setting. Local no-store navigation to Run enabled over 20 loads p50/p95/max 78.2/135.7/188.4 ms. For 100 additions per setting, synthetic click through one animation frame after observing Run enabled, measured 33.3/33.5/37.4 ms normally and 33.0/33.3/34.6 ms at requested 4x CPU throttle. Zero result mismatches. Retained 64 rows. Frame quantization dominates. These are software observations, not physical latency or a cached-start certification.
+```powershell
+npm ci
+New-Item -ItemType Directory ../release
+./post/package.ps1 -Destination ../release
+node post/governor.test.mjs
+node post/assistant-pressure.test.mjs
+node post/plan-validation.test.mjs
+node post/picture-recovery.test.cjs ../release/POST-Current/POST.exe
+node post/runtime.test.cjs ../release/POST-Current/POST.exe
+node post/planner.test.cjs ../release/POST-Current/POST.exe
+node post/offline.test.cjs ../release/POST-Current/POST-Web.html
+```
 
-## Open acceptance work
+Browser tests need Playwright and installed Chrome. Set PW to the Playwright module path if installed elsewhere. The test host cannot call OpenAI. For source development run `node post/jam-server.mjs` and open http://127.0.0.1:47830/ locally. Restart the server after asset changes.
 
-Verify real Lucy integration, independently exercise takeover during computation, recovery and disconnect, expand accessible structured formatting and command parity, and verify sustained memory and cold/cached behavior on other hosts. No release, live device or performance-stage qualification. Milestones B/C remain separate.
+## Runtime scope
+
+The engine owns the audio source, performance clock, cue and committed state across operator reloads. A failed draw now leaves the clock and cue running. Program retries are paced at 250 ms while normal cue checks continue. The audience holds its previous picture until output resumes. Blackout can hide that canvas even during a drawing failure. The System dock and observer.state().health expose retries through fault and recovery counts.
+
+The Windows host polls system CPU and physical RAM load locally once per second. Browser-only builds leave these sensors unknown. The governor defers new background media imports while playing under pressure, then AI, private preview quality and operator monitor refresh. A normal recovery takes five healthy samples per level. Audio, tempo and committed visual quality remain independent.
+
+A browser process crash still stops playback. No physical xrun, GPU, thermal, WPE, PREEMPT_RT or Pi qualification is claimed. Media is still 640 × 360 at 24 fps on a 1080p audience canvas. HDMI recovery, independent native audio, approved installation restore and sustained hardware testing remain open.
+
+## Reference
+
+- [Assistant contract](ASSISTANT.md)
+- [Historical First Jam and platform evidence](RUNTIME.md)
+- [Desk](DESK-04.md) and [film performance](RHYTHM-05.md)
+- [Archived terminal-only workflow](TERMINAL-A.md)

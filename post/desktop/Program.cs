@@ -27,6 +27,7 @@ static class Program {
             var assembly=Assembly.GetExecutingAssembly();
             var assets=assembly.GetManifestResourceNames().ToDictionary(n=>n=="worker.js"?"/exhibit/repl-worker.bundle.js":"/post/"+n);
             if(!assets.ContainsKey("/post/runtime.html"))throw new Exception("The embedded show is missing.");
+            var health=new HostHealth();
             var builder=WebApplication.CreateSlimBuilder(new WebApplicationOptions{ContentRootPath=AppContext.BaseDirectory});
             builder.Logging.ClearProviders();
             builder.WebHost.ConfigureKestrel(k=>{
@@ -43,6 +44,12 @@ static class Program {
                 }
                 if(key=="/agent/plan"){await planner.Handle(context);return;}
                 if(req.Method!="GET"){res.StatusCode=403;return;}
+                if(key=="/host/health"){
+                    res.Headers.CacheControl="no-store";
+                    if(req.Headers["X-POST-Operator"].ToString()!="1"){res.StatusCode=403;return;}
+                    await res.WriteAsJsonAsync(health.Read(),context.RequestAborted);
+                    return;
+                }
                 if(key=="/favicon.ico"){res.StatusCode=204;return;}
                 if(!assets.TryGetValue(key,out var filename)){res.StatusCode=404;return;}
                 res.ContentType=Path.GetExtension(filename) switch{
