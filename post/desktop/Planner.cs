@@ -60,7 +60,7 @@ sealed class Planner : IDisposable {
                 res.StatusCode=400;return;
             }
             var body=new {
-                model=Model,reasoning_effort="none",store=false,max_completion_tokens=2200,
+                model=Model,reasoning_effort="low",store=false,max_completion_tokens=2200,
                 messages=new[]{new {role="developer",content=Rules},new {role="user",content=root.GetRawText()}},
                 response_format=new {type="json_schema",json_schema=new {name="post_plan",strict=true,schema}}
             };

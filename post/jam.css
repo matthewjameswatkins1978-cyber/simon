@@ -642,3 +642,13 @@ strong{font-size:18px}
 #smRoot .gradeSlots{justify-content:center}
 #smRoot #smWheel{width:min(100%,calc(100cqh - 170px))}
 @container(max-height:650px){#smRoot .palette{gap:6px}#smRoot .gradeSide{gap:6px}}
+#smRoot .smTabsMenu{cursor:pointer;white-space:nowrap;padding:3px;border:1px solid #3b565b;border-radius:4px;margin-right:0}
+#smRoot .smTabsMenu:is(:hover,:focus-visible){background:#20433f;border-color:var(--aqua)}
+#smRoot .smTabs:not([hidden]){display:flex;gap:6px;align-items:center;flex:none;padding:4px 7px;background:#10171e;border-bottom:1px solid #30404c}
+#smRoot .smTabs div{display:flex;gap:4px;flex:1;overflow:auto;scrollbar-width:thin}
+#smRoot .smTabs button{font:600 11px system-ui;white-space:nowrap;padding:3px 7px}
+#smRoot .smTabs [aria-pressed=true]{background:#20453e;color:#aaffdc;border-color:#57bca0}
+#smRoot #smTabPicker{position:fixed;margin:0;width:260px;max-height:324px;border-radius:9px;border:1px solid #456065;background:#121b24;color:#d8e8ef;padding:10px;box-shadow:0 10px 32px #0008;font:12px system-ui}
+#smTabPicker input{margin:8px 0;width:100%}
+#smTabPicker div{display:grid;gap:3px;overflow:auto;max-height:230px;scrollbar-width:thin}
+#smRoot #smTabPicker button{text-align:left;padding:4px 8px;font-size:12px}

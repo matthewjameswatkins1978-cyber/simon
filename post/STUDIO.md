@@ -1,4 +1,8 @@
-# POST Studio · Beta 23
+# POST Studio · Beta 24
+
+## Panel tabs
+
+Choose the number and + on a panel header, type a panel name, then press Enter. Pick a tab to switch editors. The instruments, connections and held notes stay in the running set. Move, resize, collapse or lock the stack as one box. Split returns an editor to its previous position. Hiding removes that tab. Undo view restores it. A grouped panel needs to leave its movement group before stacking.
 
 ## Ask Luna
 

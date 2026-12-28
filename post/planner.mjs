@@ -7,8 +7,17 @@ function context(s,spec,instruction){
  const {live,work,grid,artTarget,filmTarget,editSide,mix,previewMix,muted,black,running,beat,frozen,sound}=s
  const {on,fx,auto,response}=s.visualiser
  const studio=s.studio&&{...s.studio,keyboard:{...s.studio.keyboard,input:undefined,selected:!!s.studio.keyboard?.input}}
- return {instruction,diagnostics:spec.diagnostics,colourSpec:spec.colour,mixerSpec:spec.mixer,resonatorSpec:spec.resonator&&{patches:spec.resonator.patches,macros:spec.resonator.macros,actions:spec.resonator.actions},panelSpec:spec.panel,patchSpec:spec.patch,performanceSpec:spec.performance,grooveSpec:spec.groove,access,commands,techniques,cycles,film,hand,terminal,
-   state:{colour:s.colour,mixer:s.mixer,resonator:s.resonator,studio,patch:s.patch,performance:s.performance,tape:s.tape,groove:s.groove,transition:s.transition,detectedBpm:s.visualiser.groove?.bpm,live,work,grid,artTarget,filmTarget,editSide,mix,previewMix,muted,black,running,beat,frozen,sound,
+ const byName=list=>Object.fromEntries((list||[]).map((name,id)=>[name,id]))
+ const indexes={space:byName(studio?.spaces),src:byName(spec.patch?.inputs),dest:byName(spec.patch?.outputs)}
+ indexes.panel=Object.fromEntries((studio?.panels||[]).map(p=>[p.name.split(' · ')[0],p.id]))
+ indexes.returns=s.mixer?.slots?.map(({type},slot)=>({slot,type:spec.mixer?.types[type]}))
+ const stackable=studio?.open&&!s.patch?.locked?studio.panels?.filter(p=>!p.group&&!p.lock):[]
+ const docking={id:stackable?.filter(p=>!p.stack).map(p=>p.id),with:stackable?.filter(p=>!p.hide).map(p=>p.id)}
+ const routes=s.patch?.trace?.map(({destination,normal,mode,links},dest)=>({
+   dest,destination,normal,mode,links,canReplace:!s.patch.locked
+ }))
+ return {instruction,indexes,docking,diagnostics:spec.diagnostics,colourSpec:spec.colour,mixerSpec:spec.mixer,resonatorSpec:spec.resonator&&{patches:spec.resonator.patches,macros:spec.resonator.macros,actions:spec.resonator.actions},panelSpec:spec.panel,patchSpec:spec.patch,performanceSpec:spec.performance,grooveSpec:spec.groove,access,commands,techniques,cycles,film,hand,terminal,
+   state:{colour:s.colour,mixer:s.mixer,resonator:s.resonator,studio,patch:s.patch&&{...s.patch,trace:routes},performance:s.performance,tape:s.tape,groove:s.groove,transition:s.transition,detectedBpm:s.visualiser.groove?.bpm,live,work,grid,artTarget,filmTarget,editSide,mix,previewMix,muted,black,running,beat,frozen,sound,
      queued:!!s.pending,slots:s.slots.map(Boolean),visualiser:{on,fx,auto,response},
      materials:s.materials.map(({id,kind,frames})=>({id,kind,frames}))}}
 }

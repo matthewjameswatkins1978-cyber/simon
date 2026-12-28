@@ -15,7 +15,13 @@ static class Program {
     static async Task<int> Main(string[] args){
         bool simulate=args.SequenceEqual(new[]{"--test-host","--simulate"});
         bool test=simulate||args.SequenceEqual(new[]{"--test-host"});
+#if LUNA_REHEARSAL
+        // Explicit opt-in test build only. Never opens a performance window.
+        if(!test||simulate||Environment.GetEnvironmentVariable("POST_LUNA_REHEARSAL")!="1")return 2;
+        using var planner=new Planner(false,false);
+#else
         using var planner=new Planner(test,simulate);
+#endif
         Environment.SetEnvironmentVariable("OPENAI_API_KEY",null);
         bool verify=args.SequenceEqual(new[]{"--verify-window"});
         try{
