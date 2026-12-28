@@ -207,7 +207,7 @@ export function colourUI($,grade,send,visible,engine){
   if(!visible(29))return
   const p=grade.read(),length=p.hold/200+p.tail/100
   $('LengthRead').textContent=Math.round(60000*length/grade.bpm)+' ms · '+Math.round(grade.bpm)+' BPM'
-  const gain=20*Math.log10(engine.dynamics.beatGain||1)
+  const gain=Math.round(200*Math.log10(engine.dynamics.beatGain||1))/10||0
   $('GainRead').textContent=(gain>0?'+':'')+gain.toFixed(1)+' dB'
   trace.copyWithin(0,1);trace[163]=playing?grade.peak:0
   chart.clearRect(0,0,820,134)

@@ -28,6 +28,13 @@ const {chromium}=require(process.env.PW||'playwright'),assert=require('node:asse
      connectAssistant('Adapter test',async({text,tools,signal})=>{
        const s=tools.read(),req={version:1,expectedRevision:s.rev,expectedWorkRevision:s.workRevision}
        const run=(action,value)=>tools.run({...req,action,value})
+       if(text==='inspect'){
+         const t=tools.read().patch.trace[4]
+         return [t.destination,t.mode,t.normal,...t.links.map(l=>l.source)].join(' ')
+       }
+       if(text==='route')return (await run('patch',{op:'replace',src:8,dest:4,amount:75,grid:0})).result
+       if(text==='restore')return (await run('patch',{op:'undo',grid:0})).result
+       if(text==='wash')return (await run('colour',{a:196,b:32,wash:71})).result+' '+tools.read().colour.wash
        if(text==='delay'){
          await new Promise(r=>signal.addEventListener('abort',r,{once:true}))
          replies.push(await run('blackout',true))
@@ -57,7 +64,26 @@ const {chromium}=require(process.env.PW||'playwright'),assert=require('node:asse
    assert.match(await command('private'),/outside granted/)
    assert.match(await command('performance'),/outside granted/)
    assert.equal(await p.evaluate(()=>testDesk.state().performance.loop),false)
+   await admitted()
+   assert.match(await command('route'),/outside granted/)
+   assert.match(await command('wash'),/outside granted/)
    await pick('agentScope','full')
+   const ask=async text=>{await admitted();return command(text)}
+   // Enter Studio first so the default audiovisual bank and its normal links are live.
+   await click('studioTab');await click('studioTab')
+   const original=await ask('inspect')
+   assert.match(original,/Zoom normal/)
+   assert.equal(await ask('route'),'applied')
+   assert.match(await ask('inspect'),/Zoom replace .*Orbit/)
+   await click('studioTab')
+   await click('smLock')
+   await click('studioTab')
+   assert.match(await ask('restore'),/lock/i)
+   assert.match(await ask('inspect'),/Zoom replace .*Orbit/)
+   await click('studioTab');await click('smLock');await click('studioTab')
+   assert.equal(await ask('restore'),'applied')
+   assert.equal(await ask('inspect'),original)
+   assert.equal(await ask('wash'),'applied 71')
    await admitted()
    assert.equal(await command('performance'),'applied true')
    await command('change it')

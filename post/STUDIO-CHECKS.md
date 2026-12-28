@@ -17,7 +17,9 @@ Beta 18 development checkpoint. The worklet test renders six drum channels and t
 | A09 | Valid show reload, damaged expression data during playback and while stopped, template swap, Score scene replay and silent startup tested. Full show open requires stopped transport. |
 | A10 | Simulated MIDI notes, macro CC pickup and all-notes release exercised. Physical disconnect and reconnect pending. |
 | A11 | Projector and tape use program canvas. Simultaneous physical display and capture rehearsal pending. |
-| A12 | Commands expose patch and panel operations, trace, lock and undo. End-to-end assistant qualification remains. |
+| A12 | Commands expose patch and panel operations, trace, lock and undo. The in-browser assistant adapter test checks preview-only refusal, full-control replacement, inspector readback, lock refusal, undo and colour control. Real provider and venue qualification remain. |
+
+Use node post/rehearsal.cjs with the path to the snapshot's jam-server.mjs for a timed run. Match the server harness in both trees. It uses a new loopback port, a temporary headless profile, one-bar tape round trip, 100 visible panel moves, 50 audio-to-picture routing changes and 20 workspace switches. POST_REHEARSAL_SECONDS defaults to 1800. Short runs only qualify the harness.
 
 The 30-minute matched stress gate and venue tests are outstanding. Preserve the original show and media. To return to Beta 15, use the previous package or Git revision 07c12b3 and its original show. Avoid opening Beta 16 routes with older builds.
 
