@@ -1200,10 +1200,16 @@ const state=()=>({previousSet:!!previousSet,filmVoices:playingSlices,colour:grad
  displays:{operator:!!ui,program:!!external&&!external.closed,source:[640,360,24],output:[1920,1080]},
  permissions:{input:perform.hasInput(),externalPeer:false},profile:'performance'})
 export const observer=port(actions,state)
-const operator=port(actions,state,humanCommands)
+const recent=[],samples=[]
+const keepDiagnostic=(list,item,n)=>{list.push({at:Date.now(),...item});if(list.length>n)list.shift()}
+const operator=port(actions,state,humanCommands,(action,result)=>{
+ if(result.result==='refused')keepDiagnostic(recent,{action:String(action).slice(0,40),reason:String(result.detail).slice(0,150)},5)
+})
 // Only the trusted host imports this capability. No MessageEvent or HTTP commands.
 export const localOperator=operator
-const assistant=assistantDesk(operator,()=>ui?.querySelector('iframe')?.contentWindow)
+const assistant=assistantDesk(operator,()=>ui?.querySelector('iframe')?.contentWindow,()=>({
+ recent,samples,now:Date.now(),meterOrder:'channels 0..7, FX 1..3, master'
+}))
 // Trusted host adapters only. Do not expose this function over HTTP or to a model.
 export const connectAssistant=assistant.connect
 function shortcuts(e){
@@ -1371,6 +1377,8 @@ setInterval(()=>{
  if(picture.audience||picture.operator)dirty=true
  health=governor.sample({...sensors,pictureFault:!!faultView,lagMs:Math.max(0,t-lastSample-1000),missed:stats.missed,gaps:stats.meter?.gaps??0,
    decodeBacklog:ready&&!loading?0:1,cues:+!!pending})
+ keepDiagnostic(samples,{gaps:health.gaps,missed:health.missed,level:health.level,faultView,
+   peaks:returns.levels().map(v=>+v.toFixed(4))},10)
  lastSample=t
  sampleHost()
  const policy=health.level===0?'Normal':[

@@ -51,10 +51,10 @@ revision conflict, private access, live commit and late action rejection.
 
 ## Windows online planner
 
-Enable OpenAI is opt-in per operator session. The native process reads
+Windows enables Ask Luna when a key is configured. Disconnect restores local shortcuts. The native process reads
 OPENAI_API_KEY at launch and removes it from the process environment
 before starting a browser. Only the loopback host can request a plan.
-The fixed upstream is OpenAI Chat Completions with gpt-5.4-mini and
+The fixed upstream is OpenAI Chat Completions with gpt-6-luna and
 store=false. Submitted words, technique catalog, asset IDs, settings and
 current desk state leave the machine. No continuous telemetry is sent.
 The endpoint accepts same-origin JSON POST with X-POST-Operator set to 1.

@@ -812,7 +812,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
   ['res','Resonator',12,6],['layer1','Layer A',10,4],['layer2','Layer B',10,5]
  ]
  const routes=new Map(destinations.map(row=>[row[0],row]))
- let target='keys',timer,held=new Set(),portStatus='MIDI off'
+ let lastNote=null,target='keys',timer,held=new Set(),portStatus='MIDI off'
  const signal=(text,on=false)=>{
   $('Note').textContent=text;$('Note').title=text;$('Note').classList.toggle('sounding',on)
  }
@@ -872,6 +872,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
   signal(text)
  }
  root.playNote=(key,velocity,b)=>{
+  if(velocity)lastNote={at:Date.now(),key,velocity,target,source:b===null?'Test':'Note input'}
   if(!velocity&&!held.has(key))return
   if(velocity){
    if(by('health').textContent.includes('Preparing')){signal('Preparing audio');return}
@@ -909,7 +910,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  $('Follow').onclick=()=>{const id=src();map.reset();map.select('src',id);if(space!==17)go(17)}
  const resUI=resonatorPanel(doc,send,g,resonator,say)
  if(location.hash==='#studio')toggle()
- return {panel,grading:()=>visible(28),idle:()=>{if(visible(26)||visible(27))rack.tick()},scanning:()=>visible(14)||visible(25),read:()=>({open:!root.hidden,keyboard:{target,input:midiMenu.value,notes:[...held]},space,spaces,panels:names.map((name,id)=>({name,id,...layouts[space]?.[id]}))}),tick(b,running,canvas,draw,motion,analysis,base,slow){
+ return {panel,grading:()=>visible(28),idle:()=>{if(visible(26)||visible(27))rack.tick()},scanning:()=>visible(14)||visible(25),read:()=>({open:!root.hidden,keyboard:{target,input:midiMenu.value,notes:[...held],lastNote,portStatus,status:$('Note').textContent},space,spaces,panels:names.map((name,id)=>({name,id,...layouts[space]?.[id]}))}),tick(b,running,canvas,draw,motion,analysis,base,slow){
   if(root.hidden)return
   const top=doc.querySelector('header').offsetHeight+(by('agentPanel').hidden?0:by('agentPanel').offsetHeight)
   if(root.style.top!==top+'px')root.style.top=top+'px'

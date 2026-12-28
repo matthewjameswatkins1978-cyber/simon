@@ -16,7 +16,7 @@ try {
     if ($LASTEXITCODE) {throw 'Offline build failed'}
     Copy-Item post/desktop/README.txt,post/desktop/Visualiser.cmd $folder
     Copy-Item post/GROOVEBOX.md (Join-Path $folder 'GROOVEBOX.md')
-    Copy-Item post/SPEC-REVIEW.md,post/STUDIO.md,post/Tidal-Glass.json,post/STUDIO-CHECKS.md $folder
+    Copy-Item post/AGENT.md,post/SPEC-REVIEW.md,post/STUDIO.md,post/Tidal-Glass.json,post/STUDIO-CHECKS.md $folder
     Copy-Item THIRD_PARTY_NOTICES.md $folder
     $sdk=([xml](Get-Content post/desktop/POST.csproj -Raw)).Project.ItemGroup.PackageReference.Version
     $cache=if($env:NUGET_PACKAGES){$env:NUGET_PACKAGES}else{Join-Path $HOME '.nuget/packages'}

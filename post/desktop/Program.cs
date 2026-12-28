@@ -21,7 +21,7 @@ static class Program {
         try{
 
             var assembly=Assembly.GetExecutingAssembly();
-            var assets=assembly.GetManifestResourceNames().ToDictionary(n=>n=="worker.js"?"/exhibit/repl-worker.bundle.js":"/post/"+n);
+            var assets=assembly.GetManifestResourceNames().Where(n=>n!="AGENT.md").ToDictionary(n=>n=="worker.js"?"/exhibit/repl-worker.bundle.js":"/post/"+n);
             if(!assets.ContainsKey("/post/runtime.html"))throw new Exception("The embedded show is missing.");
             var health=new HostHealth();
             var builder=WebApplication.CreateSlimBuilder(new WebApplicationOptions{ContentRootPath=AppContext.BaseDirectory});
@@ -67,6 +67,11 @@ static class Program {
                     }catch(System.Text.Json.JsonException){res.StatusCode=400;}
                     finally{viewGate.Release();}
                     return;
+                }
+                if(key=="/agent/status"){
+                    res.Headers.CacheControl="no-store";
+                    if(req.Method!="GET"||req.Headers["X-POST-Operator"].ToString()!="1"){res.StatusCode=403;return;}
+                    await res.WriteAsJsonAsync(planner.Status(),context.RequestAborted);return;
                 }
                 if(key=="/agent/plan"){await planner.Handle(context);return;}
                 if(req.Method!="GET"){res.StatusCode=403;return;}

@@ -1,4 +1,4 @@
-POST   /   0.8.0 beta 22   /   Windows x64
+POST   /   0.8.0 beta 23   /   Windows x64
 
 Extract the entire folder and open POST.exe. Studio opens first. See STUDIO.md.
 POST-Web.html is the same build for offline use with local commands.
@@ -159,8 +159,9 @@ Full control is selected initially. Try these local shortcuts individually.
 Preview only keeps changes private. Cancel ends the instruction without
 undoing actions already taken. Cancel cue clears a scheduled take.
 Local shortcuts use fixed wording. For natural language, the Windows
-host reads OPENAI_API_KEY at launch. Choose Enable OpenAI and then
-Agree and enable. Each submitted instruction can incur API charges.
+host reads OPENAI_API_KEY at launch and offers Ask Luna automatically.
+Run can change live output. Debug is read-only. Each submission can
+incur API charges. POST limits estimated use to USD 0.50 per launch.
 POST sends your words, available commands, desk settings and asset IDs.
 Raw media and terminal history stay local. Disconnect returns to shortcuts.
 A request is independent of previous conversation. Recheck the show after

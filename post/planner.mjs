@@ -6,8 +6,9 @@ function context(s,spec,instruction){
  const {access,techniques,cycles,film,hand,terminal}=spec
  const {live,work,grid,artTarget,filmTarget,editSide,mix,previewMix,muted,black,running,beat,frozen,sound}=s
  const {on,fx,auto,response}=s.visualiser
- return {instruction,resonatorSpec:spec.resonator&&{patches:spec.resonator.patches,macros:spec.resonator.macros,actions:spec.resonator.actions},panelSpec:spec.panel,patchSpec:spec.patch,performanceSpec:spec.performance,grooveSpec:spec.groove,access,commands,techniques,cycles,film,hand,terminal,
-   state:{resonator:s.resonator,studio:s.studio,patch:s.patch,performance:s.performance,tape:s.tape,groove:s.groove,transition:s.transition,detectedBpm:s.visualiser.groove?.bpm,live,work,grid,artTarget,filmTarget,editSide,mix,previewMix,muted,black,running,beat,frozen,sound,
+ const studio=s.studio&&{...s.studio,keyboard:{...s.studio.keyboard,input:undefined,selected:!!s.studio.keyboard?.input}}
+ return {instruction,diagnostics:spec.diagnostics,colourSpec:spec.colour,mixerSpec:spec.mixer,resonatorSpec:spec.resonator&&{patches:spec.resonator.patches,macros:spec.resonator.macros,actions:spec.resonator.actions},panelSpec:spec.panel,patchSpec:spec.patch,performanceSpec:spec.performance,grooveSpec:spec.groove,access,commands,techniques,cycles,film,hand,terminal,
+   state:{colour:s.colour,mixer:s.mixer,resonator:s.resonator,studio,patch:s.patch,performance:s.performance,tape:s.tape,groove:s.groove,transition:s.transition,detectedBpm:s.visualiser.groove?.bpm,live,work,grid,artTarget,filmTarget,editSide,mix,previewMix,muted,black,running,beat,frozen,sound,
      queued:!!s.pending,slots:s.slots.map(Boolean),visualiser:{on,fx,auto,response},
      materials:s.materials.map(({id,kind,frames})=>({id,kind,frames}))}}
 }
@@ -36,11 +37,17 @@ export async function planInstruction({text,tools,signal}){
  const initial=tools.read(),input=context(initial,tools.discover(),text)
  const res=await fetch('/agent/plan',{method:'POST',headers:{'Content-Type':'application/json','X-POST-Operator':'1'},
    body:JSON.stringify(input),signal,cache:'no-store',redirect:'error'})
- if(!res.ok)throw Error(({401:'Check the host API key',403:'Access refused',429:'Busy or rate limited',503:'Set OPENAI_API_KEY and restart POST',504:'Request timed out'})[res.status]||'No usable plan · '+res.status)
- const plan=await res.json(),steps=prepare(plan,input.commands,initial)
+ if(!res.ok)throw Error(({401:'Check the host API key',402:'POST session budget reached',404:'GPT-6 Luna unavailable for this API project',403:'Access refused',429:'Busy or rate limited',503:'Set OPENAI_API_KEY and restart POST',504:'Request timed out'})[res.status]||'No usable plan · '+res.status)
+ const plan=await res.json()
+ if(input.access==='diagnose'){
+   if(signal.aborted)throw Error('Cancelled')
+   if(!Array.isArray(plan.steps)||plan.steps.length||typeof plan.reply!=='string')throw Error('Debug is read-only · no changes made')
+   return plan.reply||'No diagnosis returned'
+ }
+ const steps=prepare(plan,input.commands,initial)
  if(!steps.length)return plan.reply||'No changes'
  // Some desk selectors and cue edits do not bump the live graph revision.
- const deskKey=x=>JSON.stringify([x.pending,x.grid,x.editSide,x.artTarget,x.filmTarget,x.visualiser.on,x.visualiser.auto,x.slots,x.soundSelection,x.performance?.paths,x.performance?.marks,x.performance?.section,x.performance?.loop,x.performance?.recording,x.tape?.slot,x.tape?.occupied])
+ const deskKey=x=>JSON.stringify([x.colour,x.mixer,x.studio?.space,x.studio?.panels,x.pending,x.grid,x.editSide,x.artTarget,x.filmTarget,x.visualiser.on,x.visualiser.auto,x.slots,x.soundSelection,x.performance?.paths,x.performance?.marks,x.performance?.section,x.performance?.loop,x.performance?.recording,x.tape?.slot,x.tape?.occupied])
  if(signal.aborted)throw Error('Cancelled')
  if(deskKey(initial)!==deskKey(tools.read()))throw Error('Desk changed · ask again')
  let expected=initial

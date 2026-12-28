@@ -36,7 +36,7 @@ export function validCommand(action,value){
  return Object.hasOwn(commands,action)&&valid[commands[action]](value)
 }
 // Ports are issued locally by the host. The request cannot declare its own grant.
-export function port(actions,state,allowed=[]){
+export function port(actions,state,allowed=[],report){
  const permits=new Set(allowed)
  const snapshot=()=>structuredClone(state())
  return Object.freeze({
@@ -47,7 +47,8 @@ export function port(actions,state,allowed=[]){
    state:snapshot,
    async send(request){
      const {action,value,expectedRevision,version}=request??{}
-     const reject=detail=>({version:1,result:'refused',detail,revision:state().rev})
+     const record=r=>{report?.(action,r);return r}
+     const reject=detail=>record({version:1,result:'refused',detail,revision:state().rev})
      if(version!==1||typeof action!=='string'||!Object.hasOwn(commands,action))return reject('Unknown command or version')
      if(!permits.has(action))return reject('No grant for '+action)
      if(!validCommand(action,value))return reject('Expected '+commands[action])
@@ -55,7 +56,7 @@ export function port(actions,state,allowed=[]){
      if(!safety&&expectedRevision!==state().rev)return reject('Refresh state before retrying')
      try{
        const r=await actions[action](value)
-       if(r?.result)return structuredClone(r)
+       if(r?.result)return record(structuredClone(r))
        return {version:1,action,result:'applied',revision:state().rev}
      }catch(e){return reject(e.message)}
    }

@@ -5,16 +5,37 @@ import {label,names} from './living.mjs'
 const privateActions=['grooveEdit','grooveBank','groovePreset','grooveUndo','grooveCopy','channel','editSide','stageInk','art','clip','preview','layer','opacity','recallLook']
 const denied=detail=>({result:'refused',detail})
 
-export function assistantDesk(operator,terminal){
+export function deskReport(s,history){
+ const issues=[]
+ if(s.muted)issues.push('Output muted')
+ if(s.black)issues.push('Blackout active')
+ if(s.audioState&&s.audioState!=='running')issues.push('Audio '+s.audioState)
+ if(s.mixer?.master===0)issues.push('Master at zero')
+ const channels=s.mixer?.channels||[],solo=channels.some(c=>c.solo)
+ channels.forEach((c,i)=>{
+   const reason=c.mute?'muted':c.volume===0?'at zero':solo&&!c.solo?'outside solo':null
+   if(reason)issues.push(['Drums','Bass','Keys','Sampler','Layer A','Layer B','Resonator','Backing'][i]+' '+reason)
+ })
+ if(s.dynamics?.failed)issues.push('Compressor fault')
+ for(const k of ['program','operator','audience'])if(s.health.picture?.[k])issues.push(k+' · '+s.health.picture[k])
+ if(!s.health.aiAllowed)issues.push('AI paused under load')
+ const refused=history.recent?.at(-1)
+ if(refused)issues.push('Last refusal · '+refused.action+' · '+refused.reason)
+ return issues.join(' · ')||'No obvious block detected · check the signal and routing'
+}
+
+export function assistantDesk(operator,terminal,diagnostics=()=>({})){
  const windows=typeof location!=='undefined'&&location.hostname==='127.0.0.1'&&new URLSearchParams(location.search).get('host')==='windows'
- let consent=false
+ let consent=false,initial=true
  let attached=null,job=null,doc=null,serial=0
  const $=id=>doc?.getElementById(id)
  function status(text){
    if(!doc)return
    $('agentState').textContent=attached?attached.name:'Local commands'
+   $('commands').textContent=attached?.name==='GPT-6 Luna'?'Ask Luna':'Commands'
    $('agentReply').textContent=text
    $('agentSend').disabled=!!job
+   $('agentDebug').disabled=!!job
    $('agentCancel').disabled=!job
    $('agentDisconnect').hidden=!attached
    $('agentConnect').hidden=!windows||!!attached
@@ -29,7 +50,7 @@ export function assistantDesk(operator,terminal){
    status(reason)
  }
  function disconnect(){
-   cancel();attached=null;consent=false
+   initial=false;cancel();attached=null;consent=false
    if(doc)$('agentVoice').checked=false
    status('Local commands only. No AI connected.')
  }
@@ -40,19 +61,28 @@ export function assistantDesk(operator,terminal){
    status(name+' connected · waiting for your instruction')
    return ()=>{if(attached===connection)disconnect()}
  }
- async function request(input,full){
+ async function request(input,full,debug=/^\s*(why\b|debug\b|diagnose\b|troubleshoot\b|what(?:'s| is) wrong\b)/i.test(input)){
+   initial=false
    const text=input.trim()
    if(!text||text.length>4096)return
    consent=false
    {
      const safety={stop:['stop'],mute:['mute',true],blackout:['blackout',true],'cancel cue':['cancel'],'stop moves':['performanceStop']}[text.toLowerCase().replace(/[.!?]+$/,'')]
-     if(full&&Array.isArray(safety)){
+     if(!debug&&full&&Array.isArray(safety)){
        cancel('Operator override')
        const r=await operator.send({version:1,action:safety[0],value:safety[1],expectedRevision:operator.state().rev})
        return status(r.detail||'Done')
      }
    }
    if(job)return
+   let report,details
+   if(debug){
+     const s=operator.state()
+     details=structuredClone({...diagnostics(),health:s.health,audioState:s.audioState,dynamics:s.dynamics,tempo:s.tempo})
+     report=deskReport(s,details)
+     details.localFindings=report
+     if(!attached||!s.health.aiAllowed)return status(report)
+   }
    if(attached&&!operator.state().health.aiAllowed)return status('Performance under pressure · retry later')
    const controller=new AbortController(),signal=controller.signal
    const actor=attached?.name||'Local commands'
@@ -60,18 +90,20 @@ export function assistantDesk(operator,terminal){
    current.timer=setTimeout(()=>cancel('Instruction timed out'),60000)
    const active=()=>job===current&&!signal.aborted
    const spec=operator.discover()
-   const allowed=full?spec.allowed:privateActions
-   const discover=()=>structuredClone({...spec,allowed:[...allowed,'simon'],commands:{...Object.fromEntries(allowed.map(k=>[k,spec.commands[k]])),simon:'SIMON source text'},
+   if(debug)Object.assign(spec,{diagnostics:details})
+   const allowed=debug?[]:full?spec.allowed:privateActions
+   const discover=()=>structuredClone(debug?{...spec,commands:{},allowed:[],access:'diagnose',terminal:'disabled'}:{...spec,allowed:[...allowed,'simon'],commands:{...Object.fromEntries(allowed.map(k=>[k,spec.commands[k]])),simon:'SIMON source text'},
      values:{route:{side:['a','b'],id:'ink, field or a visual ID in materials'},inkPatch:{side:['a','b'],fx:'copy work.fxA for a or work.fx for b, then edit'},normalized:[0,1],none:'omit value',asset:'ID in materials',files:'host supplied File objects only'},
      access:full?'full':'preview',terminal:full?'SIMON authoring':'pure expressions',techniques:names.map(id=>({id,label:label(id)})),
      request:{version:1,action:'command',value:'command argument',expectedRevision:'rev',expectedWorkRevision:'workRevision'}})
    const read=()=>{
      if(!active())return denied('Instruction closed')
      const s=operator.state()
-     return {...s,assistant:{name:actor,remaining:current.remaining,access:full?'full':'preview'}}
+     return {...s,assistant:{name:actor,remaining:current.remaining,access:debug?'diagnose':full?'full':'preview'}}
    }
    const execute=async req=>{
      if(!active())return denied('Instruction closed')
+     if(debug)return denied('Debug is read-only')
      if(current.busy)return denied('Await the previous action')
      if(current.remaining--<=0)return denied('Instruction budget exhausted')
      const s=operator.state(),action=req?.action
@@ -99,23 +131,46 @@ export function assistantDesk(operator,terminal){
      current.refusal=result.result==='refused'?result.detail||'Command refused':null
      return result
    }
-   status('Working…')
+   status(debug?'Checking · '+report:'Working…')
    try{
      const respond=attached?.respond||localCommands
      const answer=await respond({text,signal,tools:Object.freeze({discover,read,run})})
-     if(active())cancel(String(current.refusal??answer??'Done').slice(0,1024))
-   }catch(e){if(active())cancel(String(e.message||'Assistant failed').slice(0,512))}
+     if(active()){
+       const summary=String(current.refusal??answer??'Done')
+       cancel((debug?report+' · '+summary:summary).slice(0,1024))
+     }
+   }catch(e){if(active())cancel((debug?report+' · ':'')+String(e.message||'Assistant failed').slice(0,512))}
+ }
+ function enableLuna(){
+   connect('GPT-6 Luna',async args=>{
+     try{return await planInstruction(args)}
+     finally{refreshBudget()}
+   })
+   status('Ask Luna about this set or describe a change · API charges apply')
+ }
+ async function refreshBudget(){
+   if(!windows||!doc)return
+   try{
+     const r=await fetch('/agent/status',{headers:{'X-POST-Operator':'1'},cache:'no-store',redirect:'error'})
+     if(!r.ok||!doc)return
+     const {configured,automatic,spent,limit}=await r.json()
+     if(!doc)return
+     $('agentCost').textContent=configured?'~$'+(spent/1e6).toFixed(4)+' / $'+(limit/1e6).toFixed(2):'API key missing'
+     if(initial&&automatic&&configured&&!attached&&!job)enableLuna()
+   }catch{}
  }
  function bind(owner){
    doc=owner
+   refreshBudget()
    $('agentConnect').onclick=()=>{
+     initial=false
      if(!windows||job||attached)return
      if(!consent){
        consent=true
        return status('Sends instructions and desk settings to OpenAI. API charges may apply. Full control can change live output.')
      }
-     connect('OpenAI',planInstruction)
-     status('OpenAI enabled · first request checks access')
+     enableLuna()
+
    }
    $('agentText').oninput=e=>{
      if(e.isComposing||!$('agentVoice').checked)return
@@ -136,6 +191,7 @@ export function assistantDesk(operator,terminal){
      $('agentText').value='Put Living Ink on A, slow it down and take it live'
      $('agentText').focus()
    }
+   $('agentDebug').onclick=()=>request($('agentText').value.trim()||'Check sound, picture, keyboard and recent faults. What should I check first?',false,true)
    $('agentSend').onclick=()=>request($('agentText').value,$('agentScope').value==='full')
    $('agentText').onkeydown=e=>{
      if(!e.isComposing&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();request(e.target.value,$('agentScope').value==='full')}

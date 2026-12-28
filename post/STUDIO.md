@@ -1,4 +1,13 @@
-# POST Studio · Beta 22
+# POST Studio · Beta 23
+
+## Ask Luna
+
+On Windows, a configured OPENAI_API_KEY makes Ask Luna available at launch. Nothing goes to the API until you submit. Use Run for changes or choose Preview only to restrict edits. Try “Give the bass 20% of the delay send and leave everything else alone”. Use Win+H for dictation. Disconnect returns to local shortcuts.
+
+**Debug** reads the desk without permission to run actions. Type a symptom or leave the field blank for a check. Questions starting with “Why” also enter this mode. POST shows local findings alongside Luna’s interpretation. It samples channel, FX and output peaks once a second for the last ten samples and keeps the last five operator refusals. Short transients between readings can be missed. Neither a meter nor a selected MIDI device proves a physical connection. Under load or offline, Debug still gives local checks.
+
+The desktop host embeds AGENT.md at build time and supplies it on every model request. Requests are independent. The session cost display estimates USD using a conservative input rate, reserves one cent for each request with missing usage data and stops accepting requests when the next reservation would exceed $0.50. Restarting resets this local limit. Your API account controls actual billing and credit eligibility.
+
 
 [CLAP hosting roadmap](https://github.com/matthewjameswatkins1978-cyber/simon/blob/post/resonator-integrated/post/CLAP.md) · planned for Windows
 
