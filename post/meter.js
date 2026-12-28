@@ -528,7 +528,7 @@ class Juice extends AudioWorkletProcessor{
   this.drive=p.drive*[.014,.019,.029][mode]
   this.hp=1-Math.exp(-2*Math.PI*2*p.hpf/sampleRate)
   this.attack=1-Math.exp(-8/(sampleRate*[.022,.034,.007][mode]))
-  this.release=1-Math.exp(-8/(sampleRate*[.16,.085,.24][mode]))
+  this.release=1-Math.exp(-8/(sampleRate*[.16,.085,.19][mode]))
   this.threshold=-15-22*amount
   this.slope=amount/(amount+[.42,.23,.13][mode])
   this.powerRate=1-Math.exp(-1/(sampleRate*.004))
