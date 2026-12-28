@@ -19,7 +19,7 @@ const {chromium}=require(process.env.PW||'playwright'),assert=require('node:asse
    if(window===top){
     window.restores=0
     window.chrome??={}
-    window.chrome.webview={postMessage(text){if(text==='post-window-restore')window.restores++}}
+    window.chrome.webview=Object.assign(new EventTarget(),{postMessage(text){if(text==='post-window-restore')window.restores++}})
    }
  })
  await p.goto(url)
