@@ -30,7 +30,7 @@ export function validate(data){
  let last=-1
  for(const e of s.events){
    check(e&&finite(e.b)&&e.b>=0&&e.b>=last&&e.b<s.length&&finite(e.ms)&&e.ms>=0)
-   if(e.key==='pad')check(Number.isInteger(e.row)&&e.row>=0&&e.row<8&&Number.isInteger(e.note)&&e.note>=-12&&e.note<=24&&typeof e.accent==='boolean')
+   if(e.key==='pad')check(Number.isInteger(e.row)&&e.row>=0&&e.row<11&&Number.isInteger(e.note)&&e.note>=-12&&e.note<=24&&typeof e.accent==='boolean')
    else if(e.key==='scene')check(slotOK(e.slot)&&[0,1,4,8,16].includes(e.morph))
    else if(e.key==='macro')check(slotOK(e.slot)&&Number.isInteger(e.value)&&e.value>=0&&e.value<=100)
    else check(targets.includes(e.key)&&unit(e.value))

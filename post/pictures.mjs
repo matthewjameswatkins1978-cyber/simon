@@ -85,7 +85,7 @@ export function pictures(doc,host,run,patch,g,visible,src,dest){
   const now=performance.now()
   if(now<retry||now-prevTime<(slow?185:66))return
   prevTime=now
-  const levels=visible(3)||visible(2)&&dest()<4?g.meters():null
+  const levels=visible(3)||visible(2)&&(dest()<4||dest()>=10)?g.meters():null
   if(visible(3))meters.forEach((meter,i)=>{
    const x=running?Math.max(0,Math.min(1,1+Math.log10(levels[i]+1e-5)/2.5)):0
    meter.style.setProperty('--level',Math.round(x*100)+'%')
@@ -107,7 +107,7 @@ export function pictures(doc,host,run,patch,g,visible,src,dest){
   }
   if(visible(2)){
    const i=src(),d=dest(),p=patch.active.ports[d],l=p.links.find(x=>x.src===i)
-   const a=running?g.signals[i]:0,v=running?(d<4?Math.min(1,levels[d]*1.6):g.modValues[d-4]):0
+   const a=running?g.signals[i]:0,v=running?(d<4||d>=10?Math.min(1,levels[d>=10?d-4:d]*1.6):g.modValues[d-4]):0
    const normal=trace(patch.active,g.state().live)[d].normal
    const linked=p.mode!=='off'&&!patch.active.mute.includes(i)&&((l&&!l.muted)||p.mode==='normal'&&normal===inputs[i])
    flow.clearRect(0,0,480,54)

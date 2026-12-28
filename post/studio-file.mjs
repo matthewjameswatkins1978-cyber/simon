@@ -1,3 +1,4 @@
+import {soundValid} from './instruments.mjs'
 import {initial,validResonance} from './resonance-data.mjs'
 import {pattern,validEdit,sources} from './groove.mjs'
 import {fresh,change,validate} from './patch.mjs'
@@ -27,6 +28,7 @@ export function factory(id,look){
  if(id===1||id===7)for(let dest=4;dest<8;dest++)active=change(active,{op:'off',dest})
  if(id===2){
   for(let i=0;i<4;i++)p.rows[i].level=0
+  for(const row of p.extra)row.level=0
   active.wave=16;active.orbit={hits:3,length:16,rotate:0}
   Object.assign(active.synth[0],{src:8,voice:1,gate:12,mode:1,octave:0,level:28})
   Object.assign(active.synth[1],{src:8,voice:5,gate:5,mode:2,level:23})
@@ -62,7 +64,8 @@ function decode(s){
  return {name:s.name,pcm}
 }
 function validatePattern(p,count){
- check(vector(p?.kit,4,id=>int(id,0,count+3)))
+ check(vector(p?.kit,4,id=>soundValid(id,count)))
+ check(vector(p.extra,3,r=>r&&soundValid(r.sound,count)&&typeof r.muted==='boolean'&&int(r.length,1,16)&&int(r.chance,0,100)&&int(r.level,0,100)&&vector(r.steps,16,n=>int(n,0,3))))
  check(p&&int(p.swing,0,45)&&int(p.transpose,-12,12)&&int(p.backing,0,100))
  check(vector(p.rows,8,r=>r&&int(r.length,1,16)&&int(r.level,0,100)&&int(r.chance,0,100)&&sources.includes(r.route)&&
   validEdit({row:4,key:'release',value:r.release})&&vector(r.steps,16,n=>int(n,0,3))&&

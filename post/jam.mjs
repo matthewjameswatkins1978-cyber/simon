@@ -503,6 +503,7 @@ async function openShow(files){
    prepareFX(draft.live.fx);prepareFX(draft.work.fx);prepareFX(draft.live.fxA);prepareFX(draft.work.fxA)
    if(viz.state.track)viz.select(null)
    if(draft.studio){
+    ui?.getElementById('smRoot')?.onmidireset?.()
     resonator.restore(draft.studio.resonator);patch.restore(draft.studio);grooveBox.restoreBanks(draft.studio);perform.restoreData(draft.studio.performance)
     grooveView?.sync()
    }else grooveBox.legacy()
@@ -938,6 +939,7 @@ async function start(){
  finally{if(token===epoch){starting=false;cueControls();vizSync();refreshMaterials()}}
 }
 function stop(){
+ ui?.getElementById('smRoot')?.onmidireset?.()
  closeRoom()
  patch.stop()
  perform.halt()
@@ -1203,7 +1205,7 @@ function attach(){
  $('tempoInput').onkeydown=e=>{if(e.key==='Enter')e.target.blur()}
  $('tempoTap').onclick=()=>{closeRoom();tempo.tap(audio.currentTime,performance.now()/1000);tempoUI()}
  tape.bind(owner)
- grooveView=groovePanel(owner,send,grooveBox.state,(key,v)=>{const routed=resonator.audition(key,v);grooveBox.audition(key,v,routed&&!!v)},()=>beat(now()),{audio,grabBar,shelf:grooveBox.soundshelf,store:grooveBox.storeSample},perform)
+ grooveView=groovePanel(owner,send,grooveBox.state,(key,v)=>{const routed=resonator.audition(key,v);grooveBox.audition(key,v,routed&&!!v)},()=>beat(now()),{audio,grabBar,preview:grooveBox.audition,shelf:grooveBox.soundshelf,store:grooveBox.storeSample},perform)
  perform.bind(owner)
  assistant.bind(owner)
  viz.bind(owner,send)
@@ -1292,7 +1294,7 @@ function attach(){
  if(shell)owner.defaultView.addEventListener('pagehide',()=>{if(ui===owner){assistant.detach();hold=null;grooveView?.dispose();perform.detach();studio=null;grooveView=null;tray=syncFilm=null;ui=null}},{once:true})
  $('recover').hidden=!shell
  studio=studioView(owner,send,grooveBox,patch,resonator,personal,perform,{
-  invalidate:()=>{dirty=true},fx:privateFx,side:artSide,cue:()=>pending,music:()=>viz.state.music,isInk:()=>usesInk(work,artSide())&&privateFx().enabled,
+  syncSample:()=>grooveView.sampleSync(),invalidate:()=>{dirty=true},fx:privateFx,side:artSide,cue:()=>pending,music:()=>viz.state.music,isInk:()=>usesInk(work,artSide())&&privateFx().enabled,
   liveNames:()=>['a','b'].flatMap(side=>{
    const value=registry.get(paramId).value
    if(!usesInk(live,side)||(side==='a'?value===1:value===0))return []

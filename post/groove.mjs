@@ -1,3 +1,5 @@
+import {extraDrums,oneShot,percussion,drumKits,soundValid} from './instruments.mjs'
+const destinations=[0,1,2,3,10,11,12]
 import {trigger,strength,filtered,sequence,branches,fresh} from './patch.mjs'
 import {renderSynthDrumKit,renderTineEP} from './engine.js'
 
@@ -23,14 +25,24 @@ export function pattern(id=0){
       notes:steps.map(x=>i===3&&x?melodies[id][note++%melodies[id].length]:0),slides:Array(16).fill(false),route:'Steps',release:0}
  })
  const keys={sample:{id:0,root:60,lo:0,hi:1000,reverse:false,slices:false,grit:false,loop:false},voice:0,level:70,steps:Array.from({length:16},()=>({notes:[],gate:4}))}
- return {kit:[0,1,2,3],rows,keys,swing:[0,8,24,0,15][id],backing:id?0:100,transpose:0}
+ const extra=extraDrums()
+ if(id){
+  for(const k of [4,12])extra[0].steps[k]=1
+  extra[1].steps[id===1?14:6]=1
+  extra[2].steps[15]=1
+  extra[0].level=38;extra[1].level=36;extra[2].level=46
+ }
+ return {extra,kit:[0,1,2,3],rows,keys,swing:[0,8,24,0,15][id],backing:id?0:100,transpose:0}
 }
 const releases=[0,.125,.25,.5,1,2,4]
 const controls={length:[1,16],level:[0,100],chance:[0,100],swing:[0,45],backing:[0,100],transpose:[-12,12]}
-export const grooveSpec={releaseBeats:releases,lanes,sources,presets,banks,controls,steps:'1..16',modes:['off','hit','accent','double'],bass:'A1 plus -12..24 semitones'}
+export const grooveSpec={percussion,drumKits,extraRows:[8,9,10],releaseBeats:releases,lanes,sources,presets,banks,controls,steps:'1..16',modes:['off','hit','accent','double'],bass:'A1 plus -12..24 semitones'}
 export function validEdit(v){
- if(!v||!int(v.row,0,7))return false
- if(v.key==='kit')return v.row<4&&int(v.value,0,19)
+ if(!v||!int(v.row,0,10))return false
+ if(v.key==='clearPart')return v.value===true&&(v.row<4||v.row>=8)
+ if(v.key==='drumKit')return int(v.value,0,drumKits.length-1)
+ if(v.row>=8&&!['kit','pad','chance','length','level','rotate'].includes(v.key))return false
+ if(v.key==='kit')return (v.row<4||v.row>=8)&&soundValid(v.value)
  if(v.key==='laySlices')return v.row===3&&v.value===true
  if(v.key==='sample'){
    const s=v.value
@@ -53,8 +65,12 @@ export function validEdit(v){
  return v.key==='pad'?int(v.value,0,3):v.row===3&&(v.key==='note'?int(v.value,-12,24):v.key==='slide'&&typeof v.value==='boolean')
 }
 export function edit(p,v){
- const {row,key,value,step}=v,r=p.rows[row]
- if(key==='kit')p.kit[row]=value
+ const {row,key,value,step}=v,r=row>=8?p.extra[row-8]:p.rows[row]
+ if(key==='clearPart'){r.steps.fill(0);r.slides?.fill(false)}
+ else if(key==='drumKit'){
+   const kit=drumKits[value]
+   for(let i=0;i<3;i++){p.kit[i]=kit[i+1];p.extra[i].sound=kit[i+4]}
+ }else if(key==='kit'){if(row>=8)r.sound=value;else p.kit[row]=value}
  else if(key==='laySlices'){
    p.keys.voice=6;p.keys.sample.slices=true
    p.keys.steps=Array.from({length:16},(_,i)=>({notes:[{key:60+i,velocity:100}],gate:1}))
@@ -65,7 +81,7 @@ export function edit(p,v){
  else if(key==='chord')p.keys.steps[step-1]=structuredClone(value)
  else if(['swing','backing','transpose'].includes(key))p[key]=value
  else if(key==='rotate'){
-   for(const a of [r.steps,r.notes,r.slides]){
+   for(const a of [r.steps,r.notes,r.slides].filter(Boolean)){
      const b=a.slice(0,r.length)
      for(let j=0;j<b.length;j++)a[(j+value+b.length)%b.length]=b[j]
    }
@@ -151,7 +167,7 @@ export function bake(p,i,sample,stepFrames=6000,q=fresh(),link={src:i,amount:100
  if(!r.level||!r.chance||!r.steps.slice(0,r.length).some(Boolean))return null
  const out=new Float32Array(steps*stepFrames)
  for(let k=0;k<steps;k++){
-   const level=filtered(r,link.src,k,link)*link.amount/100*(link.src===i?1:p.rows[i].level/100)
+   const level=filtered(r,link.src,k,link)*link.amount/100*(link.src===(i>=4?i+33:i)?1:(i>=4?p.extra[i-4]:p.rows[i]).level/100)
    if(!level)continue
    const j=k%pitchLength,n=r.steps[k%r.length]===3?2:1
    const pitch=2**((bass.notes[j]+p.transpose)/12)
@@ -168,6 +184,19 @@ export function bake(p,i,sample,stepFrames=6000,q=fresh(),link={src:i,amount:100
    }
  }
  return out
+}
+export function bassPlan(p,q){
+ if(!q.bass.on)return null
+ const row=p.rows[3]
+ const tracks=branches(q,3).map(l=>{
+  const r=sequence(p,q,l.src)
+  return Array.from({length:r.length*(r.chance===100?1:4)*l.every},(_,k)=>{
+   const level=filtered(r,l.src,k,l)*l.amount/100*(l.src===3?1:row.level/100)
+   return r.steps[k%r.length]===3?-level:level
+  })
+ })
+ const notes=row.notes.slice(0,q.pitch||row.length).map(n=>33+n+p.transpose)
+ return {...q.bass,tracks,notes,slides:row.slides.slice(0,notes.length),swing:p.swing*.01,level:row.level}
 }
 export function melodic(p,q){
  return q.synth.map(s=>{
@@ -190,7 +219,7 @@ export function melodic(p,q){
 }
 export function createGroove(audio,bus,patch={active:fresh()}){
  const heldNotes=new Map()
- const signals=new Float32Array(37),modValues=new Float32Array(6)
+ const signals=new Float32Array(40),modValues=new Float32Array(6)
  let observing=false
  let defaults=true
  function studio(){
@@ -214,13 +243,13 @@ export function createGroove(audio,bus,patch={active:fresh()}){
  const writeStep=(b,r)=>{
    const at=b*4,i=cursor(b,work[bank].swing)
    const mid=i+.5+(shift(i,work[bank].swing)+shift(i+1,work[bank].swing))/2
-   return (at>=mid?i+1:i)%work[bank].rows[r].length+1
+   return (at>=mid?i+1:i)%(r>=8?work[bank].extra[r-8]:work[bank].rows[r]).length+1
  }
  function hit({row,write,note,accent},b){
    if(anchor==null)throw Error('Start the transport for performance pads')
-   if(row<4){
-     reader.port.postMessage({hit:true,row,speed:row===3?2**((note+work[bank].transpose)/12):1,
-       gain:(accent?1:.68)*work[bank].rows[row].level/100})
+   if(row<4||row>=8){
+     reader.port.postMessage({hit:true,row:row>=8?row-4:row,speed:row===3?2**((note+work[bank].transpose)/12):1,
+       gain:(accent?1:.68)*(row>=8?work[bank].extra[row-8]:work[bank].rows[row]).level/100})
    }else strikes[row-4]=b
    if(!write)return
    const step=writeStep(b,row)
@@ -235,12 +264,13 @@ export function createGroove(audio,bus,patch={active:fresh()}){
    f.type='lowpass';f.frequency.value=20000;f.Q.value=-3;f.connect(bus)
    return f
  })
- const trims=lanes.slice(0,4).map((_,i)=>{const g=audio.createGain();g.connect(i===3?filters[0]:bus);return g})
+ const trims=destinations.map((_,i)=>{const g=audio.createGain();g.connect(i===3?filters[0]:bus);return g})
  // Passive taps. Nothing is connected back to the mix.
  let taps=null
- const sampleBlock=new Float32Array(2048),peaks=new Float32Array(6)
+ const scopeBlock=new Float32Array(2048)
+ const sampleBlock=new Float32Array(2048),peaks=new Float32Array(9)
  function meters(){
-  if(!taps)taps=[...trims.slice(0,3),...filters,backing].map(output=>{
+  if(!taps)taps=[...trims.slice(0,3),...filters,backing,...trims.slice(4)].map(output=>{
    const meter=audio.createAnalyser()
    meter.fftSize=sampleBlock.length;output.connect(meter)
    return meter
@@ -260,7 +290,7 @@ export function createGroove(audio,bus,patch={active:fresh()}){
    defaults=false
    if(action==='grooveEdit'){
      const key=value.key
-     if(key==='kit'&&value.value>=4&&!soundshelf[value.value-4])throw Error('Select a loaded sample')
+     if(key==='kit'&&value.value>=4&&value.value<20&&!soundshelf[value.value-4])throw Error('Select a loaded sample')
      if(key==='sample'&&!soundshelf[value.value.id-1])throw Error('Choose a loaded sample')
      if((key==='laySlices'||(key==='voice'&&value.value===6))&&!work[bank].keys.sample.id)throw Error('Load a sample first')
    }
@@ -275,14 +305,19 @@ export function createGroove(audio,bus,patch={active:fresh()}){
    if(action==='grooveEdit')edit(work[bank],value)
  }
  function mute({row,on}){
+   if(row>=8){
+    live.extra[row-8].muted=work[liveBank].extra[row-8].muted=on
+    trims[row-4].gain.setTargetAtTime(on?0:1,audio.currentTime,.004);revision++;return
+   }
    mutes[row]=on
    if(row<4)trims[row].gain.setTargetAtTime(on?0:1,audio.currentTime,.004)
  }
  function soundAt(p,i){
-   const id=p.kit?.[i]??i
+   const id=i>=4?p.extra[i-4].sound:p.kit?.[i]??i
+   if(id>=20)return sounds[id]??=oneShot(id)
    if(id<4)return sounds[id]
    const item=soundshelf[id-4]
-   if(!item)return sounds[i]
+   if(!item)return new Float32Array(1)
    if(!item.hit){
     // A one-shot gets a bounded attack/tail. Preserve the full PCM for polyphonic playback.
     const pcm=item.pcm.subarray(0,48000)
@@ -293,22 +328,26 @@ export function createGroove(audio,bus,patch={active:fresh()}){
    return item.hit
  }
  function prepare(snap,q=patch.active){
-   return {...snap,stepSize,q,loops:[0,1,2,3].map(i=>branches(q,i).map(l=>bake(snap.pattern,i,soundAt(snap.pattern,i),stepSize,q,l)).filter(Boolean))}
+   return {...snap,stepSize,q,loops:destinations.map((d,i)=>i===3&&q.bass.on?[]:branches(q,d).map(l=>bake(snap.pattern,i,soundAt(snap.pattern,i),stepSize,q,l)).filter(Boolean))}
  }
  function post(loops){
    if(inFlight>=2){latest=loops;return}
    inFlight++
    reader.port.postMessage({loops,stepSize,anchor:Math.round(anchor*rate)},loops.flat().filter(Boolean).map(x=>x.buffer))
  }
+ let bassSent=null
  function sendLayers(p){
+   const bass=bassPlan(p,patch.active),key=JSON.stringify(bass)
+   if(key!==bassSent){reader.port.postMessage({bass});bassSent=key}
    const layers=melodic(p,patch.active),tag=JSON.stringify(layers)
    if(layersSent!==tag){reader.port.postMessage({layers});layersSent=tag}
  }
  function perform({bank:id,pattern:p,loops,stepSize:preparedSize,q}){
    if(q!==patch.active||preparedSize!==stepSize)loops=prepare({pattern:p}).loops
    if(anchor!=null){
-     const kitKey=JSON.stringify(p.kit)
-     if(kitKey!==kitSent){reader.port.postMessage({kit:[0,1,2,3].map(i=>soundAt(p,i))});kitSent=kitKey}
+     for(let i=0;i<3;i++)trims[i+4].gain.setTargetAtTime(p.extra[i].muted?0:1,audio.currentTime,.004)
+     const kitKey=JSON.stringify([...p.kit,...p.extra.map(x=>x.sound)])
+     if(kitKey!==kitSent){reader.port.postMessage({kit:destinations.map((_,i)=>soundAt(p,i))});kitSent=kitKey}
      post(loops)
      sendLayers(p)
      const signature=JSON.stringify([p.keys,p.swing])
@@ -321,7 +360,7 @@ export function createGroove(audio,bus,patch={active:fresh()}){
    tails.fill(0);liveBank=id;live=p;revision++
  }
  function stop(){
-   heldNotes.clear();kitSent=null;layersSent=null;lastSample=-100;keysSent=null;anchor=null;latest=null;stepSize=6000
+   heldNotes.clear();kitSent=null;bassSent=null;layersSent=null;lastSample=-100;keysSent=null;anchor=null;latest=null;stepSize=6000
    strikes.fill(-100);tails.fill(0);lastMotion=0
    reader?.port.postMessage({stop:true})
  }
@@ -354,7 +393,7 @@ export function createGroove(audio,bus,patch={active:fresh()}){
  }
  let staged
  function audioKey(q){
-   return JSON.stringify([q.pitch,...[0,1,2,3].map(d=>branches(q,d).map(l=>[l,l.src>=8?sequence(live,q,l.src):null]))])
+   return JSON.stringify([q.bass.on,q.pitch,...destinations.map(d=>branches(q,d).map(l=>[l,l.src>=8?sequence(live,q,l.src):null]))])
  }
  function stage(){
    const next=patch.read().queued?.next
@@ -368,7 +407,10 @@ export function createGroove(audio,bus,patch={active:fresh()}){
    post(use?staged.loops:prepare({pattern:live}).loops)
    staged=null
  }
- return {studio,meters,signals,modValues,observe:on=>observing=on,liveKey:()=>Array.from(heldNotes.keys()).at(-1),exportBanks:()=>({bank,liveBank,live,banks:work,mutes}),restoreBanks(data){
+ return {studio,waveform(){
+   if(!taps)meters()
+   taps[3].getFloatTimeDomainData(scopeBlock);return scopeBlock
+ },bassKey(key,velocity){if(reader)reader.port.postMessage({bassKey:true,key,velocity})},meters,signals,modValues,observe:on=>observing=on,liveKey:()=>Array.from(heldNotes.keys()).at(-1),exportBanks:()=>({bank,liveBank,live,banks:work,mutes}),restoreBanks(data){
    defaults=false;undo=[]
    bank=data.bank;liveBank=data.liveBank;live=data.live
    work.splice(0,8,...data.banks)
@@ -378,7 +420,7 @@ export function createGroove(audio,bus,patch={active:fresh()}){
    revision++
  },legacy(){defaults=false},repatch,stage,storeSample,soundshelf,audition,tempo,state,backing,snapshot,prepare,perform,change,mute,hit,stop,init(){
      sounds=kit()
-     reader=new AudioWorkletNode(audio,'post-groove',{numberOfInputs:0,numberOfOutputs:5,outputChannelCount:[1,1,1,1,1]})
+     reader=new AudioWorkletNode(audio,'post-groove',{numberOfInputs:0,numberOfOutputs:8,outputChannelCount:[1,1,1,1,1,1,1,1]})
      reader.port.onmessage=({data})=>{
        if(data.sampleHit){
          intensity=data.sampleHit
@@ -390,7 +432,7 @@ export function createGroove(audio,bus,patch={active:fresh()}){
      }
      reader.port.postMessage({kit:sounds})
      reader.connect(filters[1],4)
-     trims.forEach((g,i)=>reader.connect(g,i))
+     trims.forEach((g,i)=>reader.connect(g,i<4?i:i+1))
      return reader
    },
    start(at){anchor=at;perform(prepare({pattern:live,bank:liveBank}))},

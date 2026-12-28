@@ -1,7 +1,10 @@
+import {bassDefault,validBass} from './instruments.mjs'
+export const percussive=d=>d<4||d>=10
+export const normalSource=d=>d>=10?d+27:d
 // Fixed destinations in this first rack. A route always reads a source, never a destination.
-export const outputs=['Kick','Snare','Hat','Bass','Zoom','Tint','Tilt','Mirror','Bass LP','Keys LP']
-export const inputs=['Kick','Snare','Hat','Bass','Zoom','Tint','Tilt','Mirror','Orbit','Chords','Low','Mid','High','Hit','Wave','Sampler','Path 1 X','Path 1 Y','Path 2 X','Path 2 Y','Path 3 X','Path 3 Y','Path 4 X','Path 4 Y','Light','Motion','Seq A','Seq B','Seq C','Seq D','Keys live','Macro A','Macro B','Macro C','Macro D','Cut','Automation']
-export const trigger=i=>Number.isInteger(i)&&(i>=0&&i<9||i>=26&&i<=29)
+export const outputs=['Kick','Snare','Hat','Bass','Zoom','Tint','Tilt','Mirror','Bass LP','Keys LP','Clap','Open hat','Tom']
+export const inputs=['Kick','Snare','Hat','Bass','Zoom','Tint','Tilt','Mirror','Orbit','Chords','Low','Mid','High','Hit','Wave','Sampler','Path 1 X','Path 1 Y','Path 2 X','Path 2 Y','Path 3 X','Path 3 Y','Path 4 X','Path 4 Y','Light','Motion','Seq A','Seq B','Seq C','Seq D','Keys live','Macro A','Macro B','Macro C','Macro D','Cut','Automation','Clap','Open hat','Tom']
+export const trigger=i=>Number.isInteger(i)&&(i>=0&&i<9||i>=26&&i<=29||i>=37&&i<=39)
 export const blankLane=()=>({steps:Array(16).fill(0),length:16,level:80,chance:100})
 export const normal=()=>({mode:'normal',links:[]})
 const defaults=()=>Array.from({length:4},()=>({value:0,cc:-1}))
@@ -16,14 +19,15 @@ export function cycle(lane){
  const a=lane.steps.slice(0,lane.length)
  return lane.mode===1?a.reverse():lane.mode===2?a.concat(a.slice(1,-1).reverse()):a
 }
-export const fresh=()=>({lanes:lanes(),region:0,macros:defaults(),synth:[{src:-1,voice:3,level:48,gate:2,octave:1,mode:0},{src:-1,voice:1,level:38,gate:6,octave:0,mode:1}],seq:Array.from({length:4},blankLane),film:-1,ports:outputs.map(normal),pitch:0,orbit:{length:12,hits:5,rotate:0},mute:[],wave:4})
-export const compatible=(i,d)=>Number.isInteger(i)&&i>=0&&i<inputs.length&&(d>=4||trigger(i))
+export const fresh=()=>({bass:bassDefault(),lanes:lanes(),region:0,macros:defaults(),synth:[{src:-1,voice:3,level:48,gate:2,octave:1,mode:0},{src:-1,voice:1,level:38,gate:6,octave:0,mode:1}],seq:Array.from({length:4},blankLane),film:-1,ports:outputs.map(normal),pitch:0,orbit:{length:12,hits:5,rotate:0},mute:[],wave:4})
+export const compatible=(i,d)=>Number.isInteger(i)&&i>=0&&i<inputs.length&&(!percussive(d)||trigger(i))
 const int=(v,l,h)=>Number.isInteger(v)&&l<=v&&v<=h
 const check=(v,msg='Invalid patch')=>{if(!v)throw Error(msg)}
 export function validate(p){
+ check(validBass(p?.bass),'Invalid bass')
  check(p&&Array.isArray(p.ports)&&p.ports.length===outputs.length&&int(p.pitch,0,16)&&[1,2,4,8,16,32].includes(p.wave))
  check(int(p.orbit?.length,1,16)&&int(p.orbit.hits,0,p.orbit.length)&&int(p.orbit.rotate,0,15))
- check(Array.isArray(p.mute)&&p.mute.length<=13&&p.mute.every(trigger))
+ check(Array.isArray(p.mute)&&p.mute.length<=16&&p.mute.every(trigger))
  check(Array.isArray(p.seq)&&p.seq.length===4&&p.seq.every(r=>r&&int(r.length,1,16)&&int(r.level,0,100)&&int(r.chance,0,100)&&Array.isArray(r.steps)&&r.steps.length===16&&r.steps.every(n=>int(n,0,3))))
  check(Array.isArray(p.synth)&&p.synth.length===2&&p.synth.every(s=>s&&(s.src===-1||trigger(s.src)||s.src===9)&&int(s.voice,0,5)&&int(s.level,0,100)&&int(s.gate,1,16)&&int(s.octave,-2,2)&&int(s.mode,0,2)),'Check melodic voice')
  check(p.film===-1||trigger(p.film)||[9,30].includes(p.film))
@@ -40,13 +44,16 @@ export function validate(p){
   check(mode!=='replace'||links.length)
   if(d===3)check(links.reduce((sum,l)=>sum+(l.every||1),0)*Math.max(1,p.pitch)<=32,'Shorten the bass pitch cycle or remove a division')
   check(new Set(links.map(l=>l.src)).size===links.length)
-  for(const l of links)check((l.muted===undefined||typeof l.muted==='boolean')&&int(l.start??0,d<4?0:-100,d<4?0:100)&&int(l.curve??0,0,d<4?0:2),'Invalid response')
-  for(const l of links)check(compatible(l.src,d)&&int(l.amount,d<4?0:-100,100)&&[1,2,4,8].includes(l.every)&&typeof l.accent==='boolean'&&(trigger(l.src)||(!l.accent&&l.every===1)),'Incompatible source or transform')
+  for(const l of links)check((l.muted===undefined||typeof l.muted==='boolean')&&int(l.start??0,percussive(d)?0:-100,percussive(d)?0:100)&&int(l.curve??0,0,percussive(d)?0:2),'Invalid response')
+  for(const l of links)check(compatible(l.src,d)&&int(l.amount,percussive(d)?0:-100,100)&&[1,2,4,8].includes(l.every)&&typeof l.accent==='boolean'&&(trigger(l.src)||(!l.accent&&l.every===1)),'Incompatible source or transform')
  })
  return p
 }
 export function change(p,v){
  const q=structuredClone(p),t=q.ports[v.dest]
+ if(v.op==='bass'){
+  check(v.value&&Object.keys(v.value).length&&Object.keys(v.value).every(k=>Object.hasOwn(q.bass,k)),'Unknown bass control')
+  q.bass={...q.bass,...v.value};return validate(q)}
  if(v.op==='lane'){
   check(int(v.slot,0,2))
   q.lanes[v.slot]=structuredClone(v.value)
@@ -106,6 +113,7 @@ export function change(p,v){
  return validate(q)
 }
 export function sequence(p,q,i){
+ if(i>=37)return p.extra[i-37]
  if(i>=26)return q.seq[i-26]
  if(i!==8)return p.rows[i]
  const {length,hits,rotate}=q.orbit
@@ -133,15 +141,15 @@ export function filtered(r,i,k,l){
  return strength(r,i,k)
 }
 export function trace(q,p){
- return q.ports.map((t,d)=>({destination:outputs[d],normal:d>=8?'Open':d<4||p.rows[d].route==='Steps'?inputs[d]:p.rows[d].route,
+ return q.ports.map((t,d)=>({destination:outputs[d],normal:d>=10?inputs[d+27]:d>=8?'Open':d<4||p.rows[d].route==='Steps'?inputs[d]:p.rows[d].route,
   mode:t.mode,links:t.links.map((l,j)=>({...l,source:inputs[l.src],role:j===0&&t.mode==='replace'?'main':'add'}))}))
 }
 export function branches(q,d){
  const t=q.ports[d]
  if(t.mode==='off')return []
- return (t.mode==='normal'?[{src:d,amount:100,every:1}]:[]).concat(t.links).filter(l=>!l.muted&&!q.mute.includes(l.src))
+ return (t.mode==='normal'?[{src:normalSource(d),amount:100,every:1}]:[]).concat(t.links).filter(l=>!l.muted&&!q.mute.includes(l.src))
 }
-export const patchSpec={inputs,outputs,operations:['lane','region','macro','learn','bypass','hold','release','batch','add','replace','remove','edit','off','normal','restore','wave','pitch','mute','orbit','synth','seq','film','undo','cancel','store','recall','lock'],fields:'lane slot 0 velocity 1 gate 2 automation, value {on:boolean,length:1..16,mode:0 forward 1 reverse 2 pendulum,steps:16 integers 0..100 or 1..16 gate}. recall slot 0..3 morph 0/1/4/8/16 beats for visuals and filters. macro slot 0..3 value 0..100, learn slot value -1 unlink or CC 0..119, region value 0 full 1 centre 2 left 3 right 4 top 5 bottom. bypass dest src value boolean. hold like replace, release restores. Visual/filter links start -100..100 to amount with curve 0 linear 1 ease-in 2 ease-out. batch with operations array of up to 32 link edits. Single edits use op, dest (output index), src (input index), amount %, every 1/2/4/8, accent boolean, grid 0/1/4 beats, slot 0..3, requestId optional. Inputs 0..8 and 26..29 accept event filtering and drive voices. pitch value 0 follows bass length or 1..16, orbit value {length,hits,rotate}, seq src 26..29 value {length,level,chance,steps:[16 integers 0..3]}, synth slot 0..1 value {src,voice 0..5,level 0..100,gate 1..16,octave -2..2,mode 0 pitch/1 chord/2 arp}, film value -1 off, 9 chords, 30 live keys or trigger index'}
+export const patchSpec={inputs,outputs,bass:bassDefault(),operations:['bass','lane','region','macro','learn','bypass','hold','release','batch','add','replace','remove','edit','off','normal','restore','wave','pitch','mute','orbit','synth','seq','film','undo','cancel','store','recall','lock'],fields:'bass value partial bass settings, trigger inputs 37..39 route to percussion 10..12. lane slot 0 velocity 1 gate 2 automation, value {on:boolean,length:1..16,mode:0 forward 1 reverse 2 pendulum,steps:16 integers 0..100 or 1..16 gate}. recall slot 0..3 morph 0/1/4/8/16 beats for visuals and filters. macro slot 0..3 value 0..100, learn slot value -1 unlink or CC 0..119, region value 0 full 1 centre 2 left 3 right 4 top 5 bottom. bypass dest src value boolean. hold like replace, release restores. Visual/filter links start -100..100 to amount with curve 0 linear 1 ease-in 2 ease-out. batch with operations array of up to 32 link edits. Single edits use op, dest (output index), src (input index), amount %, every 1/2/4/8, accent boolean, grid 0/1/4 beats, slot 0..3, requestId optional. Inputs 0..8 and 26..29 accept event filtering and drive voices. pitch value 0 follows bass length or 1..16, orbit value {length,hits,rotate}, seq src 26..29 value {length,level,chance,steps:[16 integers 0..3]}, synth slot 0..1 value {src,voice 0..5,level 0..100,gate 1..16,octave -2..2,mode 0 pitch/1 chord/2 arp}, film value -1 off, 9 chords, 30 live keys or trigger index'}
 export function rack(){
  let active=fresh(),queued=null,undo=[],locked=false,scenes=[null,null,null,null],serial=0,last=null
  let fade=null,held=null,preview=null,gesture=null
@@ -159,11 +167,11 @@ export function rack(){
  }
  function command(v,b,running){
   if(v.requestId){check(typeof v.requestId==='string'&&v.requestId.length<=128);if(seen.has(v.requestId)){check(seen.get(v.requestId)===JSON.stringify(v),'Request ID conflict');return 'Already received'}}
-  check(!locked||['lock','recall','cancel','release','macro'].includes(v.op),'Perform lock is on')
+  check(!locked||['lock','recall','cancel','release','macro','bass'].includes(v.op),'Perform lock is on')
   const grid=v.grid??(running?1:0)
   check([0,1,4].includes(grid))
   const morph=v.morph??0
-  check(!morph||v.op==='recall'&&[1,4,8,16].includes(morph),'Choose 1, 4, 8 or 16 beats')
+  check(morph===0||v.op==='recall'&&[1,4,8,16].includes(morph),'Choose 1, 4, 8 or 16 beats')
   if(v.op==='macro'&&queued){
    check(!grid,'Use immediate control while a scene is queued')
    const changed=change(active,v)
@@ -188,7 +196,7 @@ export function rack(){
    let next=v.op==='batch'?v.operations.reduce(change,active):v.op==='undo'?undo.at(-1):v.op==='recall'?scenes[v.slot]:v.op==='load'?validate(structuredClone(v.value)):change(active,v)
    check(next,'Nothing to undo')
    if(grid&&running){queued={next,scene:v.op==='recall'?v.slot:null,at:(Math.floor(b/grid)+1)*grid,morph,back:v.op==='undo'};serial++}
-   else commit(next,b,v.op==='undo',v.op==='macro'&&Number.isSafeInteger(v.gesture)?v.slot+':'+v.gesture:null,running?morph:0)
+   else commit(next,b,v.op==='undo',['macro','bass'].includes(v.op)&&Number.isSafeInteger(v.gesture)?v.op+':'+v.slot+':'+v.gesture:null,running?morph:0)
   }
   if(v.requestId){seen.set(v.requestId,JSON.stringify(v));if(seen.size>256)seen.delete(seen.keys().next().value)}
   return queued&&v.op!=='macro'?'Queued beat '+queued.at:'Applied'

@@ -115,8 +115,8 @@ export function validValue(path,v){
 }
 export function validResonance(v){
  return !!v&&typeof v.enabled==='boolean'&&typeof v.arp==='boolean'&&patches.includes(v.patch)&&
-  [[v.level,0,100],[v.octave,-2,2],[v.src,-1,29],[v.sample,0,16],[v.root,24,96],[v.gate,1,16]].every(([a,l,h])=>Number.isInteger(a)&&a>=l&&a<=h)&&
-  (v.src<=9||v.src>=26)&&!!v.controls&&Object.entries(v.controls).every(([p,x])=>validValue(p,x))
+  [[v.level,0,100],[v.octave,-2,2],[v.src,-1,39],[v.sample,0,16],[v.root,24,96],[v.gate,1,16]].every(([a,l,h])=>Number.isInteger(a)&&a>=l&&a<=h)&&
+  (v.src<=9||v.src>=26&&v.src<=29||v.src>=37)&&!!v.controls&&Object.entries(v.controls).every(([p,x])=>validValue(p,x))
 }
 export const resonanceSpec={patches,macros,catalog,actions:'resonator {op:set,values:partial config} or {op:control,path,value} or {op:note,key,velocity} or {op:panic}. src -1 keyboard, 0..8 steps or orbit, 9 chord roll, 26..29 free sequences. octave -2..2. level 0..100. gate 1..16. sample 1..16 or 0 built-in.'}
 

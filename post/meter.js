@@ -1,8 +1,78 @@
 // Fixed playback port. Baby Sound prepares PCM outside the callback.
 // All cursors use the very same audio frame that anchors Connect.
+// Two band-limited oscillators, sub and a four-stage resonant low pass.
+function saw(t,dt){
+ let y=2*t-1
+ if(t<dt){const w=t/dt-1;y+=w*w}
+ else if(t>1-dt){const w=(t-1)/dt+1;y-=w*w}
+ return y
+}
+class BassVoice{
+ constructor(){
+  this.phase=this.phase2=this.sub=this.a=this.b=this.c=this.d=this.amp=this.env=this.target=this.vol=0
+  this.freq=55;this.last=-1;this.key=null;this.end=0
+ }
+ strike(note,level,end,slide=false){
+  this.target=440*2**((note+12*this.plan.octave-69)/12)
+  this.vol=level;this.end=end
+  if(!slide||!this.amp){this.freq=this.target;this.env=1}
+ }
+ live(note,velocity){
+  if(!this.plan)return
+  if(!velocity){this.key=null;this.end=-1;return}
+  this.strike(note,velocity/127*this.plan.level/100,Infinity,this.key!=null);this.key=note
+ }
+ render(reader,dst,start){
+  const p=this.plan
+  if(!p)return
+  const blend=p.blend*.01,detune=2**(p.detune/4800),sub=p.sub*.01,drive=1+p.drive*.04
+  const fall=Math.exp(-1/(48000*(.024+.72*(p.decay*.01)**2)))
+  const glide=1-Math.exp(-1/(1+11520*(p.glide*.01)**2))
+  const resonance=p.resonance*.035,base=50*2**(p.cutoff*.066)
+  let g=0
+  for(let j=start;j<dst.length;j++){
+   const at=reader.position(currentFrame+j),n=Math.floor(at)
+   const step=n-((n&1)&&at-n<p.swing?1:0)
+   const length=1+(step&1?-p.swing:p.swing)
+   const fraction=(at-step-(step&1?p.swing:0))/length
+   const index=step*2+(fraction>=.5?1:0)
+   if(index!==this.last){
+    this.last=index
+    if(this.key==null){
+     let level=0,twice=false
+     for(let z=0;z<p.tracks.length;z++){
+      const track=p.tracks[z],value=track[step%track.length]
+      if((index&1)&&value>=0)continue
+      if(Math.abs(value)>level){level=Math.abs(value);twice=value<0}
+     }
+     if(level){
+      const k=step%p.notes.length
+      const tied=p.slides[k]&&(!twice||index&1)
+      this.strike(p.notes[k],level,tied?at+length+.015:at+length*(twice?.5:1)*Math.max(.04,p.gate*.01),step>0&&p.slides[(step+p.notes.length-1)%p.notes.length]&&!(index&1))
+     }
+    }
+   }
+   this.amp+=((at<this.end?this.vol:0)-this.amp)*(at<this.end?.009:.002)
+   if(this.amp<.00001){this.amp=0;continue}
+   this.freq+=(this.target-this.freq)*glide
+   const dt=Math.min(.24,this.freq/48000)
+   this.phase=(this.phase+dt)%1;this.phase2=(this.phase2+dt*detune)%1;this.sub=(this.sub+.5*dt)%1
+   const a=saw(this.phase,dt)
+   const x=p.shape===1?a-saw((this.phase+.5)%1,dt):p.shape===2?1-4*Math.abs(this.phase-.5):a
+   const input=x*(1-blend)+saw(this.phase2,dt*detune)*blend+sub*Math.sin(this.sub*6.2831853)
+   this.env*=fall
+   if(!(j&7)||!g)g=1-Math.exp(-.0001309*Math.min(6700,base*(1+this.env*p.env*.19)))
+   const y=Math.tanh(input*drive-this.d*resonance)
+   this.a+=g*(y-this.a);this.b+=g*(this.a-this.b)
+   this.c+=g*(this.b-this.c);this.d+=g*(this.c-this.d)
+   dst[j]+=this.d*this.amp*.42
+  }
+ }
+}
 class GrooveReader extends AudioWorkletProcessor{
  constructor(){
    super()
+   this.bass=new BassVoice()
    this.anchor=-1
    this.size=this.previousSize=6000;this.map=null
    this.loops=[null,null,null,null]
@@ -26,6 +96,11 @@ class GrooveReader extends AudioWorkletProcessor{
      attack:1/(48000*a),decay:Math.exp(-1/(48000*d)),sustain:s,release:Math.exp(-4/(48000*r))
    }))
    this.port.onmessage=({data})=>{
+     if('bass' in data){
+       if(!data.bass)this.bass=new BassVoice()
+       this.bass.plan=data.bass;return
+     }
+     if(data.bassKey){this.bass.live(data.key,data.velocity);return}
      if(data.pcm){this.samples[data.id]=data.pcm;return}
      if(data.layers){
        this.layers=data.layers
@@ -45,7 +120,7 @@ class GrooveReader extends AudioWorkletProcessor{
      if(data.kit){this.kit=data.kit;return}
      if(data.tempo){this.map=data.tempo;return}
      if(data.stop){
-       this.lastStep=-1;this.part=null;this.layers=[]
+       this.bass=new BassVoice();this.lastStep=-1;this.part=null;this.layers=[]
        for(const v of this.voices)v.gain=0
        this.map=null
        this.anchor=-1
@@ -59,6 +134,9 @@ class GrooveReader extends AudioWorkletProcessor{
        this.anchor=data.anchor
        this.port.postMessage(1)
      }else if(data.hit&&this.anchor>=0){
+       if(data.row===3&&this.bass.plan){
+        this.bass.strike(33+12*Math.log2(data.speed),data.gain,this.position(currentFrame)+1);return
+       }
        const h=this.hits[this.index++%16]
        h.row=data.row;h.t=0;h.gain=data.gain;h.speed=data.speed
      }
@@ -169,8 +247,8 @@ class GrooveReader extends AudioWorkletProcessor{
    if(this.anchor<0)return true
    const n=out[0][0].length,pos=currentFrame-this.anchor
    if(this.part&&out[4]?.[0])this.chords(out[4][0],Math.max(0,-pos))
-   for(let row=0;row<4;row++){
-     const dst=out[row][0],a=this.loops[row],b=this.old[row]
+   for(let row=0;row<this.loops.length;row++){
+     const dst=out[row<4?row:row+1][0],a=this.loops[row],b=this.old[row]
      if(!a&&!b)continue
      for(let j=Math.max(0,-pos);j<n;j++){
        const steps=this.position(currentFrame+j)
@@ -178,6 +256,7 @@ class GrooveReader extends AudioWorkletProcessor{
        dst[j]=j<this.fade?x+(this.sample(b,steps,this.previousSize)-x)*(this.fade-j)/192:x
      }
    }
+   if(this.bass.plan)this.bass.render(this,out[3][0],Math.max(0,-pos))
    if(this.fade>0){
      this.fade=Math.max(0,this.fade-n)
      if(!this.fade)this.old.fill(null)
@@ -185,7 +264,7 @@ class GrooveReader extends AudioWorkletProcessor{
    for(let i=0;i<16;i++){
      const h=this.hits[i]
      if(!h.gain)continue
-     const src=this.kit[h.row],dst=out[h.row][0]
+     const src=this.kit[h.row],dst=out[h.row<4?h.row:h.row+1][0]
      for(let j=0;j<n;j++){
        const k=Math.floor(h.t)
        if(k>=src.length-1){h.gain=0;break}

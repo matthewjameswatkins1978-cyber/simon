@@ -1,4 +1,13 @@
-# POST Studio · Beta 17
+# POST Studio · Beta 18
+
+## The instruments
+
+Instruments opens Band with a live program monitor, the six-part drum machine, the sampler, the bass synth and Resonator further down. Choose Drums, Bass, Sampler or Resonator in the workspace menu to focus. Each panel can be moved, resized, hidden and locked independently. The same instrument plays in every view.
+
+- **Drums** has six sound slots and 16 buttons per row. The first three share Kick, Snare and Hat in Patterns. Clap, Open hat and Tom are additional clocked lanes. These names identify destinations even after changing their sounds. Choose one of four kits and press Load kit, or assign one of 16 built-in sounds or a shelf sample per part. Each pad auditions the live sound. Click a step to write or clear it. Shift adds an accent. Double repeats a hit. Select a row for level, probability and length. M silences its audio while links can still drive pictures. Bass has its own channel.
+- **Bass** is monophonic. Select a preset or shape the two oscillators, sub, glide, four-stage resonant filter, envelope and drive. The scope reads the filtered output. Write notes on the piano roll. Select another register to reach other pitches. A second click removes a note. Slide connects a note to the next step. The independent pitch loop can have a different length from the rhythm. Use MIDI to connect, select the device, then enable KeyStep. Record writes pitches and accents on the nearest sixteenth. Held notes use last-note priority. Notes outside the roll fold by octaves. Record does not capture note-off duration. Gate sets the duration.
+- **Sampler** imports audio or grabs a bar of the mix. Drag the trim controls, choose Keys or 16 slices, reverse, loop or reduce the resolution. Lay 16 replaces the chord sequence with slice triggers. The shelf is shared with the drum machine and Resonator. Drum one-shots use the first second.
+- **Resonator** is the separate polyphonic synth. The two additional Synth layers remain available for stacked instruments.
 
 ## One window for POST
 

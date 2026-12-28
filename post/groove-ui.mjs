@@ -112,7 +112,14 @@ export function groovePanel(doc,send,read,audition,beatNow,sampleTools,perform){
    if(keys.sample.id&&keys.voice!==6)edit('voice',6)
  })
  sampleButton.id='gbSampler'
- const sampleSync=sampler(doc,sampleTools,read,edit,key=>{
+ const docked=()=>$('sampler').parentElement.id==='smSampleDock'
+ const sampleSync=sampler(doc,sampleTools,read,(key,value,r=3,s=0)=>docked()?send(read().bank===read().liveBank?'grooveLiveEdit':'grooveEdit',{row:r,key,value,step:s+1}):edit(key,value,r,s),key=>{
+   if(docked()){
+    if(!playingNow){$('spStatus').textContent='Press Start for sound';return}
+    sampleTools.preview(key,105)
+    setTimeout(()=>sampleTools.preview(key,0),240)
+    return
+   }
    if(!playingNow&&!armed){midiStatus('Start or Step in');return}
    if(held.has(key))return
    midiChord(144,key,100)
@@ -244,9 +251,9 @@ export function groovePanel(doc,send,read,audition,beatNow,sampleTools,perform){
  }
  function drawRoll(work){
    grid.hidden=notesOpen;roll.hidden=!notesOpen||sampling
-   $('sampler').hidden=!sampling
+   $('sampler').hidden=!sampling&&!docked()
    sampleButton.setAttribute('aria-pressed',sampling)
-   if(sampling)sampleSync()
+   if(sampling||docked())sampleSync()
    $('gbOctaves').hidden=!notesOpen
    $('gbNotes').textContent=poly?'Bass':notesOpen?'All parts':'Notes'
    $('gbNotes').setAttribute('aria-pressed',notesOpen&&!poly)
@@ -322,6 +329,8 @@ export function groovePanel(doc,send,read,audition,beatNow,sampleTools,perform){
    const studio=$('smRoot')
      if(studio&&!studio.hidden){
        const kind=status&240
+       if(kind===176&&(key===120||key===123))studio.onbasskey?.(null,0)
+       if(playingNow&&key>=24&&key<=96&&(kind===128||kind===144)&&studio.onbasskey?.(key,kind===128?0:velocity,beatNow()))return
        if(kind===176&&(key===120||key===123))audition(null,0)
        if(playingNow&&key>=24&&key<=96&&(kind===128||kind===144))audition(key,kind===128?0:velocity)
        return
@@ -460,5 +469,5 @@ export function groovePanel(doc,send,read,audition,beatNow,sampleTools,perform){
    })
  }
  sync()
- return {sync,tick,transport,play,leave,dispose}
+ return {sync,tick,transport,play,leave,dispose,sampleSync}
 }
