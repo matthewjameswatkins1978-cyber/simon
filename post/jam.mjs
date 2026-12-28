@@ -1215,7 +1215,11 @@ const assistant=assistantDesk(operator,()=>ui?.querySelector('iframe')?.contentW
 // Trusted host adapters only. Do not expose this function over HTTP or to a model.
 export const connectAssistant=assistant.connect
 function shortcuts(e){
- if(e.code==='Escape')assistant.cancel()
+ if(e.code==='Escape'){
+  assistant.cancel()
+  if(!e.repeat&&!document.fullscreenElement&&!e.view?.document?.fullscreenElement)
+   setTimeout(()=>{if(!e.defaultPrevented&&!e.postHandled)window.chrome?.webview?.postMessage('post-window-restore')})
+ }
  if(!e.ctrlKey||!e.altKey||e.repeat)return
  if(/^Digit[1-4]$/.test(e.code)&&!viz.state.on&&!e.target?.matches?.('input,textarea,select,[contenteditable]')){
    e.preventDefault()

@@ -1,4 +1,4 @@
-import {shown,tabs,selectTab,attach,detach,syncTabs,checkTabs} from './docking.mjs'
+import {panelBounds,resizeBox,snapBox,ordered,reorder,rackBounds,shown,tabs,selectTab,attach,detach,syncTabs,checkTabs} from './docking.mjs'
 import {colourHTML,impactHTML,colourUI} from './colour.mjs'
 import {wiringHTML,connectionView} from './connections.mjs'
 import {rackHTML,rackUI,glueHTML} from './rack.mjs'
@@ -71,8 +71,31 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  '<small>Records macros, routing scene recalls, pads and desk controls. Replay uses the current scene slots.</small>',
  galleryHTML,effectsHTML,cueHTML,'<div id="smTapeDock"></div>',drumsHTML,'<div id="smSampleDock"></div>',bassHTML,wiringHTML,rackHTML,glueHTML,colourHTML,impactHTML
  ]
- root.innerHTML='<div id="smTools">'+choices('Space',spaces)+btn('GradeView','Colour + Beat')+btn('MapView','Connections')+btn('RackView','Mixer / FX')+btn('Pictures','Pictures')+btn('Band','Instruments')+'<div id="smQuick">'+[13,15,14,4].map(i=>'<button data-space="'+i+'">'+spaces[i]+'</button>').join('')+'</div>'+choices('Mode',['Snap','Free','Rack'])+choices('Show',['Panels +',...names])+btn('Layout','Reset view')+btn('BackView','↶')+btn('ExportView','View ↓')+btn('ImportView','↑')+'<input type="file" hidden id="smViewFile" accept=".postview,.json">'+'<i></i>'+choices('GridTime',['Now','Next beat','Next bar'])+btn('Undo','Undo link')+btn('Cancel','Cancel')+btn('Lock','Perform lock')+btn('Panic','Panic')+btn('Close','Desk ↗')+'</div><div id="smStage">'+names.map((n,i)=>'<div class="smBox" id="smBox'+i+'"><div class="smHead" tabindex="0"><b class="smTabsMenu" role="button" tabindex="0" title="Add or split tabs" aria-label="Manage tabs for '+n+'">'+String(i+1).padStart(2,'0')+' +</b> '+n+'<i></i><button title="Lock position">◇</button><button title="Collapse">−</button><button title="Hide">×</button><button class="smGroup" title="Group panels for moving, locking and collapsing together">·</button></div><div class="smTabs" hidden></div><div class="smBody">'+bodies[i]+'</div><div class="smGrip"></div></div>').join('')+'</div><div id="smFoot"><button id="smConnect">MIDI</button><select id="smPort" aria-label="Keyboard input"></select><span>→</span><select id="smTarget" aria-label="Keyboard destination"></select><button id="smTestNote">Test ♪</button><span id="smNote" role="status">Select an instrument</span><b id="smMsg"  role="status">Ready · click a row name to patch it</b><i></i><span id="smStatus"></span></div>'
+ root.innerHTML='<div id="smTools">'+choices('Space',spaces)+btn('GradeView','Colour + Beat')+btn('MapView','Connections')+btn('RackView','Mixer / FX')+btn('Pictures','Pictures')+btn('Band','Instruments')+'<div id="smQuick">'+[13,15,14,4].map(i=>'<button data-space="'+i+'">'+spaces[i]+'</button>').join('')+'</div>'+choices('Mode',['Snap','Free','Rack'])+btn('Show','Panels ⌕')+btn('Layout','Reset view')+btn('BackView','↶')+btn('ExportView','View ↓')+btn('ImportView','↑')+'<input type="file" hidden id="smViewFile" accept=".postview,.json">'+'<i></i>'+choices('GridTime',['Now','Next beat','Next bar'])+btn('Undo','Undo link')+btn('Cancel','Cancel')+btn('Lock','Perform lock')+btn('Panic','Panic')+btn('Close','Desk ↗')+'</div><div id="smStage">'+names.map((n,i)=>'<div class="smBox" id="smBox'+i+'"><div class="smHead" tabindex="0"><b class="smTabsMenu" role="button" tabindex="0" title="Add or split tabs" aria-label="Manage tabs for '+n+'">'+String(i+1).padStart(2,'0')+' +</b> '+n+'<i></i><button title="Lock position">◇</button><button title="Collapse">−</button><button title="Hide">×</button><button class="smGroup" title="Group panels for moving, locking and collapsing together">·</button></div><div class="smTabs" hidden></div><div class="smBody">'+bodies[i]+'</div><div class="smGrip"></div></div>').join('')+'</div><div id="smFoot"><button id="smConnect">MIDI</button><select id="smPort" aria-label="Keyboard input"></select><span>→</span><select id="smTarget" aria-label="Keyboard destination"></select><button id="smTestNote">Test ♪</button><span id="smNote" role="status">Select an instrument</span><b id="smMsg"  role="status">Ready · click a row name to patch it</b><i></i><span id="smStatus"></span></div>'
  const stage=$('Stage'),history=[]
+ let focus=-1,scrollBefore=0
+ const lines=doc.createElement('div')
+ lines.className='smGuides';stage.append(lines)
+ function focusPanel(id){
+  if(drag)return
+  if(focus<0)scrollBefore=stage.scrollTop
+  focus=focus===id?-1:id
+  arrange()
+  stage.scrollTop=focus<0?scrollBefore:0
+  if(focus>=0)say('Focus · double-click the title or press Escape to return')
+ }
+ function rackMove(p,to){
+  if(!to||p===to||p.lock||to.lock||patch.locked)return
+  before();reorder(layout(),p,to);arrange();save()
+ }
+ function pin(p){
+  if($('Mode').value!=='2')return
+  const slots=rackBounds(layout(),stage.clientWidth)
+  for(const q of members(p)){
+   const b=slots.get(q)
+   if(b){q.x=b.x;q.y=b.y}
+  }
+ }
  $('ImportView').title='Open a saved .postview layout'
  $('ExportView').title='Save all workspace positions and locks'
  $('BackView').title='Undo the last panel change'
@@ -234,6 +257,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
    while(view.length<names.length)view.push({x:8,y:8,w:560,h:300,z:1,hide:true,mini:false,lock:false})
    for(const o of view)if(!o||![undefined,0,1,2,3,4].includes(o.group)||!['x','y','w','h','z'].every(f=>Number.isFinite(o[f])&&Math.abs(o[f])<1e6)||!['lock','mini','hide'].every(f=>typeof o[f]==='boolean'))throw Error('Invalid panel')
    checkTabs(view)
+   if(![undefined,0,1,2].includes(view[0].layoutMode))throw Error('Unknown layout mode')
   }
   for(const view of Object.values(all))for(const p of view){
    if(p.group&&view.some(o=>o.group===p.group&&o.lock))p.lock=true
@@ -296,21 +320,25 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
   dockTape();dockSampler()
   g.observe(!root.hidden&&[2,5,6,14,25].some(id=>shown(layout()[id])))
   graphics.invalidate()
-  let rackY=8,rackX=8,rackH=0
-  const rack=$('Mode').value==='2'
+  if(focus>=0&&!shown(layout()[focus]))focus=-1
+  const rects=$('Mode').value==='2'?rackBounds(layout(),stage.clientWidth):null
+  const split=focus>0&&shown(layout()[0])&&!layout()[0].mini?Math.max(240,Math.floor(stage.clientWidth*.29)):0
+  stage.classList.toggle('smFocused',focus>=0)
+  $('Mode').disabled=patch.locked
   layout().forEach((p,i)=>{
    const el=$('Box'+i)
-   el.hidden=!shown(p)
+   el.hidden=!shown(p)||focus>=0&&i!==focus&&!(split&&i===0)
    if(el.hidden)return
    paintTabs(el,p,i)
    high=Math.max(high,p.z)
-   const w=clamp(p.w,232,Math.max(stage.clientWidth-16,232)),h=p.mini?34:clamp(p.h,100,1800)
-   let x=clamp(p.x,0,Math.max(0,stage.clientWidth-w)),y=Math.max(0,p.y)
-   if(rack&&!p.lock){
-    if(rackX+w>stage.clientWidth){rackX=8;rackY+=rackH+8;rackH=0}
-    x=rackX;y=rackY;rackX+=w+8;rackH=Math.max(rackH,h)
+   let {x,y,w,h}=rects?.get(p)??panelBounds(p,stage.clientWidth)
+   if(focus>=0){
+    x=8+(i===0?0:split);y=8
+    w=i===0&&split?split-8:stage.clientWidth-16-(i===0?0:split)
+    h=i===0&&split?Math.floor(w*.5625)+82:stage.clientHeight-16
    }
    Object.assign(el.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',zIndex:p.z})
+   el.classList.toggle('smMini',p.mini&&focus<0)
    el.classList.toggle('smLocked',!!p.lock||patch.locked)
    const groupButton=el.querySelector('.smGroup')
    groupButton.textContent=p.group?'ABCD'[p.group-1]:'·'
@@ -320,21 +348,34 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
   })
  }
  function reveal(i){
+  focus=-1
   const p=layout()[i]
-  if(patch.locked||p.lock)return
+  if(patch.locked||p.lock){
+   if(p.hide||!shown(p)&&patch.locked)return say('Unlock to reveal '+names[i])
+   if(p.stack)selectTab(layout(),p)
+   arrange()
+   $('Box'+i).scrollIntoView({block:'nearest'})
+   $('Box'+i).firstElementChild.focus({preventScroll:true})
+   return
+  }
   before();selectTab(layout(),p);p.hide=p.mini=false;p.z=++high;arrange();save()
   $('Box'+i).scrollIntoView({block:'nearest'})
+  $('Box'+i).firstElementChild.focus({preventScroll:true})
  }
- function resetSpace(){if(picker.matches(':popover-open'))picker.hidePopover();if(patch.read().held)release();space=+$('Space').value;lastStep=-1;stage.scrollTop=0;$('GradeView').classList.toggle('active',space===19);$('MapView').classList.toggle('active',space===17);$('RackView').classList.toggle('active',space===18);$('Pictures').classList.toggle('active',space===11);$('Band').classList.toggle('active',space===16)
+ function resetSpace(){endDrag(true);focus=-1;if(picker.matches(':popover-open'))picker.hidePopover();if(patch.read().held)release();space=+$('Space').value;$('Mode').value=layout()[0].layoutMode??0;lastStep=-1;stage.scrollTop=0;$('GradeView').classList.toggle('active',space===19);$('MapView').classList.toggle('active',space===17);$('RackView').classList.toggle('active',space===18);$('Pictures').classList.toggle('active',space===11);$('Band').classList.toggle('active',space===16)
   for(const button of $('Quick').children)button.classList.toggle('active',+button.dataset.space===space)
   arrange()}
  $('Space').onchange=resetSpace
  $('Quick').onclick=e=>{if(e.target.dataset.space){$('Space').value=e.target.dataset.space;resetSpace()}}
  $('Band').onclick=()=>{$('Space').value=space===16?0:16;resetSpace()}
  $('Pictures').onclick=()=>{$('Space').value=space===11?0:11;resetSpace()}
- $('Show').onchange=e=>{if(+e.target.value)reveal(+e.target.value-1);e.target.value='0'}
- $('Mode').onchange=()=>{if(patch.locked)$('Mode').value=0;arrange()}
- $('Layout').onclick=()=>{if(!patch.locked){before();layouts[space]=defaults().map((v,i)=>layout()[i].lock?layout()[i]:v);if(!layout().some(p=>p.lock))automatic.add(space);arrange();save()}}
+ $('Show').title='Find any panel in this workspace · Ctrl + K'
+ $('Show').onclick=()=>openTabs(-1,$('Show'))
+ $('Mode').onchange=()=>{
+  if(patch.locked)return
+  before();layout()[0].layoutMode=+$('Mode').value;focus=-1;arrange();stage.scrollTop=0;save()
+ }
+ $('Layout').onclick=()=>{if(!patch.locked){before();layouts[space]=defaults().map((v,i)=>layout()[i].lock?layout()[i]:v);if(!layout().some(p=>p.lock))automatic.add(space);$('Mode').value=layout()[0].layoutMode??0;focus=-1;arrange();save()}}
  $('BackView').onclick=()=>{if(!patch.locked&&history.length){const [s,p]=history.pop();automatic.delete(s);layouts[s]=p;$('Space').value=s;resetSpace();save()}}
  const members=p=>layout().filter(o=>o===p||p.stack&&o.stack===p.stack||p.group&&o.group===p.group)
  function moveSet(points,dx,dy){
@@ -356,24 +397,38 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
   try{panel({id,op,with:withId})}catch(e){say(e.message)}
  }
  function openTabs(id,button){
-  const p=layout()[id]
-  if(patch.locked||p.lock||p.group)return say('Unlock or ungroup the panel to edit tabs')
+  const p=layout()[id],find=id===-1
+  if(!find&&(patch.locked||p.lock||p.group))return say('Unlock or ungroup the panel to edit tabs')
   picker.innerHTML='<strong>Add a tab</strong><input placeholder="Find a panel…" aria-label="Find a panel"><div></div>'
+  if(find)picker.firstElementChild.textContent='Panels · '+spaces[space]
   const field=picker.querySelector('input'),list=picker.lastElementChild
   function search(){
    list.replaceChildren()
    names.forEach((name,i)=>{
     const item=layout()[i]
-    if(i===id||item.lock||item.group||item.stack||!name.toLowerCase().includes(field.value.toLowerCase()))return
+    if(!find&&(i===id||item.lock||item.group||item.stack))return
+    const state=item.hide?'Hidden':item.lock?'Locked':item.mini?'Collapsed':item.stack?'Tab':'Open'
+    if(!(String(i+1).padStart(2,'0')+' '+name+' '+state).toLowerCase().includes(field.value.trim().toLowerCase()))return
     const add=doc.createElement('button')
     add.textContent=name;add.dataset.add=i
-    add.onclick=()=>{picker.hidePopover();activate(i,'stack',id)}
+    if(find){
+     const hint=doc.createElement('small')
+     hint.textContent=state;add.append(hint)
+    }
+    add.onclick=()=>{picker.hidePopover();if(find)reveal(i);else activate(i,'stack',id)}
     list.append(add)
    })
-   if(!list.children.length)list.textContent='No matching unlocked panels'
+   if(!list.children.length)list.textContent=find?'No matching panels':'No matching unlocked panels'
   }
   field.oninput=search
-  field.onkeydown=e=>{if(e.key==='Enter')list.firstElementChild?.click()}
+  picker.onkeydown=e=>{
+   if(e.key==='Enter'&&e.target===field){e.preventDefault();list.firstElementChild?.click()}
+   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault()
+    const next=e.target===field?list.firstElementChild:e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling
+    ;(next??field).focus()
+   }
+  }
   search()
   const r=button.getBoundingClientRect()
   Object.assign(picker.style,{left:clamp(r.left,6,win.innerWidth-275)+'px',top:clamp(r.bottom,6,win.innerHeight-340)+'px'})
@@ -400,6 +455,17 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  }
  names.forEach((n,i)=>{
   const box=$('Box'+i),head=box.firstElementChild
+  head.title='Double-click or Enter to focus · arrows move · Shift + arrows resize'
+  box.ondblclick=e=>{
+   const r=head.getBoundingClientRect()
+   if(e.clientY>=r.top&&e.clientY<=r.bottom&&!e.target.closest('button,.smTabsMenu,input,select,.miniMix,.smEdge'))focusPanel(i)
+  }
+  box.lastElementChild.remove()
+  for(const edge of ['n','e','s','w','nw','ne','sw','se']){
+   const grip=doc.createElement('div')
+   grip.dataset.edge=edge;grip.className='smEdge'+(edge==='se'?' smGrip':'')
+   box.append(grip)
+  }
   const menu=head.querySelector('.smTabsMenu')
   menu.onclick=()=>openTabs(i,menu)
   menu.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();menu.click()}}
@@ -414,55 +480,114 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
     join(p,next);say(next?'Group '+'ABCD'[next-1]+' · move, lock and collapse together':'Ungrouped');return
    }
    before()
+   if(j===0&&!p.lock)pin(p)
+   if(j===1)focus=-1
    const k=['lock','mini','hide'][j],value=!p[k]
    for(const o of j===2?[p]:members(p))o[k]=value
    arrange();save()
   })
   head.onkeydown=e=>{
-   if(e.target!==head||!e.key.startsWith('Arrow')||patch.locked||layout()[i].lock)return
-   e.preventDefault();before()
-   const p=layout()[i],dx=+!!(e.key==='ArrowRight')-+(e.key==='ArrowLeft'),dy=+(e.key==='ArrowDown')-+(e.key==='ArrowUp')
-   if(e.shiftKey){p.w+=dx*10;p.h+=dy*10}else moveSet(pointsFor(p),dx*10,dy*10)
+   if(e.target!==head)return
+   if(e.key==='Enter'){e.preventDefault();focusPanel(i);return}
+   if(!e.key.startsWith('Arrow')||patch.locked||layout()[i].lock||focus>=0)return
+   e.preventDefault()
+   const p=layout()[i],dx=+(e.key==='ArrowRight')-+(e.key==='ArrowLeft'),dy=+(e.key==='ArrowDown')-+(e.key==='ArrowUp')
+   if(!e.shiftKey&&$('Mode').value==='2'){
+    const list=ordered(layout()).filter(o=>!o.lock)
+    rackMove(p,list[list.indexOf(p)+dx+dy]);box.scrollIntoView({block:'nearest'});return
+   }
+   before()
+   if(e.shiftKey){
+    p.w=clamp(box.offsetWidth+dx*10,232,stage.clientWidth-16)
+    p.h=clamp(p.h+dy*10,100,1800)
+   }else moveSet(pointsFor(p),dx*10,dy*10)
    arrange();save()
   }
   box.onpointerdown=e=>{
-   if(patch.locked||layout()[i].lock)return
+   if(drag||focus>=0||patch.locked||layout()[i].lock||e.button)return
    const p=layout()[i]
-   p.z=++high;box.style.zIndex=high
-   if(e.button||e.target.closest('button,.smTabsMenu')||!e.target.closest('.smGrip,.smHead'))return
-   if($('Mode').value==='2'){say('Switch to Snap or Free to reposition');return}
-   e.preventDefault();before()
-   drag={i,points:pointsFor(p),x:e.clientX,y:e.clientY,old:{...p,x:box.offsetLeft,y:box.offsetTop},size:e.target===box.lastElementChild}
+   if(e.target.closest('button,.smTabsMenu,input,select,.miniMix')||!e.target.closest('.smEdge,.smHead'))return
+   const edge=e.target.dataset.edge,rack=$('Mode').value==='2'
+   if(edge&&p.mini)return
+   const old={x:box.offsetLeft,y:box.offsetTop,w:box.offsetWidth,h:box.offsetHeight}
+   e.preventDefault();head.focus({preventScroll:true})
+   drag={i,space,points:pointsFor(p),x:e.clientX,y:e.clientY,old,edge,rack,pointer:e.pointerId}
    box.setPointerCapture(e.pointerId)
   }
   box.onpointermove=e=>{
-   if(drag?.i!==i)return
-   const p=layout()[i],{old,x,y,size}=drag,dx=e.clientX-x,dy=e.clientY-y
-   if(size){p.w=Math.max(232,old.w+dx);p.h=Math.max(100,old.h+dy)}
-   else if(p.group)moveSet(drag.points,dx,dy)
+   if(drag?.i!==i||drag.pointer!==e.pointerId)return
+   if(space!==drag.space||patch.locked||layout()[i].lock)return endDrag(true)
+   const p=layout()[i],{old,x,y,edge,rack}=drag,dx=e.clientX-x,dy=e.clientY-y
+   if(!drag.moved&&Math.hypot(dx,dy)<3)return
+   if(rack&&!edge){
+    drag.target?.classList.remove('smInsert')
+    const target=doc.elementFromPoint(e.clientX,e.clientY)?.closest('.smBox')
+    drag.target=target&&target!==box&&!target.classList.contains('smLocked')?target:null
+    drag.target?.classList.add('smInsert')
+    return
+   }
+   if(!drag.moved){before();drag.moved=true;p.z=++high}
+   lines.replaceChildren()
+   if(edge){
+    const rect=resizeBox(old,edge,dx,dy,stage.clientWidth)
+    if(rack){p.w=rect.w;p.h=rect.h}else Object.assign(p,rect)
+   }else if(p.group)moveSet(drag.points,dx,dy)
    else{
-    p.x=clamp(old.x+dx,0,Math.max(0,stage.clientWidth-p.w));p.y=Math.max(0,old.y+dy)
-    if(!e.altKey&&$('Mode').value==='0')layout().forEach((a,j)=>{
-     if(j===i||!shown(a))return
-     for(const t of [a.x,a.x+a.w+10,a.x-p.w-10])if(Math.abs(t-p.x)<9)p.x=t
-     for(const t of [a.y,a.y+a.h+10,a.y-p.h-10])if(Math.abs(t-p.y)<9)p.y=t
-    })
+    const rect={...old,x:clamp(old.x+dx,0,Math.max(0,stage.clientWidth-old.w)),y:Math.max(0,old.y+dy)}
+    if(!e.altKey&&$('Mode').value==='0'){
+     const others=layout().filter(q=>p!==q&&shown(q)).map(q=>panelBounds(q,stage.clientWidth))
+     const {result,guides}=snapBox(rect,others,stage.clientWidth)
+     for(const {axis,mark} of guides){
+      const line=doc.createElement('i')
+      if(axis==='x')Object.assign(line.style,{left:mark+'px',top:stage.scrollTop+'px',height:stage.clientHeight+'px',width:'1px'})
+      else Object.assign(line.style,{top:mark+'px',left:'0',height:'1px',width:stage.clientWidth+'px'})
+      lines.append(line)
+     }
+     p.x=result.x;p.y=result.y
+    }else{p.x=rect.x;p.y=rect.y}
    }
    arrange()
   }
-  box.onlostpointercapture=()=>{if(drag?.i===i){drag=null;save()}}
+  box.onpointercancel=()=>{if(drag?.i===i)endDrag(true)}
+  box.onlostpointercapture=()=>{if(drag?.i===i)endDrag(false)}
  })
+ function endDrag(cancel){
+  const d=drag
+  if(!d)return
+  drag=null;lines.replaceChildren();d.target?.classList.remove('smInsert')
+  const box=$('Box'+d.i)
+  if(box.hasPointerCapture(d.pointer))box.releasePointerCapture(d.pointer)
+  if(d.moved){
+   if(cancel&&history.at(-1)?.[0]===d.space){layouts[d.space]=history.pop()[1];arrange()}
+   else save()
+  }else if(!cancel&&d.space===space&&!patch.locked){
+   const p=layout()[d.i]
+   if(d.target)rackMove(p,layout()[+d.target.id.slice(5)])
+   else if(!d.rack&&!p.lock){p.z=++high;syncTabs(layout(),p);box.style.zIndex=high}
+  }
+ }
  win.addEventListener('resize',()=>{
   if(drag)return
   for(const key of automatic)delete layouts[key]
   if(!root.hidden)arrange()
  })
- win.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){moveSet(drag.points,0,0);layout()[drag.i]=drag.old;drag=null;arrange()}})
+ win.addEventListener('keydown',e=>{
+  if(root.hidden)return
+  if(e.ctrlKey&&!e.altKey&&e.code==='KeyK'){e.preventDefault();$('Show').click();return}
+  if(e.key!=='Escape')return
+  if(picker.matches(':popover-open')){e.postHandled=true;return}
+  if(drag||focus>=0){
+   e.preventDefault()
+   if(drag)endDrag(true)
+   else focusPanel(focus)
+  }
+ })
  function toggle(){
   root.hidden=!root.hidden
   by('studioTab').classList.toggle('active',!root.hidden)
-  if(root.hidden){if(picker.matches(':popover-open'))picker.hidePopover();g.observe(false);dockTape();dockSampler();root.onmidireset();g.audition(null,0);resUI.release();return}
+  if(root.hidden){endDrag(true);focus=-1;if(picker.matches(':popover-open'))picker.hidePopover();g.observe(false);dockTape();dockSampler();root.onmidireset();g.audition(null,0);resUI.release();return}
   if(automatic.has(space))delete layouts[space]
+  $('Mode').value=layout()[0].layoutMode??0
   syncMIDI()
   if(location.hash!=='#studio'&&by('start').disabled===false&&g.state().revision===0)g.studio()
   root.style.top=doc.querySelector('header').offsetHeight+'px'
@@ -841,6 +966,10 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  syncMIDI()
  const ctx=$('Screen').getContext('2d')
  function panel(v){
+  if(drag)throw Error('Finish moving the panel first')
+  if(v.op==='focus'&&Number.isInteger(v.id)&&!root.hidden&&layout()[v.id]&&shown(layout()[v.id])){
+   focusPanel(v.id);return
+  }
   if(v.op==='open'||v.op==='close'){
    if(root.hidden===(v.op==='open'))toggle()
    return
@@ -850,12 +979,18 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
    $('Space').value=v.space;resetSpace();return
   }
   if(root.hidden||patch.locked)throw Error('Open Studio and release Perform lock')
+  if(v.op==='layout'&&[0,1,2].includes(v.mode)){
+   $('Mode').value=v.mode;$('Mode').onchange();return
+  }
   const p=layout()[v.id]
   if(!Number.isInteger(v.id)||!p)throw Error('Unknown panel')
   if(v.op==='tab'&&p.stack){
    before();selectTab(layout(),p);arrange();save();return
   }
   if(p.lock&&v.op!=='unlock')throw Error('Panel is locked')
+  if(v.op==='order'&&Number.isInteger(v.with)&&layout()[v.with]&&shown(p)&&shown(layout()[v.with])&&!layout()[v.with].lock){
+   rackMove(p,layout()[v.with]);return
+  }
   if(v.op==='stack'){
    const anchor=layout()[v.with]
    if(!Number.isInteger(v.with)||!anchor||p===anchor||anchor.hide||anchor.lock||anchor.group||p.group||p.stack)
@@ -873,13 +1008,14 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
   if(v.op==='resize'&&v.w>=232&&v.h>=100&&v.w<8000&&v.h<=1800&&Number.isFinite(v.w)&&Number.isFinite(v.h))actions.resize={w:v.w,h:v.h}
   if(!Object.hasOwn(actions,v.op))throw Error('Invalid panel operation')
   before()
+  if(v.op==='lock')pin(p)
   if(v.op==='hide')detach(layout(),p)
   if(v.op==='show')selectTab(layout(),p)
   if(v.op==='move')moveSet(pointsFor(p),v.x-p.x,v.y-p.y)
   else for(const o of ['lock','unlock','collapse'].includes(v.op)?members(p):[p])Object.assign(o,actions[v.op])
   p.z=++high;syncTabs(layout(),p);arrange();save()
  }
- const visible=i=>!root.hidden&&shown(layout()[i])&&!layout()[i].mini
+ const visible=i=>!root.hidden&&!$('Box'+i).hidden&&(focus===i||!layout()[i].mini)
  const paintPictures=pictures(doc,graphics,run,patch,g,visible,src,dest)
  const instruments=instrumentUI({$,g,patch,cmd,run,edit,pick,say,visible})
  const destinations=[
@@ -985,7 +1121,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  $('Follow').onclick=()=>{const id=src();map.reset();map.select('src',id);if(space!==17)go(17)}
  const resUI=resonatorPanel(doc,send,g,resonator,say)
  if(location.hash==='#studio')toggle()
- return {panel,grading:()=>visible(28),idle:()=>{if(visible(26)||visible(27))rack.tick()},scanning:()=>visible(14)||visible(25),read:()=>({open:!root.hidden,keyboard:{target,input:midiMenu.value,notes:[...held],lastNote,portStatus,status:$('Note').textContent},space,spaces,panels:names.map((name,id)=>({name,id,...layouts[space]?.[id]}))}),tick(b,running,canvas,draw,motion,analysis,base,slow){
+ return {panel,grading:()=>visible(28),idle:()=>{if(visible(26)||visible(27))rack.tick()},scanning:()=>visible(14)||visible(25),read:()=>({open:!root.hidden,focus,layoutMode:$('Mode').selectedOptions[0]?.textContent,keyboard:{target,input:midiMenu.value,notes:[...held],lastNote,portStatus,status:$('Note').textContent},space,spaces,panels:names.map((name,id)=>({name,id,...layouts[space]?.[id]}))}),tick(b,running,canvas,draw,motion,analysis,base,slow){
   if(root.hidden)return
   const top=doc.querySelector('header').offsetHeight+(by('agentPanel').hidden?0:by('agentPanel').offsetHeight)
   if(root.style.top!==top+'px')root.style.top=top+'px'
@@ -1009,9 +1145,9 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
    $('CountScore').textContent=(score.recording?'REC '+score.captured:score.playing?'Playing '+score.playing.kind:score.events+' events')+' · '+score.marks.length+' markers'
   }
   if(analysis&&shown(layout()[14]))[24,25,35].forEach((id,i)=>$('Sense'+id).value=analysis[i])
-  resUI.tick(shown(layout()[12])&&!layout()[12].mini)
+  resUI.tick(visible(12))
   const s=g.state(),k=cursor(b,s.work.swing)
-  if(draw&&shown(layout()[0])&&!layout()[0].mini)ctx.drawImage(canvas,0,0)
+  if(draw&&visible(0))ctx.drawImage(canvas,0,0)
   if(doc.activeElement!==$('Cross'))$('Cross').value=by('mix').value
   const stamp=[s.bank,s.revision,g.soundshelf.length,patch.serial,s.mutes.join('')].join('.')
   if(dirty||prev!==stamp){refresh();prev=stamp;lastStep=-1}

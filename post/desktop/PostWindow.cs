@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -17,6 +18,55 @@ sealed class PostWindow : Form {
     bool expanded,saveRequested;
     FormWindowState savedState;
     Rectangle savedBounds;
+    string fullDisplay;
+    bool recovering;
+    static Rectangle Recover(Rectangle bounds,Rectangle[] available,Rectangle home){
+        var header=new Rectangle(bounds.X,bounds.Y,bounds.Width,32);
+        if(available.Any(area=>{
+            var r=Rectangle.Intersect(area,header);
+            return r.Width>=120&&r.Height>=16;
+        }))return bounds;
+        int w=Math.Min(bounds.Width,home.Width),h=Math.Min(bounds.Height,home.Height);
+        return new Rectangle(home.X+(home.Width-w)/2,home.Y+(home.Height-h)/2,w,h);
+    }
+    protected override void WndProc(ref Message message){
+        base.WndProc(ref message);
+        if(message.Msg!=0x007e||!IsHandleCreated||recovering)return; // WM_DISPLAYCHANGE
+        recovering=true;
+        BeginInvoke(new Action(async ()=>{
+            try{
+                await Task.Delay(400);
+                if(IsDisposed||Disposing||Screen.PrimaryScreen==null)return;
+                var all=Screen.AllScreens;
+                if(expanded){
+                    var same=all.FirstOrDefault(s=>s.DeviceName==fullDisplay);
+                    if(projector&&(same==null||Owner!=null&&Screen.FromControl(Owner).DeviceName==same.DeviceName)){
+                        if(view.CoreWebView2?.ContainsFullScreenElement==true)
+                            await view.CoreWebView2.ExecuteScriptAsync("document.exitFullscreen().catch(()=>{})");
+                        if(IsDisposed)return;
+                        Fullscreen(false);
+                    }else{
+                        var current=same??Screen.PrimaryScreen;
+                        fullDisplay=current.DeviceName;Bounds=current.Bounds;
+                    }
+                }
+                if(!expanded&&WindowState==FormWindowState.Normal)
+                    Bounds=Recover(Bounds,all.Select(s=>s.WorkingArea).ToArray(),Screen.PrimaryScreen.WorkingArea);
+            }catch(Exception e){if(verify)failure=e;}
+            finally{recovering=false;}
+        }));
+    }
+    void NextOutput(){
+        var output=projector?this:OwnedForms.OfType<PostWindow>().FirstOrDefault(p=>p.projector);
+        var all=Screen.AllScreens;
+        if(output==null||all.Length<2)return;
+        var current=Screen.FromControl(output);
+        var index=Array.FindIndex(all,s=>s.DeviceName==current.DeviceName);
+        var next=all[(index+1)%all.Length];
+        if(!output.expanded)output.Fullscreen(true);
+        output.fullDisplay=next.DeviceName;
+        output.Bounds=next.Bounds;
+    }
     PostWindow(string address,bool check,bool output=false) {
         url=address;home=new Uri(address);verify=check;projector=output;
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -66,10 +116,13 @@ sealed class PostWindow : Form {
         expanded=enabled;
         if(enabled){
             var screen=projector?Screen.FromControl(this):Screen.PrimaryScreen;
-            savedState=WindowState;savedBounds=Bounds;
+            fullDisplay=screen.DeviceName;
+            savedState=WindowState;savedBounds=WindowState==FormWindowState.Normal?Bounds:RestoreBounds;
             WindowState=FormWindowState.Normal;FormBorderStyle=FormBorderStyle.None;Bounds=screen.Bounds;
         }else{
-            FormBorderStyle=FormBorderStyle.Sizable;Bounds=savedBounds;WindowState=savedState;
+            FormBorderStyle=FormBorderStyle.Sizable;
+            Bounds=Recover(savedBounds,Screen.AllScreens.Select(s=>s.WorkingArea).ToArray(),Screen.PrimaryScreen.WorkingArea);
+            WindowState=savedState;
         }
     }
     async Task Configure(CoreWebView2Environment env){
@@ -77,7 +130,8 @@ sealed class PostWindow : Form {
         var core=view.CoreWebView2;
         view.KeyDown+=(_,e)=>{
             if(e.KeyCode==Keys.F11&&!e.Control&&!e.Alt&&!e.Shift)Fullscreen(!expanded);
-            if(e.KeyCode==Keys.Escape&&expanded&&!core.ContainsFullScreenElement)Fullscreen(false);
+            if(e.Control&&e.Shift&&e.KeyCode==Keys.P){NextOutput();e.Handled=true;}
+            if(projector&&e.KeyCode==Keys.Escape&&expanded&&!core.ContainsFullScreenElement)Fullscreen(false);
         };
         var settings=core.Settings;
         settings.AreDevToolsEnabled=false;
@@ -96,7 +150,11 @@ sealed class PostWindow : Form {
             FormClosing+=(_,_)=>midi.Dispose();
             core.WebMessageReceived+=(_,e)=>{
                 if(!Page(e.Source))return;
-                try{midi.Request(e.TryGetWebMessageAsString());}
+                try{
+                    var command=e.TryGetWebMessageAsString();
+                    if(command=="post-window-restore"){if(expanded&&!core.ContainsFullScreenElement)Fullscreen(false);}
+                    else midi.Request(command);
+                }
                 catch(ArgumentException){}
             };
         }
@@ -151,6 +209,12 @@ sealed class PostWindow : Form {
 
     async Task Check(){
         var core=view.CoreWebView2;
+        var homeArea=new Rectangle(0,0,1366,728);
+        var left=new Rectangle(-1920,0,1920,1080);
+        var floating=new Rectangle(-1700,80,1600,900);
+        if(Recover(floating,new[]{homeArea,left},homeArea)!=floating||
+           !homeArea.Contains(Recover(floating,new[]{homeArea},homeArea)))
+            throw new Exception("Display recovery geometry");
         if(FormBorderStyle!=FormBorderStyle.None||Bounds!=Screen.PrimaryScreen.Bounds)
             throw new Exception("Expected full screen on launch: "+Bounds+" / "+Screen.PrimaryScreen.Bounds);
         Fullscreen(false);

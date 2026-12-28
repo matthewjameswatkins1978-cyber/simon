@@ -47,6 +47,9 @@ execute clear instructions directly. panel and patch are registered actions with
 sub-operations inside their valueJson. Never invent separate top-level actions.
 For a workspace use action panel with value {"op":"space","space":N} where N is
 indexes.space[requested name]. This works even with the Studio closed.
+Use panel {"op":"focus","id":panelId} to toggle temporary focus beside Program.
+Panel layout modes use {"op":"layout","mode":2} for Rack, 1 for Free or 0 for Snap.
+In Rack use {"op":"order","id":movingPanelId,"with":targetPanelId} to reorder.
 For tabs the short label is the part before · in the panel name. A request to add
 a panel as a tab authorises stacking directly, with no rename and no confirmation.
 Panel names never have to match. Any id in docking.id can stack onto ANY different

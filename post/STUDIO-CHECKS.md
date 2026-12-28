@@ -1,5 +1,7 @@
 # Studio acceptance notes
 
+Beta 25 tests the desk in desk-layout.test.cjs at 1366 × 768. It checks focus and return, resizing and cancelling with Escape, Alt bypass, snap guides, rack drag and keyboard moves, locked positions, workspace mode recall and Ctrl + K. The geometry tests also cover narrow and 1920-wide racks. The invisible native check tests a monitor to the left of the primary and recovery after removing it with synthetic rectangles. Physical display switching and hot unplug require a hardware check.
+
 Beta 24.1 adds startup diagnostics. Run node post/startup-recovery.test.cjs against the desktop executable. The test forces duplicate frames during decode, checks recovery and verifies the persistent fault reaches Debug. A single native Beta 24 launch reported Unavailable under concurrent test load. The next native run passed. The original cause remains unconfirmed.
 
 The last Beta 24 Luna rehearsal passed 25 checks with 24 real API requests. Stop stayed local. The session estimate was USD 0.036. Separate earlier runs exposed inconsistent workspace selection, tab edits, normal replacement, delay slot choice and compressor control. The operator guide now describes those commands and the runtime supplies explicit indexes. Treat each model reply as a proposal until checked against state. The MIDI test uses a generated note, not a physical key.

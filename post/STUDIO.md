@@ -1,4 +1,10 @@
-# POST Studio · Beta 24.1
+# POST Studio · Beta 25
+
+## Desk controls
+
+Double-click a panel title or press Enter on its header to focus it. Program stays alongside when visible. Escape returns to the layout. Drag an edge or corner to resize. Snap shows alignment lines and Alt bypasses snapping. In Rack, drag a header onto another panel or use arrow keys to reorder unlocked panels. Shift + arrows resizes. Each workspace remembers its layout mode. Ctrl + K searches names, numbers and states such as Hidden.
+
+In Windows, open Output and press Ctrl + Shift + P to send the program window full screen to the next monitor. F11 toggles the current window. If a display disappears, POST checks that the title bar of each restored window is reachable.
 
 ## Panel tabs
 

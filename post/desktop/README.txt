@@ -1,4 +1,4 @@
-POST   /   0.8.0 beta 24.1   /   Windows x64
+POST   /   0.8.0 beta 25   /   Windows x64
 
 Extract the entire folder and open POST.exe. Studio opens first. See STUDIO.md.
 POST-Web.html is the same build for offline use with local commands.
@@ -175,7 +175,8 @@ Full control. The desk buttons remain available in either mode.
 
 POST opens full screen on the primary monitor. F11 switches window mode.
 Escape leaves full screen. Alt+F4 closes the app. Output opens a separate
-program-only window. Move it to the projector and double-click the picture.
+program-only window. Ctrl+Shift+P cycles the open output to the next
+display full screen. You can also move it and double-click the picture.
 
 The Windows build uses the installed WebView2 Chromium runtime with its own
 profile in LocalAppData/POST/Runtime. It needs .NET 8 Desktop, ASP.NET Core 8

@@ -652,3 +652,20 @@ strong{font-size:18px}
 #smTabPicker input{margin:8px 0;width:100%}
 #smTabPicker div{display:grid;gap:3px;overflow:auto;max-height:230px;scrollbar-width:thin}
 #smRoot #smTabPicker button{text-align:left;padding:4px 8px;font-size:12px}
+#smRoot :is(.smLocked,.smMini) .smEdge,#smRoot .smFocused .smEdge{display:none}
+#smRoot .smEdge{position:absolute;touch-action:none;z-index:6}
+.smEdge:is([data-edge=n],[data-edge=s]){left:10px;right:10px;height:4px;cursor:ns-resize}
+.smEdge:is([data-edge=w],[data-edge=e]){top:10px;bottom:10px;width:4px;cursor:ew-resize}
+.smEdge[data-edge=n]{top:0}.smEdge[data-edge=s]{bottom:0}
+.smEdge[data-edge=w]{left:0}.smEdge[data-edge=e]{right:0}
+.smEdge:is([data-edge=nw],[data-edge=ne],[data-edge=sw],[data-edge=se]){width:10px;height:10px;cursor:nwse-resize}
+.smEdge[data-edge=nw]{top:0;left:0}.smEdge[data-edge=ne]{top:0;right:0;cursor:nesw-resize}
+.smEdge[data-edge=sw]{bottom:0;left:0;cursor:nesw-resize}
+#smRoot .smEdge.smGrip{right:0;bottom:0;transform:none;border:0;background:linear-gradient(135deg,transparent 45%,#7c9ead 50%,transparent 60%)}
+.smGuides i{position:absolute;pointer-events:none;background:var(--aqua);box-shadow:0 0 5px #66edc8;z-index:2000000}
+#smRoot .smInsert{outline:2px dashed var(--aqua);outline-offset:-3px}
+#smRoot .smInsert .smHead{background:#205046}
+#smRoot .smFocused .smHead{cursor:zoom-out}
+#smRoot .smHead:focus-visible{outline:1px solid var(--aqua);outline-offset:-2px}
+#smRoot #smTabPicker small{float:right;font:10px system-ui;color:#90d5bc;padding-left:5px}
+#smRoot #smTabPicker button:focus-visible{outline:1px solid var(--aqua);outline-offset:-1px}
