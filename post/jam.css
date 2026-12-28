@@ -494,3 +494,85 @@ strong{font-size:18px}
 #smRoot #smQuick button{color:#d3ddea;background:#1a2731;padding-inline:6px}
 #smRoot #smQuick button.active{background:#4f3826;color:#ffcf99;border-color:#ffb475}
 @media(max-width:1530px){#smQuick{display:none}}
+/* Live connections */
+#smRoot #smBox25 .smBody{display:flex;flex-direction:column;gap:5px;overflow:hidden}
+.wireTools,.wireLegend,#smReadout{display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:auto;flex:none;scrollbar-width:thin}
+.wireTools i{flex:1}
+.wireLegend{justify-content:space-between;color:#a4b6c8;font:10px Consolas;letter-spacing:1px;padding:0 7px}
+.wireLegend small{font:10px system-ui;letter-spacing:0}
+.wireLegend em{display:inline-block;width:24px;margin:0 6px 2px;border-top:1px solid}
+.wireLegend em:nth-child(2){border-width:3px}
+.wireLegend em:nth-child(3){border-style:dashed}
+#smWireScroll{overflow:auto;flex:1;min-height:145px;scrollbar-width:thin}
+#smWireSpace{position:relative;min-width:590px;background:radial-gradient(#263644 1px,transparent 1px) 0 0/16px 16px,#0d151e}
+#smWires{position:absolute;inset:0;width:100%;height:100%}
+#smRoot .wireNode{position:absolute;display:grid;grid-template-columns:minmax(0,1fr) 38%;grid-template-rows:1fr 1fr;align-items:center;text-align:left;padding:1px 10px;background:#192532;touch-action:none;border:1px solid #35495c;line-height:1;transition:opacity .12s}
+#smRoot .wireNode strong,#smRoot .wireNode small{font:600 11px system-ui;color:var(--tone);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:0}
+#smRoot .wireNode small{font:10px system-ui;color:#b4c7d7}
+.wireNode canvas{grid-column:2;grid-row:1/3;width:100%;height:100%;max-height:36px;min-height:0}
+.wireNode i{position:absolute;right:-5px;top:calc(50% - 4px);background:var(--tone);width:8px;height:8px;border-radius:50%;box-shadow:0 0 calc(11px * var(--glow)) var(--tone)}
+.wireNode.dest i{left:-5px}
+#smRoot .wireNode.dim{opacity:.32}
+#smRoot .wireNode.pinned,#smRoot .wireNode:hover{border-color:var(--tone)}
+.wireNode.muted{filter:grayscale(1)}
+#smReadout{font:11px system-ui;color:#bbcadd;background:#101820;gap:12px;padding:6px 10px}
+#smReadout strong{color:#94f3d2}
+#smReadout span{overflow:hidden;text-overflow:ellipsis}
+/* Shared sends */
+#smRoot .console{--fx:#81e9c2;min-width:730px;display:flex;flex-direction:column;height:100%;min-height:477px;font:11px system-ui;color:#cbdaeb;gap:3px}
+.fxRack{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.fxRack section{background:#101921;border:1px solid #344250;border-top:2px solid var(--fx);border-radius:5px;padding:6px 8px}
+.fxRack section>div,.masterLine,.miniMix{display:flex;align-items:center;gap:4px}
+.fxRack section>div:nth-child(2){margin:5px 0;justify-content:space-between}
+#smRoot .fxRack select{flex:1;min-width:50px;padding:2px;font-size:11px}
+#smRoot .fxRack small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:0;min-width:100%;margin-top:3px;color:#b2c5d9;font:10px system-ui;letter-spacing:0}
+#smRoot .console b{color:var(--fx)}
+#smRoot .console .bypassed,#smRoot .silent strong{filter:grayscale(1);opacity:.64}
+#smRoot .console [data-key=mute].active,#smRoot .console [data-key=bypass].active{color:#ff9b89;border-color:currentColor;background:#462625}
+#smRoot .console [data-key=solo].active{color:#ffde86;border-color:currentColor;background:#473119}
+.mixLine{display:grid;grid-template-columns:12% 28px 28px 9% 1fr 2% repeat(3,11%);align-items:center;gap:4px;text-align:center;padding:0 7px}
+.mixLine.strip{background:#1d2833;flex:1;border-radius:4px;min-height:33px}
+.mixLine.strip:nth-child(even){background:#19232d}
+.mixLine>:first-child{text-align:left}
+.mixLabels{font:10px Consolas;padding-block:4px}
+.mixLine>div{display:grid;grid-template-columns:1fr 25px;align-items:center}
+#smRoot .console input{width:100%;min-width:30px;accent-color:#83e2c5;height:16px;margin:0}
+#smRoot .console output{font:11px Consolas}
+.mixBar{height:4px;background:#324351;overflow:hidden;grid-column:1/2}
+.mixBar i{display:block;width:100%;height:100%;background:var(--fx);transform-origin:left;transform:scaleX(0);transition:transform .05s}
+.mixBar.hot i{background:#ff755f}
+.masterLine{padding:6px;gap:12px;background:#0f171e}
+.masterLine .mixBar{flex:1;min-width:80px;height:8px}
+#smRoot .masterLine input{width:28%}
+#smRoot .dial{--size:26px;padding:1px;display:inline-flex;justify-content:center;align-items:center;gap:4px;border:1px solid transparent;background:transparent;color:var(--fx);touch-action:none;cursor:ns-resize;user-select:none;font:11px Consolas;min-width:0}
+#smRoot .dial b{display:grid;place-items:center;width:var(--size);height:var(--size);border-radius:50%;background:radial-gradient(circle,#101924 53%,transparent 56%),conic-gradient(from 225deg,var(--fx) var(--v),#415160 var(--v) 270deg,transparent 270deg);color:var(--fx);font:10px Consolas}
+#smRoot .dial span{min-width:20px;text-align:left}
+#smRoot .dial.fed{background:color-mix(in srgb,var(--fx) 9%,transparent)}
+#smRoot .miniMix{gap:1px;--fx:#8ce5c1}
+#smRoot .miniMix .dial{--size:21px;gap:1px;font-size:10px}
+#smRoot .miniMix .dial span{min-width:17px}
+#smRoot .smBox{container-type:inline-size}
+@container (max-width:525px){#smRoot .miniMix .dial span{display:none}}
+@container (max-width:358px){#smRoot .miniMix{display:none}}
+@media(max-width:1740px){#smQuick{display:none}}
+#smWires,#smRoot .wireNode canvas,.strip canvas{background:transparent}
+#smRoot #smSoloFlag{background:#493522;color:#ffd285;border-color:#c29052}
+#smRoot #smSoloFlag[hidden],#smRoot .fxRack [hidden]{display:none}
+#smRoot .strip canvas{width:100%;height:22px;display:none}
+@container (min-height:745px){
+ #smRoot .strip canvas{display:block}
+ #smRoot .console .dial{--size:36px;font-size:12px}
+ #smRoot .console .dial b{font-size:12px}
+ #smRoot .console .mixBar{height:6px}
+ #smRoot .fxRack section{padding:10px}
+ #smRoot .fxRack section>div:nth-child(2){margin:10px 0}
+ #smRoot .console{gap:6px;font-size:12px}
+}
+#smRoot #smBox26{container-type:size}
+@media(prefers-reduced-motion:reduce){#smRoot .wireNode,.mixBar i{transition:none}}
+#smRoot #smBusEdit:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;background:#1c2a36;padding:6px 10px;gap:6px 14px}
+#smRoot #smBusEdit label{display:flex;flex:1;align-items:center;gap:5px;white-space:nowrap;font:11px system-ui}
+#smRoot #smBusEdit input{flex:1;width:70px;min-width:60px;margin:0;height:16px;accent-color:#84eac4}
+#smBusEdit output{width:20px;font:11px Consolas;color:#a5c9e7}
+#smRoot #smBusEdit strong{font:600 12px system-ui}
+@container (min-width:950px){#smRoot .wireNode strong{font-size:13px}#smRoot .wireNode small{font-size:11px}}

@@ -76,3 +76,22 @@ assert.equal(high.gain,0)
 send({stop:true})
 assert.ok(block(12000).every(x=>!x))
 console.log('PASS slice bounds, reverse loop, octave rate, sample end and stop')
+
+send({loops:[null,null,null,null],anchor:0})
+send({part:{voice:0,level:70,steps:Array.from({length:16},()=>({notes:[]}))},swing:0})
+const split=()=>{
+ const out=Array.from({length:11},()=>[new Float32Array(128)])
+ ctx.currentFrame=0
+ reader.process([],out)
+ return out.flatMap(([x],i)=>x.some(Boolean)?[i]:[])
+}
+send(strike)
+assert.deepEqual(split(),[10])
+for(const v of reader.voices)v.gain=0
+reader.trigger({key:60,velocity:100},{voice:0,level:70},false,10,1,1)
+assert.deepEqual(split(),[8])
+reader.trigger({key:60,velocity:100},{voice:1,level:70},false,10,1,2)
+assert.deepEqual(split(),[8,9])
+send({audition:true,key:65,velocity:110,level:65,voice:0})
+assert.deepEqual(split(),[4,8,9])
+console.log('PASS isolated sampler, keys and independent synth layers')

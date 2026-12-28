@@ -36,11 +36,15 @@ const audio=new AudioContext({sampleRate:48000}),gain=audio.createGain()
 const viz=createVisualiser(audio)
 const patch=rack()
 let studio=null
+import {mixer} from './returns.mjs'
+const master=audio.createGain()
+master.connect(gain)
 const bus=audio.createGain(),grooveBox=createGroove(audio,bus,patch),plans=new WeakMap()
 const resonator=resonance(audio,bus,grooveBox,patch)
 let grooveView=null
 import {tapeDeck} from './tape.mjs'
-const tape=tapeDeck(audio,bus,gain,()=>beat(now()),v=>runControl('tapeLevel',v))
+const returns=mixer(audio,bus,[...grooveBox.sendSources,[resonator.sendSource],[grooveBox.backing]],master)
+const tape=tapeDeck(audio,bus,master,()=>beat(now()),v=>runControl('tapeLevel',v))
 viz.state.on=location.hash==='#visualiser'
 function vizSync(){viz.sync(ui,!!source||starting,assets.get(sound)?.name,source?.trackName)}
 function vizMode(on){
@@ -76,7 +80,7 @@ function adjust(key,value){
 gain.gain.value=.36
 gain.connect(audio.destination)
 const tempo=followClock(map=>{
- grooveBox.tempo(map);tape.map(map);resonator.tempo(map)
+ returns.tempo(map.bpm);grooveBox.tempo(map);tape.map(map);resonator.tempo(map)
  meter?.port.postMessage({map})
 })
 let capture=null,captureID=0
@@ -447,7 +451,7 @@ async function ingest({file,start}){
 }
 let previousSet=null,restoringHome=true
 function currentSet(){
- return {...snapshot(live,work,registry.get(paramId).value,previewMix,sound,direction,assets,slots,transportB.direction),studio:saveStudio(grooveBox,patch,perform,resonator)}
+ return {...snapshot(live,work,registry.get(paramId).value,previewMix,sound,direction,assets,slots,transportB.direction),studio:saveStudio(grooveBox,patch,perform,resonator,returns)}
 }
 function setFile(data){return new File([JSON.stringify(data)],'Studio.json',{type:'application/json'})}
 async function useSet(id){
@@ -504,7 +508,7 @@ async function openShow(files){
    if(viz.state.track)viz.select(null)
    if(draft.studio){
     ui?.getElementById('smRoot')?.onmidireset?.()
-    resonator.restore(draft.studio.resonator);patch.restore(draft.studio);grooveBox.restoreBanks(draft.studio);perform.restoreData(draft.studio.performance)
+    returns.restore(draft.studio.mixer);resonator.restore(draft.studio.resonator);patch.restore(draft.studio);grooveBox.restoreBanks(draft.studio);perform.restoreData(draft.studio.performance)
     grooveView?.sync()
    }else grooveBox.legacy()
    slots=draft.slots
@@ -950,7 +954,7 @@ function stop(){
    meter.port.postMessage({cancel:true})
    capture.reject(Error('Capture stopped'));capture=null
  }
- resonator.stop();tape.stop();grooveBox.stop();tempo.stop();tempoUI()
+ resonator.stop();returns.clear();tape.stop();grooveBox.stop();tempo.stop();tempoUI()
  if(source){source.stop();source.disconnect();source=null;tape.output().disconnect(meter);tape.output().disconnect(viz.tap)}
  desk.safeStop(now());clock.reset(now());origin=offset=transportB.origin=transportB.offset=0;previous=-1;rev++
  transportButton()
@@ -1034,6 +1038,10 @@ const perform=performanceDesk({
 })
 const actions={
  studioSet:useSet,
+ mixer(v){
+  returns.command(v);rev++;dirty=true
+  return {version:1,action:'mixer',result:'applied',revision:rev}
+ },
  resonator(v){
   if(!ready)throw Error('Waiting for audio')
   if(patch.locked&&v.op==='set'&&Object.keys(v.values).some(k=>k==='src'||k==='sample'))throw Error('Release Perform lock')
@@ -1155,7 +1163,7 @@ const actions={
  reverse:on=>seek(position(beat(now()),live,filmTarget),on?-1:1),
  retrigger:()=>seek(0)
 }
-const state=()=>({previousSet:!!previousSet,resonator:resonator.read(),studio:studio?.read(),patch:{...patch.read(),trace:trace(patch.active,grooveBox.state().live)},tempo:tempo.state(audio.currentTime),groove:grooveBox.state(),tape:tape.state(),performance:perform.state(),audioState:audio.state,visualiser:viz.state,transition:transitionState(),audioMonitor:{startup:stats.warmup??null,playback:stats.meter},appliedMorph:registry.get('post.graphics.morph').value,...layers(),rev,ready,running:!!source,pending,previewMix,muted,black:!!desk.consoleState.blackoutLevel,
+const state=()=>({previousSet:!!previousSet,mixer:returns.read(),resonator:resonator.read(),studio:studio?.read(),patch:{...patch.read(),trace:trace(patch.active,grooveBox.state().live)},tempo:tempo.state(audio.currentTime),groove:grooveBox.state(),tape:tape.state(),performance:perform.state(),audioState:audio.state,visualiser:viz.state,transition:transitionState(),audioMonitor:{startup:stats.warmup??null,playback:stats.meter},appliedMorph:registry.get('post.graphics.morph').value,...layers(),rev,ready,running:!!source,pending,previewMix,muted,black:!!desk.consoleState.blackoutLevel,
  mix:registry.get(paramId).value,beat:beat(now()),direction,health:{...health,picture},cacheBytes:stats.cacheBytes,
  displays:{operator:!!ui,program:!!external&&!external.closed,source:[640,360,24],output:[1920,1080]},
  permissions:{input:perform.hasInput(),externalPeer:false},profile:'performance'})
@@ -1294,7 +1302,7 @@ function attach(){
  if(shell)owner.defaultView.addEventListener('pagehide',()=>{if(ui===owner){assistant.detach();hold=null;grooveView?.dispose();perform.detach();studio=null;grooveView=null;tray=syncFilm=null;ui=null}},{once:true})
  $('recover').hidden=!shell
  studio=studioView(owner,send,grooveBox,patch,resonator,personal,perform,{
-  syncSample:()=>grooveView.sampleSync(),invalidate:()=>{dirty=true},fx:privateFx,side:artSide,cue:()=>pending,music:()=>viz.state.music,isInk:()=>usesInk(work,artSide())&&privateFx().enabled,
+  returns,syncSample:()=>grooveView.sampleSync(),invalidate:()=>{dirty=true},fx:privateFx,side:artSide,cue:()=>pending,music:()=>viz.state.music,isInk:()=>usesInk(work,artSide())&&privateFx().enabled,
   liveNames:()=>['a','b'].flatMap(side=>{
    const value=registry.get(paramId).value
    if(!usesInk(live,side)||(side==='a'?value===1:value===0))return []

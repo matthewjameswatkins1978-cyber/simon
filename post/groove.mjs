@@ -259,7 +259,7 @@ export function createGroove(audio,bus,patch={active:fresh()}){
  }
  const work=Array.from({length:8},(_,i)=>pattern(i<5?i:0))
  let bank=0,live=pattern(),liveBank=0,undo=[],mutes=Array(8).fill(false)
- const filters=[0,1].map(()=>{
+ const filters=[0,1,2,3,4].map(()=>{
    const f=audio.createBiquadFilter()
    f.type='lowpass';f.frequency.value=20000;f.Q.value=-3;f.connect(bus)
    return f
@@ -268,9 +268,9 @@ export function createGroove(audio,bus,patch={active:fresh()}){
  // Passive taps. Nothing is connected back to the mix.
  let taps=null
  const scopeBlock=new Float32Array(2048)
- const sampleBlock=new Float32Array(2048),peaks=new Float32Array(9)
+ const sampleBlock=new Float32Array(2048),peaks=new Float32Array(12)
  function meters(){
-  if(!taps)taps=[...trims.slice(0,3),...filters,backing,...trims.slice(4)].map(output=>{
+  if(!taps)taps=[...trims.slice(0,3),filters[0],filters[1],backing,...trims.slice(4),filters[4],filters[2],filters[3]].map(output=>{
    const meter=audio.createAnalyser()
    meter.fftSize=sampleBlock.length;output.connect(meter)
    return meter
@@ -407,7 +407,7 @@ export function createGroove(audio,bus,patch={active:fresh()}){
    post(use?staged.loops:prepare({pattern:live}).loops)
    staged=null
  }
- return {studio,waveform(){
+ return {sendSources:[trims.filter((_,i)=>i!==3),[filters[0]],[filters[1]],[filters[4]],[filters[2]],[filters[3]]],studio,waveform(){
    if(!taps)meters()
    taps[3].getFloatTimeDomainData(scopeBlock);return scopeBlock
  },bassKey(key,velocity){if(reader)reader.port.postMessage({bassKey:true,key,velocity})},meters,signals,modValues,observe:on=>observing=on,liveKey:()=>Array.from(heldNotes.keys()).at(-1),exportBanks:()=>({bank,liveBank,live,banks:work,mutes}),restoreBanks(data){
@@ -420,7 +420,7 @@ export function createGroove(audio,bus,patch={active:fresh()}){
    revision++
  },legacy(){defaults=false},repatch,stage,storeSample,soundshelf,audition,tempo,state,backing,snapshot,prepare,perform,change,mute,hit,stop,init(){
      sounds=kit()
-     reader=new AudioWorkletNode(audio,'post-groove',{numberOfInputs:0,numberOfOutputs:8,outputChannelCount:[1,1,1,1,1,1,1,1]})
+     reader=new AudioWorkletNode(audio,'post-groove',{numberOfInputs:0,numberOfOutputs:11,outputChannelCount:Array(11).fill(1)})
      reader.port.onmessage=({data})=>{
        if(data.sampleHit){
          intensity=data.sampleHit
@@ -432,6 +432,7 @@ export function createGroove(audio,bus,patch={active:fresh()}){
      }
      reader.port.postMessage({kit:sounds})
      reader.connect(filters[1],4)
+     for(let i=2;i<5;i++)reader.connect(filters[i],i+6)
      trims.forEach((g,i)=>reader.connect(g,i<4?i:i+1))
      return reader
    },
@@ -446,9 +447,9 @@ export function createGroove(audio,bus,patch={active:fresh()}){
        const old=motionSignals(live,b,viz,hit,fade.from,paths,sensors,true)
        for(let i=0;i<values.length;i++)values[i]=old[i]+(values[i]-old[i])*mix
      }
-     for(let i=0;i<2;i++){
+     for(let i=0;i<filters.length;i++){
        const param=filters[i].frequency
-       const hz=20000*Math.pow(.006,values[4+i])
+       const hz=20000*Math.pow(.006,values[i?5:4])
        if(Math.abs(param.value-hz)>1)param.setTargetAtTime(hz,audio.currentTime,.018)
      }
      if(observing)modValues.set(values)

@@ -260,7 +260,7 @@ export function tapeDeck(audio,bus,gain,clock,onLevel){
  }
  function init(reader){
    node=new AudioWorkletNode(audio,'post-tape',{numberOfInputs:2,numberOfOutputs:1,outputChannelCount:[2]})
-   bus.connect(node,0,0);reader.connect(node,4,1);node.connect(gain)
+   bus.connect(node,0,0);reader.connect(node,4,1);for(let k=8;k<=10;k++)reader.connect(node,k,1);node.connect(gain)
    update()
    node.port.onmessage=({data})=>{
      if(data.id!=null){if(data.id===receive?.id)receive.finish(data.chunk);return}

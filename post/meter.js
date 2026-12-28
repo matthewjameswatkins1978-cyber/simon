@@ -148,7 +148,7 @@ class GrooveReader extends AudioWorkletProcessor{
      if(!x.gain){v=x;break}
      if(x.gain*x.env<v.gain*v.env)v=x
    }
-   v.layer=layer;v.live=live;v.end=end;v.key=note.key;v.tone=this.tones[part.voice]
+   v.output=layer?7+layer:part.voice===6?10:4;v.layer=!!layer;v.live=live;v.end=end;v.key=note.key;v.tone=this.tones[part.voice]
    v.phase=v.env=0;v.attacking=true;v.releasing=false
    v.speed=2048*440/48000*2**((note.key-69)/12)
    v.gain=.115*level*part.level/100*note.velocity/127
@@ -194,7 +194,7 @@ class GrooveReader extends AudioWorkletProcessor{
    const dt=frame/48000-m.at
    return 8*Math.max(0,m.pos+dt*m.bpm/120+m.delta*Math.min(1,Math.max(0,dt/m.span)))
  }
- chords(dst,start){
+ chords(dst,start,out){
    for(let j=start;j<dst.length;j++){
      const at=this.position(currentFrame+j),i=Math.floor(at)
      const step=i-((i&1)&&at-i<this.swing?1:0)
@@ -209,8 +209,8 @@ class GrooveReader extends AudioWorkletProcessor{
         const gate=layer.gateLoop?layer.gateLoop[step%layer.gateLoop.length]:layer.gate
         if(!level)continue
         const notes=layer.notes[step%layer.notes.length]
-        if(layer.mode===2)this.trigger(notes[step%notes.length],layer,false,step+gate,level,true)
-        else for(let k=0;k<notes.length;k++)this.trigger(notes[k],layer,false,step+gate,level,true)
+        if(layer.mode===2)this.trigger(notes[step%notes.length],layer,false,step+gate,level,n+1)
+        else for(let k=0;k<notes.length;k++)this.trigger(notes[k],layer,false,step+gate,level,n+1)
        }
      }
      let mix=0
@@ -225,8 +225,10 @@ class GrooveReader extends AudioWorkletProcessor{
          v.env+=t.attack
          if(v.env>=1)v.attacking=false
        }else v.env=t.sustain+(v.env-t.sustain)*t.decay
-       if(v.pcm){mix+=v.gain*v.env*this.readVoice(v);continue}
-       mix+=v.gain*v.env*t.table[v.phase|0]
+       const value=v.gain*v.env*(v.pcm?this.readVoice(v):t.table[v.phase|0])
+       if(v.output!==4&&out?.[v.output])out[v.output][0][j]+=value
+       else mix+=value
+       if(v.pcm)continue
        v.phase+=v.speed
        if(v.phase>=2048)v.phase-=2048
      }
@@ -246,7 +248,7 @@ class GrooveReader extends AudioWorkletProcessor{
  process(_,out){
    if(this.anchor<0)return true
    const n=out[0][0].length,pos=currentFrame-this.anchor
-   if(this.part&&out[4]?.[0])this.chords(out[4][0],Math.max(0,-pos))
+   if(this.part&&out[4]?.[0])this.chords(out[4][0],Math.max(0,-pos),out)
    for(let row=0;row<this.loops.length;row++){
      const dst=out[row<4?row:row+1][0],a=this.loops[row],b=this.old[row]
      if(!a&&!b)continue

@@ -75,9 +75,10 @@ function validatePattern(p,count){
  check(validEdit({row:3,key:'sample',value:{...k.sample,id:1}}))
  check(vector(k.steps,16,value=>validEdit({row:3,key:'chord',step:1,value})))
 }
-export function saveStudio(g,patch,performance,resonator){
+import {validMix} from './returns.mjs'
+export function saveStudio(g,patch,performance,resonator,returns){
  const {active,scenes}=patch.read()
- return {format:'POST-STUDIO-1',resonator:resonator?.read().cfg,...g.exportBanks(),samples:g.soundshelf.map(encode),active,scenes,performance:performance.exportData()}
+ return {format:'POST-STUDIO-1',mixer:returns?.read(),resonator:resonator?.read().cfg,...g.exportBanks(),samples:g.soundshelf.map(encode),active,scenes,performance:performance.exportData()}
 }
 export function prepareStudio(s){
  if(s===undefined)return null
@@ -85,6 +86,7 @@ export function prepareStudio(s){
  check(Array.isArray(s.samples)&&s.samples.length<=16&&vector(s.banks,8,Boolean))
  for(const p of [...s.banks,s.live])validatePattern(p,s.samples.length)
  validate(s.active)
+ if(s.mixer!==undefined)check(validMix(s.mixer))
  if(s.resonator!==undefined)check(validResonance(s.resonator)&&s.resonator.sample<=s.samples.length)
  check(vector(s.scenes,4,v=>v===null||validate(v)))
  scoreCheck(s.performance)

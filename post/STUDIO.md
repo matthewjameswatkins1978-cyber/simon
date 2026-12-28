@@ -1,4 +1,14 @@
-# POST Studio · Beta 18
+# POST Studio · Beta 19
+
+## Connections and Mixer / FX
+
+Open Connections to follow the playing bank. Hover to trace, click to pin, then use Solo view to hide unrelated wires without changing audio. Click a wire to inspect it. Drag a rhythm onto a compatible patch destination to prepare a change in the inspector. Hold auditions the change. Add and Replace commit it. Sleeping reveals displaced routes. Double-click a destination to open its controls. Motion toggles travelling dots.
+
+Mixer / FX has separate strips for drums, mono bass, keys, sampler, both synth layers, Resonator and backing. The drum machine has one strip for the whole kit. Pattern levels shape the individual parts before the mixer. M mutes a channel and S solos it. The amber Solo button in the toolbar clears all solos. The master controls the complete output after tape playback.
+
+Drag a dial up or right, hold Shift for fine adjustments, or use the arrow keys. Double-click to reset. The V knob in an instrument header controls its strip level. Knobs 1, 2 and 3 feed the same three shared effects from every strip. All sends start dry. Try 25 on drums FX 1 and 40 on keys FX 2. Each slot can run Room, Hall, Delay, Tape echo, Chorus or Flanger. Delay values follow tempo, with a dot for dotted notes. Return adjusts wet level for everyone and Bypass silences that return. Volume, pan, mute and solo affect the dry signal and new sends. Tails can decay after a mute.
+
+Choose Trace buses in the mixer to follow post-fader sends. Click a return to see and adjust every contributing send, or a channel to edit its volume and three sends directly on the map. Sleeping includes zero sends. Save a set to keep the mixer and effect settings.
 
 ## The instruments
 

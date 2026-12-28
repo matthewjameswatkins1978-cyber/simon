@@ -84,7 +84,7 @@ export function resonance(audio,bus,g,patch){
   }else throw Error('Unknown instrument command')
   error='';revision++
  }
- return {command,sync,read:()=>({cfg,info,error,revision,active:!!node}),
+ return {sendSource:gain,command,sync,read:()=>({cfg,info,error,revision,active:!!node}),
   restore(data){clear();cfg=data||initial();revision++},
   tempo(map){
    lastMap=map

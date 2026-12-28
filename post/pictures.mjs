@@ -125,7 +125,7 @@ export function pictures(doc,host,run,patch,g,visible,src,dest){
     for(let n=0;n<3;n++){flow.beginPath();flow.arc(134+((b+n/3)%1)*209,32,1+4*a,0,Math.PI*2);flow.fill()}
    }
   }
-  if(visible(19)){
+  if(visible(19)||visible(25)){
    const tag=patch.serial+'-'+g.state().revision
    if(tag!==stamp){
     const paths=trace(patch.active,g.state().live)
