@@ -1,5 +1,7 @@
 # Studio acceptance notes
 
+Beta 27 adds tracker.test.cjs for the vertical editor, playheads, lane rules, clipboard, undo and lock. templates.test.cjs includes Seven / Sixteen. The timed Beta 21 comparison baseline passed 1,800 seconds with 100 moves, 50 patch edits, 20 workspace switches, a tape round trip, 8 missed picture slots and no audio gaps. Other automated work shared this machine.
+
 Beta 26 includes favourites.test.mjs for the 65 linked parameters and favourites.test.cjs for linking, removing, reading from either editor, undo, Perform lock and switching workspaces. Run the browser test with the offline HTML or the Windows executable. No hardware is required.
 
 Beta 25 tests the desk in desk-layout.test.cjs at 1366 × 768. It checks focus and return, resizing and cancelling with Escape, Alt bypass, snap guides, rack drag and keyboard moves, locked positions, workspace mode recall and Ctrl + K. The geometry tests also cover narrow and 1920-wide racks. The invisible native check tests a monitor to the left of the primary and recovery after removing it with synthetic rectangles. Physical display switching and hot unplug require a hardware check.
@@ -22,7 +24,7 @@ Beta 18 development checkpoint. The worklet test renders six drum channels and t
 | A02 | Step editing and normal route equivalence tested. Optical and audio timing measurement remains. |
 | A03 | Replacement and unplug tested with Orbit, Wave and synthetic gesture values. |
 | A04 | Add, Off, link bypass, restore and saved muted links exercised. |
-| A05 | Seven-step pitch against sixteen steps, fan-out and independent expression tests. Full multi-output event count pending. |
+| A05 | seven-sixteen.test.mjs checks 112 steps with 56 kicks, 28 ordered bass strikes, 14 zoom accents and 14 film slice changes. Muting the instrument levels and changing pitch preserves picture timing. |
 | A06 | Drag, group, lock, Perform lock and Panic exercised. Held hardware chord during resize pending. |
 | A07 | Shared workspaces and layout reload tested. Test host ignores the real profile, uses in-memory storage and clears browser storage before reload. Cold Windows restart pending. |
 | A08 | Queue, cancel, invalid sources, request replay, conflicting IDs and quantised scene timing tested. Graph has fixed source and destination roles. |

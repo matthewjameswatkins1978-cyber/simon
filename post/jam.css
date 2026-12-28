@@ -679,3 +679,19 @@ strong{font-size:18px}
 #smRoot #smPins input{width:100%;grid-column:1/-1;accent-color:var(--aqua)}
 #smRoot #smPins .missing .pinName{color:var(--amber)}
 #smRoot .smPinGhost{position:fixed;z-index:2200000;background:#122c2d;border:1px solid var(--aqua);color:var(--aqua);border-radius:5px;padding:6px 9px;pointer-events:none}
+.trackGrid{display:grid;gap:3px;margin:6px 0;font:12px Consolas}
+.trackGrid>div{display:grid;grid-template-columns:28px repeat(4,1fr);gap:4px;align-items:center}
+.trackGrid>div:nth-child(4n+2){border-top:1px solid #496375;padding-top:3px}
+.trackGrid b{text-align:center;color:#92aabc}
+#smRoot .trackGrid button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:22px;font:600 12px Consolas;padding:1px 4px}
+#smRoot .trackGrid .trackTitles{position:sticky;top:0;background:#151d26;z-index:1}
+#smRoot .trackGrid .trackTitles button{color:var(--aqua)}
+#smRoot .trackGrid button[data-hit="1"]{background:#215448;color:#b3ffdc}
+#smRoot .trackGrid button[data-hit="2"]{background:#6d4624;color:#ffd18d}
+#smRoot .trackGrid button[data-hit="3"]{background:#4a3765;color:#e4d4ff}
+#smRoot .trackGrid button.now{box-shadow:inset 4px 0 var(--aqua);border-color:var(--aqua)}
+#smRoot .trackGrid button:focus{outline:2px solid #fff;outline-offset:-2px}
+#smRoot .trackGrid :is(.trackOutside,.skip){opacity:.45}
+#smRoot .trackGrid .trackMuted{text-decoration:line-through}
+.trackGrid small{font:10px Consolas;color:inherit}
+.trackGrid small:empty{display:none}

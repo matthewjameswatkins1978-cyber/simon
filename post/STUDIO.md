@@ -1,4 +1,10 @@
-# POST Studio · Beta 26
+# POST Studio · Beta 27
+
+## Tracker and Seven / Sixteen
+
+Select Tracker to edit Seq A–D vertically. The horizontal pads show the same four patterns. Move with arrows, enter 0 for rest, 1 for hit, 2 for accent or 3 for double. Entry advances one row. R cycles the pass rule. Copy row and Paste change all four lanes together. Undo link restores the previous row. The cursor stays independent of the four playback markers.
+
+For a working example, stop playback, open Library, choose Seven / Sixteen and load it. Start playback and switch to Tracker. Seq A drives the kick on every hit, bass on every second hit and zoom on accents. The seven-step pitch lane moves against the 16-step rhythm. In Vision, Film A advances one slice per four successful hits. Choose every hit, second, fourth or eighth for trigger sources. Doubles count once. Chords and live keys retain direct note control.
 
 ## Performance controls
 

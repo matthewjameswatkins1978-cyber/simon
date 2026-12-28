@@ -11,11 +11,12 @@ export const templates=[
  ['VJ','Backing loop with audio-driven colour and movement'],
  ['Live Keys','Play piano and Film A from the keyboard'],
  ['Laboratory','Orbit, independent pitch, FM and image feedback'],
- ['Empty','Silent patterns and no modulation, with Solar tide on screen']
+ ['Empty','Silent patterns and no modulation, with Solar tide on screen'],
+ ['Seven / Sixteen','Seq A drives kick, half-time bass, accent zoom and every fourth hit on Film A']
 ]
 export function factory(id,look){
  if(!Number.isInteger(id)||!templates[id])throw Error('Unknown studio')
- const bank=[1,2,4,4,0,0,3,0][id]
+ const bank=[1,2,4,4,0,0,3,0,1][id]
  const banks=Array.from({length:8},(_,i)=>pattern(id===7||i>=5?0:i))
  const p=banks[bank],resonator=initial()
  let active=fresh()
@@ -40,10 +41,21 @@ export function factory(id,look){
   Object.assign(resonator,{enabled:true,src:8,patch:'fm_synth',level:38})
   active.pitch=7;route(8,4,52);route(25,8,80);route(35,5,60)
  }
+ if(id===8){
+  p.swing=p.transpose=0
+  Object.assign(active.seq[0],{steps:[2,0,1,0,1,0,0,1,2,0,1,0,1,0,0,1]})
+  p.rows[3].notes.splice(0,7,0,3,7,10,5,12,7)
+  p.rows[3].slides.fill(false)
+  active.pitch=7
+  route(26,0,100)
+  active=change(active,{op:'replace',src:26,dest:3,every:2,amount:100})
+  active=change(active,{op:'replace',src:26,dest:4,accent:true,amount:100})
+  active=change(active,{op:'film',value:26,every:4})
+ }
  const studio={format:'POST-STUDIO-1',banks,bank,liveBank:bank,live:structuredClone(p),mutes:Array(8).fill(false),
    samples:[],resonator,active,scenes:[null,null,null,null],performance:performanceDesk({}).exportData()}
  return {version:1,kind:'post.session',studio,live:structuredClone(look),work:structuredClone(look),
-   mix:id===5?0:.25,previewMix:1,sound:'pulse',direction:1,directionB:1,refs:[],slots:[]}
+   mix:id===5||id===8?0:.25,previewMix:1,sound:'pulse',direction:1,directionB:1,refs:[],slots:[]}
 }
 const check=v=>{if(!v)throw Error('Invalid studio data · set retained')}
 const vector=(a,n,test)=>Array.isArray(a)&&a.length===n&&a.every(test)

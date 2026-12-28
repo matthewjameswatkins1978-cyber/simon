@@ -22,7 +22,7 @@ export function cycle(lane){
  const a=lane.steps.slice(0,lane.length)
  return lane.mode===1?a.reverse():lane.mode===2?a.concat(a.slice(1,-1).reverse()):a
 }
-export const fresh=()=>({bass:bassDefault(),lanes:lanes(),region:0,macros:defaults(),synth:[{src:-1,voice:3,level:48,gate:2,octave:1,mode:0},{src:-1,voice:1,level:38,gate:6,octave:0,mode:1}],seq:Array.from({length:4},blankLane),film:-1,ports:outputs.map(normal),pitch:0,orbit:{length:12,hits:5,rotate:0},mute:[],wave:4})
+export const fresh=()=>({bass:bassDefault(),lanes:lanes(),region:0,macros:defaults(),synth:[{src:-1,voice:3,level:48,gate:2,octave:1,mode:0},{src:-1,voice:1,level:38,gate:6,octave:0,mode:1}],seq:Array.from({length:4},blankLane),film:-1,filmEvery:1,ports:outputs.map(normal),pitch:0,orbit:{length:12,hits:5,rotate:0},mute:[],wave:4})
 export const compatible=(i,d)=>Number.isInteger(i)&&i>=0&&i<inputs.length&&(!percussive(d)||trigger(i))
 const int=(v,l,h)=>Number.isInteger(v)&&l<=v&&v<=h
 const check=(v,msg='Invalid patch')=>{if(!v)throw Error(msg)}
@@ -34,6 +34,7 @@ export function validate(p){
  check(Array.isArray(p.mute)&&p.mute.length<=16&&p.mute.every(trigger))
  check(Array.isArray(p.seq)&&p.seq.length===4&&p.seq.every(r=>r&&int(r.travel??0,0,4)&&(r.rules===undefined||Array.isArray(r.rules)&&r.rules.length===16&&r.rules.every(x=>int(x,0,5)))&&int(r.length,1,16)&&int(r.level,0,100)&&int(r.chance,0,100)&&Array.isArray(r.steps)&&r.steps.length===16&&r.steps.every(n=>int(n,0,3))))
  check(Array.isArray(p.synth)&&p.synth.length===2&&p.synth.every(s=>s&&(s.src===-1||trigger(s.src)||s.src===9)&&int(s.voice,0,5)&&int(s.level,0,100)&&int(s.gate,1,16)&&int(s.octave,-2,2)&&int(s.mode,0,2)),'Check melodic voice')
+ check([1,2,4,8].includes(p.filmEvery??1),'Invalid film division')
  check(p.film===-1||trigger(p.film)||[9,30].includes(p.film))
  if(p.lanes===undefined)p.lanes=lanes()
  check(Array.isArray(p.lanes)&&p.lanes.length===3&&p.lanes.every((r,i)=>r&&int(r.length,1,16)&&int(r.mode,0,2)&&typeof r.on==='boolean'&&Array.isArray(r.steps)&&r.steps.length===16&&r.steps.every(x=>int(x,i===1?1:0,i===1?16:100))),'Check expression lane')
@@ -76,7 +77,7 @@ export function change(p,v){
   q.seq[v.src-26]=structuredClone(v.value)
   return validate(q)
  }
- if(v.op==='film'){q.film=v.value;return validate(q)}
+ if(v.op==='film'){q.film=v.value;if(v.every!==undefined)q.filmEvery=v.every;return validate(q)}
  if(v.op==='pitch')q.pitch=v.value
  else if(v.op==='wave')q.wave=v.value
  else if(v.op==='orbit')q.orbit=v.value
@@ -156,6 +157,16 @@ export function strength(row,i,k){
  seed=Math.imul(seed^(seed>>>16),0x45d9f3b)
  return (seed>>>0)%100<row.chance?row.level*.01*(mode===2?1:.68):0
 }
+// Count one hit per successful step, matching the audio divider. Seek and
+// workspace changes need no mutable slice counter.
+export function sliceAt(r,i,k,every=1){
+ const length=r.length*(r.chance===100?1:4)
+ const passes=Math.floor(k/length)
+ let hits=0
+ for(let j=0;j<length;j++)if(strength(r,i,j))hits+=passes+Number(j<=k%length)
+ const n=Math.floor(hits/every)
+ return n>0?n-1:undefined
+}
 export function filtered(r,i,k,l){
  if(l?.accent&&r.steps[k%r.length]!==2)return 0
  if(l?.every>1){
@@ -179,7 +190,7 @@ export function branches(q,d){
  if(t.mode==='off')return []
  return (t.mode==='normal'?[{src:normalSource(d),amount:100,every:1}]:[]).concat(t.links).filter(l=>!l.muted&&!q.mute.includes(l.src))
 }
-export const patchSpec={inputs,outputs,travels,rules,bass:bassDefault(),operations:['bass','lane','region','macro','learn','bypass','hold','release','batch','add','replace','remove','edit','off','normal','restore','wave','pitch','mute','orbit','synth','seq','film','undo','cancel','store','recall','lock'],fields:'bass value partial bass settings, trigger inputs 37..39 route to percussion 10..12. lane slot 0 velocity 1 gate 2 automation, value {on:boolean,length:1..16,mode:0 forward 1 reverse 2 pendulum,steps:16 integers 0..100 or 1..16 gate}. recall slot 0..3 morph 0/1/4/8/16 beats for visuals and filters. macro slot 0..3 value 0..100, learn slot value -1 unlink or CC 0..119, region value 0 full 1 centre 2 left 3 right 4 top 5 bottom. bypass dest src value boolean. hold like replace, release restores. Visual/filter links start -100..100 to amount with curve 0 linear 1 ease-in 2 ease-out. batch with operations array of up to 32 link edits. Single edits use op, dest (output index), src (input index), amount %, every 1/2/4/8, accent boolean, grid 0/1/4 beats, slot 0..3, requestId optional. Inputs 0..8 and 26..29 accept event filtering and drive voices. pitch value 0 follows bass length or 1..16, orbit value {length,hits,rotate}, seq src 26..29 value {length,level,chance,steps:[16 integers 0..3],travel:0..4,rules:[16 integers 0..5]}, synth slot 0..1 value {src,voice 0..5,level 0..100,gate 1..16,octave -2..2,mode 0 pitch/1 chord/2 arp}, film value -1 off, 9 chords, 30 live keys or trigger index'}
+export const patchSpec={inputs,outputs,travels,rules,bass:bassDefault(),operations:['bass','lane','region','macro','learn','bypass','hold','release','batch','add','replace','remove','edit','off','normal','restore','wave','pitch','mute','orbit','synth','seq','film','undo','cancel','store','recall','lock'],fields:'bass value partial bass settings, trigger inputs 37..39 route to percussion 10..12. lane slot 0 velocity 1 gate 2 automation, value {on:boolean,length:1..16,mode:0 forward 1 reverse 2 pendulum,steps:16 integers 0..100 or 1..16 gate}. recall slot 0..3 morph 0/1/4/8/16 beats for visuals and filters. macro slot 0..3 value 0..100, learn slot value -1 unlink or CC 0..119, region value 0 full 1 centre 2 left 3 right 4 top 5 bottom. bypass dest src value boolean. hold like replace, release restores. Visual/filter links start -100..100 to amount with curve 0 linear 1 ease-in 2 ease-out. batch with operations array of up to 32 link edits. Single edits use op, dest (output index), src (input index), amount %, every 1/2/4/8, accent boolean, grid 0/1/4 beats, slot 0..3, requestId optional. Inputs 0..8 and 26..29 accept event filtering and drive voices. pitch value 0 follows bass length or 1..16, orbit value {length,hits,rotate}, seq src 26..29 value {length,level,chance,steps:[16 integers 0..3],travel:0..4,rules:[16 integers 0..5]}, synth slot 0..1 value {src,voice 0..5,level 0..100,gate 1..16,octave -2..2,mode 0 pitch/1 chord/2 arp}, film every 1/2/4/8 counts trigger hits, value -1 off, 9 chords, 30 live keys or trigger index'}
 export function rack(capture=null){
  let active=fresh(),queued=null,undo=[],locked=false,scenes=[null,null,null,null],serial=0,last=null
  let fade=null,held=null,preview=null,gesture=null

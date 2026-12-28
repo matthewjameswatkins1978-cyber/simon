@@ -1,4 +1,4 @@
-POST   /   0.8.0 beta 26   /   Windows x64
+POST   /   0.8.0 beta 27   /   Windows x64
 
 Extract the entire folder and open POST.exe. Studio opens first. See STUDIO.md.
 POST-Web.html is the same build for offline use with local commands.

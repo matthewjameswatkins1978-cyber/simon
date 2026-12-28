@@ -8,14 +8,14 @@
     <ApplicationIcon>POST.ico</ApplicationIcon>
     <Product>POST</Product>
     <Title>POST</Title>
-    <Version>0.8.0-beta.26</Version>
+    <Version>0.8.0-beta.27</Version>
     <DebugType>none</DebugType>
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3719.77" />
     <FrameworkReference Include="Microsoft.AspNetCore.App"/>
-    <EmbeddedResource Include="../AGENT.md;../index.html;../app.mjs;../style.css;../model.mjs;../runtime.html;../runtime.css;../boot.mjs;../contract.mjs;../governor.mjs;../jam.html;../jam.css;../jam.mjs;../patch.mjs;../studio.mjs;../docking.mjs;../favourites.mjs;../pictures.mjs;../colour.mjs;../connections.mjs;../returns.mjs;../rack.mjs;../instruments.mjs;../studio-file.mjs;../resonance.mjs;../resonance-ui.mjs;../resonance-data.mjs;../resonance.js;../pulse.wav;../tide.mp4;../engine.js;../meter.js;../tempo.mjs;../materials.mjs;../show.mjs;../living.mjs;../plates.js;../visualiser.mjs;../bucket.mjs;../film.mjs;../groove.mjs;../groove-ui.mjs;../sampler.mjs;../tape.mjs;../score.mjs;../assistant.mjs;../planner.mjs;../worker.js">
+    <EmbeddedResource Include="../AGENT.md;../index.html;../app.mjs;../style.css;../model.mjs;../runtime.html;../runtime.css;../boot.mjs;../contract.mjs;../governor.mjs;../jam.html;../jam.css;../jam.mjs;../patch.mjs;../studio.mjs;../docking.mjs;../favourites.mjs;../tracker.mjs;../pictures.mjs;../colour.mjs;../connections.mjs;../returns.mjs;../rack.mjs;../instruments.mjs;../studio-file.mjs;../resonance.mjs;../resonance-ui.mjs;../resonance-data.mjs;../resonance.js;../pulse.wav;../tide.mp4;../engine.js;../meter.js;../tempo.mjs;../materials.mjs;../show.mjs;../living.mjs;../plates.js;../visualiser.mjs;../bucket.mjs;../film.mjs;../groove.mjs;../groove-ui.mjs;../sampler.mjs;../tape.mjs;../score.mjs;../assistant.mjs;../planner.mjs;../worker.js">
       <LogicalName>%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>

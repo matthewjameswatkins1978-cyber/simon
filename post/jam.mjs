@@ -1,6 +1,6 @@
 import {resonance} from './resonance.mjs'
 import {saveStudio,factory,templates} from './studio-file.mjs'
-import {sequence,strength,rack,trace} from './patch.mjs'
+import {sequence,sliceAt,rack,trace} from './patch.mjs'
 import {studioView} from './studio.mjs'
 import {performanceDesk} from './score.mjs'
 import {followClock} from './tempo.mjs'
@@ -348,12 +348,7 @@ function position(b,look=live,side='a',bed=false){
    let slice
    if(!q.mute.includes(src)){
     const r=sequence(p,q,src)
-    for(let j=k;j>=Math.max(0,k-r.length*4+1);j--)if(strength(r,src,j)){
-     const n=r.length*4
-     let hits=0
-     for(let a=0;a<n;a++)if(strength(r,src,a))hits+=Math.floor(j/n)+(a<=j%n?1:0)
-     slice=hits-1;break
-    }
+    slice=sliceAt(r,src,k,q.filmEvery)
    }
    if(slice!=null){
     const i=slice%count,base=start+Math.floor(i*(end-start)/count)

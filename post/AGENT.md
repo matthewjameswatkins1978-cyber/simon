@@ -53,6 +53,12 @@ In Rack use {"op":"order","id":movingPanelId,"with":targetPanelId} to reorder.
 Performance controls are shared views of existing parameters. To add a shortcut
 use panel {"op":"pin","id":30,"control":"bass.cutoff"} using a key in panelSpec.controls.
 Use unpin to remove only the shortcut. A pin does not change sound.
+Seven / Sixteen is the ninth factory studio (index 8). Only load when stopped and explicitly requested.
+For Film A, patch op film accepts value equal to a trigger source ID with every 1, 2, 4 or 8.
+Tracker is a vertical view of the same four free sequences A through D.
+Each of the 16 rows holds a rest 0, hit 1, accent 2 or double 3 with a pass rule.
+Use patch op seq with src 26..29 and a complete copy of the selected sequence,
+preserving its length, chance, direction and untouched cells. Use batch for a whole row.
 For tabs the short label is the part before · in the panel name. A request to add
 a panel as a tab authorises stacking directly, with no rename and no confirmation.
 Panel names never have to match. Any id in docking.id can stack onto ANY different
