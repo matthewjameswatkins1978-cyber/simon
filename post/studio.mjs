@@ -1,12 +1,12 @@
 import {wiringHTML,connectionView} from './connections.mjs'
-import {rackHTML,rackUI} from './rack.mjs'
+import {rackHTML,rackUI,glueHTML} from './rack.mjs'
 import {drumsHTML,bassHTML,instrumentUI,percussion} from './instruments.mjs'
 import {galleryHTML,cueHTML,effectsHTML,pictures} from './pictures.mjs'
 import {templates} from './studio-file.mjs'
 import {resonatorPanel} from './resonance-ui.mjs'
 import {percussive,cycle,trigger,blankLane,inputs,outputs,trace,sequence,validate} from './patch.mjs'
 import {voices,cursor} from './groove.mjs'
-const names=['Program','Patterns','Link inspector','Pattern levels','Pitch & voice','Routing matrix','Orbit','Scenes','Free sequencers','Film instrument','Synth layers','Sound sources','Resonator','Performance macros','Image analysis','Expression','Studio library','The Score','Picture browser','Live effects','Private preview','Tape deck','Drum machine · Six','Sampler','Mono bass','Connections','Mixer · Three shared FX returns']
+const names=['Program','Patterns','Link inspector','Pattern levels','Pitch & voice','Routing matrix','Orbit','Scenes','Free sequencers','Film instrument','Synth layers','Sound sources','Resonator','Performance macros','Image analysis','Expression','Studio library','The Score','Picture browser','Live effects','Private preview','Tape deck','Drum machine · Six','Sampler','Mono bass','Connections','Mixer · Three shared FX returns','Master compressor']
 const spaces=['Perform','Patch','Sound','Compose','Resonator','Macros','Vision','Rhythm','Expression','Library','Score','Pictures','Tape','Drums','Sampler','Bass','Band','Connections','Mixer / FX']
 const opts=(items,sel=0)=>items.map((s,i)=>'<option value="'+i+'" '+(i===sel?'selected':'')+'>'+s+'</option>').join('')
 const numbered=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
@@ -66,7 +66,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  row(btn('Record','● Record'),btn('Marker','Marker'),btn('Replay','Play'),btn('Halt','Stop moves'),btn('SwapTake','Swap take'))+
  row('<b id="smCountScore"></b>','<i></i>',btn('Repeat','Loop'))+
  '<small>Records macros, routing scene recalls, pads and desk controls. Replay uses the current scene slots.</small>',
- galleryHTML,effectsHTML,cueHTML,'<div id="smTapeDock"></div>',drumsHTML,'<div id="smSampleDock"></div>',bassHTML,wiringHTML,rackHTML
+ galleryHTML,effectsHTML,cueHTML,'<div id="smTapeDock"></div>',drumsHTML,'<div id="smSampleDock"></div>',bassHTML,wiringHTML,rackHTML,glueHTML
  ]
  root.innerHTML='<div id="smTools">'+choices('Space',spaces)+btn('MapView','Connections')+btn('RackView','Mixer / FX')+btn('Pictures','Pictures')+btn('Band','Instruments')+'<div id="smQuick">'+[13,15,14,4].map(i=>'<button data-space="'+i+'">'+spaces[i]+'</button>').join('')+'</div>'+choices('Mode',['Snap','Free','Rack'])+choices('Show',['Panels +',...names])+btn('Layout','Reset view')+btn('BackView','↶')+btn('ExportView','View ↓')+btn('ImportView','↑')+'<input type="file" hidden id="smViewFile" accept=".postview,.json">'+'<i></i>'+choices('GridTime',['Now','Next beat','Next bar'])+btn('Undo','Undo link')+btn('Cancel','Cancel')+btn('Lock','Perform lock')+btn('Panic','Panic')+btn('Close','Desk ↗')+'</div><div id="smStage">'+names.map((n,i)=>'<div class="smBox" id="smBox'+i+'"><div class="smHead" tabindex="0"><b>'+String(i+1).padStart(2,'0')+'</b> '+n+'<i></i><button title="Lock position">◇</button><button title="Collapse">−</button><button title="Hide">×</button><button class="smGroup" title="Group panels for moving, locking and collapsing together">·</button></div><div class="smBody">'+bodies[i]+'</div><div class="smGrip"></div></div>').join('')+'</div><div id="smFoot"><b id="smMsg" role="status">Ready · click a row name to patch it</b><i></i><span id="smStatus"></span></div>'
  const stage=$('Stage'),history=[]
@@ -103,7 +103,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
   set.push(make(a,0,m+r+gap,168,true))
   set.push(make(a,0,m+r+gap,top+280,true),make(c,top+gap,r,268,true),make(0,top+gap,l,270,true),make(a,0,m+r+gap,330,true))
   set.push(make(a,0,m+r+gap,337,true),make(a,0,m+r+gap,388,true),make(a,0,m+r+gap,587,true))
-  set.push(make(a,0,m+r+gap,590,true),make(a,0,m+r+gap,590,true))
+  set.push(make(a,0,m+r+gap,590,true),make(a,0,m+r+gap,590,true),make(0,top+gap,l,275,true))
   if(space===0){
    set[19].hide=false
    const lower=Math.max(253,stage.clientHeight-top-28)
@@ -121,7 +121,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
     set[0]=make(0,0,side,ph)
     const left=height-ph-gap
     set[2].hide=true
-    set[space===17?2:3]=make(0,ph+gap,side,left>510?275:left)
+    set[space===17?2:27]=make(0,ph+gap,side,left>510?275:left)
     if(left>510)set[19]=make(0,ph+295,side,left-285)
     set[space===17?25:26]=make(side+gap,0,w-side-gap,height)
    }else if(space>=13){
@@ -219,7 +219,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  function validateView(all){
   if(!all||typeof all!=='object'||Array.isArray(all))throw Error('Invalid workspace')
   for(const [k,view] of Object.entries(all)){
-   if(!Object.hasOwn(spaces,k)||k==='length'||!Array.isArray(view)||![12,13,15,16,17,18,22,25,names.length].includes(view.length))throw Error('Unknown workspace')
+   if(!Object.hasOwn(spaces,k)||k==='length'||!Array.isArray(view)||![12,13,15,16,17,18,22,25,27,names.length].includes(view.length))throw Error('Unknown workspace')
    while(view.length<names.length)view.push({x:8,y:8,w:560,h:300,z:1,hide:true,mini:false,lock:false})
    for(const o of view)if(!o||![undefined,0,1,2,3,4].includes(o.group)||!['x','y','w','h','z'].every(f=>Number.isFinite(o[f])&&Math.abs(o[f])<1e6)||!['lock','mini','hide'].every(f=>typeof o[f]==='boolean'))throw Error('Invalid panel')
   }

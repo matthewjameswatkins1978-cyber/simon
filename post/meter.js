@@ -510,3 +510,59 @@ class TapeDeck extends AudioWorkletProcessor{
  }
 }
 registerProcessor('post-tape',TapeDeck)
+
+// Stereo-linked feed-forward compressor. No look-ahead or delay in the dry branch.
+// The high-pass is confined to the detector. Both channels get the same envelope.
+class Juice extends AudioWorkletProcessor{
+ constructor(options){
+  super()
+  this.loL=this.loR=this.power=this.gr=this.count=this.peak=0
+  this.g=1
+  this.configure(options.processorOptions)
+  this.wet=this.mix;this.heat=this.drive
+  this.port.onmessage=e=>this.configure(e.data)
+ }
+ configure(p){
+  const mode=p.flavour,amount=p.glue*.01
+  this.mix=p.dry?0:p.blend*.01
+  this.drive=p.drive*[.014,.019,.029][mode]
+  this.hp=1-Math.exp(-2*Math.PI*2*p.hpf/sampleRate)
+  this.attack=1-Math.exp(-8/(sampleRate*[.022,.034,.007][mode]))
+  this.release=1-Math.exp(-8/(sampleRate*[.16,.085,.24][mode]))
+  this.threshold=-15-22*amount
+  this.slope=amount/(amount+[.42,.23,.13][mode])
+  this.powerRate=1-Math.exp(-1/(sampleRate*.004))
+ }
+ process(inputs,outputs){
+  const x=inputs[0],y=outputs[0],left=x[0],right=x[1]||left
+  for(let i=0;i<y[0].length;i++){
+   const l=left?.[i]||0,r=right?.[i]||0
+   this.loL+=this.hp*(l-this.loL);this.loR+=this.hp*(r-this.loR)
+   const a=this.hp?l-this.loL:l,b=this.hp?r-this.loR:r
+   this.power+=this.powerRate*(Math.max(a*a,b*b)-this.power)
+   if((i&7)===0){
+    const over=10*Math.log10(this.power+1e-16)-this.threshold
+    const target=this.slope*(over<=-4?0:over>=4?over:(over+4)**2/16)
+    // Longer recovery for sustained material. Short hits breathe back sooner.
+    this.gr+=(target-this.gr)*(target>this.gr?this.attack:this.release/(1+.09*this.gr))
+    this.target=10**(-this.gr/20)
+   }
+   this.wet+=.004*(this.mix-this.wet);this.heat+=.004*(this.drive-this.heat)
+   this.g+=.11*(this.target-this.g)
+   const wet=this.wet<1e-7?0:this.wet
+   const u=this.g*l,v=this.g*r,d=this.heat*this.heat
+   // Smooth odd-harmonic soft saturation, unity slope at zero.
+   const outL=l+wet*(u/Math.sqrt(1+d*u*u)-l)
+   const outR=r+wet*(v/Math.sqrt(1+d*v*v)-r)
+   y[0][i]=outL;y[1][i]=outR
+   this.peak=Math.max(this.peak,Math.abs(outL),Math.abs(outR))
+  }
+  this.count+=y[0].length
+  if(this.count>=sampleRate/24){
+   this.port.postMessage({peak:this.peak,reduction:-20*Math.log10(1-this.wet+this.wet*this.g)})
+   this.count=this.peak=0
+  }
+  return true
+ }
+}
+registerProcessor('post-juice',Juice)

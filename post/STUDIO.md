@@ -1,4 +1,12 @@
-# POST Studio · Beta 19
+# POST Studio · Beta 20
+
+[CLAP hosting roadmap](https://github.com/matthewjameswatkins1978-cyber/simon/blob/post/resonator-integrated/post/CLAP.md) · planned for Windows
+
+## POST Juice
+
+Open Mixer / FX. The master compressor sits below Program. All eight channels and the three shared returns pass through tape playback, then Juice, then the master fader. The tape captures the mix before Juice, so playing a recording through it again avoids printing the master effect twice.
+
+Silk uses a 22 ms attack with gentle compression. Punch lets the initial hit through with a 34 ms attack and recovers faster. Heat grabs peaks in 7 ms and gives Drive a wider range. Glue lowers the threshold and increases compression together. Drive adds soft saturation. Bass relief sets the detector high-pass from 0 to 200 Hz, leaving the audio path full range. Blend mixes the original and processed signals. Bypass restores dry playback with a short ramp. The amber trace measures compression after blending. Peak is the processor output before the master fader and playback trim. Juice is not a peak limiter.
 
 ## Connections and Mixer / FX
 

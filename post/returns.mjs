@@ -1,7 +1,9 @@
 export const channels=['Drums','Bass','Keys','Sampler','Layer A','Layer B','Resonator','Backing']
 export const types=['Room','Hall','Delay','Tape echo','Chorus','Flanger']
 export const divisions=[.25,.5,.75,1,1.5,2]
+export const juice=()=>({flavour:0,glue:32,drive:22,hpf:40,blend:80,dry:false})
 export const initialMix=()=>({
+ glue:juice(),
  channels:channels.map(()=>({volume:100,pan:50,mute:false,solo:false,sends:[0,0,0]})),
  slots:[1,2,4].map(type=>({type,level:50,amount:38,division:2,bypass:false})),master:100
 })
@@ -10,14 +12,22 @@ const pct=v=>index(v,101)
 export function validMixer(v){
  if(!v)return false
  const {channel,slot,key,value}=v
+ if(key==='flavour')return index(value,3)
+ if(key==='dry')return typeof value==='boolean'
+ if(['glue','drive','hpf','blend'].includes(key))return pct(value)
  if(key==='master')return pct(value)
  if(key==='send')return index(channel,8)&&index(slot,3)&&pct(value)
  if(['pan','volume','mute','solo'].includes(key))return index(channel,8)&&(['mute','solo'].includes(key)?typeof value==='boolean':pct(value))
  return index(slot,3)&&(key==='type'?index(value,types.length):key==='division'?index(value,6):key==='bypass'?typeof value==='boolean':['level','amount'].includes(key)&&pct(value))
 }
-export const validMix=m=>!!m&&pct(m.master)&&Array.isArray(m.channels)&&m.channels.length===8&&m.channels.every(c=>c&&pct(c.volume)&&pct(c.pan)&&typeof c.mute==='boolean'&&typeof c.solo==='boolean'&&Array.isArray(c.sends)&&c.sends.length===3&&c.sends.every(pct))&&Array.isArray(m.slots)&&m.slots.length===3&&m.slots.every(s=>s&&index(s.type,6)&&pct(s.level)&&pct(s.amount)&&index(s.division,6)&&typeof s.bypass==='boolean')
+export const validMix=m=>!!m&&!!m.glue&&Object.keys(juice()).every(key=>validMixer({key,value:m.glue[key]}))&&pct(m.master)&&Array.isArray(m.channels)&&m.channels.length===8&&m.channels.every(c=>c&&pct(c.volume)&&pct(c.pan)&&typeof c.mute==='boolean'&&typeof c.solo==='boolean'&&Array.isArray(c.sends)&&c.sends.length===3&&c.sends.every(pct))&&Array.isArray(m.slots)&&m.slots.length===3&&m.slots.every(s=>s&&index(s.type,6)&&pct(s.level)&&pct(s.amount)&&index(s.division,6)&&typeof s.bypass==='boolean')
 
 export function mixer(a,bus,sources,master){
+ let compressor,last='',dynamics={peak:0,reduction:0}
+ function configure(){
+  const key=JSON.stringify(mix.glue)
+  if(compressor&&last!==key){last=key;compressor.port.postMessage(mix.glue)}
+ }
  let mix=initialMix(),revision=0,bpm=120
  const set=(p,value,t=.009)=>p.setTargetAtTime(value,a.currentTime,t)
  const gain=value=>{const n=a.createGain();n.gain.value=value;return n}
@@ -95,10 +105,22 @@ export function mixer(a,bus,sources,master){
    n.fx.update(s);set(n.output.gain,s.bypass?0:s.level/100)
   })
   set(master.gain,(mix.master/100)**2)
-  revision++
+  configure();revision++
  }
  sync()
  return {
+  init(input){
+   if(compressor)return
+   compressor=new AudioWorkletNode(a,'post-juice',{outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:mix.glue})
+   compressor.port.onmessage=e=>{dynamics=e.data}
+   compressor.onprocessorerror=()=>{
+    input.disconnect(compressor);compressor.disconnect();input.connect(master)
+    dynamics={peak:0,reduction:0,failed:true}
+   }
+   input.disconnect(master);input.connect(compressor);compressor.connect(master)
+   configure()
+  },
+  get dynamics(){return dynamics},
   read:()=>structuredClone(mix),get revision(){return revision},
   levels:draw=>taps.map((n,i)=>{n.getFloatTimeDomainData(samples);draw?.(i,samples);let peak=0;for(const v of samples)peak=Math.max(peak,Math.abs(v));return peak}),
   tempo(value){if(value>0&&bpm!==value){bpm=value;slots.forEach((n,i)=>n.fx.update(mix.slots[i]))}},
@@ -107,7 +129,8 @@ export function mixer(a,bus,sources,master){
   command(v){
    if(!validMixer(v))throw Error('Invalid mixer control')
    const {key,value,slot,channel}=v
-   if(key==='master')mix.master=value
+   if(Object.hasOwn(juice(),key))mix.glue[key]=value
+   else if(key==='master')mix.master=value
    else if(key==='send')mix.channels[channel].sends[slot]=value
    else if(['volume','pan','solo','mute'].includes(key))mix.channels[channel][key]=value
    else mix.slots[slot][key]=value

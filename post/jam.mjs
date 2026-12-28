@@ -1163,7 +1163,7 @@ const actions={
  reverse:on=>seek(position(beat(now()),live,filmTarget),on?-1:1),
  retrigger:()=>seek(0)
 }
-const state=()=>({previousSet:!!previousSet,mixer:returns.read(),resonator:resonator.read(),studio:studio?.read(),patch:{...patch.read(),trace:trace(patch.active,grooveBox.state().live)},tempo:tempo.state(audio.currentTime),groove:grooveBox.state(),tape:tape.state(),performance:perform.state(),audioState:audio.state,visualiser:viz.state,transition:transitionState(),audioMonitor:{startup:stats.warmup??null,playback:stats.meter},appliedMorph:registry.get('post.graphics.morph').value,...layers(),rev,ready,running:!!source,pending,previewMix,muted,black:!!desk.consoleState.blackoutLevel,
+const state=()=>({previousSet:!!previousSet,mixer:returns.read(),dynamics:returns.dynamics,resonator:resonator.read(),studio:studio?.read(),patch:{...patch.read(),trace:trace(patch.active,grooveBox.state().live)},tempo:tempo.state(audio.currentTime),groove:grooveBox.state(),tape:tape.state(),performance:perform.state(),audioState:audio.state,visualiser:viz.state,transition:transitionState(),audioMonitor:{startup:stats.warmup??null,playback:stats.meter},appliedMorph:registry.get('post.graphics.morph').value,...layers(),rev,ready,running:!!source,pending,previewMix,muted,black:!!desk.consoleState.blackoutLevel,
  mix:registry.get(paramId).value,beat:beat(now()),direction,health:{...health,picture},cacheBytes:stats.cacheBytes,
  displays:{operator:!!ui,program:!!external&&!external.closed,source:[640,360,24],output:[1920,1080]},
  permissions:{input:perform.hasInput(),externalPeer:false},profile:'performance'})
@@ -1412,7 +1412,7 @@ async function prepare(){
  stats.prepMs=performance.now()-begin;stats.cacheBytes=cache.length*640*360*4
  assets.set('tide',{id:'tide',builtin:true,kind:'video',name:'Solar tide',frames:cache,start:0,duration:4})
  assets.set('pulse',{id:'pulse',builtin:true,kind:'audio',name:'Pulse',buffer,duration:4})
- tape.init(grooveBox.init())
+ tape.init(grooveBox.init());returns.init(tape.output())
  if(location.hash==='#studio'){grooveBox.studio();grooveView?.sync()}
  ready=stats.prepared=true
  if(!location.hash.includes('visualiser')&&!new URLSearchParams(location.search).has('factory'))await startup()

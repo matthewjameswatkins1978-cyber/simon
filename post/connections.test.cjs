@@ -35,7 +35,26 @@ const {chromium}=require(process.env.PW||'playwright'),assert=require('node:asse
  await p.waitForTimeout(300)
  await click('smBuses')
  await p.waitForTimeout(300)
+ const response=await el('smGR').evaluate(async e=>{
+  const points=[]
+  for(let i=0;i<45;i++){
+   const data=e.textContent.match(/Reduction ([.0-9]+).*Peak ([-.0-9]+)/)
+   if(data)points.push([+data[1],+data[2]])
+   await new Promise(resolve=>setTimeout(resolve,65))
+  }
+  return points
+ })
+ assert(response.length>0)
+ console.log('Default peak GR, processor peak dBFS',Math.max(...response.map(x=>x[0])),Math.max(...response.map(x=>x[1])))
  await shot('mixer')
+ await el('smFlavour').selectOption('2')
+ await el('smJuice').locator('[data-key=glue]').press('End')
+ await p.waitForTimeout(650)
+ assert.match(await el('smGR').innerText(),/Reduction [1-9]/)
+ await click('smDry')
+ await p.waitForTimeout(300)
+ assert.match(await el('smGR').innerText(),/Reduction 0.0/)
+ await click('smDry')
  const dial=desk.locator('#smBox26 [data-key=send][data-ch="0"][data-slot="0"]')
  await dial.press('End')
  await p.waitForTimeout(650)

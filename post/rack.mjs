@@ -1,4 +1,5 @@
 import {channels,types} from './returns.mjs'
+export const glueHTML='<div class="glue"><div><strong>POST · Juice</strong><select id="smFlavour" aria-label="Compressor character">'+['Silk','Punch','Heat'].map((v,i)=>'<option value="'+i+'">'+v+'</option>').join('')+'</select><button id="smDry">Bypass</button></div><canvas id="smGlueCurve" width="720" height="124"></canvas><div id="smGR">Gain reduction</div><div id="smJuice"></div><small>Mix + tape → Juice → Master</small></div>'
 const fields=['Damping','Damping','Feedback','Feedback','Depth','Depth']
 const choices=items=>items.map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')
 const hue=i=>' style="--fx:'+['#85d7fc','#f5b677','#c4abff'][i]+'"'
@@ -20,7 +21,26 @@ export function rackUI($,engine,run,go,visible){
  $('RackView').after(soloFlag)
  soloFlag.onclick=()=>$('Unsolo').click()
  const scopes=[...consoleEl.querySelectorAll('canvas')].map(c=>c.getContext('2d'))
- const controls=[...consoleEl.querySelectorAll('[data-key]')]
+ const names={glue:'Glue',drive:'Drive',hpf:'Bass relief',blend:'Blend'}
+ $('Juice').innerHTML=Object.entries(names).map(([key,name])=>'<label>'+name+knob(-1,key)+'</label>').join('')
+ const controls=[...consoleEl.querySelectorAll('[data-key]'),...$('Juice').querySelectorAll('.dial')]
+ const curve=$('GlueCurve').getContext('2d'),history=new Float32Array(180)
+ $('Flavour').onchange=e=>run('mixer',{key:'flavour',value:+e.target.value}).then(sync)
+ $('Dry').onclick=()=>run('mixer',{key:'dry',value:!engine.read().glue.dry}).then(sync)
+ function trace(){
+  const {reduction,peak,failed}=engine.dynamics
+  history.copyWithin(0,1);history[179]=reduction
+  curve.clearRect(0,0,720,124)
+  curve.font='20px Consolas'
+  for(const db of [0,3,6,9]){
+   curve.fillStyle='#334855';curve.fillRect(0,8+db*11,670,2)
+   curve.fillStyle='#a4bdc9';curve.fillText(db,682,18+db*11)
+  }
+  curve.beginPath()
+  for(let i=0;i<180;i++)curve.lineTo(i*3.73,8+11*Math.min(10,history[i]))
+  curve.lineWidth=4;curve.strokeStyle='#ffbd7a';curve.stroke()
+  $('GR').textContent=failed?'Processor unavailable · dry output':'Reduction '+reduction.toFixed(1)+' dB   ·   Peak '+(peak>.00001?(20*Math.log10(peak)).toFixed(1):'−∞')+' dBFS'
+ }
  const cards=consoleEl.querySelectorAll('section'),strips=consoleEl.querySelectorAll('.strip')
  const labels=consoleEl.querySelectorAll('.mixLabels b')
  for(const [id,i] of [[22,0],[24,1],[4,2],[23,3],[12,6]]){
@@ -28,7 +48,7 @@ export function rackUI($,engine,run,go,visible){
   const mini=head.ownerDocument.createElement('div')
   mini.className='miniMix'
   mini.innerHTML=knob(i,'volume')+sends(i)
-  head.insertBefore(mini,head.querySelector('button'))
+  head.append(mini)
   controls.push(...mini.querySelectorAll('button'))
   mini.onpointerdown=e=>e.stopPropagation()
   mini.ondblclick=e=>e.stopPropagation()
@@ -39,6 +59,9 @@ export function rackUI($,engine,run,go,visible){
   if(version===engine.revision)return
   version=engine.revision
   const m=engine.read(),solo=m.channels.some(c=>c.solo)
+  $('Flavour').value=m.glue.flavour
+  $('Dry').classList.toggle('active',m.glue.dry)
+  $('Dry').setAttribute('aria-pressed',m.glue.dry)
   m.slots.forEach((s,j)=>{
    const card=cards[j]
    card.querySelector('label').textContent=fields[s.type]
@@ -56,11 +79,12 @@ export function rackUI($,engine,run,go,visible){
   soloFlag.title='Clear solo · '+channels.filter((name,i)=>m.channels[i].solo).join(', ')
   for(const el of controls){
    const {key}=el.dataset,i=+el.dataset.ch,j=+el.dataset.slot
-   const v=key==='master'?m.master:key==='send'?m.channels[i].sends[j]:(i>=0?m.channels[i]:m.slots[j])[key]
+   const v=Object.hasOwn(names,key)?m.glue[key]:key==='master'?m.master:key==='send'?m.channels[i].sends[j]:(i>=0?m.channels[i]:m.slots[j])[key]
    if(el.classList.contains('dial')){
-    const name=(channels[i]||'')+(j>=0?' FX '+(j+1)+' '+types[m.slots[j].type]:'')+' '+key
+    const name=names[key]||(channels[i]||'')+(j>=0?' FX '+(j+1)+' '+types[m.slots[j].type]:'')+' '+key
     el.setAttribute('aria-label',name);el.setAttribute('aria-valuenow',v)
-    const text=key==='pan'?v===50?'C':(v<50?'L':'R')+Math.abs(v-50)*2:v
+    if(key==='hpf')el.setAttribute('aria-valuetext',v*2+' Hz')
+    const text=key==='hpf'?v*2+' Hz':key==='pan'?v===50?'C':(v<50?'L':'R')+Math.abs(v-50)*2:v
     el.title=name+' · '+text+' · drag up/down, Shift for fine, double-click to reset'
     el.firstElementChild.textContent=key==='send'?j+1:key==='volume'?'V':''
     el.lastElementChild.textContent=text
@@ -86,7 +110,7 @@ export function rackUI($,engine,run,go,visible){
    el.onpointerdown=e=>{if(e.button)return;el.setPointerCapture(e.pointerId);drag={y:e.clientY,x:e.clientX,v:get()}}
    el.onpointermove=e=>{if(drag)set(drag.v+(drag.y-e.clientY+e.clientX-drag.x)*(e.shiftKey?.15:1))}
    el.onlostpointercapture=()=>{drag=null}
-   el.ondblclick=()=>set(({volume:100,amount:38,pan:50,level:50})[key]??0)
+   el.ondblclick=()=>set(({volume:100,glue:32,drive:22,hpf:40,blend:80,amount:38,pan:50,level:50})[key]??0)
    el.onkeydown=e=>{
     if(!['ArrowUp','ArrowRight','ArrowDown','ArrowLeft','Home','End'].includes(e.key))return
     e.preventDefault();e.stopPropagation()
@@ -100,8 +124,10 @@ export function rackUI($,engine,run,go,visible){
  sync()
  return {tick(){
   sync()
-  if(!visible(26)||performance.now()-last<40)return
+  if(performance.now()-last<40)return
   last=performance.now()
+  if(visible(27))trace()
+  if(!visible(26))return
   engine.levels((i,x)=>{
    const ctx=scopes[i]
    if(!ctx||!ctx.canvas.clientWidth)return
