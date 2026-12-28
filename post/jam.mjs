@@ -1058,6 +1058,19 @@ function changeGrade(v){
 const actions={
  ...Object.fromEntries(Object.entries(automation).map(([action,info])=>[action,v=>changeGrade(units(v,info))])),
  studioSet:useSet,
+ scoreCue(v){
+  if(!ready||pending||starting||patch.read().queued||patch.read().held)throw Error('Clear pending changes and held links first')
+  if(patch.locked)throw Error('Perform lock is on')
+  const snap=grooveBox.snapshot(v.bank)
+  snap.pattern.transpose=v.transpose
+  const q=patch.active,seq=q.seq[v.slot],operations=[]
+  if((seq.travel??0)!==v.travel)operations.push({op:'seq',src:26+v.slot,value:{...seq,travel:v.travel}})
+  if((q.filmEvery??1)!==v.every)operations.push({op:'film',value:q.film,every:v.every})
+  if(operations.length)patch.command({op:'batch',operations,grid:0},beat(now()),!!source)
+  grooveBox.perform(grooveBox.prepare(snap))
+  rev++;dirty=true;perform.note('cue',v)
+  return receipt('scoreCue','applied','Live '+banks[v.bank]+' · '+v.transpose+' st · Film A ×'+v.every)
+ },
  colour(v){
   changeGrade(v)
   return {version:1,action:'colour',result:'applied',revision:rev}

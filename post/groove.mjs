@@ -284,7 +284,7 @@ export function createGroove(audio,bus,patch={active:fresh()}){
   return peaks
  }
  let revision=0
- const snapshot=()=>({bank,pattern:structuredClone(work[bank])})
+ const snapshot=(id=bank)=>({bank:id,pattern:structuredClone(work[id])})
  const state=()=>({bank,liveBank,live,work:work[bank],mutes,revision,canUndo:!!undo.length})
  function change(action,value){
    defaults=false

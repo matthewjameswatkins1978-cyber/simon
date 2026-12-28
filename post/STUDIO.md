@@ -1,4 +1,10 @@
-# POST Studio · Beta 27
+# POST Studio · Beta 28
+
+## Score cues
+
+In Score, choose a pattern A through H, the live shift in semitones, a free sequencer and direction, and a Film A trigger division. Apply cue plays the chosen bank with these settings. The bank in the editor stays selected and its notes remain unchanged. Film A needs a trigger source for the division to affect pictures.
+
+Record captures these changes alongside scene recalls and movements. Replay reads each bank as it exists when played. The four timeline rows show pattern and pitch shift, scenes, pads and continuous movements. The red line follows recording, the white line follows playback and vertical gold lines mark sections. Stop moves releases the automation while playback continues.
 
 ## Tracker and Seven / Sixteen
 

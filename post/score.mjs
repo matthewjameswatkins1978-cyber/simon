@@ -3,7 +3,7 @@
 import {automation} from './colour.mjs'
 const labels={mix:'A/B mix',beatPush:'Beat push',tapeLevel:'Tape mix',liveMotion:'Ink motion',liveMorph:'Ink morph',...Object.fromEntries(Object.entries(automation).map(([k,v])=>[k,v[1]]))}
 const targets=Object.keys(labels)
-const routing=k=>k==='macro'||k==='scene'
+const routing=k=>k==='macro'||k==='scene'||k==='cue'
 const slotOK=n=>Number.isInteger(n)&&n>=0&&n<4
 const finite=Number.isFinite,unit=x=>finite(x)&&x>=0&&x<=1
 const clamp=x=>Math.min(1,Math.max(0,x))
@@ -11,8 +11,12 @@ const beats=[1,2,4,8,16,32]
 const validSlot=n=>Number.isInteger(n)&&n>=1&&n<=4
 const route=x=>x==='off'||targets.includes(x)
 const validShape=v=>validSlot(v.slot)&&route(v.x)&&route(v.y)&&v.x!==v.y&&beats.includes(v.beats)&&typeof v.reverse==='boolean'&&typeof v.flip==='boolean'
-export const performanceSpec={scoreRouting:'Scene slots and macro changes are recorded at application time and refer to the current scene bank.',targets,gestureSlots:[1,2,3,4],gestureShape:{slot:'1..4',x:'target or off',y:'distinct target or off',beats,reverse:'boolean',flip:'boolean'},gesturePlay:'slot 1..4, next beat, loop',scoreHarvest:'copy selected section into empty slot 1..4 using its routed axes',scoreLoop:'boolean, set while idle',scorePlay:'selected section, next beat',scoreSection:'0 for all or 1-based marker',performanceStop:'stop movements and recording',tapeLaunch:'occupied slot 1..8',tapeLevel:'0..1'}
-export const performanceChecks={gesture:validSlot,shape:v=>!!v&&validShape(v),section:v=>Number.isInteger(v)&&v>=0&&v<=64,tapeNumber:v=>Number.isInteger(v)&&v>=1&&v<=8}
+export const validCue=v=>!!v&&Number.isInteger(v.bank)&&v.bank>=0&&v.bank<8&&
+ Number.isInteger(v.transpose)&&Math.abs(v.transpose)<=12&&slotOK(v.slot)&&
+ Number.isInteger(v.travel)&&v.travel>=0&&v.travel<=4&&[1,2,4,8].includes(v.every)&&
+ Object.keys(v).every(k=>['bank','transpose','slot','travel','every'].includes(k))
+export const performanceSpec={scoreCue:'Live bank 0..7, transpose -12..12 semitones, slot Seq A..D 0..3, travel 0..4, every 1,2,4,8 for Film A hits',scoreRouting:'Scene slots and macro changes are recorded at application time and refer to the current scene bank.',targets,gestureSlots:[1,2,3,4],gestureShape:{slot:'1..4',x:'target or off',y:'distinct target or off',beats,reverse:'boolean',flip:'boolean'},gesturePlay:'slot 1..4, next beat, loop',scoreHarvest:'copy selected section into empty slot 1..4 using its routed axes',scoreLoop:'boolean, set while idle',scorePlay:'selected section, next beat',scoreSection:'0 for all or 1-based marker',performanceStop:'stop movements and recording',tapeLaunch:'occupied slot 1..8',tapeLevel:'0..1'}
+export const performanceChecks={cue:validCue,gesture:validSlot,shape:v=>!!v&&validShape(v),section:v=>Number.isInteger(v)&&v>=0&&v<=64,tapeNumber:v=>Number.isInteger(v)&&v>=1&&v<=8}
 const empty=i=>({slot:i+1,x:'mix',y:'beatPush',beats:4,reverse:false,flip:false,points:[]})
 function check(ok){if(!ok)throw Error('Invalid performance file')}
 export function validate(data){
@@ -32,6 +36,7 @@ export function validate(data){
  for(const e of s.events){
    check(e&&finite(e.b)&&e.b>=0&&e.b>=last&&e.b<s.length&&finite(e.ms)&&e.ms>=0)
    if(e.key==='pad')check(Number.isInteger(e.row)&&e.row>=0&&e.row<11&&Number.isInteger(e.note)&&e.note>=-12&&e.note<=24&&typeof e.accent==='boolean')
+   else if(e.key==='cue')check(validCue(e.value))
    else if(e.key==='scene')check(slotOK(e.slot)&&[0,1,4,8,16].includes(e.morph))
    else if(e.key==='macro')check(slotOK(e.slot)&&Number.isInteger(e.value)&&e.value>=0&&e.value<=100)
    else check(targets.includes(e.key)&&unit(e.value))
@@ -84,6 +89,7 @@ export function performanceDesk(host){
    if(ms>=1200000||record.events.length>=120000||b>=4096){end();say('Capture limit reached · take kept');return}
    const e={b,ms,frame:c.frame,rev:c.rev,key,origin}
    if(key==='pad')Object.assign(e,{row:value.row,note:value.note,accent:!!value.accent})
+   else if(key==='cue')e.value=structuredClone(value)
    else if(key==='scene')Object.assign(e,{slot:value.slot,morph:value.morph??0})
    else if(key==='macro')Object.assign(e,{slot:value.slot,value:value.value})
    else e.value=value
@@ -191,7 +197,8 @@ export function performanceDesk(host){
          p.index=p.first
          Object.assign(last,p.initial)
        }
-       let hits=0,scene=null
+       let hits=0
+       const switches=[]
        const moves=new Map()
        while(p.index<score.events.length){
          const e=score.events[p.index]
@@ -200,14 +207,22 @@ export function performanceDesk(host){
          if(e.key==='pad'){
            if(time-e.b<=.25&&hits++<16)host.send('grooveHit',{row:e.row,note:e.note,accent:e.accent,write:false})
            else say('Late pad skipped')
-         }else if(e.key==='scene'){scene=e;moves.clear()}
+         }else if(e.key==='scene'||e.key==='cue'){
+           if(e.key==='scene')moves.clear()
+           const index=switches.findIndex(v=>v.key===e.key)
+           if(index>=0)switches.splice(index,1)
+           switches.push(e)
+         }
          else if(e.key==='macro')moves.set(e.slot,e)
          else last[e.key]=e.value
        }
-       if(scene||moves.size){
+       if(switches.length||moves.size){
          origin='score'
          try{
-          if(scene)host.send('patch',{op:'recall',slot:scene.slot,morph:scene.morph,grid:0})
+          for(const event of switches){
+           if(event.key==='cue')host.send('scoreCue',event.value)
+           else host.send('patch',{op:'recall',slot:event.slot,morph:event.morph,grid:0})
+          }
           for(const e of moves.values())host.send('patch',{op:'macro',slot:e.slot,value:e.value,gesture:-1000-e.slot,grid:0})
          }finally{origin='desk'}
        }
@@ -333,6 +348,52 @@ export function performanceDesk(host){
    for(const m of s.marks)c.fillRect(m.b*w/length,0,3,60)
    if(play?.kind==='score'&&pos!=null){c.fillStyle='white';c.fillRect((play.a+pos*(play.b-play.a))*w/length,0,4,60)}
  }
+ // Keep at most one label per visible region even on a long recorded take.
+ let summary
+ function timeline(canvas,beat){
+  const take=record||score,w=canvas.width,h=canvas.height,c=canvas.getContext('2d')
+  const cursor=record?beat-record.start:play?.kind==='score'?play.a+beat-play.start:null
+  const length=record?Math.max(8,2**Math.ceil(Math.log2(Math.max(.01,cursor)))):score?.length||8
+  const left=84,span=w-left-8,scale=span/length
+  if(summary?.take!==take||summary?.length!==length||summary.width!==w){
+   summary={take,length,width:w,used:0,tracks:Array.from({length:4},()=>new Map())}
+  }
+  const {tracks}=summary
+  if(take)while(summary.used<take.events.length){
+   const e=take.events[summary.used++]
+   const lane=e.key==='cue'?0:e.key==='scene'?1:e.key==='pad'?2:3
+   const bin=Math.floor(e.b*scale/(lane===0?58:lane===1?30:3))
+   tracks[lane].set(bin,e)
+  }
+  c.fillStyle='#0a1119';c.fillRect(0,0,w,h)
+  const x=b=>Math.round(left+scale*b)
+  c.font='bold 13px monospace'
+  if(section&&!record){
+   const [a,b]=range();c.fillStyle='#203b45';c.fillRect(x(a),0,x(b)-x(a),h)
+  }
+  const step=Math.max(1,2**Math.ceil(Math.log2(length/24)))
+  for(let i=0;i<length;i+=step){
+   c.fillStyle=i%4===0?'#344553':'#1c2835';c.fillRect(x(i),0,1,h)
+  }
+  tracks.forEach((events,i)=>{
+   const y=5+i*21
+   c.fillStyle=['#92f1cd','#c4aeff','#ffc27e','#79c4ff'][i]
+   c.fillText(['PATTERN','SCENE','PADS','MOVES'][i],7,y+12)
+   for(const e of events.values()){
+    const at=x(e.b)
+    c.fillRect(at,y,i<2?3:2,15)
+    if(i<2){
+     const label=i?'S'+(e.slot+1):'ABCDEFGH'[e.value.bank]+' '+(e.value.transpose>=0?'+':'')+e.value.transpose
+     c.fillText(label,Math.min(w-48,at+6),y+13)
+    }
+   }
+  })
+  c.fillStyle='#f8dfa3'
+  for(const m of take?.marks??[])c.fillRect(x(m.b),0,2,h)
+  if(cursor!==null&&cursor>=0){
+   c.fillStyle=record?'#ff8779':'#fff';c.fillRect(x(cursor),0,3,h)
+  }
+ }
  let cached,density,cachedLength,binned=0
  function bind(owner){
    doc=owner
@@ -417,7 +478,7 @@ export function performanceDesk(host){
      if(record)return end()
      if(!armed()||play?.kind==='score')return say('Start the desk, release safety and stop Score replay first')
      const c=host.clock()
-     record={start:c.b,at:performance.now(),bpm:c.bpm,sampleRate:48000,events:[],marks:[],initial:{},scope:'live controls, routing scenes, macros and pads'}
+     record={start:c.b,at:performance.now(),bpm:c.bpm,sampleRate:48000,events:[],marks:[],initial:{},scope:'live controls, pattern cues, routing scenes, macros and pads'}
      for(const k of targets){const v=host.value(k);if(unit(v))record.initial[k]=v}
      say('Recording mix, push, tape level, Ink, routing scenes, macros and pad hits')
      refresh()
@@ -476,5 +537,5 @@ export function performanceDesk(host){
  return {exportData:()=>({format:'POST-SCORE-1',paths,score}),restoreData(data){
    halt();score=data.score;paths=data.paths;slot=section=0;loop=false;old=null
    if(doc)refresh()
- },axes,hasInput:()=>!!device,bind,input,midi,state,tick,command,note,halt,say,detach(){halt();doc=null;input('')}}
+ },timeline,axes,hasInput:()=>!!device,bind,input,midi,state,tick,command,note,halt,say,detach(){halt();doc=null;input('')}}
 }

@@ -55,6 +55,10 @@ use panel {"op":"pin","id":30,"control":"bass.cutoff"} using a key in panelSpec.
 Use unpin to remove only the shortcut. A pin does not change sound.
 Seven / Sixteen is the ninth factory studio (index 8). Only load when stopped and explicitly requested.
 For Film A, patch op film accepts value equal to a trigger source ID with every 1, 2, 4 or 8.
+Use scoreCue for a live pattern change with explicit {bank,transpose,slot,travel,every}.
+Bank 0..7 is A through H. Transpose -12..12 is applied only to the live copy.
+Slot 0..3 is Seq A..D. Travel 0..4 matches patchSpec.travels. Every 1,2,4,8 divides Film A hits.
+While Score is recording, this is captured for replay. Never fire a cue to answer a question.
 Tracker is a vertical view of the same four free sequences A through D.
 Each of the 16 rows holds a rest 0, hit 1, accent 2 or double 3 with a pass rule.
 Use patch op seq with src 26..29 and a complete copy of the selected sequence,

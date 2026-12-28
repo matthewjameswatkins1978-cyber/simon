@@ -1,5 +1,7 @@
 # Studio acceptance notes
 
+Beta 28 adds score-cue.test.cjs for captured pattern changes, Film A division, Seq A direction, transposition, editor isolation, recorded cue display, replay and Perform lock. Use the executable or offline HTML as the first argument.
+
 Beta 27 adds tracker.test.cjs for the vertical editor, playheads, lane rules, clipboard, undo and lock. templates.test.cjs includes Seven / Sixteen. The timed Beta 21 comparison baseline passed 1,800 seconds with 100 moves, 50 patch edits, 20 workspace switches, a tape round trip, 8 missed picture slots and no audio gaps. Other automated work shared this machine.
 
 Beta 26 includes favourites.test.mjs for the 65 linked parameters and favourites.test.cjs for linking, removing, reading from either editor, undo, Perform lock and switching workspaces. Run the browser test with the offline HTML or the Windows executable. No hardware is required.

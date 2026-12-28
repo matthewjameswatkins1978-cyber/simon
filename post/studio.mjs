@@ -70,7 +70,10 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  '<small id="smLibraryNote">Stop before loading. Previous set swaps back. Startup stores the current set with built-in media only, up to 48 KB. Tape slots, hardware and layouts stay separate.</small>',
  row(btn('Record','● Record'),btn('Marker','Marker'),btn('Replay','Play'),btn('Halt','Stop moves'),btn('SwapTake','Swap take'))+
  row('<b id="smCountScore"></b>','<i></i>',btn('Repeat','Loop'))+
- '<small>Records macros, routing scene recalls, pads and desk controls. Replay uses the current scene slots.</small>',
+ '<canvas id="smTimeline" width="920" height="90" aria-label="Score pattern cues, scenes, pad hits and movements"></canvas>'+
+ row('Pattern',choices('CueBank',Array.from('ABCDEFGH')),'Shift','<input type="number" id="smCuePitch" aria-label="Cue transpose in semitones" value="0" min="-12" max="12">','st',choices('CueSeq',['Seq A','Seq B','Seq C','Seq D']),choices('CueTravel',travels),choices('CueEvery',['Film ×1','Film ×2','Film ×4','Film ×8']))+
+ row(btn('CueGo','Apply cue'),'<small id="smCueRead"></small>')+
+ '<small>Apply live or record for Score. Replay reads the current bank and scene slots. Shift leaves the stored pattern intact.</small>',
  galleryHTML,effectsHTML,cueHTML,'<div id="smTapeDock"></div>',drumsHTML,'<div id="smSampleDock"></div>',bassHTML,wiringHTML,rackHTML,glueHTML,colourHTML,impactHTML,boardHTML,trackerHTML
  ]
  root.innerHTML='<div id="smTools">'+choices('Space',spaces)+btn('GradeView','Colour + Beat')+btn('MapView','Connections')+btn('RackView','Mixer / FX')+btn('Pictures','Pictures')+btn('Band','Instruments')+'<div id="smQuick">'+[13,15,14,4].map(i=>'<button data-space="'+i+'">'+spaces[i]+'</button>').join('')+'</div>'+choices('Mode',['Snap','Free','Rack'])+btn('Show','Panels ⌕')+btn('Board','☆')+btn('Layout','Reset view')+btn('BackView','↶')+btn('ExportView','View ↓')+btn('ImportView','↑')+'<input type="file" hidden id="smViewFile" accept=".postview,.json">'+'<i></i>'+choices('GridTime',['Now','Next beat','Next bar'])+btn('Undo','Undo link')+btn('Cancel','Cancel')+btn('Lock','Perform lock')+btn('Panic','Panic')+btn('Close','Desk ↗')+'</div><div id="smStage">'+names.map((n,i)=>'<div class="smBox" id="smBox'+i+'"><div class="smHead" tabindex="0"><b class="smTabsMenu" role="button" tabindex="0" title="Add or split tabs" aria-label="Manage tabs for '+n+'">'+String(i+1).padStart(2,'0')+' +</b> '+n+'<i></i><button title="Lock position">◇</button><button title="Collapse">−</button><button title="Hide">×</button><button class="smGroup" title="Group panels for moving, locking and collapsing together">·</button></div><div class="smTabs" hidden></div><div class="smBody">'+bodies[i]+'</div><div class="smGrip"></div></div>').join('')+'</div><div id="smFoot"><button id="smConnect">MIDI</button><select id="smPort" aria-label="Keyboard input"></select><span>→</span><select id="smTarget" aria-label="Keyboard destination"></select><button id="smTestNote">Test ♪</button><span id="smNote" role="status">Select an instrument</span><b id="smMsg"  role="status">Ready · click a row name to patch it</b><i></i><span id="smStatus"></span></div>'
@@ -191,10 +194,10 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
     set[3]=make(a,340,m,263)
     set[7]=make(c,340,r,205)
    }else if(space===10){
-    set[17].hide=false
-    set[13]=make(a,178,m+r+gap,266)
-    set[7]=make(a,454,m,240)
-    set[3]=make(c,454,r,255)
+    set[17]=make(a,0,m+r+gap,286)
+    set[13]=make(a,296,m+r+gap,244)
+    set[7]=make(a,550,m,240)
+    set[3]=make(c,550,r,255)
    }else if(space===9){
     set[16].hide=false
     set[7]=make(a,520,m,206)
@@ -880,6 +883,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
   if(sampler.parentNode===$('SampleDock'))graphics.syncSample()
   const s=g.state(),p=s.work,q=patch.active,t=patch.read()
   if(!q.bass.on)instruments.clear()
+  $('CueRead').textContent='Live '+String.fromCharCode(65+s.liveBank)+' · '+s.live.transpose+' st'
   const put=(k,v)=>{if(doc.activeElement!==$(k))$(k).value=v}
   q.lanes.forEach((r,i)=>{
    $('Run'+i).classList.toggle('active',r.on)
@@ -1155,6 +1159,8 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  $('MapView').onclick=()=>{map.reset();go(space===17?lastSpace:17)}
  $('RackView').onclick=()=>go(space===18?lastSpace:18)
  $('GradeView').onclick=()=>go(space===19?lastSpace:19)
+ $('CueGo').onclick=()=>run('scoreCue',{bank:+$('CueBank').value,transpose:$('CuePitch').valueAsNumber,
+  slot:+$('CueSeq').value,travel:+$('CueTravel').value,every:2**+$('CueEvery').value})
  const paintTracker=tracker($,patch,cmd,freeEdit,say)
  $('TrackView').onclick=()=>go(space===20?7:20)
  const updateBoard=performanceBoard(root,$,()=>({patch:patch.active,grade:graphics.grade.read(),mix:graphics.returns.read()}),
@@ -1184,8 +1190,9 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
   paintPictures(b,running,base,motion,slow)
   if(visible(25))map.tick(b,running,motion)
   rack.tick()
-  if(shown(layout()[17])){
+  if(visible(17)){
    const score=perform.state()
+   if(draw)perform.timeline($('Timeline'),b)
    $('Record').classList.toggle('active',score.recording)
    $('Record').textContent=score.recording?'End take':'● Record'
    $('Repeat').classList.toggle('active',score.loop)

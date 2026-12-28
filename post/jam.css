@@ -695,3 +695,6 @@ strong{font-size:18px}
 #smRoot .trackGrid .trackMuted{text-decoration:line-through}
 .trackGrid small{font:10px Consolas;color:inherit}
 .trackGrid small:empty{display:none}
+#smTimeline{display:block;width:100%;height:clamp(68px,7vh,90px);border:1px solid #384755;border-radius:5px;margin:4px 0}
+#smRoot #smCuePitch{width:56px}
+#smRoot #smBox17 .smRow{flex-wrap:wrap}

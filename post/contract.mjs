@@ -9,7 +9,7 @@ import {validClip,modes,divisions,speeds} from './film.mjs'
 import {names,validFX,cycles} from './living.mjs'
 import {templates} from './studio-file.mjs'
 const commands=Object.freeze({...Object.fromEntries(Object.keys(automation).map(k=>[k,'normalized'])),colour:'colour',mixer:'mixer',studioSet:'studioSet',resonator:'resonator',panel:"panel",patch:"patch",
- gestureShape:'shape',gesturePlay:'gesture',scoreLoop:'boolean',scoreHarvest:'gesture',scoreSection:'section',scorePlay:'none',performanceStop:'none',tapeLaunch:'tapeNumber',tapeLevel:'normalized',
+ scoreCue:'cue',gestureShape:'shape',gesturePlay:'gesture',scoreLoop:'boolean',scoreHarvest:'gesture',scoreSection:'section',scorePlay:'none',performanceStop:'none',tapeLaunch:'tapeNumber',tapeLevel:'normalized',
  grooveHit:'hit',grooveLiveEdit:'padEdit',grooveEdit:'padEdit',grooveBank:'bank',groovePreset:'pattern',grooveUndo:'none',grooveCopy:'none',grooveMute:'laneMute',grooveNow:'none',grooveTake:'none',sceneTake:'none',
  fadeBeats:'duration',beatPush:'normalized',stageInk:'inkPatch',channel:'route',editSide:'side',artTarget:'side',filmTarget:'side',clip:'clip',quantize:'grid',hand:'delta',punch:'hold',storeLook:'slot',recallLook:'slot',clearLook:'slot',selectLoop:'asset',visualiser:'boolean',music:'track',useLoop:'none',follow:'boolean',vizFrom:'recipe',vizTo:'recipe',vizPalette:'ink',vizMorph:'normalized',vizMotion:'normalized',response:'normalized',
  art:'effect',liveMorph:'normalized',liveCycle:'cycle',liveMotion:'normalized',freeze:'boolean',cut:'none',save:'none',open:'files',import:'localFile',deck:'asset',layer:'asset',opacity:'normalized',sound:'asset',remove:'asset',
