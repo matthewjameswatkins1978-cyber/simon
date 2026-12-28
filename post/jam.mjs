@@ -1208,7 +1208,9 @@ const operator=port(actions,state,humanCommands,(action,result)=>{
 // Only the trusted host imports this capability. No MessageEvent or HTTP commands.
 export const localOperator=operator
 const assistant=assistantDesk(operator,()=>ui?.querySelector('iframe')?.contentWindow,()=>({
- recent,samples,now:Date.now(),meterOrder:'channels 0..7, FX 1..3, master'
+ recent,samples,now:Date.now(),startup:{ready,retried:stats.frameRetries??0,error:stats.startupError},
+ lastFailures:stats.receipts.filter(r=>r.result==='refused').slice(-4).map(({action,detail})=>({action,detail:String(detail).slice(0,140)})),
+ meterOrder:'channels 0..7, FX 1..3, master'
 }))
 // Trusted host adapters only. Do not expose this function over HTTP or to a model.
 export const connectAssistant=assistant.connect
@@ -1441,14 +1443,31 @@ async function prepare(){
    else stats.meter=data
  }
  meter.connect(audio.destination)
+ // This bundled clip has 96 distinct frames. Some decoders can return
+ // the previous frame immediately after seeked. Only retry the bad sample.
+ const seen=new Set()
+ stats.frameRetries=0
  for(let n=0;n<96;n++){
- const done=wait('seeked');v.currentTime=(n+.5)/24;await done
- cache.push(await createImageBitmap(v))
- $('health').textContent='Preparing frame '+(n+1)+' / 96'
+   for(let attempt=0;attempt<3;attempt++){
+     const done=wait('seeked');v.currentTime=(n+[.5,.68,.32][attempt])/24;await done
+     let image
+     try{
+       image=await createImageBitmap(v)
+       preview.drawImage(image,0,0)
+       const key=preview.canvas.toDataURL('image/jpeg',.3)
+       if(seen.has(key))throw Error('Repeated video frame')
+       seen.add(key);cache.push(image);break
+     }catch(e){
+       image?.close()
+       if(attempt===2||stats.frameRetries>=8)throw Error('Video frame '+(n+1)+' · '+e.message)
+       stats.frameRetries++
+       await new Promise(resolve=>setTimeout(resolve,35))
+     }
+   }
+   $('health').textContent='Preparing frame '+(n+1)+' / 96'
  }
+ stats.uniqueFrames=seen.size
  }finally{URL.revokeObjectURL(url);v.removeAttribute('src');v.load()}
- stats.uniqueFrames=new Set(cache.map(image=>{preview.drawImage(image,0,0);return preview.canvas.toDataURL('image/jpeg',.3)})).size
- if(stats.uniqueFrames!==96)throw Error('Repeated MP4 frames')
  stats.prepMs=performance.now()-begin;stats.cacheBytes=cache.length*640*360*4
  assets.set('tide',{id:'tide',builtin:true,kind:'video',name:'Solar tide',frames:cache,start:0,duration:4})
  assets.set('pulse',{id:'pulse',builtin:true,kind:'audio',name:'Pulse',buffer,duration:4})
@@ -1463,4 +1482,4 @@ async function prepare(){
  receipt('prepare','applied','Ready · start when you like')
  loop()
 }
-prepare().catch(e=>{ready=false;cache.splice(0).forEach(x=>x.close());$('health').textContent='Unavailable';receipt('prepare','refused',e.message)})
+prepare().catch(e=>{ready=false;cache.splice(0).forEach(x=>x.close());stats.startupError=String(e.message||'Unknown startup error').slice(0,160);$('health').textContent='Startup failed · '+stats.startupError;receipt('prepare','refused',stats.startupError)})

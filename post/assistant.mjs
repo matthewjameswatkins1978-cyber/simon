@@ -7,6 +7,7 @@ const denied=detail=>({result:'refused',detail})
 
 export function deskReport(s,history){
  const issues=[]
+ if(history.startup?.error)issues.push('Startup failed · '+history.startup.error)
  if(s.muted)issues.push('Output muted')
  if(s.black)issues.push('Blackout active')
  if(s.audioState&&s.audioState!=='running')issues.push('Audio '+s.audioState)

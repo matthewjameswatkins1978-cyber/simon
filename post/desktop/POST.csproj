@@ -8,7 +8,7 @@
     <ApplicationIcon>POST.ico</ApplicationIcon>
     <Product>POST</Product>
     <Title>POST</Title>
-    <Version>0.8.0-beta.24</Version>
+    <Version>0.8.0-beta.24.1</Version>
     <DebugType>none</DebugType>
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>

@@ -1,4 +1,4 @@
-# POST Studio · Beta 24
+# POST Studio · Beta 24.1
 
 ## Panel tabs
 

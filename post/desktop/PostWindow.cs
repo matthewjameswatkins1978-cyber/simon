@@ -159,6 +159,8 @@ sealed class PostWindow : Form {
         for(int i=0;i<100;i++){
             await Task.Delay(300);
             if(i%12==4)Console.WriteLine(await core.ExecuteScriptAsync("document.getElementById('desk')?.contentDocument?.getElementById('health')?.textContent"));
+            if(i%12==4&&await core.ExecuteScriptAsync("document.getElementById('desk')?.contentDocument?.getElementById('health')?.textContent.startsWith('Startup failed')")=="true")
+                throw new Exception("POST startup failed. See health log.");
             if(await core.ExecuteScriptAsync("!!document.getElementById('desk')?.contentDocument?.querySelector('#start:enabled')")!="true")continue;
             if(Page("https://example.invalid/")||Page("file:///")||Page("http://127.0.0.1:1/post/runtime.html"))throw new Exception("Navigation boundary");
             await core.ExecuteScriptAsync("window.d=document.getElementById('desk').contentDocument;if(!d.getElementById('gbInputs').options.length)d.getElementById('gbMidi').click()");

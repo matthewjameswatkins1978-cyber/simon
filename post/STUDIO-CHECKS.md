@@ -1,5 +1,9 @@
 # Studio acceptance notes
 
+Beta 24.1 adds startup diagnostics. Run node post/startup-recovery.test.cjs against the desktop executable. The test forces duplicate frames during decode, checks recovery and verifies the persistent fault reaches Debug. A single native Beta 24 launch reported Unavailable under concurrent test load. The next native run passed. The original cause remains unconfirmed.
+
+The last Beta 24 Luna rehearsal passed 25 checks with 24 real API requests. Stop stayed local. The session estimate was USD 0.036. Separate earlier runs exposed inconsistent workspace selection, tab edits, normal replacement, delay slot choice and compressor control. The operator guide now describes those commands and the runtime supplies explicit indexes. Treat each model reply as a proposal until checked against state. The MIDI test uses a generated note, not a physical key.
+
 Beta 24 includes panel stack tests and an optional metered rehearsal. The ordinary desktop and test builds never use a real key for --test-host. In a separate output folder, build with dotnet publish post/desktop/POST.csproj -c Release -p:DefineConstants=LUNA_REHEARSAL -o ../work/luna-check. In a shell with POST_LUNA_REHEARSAL set to 1 and Playwright installed, run node post/luna-rehearsal.cjs ../work/luna-check/POST.exe. The rehearsal build accepts only --test-host and uses real API credits. It uses a disposable browser context and in-memory views. Keep it out of release packages. Results can vary. Review the actual replies as well as the checks, especially for explanations and empty tape slots.
 
 Run node post/docking.test.cjs with either the packaged executable or the offline HTML path to verify tabs, held MIDI chord, split, lock, restore and undo. The pure layout tests also cover imported tab metadata.
