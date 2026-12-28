@@ -669,3 +669,13 @@ strong{font-size:18px}
 #smRoot .smHead:focus-visible{outline:1px solid var(--aqua);outline-offset:-2px}
 #smRoot #smTabPicker small{float:right;font:10px system-ui;color:#90d5bc;padding-left:5px}
 #smRoot #smTabPicker button:focus-visible{outline:1px solid var(--aqua);outline-offset:-1px}
+#smRoot #smBoard{color:var(--aqua);font-size:16px}
+#smRoot #smPinChoice{flex:1;min-width:0}
+#smPins{display:grid;gap:7px;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));margin-top:9px}
+#smPins [data-pin]{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:4px;padding:6px;background:#0d151c;border:1px solid #324450;border-radius:6px}
+#smRoot #smPins button{padding:2px 4px;font-size:11px}
+#smRoot #smPins .pinName{background:none;border:none;text-align:left;color:#d5ede6;cursor:grab}
+#smPins output{font:11px Consolas;color:var(--aqua)}
+#smRoot #smPins input{width:100%;grid-column:1/-1;accent-color:var(--aqua)}
+#smRoot #smPins .missing .pinName{color:var(--amber)}
+#smRoot .smPinGhost{position:fixed;z-index:2200000;background:#122c2d;border:1px solid var(--aqua);color:var(--aqua);border-radius:5px;padding:6px 9px;pointer-events:none}

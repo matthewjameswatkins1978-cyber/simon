@@ -1,4 +1,10 @@
-# POST Studio · Beta 25
+# POST Studio · Beta 26
+
+## Performance controls
+
+Choose ☆ to open a personal panel in the current workspace. Add up to 16 controls using + Link or Shift-click a supported slider or dial. You can also hold Shift and drag a control onto the panel or ☆. Choose from the mixer, sends, Juice, macros, bass, colour wash and beat response. Drag a control name or press Alt + Left or Right on it to reorder. Removing a link leaves the current setting alone.
+
+The panel shares values with the original controls. A layout lock keeps the list fixed while leaving the sliders playable. View ↓ includes links in the workspace file. A missing control shows its ID in amber and stays disabled until restored or removed.
 
 ## Desk controls
 

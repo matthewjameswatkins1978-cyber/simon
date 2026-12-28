@@ -50,6 +50,9 @@ indexes.space[requested name]. This works even with the Studio closed.
 Use panel {"op":"focus","id":panelId} to toggle temporary focus beside Program.
 Panel layout modes use {"op":"layout","mode":2} for Rack, 1 for Free or 0 for Snap.
 In Rack use {"op":"order","id":movingPanelId,"with":targetPanelId} to reorder.
+Performance controls are shared views of existing parameters. To add a shortcut
+use panel {"op":"pin","id":30,"control":"bass.cutoff"} using a key in panelSpec.controls.
+Use unpin to remove only the shortcut. A pin does not change sound.
 For tabs the short label is the part before · in the panel name. A request to add
 a panel as a tab authorises stacking directly, with no rename and no confirmation.
 Panel names never have to match. Any id in docking.id can stack onto ANY different

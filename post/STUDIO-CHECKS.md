@@ -1,5 +1,7 @@
 # Studio acceptance notes
 
+Beta 26 includes favourites.test.mjs for the 65 linked parameters and favourites.test.cjs for linking, removing, reading from either editor, undo, Perform lock and switching workspaces. Run the browser test with the offline HTML or the Windows executable. No hardware is required.
+
 Beta 25 tests the desk in desk-layout.test.cjs at 1366 × 768. It checks focus and return, resizing and cancelling with Escape, Alt bypass, snap guides, rack drag and keyboard moves, locked positions, workspace mode recall and Ctrl + K. The geometry tests also cover narrow and 1920-wide racks. The invisible native check tests a monitor to the left of the primary and recovery after removing it with synthetic rectangles. Physical display switching and hot unplug require a hardware check.
 
 Beta 24.1 adds startup diagnostics. Run node post/startup-recovery.test.cjs against the desktop executable. The test forces duplicate frames during decode, checks recovery and verifies the persistent fault reaches Debug. A single native Beta 24 launch reported Unavailable under concurrent test load. The next native run passed. The original cause remains unconfirmed.
