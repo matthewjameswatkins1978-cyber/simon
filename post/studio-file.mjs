@@ -1,7 +1,48 @@
-import {validResonance} from './resonance-data.mjs'
-import {validEdit,sources} from './groove.mjs'
-import {validate} from './patch.mjs'
-import {validate as scoreCheck} from './score.mjs'
+import {initial,validResonance} from './resonance-data.mjs'
+import {pattern,validEdit,sources} from './groove.mjs'
+import {fresh,change,validate} from './patch.mjs'
+import {performanceDesk,validate as scoreCheck} from './score.mjs'
+export const templates=[
+ ['Audiovisual','Transit with drum-driven picture and bass'],
+ ['Groovebox','Broken beat and a dry picture'],
+ ['Ambient','Slow moving filters, pad and soft bells'],
+ ['Tape Studio','Half-light groove ready to capture on the Desk'],
+ ['VJ','Backing loop with audio-driven colour and movement'],
+ ['Live Keys','Play piano and Film A from the keyboard'],
+ ['Laboratory','Orbit, independent pitch, FM and image feedback'],
+ ['Empty','Silent patterns and no modulation, with Solar tide on screen']
+]
+export function factory(id,look){
+ if(!Number.isInteger(id)||!templates[id])throw Error('Unknown studio')
+ const bank=[1,2,4,4,0,0,3,0][id]
+ const banks=Array.from({length:8},(_,i)=>pattern(id===7||i>=5?0:i))
+ const p=banks[bank],resonator=initial()
+ let active=fresh()
+ const route=(src,dest,amount)=>{active=change(active,{op:'replace',src,dest,amount})}
+ for(const b of banks)b.backing=0
+ if(id===0||id===3){
+  for(let i=0;i<4;i++)p.rows[i+4].route=['Kick','Snare','Hat','Bass'][i]
+  p.rows[7].level=18
+ }
+ if(id===1||id===7)for(let dest=4;dest<8;dest++)active=change(active,{op:'off',dest})
+ if(id===2){
+  for(let i=0;i<4;i++)p.rows[i].level=0
+  active.wave=16;active.orbit={hits:3,length:16,rotate:0}
+  Object.assign(active.synth[0],{src:8,voice:1,gate:12,mode:1,octave:0,level:28})
+  Object.assign(active.synth[1],{src:8,voice:5,gate:5,mode:2,level:23})
+  route(14,4,44);route(14,5,65);route(24,6,35)
+ }
+ if(id===4){p.backing=76;route(10,4,80);route(11,5,70);route(12,6,45);route(13,7,40)}
+ if(id===5){Object.assign(resonator,{enabled:true,src:-1,patch:'acoustic_piano'});active.film=30;route(30,5,82)}
+ if(id===6){
+  Object.assign(resonator,{enabled:true,src:8,patch:'fm_synth',level:38})
+  active.pitch=7;route(8,4,52);route(25,8,80);route(35,5,60)
+ }
+ const studio={format:'POST-STUDIO-1',banks,bank,liveBank:bank,live:structuredClone(p),mutes:Array(8).fill(false),
+   samples:[],resonator,active,scenes:[null,null,null,null],performance:performanceDesk({}).exportData()}
+ return {version:1,kind:'post.session',studio,live:structuredClone(look),work:structuredClone(look),
+   mix:id===5?0:.25,previewMix:1,sound:'pulse',direction:1,directionB:1,refs:[],slots:[]}
+}
 const check=v=>{if(!v)throw Error('Invalid studio data · set retained')}
 const vector=(a,n,test)=>Array.isArray(a)&&a.length===n&&a.every(test)
 const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b

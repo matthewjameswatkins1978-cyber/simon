@@ -164,7 +164,15 @@ export function rack(){
   check([0,1,4].includes(grid))
   const morph=v.morph??0
   check(!morph||v.op==='recall'&&[1,4,8,16].includes(morph),'Choose 1, 4, 8 or 16 beats')
-  if(v.op==='hold'){
+  if(v.op==='macro'&&queued){
+   check(!grid,'Use immediate control while a scene is queued')
+   const changed=change(active,v)
+   const pending=queued
+   const target=pending.scene==null&&!pending.back?change(pending.next,v):pending.next
+   commit(changed,b,false,Number.isSafeInteger(v.gesture)?v.slot+':'+v.gesture:null)
+   queued={...pending,next:target}
+  }
+  else if(v.op==='hold'){
    check(!held&&!queued,'Release or cancel the current patch')
    preview=change(active,{...v,op:'replace'})
    held={src:v.src,dest:v.dest};serial++
@@ -179,14 +187,14 @@ export function rack(){
    if(v.op==='recall')check(int(v.slot,0,3)&&scenes[v.slot],'Empty scene')
    let next=v.op==='batch'?v.operations.reduce(change,active):v.op==='undo'?undo.at(-1):v.op==='recall'?scenes[v.slot]:v.op==='load'?validate(structuredClone(v.value)):change(active,v)
    check(next,'Nothing to undo')
-   if(grid&&running){queued={next,at:(Math.floor(b/grid)+1)*grid,morph,back:v.op==='undo'};serial++}
+   if(grid&&running){queued={next,scene:v.op==='recall'?v.slot:null,at:(Math.floor(b/grid)+1)*grid,morph,back:v.op==='undo'};serial++}
    else commit(next,b,v.op==='undo',v.op==='macro'&&Number.isSafeInteger(v.gesture)?v.slot+':'+v.gesture:null,running?morph:0)
   }
   if(v.requestId){seen.set(v.requestId,JSON.stringify(v));if(seen.size>256)seen.delete(seen.keys().next().value)}
-  return queued?'Queued beat '+queued.at:'Applied'
+  return queued&&v.op!=='macro'?'Queued beat '+queued.at:'Applied'
  }
  return {command,restore(data){fade=null;clearHold();gesture=null;queued=null;undo=[];seen.clear();active=data.active;scenes=data.scenes;serial++},get active(){return preview??active},get locked(){return locked},get serial(){return serial},
-  get fade(){return fade},
+  get queued(){return queued},get fade(){return fade},
   tick(b){
    if(fade&&b>=fade.at+fade.beats)fade=null
    if(!queued||b<queued.at)return false

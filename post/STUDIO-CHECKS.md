@@ -1,6 +1,6 @@
 # Studio acceptance notes
 
-Beta 16 development checkpoint. The automated desktop tests start the packaged HTTP host with Chrome in headless mode. They do not operate a physical controller or projector.
+Beta 17 development checkpoint. The additional --verify-window check uses an invisible WebView2 window with temporary profile and simulated layout persistence. It verifies fullscreen geometry, restoring the window, playback, private graphics, navigation refusal and the projector canvas. The automated desktop tests start the packaged HTTP host with Chrome in headless mode. They do not operate a physical controller or projector.
 
 | ID | Current evidence and remaining checks |
 |---|---|
@@ -12,7 +12,7 @@ Beta 16 development checkpoint. The automated desktop tests start the packaged H
 | A06 | Drag, group, lock, Perform lock and Panic exercised. Held hardware chord during resize pending. |
 | A07 | Shared workspaces and layout reload tested. Test host ignores the real profile, uses in-memory storage and clears browser storage before reload. Cold Windows restart pending. |
 | A08 | Queue, cancel, invalid sources, request replay, conflicting IDs and quantised scene timing tested. Graph has fixed source and destination roles. |
-| A09 | Valid show reload and damaged bank rejection tested. Full show open requires stopped transport. |
+| A09 | Valid show reload, damaged expression data during playback and while stopped, template swap, Score scene replay and silent startup tested. Full show open requires stopped transport. |
 | A10 | Simulated MIDI notes, macro CC pickup and all-notes release exercised. Physical disconnect and reconnect pending. |
 | A11 | Projector and tape use program canvas. Simultaneous physical display and capture rehearsal pending. |
 | A12 | Commands expose patch and panel operations, trace, lock and undo. End-to-end assistant qualification remains. |

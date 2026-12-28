@@ -1,15 +1,17 @@
+import {galleryHTML,cueHTML,effectsHTML,pictures} from './pictures.mjs'
+import {templates} from './studio-file.mjs'
 import {resonatorPanel} from './resonance-ui.mjs'
 import {cycle,trigger,blankLane,inputs,outputs,trace,sequence,validate} from './patch.mjs'
 import {voices,cursor} from './groove.mjs'
-const names=['Program','Patterns','Link inspector','Mix','Pitch & voice','Routing matrix','Orbit','Scenes','Free sequencers','Film instrument','Synth layers','Sound sources','Resonator','Performance macros','Image analysis','Expression']
-const spaces=['Perform','Patch','Sound','Compose','Resonator','Macros','Vision','Rhythm','Expression']
+const names=['Program','Patterns','Link inspector','Mix','Pitch & voice','Routing matrix','Orbit','Scenes','Free sequencers','Film instrument','Synth layers','Sound sources','Resonator','Performance macros','Image analysis','Expression','Studio library','The Score','Picture browser','Live effects','Private preview','Tape deck']
+const spaces=['Perform','Patch','Sound','Compose','Resonator','Macros','Vision','Rhythm','Expression','Library','Score','Pictures','Tape']
 const opts=(items,sel=0)=>items.map((s,i)=>'<option value="'+i+'" '+(i===sel?'selected':'')+'>'+s+'</option>').join('')
 const numbered=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
 const btn=(id,text)=>'<button id="sm'+id+'">'+text+'</button>'
 const choices=(id,list)=>'<select id="sm'+id+'" aria-label="'+id+'">'+opts(list)+'</select>'
 const row=(...a)=>'<div class="smRow">'+a.join('')+'</div>'
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
-export function studioView(doc,send,g,patch,resonator){
+export function studioView(doc,send,g,patch,resonator,personal,perform,graphics){
  const win=doc.defaultView,$=id=>doc.getElementById('sm'+id),by=id=>doc.getElementById(id)
  const root=doc.createElement('div')
  root.id='smRoot';root.hidden=true
@@ -23,7 +25,7 @@ export function studioView(doc,send,g,patch,resonator){
  row('Depth','<input id="smAmount" type="range" min="-100" max="100" value="100">','<b id="smPct">100%</b>')+
  row(choices('Every',['All hits','Every 2','Every 4','Every 8']),'<label><input type="checkbox" id="smAccent"> Accents</label>')+
  row(btn('Replace','Replace'),btn('Add','Add'),btn('Edit','Update'),btn('Off','Off'),btn('Normal','Restore'),btn('Try','Hold'))+
- '<div id="smMap">'+row('From','<input type="number" min="-100" max="100" value="0" id="smStartAt">',choices('Curve',['Linear','Ease in','Ease out']))+'</div>'+'<div id="smTrace"></div>',
+ '<div id="smMap">'+row('From','<input type="number" min="-100" max="100" value="0" id="smStartAt">',choices('Curve',['Linear','Ease in','Ease out']))+'</div>'+'<div id="smTrace"></div><canvas width="480" height="54" id="smFlow" aria-label="Live source and destination"></canvas>',
  numbered(4,i=>row('<button data-dest="'+i+'">'+outputs[i]+'</button>','<input aria-label="'+outputs[i]+' level" type="range" id="smVol'+i+'">',btn('Mute'+i,'M')))+
  row('Keys','<input aria-label="Keys level" type="range" id="smKeys">')+row('Track','<input aria-label="Backing level" type="range" id="smBack">'),
  row(choices('Voice',voices),btn('OpenNotes','Notes / MIDI ↗'),'Pitch loop',choices('Pitch',['Auto',...Array.from({length:16},(_,i)=>i+1)]))+
@@ -54,9 +56,16 @@ export function studioView(doc,send,g,patch,resonator){
  '<small>Previous program frame · click a signal to route it</small>',
  numbered(3,i=>'<div class="smStrip">'+row(btn('Run'+i,['Velocity','Gate','Automation'][i]),'Steps','<input type="number" id="smCount'+i+'" min="1" max="16">',choices('Dir'+i,['Forward','Reverse','Pendulum']),btn('Rotate'+i,'→'),btn('Shape'+i,'Shape'),i===2?btn('AutoLink','LINK'):'')+
  '<div class="smBars">'+numbered(16,j=>'<label><input type="range" min="'+(i===1?1:0)+'" max="'+(i===1?16:100)+'" aria-label="'+['Velocity','Gate','Automation'][i]+' step '+(j+1)+'" id="smBar'+i+'_'+j+'"><span></span></label>')+'</div></div>')+
- '<small>Velocity and gate follow the clock for both synth layers and Resonator. Link Automation to a visual or filter.</small>'
+ '<small>Velocity and gate follow the clock for both synth layers and Resonator. Link Automation to a visual or filter.</small>',
+ '<div id="smTemplates">'+templates.map(([title,detail],i)=>'<button data-template="'+i+'"><strong>'+title+'</strong><small>'+detail+'</small></button>').join('')+'</div>'+
+ row(btn('Use','Load selected'),btn('Previous','Previous set'),'<i></i>',btn('Home','Make startup'),btn('FactoryHome','Reset startup'))+
+ '<small id="smLibraryNote">Stop before loading. Previous set swaps back. Startup stores the current set with built-in media only, up to 48 KB. Tape slots, hardware and layouts stay separate.</small>',
+ row(btn('Record','● Record'),btn('Marker','Marker'),btn('Replay','Play'),btn('Halt','Stop moves'),btn('SwapTake','Swap take'))+
+ row('<b id="smCountScore"></b>','<i></i>',btn('Repeat','Loop'))+
+ '<small>Records macros, routing scene recalls, pads and desk controls. Replay uses the current scene slots.</small>',
+ galleryHTML,effectsHTML,cueHTML,'<div id="smTapeDock"></div>'
  ]
- root.innerHTML='<div id="smTools">'+choices('Space',spaces)+choices('Mode',['Snap','Free','Rack'])+choices('Show',['Panels +',...names])+btn('Layout','Reset view')+btn('BackView','↶')+btn('ExportView','View ↓')+btn('ImportView','↑')+'<input type="file" hidden id="smViewFile" accept=".postview,.json">'+'<i></i>'+choices('GridTime',['Now','Next beat','Next bar'])+btn('Undo','Undo link')+btn('Cancel','Cancel')+btn('Lock','Perform lock')+btn('Panic','Panic')+btn('Close','Desk ↗')+'</div><div id="smStage">'+names.map((n,i)=>'<div class="smBox" id="smBox'+i+'"><div class="smHead" tabindex="0"><b>'+String(i+1).padStart(2,'0')+'</b> '+n+'<i></i><button title="Lock position">◇</button><button title="Collapse">−</button><button title="Hide">×</button><button class="smGroup" title="Group panels for moving, locking and collapsing together">·</button></div><div class="smBody">'+bodies[i]+'</div><div class="smGrip"></div></div>').join('')+'</div><div id="smFoot"><b id="smMsg" role="status">Ready · click a row name to patch it</b><i></i><span id="smStatus"></span></div>'
+ root.innerHTML='<div id="smTools">'+choices('Space',spaces)+btn('Pictures','Pictures')+choices('Mode',['Snap','Free','Rack'])+choices('Show',['Panels +',...names])+btn('Layout','Reset view')+btn('BackView','↶')+btn('ExportView','View ↓')+btn('ImportView','↑')+'<input type="file" hidden id="smViewFile" accept=".postview,.json">'+'<i></i>'+choices('GridTime',['Now','Next beat','Next bar'])+btn('Undo','Undo link')+btn('Cancel','Cancel')+btn('Lock','Perform lock')+btn('Panic','Panic')+btn('Close','Desk ↗')+'</div><div id="smStage">'+names.map((n,i)=>'<div class="smBox" id="smBox'+i+'"><div class="smHead" tabindex="0"><b>'+String(i+1).padStart(2,'0')+'</b> '+n+'<i></i><button title="Lock position">◇</button><button title="Collapse">−</button><button title="Hide">×</button><button class="smGroup" title="Group panels for moving, locking and collapsing together">·</button></div><div class="smBody">'+bodies[i]+'</div><div class="smGrip"></div></div>').join('')+'</div><div id="smFoot"><b id="smMsg" role="status">Ready · click a row name to patch it</b><i></i><span id="smStatus"></span></div>'
  const stage=$('Stage'),history=[]
  $('ImportView').title='Open a saved .postview layout'
  $('ExportView').title='Save all workspace positions and locks'
@@ -70,13 +79,14 @@ export function studioView(doc,send,g,patch,resonator){
  let changed=false,writes=Promise.resolve()
  const save=()=>{
   changed=true
-  const body=JSON.stringify(layouts)
+  const body=JSON.stringify(Object.fromEntries(Object.entries(layouts).filter(([k])=>!automatic.has(+k))))
   try{win.localStorage.setItem(storage,body)}catch{if(!windows)say('Use View ↓ · local storage unavailable')}
   if(windows)writes=writes.then(async()=>{
    const res=await fetch('/host/view',{method:'PUT',headers,body,keepalive:true})
    if(!res.ok)throw Error()
   }).catch(()=>say('Use View ↓ · Windows could not save the layout'))
  }
+ const automatic=new Set()
  const defaults=()=>{
   const w=Math.max(1120,stage.clientWidth-22),gap=10,l=Math.round(w*.38),m=Math.round(w*.34),r=w-l-m-2*gap
   const make=(x,y,w,h,hide=false)=>({x:x+8,y:y+8,w,h,hide,lock:false,mini:false,z:1})
@@ -86,10 +96,40 @@ export function studioView(doc,send,g,patch,resonator){
   set.push(make(a,0,m+r+gap,Math.max(608,top+280),true))
   set.push(make(a,0,m+r+gap,275,true),make(c,top+gap,r,228,true))
   set.push(make(a,0,m+r+gap,526,true))
+  set.push(make(a,0,m+r+gap,510,true))
+  set.push(make(a,0,m+r+gap,168,true))
+  set.push(make(a,0,m+r+gap,top+280,true),make(c,top+gap,r,268,true),make(0,top+gap,l,270,true),make(a,0,m+r+gap,330,true))
+  if(space===0){
+   set[19].hide=false
+   const lower=Math.max(253,stage.clientHeight-top-28)
+   set[2].h=set[3].h=set[19].h=lower
+   if(lower>366){
+    set[19].h=lower-137
+    set[6]=make(c,top+lower-117,r,127)
+   }else set[6]=make(c,top+lower+20,r,155,true)
+  }
   if(space>=5){
    set.forEach((o,i)=>o.hide=i!==0)
    set[2]=make(0,top+gap,l,308)
-   if(space===8){
+   if(space===11){
+    set[2].hide=true
+    set[18].hide=set[20].hide=false
+    set[18].h=Math.max(top+280,stage.clientHeight-17)
+    set[20].h=Math.max(262,stage.clientHeight-top-26)
+   }else if(space===12){
+    set[21].hide=false
+    set[3]=make(a,340,m,263)
+    set[7]=make(c,340,r,205)
+   }else if(space===10){
+    set[17].hide=false
+    set[13]=make(a,178,m+r+gap,266)
+    set[7]=make(a,454,m,240)
+    set[3]=make(c,454,r,255)
+   }else if(space===9){
+    set[16].hide=false
+    set[7]=make(a,520,m,206)
+    set[6]=make(c,520,r,182)
+   }else if(space===8){
     set[15].hide=false
     set[10]=make(a,536,m,245)
     set[6]=make(c,536,r,175)
@@ -139,13 +179,13 @@ export function studioView(doc,send,g,patch,resonator){
   return set
  }
  function layout(){
-  if(!Array.isArray(layouts[space])||layouts[space].length!==names.length||!layouts[space].every(o=>o&&['x','y','w','h','z'].every(k=>Number.isFinite(o[k]))))layouts[space]=defaults()
+  if(!Array.isArray(layouts[space])||layouts[space].length!==names.length||!layouts[space].every(o=>o&&['x','y','w','h','z'].every(k=>Number.isFinite(o[k])))){layouts[space]=defaults();automatic.add(space)}
   return layouts[space]
  }
  function validateView(all){
   if(!all||typeof all!=='object'||Array.isArray(all))throw Error('Invalid workspace')
   for(const [k,view] of Object.entries(all)){
-   if(!Object.hasOwn(spaces,k)||k==='length'||!Array.isArray(view)||![12,13,15,names.length].includes(view.length))throw Error('Unknown workspace')
+   if(!Object.hasOwn(spaces,k)||k==='length'||!Array.isArray(view)||![12,13,15,16,17,18,names.length].includes(view.length))throw Error('Unknown workspace')
    while(view.length<names.length)view.push({x:8,y:8,w:560,h:300,z:1,hide:true,mini:false,lock:false})
    for(const o of view)if(!o||![undefined,0,1,2,3,4].includes(o.group)||!['x','y','w','h','z'].every(f=>Number.isFinite(o[f])&&Math.abs(o[f])<1e6)||!['lock','mini','hide'].every(f=>typeof o[f]==='boolean'))throw Error('Invalid panel')
   }
@@ -159,7 +199,7 @@ export function studioView(doc,send,g,patch,resonator){
   if(!res.ok)throw Error()
   const next=validateView(await res.json())
   if(changed||drag||!Object.keys(next).length)return
-  layouts=next
+  automatic.clear();layouts=next
   if(!root.hidden)arrange()
  }).catch(()=>say('Windows view unavailable · use ↑ to import a layout'))
  $('ExportView').onclick=()=>{
@@ -180,11 +220,23 @@ export function studioView(doc,send,g,patch,resonator){
     next[key]??=structuredClone(arr)
     arr.forEach((o,i)=>{if(o.lock)next[key][i]=o})
    }
-   before();layouts=validateView(next);$('Space').value=v.space;resetSpace();save();say('Workspace restored · performance unchanged')
+   before();automatic.clear();layouts=validateView(next);$('Space').value=v.space;resetSpace();save();say('Workspace restored · performance unchanged')
   }catch(err){say(err.message)}finally{e.target.value=''}
  }
- function before(){history.push([space,structuredClone(layout())]);if(history.length>32)history.shift()}
+ function before(){automatic.delete(space);history.push([space,structuredClone(layout())]);if(history.length>32)history.shift()}
+ const tape=by('tpDeck'),place=doc.createComment('Tape dock')
+ let tapeWasOpen=false
+ tape.before(place)
+ function dockTape(){
+  const dock=$('TapeDock')
+  if(!root.hidden&&!layout()[21].hide){
+   if(tape.parentNode!==dock){tapeWasOpen=tape.open;dock.append(tape);tape.open=true}
+  }else if(tape.parentNode===dock){place.after(tape);tape.open=tapeWasOpen}
+ }
  function arrange(){
+  dockTape()
+  g.observe(!root.hidden&&[2,5,6,14].some(id=>!layout()[id].hide))
+  graphics.invalidate()
   let rackY=8,rackX=8,rackH=0
   const rack=$('Mode').value==='2'
   layout().forEach((p,i)=>{
@@ -212,12 +264,13 @@ export function studioView(doc,send,g,patch,resonator){
   if(patch.locked||p.lock)return
   before();p.hide=p.mini=false;p.z=++high;arrange();save()
  }
- function resetSpace(){if(patch.read().held)release();space=+$('Space').value;lastStep=-1;stage.scrollTop=0;arrange()}
+ function resetSpace(){if(patch.read().held)release();space=+$('Space').value;lastStep=-1;stage.scrollTop=0;$('Pictures').classList.toggle('active',space===11);arrange()}
  $('Space').onchange=resetSpace
+ $('Pictures').onclick=()=>{$('Space').value=space===11?0:11;resetSpace()}
  $('Show').onchange=e=>{if(+e.target.value)reveal(+e.target.value-1);e.target.value='0'}
  $('Mode').onchange=()=>{if(patch.locked)$('Mode').value=0;arrange()}
- $('Layout').onclick=()=>{if(!patch.locked){before();layouts[space]=defaults().map((v,i)=>layout()[i].lock?layout()[i]:v);arrange();save()}}
- $('BackView').onclick=()=>{if(!patch.locked&&history.length){const [s,p]=history.pop();layouts[s]=p;$('Space').value=s;resetSpace();save()}}
+ $('Layout').onclick=()=>{if(!patch.locked){before();layouts[space]=defaults().map((v,i)=>layout()[i].lock?layout()[i]:v);if(!layout().some(p=>p.lock))automatic.add(space);arrange();save()}}
+ $('BackView').onclick=()=>{if(!patch.locked&&history.length){const [s,p]=history.pop();automatic.delete(s);layouts[s]=p;$('Space').value=s;resetSpace();save()}}
  const members=p=>layout().filter(o=>o===p||p.group&&o.group===p.group)
  function moveSet(points,dx,dy){
   const minX=Math.min(...points.map(o=>o.x)),minY=Math.min(...points.map(o=>o.y))
@@ -280,12 +333,17 @@ export function studioView(doc,send,g,patch,resonator){
   }
   box.onlostpointercapture=()=>{if(drag?.i===i){drag=null;save()}}
  })
- win.addEventListener('resize',()=>{if(!root.hidden)arrange()})
+ win.addEventListener('resize',()=>{
+  if(drag)return
+  for(const key of automatic)delete layouts[key]
+  if(!root.hidden)arrange()
+ })
  win.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){moveSet(drag.points,0,0);layout()[drag.i]=drag.old;drag=null;arrange()}})
  function toggle(){
   root.hidden=!root.hidden
   by('studioTab').classList.toggle('active',!root.hidden)
-  if(root.hidden){root.onmidireset();g.audition(null,0);resUI.release();return}
+  if(root.hidden){g.observe(false);dockTape();root.onmidireset();g.audition(null,0);resUI.release();return}
+  if(automatic.has(space))delete layouts[space]
   syncMIDI()
   if(location.hash!=='#studio'&&by('start').disabled===false&&g.state().revision===0)g.studio()
   root.style.top=doc.querySelector('header').offsetHeight+'px'
@@ -321,6 +379,7 @@ export function studioView(doc,send,g,patch,resonator){
   const i=src(),d=dest(),t=patch.active.ports[d]
   const l=t.links.find(v=>v.src===i)
   const bad=!trigger(i)&&d<4
+  graphics.invalidate()
   $('Try').disabled=bad
   $('Map').hidden=d<4
   $('StartAt').value=l?.start??0
@@ -336,6 +395,29 @@ export function studioView(doc,send,g,patch,resonator){
  }
  $('Source').onchange=$('Dest').onchange=showLink
  $('Amount').oninput=()=>$('Pct').textContent=$('Amount').value+'%'
+ for(const [id,button] of [['Record','Rec'],['Marker','Mark'],['SwapTake','Undo']])$(id).onclick=()=>{
+  by('sc'+button).click()
+  say(by('scStatus').textContent)
+ }
+ $('Replay').onclick=()=>run('scorePlay')
+ $('Halt').onclick=()=>run('performanceStop')
+ $('Repeat').onclick=()=>run('scoreLoop',!perform.state().loop)
+ let template=0
+ function selectTemplate(id){
+  template=id
+  Array.from($('Templates').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===id)))
+  $('Use').textContent='Load '+templates[id][0]
+ }
+ selectTemplate(0)
+ $('Templates').onclick=e=>{
+  const b=e.target.closest('[data-template]')
+  if(b)selectTemplate(+b.dataset.template)
+ }
+ $('Use').onclick=()=>run('studioSet',template)
+ $('Previous').onclick=()=>run('studioSet',-1)
+ for(const action of ['Home','FactoryHome'])$(action).onclick=async()=>{
+  try{say(await personal(action==='Home'))}catch(e){say(e.message)}
+ }
  const linkFields=()=>({dest:dest(),src:src(),amount:+$('Amount').value,every:2**+$('Every').value,accent:$('Accent').checked,...(dest()>=4?{start:+$('StartAt').value,curve:+$('Curve').value}:{})})
  for(const op of ['Replace','Add','Edit','Off','Normal'])$(op).onclick=()=>cmd(op.toLowerCase(),linkFields())
  const release=()=>{if(patch.read().held)cmd('release',{grid:0})}
@@ -617,12 +699,22 @@ export function studioView(doc,send,g,patch,resonator){
   else for(const o of ['lock','unlock','collapse'].includes(v.op)?members(p):[p])Object.assign(o,actions[v.op])
   p.z=++high;arrange();save()
  }
+ const visible=i=>!root.hidden&&!layout()[i].hide&&!layout()[i].mini
+ const paintPictures=pictures(doc,graphics,run,patch,g,visible,src,dest)
  const resUI=resonatorPanel(doc,send,g,resonator,say)
  if(location.hash==='#studio')toggle()
- return {panel,scanning:()=>!root.hidden&&!layout()[14].hide&&!layout()[14].mini,read:()=>({open:!root.hidden,space,spaces,panels:names.map((name,id)=>({name,id,...layouts[space]?.[id]}))}),tick(b,running,canvas,draw,motion,analysis){
+ return {panel,scanning:()=>!root.hidden&&!layout()[14].hide&&!layout()[14].mini,read:()=>({open:!root.hidden,space,spaces,panels:names.map((name,id)=>({name,id,...layouts[space]?.[id]}))}),tick(b,running,canvas,draw,motion,analysis,base,slow){
   if(root.hidden)return
   const top=doc.querySelector('header').offsetHeight+(by('agentPanel').hidden?0:by('agentPanel').offsetHeight)
   if(root.style.top!==top+'px')root.style.top=top+'px'
+  paintPictures(b,running,base,motion,slow)
+  if(!layout()[17].hide){
+   const score=perform.state()
+   $('Record').classList.toggle('active',score.recording)
+   $('Record').textContent=score.recording?'End take':'● Record'
+   $('Repeat').classList.toggle('active',score.loop)
+   $('CountScore').textContent=(score.recording?'REC '+score.captured:score.playing?'Playing '+score.playing.kind:score.events+' events')+' · '+score.marks.length+' markers'
+  }
   if(analysis&&!layout()[14].hide)[24,25,35].forEach((id,i)=>$('Sense'+id).value=analysis[i])
   resUI.tick(!layout()[12].hide&&!layout()[12].mini)
   const s=g.state(),k=cursor(b,s.work.swing)

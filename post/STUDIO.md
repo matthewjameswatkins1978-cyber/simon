@@ -1,4 +1,20 @@
-# POST Studio · Beta 16
+# POST Studio · Beta 17
+
+## One window for POST
+
+The Windows app starts borderless on the primary screen every launch. F11 toggles window mode. Escape leaves full screen and Alt+F4 exits. Output is the separate clean projector window. POST uses the PC's WebView2 runtime and a dedicated profile. The optional HTML edition still runs in a normal browser.
+
+## Pictures
+
+Open Pictures to see the 35 Living Ink recipes. Hover to animate one. Choose a deck and click a tile to see it privately. Solo selects one picture. From and To choose the two ends of a blend. Move Morph or select a Cycle. Take now publishes the prepared picture and mix. Queue uses the desk boundary. Cancel cue withdraws it. The outline marks the private selection and LIVE identifies the active pair.
+
+In Perform, four small pictures isolate Zoom, Tint, Tilt and Mirror on the input before tape. Each includes the current source, effect amount and recent history. Click one to inspect its wiring. The inspector shows the selected source and destination. Meter bars on the six mixer rows sample their audio. The matrix source column shows control activity. Scopes are for performance feedback, not calibrated level measurements.
+
+## Studios and Score
+
+Open Library while stopped. Select Audiovisual, Groovebox, Ambient, Tape Studio, VJ, Live Keys, Laboratory or Empty and press Load. Previous set swaps the last two sets. Save before experimenting. Make startup stores your current show for the next launch with built-in media and up to 48 KB of settings. Reset startup returns to factory behaviour next launch. The desktop and web editions have separate stores. To recover from a bad startup use POST.exe --factory. Empty keeps the moving background and starts with no notes or backing.
+
+Use the Tape workspace to operate the same eight-slot recorder as the Desk. The Score workspace records macro movements and routing scene recalls alongside existing controls. Store scenes first. During playback press Record, recall scenes, move macros, use Marker and press End take. Play starts at the next beat. Stop moves releases automation. Score uses the current scene slots and stores their numbers. Keep the show with the score.
 
 ## Tidal Glass
 

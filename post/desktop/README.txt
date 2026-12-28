@@ -1,4 +1,4 @@
-POST   /   0.8.0 beta 16   /   Windows x64
+POST   /   0.8.0 beta 17   /   Windows x64
 
 Extract the entire folder and open POST.exe. Studio opens first. See STUDIO.md.
 POST-Web.html is the same build for offline use with local commands.
@@ -172,16 +172,15 @@ Closing Commands turns off automatic submission. Windows handles dictation.
 Stop, Mute, Blackout and Cancel cue are immediate local instructions in
 Full control. The desk buttons remain available in either mode.
 
-Extract the entire folder and double-click POST.exe for the main desk
-or Visualiser.cmd for the music visualiser. If the dedicated
-window does not appear, open Browser.cmd. In browser mode leave the
-small confirmation window open until you close the show.
+POST opens full screen on the primary monitor. F11 switches window mode.
+Escape leaves full screen. Alt+F4 closes the app. Output opens a separate
+program-only window. Move it to the projector and double-click the picture.
 
-The desktop host requires .NET 8 Desktop, ASP.NET Core 8 and Chrome or
-Edge. These runtimes were found on the development computer. This is
-an unsigned engineering beta. It uses a local loopback address, a
-dedicated browser profile in LocalAppData under POST/Beta in app mode,
-and works offline unless you explicitly enable online commands.
+The Windows build uses the installed WebView2 Chromium runtime with its own
+profile in LocalAppData/POST/Runtime. It needs .NET 8 Desktop, ASP.NET Core 8
+and WebView2 Runtime. This is an unsigned engineering beta. Navigation is
+limited to local POST content. The main browser is never started by POST.exe.
+The downloadable HTML edition runs separately and has normal browser controls.
 
 Two independent visual sources
   Under Private cue use either source menu to choose a prepared still,

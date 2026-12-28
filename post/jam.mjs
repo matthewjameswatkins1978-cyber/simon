@@ -1,5 +1,5 @@
 import {resonance} from './resonance.mjs'
-import {saveStudio} from './studio-file.mjs'
+import {saveStudio,factory,templates} from './studio-file.mjs'
 import {sequence,strength,rack,trace} from './patch.mjs'
 import {studioView} from './studio.mjs'
 import {performanceDesk} from './score.mjs'
@@ -198,6 +198,7 @@ function route(side,id){
  return chooseVisual(id,side)
 }
 let live={b:'tide',inkA:false,inkB:true,fxA:{...initialFX,from:'field_flow',to:'field_phyllotaxis'},clipB:whole,clip:whole,a:'tide',overlay:'',opacity:.65,fx:initialFX},work={...live},sound='pulse',workRevision=0
+const factoryLook=structuredClone(live)
 let slots=Array(4).fill(null),tray,syncFilm,grid=4,hold=null
 function slotAction(action,n){
  if(!ready||loading||viz.state.on)return receipt(action,'refused','Use the desk with prepared media')
@@ -444,9 +445,47 @@ async function ingest({file,start}){
    return receipt('import','refused',e.message)
  }finally{loading=false;refreshMaterials()}
 }
+let previousSet=null,restoringHome=true
+function currentSet(){
+ return {...snapshot(live,work,registry.get(paramId).value,previewMix,sound,direction,assets,slots,transportB.direction),studio:saveStudio(grooveBox,patch,perform,resonator)}
+}
+function setFile(data){return new File([JSON.stringify(data)],'Studio.json',{type:'application/json'})}
+async function useSet(id){
+ if(!ready||loading||source||starting||patch.locked||viz.state.track)throw Error('Stop, release Perform lock and unload any full track first')
+ const next=id===-1?previousSet:factory(id,factoryLook)
+ if(!next)throw Error('No previous set')
+ const undo=setFile(currentSet())
+ const result=await openShow([id===-1?next:setFile(next)])
+ if(result.result!=='applied')return result
+ previousSet=undo
+ return receipt('studioSet','applied',(id===-1?'Previous set':templates[id][0])+' ready · press Start')
+}
+const startKey='post.personal.v1',startHeaders={'X-POST-Operator':'1','Content-Type':'application/json'}
+async function personal(save){
+ if(save&&(loading||!ready||patch.locked||viz.state.track||grooveBox.soundshelf.length))throw Error('Use a ready, unlocked set with bundled media and no samples')
+ const show=save?currentSet():{}
+ if(show.refs?.length)throw Error('Save a show file for external originals')
+ const body=JSON.stringify(show)
+ if(new Blob([body]).size>48000)throw Error('Use Save for larger sets · startup limit 48 KB')
+ if(windowsHost){
+  const response=await fetch('/host/startup',{method:'PUT',headers:startHeaders,body})
+  if(!response.ok)throw Error('Startup save failed')
+ }else localStorage.setItem(startKey,body)
+ return save?'Saved for next launch · audio stays stopped':'Factory startup restored'
+}
+async function startup(){
+ try{
+  const data=windowsHost?await (await fetch('/host/startup',{headers:startHeaders,signal:AbortSignal.timeout(1800)})).json():JSON.parse(localStorage.getItem(startKey)||'{}')
+  if(!Object.keys(data).length)return
+  if(!data.studio||data.refs?.length!==0||data.studio.samples?.length!==0)throw Error('Invalid startup')
+  const result=await openShow([setFile(data)])
+  if(result.result!=='applied')throw Error(result.detail)
+  message('Personal studio · press Start')
+ }catch{message('Startup unavailable · factory studio ready')}
+}
 function saveShow(){
  if(!ready||loading)return receipt('save','refused','Wait for prepared assets')
- download({...snapshot(live,work,registry.get(paramId).value,previewMix,sound,direction,assets,slots,transportB.direction),studio:saveStudio(grooveBox,patch,perform,resonator)})
+ download(currentSet())
  return receipt('save','applied',viz.state.track?'Settings saved · reselect full track on reopen':'Settings saved · retain original files')
 }
 async function openShow(files){
@@ -474,6 +513,7 @@ async function openShow(files){
    offset=origin=0;previous=-1;rev++;workRevision++
    desk.setVisualFreeze(false,now())
    if(external&&!external.closed)desk.setBlackout(1,now())
+   previousSet=null
    message('Show reopened · press Start')
    syncControls();refreshMaterials();render(true)
    return receipt('open','applied','Restored stopped · no cues replayed')
@@ -614,23 +654,26 @@ function analyse(frame){
  analysis[1]=reset?0:analysis[1]*.5+.5*Math.min(1,delta/26)
  analysis[2]=reset?0:Math.exp(-12*(time-lastCut))
 }
-function modulate(b,[zoom,tint,tilt,mirror],direct){
+function modulate(b,motion,direct){
  if(!direct)effect.drawImage(main.canvas,0,0)
+ isolate(main,effect.canvas,b,motion)
+}
+function isolate(ctx,input,b,[zoom,tint,tilt,mirror]){
  const turn=tilt*.19*Math.sin(b*Math.PI/2),scale=1+zoom*.18+Math.abs(turn)*1.8
- main.save()
+ ctx.save()
  try{
-   main.translate(320,180);main.rotate(turn);main.scale(scale,scale)
-   main.drawImage(effect.canvas,-320,-180)
+   ctx.translate(320,180);ctx.rotate(turn);ctx.scale(scale,scale)
+   ctx.drawImage(input,-320,-180)
    if(mirror>.002){
-     main.globalAlpha=mirror;main.scale(-1,1)
-     main.drawImage(effect.canvas,0,0,320,360,-320,-180,320,360)
+     ctx.globalAlpha=mirror;ctx.scale(-1,1)
+     ctx.drawImage(input,0,0,320,360,-320,-180,320,360)
    }
    if(tint>.002){
-     main.globalAlpha=tint*.32
-     main.fillStyle='hsl('+Math.floor(190+110*Math.sin(b*Math.PI/8))+' 85% 52%)'
-     main.fillRect(-320,-180,640,360)
+     ctx.globalAlpha=tint*.32
+     ctx.fillStyle='hsl('+Math.floor(190+110*Math.sin(b*Math.PI/8))+' 85% 52%)'
+     ctx.fillRect(-320,-180,640,360)
    }
- }finally{main.restore()}
+ }finally{ctx.restore()}
 }
 function blend(b){
  const x=Math.max(0,Math.min(1,(b-dissolve.start)/dissolve.duration))
@@ -700,8 +743,9 @@ function compose(force){
  if(!ready)return
  const t=now(),b=beat(t),index=Math.floor(b*12)
  resonator.sync()
- const previousPatch=patch.active
+ const previousPatch=patch.active,queuedRoute=patch.queued
  if(patch.tick(b)){
+   if(queuedRoute?.scene!=null)perform.note('scene',{slot:queuedRoute.scene,morph:queuedRoute.morph})
    grooveBox.repatch(previousPatch);resonator.sync();rev++;receipt('patch','applied','Routing live',{beat:b})
  }
  if(pending&&b>=pending.target){
@@ -793,7 +837,7 @@ function compose(force){
  $('liveMorph').value=amount*1000
  const refreshProgram=force||index%health.uiDivider===0
  if(refreshProgram)$('program').getContext('2d')?.drawImage(main.canvas,0,0)
- studio?.tick(b,!!source,main.canvas,refreshProgram,motion,analysis);viz.display(ui)
+ studio?.tick(b,!!source,main.canvas,refreshProgram,motion,analysis,modulated?effect.canvas:main.canvas,health.uiDivider>1);viz.display(ui)
  const shared=!tape.visible()&&!desk.consoleState.blackoutLevel&&!desk.consoleState.visualFrozen&&!viz.state.on&&!dissolve&&!beatPush&&!grooveBox.state().live.rows.slice(4).some(r=>r.route!=='Steps'||r.steps.some(Boolean))&&matchesProgram(v)
  if(!viz.state.on&&!$('private').hidden&&(shared?refreshProgram:force||index%health.previewDivider===0)){
    const small=!shared&&health.previewDivider>1
@@ -853,10 +897,11 @@ function waitForAudio(){
 }
 function transportButton(){
  const interrupted=!!source&&audio.state!=='running'
- $('start').disabled=!ready||starting||!!source&&!interrupted
+ $('start').disabled=restoringHome||!ready||starting||!!source&&!interrupted
  $('start').textContent=interrupted?'▶ Resume':'▶ Start'
 }
 async function start(){
+ if(restoringHome)return receipt('start','refused','Preparing startup studio')
  if(source&&!starting&&audio.state!=='running'){
    const token=epoch
    await audio.resume()
@@ -912,7 +957,7 @@ function stop(){
 }
 function output(){
  if(external&&!external.closed)return external.focus()
- external=window.open('','_blank','popup,width=960,height=540')
+ external=window.open('','POST-Program','popup,width=960,height=540')
  if(!external)return receipt('output','refused','Allow the local output window')
  const d=external.document
  d.title='POST / Program'
@@ -986,6 +1031,7 @@ const perform=performanceDesk({
  run:runControl,send:runControl
 })
 const actions={
+ studioSet:useSet,
  resonator(v){
   if(!ready)throw Error('Waiting for audio')
   if(patch.locked&&v.op==='set'&&Object.keys(v.values).some(k=>k==='src'||k==='sample'))throw Error('Release Perform lock')
@@ -1000,6 +1046,8 @@ const actions={
    if(!ready||starting)throw Error('Wait for ready')
    const old=patch.active
    const detail=patch.command(v,beat(now()),!!source)
+   if(detail==='Applied'&&v.op==='macro')perform.note('macro',v)
+   if(detail==='Applied'&&v.op==='recall')perform.note('scene',v)
    if(old!==patch.active)grooveBox.repatch(old)
    else grooveBox.stage()
    rev++
@@ -1105,7 +1153,7 @@ const actions={
  reverse:on=>seek(position(beat(now()),live,filmTarget),on?-1:1),
  retrigger:()=>seek(0)
 }
-const state=()=>({resonator:resonator.read(),studio:studio?.read(),patch:{...patch.read(),trace:trace(patch.active,grooveBox.state().live)},tempo:tempo.state(audio.currentTime),groove:grooveBox.state(),tape:tape.state(),performance:perform.state(),audioState:audio.state,visualiser:viz.state,transition:transitionState(),audioMonitor:{startup:stats.warmup??null,playback:stats.meter},appliedMorph:registry.get('post.graphics.morph').value,...layers(),rev,ready,running:!!source,pending,previewMix,muted,black:!!desk.consoleState.blackoutLevel,
+const state=()=>({previousSet:!!previousSet,resonator:resonator.read(),studio:studio?.read(),patch:{...patch.read(),trace:trace(patch.active,grooveBox.state().live)},tempo:tempo.state(audio.currentTime),groove:grooveBox.state(),tape:tape.state(),performance:perform.state(),audioState:audio.state,visualiser:viz.state,transition:transitionState(),audioMonitor:{startup:stats.warmup??null,playback:stats.meter},appliedMorph:registry.get('post.graphics.morph').value,...layers(),rev,ready,running:!!source,pending,previewMix,muted,black:!!desk.consoleState.blackoutLevel,
  mix:registry.get(paramId).value,beat:beat(now()),direction,health:{...health,picture},cacheBytes:stats.cacheBytes,
  displays:{operator:!!ui,program:!!external&&!external.closed,source:[640,360,24],output:[1920,1080]},
  permissions:{input:perform.hasInput(),externalPeer:false},profile:'performance'})
@@ -1243,7 +1291,15 @@ function attach(){
  }
  if(shell)owner.defaultView.addEventListener('pagehide',()=>{if(ui===owner){assistant.detach();hold=null;grooveView?.dispose();perform.detach();studio=null;grooveView=null;tray=syncFilm=null;ui=null}},{once:true})
  $('recover').hidden=!shell
- studio=studioView(owner,send,grooveBox,patch,resonator)
+ studio=studioView(owner,send,grooveBox,patch,resonator,personal,perform,{
+  invalidate:()=>{dirty=true},fx:privateFx,side:artSide,cue:()=>pending,music:()=>viz.state.music,isInk:()=>usesInk(work,artSide())&&privateFx().enabled,
+  liveNames:()=>['a','b'].flatMap(side=>{
+   const value=registry.get(paramId).value
+   if(!usesInk(live,side)||(side==='a'?value===1:value===0))return []
+   const f=fxOf(live,side);return f.enabled?[f.from,f.to]:[]
+  }),
+  isolate,preview(ctx,b){ctx.setTransform(.5,0,0,.5,0,0);draw(ctx,previewMix,work,b,artPreview)}
+ })
  $('recover').onclick=()=>{if(shell)shell.src='jam.html'}
  syncControls();refreshMaterials();render(true)
 }
@@ -1348,7 +1404,10 @@ async function prepare(){
  assets.set('pulse',{id:'pulse',builtin:true,kind:'audio',name:'Pulse',buffer,duration:4})
  tape.init(grooveBox.init())
  if(location.hash==='#studio'){grooveBox.studio();grooveView?.sync()}
- ready=stats.prepared=true;refreshMaterials();vizSync()
+ ready=stats.prepared=true
+ if(!location.hash.includes('visualiser')&&!new URLSearchParams(location.search).has('factory'))await startup()
+ restoringHome=false
+ refreshMaterials();vizSync()
  $('health').textContent='96 frames · '+Math.round(stats.prepMs)+' ms prep'
  $('start').disabled=false
  receipt('prepare','applied','Ready · start when you like')

@@ -14,13 +14,18 @@ try {
     if ($LASTEXITCODE) {throw 'Desktop build failed'}
     node post/build-offline.mjs (Join-Path $folder 'POST-Web.html')
     if ($LASTEXITCODE) {throw 'Offline build failed'}
-    Copy-Item post/desktop/README.txt,post/desktop/Browser.cmd,post/desktop/Visualiser.cmd $folder
+    Copy-Item post/desktop/README.txt,post/desktop/Visualiser.cmd $folder
     Copy-Item post/GROOVEBOX.md (Join-Path $folder 'GROOVEBOX.md')
     Copy-Item post/SPEC-REVIEW.md,post/STUDIO.md,post/Tidal-Glass.json,post/STUDIO-CHECKS.md $folder
     Copy-Item THIRD_PARTY_NOTICES.md $folder
+    $sdk=([xml](Get-Content post/desktop/POST.csproj -Raw)).Project.ItemGroup.PackageReference.Version
+    $cache=if($env:NUGET_PACKAGES){$env:NUGET_PACKAGES}else{Join-Path $HOME '.nuget/packages'}
+    foreach($item in 'LICENSE.txt','NOTICE.txt'){
+        Copy-Item "$cache/microsoft.web.webview2/$sdk/$item" (Join-Path $folder "WebView2-$item")
+    }
     Copy-Item LICENSE (Join-Path $folder 'LICENSE.txt')
-    $files = Get-ChildItem $folder -File | Sort-Object Name | ForEach-Object {
-        [ordered]@{name=$_.Name;sha256=(Get-FileHash $_.FullName -Algorithm SHA256).Hash}
+    $files = Get-ChildItem $folder -File -Recurse | Sort-Object FullName | ForEach-Object {
+        [ordered]@{name=[IO.Path]::GetRelativePath($folder,$_.FullName);sha256=(Get-FileHash $_.FullName -Algorithm SHA256).Hash}
     }
     [ordered]@{version=([xml](Get-Content post/desktop/POST.csproj -Raw)).Project.PropertyGroup.Version
         sourceTree=$tree;windows='POST.exe';offline='POST-Web.html';files=$files} |

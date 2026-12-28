@@ -241,8 +241,8 @@ function move(out,family,d,t,amount){
  }
 }
 const resultA=new Float32Array(N*2),resultB=new Float32Array(N*2)
-export function surface(){
- const canvas=document.createElement('canvas');canvas.width=640;canvas.height=360
+export function surface(scale=1){
+ const canvas=document.createElement('canvas');canvas.width=640*scale;canvas.height=360*scale
  const c=canvas.getContext('2d')
  const sample=document.createElement('canvas');sample.width=80;sample.height=45
  const s=sample.getContext('2d',{willReadFrequently:true})
@@ -253,7 +253,7 @@ export function surface(){
    const t=morphAt(fx,beat,signal?.music),period=fx.period??16,time=tau*((beat%period)/period+(fx.variation??0)*.61803398875)
    const a=plate(fx.from),b=plate(fx.to)
    const table=pair(fx.from,fx.to)
-   c.resetTransform();c.globalAlpha=1;c.fillStyle=fx.palette==='paper'?color(a.background,b.background,t):'#080c1c'
+   c.setTransform(scale,0,0,scale,0,0);c.globalAlpha=1;c.fillStyle=fx.palette==='paper'?color(a.background,b.background,t):'#080c1c'
    c.fillRect(0,0,640,360)
    let pixels
    if(fx.palette==='source'){

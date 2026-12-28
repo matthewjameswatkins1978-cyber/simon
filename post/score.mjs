@@ -2,13 +2,15 @@
 // All time is supplied by Connect. Files contain data only, never operator commands.
 const labels={mix:'A/B mix',beatPush:'Beat push',tapeLevel:'Tape mix',liveMotion:'Ink motion',liveMorph:'Ink morph'}
 const targets=Object.keys(labels)
+const routing=k=>k==='macro'||k==='scene'
+const slotOK=n=>Number.isInteger(n)&&n>=0&&n<4
 const finite=Number.isFinite,unit=x=>finite(x)&&x>=0&&x<=1
 const clamp=x=>Math.min(1,Math.max(0,x))
 const beats=[1,2,4,8,16,32]
 const validSlot=n=>Number.isInteger(n)&&n>=1&&n<=4
 const route=x=>x==='off'||targets.includes(x)
 const validShape=v=>validSlot(v.slot)&&route(v.x)&&route(v.y)&&v.x!==v.y&&beats.includes(v.beats)&&typeof v.reverse==='boolean'&&typeof v.flip==='boolean'
-export const performanceSpec={targets,gestureSlots:[1,2,3,4],gestureShape:{slot:'1..4',x:'target or off',y:'distinct target or off',beats,reverse:'boolean',flip:'boolean'},gesturePlay:'slot 1..4, next beat, loop',scoreHarvest:'copy selected section into empty slot 1..4 using its routed axes',scoreLoop:'boolean, set while idle',scorePlay:'selected section, next beat',scoreSection:'0 for all or 1-based marker',performanceStop:'stop movements and recording',tapeLaunch:'occupied slot 1..8',tapeLevel:'0..1'}
+export const performanceSpec={scoreRouting:'Scene slots and macro changes are recorded at application time and refer to the current scene bank.',targets,gestureSlots:[1,2,3,4],gestureShape:{slot:'1..4',x:'target or off',y:'distinct target or off',beats,reverse:'boolean',flip:'boolean'},gesturePlay:'slot 1..4, next beat, loop',scoreHarvest:'copy selected section into empty slot 1..4 using its routed axes',scoreLoop:'boolean, set while idle',scorePlay:'selected section, next beat',scoreSection:'0 for all or 1-based marker',performanceStop:'stop movements and recording',tapeLaunch:'occupied slot 1..8',tapeLevel:'0..1'}
 export const performanceChecks={gesture:validSlot,shape:v=>!!v&&validShape(v),section:v=>Number.isInteger(v)&&v>=0&&v<=64,tapeNumber:v=>Number.isInteger(v)&&v>=1&&v<=8}
 const empty=i=>({slot:i+1,x:'mix',y:'beatPush',beats:4,reverse:false,flip:false,points:[]})
 function check(ok){if(!ok)throw Error('Invalid performance file')}
@@ -29,6 +31,8 @@ export function validate(data){
  for(const e of s.events){
    check(e&&finite(e.b)&&e.b>=0&&e.b>=last&&e.b<s.length&&finite(e.ms)&&e.ms>=0)
    if(e.key==='pad')check(Number.isInteger(e.row)&&e.row>=0&&e.row<8&&Number.isInteger(e.note)&&e.note>=-12&&e.note<=24&&typeof e.accent==='boolean')
+   else if(e.key==='scene')check(slotOK(e.slot)&&[0,1,4,8,16].includes(e.morph))
+   else if(e.key==='macro')check(slotOK(e.slot)&&Number.isInteger(e.value)&&e.value>=0&&e.value<=100)
    else check(targets.includes(e.key)&&unit(e.value))
    last=e.b
  }
@@ -79,6 +83,8 @@ export function performanceDesk(host){
    if(ms>=1200000||record.events.length>=120000||b>=4096){end();say('Capture limit reached · take kept');return}
    const e={b,ms,frame:c.frame,rev:c.rev,key,origin}
    if(key==='pad')Object.assign(e,{row:value.row,note:value.note,accent:!!value.accent})
+   else if(key==='scene')Object.assign(e,{slot:value.slot,morph:value.morph??0})
+   else if(key==='macro')Object.assign(e,{slot:value.slot,value:value.value})
    else e.value=value
    record.events.push(e)
  }
@@ -147,8 +153,8 @@ export function performanceDesk(host){
        let first=0,pads=false
        for(const e of score.events){
          if(e.b>=b)break
-         if(e.b<a){first++;if(e.key!=='pad')initial[e.key]=e.value}
-         else if(e.key==='pad')pads=true
+         if(e.b<a){first++;if(e.key!=='pad'&&!routing(e.key))initial[e.key]=e.value}
+         else if(e.key==='pad'||routing(e.key))pads=true
          else used.add(e.key)
        }
        if(!pads&&![...used].some(k=>finite(host.value(k))))throw Error('No playable events in this section')
@@ -184,7 +190,8 @@ export function performanceDesk(host){
          p.index=p.first
          Object.assign(last,p.initial)
        }
-       let hits=0
+       let hits=0,scene=null
+       const moves=new Map()
        while(p.index<score.events.length){
          const e=score.events[p.index]
          if(e.b>time||e.b>=p.b)break
@@ -192,7 +199,16 @@ export function performanceDesk(host){
          if(e.key==='pad'){
            if(time-e.b<=.25&&hits++<16)host.send('grooveHit',{row:e.row,note:e.note,accent:e.accent,write:false})
            else say('Late pad skipped')
-         }else last[e.key]=e.value
+         }else if(e.key==='scene'){scene=e;moves.clear()}
+         else if(e.key==='macro')moves.set(e.slot,e)
+         else last[e.key]=e.value
+       }
+       if(scene||moves.size){
+         origin='score'
+         try{
+          if(scene)host.send('patch',{op:'recall',slot:scene.slot,morph:scene.morph,grid:0})
+          for(const e of moves.values())host.send('patch',{op:'macro',slot:e.slot,value:e.value,gesture:-1000-e.slot,grid:0})
+         }finally{origin='desk'}
        }
        for(const [k,v] of Object.entries(last))drive(k,v,'score')
        pos=clamp(t/span)
@@ -302,7 +318,7 @@ export function performanceDesk(host){
      const bins=reuse?density:new Uint8Array(w*6)
      for(let i=reuse?binned:0;i<s.events.length;i++){
        const e=s.events[i]
-       bins[Math.min(w-1,Math.floor(e.b*w/length))+w*(e.key==='pad'?5:targets.indexOf(e.key))]=1
+       bins[Math.min(w-1,Math.floor(e.b*w/length))+w*(e.key==='pad'||routing(e.key)?5:targets.indexOf(e.key))]=1
      }
      cached=s;cachedLength=length;density=bins;binned=s.events.length
    }
@@ -396,15 +412,15 @@ export function performanceDesk(host){
      if(record)return end()
      if(!armed()||play?.kind==='score')return say('Start the desk, release safety and stop Score replay first')
      const c=host.clock()
-     record={start:c.b,at:performance.now(),bpm:c.bpm,sampleRate:48000,events:[],marks:[],initial:{},scope:'live controls and pads'}
+     record={start:c.b,at:performance.now(),bpm:c.bpm,sampleRate:48000,events:[],marks:[],initial:{},scope:'live controls, routing scenes, macros and pads'}
      for(const k of targets){const v=host.value(k);if(unit(v))record.initial[k]=v}
-     say('Recording mix, push, tape level, Ink controls and pad hits')
+     say('Recording mix, push, tape level, Ink, routing scenes, macros and pad hits')
      refresh()
    }
    $('Mark').onclick=()=>{
      if(!record)return
      const b=now()-record.start
-     if(b<0||b>=4096||b<=record.marks.at(-1)?.b)return
+     if(record.marks.length>=64||b<0||b>=4096||b<=record.marks.at(-1)?.b)return
      record.marks.push({name:'Section '+(record.marks.length+1),b});refresh()
    }
    $('Undo').onclick=()=>{if(old){[old,score]=[score,old];section=0;refresh()}}

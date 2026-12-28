@@ -104,7 +104,7 @@ export function signals(p,b,viz,sampleHit=0){
 }
 const rate=48000,stepFrames=6000
 import {mapped,cycle} from './patch.mjs'
-export function motionSignals(p,b,viz,sampleHit,q,paths,light,withFilters=false){
+export function motionSignals(p,b,viz,sampleHit,q,paths,light,withFilters=false,monitor=null){
  const step=cursor(b,p.swing),at=b*4
  const envelope=(i,l)=>{
   if(q.mute.includes(i))return 0
@@ -121,6 +121,9 @@ export function motionSignals(p,b,viz,sampleHit,q,paths,light,withFilters=false)
  const extra=[Math.max(0,...chord.map(n=>n.velocity/127)),...viz.bands,viz.groove.pulse,.5-.5*Math.cos(Math.PI*2*b/q.wave),sampleHit,...paths,...light]
  const auto=cycle(q.lanes?.[2])
  const get=(i,l)=>i===36?(auto?auto[step%auto.length]/100:0):trigger(i)?envelope(i,l):i===30?light[2]||0:i===35?light[3]||0:i>=31?q.macros[i-31].value/100:extra[i-9]||0
+ if(monitor){
+  for(let i=0;i<monitor.length;i++)monitor[i]=get(i)
+ }
  return q.ports.slice(4,withFilters?10:8).map((t,i)=>{
   if(t.mode==='off')return 0
   const row=p.rows[i+4],id=sources.indexOf(row?.route)
@@ -187,6 +190,8 @@ export function melodic(p,q){
 }
 export function createGroove(audio,bus,patch={active:fresh()}){
  const heldNotes=new Map()
+ const signals=new Float32Array(37),modValues=new Float32Array(6)
+ let observing=false
  let defaults=true
  function studio(){
    if(!defaults)return
@@ -231,6 +236,23 @@ export function createGroove(audio,bus,patch={active:fresh()}){
    return f
  })
  const trims=lanes.slice(0,4).map((_,i)=>{const g=audio.createGain();g.connect(i===3?filters[0]:bus);return g})
+ // Passive taps. Nothing is connected back to the mix.
+ let taps=null
+ const sampleBlock=new Float32Array(2048),peaks=new Float32Array(6)
+ function meters(){
+  if(!taps)taps=[...trims.slice(0,3),...filters,backing].map(output=>{
+   const meter=audio.createAnalyser()
+   meter.fftSize=sampleBlock.length;output.connect(meter)
+   return meter
+  })
+  taps.forEach((meter,i)=>{
+   meter.getFloatTimeDomainData(sampleBlock)
+   let x=0
+   for(const v of sampleBlock)x=Math.max(x,Math.abs(v))
+   peaks[i]=Math.max(peaks[i]*.68,x)
+  })
+  return peaks
+ }
  let revision=0
  const snapshot=()=>({bank,pattern:structuredClone(work[bank])})
  const state=()=>({bank,liveBank,live,work:work[bank],mutes,revision,canUndo:!!undo.length})
@@ -346,7 +368,7 @@ export function createGroove(audio,bus,patch={active:fresh()}){
    post(use?staged.loops:prepare({pattern:live}).loops)
    staged=null
  }
- return {studio,liveKey:()=>Array.from(heldNotes.keys()).at(-1),exportBanks:()=>({bank,liveBank,live,banks:work,mutes}),restoreBanks(data){
+ return {studio,meters,signals,modValues,observe:on=>observing=on,liveKey:()=>Array.from(heldNotes.keys()).at(-1),exportBanks:()=>({bank,liveBank,live,banks:work,mutes}),restoreBanks(data){
    defaults=false;undo=[]
    bank=data.bank;liveBank=data.liveBank;live=data.live
    work.splice(0,8,...data.banks)
@@ -375,7 +397,7 @@ export function createGroove(audio,bus,patch={active:fresh()}){
    modulation(b,viz,paths=Array(8).fill(0),light=[0,0]){
      const hit=intensity*Math.exp(-Math.max(0,audio.currentTime-lastSample)*9)
      const sensors=[light[0],light[1],Math.max(0,...heldNotes.values())/127,light[2]]
-     const values=motionSignals(live,b,viz,hit,patch.active,paths,sensors,true)
+     const values=motionSignals(live,b,viz,hit,patch.active,paths,sensors,true,observing?signals:null)
      const fade=patch.fade
      if(fade){
        const mix=Math.max(0,Math.min(1,(b-fade.at)/fade.beats))
@@ -387,6 +409,7 @@ export function createGroove(audio,bus,patch={active:fresh()}){
        const hz=20000*Math.pow(.006,values[4+i])
        if(Math.abs(param.value-hz)>1)param.setTargetAtTime(hz,audio.currentTime,.018)
      }
+     if(observing)modValues.set(values)
      values.length=4
      const elapsed=Math.max(0,b-lastMotion)
      lastMotion=b
