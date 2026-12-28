@@ -45,6 +45,8 @@ A browser process crash still stops playback. No physical xrun, GPU, thermal, WP
 
 ## Reference
 
+- [POST idea notebook — design proposals for Matthew and Astra](ideas/README.md)
+
 - [Assistant contract](ASSISTANT.md)
 - [Historical First Jam and platform evidence](RUNTIME.md)
 - [Desk](DESK-04.md) and [film performance](RHYTHM-05.md)
