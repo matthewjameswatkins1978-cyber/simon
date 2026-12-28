@@ -28,6 +28,7 @@ desk=inline(swap(desk,'<script type=module src=boot.mjs></script>',''),'index',t
 let host=swap(read('jam.mjs'),"shell.src='jam.html'","shell.srcdoc=shell.srcdoc")
 host=swap(host,"fetch('pulse.wav').then(r=>r.arrayBuffer())","Promise.resolve(bytes('"+b64('pulse.wav')+"').buffer)")
 host=swap(host,"await (await fetch('tide.mp4')).blob()","new Blob([bytes('"+b64('tide.mp4')+"')],{type:'video/mp4'})")
+host=swap(host,"audio.audioWorklet.addModule('resonance.js')","audio.audioWorklet.addModule('data:text/javascript;base64,"+b64('resonance.js')+"')")
 host=swap(host,"audio.audioWorklet.addModule('meter.js')","audio.audioWorklet.addModule(meterURL)")
 host="const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));const meterURL='data:text/javascript;base64,"+b64('meter.js')+"';\n"+host
 const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' blob: data:; style-src \'unsafe-inline\'; worker-src blob: data:; media-src blob:; frame-src \'self\' about:; img-src data: blob:; base-uri \'none\'; form-action \'none\'">'

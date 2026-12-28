@@ -1,4 +1,10 @@
-# POST Studio · Beta 14
+# POST Studio · Beta 15
+
+## Play Resonator
+
+Click Start, open Studio and choose the Resonator workspace. Enable the instrument and set Play From to Orbit for an immediate pattern. Try Piano, FM and Cloud against the same rhythm. Choose Keys only to play freely. Use A W S E D F T G Y H U J K or a connected MIDI keyboard. The default chord source needs a chord pattern. Use Panic to release stuck notes.
+
+Compare two sound settings with A/B. Load a short sample to put it on the shared shelf and explore the Sample patch. Resonator uses the POST clock, mix and tape recording path. It runs up to 12 voices and stays off until you enable it. Switch it off to return live keyboard sound to the groovebox.
 
 ## First performance
 

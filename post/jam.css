@@ -357,3 +357,22 @@ strong{font-size:18px}
 #smRoot #smBox10 .smRow:nth-child(2){border-bottom:1px solid #343f49}
 #smRoot #smBox10 b{min-width:15px;color:#9bf0cd}
 #smRoot #smBox5 .smBody{padding-top:4px}
+#resPanel{padding:6px;min-width:520px}
+#resPanel .smRow{margin:0 0 10px;gap:7px}
+#smRoot #rsName{color:#9af4ce;font-size:17px}
+#smRoot #rsLevel{max-width:120px}
+#rsMeter{width:90px;accent-color:#8be0be}
+#rsCount{font:12px Consolas;color:#92eecf}
+#rsPatches{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:14px}
+.rsTiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.rsTiles label{padding:8px 10px;background:#222b33;border-radius:5px;font-size:12px}
+#smRoot .rsTiles input[type=range]{display:block;width:100%;margin:2px 0}
+.rsTiles b{font:12px Consolas;color:#ffbb80}
+#rsKeys{display:flex;gap:3px;margin:10px 0;touch-action:none}
+#smRoot #rsKeys button{flex:1;height:70px;background:#d9e3e3;color:#20252b;padding:28px 0 0}
+#smRoot #rsKeys button.rsSharp{background:#101419;color:#a9b6c3;height:48px;padding:10px 0 0}
+#smRoot #rsKeys button:active{background:#87e3bb}
+#rsGuide{font-size:12px;color:#99adbb}
+#smRoot #rsDetail{max-width:48%}
+#smRoot #rsSample,#smRoot #rsDevice{max-width:180px}
+#smRoot #smSpace option:last-child{color:#a0ffce}

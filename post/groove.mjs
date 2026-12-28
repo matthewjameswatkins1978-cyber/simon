@@ -309,10 +309,11 @@ export function createGroove(audio,bus,patch={active:fresh()}){
      stepSize=desired;post(prepare({pattern:live}).loops)
    }
  }
- function audition(key,velocity){
+ function audition(key,velocity,monitorOnly=false){
    if(key==null)heldNotes.clear()
    else if(velocity)heldNotes.set(key,velocity)
    else heldNotes.delete(key)
+   if(monitorOnly)return
    if(anchor==null)return
    const {voice,level,sample}=work[bank].keys
    reader.port.postMessage({audition:true,key,velocity,voice,level,sample})

@@ -1,13 +1,14 @@
+import {resonatorPanel} from './resonance-ui.mjs'
 import {trigger,blankLane,inputs,outputs,trace,sequence,validate} from './patch.mjs'
 import {voices,cursor} from './groove.mjs'
-const names=['Program','Patterns','Link inspector','Mix','Pitch & voice','Routing matrix','Orbit','Scenes','Free sequencers','Film instrument','Synth layers','Sound sources']
+const names=['Program','Patterns','Link inspector','Mix','Pitch & voice','Routing matrix','Orbit','Scenes','Free sequencers','Film instrument','Synth layers','Sound sources','Resonator']
 const opts=(items,sel=0)=>items.map((s,i)=>'<option value="'+i+'" '+(i===sel?'selected':'')+'>'+s+'</option>').join('')
 const numbered=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
 const btn=(id,text)=>'<button id="sm'+id+'">'+text+'</button>'
 const choices=(id,list)=>'<select id="sm'+id+'" aria-label="'+id+'">'+opts(list)+'</select>'
 const row=(...a)=>'<div class="smRow">'+a.join('')+'</div>'
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
-export function studioView(doc,send,g,patch){
+export function studioView(doc,send,g,patch,resonator){
  const win=doc.defaultView,$=id=>doc.getElementById('sm'+id),by=id=>doc.getElementById(id)
  const root=doc.createElement('div')
  root.id='smRoot';root.hidden=true
@@ -41,9 +42,9 @@ export function studioView(doc,send,g,patch){
  row(btn('MIDI','MIDI'),'<select id="smDevice" aria-label="MIDI input"></select>')+
  '<div id="smFilmNote">Triggers advance slices. Chords use the first note. Hold keys to play Film A, release to resume. Mix toward A.</div>',
  numbered(2,i=>row('<b>'+['I','II'][i]+'</b>',choices('Rhythm'+i,['Off',...inputs.filter((_,k)=>trigger(k)||k===9)]),choices('Tone'+i,voices.slice(0,6)),choices('PitchMode'+i,['Pitch lane','Hold chord','Arpeggio']))+row('Oct','<input type="number" min="-2" max="2" id="smOct'+i+'">','Gate','<input type="number" min="1" max="16" id="smGate'+i+'">','Level','<input type="range" aria-label="Synth '+i+' volume" id="smLayer'+i+'">')),
- numbered(4,i=>row('<button data-dest="'+i+'">'+outputs[i]+'</button>',choices('Kit'+i,outputs.slice(0,4)),btn('Play'+i,'▶')))+row(btn('Samples','Sampler ↗'),btn('Defaults','Factory kit'))+'<small>One-shots · first second of each sample</small>'
+ numbered(4,i=>row('<button data-dest="'+i+'">'+outputs[i]+'</button>',choices('Kit'+i,outputs.slice(0,4)),btn('Play'+i,'▶')))+row(btn('Samples','Sampler ↗'),btn('Defaults','Factory kit'))+'<small>One-shots · first second of each sample</small>','<div id="resPanel"></div>'
  ]
- root.innerHTML='<div id="smTools">'+choices('Space',['Perform','Patch','Sound','Compose'])+choices('Mode',['Snap','Free','Rack'])+choices('Show',['Panels +',...names])+btn('Layout','Reset view')+btn('BackView','↶')+btn('ExportView','View ↓')+btn('ImportView','↑')+'<input type="file" hidden id="smViewFile" accept=".postview,.json">'+'<i></i>'+choices('GridTime',['Now','Next beat','Next bar'])+btn('Undo','Undo link')+btn('Cancel','Cancel')+btn('Lock','Perform lock')+btn('Panic','Panic')+btn('Close','Desk ↗')+'</div><div id="smStage">'+names.map((n,i)=>'<div class="smBox" id="smBox'+i+'"><div class="smHead" tabindex="0"><b>'+String(i+1).padStart(2,'0')+'</b> '+n+'<i></i><button title="Lock position">◇</button><button title="Collapse">−</button><button title="Hide">×</button></div><div class="smBody">'+bodies[i]+'</div><div class="smGrip"></div></div>').join('')+'</div><div id="smFoot"><b id="smMsg" role="status">Ready · click a row name to patch it</b><i></i><span id="smStatus"></span></div>'
+ root.innerHTML='<div id="smTools">'+choices('Space',['Perform','Patch','Sound','Compose','Resonator'])+choices('Mode',['Snap','Free','Rack'])+choices('Show',['Panels +',...names])+btn('Layout','Reset view')+btn('BackView','↶')+btn('ExportView','View ↓')+btn('ImportView','↑')+'<input type="file" hidden id="smViewFile" accept=".postview,.json">'+'<i></i>'+choices('GridTime',['Now','Next beat','Next bar'])+btn('Undo','Undo link')+btn('Cancel','Cancel')+btn('Lock','Perform lock')+btn('Panic','Panic')+btn('Close','Desk ↗')+'</div><div id="smStage">'+names.map((n,i)=>'<div class="smBox" id="smBox'+i+'"><div class="smHead" tabindex="0"><b>'+String(i+1).padStart(2,'0')+'</b> '+n+'<i></i><button title="Lock position">◇</button><button title="Collapse">−</button><button title="Hide">×</button></div><div class="smBody">'+bodies[i]+'</div><div class="smGrip"></div></div>').join('')+'</div><div id="smFoot"><b id="smMsg" role="status">Ready · click a row name to patch it</b><i></i><span id="smStatus"></span></div>'
  const stage=$('Stage'),history=[]
  $('ImportView').title='Open a saved .postview layout'
  $('ExportView').title='Save all workspace positions and locks'
@@ -59,6 +60,11 @@ export function studioView(doc,send,g,patch){
   const top=Math.max(318,Math.min(stage.clientHeight-300,Math.floor(l*.5625+82))),a=l+gap,c=a+m+gap
   const set=[make(0,0,l,top),make(a,0,m+gap+r,top),make(0,top+gap,l,270),make(a,top+gap,m,270),make(c,top+gap,r,270,true),make(a,0,m+gap+r,604,true),make(c,top+gap,r,162),make(c,top+182,r,185,true)]
   set.push(make(a,0,m+r+gap,230,true),make(c,top+gap,r,240,true),make(a,233,m,242,true),make(c,0,r,260,true))
+  set.push(make(a,0,m+r+gap,Math.max(608,top+280),true))
+  if(space===4){
+   set[1].hide=set[3].hide=set[6].hide=true
+   set[12].hide=false
+  }
   if(space===3){
    set[1].hide=set[3].hide=set[6].hide=true
    set[8]=make(a,0,m+r+gap,222)
@@ -91,7 +97,7 @@ export function studioView(doc,send,g,patch){
  function validateView(all){
   if(!all||typeof all!=='object'||Array.isArray(all))throw Error('Invalid workspace')
   for(const [k,view] of Object.entries(all)){
-   if(!['0','1','2','3'].includes(k)||!Array.isArray(view)||view.length!==names.length)throw Error('Unknown workspace')
+   if(!['0','1','2','3','4'].includes(k)||!Array.isArray(view)||view.length!==names.length)throw Error('Unknown workspace')
    for(const o of view)if(!o||!['x','y','w','h','z'].every(f=>Number.isFinite(o[f])&&Math.abs(o[f])<1e6)||!['lock','mini','hide'].every(f=>typeof o[f]==='boolean'))throw Error('Invalid panel')
   }
   return all
@@ -109,7 +115,7 @@ export function studioView(doc,send,g,patch){
    const f=e.target.files[0]
    if(!f||f.size>65536)throw Error('Select a POST view')
    const v=JSON.parse(await f.text())
-   if(v.format!=='POST-VIEW-1'||![0,1,2,3].includes(v.space)||patch.locked)throw Error('Check the layout format or Perform lock')
+   if(v.format!=='POST-VIEW-1'||![0,1,2,3,4].includes(v.space)||patch.locked)throw Error('Check the layout format or Perform lock')
    const next=validateView(v.layouts)
    for(const [key,arr] of Object.entries(layouts))if(arr.some(o=>o.lock)){
     next[key]??=structuredClone(arr)
@@ -196,7 +202,7 @@ export function studioView(doc,send,g,patch){
  function toggle(){
   root.hidden=!root.hidden
   by('studioTab').classList.toggle('active',!root.hidden)
-  if(root.hidden){g.audition(null,0);return}
+  if(root.hidden){g.audition(null,0);resUI.release();return}
   syncMIDI()
   if(location.hash!=='#studio'&&by('start').disabled===false&&g.state().revision===0)g.studio()
   root.style.top=doc.querySelector('header').offsetHeight+'px'
@@ -430,11 +436,13 @@ export function studioView(doc,send,g,patch){
   if(!Object.hasOwn(actions,v.op))throw Error('Invalid panel operation')
   before();Object.assign(p,actions[v.op],{z:++high});arrange();save()
  }
+ const resUI=resonatorPanel(doc,send,g,resonator,say)
  if(location.hash==='#studio')toggle()
  return {panel,read:()=>({open:!root.hidden,space,panels:names.map((name,id)=>({name,id,...layouts[space]?.[id]}))}),tick(b,running,canvas,draw,motion){
   if(root.hidden)return
   const top=doc.querySelector('header').offsetHeight+(by('agentPanel').hidden?0:by('agentPanel').offsetHeight)
   if(root.style.top!==top+'px')root.style.top=top+'px'
+  resUI.tick(!layout()[12].hide&&!layout()[12].mini)
   const s=g.state(),k=cursor(b,s.work.swing)
   if(draw&&!layout()[0].hide&&!layout()[0].mini)ctx.drawImage(canvas,0,0)
   if(doc.activeElement!==$('Cross'))$('Cross').value=by('mix').value

@@ -1,3 +1,4 @@
+import {resonance} from './resonance.mjs'
 import {saveStudio} from './studio-file.mjs'
 import {sequence,strength,rack,trace} from './patch.mjs'
 import {studioView} from './studio.mjs'
@@ -36,6 +37,7 @@ const viz=createVisualiser(audio)
 const patch=rack()
 let studio=null
 const bus=audio.createGain(),grooveBox=createGroove(audio,bus,patch),plans=new WeakMap()
+const resonator=resonance(audio,bus,grooveBox,patch)
 let grooveView=null
 import {tapeDeck} from './tape.mjs'
 const tape=tapeDeck(audio,bus,gain,()=>beat(now()),v=>runControl('tapeLevel',v))
@@ -74,7 +76,7 @@ function adjust(key,value){
 gain.gain.value=.36
 gain.connect(audio.destination)
 const tempo=followClock(map=>{
- grooveBox.tempo(map);tape.map(map)
+ grooveBox.tempo(map);tape.map(map);resonator.tempo(map)
  meter?.port.postMessage({map})
 })
 let capture=null,captureID=0
@@ -444,7 +446,7 @@ async function ingest({file,start}){
 }
 function saveShow(){
  if(!ready||loading)return receipt('save','refused','Wait for prepared assets')
- download({...snapshot(live,work,registry.get(paramId).value,previewMix,sound,direction,assets,slots,transportB.direction),studio:saveStudio(grooveBox,patch,perform)})
+ download({...snapshot(live,work,registry.get(paramId).value,previewMix,sound,direction,assets,slots,transportB.direction),studio:saveStudio(grooveBox,patch,perform,resonator)})
  return receipt('save','applied',viz.state.track?'Settings saved · reselect full track on reopen':'Settings saved · retain original files')
 }
 async function openShow(files){
@@ -462,7 +464,7 @@ async function openShow(files){
    prepareFX(draft.live.fx);prepareFX(draft.work.fx);prepareFX(draft.live.fxA);prepareFX(draft.work.fxA)
    if(viz.state.track)viz.select(null)
    if(draft.studio){
-    patch.restore(draft.studio);grooveBox.restoreBanks(draft.studio);perform.restoreData(draft.studio.performance)
+    resonator.restore(draft.studio.resonator);patch.restore(draft.studio);grooveBox.restoreBanks(draft.studio);perform.restoreData(draft.studio.performance)
     grooveView?.sync()
    }else grooveBox.legacy()
    slots=draft.slots
@@ -683,9 +685,10 @@ function render(force=false){
 function compose(force){
  if(!ready)return
  const t=now(),b=beat(t),index=Math.floor(b*12)
+ resonator.sync()
  const previousPatch=patch.active
  if(patch.tick(b)){
-   grooveBox.repatch(previousPatch);rev++;receipt('patch','applied','Routing live',{beat:b})
+   grooveBox.repatch(previousPatch);resonator.sync();rev++;receipt('patch','applied','Routing live',{beat:b})
  }
  if(pending&&b>=pending.target){
  const {target,value,look,immediate,duration,kind}=pending
@@ -886,7 +889,7 @@ function stop(){
    meter.port.postMessage({cancel:true})
    capture.reject(Error('Capture stopped'));capture=null
  }
- tape.stop();grooveBox.stop();tempo.stop();tempoUI()
+ resonator.stop();tape.stop();grooveBox.stop();tempo.stop();tempoUI()
  if(source){source.stop();source.disconnect();source=null;tape.output().disconnect(meter);tape.output().disconnect(viz.tap)}
  desk.safeStop(now());clock.reset(now());origin=offset=transportB.origin=transportB.offset=0;previous=-1;rev++
  transportButton()
@@ -964,6 +967,12 @@ const perform=performanceDesk({
  run:runControl,send:runControl
 })
 const actions={
+ resonator(v){
+  if(!ready)throw Error('Waiting for audio')
+  if(patch.locked&&v.op==='set'&&Object.keys(v.values).some(k=>k==='src'||k==='sample'))throw Error('Release Perform lock')
+  resonator.command(v);rev++
+  return {version:1,action:'resonator',result:'applied',revision:rev}
+ },
  panel(v){
   if(!studio)throw Error('No operator')
   studio.panel(v);rev++;return receipt('panel','applied','Studio updated')
@@ -1077,7 +1086,7 @@ const actions={
  reverse:on=>seek(position(beat(now()),live,filmTarget),on?-1:1),
  retrigger:()=>seek(0)
 }
-const state=()=>({studio:studio?.read(),patch:{...patch.read(),trace:trace(patch.active,grooveBox.state().live)},tempo:tempo.state(audio.currentTime),groove:grooveBox.state(),tape:tape.state(),performance:perform.state(),audioState:audio.state,visualiser:viz.state,transition:transitionState(),audioMonitor:{startup:stats.warmup??null,playback:stats.meter},appliedMorph:registry.get('post.graphics.morph').value,...layers(),rev,ready,running:!!source,pending,previewMix,muted,black:!!desk.consoleState.blackoutLevel,
+const state=()=>({resonator:resonator.read(),studio:studio?.read(),patch:{...patch.read(),trace:trace(patch.active,grooveBox.state().live)},tempo:tempo.state(audio.currentTime),groove:grooveBox.state(),tape:tape.state(),performance:perform.state(),audioState:audio.state,visualiser:viz.state,transition:transitionState(),audioMonitor:{startup:stats.warmup??null,playback:stats.meter},appliedMorph:registry.get('post.graphics.morph').value,...layers(),rev,ready,running:!!source,pending,previewMix,muted,black:!!desk.consoleState.blackoutLevel,
  mix:registry.get(paramId).value,beat:beat(now()),direction,health:{...health,picture},cacheBytes:stats.cacheBytes,
  displays:{operator:!!ui,program:!!external&&!external.closed,source:[640,360,24],output:[1920,1080]},
  permissions:{input:perform.hasInput(),externalPeer:false},profile:'performance'})
@@ -1127,7 +1136,7 @@ function attach(){
  $('tempoInput').onkeydown=e=>{if(e.key==='Enter')e.target.blur()}
  $('tempoTap').onclick=()=>{closeRoom();tempo.tap(audio.currentTime,performance.now()/1000);tempoUI()}
  tape.bind(owner)
- grooveView=groovePanel(owner,send,grooveBox.state,grooveBox.audition,()=>beat(now()),{audio,grabBar,shelf:grooveBox.soundshelf,store:grooveBox.storeSample},perform)
+ grooveView=groovePanel(owner,send,grooveBox.state,(key,v)=>{const routed=resonator.audition(key,v);grooveBox.audition(key,v,routed&&!!v)},()=>beat(now()),{audio,grabBar,shelf:grooveBox.soundshelf,store:grooveBox.storeSample},perform)
  perform.bind(owner)
  assistant.bind(owner)
  viz.bind(owner,send)
@@ -1197,7 +1206,7 @@ function attach(){
  terminal.onload=adaptTerminal;adaptTerminal()
  owner.addEventListener('keydown',e=>{
    if(ui===owner&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!e.target.matches?.('input,textarea,select,[contenteditable]')&&
-     !viz.state.on&&!$('groovePanel').hidden&&!$('commands').matches('[aria-expanded=true]')){
+     !viz.state.on&&$('smRoot').hidden&&!$('groovePanel').hidden&&!$('commands').matches('[aria-expanded=true]')){
      if($('tpDeck').open&&/^Digit[1-8]$/.test(e.code)){e.preventDefault();tape.choose(+e.code.slice(-1)-1);return}
      const index=['KeyA','KeyS','KeyD','KeyF','KeyJ','KeyK','KeyL','Semicolon'].indexOf(e.code)
      if(index>=0){e.preventDefault();grooveView.play(index,e.shiftKey)}
@@ -1215,7 +1224,7 @@ function attach(){
  }
  if(shell)owner.defaultView.addEventListener('pagehide',()=>{if(ui===owner){assistant.detach();hold=null;grooveView?.dispose();perform.detach();studio=null;grooveView=null;tray=syncFilm=null;ui=null}},{once:true})
  $('recover').hidden=!shell
- studio=studioView(owner,send,grooveBox,patch)
+ studio=studioView(owner,send,grooveBox,patch,resonator)
  $('recover').onclick=()=>{if(shell)shell.src='jam.html'}
  syncControls();refreshMaterials();render(true)
 }
@@ -1279,7 +1288,7 @@ async function prepare(){
  v['on'+event]=()=>{clearTimeout(timer);resolve()}
  })
  const wav=fetch('pulse.wav').then(r=>r.arrayBuffer()).then(b=>audio.decodeAudioData(b))
- const work=audio.audioWorklet.addModule('meter.js')
+ const work=Promise.all([audio.audioWorklet.addModule('meter.js'),audio.audioWorklet.addModule('resonance.js')])
  const loaded=wait('loadeddata')
  const url=URL.createObjectURL(await (await fetch('tide.mp4')).blob())
  try{

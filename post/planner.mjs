@@ -6,8 +6,8 @@ function context(s,spec,instruction){
  const {access,techniques,cycles,film,hand,terminal}=spec
  const {live,work,grid,artTarget,filmTarget,editSide,mix,previewMix,muted,black,running,beat,frozen,sound}=s
  const {on,fx,auto,response}=s.visualiser
- return {instruction,panelSpec:spec.panel,patchSpec:spec.patch,performanceSpec:spec.performance,grooveSpec:spec.groove,access,commands,techniques,cycles,film,hand,terminal,
-   state:{studio:s.studio,patch:s.patch,performance:s.performance,tape:s.tape,groove:s.groove,transition:s.transition,detectedBpm:s.visualiser.groove?.bpm,live,work,grid,artTarget,filmTarget,editSide,mix,previewMix,muted,black,running,beat,frozen,sound,
+ return {instruction,resonatorSpec:spec.resonator&&{patches:spec.resonator.patches,macros:spec.resonator.macros,actions:spec.resonator.actions},panelSpec:spec.panel,patchSpec:spec.patch,performanceSpec:spec.performance,grooveSpec:spec.groove,access,commands,techniques,cycles,film,hand,terminal,
+   state:{resonator:s.resonator,studio:s.studio,patch:s.patch,performance:s.performance,tape:s.tape,groove:s.groove,transition:s.transition,detectedBpm:s.visualiser.groove?.bpm,live,work,grid,artTarget,filmTarget,editSide,mix,previewMix,muted,black,running,beat,frozen,sound,
      queued:!!s.pending,slots:s.slots.map(Boolean),visualiser:{on,fx,auto,response},
      materials:s.materials.map(({id,kind,frames})=>({id,kind,frames}))}}
 }
