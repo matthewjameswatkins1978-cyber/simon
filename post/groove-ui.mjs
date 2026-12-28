@@ -1,6 +1,36 @@
 import {sampler} from './sampler.mjs'
 import {grooveSpec,voices,lanes,sources,presets,banks,cursor} from './groove.mjs'
 
+// The embedded Windows runtime has no reliable Web MIDI permission prompt.
+// Keep device ownership and note dispatch identical in the browser and desktop.
+function desktopAccess(host,report){
+ return new Promise((resolve,reject)=>{
+  const inputs=new Map()
+  const session={inputs,dispose(){host.removeEventListener('message',receive);host.postMessage('midi:stop')}}
+  const timeout=setTimeout(()=>{session.dispose();reject(Error('MIDI service unavailable'))},4000)
+  function receive({data}){
+   if(data.midi==='ports'){
+    clearTimeout(timeout)
+    for(const id of inputs.keys())if(!data.names.includes(id))inputs.delete(id)
+    for(const id of data.names)if(!inputs.has(id))inputs.set(id,{
+     id,name:id,state:'connected',
+     open(){this.status='Opening…';host.postMessage('midi:open:'+id)},
+     close(){host.postMessage('midi:close');return Promise.resolve()}
+    })
+    session.onstatechange?.();resolve(session)
+   }
+   const device=inputs.get(data.id)
+   if(!device?.onmidimessage)return
+   if(data.midi==='opened')report(device.status=data.error?'MIDI busy · reconnect ('+data.error+')':'Ready')
+   if(data.midi==='data'){
+    const v=data.bytes
+    device.onmidimessage({currentTarget:device,data:[v&255,(v>>8)&127,(v>>16)&127]})
+   }
+  }
+  host.addEventListener('message',receive)
+  host.postMessage('midi:list')
+ })
+}
 export function groovePanel(doc,send,read,audition,beatNow,sampleTools,perform){
  const $=id=>doc.getElementById(id)
  const root=$('sequencer')
@@ -305,7 +335,7 @@ export function groovePanel(doc,send,read,audition,beatNow,sampleTools,perform){
    playColumn=j
  }
  let access=null,input=null,armed=false,playingNow=false,disposed=false
- const midiStatus=text=>{$('gbMidiState').textContent=text;$('gbMidiState').title=text}
+ const midiStatus=text=>{$('smRoot')?.oninputstate?.(text,input?.id);$('gbMidiState').textContent=text;$('gbMidiState').title=text}
  function arm(on){
    if(armed&&!on)finish()
    if(on&&poly)stepGate=chordAt(step).gate
@@ -324,15 +354,15 @@ export function groovePanel(doc,send,read,audition,beatNow,sampleTools,perform){
  function midiNote(event){
    if(disposed||event.currentTarget!==input)return
    const [status,key,velocity]=event.data
+   if((status&240)===176&&(key===120||key===123)){$('smRoot')?.releaseNotes?.();silence();return}
    if(event.data.length===3&&(status&240)===176&&$('smRoot')?.onmacro?.(key,velocity))return
    if(event.data.length===3)perform?.midi(status,key,velocity)
    const studio=$('smRoot')
      if(studio&&!studio.hidden){
        const kind=status&240
-       if(kind===176&&(key===120||key===123))studio.onbasskey?.(null,0)
-       if(playingNow&&key>=24&&key<=96&&(kind===128||kind===144)&&studio.onbasskey?.(key,kind===128?0:velocity,beatNow()))return
-       if(kind===176&&(key===120||key===123))audition(null,0)
-       if(playingNow&&key>=24&&key<=96&&(kind===128||kind===144))audition(key,kind===128?0:velocity)
+       if(event.data.length===3&&(kind===128||kind===144)){
+        studio.playNote?.(key,kind===128?0:velocity,playingNow?beatNow():null)
+       }
        return
      }
      if(!notesOpen||$('groovePanel').hidden){
@@ -356,6 +386,15 @@ export function groovePanel(doc,send,read,audition,beatNow,sampleTools,perform){
      midiStatus(label+' → '+(at+1))
    }else midiStatus(label+(playingNow?'':' · press Start to hear'))
  }
+ let preferred='',auto=true
+ function attach(device){
+   input=device
+   if(!input)return
+   preferred=input.id
+   input.onmidimessage=midiNote;perform?.input(input.id)
+   const current=input
+   input.open?.()?.catch(()=>{if(current===input)midiStatus('Cannot open MIDI · retry')})
+ }
  function listInputs(){
    if(disposed||!access)return
    const menu=$('gbInputs'),id=input?.id
@@ -363,26 +402,32 @@ export function groovePanel(doc,send,read,audition,beatNow,sampleTools,perform){
    for(const device of access.inputs.values())if(device.state==='connected')menu.add(new Option(device.name||'Keyboard',device.id))
    menu.value=id||''
    if(id&&!menu.value)disconnect()
+   if(!input&&auto){
+    const ports=[...access.inputs.values()].filter(d=>d.state==='connected')
+    const match=ports.find(d=>d.id===preferred)||(!preferred&&(ports.find(d=>/keystep/i.test(d.name))||(ports.length===1&&ports[0])))
+    if(match){attach(match);menu.value=input.id}
+   }
    $('gbEntry').disabled=!input
-   midiStatus(input?'Ready':menu.options.length>1?'Choose input':'Waiting for keyboard')
+   midiStatus(input?(access.dispose?input.status||'Opening…':'Ready'):menu.options.length>1?'Choose input':'Waiting for keyboard')
  }
  $('gbInputs').onchange=e=>{
    disconnect()
-   input=access?.inputs.get(e.target.value)
-   if(input){input.onmidimessage=midiNote;perform?.input(input.id)}
+   auto=!!e.target.value;attach(access?.inputs.get(e.target.value))
    listInputs()
  }
  $('gbMidi').onclick=async()=>{
    if(access){
-     disconnect();access.onstatechange=null;access=null
+     disconnect();access.onstatechange=null;access.dispose?.();access=null;auto=true;preferred=''
      $('gbMidi').textContent='MIDI';$('gbInputs').replaceChildren();$('gbEntry').disabled=true;midiStatus('Off');return
    }
+   sampleTools.audio.resume().catch(()=>midiStatus('Audio blocked · click a module'))
    const nav=doc.defaultView.navigator
-   if(!nav.requestMIDIAccess){midiStatus('Use Chrome or Edge');return}
+   const host=window.chrome?.webview
+   if(!host&&!nav.requestMIDIAccess){midiStatus('Use Chrome or Edge');return}
    $('gbMidi').disabled=true
    try{
-     const granted=await nav.requestMIDIAccess({sysex:false})
-     if(disposed)return
+     const granted=await (host?desktopAccess(host,midiStatus):nav.requestMIDIAccess({sysex:false}))
+     if(disposed){granted.dispose?.();return}
      access=granted;access.onstatechange=listInputs
      $('gbMidi').textContent='Disconnect';listInputs()
    }catch{midiStatus('MIDI unavailable · check site permissions')}
@@ -394,7 +439,7 @@ export function groovePanel(doc,send,read,audition,beatNow,sampleTools,perform){
    arm(!armed)
  }
  function leave(){silence();arm(false);mode(false,false)}
- function dispose(){disposed=true;disconnect();if(access)access.onstatechange=null}
+ function dispose(){disposed=true;disconnect();if(access){access.onstatechange=null;access.dispose?.()}}
  const grid=$('gbGrid')
  const ruler=doc.createElement('div');ruler.className='gbruler';grid.append(ruler)
  ruler.innerHTML='<b>PART</b><b>M</b>'+Array.from({length:16},(_,j)=>'<b>'+(j+1)+'</b>').join('')

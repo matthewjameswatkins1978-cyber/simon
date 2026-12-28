@@ -585,3 +585,16 @@ strong{font-size:18px}
 #smRoot #smJuice label{display:flex;flex-direction:column;align-items:center;font:11px system-ui;gap:3px}
 #smRoot #smJuice .dial{--size:32px}
 #smRoot .glue small{color:#a3b7c9;font:10px system-ui}
+#smRoot #smFoot{gap:7px;min-height:32px}
+#smRoot #smFoot :is(button,select){padding:3px 7px;max-width:190px;flex:none;font-size:12px}
+#smRoot #smTarget{color:#93efd1;border-color:#498e7b}
+#smRoot #smNote{display:block;max-width:260px;min-width:85px;overflow:hidden;text-overflow:ellipsis;color:#a6bdcc;border-right:1px solid #364857;padding-right:9px}
+#smRoot #smNote.sounding{color:#93ffd1;text-shadow:0 0 8px #59dcb9}
+#smMsg{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#smRoot .smHead button[data-listen]{order:0;white-space:nowrap;font:600 10px system-ui;padding:1px 5px;border:1px solid #4a6171;border-radius:4px}
+#smRoot .smHead button[data-listen].active{background:#205243;color:#a4ffdc;border-color:#56bd99}
+#smRoot .smHead:has([data-listen])>button:not([data-listen]){order:1}
+@container(max-width:420px){#smRoot .smHead:has([data-listen]) .miniMix{display:none}}
+#smRoot .strip [data-listen]{display:block;text-align:left;width:100%;font-size:11px;padding:4px;white-space:nowrap;border-color:#3b5261}
+#smRoot .strip [data-listen].active{border-color:#78e8c2;background:#184534;color:#adffe3}
+#smRoot #smPort[hidden]{display:none}

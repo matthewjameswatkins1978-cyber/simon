@@ -22,7 +22,7 @@ export function resonatorPanel(doc,send,g,res,say){
  line(btn('Grains','Grains'),btn('Freeze','Freeze'),'Root','<input id="rsRoot" type="number" min="24" max="96">','<select id="rsSample" aria-label="Sample shelf"></select>',btn('Load','Load sound'),'<input type="file" id="rsFile" hidden accept="audio/*">')+
  '<div id="rsKeys">'+keyboard+'</div>'+
  line('Detail','<select id="rsDetail">'+Object.keys(catalog).sort().map(p=>opt(p,p)).join('')+'</select>','<input id="rsValue" type="range" min="0" max="1000" aria-label="Detail value"><b id="rsRead"></b>')+
- '<div id="rsGuide">Start, enable and play A W S E D F T G Y H U J K. Pick Orbit to hear a pattern. Use Keys only for live playing.</div>'
+ '<div id="rsGuide">Choose ♫ MIDI to play your keyboard. Start for sequenced notes. Pick Orbit to hear a pattern. Use Keys only for live playing.</div>'
  let prev='',page='Play',stored,held=new Map(),visible=false
  const cfg=()=>res.read().cfg
  const value=p=>cfg().controls[p]??catalog[p].value

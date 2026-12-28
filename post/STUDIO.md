@@ -1,6 +1,14 @@
-# POST Studio · Beta 20
+# POST Studio · Beta 21
 
 [CLAP hosting roadmap](https://github.com/matthewjameswatkins1978-cyber/simon/blob/post/resonator-integrated/post/CLAP.md) · planned for Windows
+
+## Keyboard routing
+
+The Windows app opens the Arturia KeyStep automatically if present. Otherwise it selects a single connected input or lets you choose one from the footer. In the browser click MIDI and grant permission. The MIDI off button disconnects the controller.
+
+Click ♫ MIDI on an instrument, select a destination in the footer or click its name in Mixer / FX. One module receives keyboard notes at a time. Keys is the default. The input stays selected when you move between workspaces. Changing instruments releases held notes. Press Test ♪ to audition the selected sound without starting the sequencer. The footer shows incoming note names. A muted strip, another channel in solo or a muted master can block playback.
+
+Keys and Layers A/B play chords. Keys uses a tine piano when the pattern voice is Sampler. Load a sample before choosing Sampler. Selecting Resonator enables it. Bass uses last-note priority and folds notes into its range. For melodic bass recording start the transport and arm Record in Bass. Drum notes 36, 38, 42, 39, 46 and 45 play kick, snare, hat, clap, open hat and tom respectively. Other notes cycle through the six pads.
 
 ## POST Juice
 

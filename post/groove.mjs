@@ -372,14 +372,27 @@ export function createGroove(audio,bus,patch={active:fresh()}){
      stepSize=desired;post(prepare({pattern:live}).loops)
    }
  }
- function audition(key,velocity,monitorOnly=false){
+ function audition(key,velocity,monitorOnly=false,target){
    if(key==null)heldNotes.clear()
    else if(velocity)heldNotes.set(key,velocity)
    else heldNotes.delete(key)
    if(monitorOnly)return
-   if(anchor==null)return
-   const {voice,level,sample}=work[bank].keys
-   reader.port.postMessage({audition:true,key,velocity,voice,level,sample})
+   if(!reader)return
+   const p=work[bank],{voice,level,sample}=p.keys
+   if(target==='drums'){
+    if(!velocity)return
+    const pad=({36:0,38:1,42:2,39:4,46:5,45:6})[key]??[0,1,2,4,5,6][key%6]
+    const part=pad<3?p.rows[pad]:p.extra[pad-4]
+    if(part.muted)return
+    const tag=JSON.stringify([...p.kit,...p.extra.map(x=>x.sound)])
+    if(tag!==kitSent){reader.port.postMessage({kit:destinations.map((_,i)=>soundAt(p,i))});kitSent=tag}
+    reader.port.postMessage({hit:true,manual:true,row:pad,speed:1,gain:part.level/100*velocity/127})
+    return
+   }
+   const layer=target==='layer1'?1:target==='layer2'?2:0
+   const synth=patch.active.synth[layer-1]
+   const tone=synth?synth.voice:target==='sampler'?6:target==='keys'&&voice===6?0:voice
+   reader.port.postMessage({audition:true,key,velocity,voice:tone,level:synth?synth.level:level,sample,layer})
  }
  const soundshelf=[]
  let lastSample=-100,intensity=0
@@ -410,7 +423,11 @@ export function createGroove(audio,bus,patch={active:fresh()}){
  return {sendSources:[trims.filter((_,i)=>i!==3),[filters[0]],[filters[1]],[filters[4]],[filters[2]],[filters[3]]],studio,waveform(){
    if(!taps)meters()
    taps[3].getFloatTimeDomainData(scopeBlock);return scopeBlock
- },bassKey(key,velocity){if(reader)reader.port.postMessage({bassKey:true,key,velocity})},meters,signals,modValues,observe:on=>observing=on,liveKey:()=>Array.from(heldNotes.keys()).at(-1),exportBanks:()=>({bank,liveBank,live,banks:work,mutes}),restoreBanks(data){
+ },bassKey(key,velocity){
+   if(!reader)return
+   if(anchor==null&&velocity)reader.port.postMessage({bass:bassPlan(work[bank],{...patch.active,bass:{...patch.active.bass,on:true}})})
+   reader.port.postMessage({bassKey:true,key,velocity})
+ },meters,signals,modValues,observe:on=>observing=on,liveKey:()=>Array.from(heldNotes.keys()).at(-1),exportBanks:()=>({bank,liveBank,live,banks:work,mutes}),restoreBanks(data){
    defaults=false;undo=[]
    bank=data.bank;liveBank=data.liveBank;live=data.live
    work.splice(0,8,...data.banks)

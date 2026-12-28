@@ -163,9 +163,10 @@ export function instrumentUI({$,g,patch,cmd,run,edit,pick,say,visible}){
   }
   return true
  }
- $('BassMidi').onclick=()=>{
-  if(midi)clear()
-  else{if(!patch.active.bass.on)bass({on:true});midi=true;$('BassMidi').classList.add('active');$('BassHint').textContent='Live mono input · last held key wins';say('Bass input · choose a MIDI device above')}
+ function listen(){
+  if(!patch.active.bass.on)bass({on:true})
+  midi=true;$('BassMidi').classList.add('active')
+  $('BassHint').textContent='Live mono input · last held key wins'
  }
  $('BassRec').onclick=()=>{
   if(!midi)$('BassMidi').click()
@@ -274,5 +275,5 @@ export function instrumentUI({$,g,patch,cmd,run,edit,pick,say,visible}){
    if(k>=0)row.children[k%p.rows[3].length+1].classList.add('smNow')
   }
  }
- return {refresh,tick,clear,keyInput}
+ return {refresh,tick,clear,keyInput,listen}
 }

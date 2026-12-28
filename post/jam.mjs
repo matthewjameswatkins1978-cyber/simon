@@ -889,7 +889,7 @@ function compose(force){
  }catch(error){fault('operator',error)}
 }
 function loop(){
- try{perform.tick()}catch(error){console.error(error);perform.halt()}
+ try{perform.tick();if(!source)studio?.idle()}catch(error){console.error(error);perform.halt()}
  render();requestAnimationFrame(loop)
 }
 let audioWait
@@ -1302,7 +1302,7 @@ function attach(){
  if(shell)owner.defaultView.addEventListener('pagehide',()=>{if(ui===owner){assistant.detach();hold=null;grooveView?.dispose();perform.detach();studio=null;grooveView=null;tray=syncFilm=null;ui=null}},{once:true})
  $('recover').hidden=!shell
  studio=studioView(owner,send,grooveBox,patch,resonator,personal,perform,{
-  returns,syncSample:()=>grooveView.sampleSync(),invalidate:()=>{dirty=true},fx:privateFx,side:artSide,cue:()=>pending,music:()=>viz.state.music,isInk:()=>usesInk(work,artSide())&&privateFx().enabled,
+  audio,returns,syncSample:()=>grooveView.sampleSync(),invalidate:()=>{dirty=true},fx:privateFx,side:artSide,cue:()=>pending,music:()=>viz.state.music,isInk:()=>usesInk(work,artSide())&&privateFx().enabled,
   liveNames:()=>['a','b'].flatMap(side=>{
    const value=registry.get(paramId).value
    if(!usesInk(live,side)||(side==='a'?value===1:value===0))return []

@@ -41,8 +41,8 @@ export function resonance(audio,bus,g,patch){
   const plan=planFor(state.live,patch.active,cfg),tag=JSON.stringify(plan)
   if(force||tag!==a){send({plan});a=tag}
  }
- function configure(){
-  if(!lastMap||!cfg.enabled){clear();return}
+ function configure(manual=false){
+  if(!lastMap&&!manual||!cfg.enabled){clear();return}
   if(!node){
    node=new AudioWorkletNode(audio,'post-resonator',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]})
    node.port.onmessage=({data})=>{
@@ -50,7 +50,7 @@ export function resonance(audio,bus,g,patch){
     else info={...info,...data}
    }
    node.onprocessorerror=()=>{error='Resonator processor stopped';clear();revision++}
-   node.connect(gain);send({map:lastMap})
+   node.connect(gain);if(lastMap)send({map:lastMap})
   }
   const pcm=cfg.sample?g.soundshelf[cfg.sample-1]?.pcm:null
   send({patch:cfg.patch,controls:cfg.controls,...(cfg.patch==='sampled'&&pcm?{pcm,root:cfg.root}:{})})
@@ -88,11 +88,12 @@ export function resonance(audio,bus,g,patch){
   restore(data){clear();cfg=data||initial();revision++},
   tempo(map){
    lastMap=map
-   if(node)send({map})
+   if(node){send({map});sync()}
    else if(cfg.enabled&&!error)try{configure()}catch(e){error=e.message;revision++}
   },
   stop(){lastMap=null;clear()},
   audition(key,velocity){
+   if(velocity&&cfg.enabled&&!node)configure(true)
    if(!node||!cfg.enabled)return false
    if(key==null)send({panic:true})
    else send({key,velocity})

@@ -90,7 +90,16 @@ sealed class PostWindow : Form {
         settings.IsPasswordAutosaveEnabled=false;
         settings.IsGeneralAutofillEnabled=false;
         settings.AreHostObjectsAllowed=false;
-        settings.IsWebMessageEnabled=false;
+        settings.IsWebMessageEnabled=!projector;
+        if(!projector){
+            var midi=new MidiInput(this,core);
+            FormClosing+=(_,_)=>midi.Dispose();
+            core.WebMessageReceived+=(_,e)=>{
+                if(!Page(e.Source))return;
+                try{midi.Request(e.TryGetWebMessageAsString());}
+                catch(ArgumentException){}
+            };
+        }
         if(verify){
             core.ProcessFailed+=(_,e)=>Console.WriteLine("Renderer failed "+e.ProcessFailedKind+" "+e.Reason+" "+e.ExitCode);
             core.NavigationCompleted+=(_,e)=>Console.WriteLine("Loaded "+e.IsSuccess+" "+e.WebErrorStatus);
@@ -152,6 +161,14 @@ sealed class PostWindow : Form {
             if(i%12==4)Console.WriteLine(await core.ExecuteScriptAsync("document.getElementById('desk')?.contentDocument?.getElementById('health')?.textContent"));
             if(await core.ExecuteScriptAsync("!!document.getElementById('desk')?.contentDocument?.querySelector('#start:enabled')")!="true")continue;
             if(Page("https://example.invalid/")||Page("file:///")||Page("http://127.0.0.1:1/post/runtime.html"))throw new Exception("Navigation boundary");
+            await core.ExecuteScriptAsync("window.d=document.getElementById('desk').contentDocument;if(!d.getElementById('gbInputs').options.length)d.getElementById('gbMidi').click()");
+            await Task.Delay(1800);
+            Console.WriteLine(await core.ExecuteScriptAsync("[d.getElementById('gbMidiState').textContent,d.getElementById('gbInputs').textContent]"));
+            Console.WriteLine(await core.ExecuteScriptAsync("[d.getElementById('smPort').value,d.getElementById('smNote').textContent]"));
+            await core.ExecuteScriptAsync("d.getElementById('smRackView').click();d.getElementById('smTestNote').click()");
+            await Task.Delay(300);
+            Console.WriteLine(await core.ExecuteScriptAsync("[d.getElementById('smNote').textContent,d.querySelector('.masterLine .mixBar i').style.transform]"));
+            await core.ExecuteScriptAsync("d.getElementById('smRackView').click()");
             Console.WriteLine("Starting");await core.ExecuteScriptAsync("window.d=document.getElementById('desk').contentDocument;d.getElementById('start').click()");
             await Task.Delay(2100);
             Console.WriteLine(await core.ExecuteScriptAsync("[d.getElementById('smStatus').textContent,d.getElementById('health').textContent,typeof navigator.requestMIDIAccess]"));

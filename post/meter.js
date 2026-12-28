@@ -38,7 +38,7 @@ class BassVoice{
    const index=step*2+(fraction>=.5?1:0)
    if(index!==this.last){
     this.last=index
-    if(this.key==null){
+    if(this.key==null&&reader.anchor>=0){
      let level=0,twice=false
      for(let z=0;z<p.tracks.length;z++){
       const track=p.tracks[z],value=track[step%track.length]
@@ -104,7 +104,7 @@ class GrooveReader extends AudioWorkletProcessor{
      if(data.pcm){this.samples[data.id]=data.pcm;return}
      if(data.layers){
        this.layers=data.layers
-       for(const v of this.voices)if(v.layer&&v.gain)v.releasing=true
+       for(const v of this.voices)if(v.layer&&!v.live&&v.gain)v.releasing=true
        return
      }
      if(data.part){
@@ -114,7 +114,7 @@ class GrooveReader extends AudioWorkletProcessor{
      }
      if(data.audition){
        for(const v of this.voices)if(v.live&&(data.key==null||v.key===data.key))v.releasing=true
-       if(data.velocity)this.trigger(data,data,true,Infinity)
+       if(data.velocity)this.trigger(data,data,true,Infinity,1,data.layer||false)
        return
      }
      if(data.kit){this.kit=data.kit;return}
@@ -133,7 +133,7 @@ class GrooveReader extends AudioWorkletProcessor{
        this.fade=this.anchor<0?0:192
        this.anchor=data.anchor
        this.port.postMessage(1)
-     }else if(data.hit&&this.anchor>=0){
+     }else if(data.hit&&(this.anchor>=0||data.manual)){
        if(data.row===3&&this.bass.plan){
         this.bass.strike(33+12*Math.log2(data.speed),data.gain,this.position(currentFrame)+1);return
        }
@@ -198,7 +198,7 @@ class GrooveReader extends AudioWorkletProcessor{
    for(let j=start;j<dst.length;j++){
      const at=this.position(currentFrame+j),i=Math.floor(at)
      const step=i-((i&1)&&at-i<this.swing?1:0)
-     if(step!==this.lastStep){
+     if(this.anchor>=0&&this.part&&step!==this.lastStep){
        this.lastStep=step
        const chord=this.part.steps[step%16]
        for(let k=0;k<chord.notes.length;k++)this.trigger(chord.notes[k],this.part,false,step+chord.gate)
@@ -246,10 +246,10 @@ class GrooveReader extends AudioWorkletProcessor{
    return buf[i]+(buf[(i+1)%buf.length]-buf[i])*(k-i)
  }
  process(_,out){
-   if(this.anchor<0)return true
-   const n=out[0][0].length,pos=currentFrame-this.anchor
-   if(this.part&&out[4]?.[0])this.chords(out[4][0],Math.max(0,-pos),out)
-   for(let row=0;row<this.loops.length;row++){
+   const idle=this.anchor<0
+   const n=out[0][0].length,pos=idle?0:currentFrame-this.anchor
+   if((this.part||idle)&&out[4]?.[0])this.chords(out[4][0],Math.max(0,-pos),out)
+   for(let row=0;!idle&&row<this.loops.length;row++){
      const dst=out[row<4?row:row+1][0],a=this.loops[row],b=this.old[row]
      if(!a&&!b)continue
      for(let j=Math.max(0,-pos);j<n;j++){

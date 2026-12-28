@@ -68,7 +68,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  '<small>Records macros, routing scene recalls, pads and desk controls. Replay uses the current scene slots.</small>',
  galleryHTML,effectsHTML,cueHTML,'<div id="smTapeDock"></div>',drumsHTML,'<div id="smSampleDock"></div>',bassHTML,wiringHTML,rackHTML,glueHTML
  ]
- root.innerHTML='<div id="smTools">'+choices('Space',spaces)+btn('MapView','Connections')+btn('RackView','Mixer / FX')+btn('Pictures','Pictures')+btn('Band','Instruments')+'<div id="smQuick">'+[13,15,14,4].map(i=>'<button data-space="'+i+'">'+spaces[i]+'</button>').join('')+'</div>'+choices('Mode',['Snap','Free','Rack'])+choices('Show',['Panels +',...names])+btn('Layout','Reset view')+btn('BackView','↶')+btn('ExportView','View ↓')+btn('ImportView','↑')+'<input type="file" hidden id="smViewFile" accept=".postview,.json">'+'<i></i>'+choices('GridTime',['Now','Next beat','Next bar'])+btn('Undo','Undo link')+btn('Cancel','Cancel')+btn('Lock','Perform lock')+btn('Panic','Panic')+btn('Close','Desk ↗')+'</div><div id="smStage">'+names.map((n,i)=>'<div class="smBox" id="smBox'+i+'"><div class="smHead" tabindex="0"><b>'+String(i+1).padStart(2,'0')+'</b> '+n+'<i></i><button title="Lock position">◇</button><button title="Collapse">−</button><button title="Hide">×</button><button class="smGroup" title="Group panels for moving, locking and collapsing together">·</button></div><div class="smBody">'+bodies[i]+'</div><div class="smGrip"></div></div>').join('')+'</div><div id="smFoot"><b id="smMsg" role="status">Ready · click a row name to patch it</b><i></i><span id="smStatus"></span></div>'
+ root.innerHTML='<div id="smTools">'+choices('Space',spaces)+btn('MapView','Connections')+btn('RackView','Mixer / FX')+btn('Pictures','Pictures')+btn('Band','Instruments')+'<div id="smQuick">'+[13,15,14,4].map(i=>'<button data-space="'+i+'">'+spaces[i]+'</button>').join('')+'</div>'+choices('Mode',['Snap','Free','Rack'])+choices('Show',['Panels +',...names])+btn('Layout','Reset view')+btn('BackView','↶')+btn('ExportView','View ↓')+btn('ImportView','↑')+'<input type="file" hidden id="smViewFile" accept=".postview,.json">'+'<i></i>'+choices('GridTime',['Now','Next beat','Next bar'])+btn('Undo','Undo link')+btn('Cancel','Cancel')+btn('Lock','Perform lock')+btn('Panic','Panic')+btn('Close','Desk ↗')+'</div><div id="smStage">'+names.map((n,i)=>'<div class="smBox" id="smBox'+i+'"><div class="smHead" tabindex="0"><b>'+String(i+1).padStart(2,'0')+'</b> '+n+'<i></i><button title="Lock position">◇</button><button title="Collapse">−</button><button title="Hide">×</button><button class="smGroup" title="Group panels for moving, locking and collapsing together">·</button></div><div class="smBody">'+bodies[i]+'</div><div class="smGrip"></div></div>').join('')+'</div><div id="smFoot"><button id="smConnect">MIDI</button><select id="smPort" aria-label="Keyboard input"></select><span>→</span><select id="smTarget" aria-label="Keyboard destination"></select><button id="smTestNote">Test ♪</button><span id="smNote" role="status">Select an instrument</span><b id="smMsg"  role="status">Ready · click a row name to patch it</b><i></i><span id="smStatus"></span></div>'
  const stage=$('Stage'),history=[]
  $('ImportView').title='Open a saved .postview layout'
  $('ExportView').title='Save all workspace positions and locks'
@@ -505,7 +505,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
   $('Learn'+i).onclick=()=>learnSlot(learn===i?-1:i)
   $('ClearCC'+i).onclick=()=>{learnSlot(-1);cmd('learn',{slot:i,value:-1,grid:0})}
  }
- root.onmidireset=()=>{instruments.clear();pickup.clear();learnSlot(-1);release()}
+ root.onmidireset=()=>{root.releaseNotes?.();pickup.clear();learnSlot(-1);release()}
  root.onmacro=(cc,n)=>{
   if(cc>=120||root.hidden)return false
   if(learn>=0){
@@ -736,6 +736,11 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
   $('BassDevice').replaceChildren(...Array.from(midiMenu.options,o=>o.cloneNode(true)))
   $('BassDevice').value=midiMenu.value
   $('MIDI').textContent=by('gbMidi').textContent
+  $('Port').replaceChildren(...Array.from(midiMenu.options,o=>o.cloneNode(true)))
+  $('Port').value=midiMenu.value
+  $('Connect').textContent=midiMenu.options.length?'MIDI off':'MIDI'
+  $('Connect').title=midiMenu.options.length?'Disconnect MIDI':'Connect MIDI input'
+  $('Port').hidden=!midiMenu.options.length
  }
  new win.MutationObserver(syncMIDI).observe(midiMenu,{childList:true})
  syncMIDI()
@@ -766,12 +771,96 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  const visible=i=>!root.hidden&&!layout()[i].hide&&!layout()[i].mini
  const paintPictures=pictures(doc,graphics,run,patch,g,visible,src,dest)
  const instruments=instrumentUI({$,g,patch,cmd,run,edit,pick,say,visible})
- root.onbasskey=(key,velocity,b)=>{
-  const consumed=instruments.keyInput(key,velocity,b)
-  if(consumed)g.audition(key,velocity,true)
-  return consumed
+ const destinations=[
+  ['keys','Keys',4,2],['bass','Bass',24,1],['drums','Drums',22,0],['sampler','Sampler',23,3],
+  ['res','Resonator',12,6],['layer1','Layer A',10,4],['layer2','Layer B',10,5]
+ ]
+ const routes=new Map(destinations.map(row=>[row[0],row]))
+ let target='keys',timer,held=new Set(),portStatus='MIDI off'
+ const signal=(text,on=false)=>{
+  $('Note').textContent=text;$('Note').title=text;$('Note').classList.toggle('sounding',on)
  }
- win.addEventListener('blur',instruments.clear)
+ const connect=()=>{
+  graphics.audio.resume().catch(()=>signal('Click Test to enable audio'))
+  if(!midiMenu.options.length&&!by('gbMidi').disabled)by('gbMidi').click()
+ }
+ function showTarget(){
+  $('Target').value=target
+  for(const b of root.querySelectorAll('[data-listen]')){
+   const selected=b.dataset.listen===target
+   b.classList.toggle('active',selected);b.setAttribute('aria-pressed',selected)
+  }
+  $('BassMidi').classList.toggle('active',target==='bass')
+ }
+ root.releaseNotes=()=>{
+  clearTimeout(timer)
+  for(const k of held)if(target==='res')resonator.audition(k,0)
+  held.clear();g.audition(null,0);instruments.clear();signal(portStatus);showTarget()
+ }
+ function listen(id){
+  if(!routes.has(id))return
+  root.releaseNotes();target=id;showTarget();connect()
+  if(id==='bass')instruments.listen()
+  if(id==='res'&&!resonator.read().cfg.enabled)run('resonator',{op:'set',values:{enabled:true}})
+  const needsSample=id==='sampler'&&!g.state().work.keys.sample.id
+  signal(needsSample?'Load a sample first':portStatus)
+  say(routes.get(id)[1]+' · keyboard selected')
+ }
+ for(const [id,name,panel,channel] of destinations){
+  $('Target').add(new win.Option(name,id))
+  const button=doc.createElement('button')
+  button.dataset.listen=id;button.textContent=panel===10?'♫ '+name:'♫ MIDI'
+  button.title='Play '+name+' from the keyboard'
+  button.setAttribute('aria-label','Play '+name+' from keyboard')
+  button.onclick=()=>listen(id)
+  $('Box'+panel).firstElementChild.append(button)
+  const label=$('Box26').querySelectorAll('.strip strong')[channel]
+  const select=button.cloneNode()
+  select.textContent='♫ '+name;select.onclick=button.onclick
+  label.firstChild.replaceWith(select)
+ }
+ $('TestNote').onclick=()=>{
+  graphics.audio.resume().catch(()=>signal('Audio unavailable'))
+  const key=target==='drums'?36:target==='bass'?33:60
+  if(held.has(key))return
+  root.playNote(key,104,null)
+  clearTimeout(timer);timer=setTimeout(()=>root.playNote(key,0,null),440)
+ }
+ $('Target').onchange=e=>listen(e.target.value)
+ $('Connect').onclick=()=>by('gbMidi').click()
+ $('Port').onchange=e=>$('Device').onchange(e)
+ $('BassMidi').onclick=()=>listen('bass')
+ root.oninputstate=(text,id)=>{
+  portStatus=text
+  $('Connect').classList.toggle('active',!!id&&text==='Ready')
+  signal(text)
+ }
+ root.playNote=(key,velocity,b)=>{
+  if(!velocity&&!held.has(key))return
+  if(velocity){
+   if(by('health').textContent.includes('Preparing')){signal('Preparing audio');return}
+   if(graphics.audio.state!=='running')graphics.audio.resume().catch(()=>signal('Click Test to enable audio'))
+   if(target==='sampler'&&!g.state().work.keys.sample.id){signal('Load a sample first');return}
+   if(target==='res'&&!resonator.read().cfg.enabled){signal('Enable Resonator');return}
+   held.add(key)
+  }else held.delete(key)
+  if(target==='bass'){
+   instruments.keyInput(key,velocity,b,true)
+   g.audition(key,velocity,true)
+  }else if(target==='res'){
+   resonator.audition(key,velocity);g.audition(key,velocity,true)
+  }else g.audition(key,velocity,false,target)
+  const mix=graphics.returns.read(),strip=mix.channels[routes.get(target)[3]]
+  const muted=by('mute')?.getAttribute('aria-pressed')==='true'||strip.mute||!strip.volume||!mix.master||mix.channels.some(c=>c.solo)&&!strip.solo
+  const notes=[...held].map(n=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][n%12]+(Math.floor(n/12)-1)).join(' ')
+  signal(notes?notes+(muted?' · muted':graphics.audio.state!=='running'?' · click Test':''):portStatus,!!notes)
+ }
+ showTarget()
+ if(windows&&window.chrome?.webview)connect()
+ root.addEventListener('pointerdown',()=>{
+  if(graphics.audio.state==='suspended'&&midiMenu.value)graphics.audio.resume().catch(()=>signal('Click Test to enable audio'))
+ },true)
+ win.addEventListener('blur',()=>root.releaseNotes())
  let lastSpace=0
  const go=key=>{if(space<17)lastSpace=space;$('Space').value=key;resetSpace()}
  const map=connectionView({$,g,engine:graphics.returns,patch,resonator,pick,run,visible,go,invalidate:graphics.invalidate,say})
@@ -781,7 +870,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  $('Follow').onclick=()=>{const id=src();map.reset();map.select('src',id);if(space!==17)go(17)}
  const resUI=resonatorPanel(doc,send,g,resonator,say)
  if(location.hash==='#studio')toggle()
- return {panel,scanning:()=>visible(14)||visible(25),read:()=>({open:!root.hidden,space,spaces,panels:names.map((name,id)=>({name,id,...layouts[space]?.[id]}))}),tick(b,running,canvas,draw,motion,analysis,base,slow){
+ return {panel,idle:()=>{if(visible(26)||visible(27))rack.tick()},scanning:()=>visible(14)||visible(25),read:()=>({open:!root.hidden,keyboard:{target,input:midiMenu.value,notes:[...held]},space,spaces,panels:names.map((name,id)=>({name,id,...layouts[space]?.[id]}))}),tick(b,running,canvas,draw,motion,analysis,base,slow){
   if(root.hidden)return
   const top=doc.querySelector('header').offsetHeight+(by('agentPanel').hidden?0:by('agentPanel').offsetHeight)
   if(root.style.top!==top+'px')root.style.top=top+'px'
