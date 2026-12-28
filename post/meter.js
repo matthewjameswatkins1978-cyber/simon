@@ -516,11 +516,21 @@ registerProcessor('post-tape',TapeDeck)
 class Juice extends AudioWorkletProcessor{
  constructor(options){
   super()
-  this.loL=this.loR=this.power=this.gr=this.count=this.peak=0
+  this.loL=this.loR=this.power=this.gr=this.count=this.peak=this.crest=0
   this.g=1
   this.configure(options.processorOptions)
   this.wet=this.mix;this.heat=this.drive
-  this.port.onmessage=e=>this.configure(e.data)
+  this.pulse=null;this.clock=null;this.lastHit=-1e6;this.grid=-1;this.beatGain=1
+  this.fast=0;this.slow=0;this.envelope=0;this.crest=0
+  this.port.onmessage=({data})=>{
+   if(data.pulse){
+    if(this.pulse?.trigger!==data.pulse.trigger){this.grid=-1;this.lastHit=-1e6}
+    this.pulse=data.pulse
+   }else if('clock' in data){
+    this.clock=data.clock
+    if(!this.clock){this.lastHit=-1e6;this.grid=-1;this.fast=this.slow=this.crest=this.envelope=0}
+   }else this.configure(data)
+  }
  }
  configure(p){
   const mode=p.flavour,amount=p.glue*.01
@@ -535,6 +545,12 @@ class Juice extends AudioWorkletProcessor{
  }
  process(inputs,outputs){
   const x=inputs[0],y=outputs[0],left=x[0],right=x[1]||left
+  const p=this.pulse,m=this.clock,kick=inputs[1]?.[0]
+  const active=p&&m&&!p.bypass
+  const interval=active?2**Math.min(2,p.trigger):1
+  const start=active?currentFrame/sampleRate-m.at:-1
+  const depth=active?p.sound*.01:0
+  const hold=active?p.hold*.005:0,tail=active?p.tail*.01:1
   for(let i=0;i<y[0].length;i++){
    const l=left?.[i]||0,r=right?.[i]||0
    this.loL+=this.hp*(l-this.loL);this.loR+=this.hp*(r-this.loR)
@@ -552,14 +568,33 @@ class Juice extends AudioWorkletProcessor{
    const wet=this.wet<1e-7?0:this.wet
    const u=this.g*l,v=this.g*r,d=this.heat*this.heat
    // Smooth odd-harmonic soft saturation, unity slope at zero.
-   const outL=l+wet*(u/Math.sqrt(1+d*u*u)-l)
-   const outR=r+wet*(v/Math.sqrt(1+d*v*v)-r)
+   // Shared transport phase, in quarter notes. Onset modes use the actual kick or tape mix.
+   let gain=1
+   if(active&&start+i/sampleRate>=0){
+    const dt=start+i/sampleRate
+    const beat=2*(m.pos+dt*m.bpm/120+m.delta*Math.min(1,dt/m.span))
+    if(p.trigger<3){
+     const grid=Math.floor(beat/interval)
+     if(grid!==this.grid){this.lastHit=grid*interval;this.grid=grid}
+    }else{
+     const sample=p.trigger===3?Math.abs(kick?.[i]||0):Math.max(Math.abs(l),Math.abs(r))
+     this.fast+=.012*(sample-this.fast);this.slow+=.00028*(sample-this.slow)
+     if(this.fast>.008&&this.fast>this.slow*2.1&&beat-this.lastHit>.30)this.lastHit=beat
+    }
+    const t=Math.max(0,Math.min(1,(beat-this.lastHit-hold)/tail))
+    this.envelope=(1-t)*(1-t)*(1+2*t)
+    this.crest=Math.max(this.crest,this.envelope)
+    if(depth&&this.lastHit>=0)gain=p.mode===1?1-.78*depth*this.envelope:1+depth*(.73*this.envelope-.5)
+   }else this.envelope=0
+   this.beatGain+=(gain-this.beatGain)*.008
+   const outL=(l+wet*(u/Math.sqrt(1+d*u*u)-l))*this.beatGain
+   const outR=(r+wet*(v/Math.sqrt(1+d*v*v)-r))*this.beatGain
    y[0][i]=outL;y[1][i]=outR
    this.peak=Math.max(this.peak,Math.abs(outL),Math.abs(outR))
   }
   this.count+=y[0].length
   if(this.count>=sampleRate/24){
-   this.port.postMessage({peak:this.peak,reduction:-20*Math.log10(1-this.wet+this.wet*this.g)})
+   this.port.postMessage({pulse:this.crest,beatGain:this.beatGain,peak:this.peak,reduction:-20*Math.log10(1-this.wet+this.wet*this.g)})
    this.count=this.peak=0
   }
   return true

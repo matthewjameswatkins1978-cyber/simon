@@ -41,7 +41,7 @@ export function wiring(q,state,res,shelf=[]){
  extra('keys',p.keys.voice===6?'Sampler':'Keys',p.keys.voice===6?shelf[p.keys.sample.id-1]?.name||'No sample':voices[p.keys.voice],9,p.keys.voice===6?14:3)
  if(res.enabled)extra('res','Resonator',res.patch.replaceAll('_',' '),res.src===-1?30:res.src,4)
  q.synth.forEach((s,i)=>{if(s.src!==-1)extra('s'+i,'Layer '+(i+1),voices[s.voice],s.src,2)})
- if(q.film!==-1)extra('film','Film A','Slice select',q.film,3)
+ if(q.film!==-1)extra('film','Film A',q.film===9?'Chord gates':q.film===30?'Velocity layers':'Slice select',q.film,6)
  const pitch=(dest,mode)=>input(mode?9:'pitch',dest,3,{detail:mode?'Harmony':'Pitch'})
  if(q.ports[3].mode!=='off')pitch(3,false)
  if(res.enabled&&res.src!==-1&&res.src!==9)pitch('res',res.arp)

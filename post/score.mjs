@@ -1,6 +1,7 @@
 // Performance material belongs to the host, independent of the operator iframe.
 // All time is supplied by Connect. Files contain data only, never operator commands.
-const labels={mix:'A/B mix',beatPush:'Beat push',tapeLevel:'Tape mix',liveMotion:'Ink motion',liveMorph:'Ink morph'}
+import {automation} from './colour.mjs'
+const labels={mix:'A/B mix',beatPush:'Beat push',tapeLevel:'Tape mix',liveMotion:'Ink motion',liveMorph:'Ink morph',...Object.fromEntries(Object.entries(automation).map(([k,v])=>[k,v[1]]))}
 const targets=Object.keys(labels)
 const routing=k=>k==='macro'||k==='scene'
 const slotOK=n=>Number.isInteger(n)&&n>=0&&n<4
@@ -315,15 +316,19 @@ export function performanceDesk(host){
    const length=record?Math.max(1,2**Math.ceil(Math.log2(Math.max(1,now()-record.start)))):s.length
    if(cached!==s||cachedLength!==length||binned!==s.events.length){
      const reuse=cached===s&&cachedLength===length
-     const bins=reuse?density:new Uint8Array(w*6)
+     const bins=reuse?density:new Uint8Array(w*(targets.length+1))
      for(let i=reuse?binned:0;i<s.events.length;i++){
        const e=s.events[i]
-       bins[Math.min(w-1,Math.floor(e.b*w/length))+w*(e.key==='pad'||routing(e.key)?5:targets.indexOf(e.key))]=1
+       bins[Math.min(w-1,Math.floor(e.b*w/length))+w*(e.key==='pad'||routing(e.key)?targets.length:targets.indexOf(e.key))]=1
      }
      cached=s;cachedLength=length;density=bins;binned=s.events.length
    }
    c.fillStyle='#7ddecd'
-   for(let k=0;k<density.length;k++)if(density[k])c.fillRect(k%w,Math.floor(k/w)*10,2,8)
+   const row=60/(targets.length+1)
+  for(let k=0;k<density.length;k++)if(density[k]){
+   c.fillStyle=k>=5*w?'#b6a1ff':'#7ddecd'
+   c.fillRect(k%w,Math.floor(k/w)*row,2,row-1)
+  }
    c.fillStyle='#ffae72'
    for(const m of s.marks)c.fillRect(m.b*w/length,0,3,60)
    if(play?.kind==='score'&&pos!=null){c.fillStyle='white';c.fillRect((play.a+pos*(play.b-play.a))*w/length,0,4,60)}

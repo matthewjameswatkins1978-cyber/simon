@@ -1,6 +1,20 @@
-# POST Studio · Beta 21
+# POST Studio · Beta 22
 
 [CLAP hosting roadmap](https://github.com/matthewjameswatkins1978-cyber/simon/blob/post/resonator-integrated/post/CLAP.md) · planned for Windows
+
+## Colour + Beat
+
+Press Start, open Colour + Beat and choose Dusk. Drag A to tint the shadows and B to tint the highlights. Click the A or B label to choose which point moves when you click empty space. Drag inwards for less chroma. Rotate pair or hold Shift to preserve the angle between the colours. Swap reverses the mapping. The small pictures compare the source and the final output. The grade covers the whole program including tape playback. Tapes capture the original picture before this final treatment. Freeze holds the finished frame and blackout remains black.
+
+For more emphasis, try Stomp. Each second beat accents the sound, zooms the picture and brings up more colour. Breathe ducks the mix instead. Punch follows each beat and Drift spans a bar. You can also follow kick transients or detected onsets in the audio. Sound at zero leaves the audio alone. Zoom and Wash hit independently control the picture. Hold sets the full-strength portion, then Release returns gradually. Amber shows one programmed hit over a four-beat scale. Green traces recent activity. Ink ×½ slows the generated imagery in the studio without changing transport tempo. Both processing sections start neutral and have independent bypass buttons.
+
+Store then I–IV writes the current routing, palette and beat settings together. Choose a fade time before recalling a scene. Colour follows the shortest arc and continuous levels glide. Turn a control during the glide to take over. Use MIDI Learn, gesture paths or Score for the two hues and chromas, wash, hit depths, hold and release. Keep the relevant section enabled when replaying automation.
+
+## Evolving patterns and video chords
+
+In Sound, choose Seq A and a direction. Rotate advances the pattern one step per pass in a repeating four-pass phrase. Alternate plays forward and backward on successive passes. Choose a hit and rule, then click a step to paint them together. Try a 4th only double at the end. The playhead follows the chosen direction. Steps excluded on this pass dim. A step rule travels with its note. Sound and picture links use the same phrase.
+
+In Vision, route Film A to Keys live or Chords and mix towards A. C4 starts slice 1. Hold a chord to layer up to eight slices. Loud notes contribute more image and recorded gates keep slices active for their written duration. The underlying movie continues at its own position.
 
 ## Keyboard routing
 

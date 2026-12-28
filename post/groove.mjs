@@ -427,7 +427,7 @@ export function createGroove(audio,bus,patch={active:fresh()}){
    if(!reader)return
    if(anchor==null&&velocity)reader.port.postMessage({bass:bassPlan(work[bank],{...patch.active,bass:{...patch.active.bass,on:true}})})
    reader.port.postMessage({bassKey:true,key,velocity})
- },meters,signals,modValues,observe:on=>observing=on,liveKey:()=>Array.from(heldNotes.keys()).at(-1),exportBanks:()=>({bank,liveBank,live,banks:work,mutes}),restoreBanks(data){
+ },meters,signals,modValues,observe:on=>observing=on,liveNotes:()=>heldNotes.entries(),exportBanks:()=>({bank,liveBank,live,banks:work,mutes}),restoreBanks(data){
    defaults=false;undo=[]
    bank=data.bank;liveBank=data.liveBank;live=data.live
    work.splice(0,8,...data.banks)

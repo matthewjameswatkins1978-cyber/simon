@@ -598,3 +598,47 @@ strong{font-size:18px}
 #smRoot .strip [data-listen]{display:block;text-align:left;width:100%;font-size:11px;padding:4px;white-space:nowrap;border-color:#3b5261}
 #smRoot .strip [data-listen].active{border-color:#78e8c2;background:#184534;color:#adffe3}
 #smRoot #smPort[hidden]{display:none}
+#smRoot #smGradeView{border-color:#7176a8;background:linear-gradient(105deg,#203757,#432b51,#58352a);color:#f5ebff}
+#smRoot #smGradeView.active{border-color:#c0ffe5}
+#smRoot #smBox28,#smRoot #smBox29{container-type:size}
+.palette,.impact,.gradeSide,.toneCard{display:flex;flex-direction:column;gap:10px;min-height:0}
+#smRoot :is(.palette,.impact){height:100%;padding:5px;box-sizing:border-box;color:#c7d8e7;font:12px system-ui}
+.gradeRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.gradeRow i{flex:1}
+#smRoot .gradeRow button[data-paint]{flex:1;position:relative;padding-bottom:10px;min-width:58px}
+.gradeRow [data-paint]:after{content:'';position:absolute;bottom:2px;left:3px;right:3px;height:4px;background:var(--pair);border-radius:4px}
+.colourFace{display:grid;grid-template-columns:minmax(280px,1fr) minmax(244px,36%);align-items:center;flex:1;gap:14px}
+.wheelPad{display:grid;place-items:center;background:radial-gradient(circle,#1b2b3b,#101720 76%);height:100%;border-radius:8px}
+#smRoot #smWheel{background:none;display:block;cursor:crosshair;width:min(100%,calc(100cqh - 134px));aspect-ratio:1;height:auto;touch-action:none}
+#smRoot .toneCard{background:#101a24;border:1px solid #354654;padding:9px;border-radius:6px;gap:6px}
+#smRoot [data-tone]{display:flex;align-items:center;gap:8px;justify-content:start}
+[data-tone]:before{content:'';width:17px;height:17px;background:var(--swatch);border-radius:50%;border:1px solid #ffffff77}
+#smRoot :is(.palette,.impact) label{display:grid;grid-template-columns:56px 1fr 42px;align-items:center;gap:6px;font:11px system-ui}
+#smRoot :is(.palette,.impact) input{width:100%;min-width:35px;accent-color:#8debcf;margin:0}
+#smRoot :is(.palette,.impact) output{text-align:right;font:11px Consolas;color:#c5eee5}
+#smRamp{border-radius:5px;height:23px}
+.comparison{display:grid;grid-template-columns:1fr 1fr;gap:6px;font:11px system-ui}
+.comparison canvas{display:block;width:100%;height:auto;margin-top:4px;border-radius:5px}
+.impact .gradeRow button[data-feel]{flex:1}
+#smContour{width:100%;min-height:45px;flex:1;border-radius:6px;background:#0c151d}
+#smGainRead{margin-left:auto;font:12px Consolas;color:#96f9d7}
+.beatControls{display:grid;grid-template-columns:1fr 1fr;gap:7px 15px}
+#smRoot .impact label{grid-template-columns:50px 1fr 68px}
+#smLengthRead{font:12px Consolas;color:#ffce97;align-self:center;text-align:right}
+#smRoot .impact{gap:6px}
+@container (min-height:390px){#smRoot .impact{gap:14px}.beatControls{gap:13px 20px}}
+@container (min-height:770px){.gradeSide,.toneCard{gap:20px}#smRoot .toneCard{padding:18px;gap:14px}#smRoot .palette label{font-size:13px}}
+@container (max-width:595px){.colourFace{grid-template-columns:1fr}#smRoot #smWheel{width:min(330px,100%)}.beatControls{column-gap:7px}}
+@container (max-width:412px){.beatControls{grid-template-columns:1fr}}
+@media(max-width:1850px){#smQuick{display:none}}
+#smFilmKeys{display:grid;grid-template-columns:repeat(16,1fr);gap:2px;padding-block:5px}
+#smFilmKeys span{text-align:center;padding-block:5px;color:#8a9bae;font:10px Consolas;background:#101923}
+#smFilmKeys .held{color:white;background:rgb(126 87 224 / calc(.26 + var(--strength)*.74));box-shadow:inset 0 -2px #c8b3ff}
+#smRoot #smFree button[data-hit]:not([data-hit="0"]){color:#122132;font:600 10px Consolas}
+#smRoot #smFree .restPass{opacity:.4}
+#smRoot #smPass{color:#92e8ce;font:11px Consolas}
+#smRoot .gradeSlots button{min-width:48px}
+#smRoot .gradeSlots .active{color:white;text-shadow:0 1px 2px black}
+#smRoot .gradeSlots{justify-content:center}
+#smRoot #smWheel{width:min(100%,calc(100cqh - 170px))}
+@container(max-height:650px){#smRoot .palette{gap:6px}#smRoot .gradeSide{gap:6px}}

@@ -23,7 +23,7 @@ export function validMixer(v){
 export const validMix=m=>!!m&&!!m.glue&&Object.keys(juice()).every(key=>validMixer({key,value:m.glue[key]}))&&pct(m.master)&&Array.isArray(m.channels)&&m.channels.length===8&&m.channels.every(c=>c&&pct(c.volume)&&pct(c.pan)&&typeof c.mute==='boolean'&&typeof c.solo==='boolean'&&Array.isArray(c.sends)&&c.sends.length===3&&c.sends.every(pct))&&Array.isArray(m.slots)&&m.slots.length===3&&m.slots.every(s=>s&&index(s.type,6)&&pct(s.level)&&pct(s.amount)&&index(s.division,6)&&typeof s.bypass==='boolean')
 
 export function mixer(a,bus,sources,master){
- let compressor,last='',dynamics={peak:0,reduction:0}
+ let compressor,last='',dynamics={peak:0,reduction:0},pulse
  function configure(){
   const key=JSON.stringify(mix.glue)
   if(compressor&&last!==key){last=key;compressor.port.postMessage(mix.glue)}
@@ -111,7 +111,9 @@ export function mixer(a,bus,sources,master){
  return {
   init(input){
    if(compressor)return
-   compressor=new AudioWorkletNode(a,'post-juice',{outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:mix.glue})
+   compressor=new AudioWorkletNode(a,'post-juice',{numberOfInputs:2,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:mix.glue})
+   if(pulse)compressor.port.postMessage({pulse})
+   sources[0][0].connect(compressor,0,1)
    compressor.port.onmessage=e=>{dynamics=e.data}
    compressor.onprocessorerror=()=>{
     input.disconnect(compressor);compressor.disconnect();input.connect(master)
@@ -120,11 +122,13 @@ export function mixer(a,bus,sources,master){
    input.disconnect(master);input.connect(compressor);compressor.connect(master)
    configure()
   },
+  pulse(settings){pulse=settings;compressor?.port.postMessage({pulse})},
+  clock(map){compressor?.port.postMessage({clock:map})},
   get dynamics(){return dynamics},
   read:()=>structuredClone(mix),get revision(){return revision},
   levels:draw=>taps.map((n,i)=>{n.getFloatTimeDomainData(samples);draw?.(i,samples);let peak=0;for(const v of samples)peak=Math.max(peak,Math.abs(v));return peak}),
   tempo(value){if(value>0&&bpm!==value){bpm=value;slots.forEach((n,i)=>n.fx.update(mix.slots[i]))}},
-  clear(){sync(true)},
+  clear(){compressor?.port.postMessage({clock:null});sync(true)},
   restore(v=initialMix()){if(!validMix(v))throw Error('Invalid mixer');mix=structuredClone(v);sync(true)},
   command(v){
    if(!validMixer(v))throw Error('Invalid mixer control')

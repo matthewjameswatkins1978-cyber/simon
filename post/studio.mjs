@@ -1,13 +1,14 @@
+import {colourHTML,impactHTML,colourUI} from './colour.mjs'
 import {wiringHTML,connectionView} from './connections.mjs'
 import {rackHTML,rackUI,glueHTML} from './rack.mjs'
 import {drumsHTML,bassHTML,instrumentUI,percussion} from './instruments.mjs'
 import {galleryHTML,cueHTML,effectsHTML,pictures} from './pictures.mjs'
 import {templates} from './studio-file.mjs'
 import {resonatorPanel} from './resonance-ui.mjs'
-import {percussive,cycle,trigger,blankLane,inputs,outputs,trace,sequence,validate} from './patch.mjs'
+import {travels,rules,travelStep,stepAllowed,percussive,cycle,trigger,blankLane,inputs,outputs,trace,sequence,validate} from './patch.mjs'
 import {voices,cursor} from './groove.mjs'
-const names=['Program','Patterns','Link inspector','Pattern levels','Pitch & voice','Routing matrix','Orbit','Scenes','Free sequencers','Film instrument','Synth layers','Sound sources','Resonator','Performance macros','Image analysis','Expression','Studio library','The Score','Picture browser','Live effects','Private preview','Tape deck','Drum machine · Six','Sampler','Mono bass','Connections','Mixer · Three shared FX returns','Master compressor']
-const spaces=['Perform','Patch','Sound','Compose','Resonator','Macros','Vision','Rhythm','Expression','Library','Score','Pictures','Tape','Drums','Sampler','Bass','Band','Connections','Mixer / FX']
+const names=['Program','Patterns','Link inspector','Pattern levels','Pitch & voice','Routing matrix','Orbit','Scenes','Free sequencers','Film instrument','Synth layers','Sound sources','Resonator','Performance macros','Image analysis','Expression','Studio library','The Score','Picture browser','Live effects','Private preview','Tape deck','Drum machine · Six','Sampler','Mono bass','Connections','Mixer · Three shared FX returns','Master compressor','Colour · Master wash','Beat · Sound and picture']
+const spaces=['Perform','Patch','Sound','Compose','Resonator','Macros','Vision','Rhythm','Expression','Library','Score','Pictures','Tape','Drums','Sampler','Bass','Band','Connections','Mixer / FX','Colour + Beat']
 const opts=(items,sel=0)=>items.map((s,i)=>'<option value="'+i+'" '+(i===sel?'selected':'')+'>'+s+'</option>').join('')
 const numbered=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
 const btn=(id,text)=>'<button id="sm'+id+'">'+text+'</button>'
@@ -45,10 +46,11 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  '<div id="smHelp">Select a source and destination. Replace suspends the normal. Unplug restores it. Add layers another signal.</div>',
  row(choices('FreeID',['Seq A','Seq B','Seq C','Seq D']),choices('FreeHit',['Hit','Accent','Double']),btn('FreeLink','LINK'),btn('FreeClear','Clear'),btn('FreeCopy','Copy next'))+
  '<div id="smFree">'+numbered(4,i=>'<div><button data-source="'+(26+i)+'">'+inputs[26+i]+'</button>'+numbered(16,j=>'<button data-free="'+i+','+j+'" aria-label="Sequence '+(i+1)+' step '+(j+1)+'"></button>')+'</div>')+'</div>'+
- row('Length','<input type="number" id="smFreeLen" min="1" max="16">','Chance','<input type="number" id="smFreeChance" min="0" max="100">','Level','<input type="number" id="smFreeLevel" min="0" max="100">',btn('FreeMute','Mute'),btn('FreeRot','Rotate →')),
+ row('Length','<input type="number" id="smFreeLen" min="1" max="16">','Chance','<input type="number" id="smFreeChance" min="0" max="100">','Level','<input type="number" id="smFreeLevel" min="0" max="100">',btn('FreeMute','Mute'),btn('FreeRot','Rotate →'))+
+ row('Direction',choices('Travel',travels),'Paint hits',choices('Rule',rules),'<i></i>','<b id="smPass"></b>'),
  row('Film A',choices('Film',['Transport',...inputs.filter((_,i)=>trigger(i)||i===9||i===30)]))+
  row(btn('MIDI','MIDI'),'<select id="smDevice" aria-label="MIDI input"></select>')+
- '<div id="smFilmNote">Triggers advance slices. Chords use the first note. Hold keys to play Film A, release to resume. Mix toward A.</div>',
+ '<div id="smFilmKeys">'+numbered(16,i=>'<span>'+(i+1)+'</span>')+'</div><div id="smFilmNote">Keys live or Chords · C4 starts slice 1. Velocity sets intensity. Mix toward A.</div>',
  numbered(2,i=>row('<b>'+['I','II'][i]+'</b>',choices('Rhythm'+i,['Off',...inputs.filter((_,k)=>trigger(k)||k===9)]),choices('Tone'+i,voices.slice(0,6)),choices('PitchMode'+i,['Pitch lane','Hold chord','Arpeggio']))+row('Oct','<input type="number" min="-2" max="2" id="smOct'+i+'">','Gate','<input type="number" min="1" max="16" id="smGate'+i+'">','Level','<input type="range" aria-label="Synth '+i+' volume" id="smLayer'+i+'">')),
  numbered(4,i=>row('<button data-dest="'+i+'">'+outputs[i]+'</button>',choices('Kit'+i,outputs.slice(0,4)),btn('Play'+i,'▶')))+row(btn('Samples','Sampler ↗'),btn('Defaults','Factory kit'))+'<small>One-shots · first second of each sample</small>','<div id="resPanel"></div>',
  numbered(4,i=>row('<button data-source="'+(31+i)+'">'+inputs[31+i]+'</button>','<input type="range" aria-label="'+inputs[31+i]+'" id="smMacro'+i+'">','<b id="smVal'+i+'"></b>',btn('Learn'+i,'Learn'),btn('ClearCC'+i,'×')))+
@@ -66,9 +68,9 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  row(btn('Record','● Record'),btn('Marker','Marker'),btn('Replay','Play'),btn('Halt','Stop moves'),btn('SwapTake','Swap take'))+
  row('<b id="smCountScore"></b>','<i></i>',btn('Repeat','Loop'))+
  '<small>Records macros, routing scene recalls, pads and desk controls. Replay uses the current scene slots.</small>',
- galleryHTML,effectsHTML,cueHTML,'<div id="smTapeDock"></div>',drumsHTML,'<div id="smSampleDock"></div>',bassHTML,wiringHTML,rackHTML,glueHTML
+ galleryHTML,effectsHTML,cueHTML,'<div id="smTapeDock"></div>',drumsHTML,'<div id="smSampleDock"></div>',bassHTML,wiringHTML,rackHTML,glueHTML,colourHTML,impactHTML
  ]
- root.innerHTML='<div id="smTools">'+choices('Space',spaces)+btn('MapView','Connections')+btn('RackView','Mixer / FX')+btn('Pictures','Pictures')+btn('Band','Instruments')+'<div id="smQuick">'+[13,15,14,4].map(i=>'<button data-space="'+i+'">'+spaces[i]+'</button>').join('')+'</div>'+choices('Mode',['Snap','Free','Rack'])+choices('Show',['Panels +',...names])+btn('Layout','Reset view')+btn('BackView','↶')+btn('ExportView','View ↓')+btn('ImportView','↑')+'<input type="file" hidden id="smViewFile" accept=".postview,.json">'+'<i></i>'+choices('GridTime',['Now','Next beat','Next bar'])+btn('Undo','Undo link')+btn('Cancel','Cancel')+btn('Lock','Perform lock')+btn('Panic','Panic')+btn('Close','Desk ↗')+'</div><div id="smStage">'+names.map((n,i)=>'<div class="smBox" id="smBox'+i+'"><div class="smHead" tabindex="0"><b>'+String(i+1).padStart(2,'0')+'</b> '+n+'<i></i><button title="Lock position">◇</button><button title="Collapse">−</button><button title="Hide">×</button><button class="smGroup" title="Group panels for moving, locking and collapsing together">·</button></div><div class="smBody">'+bodies[i]+'</div><div class="smGrip"></div></div>').join('')+'</div><div id="smFoot"><button id="smConnect">MIDI</button><select id="smPort" aria-label="Keyboard input"></select><span>→</span><select id="smTarget" aria-label="Keyboard destination"></select><button id="smTestNote">Test ♪</button><span id="smNote" role="status">Select an instrument</span><b id="smMsg"  role="status">Ready · click a row name to patch it</b><i></i><span id="smStatus"></span></div>'
+ root.innerHTML='<div id="smTools">'+choices('Space',spaces)+btn('GradeView','Colour + Beat')+btn('MapView','Connections')+btn('RackView','Mixer / FX')+btn('Pictures','Pictures')+btn('Band','Instruments')+'<div id="smQuick">'+[13,15,14,4].map(i=>'<button data-space="'+i+'">'+spaces[i]+'</button>').join('')+'</div>'+choices('Mode',['Snap','Free','Rack'])+choices('Show',['Panels +',...names])+btn('Layout','Reset view')+btn('BackView','↶')+btn('ExportView','View ↓')+btn('ImportView','↑')+'<input type="file" hidden id="smViewFile" accept=".postview,.json">'+'<i></i>'+choices('GridTime',['Now','Next beat','Next bar'])+btn('Undo','Undo link')+btn('Cancel','Cancel')+btn('Lock','Perform lock')+btn('Panic','Panic')+btn('Close','Desk ↗')+'</div><div id="smStage">'+names.map((n,i)=>'<div class="smBox" id="smBox'+i+'"><div class="smHead" tabindex="0"><b>'+String(i+1).padStart(2,'0')+'</b> '+n+'<i></i><button title="Lock position">◇</button><button title="Collapse">−</button><button title="Hide">×</button><button class="smGroup" title="Group panels for moving, locking and collapsing together">·</button></div><div class="smBody">'+bodies[i]+'</div><div class="smGrip"></div></div>').join('')+'</div><div id="smFoot"><button id="smConnect">MIDI</button><select id="smPort" aria-label="Keyboard input"></select><span>→</span><select id="smTarget" aria-label="Keyboard destination"></select><button id="smTestNote">Test ♪</button><span id="smNote" role="status">Select an instrument</span><b id="smMsg"  role="status">Ready · click a row name to patch it</b><i></i><span id="smStatus"></span></div>'
  const stage=$('Stage'),history=[]
  $('ImportView').title='Open a saved .postview layout'
  $('ExportView').title='Save all workspace positions and locks'
@@ -95,7 +97,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
   const make=(x,y,w,h,hide=false)=>({x:x+8,y:y+8,w,h,hide,lock:false,mini:false,z:1})
   const top=Math.max(318,Math.min(stage.clientHeight-300,Math.floor(l*.5625+82))),a=l+gap,c=a+m+gap
   const set=[make(0,0,l,top),make(a,0,m+gap+r,top),make(0,top+gap,l,270),make(a,top+gap,m,270),make(c,top+gap,r,270,true),make(a,0,m+gap+r,604,true),make(c,top+gap,r,162),make(c,top+182,r,185,true)]
-  set.push(make(a,0,m+r+gap,230,true),make(c,top+gap,r,240,true),make(a,233,m,242,true),make(c,0,r,260,true))
+  set.push(make(a,0,m+r+gap,270,true),make(c,top+gap,r,240,true),make(a,233,m,242,true),make(c,0,r,260,true))
   set.push(make(a,0,m+r+gap,Math.max(608,top+280),true))
   set.push(make(a,0,m+r+gap,275,true),make(c,top+gap,r,228,true))
   set.push(make(a,0,m+r+gap,526,true))
@@ -104,6 +106,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
   set.push(make(a,0,m+r+gap,top+280,true),make(c,top+gap,r,268,true),make(0,top+gap,l,270,true),make(a,0,m+r+gap,330,true))
   set.push(make(a,0,m+r+gap,337,true),make(a,0,m+r+gap,388,true),make(a,0,m+r+gap,587,true))
   set.push(make(a,0,m+r+gap,590,true),make(a,0,m+r+gap,590,true),make(0,top+gap,l,275,true))
+  set.push(make(a,0,m+r+gap,570,true),make(0,top+gap,l,295,true))
   if(space===0){
    set[19].hide=false
    const lower=Math.max(253,stage.clientHeight-top-28)
@@ -116,7 +119,14 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
   if(space>=5){
    set.forEach((o,i)=>o.hide=i!==0)
    set[2]=make(0,top+gap,l,308)
-   if(space===17||space===18){
+   if(space===19){
+    const side=Math.round(w*.435),height=Math.max(582,stage.clientHeight-16)
+    const ph=Math.min(height-283,Math.round(side*.5625)+76)
+    set[0]=make(0,0,side,ph)
+    set[2].hide=true
+    set[29]=make(0,ph+gap,side,height-ph-gap)
+    set[28]=make(side+gap,0,w-side-gap,height)
+   }else if(space===17||space===18){
     const side=Math.max(364,Math.round(w*.306)),height=Math.max(563,stage.clientHeight-16),ph=Math.round(side*.5625)+74
     set[0]=make(0,0,side,ph)
     const left=height-ph-gap
@@ -178,7 +188,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
     set[5]=make(a,235,m+r+gap,top+83)
    }else{
     set[1]=make(a,0,m+r+gap,top)
-    set[8]=make(a,top+gap,m+r+gap,227)
+    set[8]=make(a,top+gap,m+r+gap,270)
     set[6]=make(a,top+247,m,170)
     set[11]=make(c,top+247,r,250)
    }
@@ -189,10 +199,10 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
   }
   if(space===3){
    set[1].hide=set[3].hide=set[6].hide=true
-   set[8]=make(a,0,m+r+gap,222)
-   set[4]=make(a,232,m,top+48)
-   set[9]=make(c,232,r,190)
-   set[7]=make(c,432,r,Math.max(170,top-152))
+   set[8]=make(a,0,m+r+gap,270)
+   set[4]=make(a,280,m,top+48)
+   set[9]=make(c,280,r,190)
+   set[7]=make(c,480,r,Math.max(170,top-152))
   }
   if(space===1){
    set[1].hide=set[3].hide=set[6].hide=true
@@ -201,14 +211,14 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
   }
   if(space===2){
    set[1].hide=true
-   set[8]=make(a,0,m+r+gap,228)
-   set[10]=make(a,238,m,238)
-   set[6]=make(c,238,r,174)
-   set[3]=make(a,486,m,242)
+   set[8]=make(a,0,m+r+gap,270)
+   set[10]=make(a,280,m,238)
+   set[6]=make(c,280,r,174)
+   set[3]=make(a,528,m,242)
    set[2].hide=true
    set[4]=make(0,top+gap,l,270)
-   set[7]=make(c,684,r,184)
-   set[11]=make(c,422,r,252)
+   set[7]=make(c,726,r,184)
+   set[11]=make(c,464,r,252)
   }
   return set
  }
@@ -219,7 +229,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  function validateView(all){
   if(!all||typeof all!=='object'||Array.isArray(all))throw Error('Invalid workspace')
   for(const [k,view] of Object.entries(all)){
-   if(!Object.hasOwn(spaces,k)||k==='length'||!Array.isArray(view)||![12,13,15,16,17,18,22,25,27,names.length].includes(view.length))throw Error('Unknown workspace')
+   if(!Object.hasOwn(spaces,k)||k==='length'||!Array.isArray(view)||![12,13,15,16,17,18,22,25,27,28,names.length].includes(view.length))throw Error('Unknown workspace')
    while(view.length<names.length)view.push({x:8,y:8,w:560,h:300,z:1,hide:true,mini:false,lock:false})
    for(const o of view)if(!o||![undefined,0,1,2,3,4].includes(o.group)||!['x','y','w','h','z'].every(f=>Number.isFinite(o[f])&&Math.abs(o[f])<1e6)||!['lock','mini','hide'].every(f=>typeof o[f]==='boolean'))throw Error('Invalid panel')
   }
@@ -310,7 +320,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
   if(patch.locked||p.lock)return
   before();p.hide=p.mini=false;p.z=++high;arrange();save()
  }
- function resetSpace(){if(patch.read().held)release();space=+$('Space').value;lastStep=-1;stage.scrollTop=0;$('MapView').classList.toggle('active',space===17);$('RackView').classList.toggle('active',space===18);$('Pictures').classList.toggle('active',space===11);$('Band').classList.toggle('active',space===16)
+ function resetSpace(){if(patch.read().held)release();space=+$('Space').value;lastStep=-1;stage.scrollTop=0;$('GradeView').classList.toggle('active',space===19);$('MapView').classList.toggle('active',space===17);$('RackView').classList.toggle('active',space===18);$('Pictures').classList.toggle('active',space===11);$('Band').classList.toggle('active',space===16)
   for(const button of $('Quick').children)button.classList.toggle('active',+button.dataset.space===space)
   arrange()}
  $('Space').onchange=resetSpace
@@ -572,7 +582,11 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  }
  $('FreeID').onchange=refresh
  $('FreeLink').onclick=()=>pick(26+freeID())
- $('FreeRot').onclick=()=>freeEdit(v=>v.steps.unshift(v.steps.splice(v.length-1,1)[0]))
+ $('FreeRot').onclick=()=>freeEdit(v=>{
+  for(const lane of [v.steps,v.rules])if(lane)lane.unshift(lane.splice(v.length-1,1)[0])
+ })
+ $('Travel').onchange=e=>freeEdit(v=>v.travel=+e.target.value)
+ $('Rule').title='Choose a rule and click a step. Click the same hit and rule again to remove it.'
  $('FreeMute').onclick=()=>cmd('mute',{src:26+freeID()})
  $('FreeClear').onclick=()=>freeEdit(v=>Object.assign(v,blankLane()))
  $('FreeCopy').onclick=()=>freeEdit(()=>{},freeID(),(freeID()+1)%4)
@@ -596,7 +610,13 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
    const [i,j]=a.free.split(',').map(Number)
    $('FreeID').value=i
    const mode=+$('FreeHit').value+1
-   freeEdit(v=>v.steps[j]=v.steps[j]===mode?0:mode,i)
+   freeEdit(v=>{
+    const rule=+$('Rule').value
+    v.rules??=Array(16).fill(0)
+    const erase=v.steps[j]===mode&&v.rules[j]===rule
+    v.steps[j]=erase?0:mode
+    v.rules[j]=erase?0:rule
+   },i)
   }
   if(a.i!=null){
    lane=+a.i
@@ -615,9 +635,15 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  for(let i=0;i<4;i++){
   $('Vol'+i).onchange=e=>edit('level',+e.target.value,i)
   $('Mute'+i).onclick=()=>run('grooveMute',{row:i,on:!g.state().mutes[i]})
-  $('Slot'+i).onclick=()=>{cmd(store?'store':'recall',{slot:i,morph:store?0:[0,1,4,8,16][+$('Fade').value]});store=false;$('Store').classList.remove('active')}
+  $('Slot'+i).onclick=()=>{cmd(store?'store':'recall',{slot:i,morph:store?0:[0,1,4,8,16][+$('Fade').value]});store=false;$('GradeStore').classList.remove('active');$('Store').classList.remove('active')}
  }
- $('Store').onclick=()=>{store=!store;$('Store').classList.toggle('active',store);say(store?'Choose a scene to store the current links':'Recall mode')}
+ $('GradeFade').onchange=e=>{$('Fade').selectedIndex=e.target.selectedIndex}
+ $('Fade').onchange=e=>{$('GradeFade').selectedIndex=e.target.selectedIndex}
+ $('GradeStore').onclick=()=>$('Store').click()
+ for(let i=0;i<4;i++)$('GradeSlot'+i).onclick=()=>{
+  $('Slot'+i).click();$('GradeStore').classList.toggle('active',store)
+ }
+ $('Store').onclick=()=>{store=!store;$('GradeStore').classList.toggle('active',store);$('Store').classList.toggle('active',store);say(store?'Choose a slot to store routing, colour and beat':'Recall mode')}
  $('Keys').onchange=e=>edit('keysLevel',+e.target.value)
  $('Back').onchange=e=>edit('backing',+e.target.value)
  $('Voice').onchange=e=>edit('voice',+e.target.value)
@@ -682,13 +708,18 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
    put('Oct'+i,x.octave);put('Gate'+i,x.gate);put('Layer'+i,x.level)
   })
   const seq=q.seq[freeID()]
-  put('FreeLen',seq.length);put('FreeChance',seq.chance);put('FreeLevel',seq.level)
+  put('Travel',seq.travel||0);put('FreeLen',seq.length);put('FreeChance',seq.chance);put('FreeLevel',seq.level)
   $('Film').value=filmInputs.indexOf(q.film)
   for(let i=0;i<4;i++){
    const cells=$('Free').children[i].children
    cells[0].classList.toggle('active',freeID()===i)
    cells[0].classList.toggle('smMute',q.mute.includes(26+i))
-   for(let j=0;j<16;j++){cells[j+1].dataset.hit=q.seq[i].steps[j];cells[j+1].disabled=j>=q.seq[i].length}
+   for(let j=0;j<16;j++){
+    const cell=cells[j+1],r=q.seq[i],rule=r.rules?.[j]||0
+    cell.dataset.hit=r.steps[j];cell.disabled=j>=r.length
+    cell.textContent=['','1·3','2·4','4','–4','1'][rule]
+    cell.title=rules[rule]+' · '+travels[r.travel||0]
+   }
   }
   put('Bank',s.bank);put('Voice',p.keys.voice);put('Pitch',q.pitch);put('Keys',p.keys.level);put('Back',p.backing)
   $('Take').textContent=s.bank===s.liveBank?'Apply live':'Take draft '+String.fromCharCode(65+s.bank)
@@ -706,7 +737,12 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
    menu.value=i===3&&q.bass.on?-1:p.kit[i]
    put('Vol'+i,p.rows[i].level)
    $('Mute'+i).classList.toggle('smMute',s.mutes[i])
-   $('Slot'+i).classList.toggle('active',!!t.scenes[i])
+   for(const button of [$('Slot'+i),$('GradeSlot'+i)]){
+    const scene=t.scenes[i],p=scene?.colour
+    button.classList.toggle('active',!!scene)
+    button.style.backgroundImage=p?'linear-gradient(100deg,hsl('+p.a+' '+p.sa+'% 32%),hsl('+p.b+' '+p.sb+'% 30%))':''
+    button.title=scene?'Recall routing and beat · '+(p?'Wash '+p.wash+'%':'Routing only'):'Empty scene'
+   }
   }
   for(let i=0;i<16;i++)put('Note'+i,p.rows[3].notes[i])
   for(let i=0;i<8;i++){
@@ -795,7 +831,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  root.releaseNotes=()=>{
   clearTimeout(timer)
   for(const k of held)if(target==='res')resonator.audition(k,0)
-  held.clear();g.audition(null,0);instruments.clear();signal(portStatus);showTarget()
+  held.clear();graphics.invalidate();g.audition(null,0);instruments.clear();signal(portStatus);showTarget()
  }
  function listen(id){
   if(!routes.has(id))return
@@ -850,6 +886,7 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
   }else if(target==='res'){
    resonator.audition(key,velocity);g.audition(key,velocity,true)
   }else g.audition(key,velocity,false,target)
+  graphics.invalidate()
   const mix=graphics.returns.read(),strip=mix.channels[routes.get(target)[3]]
   const muted=by('mute')?.getAttribute('aria-pressed')==='true'||strip.mute||!strip.volume||!mix.master||mix.channels.some(c=>c.solo)&&!strip.solo
   const notes=[...held].map(n=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][n%12]+(Math.floor(n/12)-1)).join(' ')
@@ -867,13 +904,24 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
  const rack=rackUI($,graphics.returns,run,()=>{map.showBuses();go(17)},visible)
  $('MapView').onclick=()=>{map.reset();go(space===17?lastSpace:17)}
  $('RackView').onclick=()=>go(space===18?lastSpace:18)
+ $('GradeView').onclick=()=>go(space===19?lastSpace:19)
+ const paintGrade=colourUI($,graphics.grade,send,visible,graphics.returns)
  $('Follow').onclick=()=>{const id=src();map.reset();map.select('src',id);if(space!==17)go(17)}
  const resUI=resonatorPanel(doc,send,g,resonator,say)
  if(location.hash==='#studio')toggle()
- return {panel,idle:()=>{if(visible(26)||visible(27))rack.tick()},scanning:()=>visible(14)||visible(25),read:()=>({open:!root.hidden,keyboard:{target,input:midiMenu.value,notes:[...held]},space,spaces,panels:names.map((name,id)=>({name,id,...layouts[space]?.[id]}))}),tick(b,running,canvas,draw,motion,analysis,base,slow){
+ return {panel,grading:()=>visible(28),idle:()=>{if(visible(26)||visible(27))rack.tick()},scanning:()=>visible(14)||visible(25),read:()=>({open:!root.hidden,keyboard:{target,input:midiMenu.value,notes:[...held]},space,spaces,panels:names.map((name,id)=>({name,id,...layouts[space]?.[id]}))}),tick(b,running,canvas,draw,motion,analysis,base,slow){
   if(root.hidden)return
   const top=doc.querySelector('header').offsetHeight+(by('agentPanel').hidden?0:by('agentPanel').offsetHeight)
   if(root.style.top!==top+'px')root.style.top=top+'px'
+  if(visible(9)){
+   const keys=graphics.slices()
+   Array.from($('FilmKeys').children).forEach((cell,i)=>{
+    const v=keys.reduce((peak,n)=>n.slice===i?Math.max(peak,n.velocity):peak,0)
+    cell.style.setProperty('--strength',v/127)
+    cell.classList.toggle('held',!!v)
+   })
+  }
+  paintGrade(canvas,running)
   paintPictures(b,running,base,motion,slow)
   if(visible(25))map.tick(b,running,motion)
   rack.tick()
@@ -907,7 +955,10 @@ export function studioView(doc,send,g,patch,resonator,personal,perform,graphics)
    if(!layout()[8].hide)for(let i=0;i<4;i++){
     const line=$('Free').children[i]
     line.querySelector('.smNow')?.classList.remove('smNow')
-    if(running)line.children[1+k%patch.active.seq[i].length]?.classList.add('smNow')
+    const row=patch.active.seq[i],pass=running?Math.floor(k/row.length)%4:0
+    if(i===freeID())$('Pass').textContent='Pass '+(pass+1)+' / 4'
+    for(let j=0;j<row.length;j++)line.children[j+1].classList.toggle('restPass',running&&!stepAllowed(row.rules?.[j],pass))
+    if(running)line.children[1+travelStep(row,k)]?.classList.add('smNow')
    }
    $('Status').textContent=(t.morph?'MORPH '+Math.round(clamp((b-t.morph.at)/t.morph.beats,0,1)*100)+'%  /  ':'')+(t.queued?'QUEUED '+t.queued.at+'  /  ':'')+'LIVE '+String.fromCharCode(65+s.liveBank)+'  ·  '+(running?'STEP '+(k%16+1):'STOPPED')
    lastStep=running?k:-2

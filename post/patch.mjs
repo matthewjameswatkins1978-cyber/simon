@@ -1,3 +1,4 @@
+import {validColour} from './colour.mjs'
 import {bassDefault,validBass} from './instruments.mjs'
 export const percussive=d=>d<4||d>=10
 export const normalSource=d=>d>=10?d+27:d
@@ -5,7 +6,9 @@ export const normalSource=d=>d>=10?d+27:d
 export const outputs=['Kick','Snare','Hat','Bass','Zoom','Tint','Tilt','Mirror','Bass LP','Keys LP','Clap','Open hat','Tom']
 export const inputs=['Kick','Snare','Hat','Bass','Zoom','Tint','Tilt','Mirror','Orbit','Chords','Low','Mid','High','Hit','Wave','Sampler','Path 1 X','Path 1 Y','Path 2 X','Path 2 Y','Path 3 X','Path 3 Y','Path 4 X','Path 4 Y','Light','Motion','Seq A','Seq B','Seq C','Seq D','Keys live','Macro A','Macro B','Macro C','Macro D','Cut','Automation','Clap','Open hat','Tom']
 export const trigger=i=>Number.isInteger(i)&&(i>=0&&i<9||i>=26&&i<=29||i>=37&&i<=39)
-export const blankLane=()=>({steps:Array(16).fill(0),length:16,level:80,chance:100})
+export const travels=['Forward','Reverse','Alternate','Rotate →','Rotate ←']
+export const rules=['Always','Odd passes','Even passes','4th only','Skip 4th','1st only']
+export const blankLane=()=>({travel:0,rules:Array(16).fill(0),steps:Array(16).fill(0),length:16,level:80,chance:100})
 export const normal=()=>({mode:'normal',links:[]})
 const defaults=()=>Array.from({length:4},()=>({value:0,cc:-1}))
 export function mapped(link,x){
@@ -24,11 +27,12 @@ export const compatible=(i,d)=>Number.isInteger(i)&&i>=0&&i<inputs.length&&(!per
 const int=(v,l,h)=>Number.isInteger(v)&&l<=v&&v<=h
 const check=(v,msg='Invalid patch')=>{if(!v)throw Error(msg)}
 export function validate(p){
+ if(p?.colour!==undefined)check(validColour(p.colour),'Invalid scene colour')
  check(validBass(p?.bass),'Invalid bass')
  check(p&&Array.isArray(p.ports)&&p.ports.length===outputs.length&&int(p.pitch,0,16)&&[1,2,4,8,16,32].includes(p.wave))
  check(int(p.orbit?.length,1,16)&&int(p.orbit.hits,0,p.orbit.length)&&int(p.orbit.rotate,0,15))
  check(Array.isArray(p.mute)&&p.mute.length<=16&&p.mute.every(trigger))
- check(Array.isArray(p.seq)&&p.seq.length===4&&p.seq.every(r=>r&&int(r.length,1,16)&&int(r.level,0,100)&&int(r.chance,0,100)&&Array.isArray(r.steps)&&r.steps.length===16&&r.steps.every(n=>int(n,0,3))))
+ check(Array.isArray(p.seq)&&p.seq.length===4&&p.seq.every(r=>r&&int(r.travel??0,0,4)&&(r.rules===undefined||Array.isArray(r.rules)&&r.rules.length===16&&r.rules.every(x=>int(x,0,5)))&&int(r.length,1,16)&&int(r.level,0,100)&&int(r.chance,0,100)&&Array.isArray(r.steps)&&r.steps.length===16&&r.steps.every(n=>int(n,0,3))))
  check(Array.isArray(p.synth)&&p.synth.length===2&&p.synth.every(s=>s&&(s.src===-1||trigger(s.src)||s.src===9)&&int(s.voice,0,5)&&int(s.level,0,100)&&int(s.gate,1,16)&&int(s.octave,-2,2)&&int(s.mode,0,2)),'Check melodic voice')
  check(p.film===-1||trigger(p.film)||[9,30].includes(p.film))
  if(p.lanes===undefined)p.lanes=lanes()
@@ -112,9 +116,35 @@ export function change(p,v){
  }
  return validate(q)
 }
+export function travelStep(row,k){
+ const pass=Math.floor(k/row.length)%4,j=k%row.length
+ if(row.travel===1||row.travel===2&&pass%2)return row.length-1-j
+ const shift=row.travel===3?-pass:row.travel===4?pass:0
+ return (j+shift+4*row.length)%row.length
+}
+export function stepAllowed(rule,pass){
+ return !rule||[true,pass%2===0,pass%2===1,pass%4===3,pass%4!==3,pass%4===0][rule]
+}
+// Compile a four-pass phrase once for the active immutable patch. Chance is
+// realised before expansion to keep the existing maximum audio buffer size.
+const phrases=new WeakMap()
+function phrase(row,i){
+ if(!row.travel&&!row.rules?.some(Boolean))return row
+ const cached=phrases.get(row)
+ if(cached?.id===i)return cached.result
+ const length=4*row.length
+ const steps=Array.from({length},(_,k)=>{
+  const pass=Math.floor(k/row.length),j=travelStep(row,k)
+  if(!stepAllowed(row.rules?.[j],pass))return 0
+  return strength(row,i,pass*row.length+j)?row.steps[j]:0
+ })
+ const result={steps,length,level:row.level,chance:100}
+ phrases.set(row,{id:i,result})
+ return result
+}
 export function sequence(p,q,i){
  if(i>=37)return p.extra[i-37]
- if(i>=26)return q.seq[i-26]
+ if(i>=26)return phrase(q.seq[i-26],i)
  if(i!==8)return p.rows[i]
  const {length,hits,rotate}=q.orbit
  return {length,level:78,chance:100,steps:Array.from({length},(_,n)=>((n-rotate+16*length)*hits)%length<hits?2:0)}
@@ -149,8 +179,8 @@ export function branches(q,d){
  if(t.mode==='off')return []
  return (t.mode==='normal'?[{src:normalSource(d),amount:100,every:1}]:[]).concat(t.links).filter(l=>!l.muted&&!q.mute.includes(l.src))
 }
-export const patchSpec={inputs,outputs,bass:bassDefault(),operations:['bass','lane','region','macro','learn','bypass','hold','release','batch','add','replace','remove','edit','off','normal','restore','wave','pitch','mute','orbit','synth','seq','film','undo','cancel','store','recall','lock'],fields:'bass value partial bass settings, trigger inputs 37..39 route to percussion 10..12. lane slot 0 velocity 1 gate 2 automation, value {on:boolean,length:1..16,mode:0 forward 1 reverse 2 pendulum,steps:16 integers 0..100 or 1..16 gate}. recall slot 0..3 morph 0/1/4/8/16 beats for visuals and filters. macro slot 0..3 value 0..100, learn slot value -1 unlink or CC 0..119, region value 0 full 1 centre 2 left 3 right 4 top 5 bottom. bypass dest src value boolean. hold like replace, release restores. Visual/filter links start -100..100 to amount with curve 0 linear 1 ease-in 2 ease-out. batch with operations array of up to 32 link edits. Single edits use op, dest (output index), src (input index), amount %, every 1/2/4/8, accent boolean, grid 0/1/4 beats, slot 0..3, requestId optional. Inputs 0..8 and 26..29 accept event filtering and drive voices. pitch value 0 follows bass length or 1..16, orbit value {length,hits,rotate}, seq src 26..29 value {length,level,chance,steps:[16 integers 0..3]}, synth slot 0..1 value {src,voice 0..5,level 0..100,gate 1..16,octave -2..2,mode 0 pitch/1 chord/2 arp}, film value -1 off, 9 chords, 30 live keys or trigger index'}
-export function rack(){
+export const patchSpec={inputs,outputs,travels,rules,bass:bassDefault(),operations:['bass','lane','region','macro','learn','bypass','hold','release','batch','add','replace','remove','edit','off','normal','restore','wave','pitch','mute','orbit','synth','seq','film','undo','cancel','store','recall','lock'],fields:'bass value partial bass settings, trigger inputs 37..39 route to percussion 10..12. lane slot 0 velocity 1 gate 2 automation, value {on:boolean,length:1..16,mode:0 forward 1 reverse 2 pendulum,steps:16 integers 0..100 or 1..16 gate}. recall slot 0..3 morph 0/1/4/8/16 beats for visuals and filters. macro slot 0..3 value 0..100, learn slot value -1 unlink or CC 0..119, region value 0 full 1 centre 2 left 3 right 4 top 5 bottom. bypass dest src value boolean. hold like replace, release restores. Visual/filter links start -100..100 to amount with curve 0 linear 1 ease-in 2 ease-out. batch with operations array of up to 32 link edits. Single edits use op, dest (output index), src (input index), amount %, every 1/2/4/8, accent boolean, grid 0/1/4 beats, slot 0..3, requestId optional. Inputs 0..8 and 26..29 accept event filtering and drive voices. pitch value 0 follows bass length or 1..16, orbit value {length,hits,rotate}, seq src 26..29 value {length,level,chance,steps:[16 integers 0..3],travel:0..4,rules:[16 integers 0..5]}, synth slot 0..1 value {src,voice 0..5,level 0..100,gate 1..16,octave -2..2,mode 0 pitch/1 chord/2 arp}, film value -1 off, 9 chords, 30 live keys or trigger index'}
+export function rack(capture=null){
  let active=fresh(),queued=null,undo=[],locked=false,scenes=[null,null,null,null],serial=0,last=null
  let fade=null,held=null,preview=null,gesture=null
  function clearHold(){held=preview=null}
@@ -188,7 +218,7 @@ export function rack(){
   else if(v.op==='release'){clearHold();serial++}
   else if(v.op==='cancel'){queued=null;serial++}
   else if(v.op==='lock'){check(typeof v.value==='boolean');locked=v.value;clearHold();serial++}
-  else if(v.op==='store'){check(int(v.slot,0,3));scenes[v.slot]=active;serial++}
+  else if(v.op==='store'){check(int(v.slot,0,3));scenes[v.slot]=capture?{...active,colour:capture()}:active;serial++}
   else{
    check(!queued,'Cancel or wait for the queued patch')
    if(v.op==='batch')check(Array.isArray(v.operations)&&v.operations.length>=1&&v.operations.length<=32,'Expected 1–32 edits')

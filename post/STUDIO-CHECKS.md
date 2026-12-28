@@ -1,5 +1,7 @@
 # Studio acceptance notes
 
+Beta 22 adds the two-point grade and shared pulse. The colour tests cover paired angles, bypass, set reload, scene recall, pulse subdivisions and trigger detection. The film tests cover gate overlap at a bar boundary and velocity-weighted layers. The four-pass sequencer tests check five directions and conditional steps. Run node post/colour.test.cjs with the offline HTML or packaged executable as the first argument.
+
 Beta 18 development checkpoint. The worklet test renders six drum channels and the independent bass in the same blocks and checks A1 at 55 Hz and A2 at 110 Hz, high resonance and stop. Simulated KeyStep input, piano-roll placement, kit selection, sample slices and per-part mute have browser coverage. The additional --verify-window check uses an invisible WebView2 window with temporary profile and simulated layout persistence. It verifies fullscreen geometry, restoring the window, playback, private graphics, navigation refusal and the projector canvas. The automated desktop tests start the packaged HTTP host with Chrome in headless mode. They do not operate a physical controller or projector.
 
 | ID | Current evidence and remaining checks |

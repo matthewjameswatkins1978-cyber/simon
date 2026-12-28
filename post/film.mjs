@@ -108,3 +108,42 @@ export function bindHand(doc,send){
  doc.defaultView.addEventListener('blur',release)
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)release()})
 }
+
+// Merge overlapping chord gates into a bounded set of visible film voices.
+// Middle C starts slice 1, matching the sampler. Repeated notes retrigger.
+export function filmVoices(clip,length,index,steps,step,held){
+ const {start,end}=bounds(clip,length),count=Math.min(16,end-start)
+ const active=new Map()
+ const note=(key,velocity,age)=>{
+  const slice=mod(key-60,count)
+  const lo=start+Math.floor(slice*(end-start)/count)
+  const hi=start+Math.floor((slice+1)*(end-start)/count)
+  active.delete(key)
+  active.set(key,{key,velocity,slice,frame:lo+mod(Math.floor(age*clip.speed),hi-lo)})
+ }
+ if(held){
+  for(const [key,velocity] of held)note(key,velocity,index)
+ }else{
+  for(let i=Math.max(0,step-15);i<=step;i++){
+   const chord=steps[i%16]
+   if(i+chord.gate<=step)continue
+   for(const n of chord.notes)note(n.key,n.velocity,Math.max(0,index-3*i))
+  }
+ }
+ return [...active.values()].slice(-8)
+}
+export function filmBlend(ctx,frames,bed,voices){
+ ctx.drawImage(bed,0,0)
+ if(!voices.length)return ctx.canvas
+ let sum=0,peak=0
+ for(const v of voices){sum+=v.velocity;peak=Math.max(peak,v.velocity)}
+ // The bed keeps running under the notes. Normalising prevents stacked
+ // notes from blowing out the image and makes the blend order independent.
+ let weight=sum*(127/peak-1)
+ for(const v of voices){
+  weight+=v.velocity;ctx.globalAlpha=v.velocity/weight
+  ctx.drawImage(frames[v.frame],0,0)
+ }
+ ctx.globalAlpha=1
+ return ctx.canvas
+}
