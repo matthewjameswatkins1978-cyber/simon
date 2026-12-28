@@ -36,11 +36,40 @@ static class Program {
                 k.Limits.RequestHeadersTimeout=TimeSpan.FromSeconds(5);
             });
             await using var app=builder.Build();
+            var layoutFile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"POST","studio-view.json");
+            string testView="{}";
+            using var viewGate=new SemaphoreSlim(1);
             app.Run(async context=>{
                 var req=context.Request;var res=context.Response;
                 var key=req.Path.Value;
                 if(req.Host.Value!="127.0.0.1:"+context.Connection.LocalPort){
                     res.StatusCode=403;return;
+                }
+                if(key=="/host/view"){
+                    res.Headers.CacheControl="no-store";
+                    res.ContentType="application/json";
+                    if(req.Headers["X-POST-Operator"].ToString()!="1" ||
+                       (req.Method!="GET" && (req.Method!="PUT" || req.Headers.Origin.ToString()!="http://"+req.Host.Value ||
+                       req.ContentType!="application/json"))){res.StatusCode=403;return;}
+                    await viewGate.WaitAsync(context.RequestAborted);
+                    try{
+                        if(req.Method=="GET"){
+                            await res.WriteAsync(test?testView:File.Exists(layoutFile)?await File.ReadAllTextAsync(layoutFile):"{}");
+                            return;
+                        }
+                        using var view=await System.Text.Json.JsonDocument.ParseAsync(req.Body,cancellationToken:context.RequestAborted);
+                        if(view.RootElement.ValueKind!=System.Text.Json.JsonValueKind.Object){res.StatusCode=400;return;}
+                        var json=view.RootElement.GetRawText();
+                        if(test)testView=json;
+                        else{
+                            Directory.CreateDirectory(Path.GetDirectoryName(layoutFile)!);
+                            await File.WriteAllTextAsync(layoutFile+".tmp",json);
+                            File.Move(layoutFile+".tmp",layoutFile,true);
+                        }
+                        res.StatusCode=204;
+                    }catch(System.Text.Json.JsonException){res.StatusCode=400;}
+                    finally{viewGate.Release();}
+                    return;
                 }
                 if(key=="/agent/plan"){await planner.Handle(context);return;}
                 if(req.Method!="GET"){res.StatusCode=403;return;}

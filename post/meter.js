@@ -127,11 +127,12 @@ class GrooveReader extends AudioWorkletProcessor{
        for(let n=0;n<this.layers.length;n++){
         const layer=this.layers[n]
         if(!layer)continue
-        const level=layer.levels[step%layer.levels.length]
+        const level=layer.levels[step%layer.levels.length]*(layer.velocityLoop?layer.velocityLoop[step%layer.velocityLoop.length]/100:1)
+        const gate=layer.gateLoop?layer.gateLoop[step%layer.gateLoop.length]:layer.gate
         if(!level)continue
         const notes=layer.notes[step%layer.notes.length]
-        if(layer.mode===2)this.trigger(notes[step%notes.length],layer,false,step+layer.gate,level,true)
-        else for(let k=0;k<notes.length;k++)this.trigger(notes[k],layer,false,step+layer.gate,level,true)
+        if(layer.mode===2)this.trigger(notes[step%notes.length],layer,false,step+gate,level,true)
+        else for(let k=0;k<notes.length;k++)this.trigger(notes[k],layer,false,step+gate,level,true)
        }
      }
      let mix=0

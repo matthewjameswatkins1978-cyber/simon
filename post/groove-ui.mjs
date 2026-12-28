@@ -308,6 +308,7 @@ export function groovePanel(doc,send,read,audition,beatNow,sampleTools,perform){
    $('gbEntry').textContent=on?'Step in ●':'Step in'
  }
  function disconnect(){
+   $('smRoot')?.onmidireset?.()
    perform?.input(null)
    silence()
    arm(false)
@@ -316,6 +317,7 @@ export function groovePanel(doc,send,read,audition,beatNow,sampleTools,perform){
  function midiNote(event){
    if(disposed||event.currentTarget!==input)return
    const [status,key,velocity]=event.data
+   if(event.data.length===3&&(status&240)===176&&$('smRoot')?.onmacro?.(key,velocity))return
    if(event.data.length===3)perform?.midi(status,key,velocity)
    const studio=$('smRoot')
      if(studio&&!studio.hidden){

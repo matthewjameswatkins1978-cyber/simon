@@ -1,8 +1,8 @@
 import {initial,validResonance,validValue} from './resonance-data.mjs'
-import {sequence,strength} from './patch.mjs'
+import {cycle,sequence,strength} from './patch.mjs'
 export function planFor(p,q,s){
  const note=(k,velocity)=>({key:Math.min(96,Math.max(24,k+12*s.octave)),velocity})
- const plan={swing:p.swing/100,levels:[],notes:[],arp:s.arp,gate:s.gate}
+ const plan={velocityLoop:cycle(q.lanes[0]),gateLoop:cycle(q.lanes[1]),swing:p.swing/100,levels:[],notes:[],arp:s.arp,gate:s.gate}
  if(s.src<0||q.mute.includes(s.src))return plan
  if(s.src===9){
   plan.notes=p.keys.steps.map(c=>c.notes.map(n=>note(n.key,n.velocity)))

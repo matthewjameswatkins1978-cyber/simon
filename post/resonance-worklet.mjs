@@ -35,7 +35,7 @@ class Resonator extends AudioWorkletProcessor{
   this.release(step,frame)
   const p=this.plan
   if(!p.levels.length)return
-  const level=p.levels[step%p.levels.length]
+  const level=p.levels[step%p.levels.length]*(p.velocityLoop?p.velocityLoop[step%p.velocityLoop.length]/100:1)
   if(!level)return
   const row=p.notes[step%p.notes.length]
   for(let i=0;i<row.length;i++){
@@ -43,7 +43,7 @@ class Resonator extends AudioWorkletProcessor{
    const {key,velocity}=row[i]
    if(this.keys[key]>=0)this.event(1,key,0,frame)
    this.event(1,key,Math.max(1,Math.min(127,Math.round(velocity*level))),frame)
-   this.keys[key]=step+(p.gates?.[step%16]??p.gate)
+   this.keys[key]=step+(p.gateLoop?p.gateLoop[step%p.gateLoop.length]:p.gates?.[step%16]??p.gate)
   }
  }
  process(_,outputs){

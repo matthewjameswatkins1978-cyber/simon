@@ -376,3 +376,15 @@ strong{font-size:18px}
 #smRoot #rsDetail{max-width:48%}
 #smRoot #rsSample,#smRoot #rsDevice{max-width:180px}
 #smRoot #smSpace option:last-child{color:#a0ffce}
+#smRoot .smBars{display:grid;grid-template-columns:repeat(16,minmax(19px,1fr));gap:3px}
+#smRoot .smBars label{display:grid;justify-items:center;padding:4px 0;background:#111820;border-radius:3px;color:#9eaebb;font:11px Consolas}
+#smRoot .smBars label.smNow{background:#23463e;color:#bbffe5}
+#smRoot .smBars input[type=range]{writing-mode:vertical-lr;direction:rtl;min-width:16px;width:100%;height:76px;margin:0}
+#smRoot .smBars label:has(:disabled){opacity:.27}
+#smRoot .smStrip{padding-bottom:12px}
+#smRoot #smBox13 .smRow button[data-source],#smRoot #smBox14 button[data-source]{min-width:84px}
+#smRoot #smBox14 meter{flex:1;min-width:60px;height:19px;accent-color:#91ebc1}
+#smRoot #smBox13 b{min-width:42px;text-align:right;color:#87eac5;font:12px Consolas}
+#smRoot #smTry{touch-action:none;user-select:none}
+#smRoot .smHead button.smGroup{font:12px Consolas;border:1px solid #475360;border-radius:4px}
+#smRoot .smHead button.smGroup.active{color:#8cf3c7;background:#1b493e}

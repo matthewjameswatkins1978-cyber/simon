@@ -1,4 +1,15 @@
-# POST Studio · Beta 15
+# POST Studio · Beta 16
+
+## Tidal Glass
+
+With transport stopped, use Open to choose Tidal-Glass.json from the Windows folder. Start. The piano follows Orbit, with a five-step velocity pattern against a different gate loop. Choose Macros. Set Picture + filters to 4 beats and alternate scenes I and II. Scene I runs stepped automation, scene II gives Macro A control of zoom and tint. C darkens the bass. Try the four workspace views below.
+
+- **Expression** lets velocity, gate and automation loop at different lengths. Press Shape for a starting pattern. Click the lane name to bypass it. Pendulum plays the end points once. The first two lanes affect sequenced synth layers and Resonator. Automation can drive picture or filter inputs.
+- **Macros** provides four shared controls. Wire demo replaces five connections in one undoable edit. For custom links click a macro, choose a destination and set From, Depth and curve. From 90 to Depth 10 inverts the response. Click Learn and move an unassigned MIDI knob. Cross the displayed value for pickup. Clear with ×. Macro CC assignments take priority over other MIDI actions while Studio is open. Bindings travel with routing scenes.
+- **Vision** measures brightness, motion and abrupt changes in the selected region of the previous program frame. A Cut pulse has a 280 ms cooldown. Try Motion into Keys LP. These measurements include the program effects.
+- **Rhythm** puts Patterns and the four free sequences together. In any workspace click the dot on two panel headers until they have the same letter. Drag the group by either header in Snap or Free. The diamond and collapse affect both. Click the letter through D back to the dot to ungroup.
+
+Hold in the inspector temporarily replaces a link. Releasing, losing focus or switching workspace removes the preview. Use Mute beside an individual link to silence it without deleting its settings. A scene morph blends picture and filter values while discrete notes and sources switch on the selected grid. A further patch edit ends the morph.
 
 ## Play Resonator
 
@@ -18,7 +29,7 @@ Extract the whole Windows folder and run POST.exe. For the offline edition open 
 
 ## The desk
 
-Drag a header. Resize at the bottom right. Alt bypasses snapping. Focus a header and use arrows to move or Shift + arrows to resize. Diamond locks layout. Minus collapses and × hides a view while it keeps playing. Panels + brings it back. Use Free for overlapping boxes or Rack for automatic arrangement. Reset view leaves locked panels in place. The curved arrow undoes a layout change. View ↓ saves all layouts to a .postview file and ↑ restores them. Export layouts for use across Windows sessions, ports and computers.
+Drag a header. Resize at the bottom right. Alt bypasses snapping. Focus a header and use arrows to move or Shift + arrows to resize. Diamond locks layout. Minus collapses and × hides a view while it keeps playing. Panels + brings it back. Use Free for overlapping boxes or Rack for automatic arrangement. Reset view leaves locked panels in place. The curved arrow undoes a layout change. View ↓ saves all layouts to a .postview file and ↑ restores them. Windows saves workspace layouts in the local POST profile. Export a copy before changing computers. Offline browser storage depends on the browser profile and file location.
 
 Perform lock protects patch and layout edits in Studio. Scene recall, mix and playing controls remain available. Panic stops the transport, releases live notes and closes the mic. Mute and Blackout are independent. Ctrl + Alt + S stops. Ctrl + Alt + M mutes. Ctrl + Alt + B blacks out.
 
@@ -40,5 +51,5 @@ Bass LP and Keys LP darken their instruments as the signal rises. Try Light → 
 
 Save captures the desk show, live and draft banks, sampler shelf, routes, four routing scenes, free patterns, paths and Score. Retain original imported movies, stills and backing files alongside the JSON. Stop before Open. Use the separate tape, set and MIDI map saves as before. Save patch exports only the current routing scene. Opening a patch can be quantised without stopping. Avoid very large show saves during critical passages.
 
-This beta has a fixed inventory of panels, sources and destinations. Independent windows for each module, custom macro panels, unrestricted feedback and continuously morphing routes are future work. The local operator contract exposes patch and panel operations with revision checks. Assistant preview scope cannot perform them. Real hardware, projector latency and venue timing need rehearsal.
+This beta has a fixed inventory of panels, sources and destinations. Independent windows for each module, arbitrary control panels, unrestricted feedback and audio-path crossfades are future work. The local operator contract exposes patch and panel operations with revision checks. Assistant preview scope cannot perform them. Real hardware, projector latency and venue timing need rehearsal.
 

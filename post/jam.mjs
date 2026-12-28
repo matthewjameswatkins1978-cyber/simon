@@ -588,17 +588,31 @@ function paint(b){
  }
 }
 const main=target(),preview=target(),held=target(),outgoing=target(),effect=target()
-const analysis=[0,0],probe=document.createElement('canvas')
+const analysis=[0,0,0],probe=document.createElement('canvas')
 probe.width=16;probe.height=9
 const scan=probe.getContext('2d',{willReadFrequently:true})
-let prevPixels
+let prevPixels,regionId,lastScan=-Infinity,lastCut=-Infinity
 function analyse(frame){
- scan.drawImage(frame,0,0,16,9)
+ const time=audio.currentTime,region=patch.active.region
+ if(time-lastScan<1/30&&region===regionId)return
+ const reset=region!==regionId||time-lastScan>.25
+ regionId=region;lastScan=time
+ const [x,y,w,h]=[[0,0,1,1],[.25,.25,.5,.5],[0,0,.5,1],[.5,0,.5,1],[0,0,1,.5],[0,.5,1,.5]][region]
+ scan.drawImage(frame,x*frame.width,y*frame.height,w*frame.width,h*frame.height,0,0,16,9)
  const data=scan.getImageData(0,0,16,9).data
  let light=0,diff=0
- for(let i=1;i<data.length;i+=4){light+=data[i];diff+=Math.abs(data[i]-(prevPixels?.[i]??data[i]))}
+ for(let i=0;i<data.length;i+=4){
+  const l=data[i]*.213+data[i+1]*.715+data[i+2]*.072
+  light+=l
+  if(!reset)diff+=Math.abs(l-prevPixels[i])
+  data[i]=l
+ }
  prevPixels=data
- analysis[0]=light/(144*255);analysis[1]=Math.min(1,diff/(144*26))
+ const delta=diff/144
+ if(delta>52&&time-lastCut>.28)lastCut=time
+ analysis[0]=reset?light/36720:analysis[0]*.67+light/36720*.33
+ analysis[1]=reset?0:analysis[1]*.5+.5*Math.min(1,delta/26)
+ analysis[2]=reset?0:Math.exp(-12*(time-lastCut))
 }
 function modulate(b,[zoom,tint,tilt,mirror],direct){
  if(!direct)effect.drawImage(main.canvas,0,0)
@@ -742,7 +756,7 @@ function compose(force){
  }else tracker.tempoSource='Onsets'
  tempoUI()
  const f=position(b,live,filmTarget),v=registry.get(paramId).value
- if(source&&patch.active.ports.slice(4).some(t=>t.links.some(l=>l.src===24||l.src===25)))analyse(main.canvas)
+ if(source&&(studio?.scanning()||patch.fade||patch.active.ports.slice(4).some(t=>t.links.some(l=>l.src===24||l.src===25||l.src===35))))analyse(main.canvas)
  const routed=source?grooveBox.modulation(b,viz.state,perform.axes(b),analysis):null
  const motion=!desk.consoleState.blackoutLevel&&!desk.consoleState.visualFrozen?routed:null
  const modulated=motion&&motion[0]+motion[1]+motion[2]+motion[3]>=.002
@@ -779,7 +793,7 @@ function compose(force){
  $('liveMorph').value=amount*1000
  const refreshProgram=force||index%health.uiDivider===0
  if(refreshProgram)$('program').getContext('2d')?.drawImage(main.canvas,0,0)
- studio?.tick(b,!!source,main.canvas,refreshProgram,motion);viz.display(ui)
+ studio?.tick(b,!!source,main.canvas,refreshProgram,motion,analysis);viz.display(ui)
  const shared=!tape.visible()&&!desk.consoleState.blackoutLevel&&!desk.consoleState.visualFrozen&&!viz.state.on&&!dissolve&&!beatPush&&!grooveBox.state().live.rows.slice(4).some(r=>r.route!=='Steps'||r.steps.some(Boolean))&&matchesProgram(v)
  if(!viz.state.on&&!$('private').hidden&&(shared?refreshProgram:force||index%health.previewDivider===0)){
    const small=!shared&&health.previewDivider>1
@@ -909,14 +923,19 @@ function output(){
  render(true)
 }
 
+function stopRouting(){
+ const old=patch.active
+ patch.stop()
+ if(old!==patch.active)grooveBox.repatch(old)
+}
 function setMute(on){
- if(on){patch.stop();tape.flush();perform.halt()}
+ if(on){stopRouting();tape.flush();perform.halt()}
  if(pending)cancel()
  muted=on;gain.gain.setTargetAtTime(muted?0:.36,audio.currentTime,.004)
  rev++;syncControls();render(true)
 }
 function setBlack(on){
- if(on){patch.stop();tape.flush();perform.halt()}
+ if(on){stopRouting();tape.flush();perform.halt()}
  if(on)hold=null
  if(pending)cancel()
  desk.setBlackout(+on,now())

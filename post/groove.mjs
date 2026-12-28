@@ -103,6 +103,7 @@ export function signals(p,b,viz,sampleHit=0){
  })
 }
 const rate=48000,stepFrames=6000
+import {mapped,cycle} from './patch.mjs'
 export function motionSignals(p,b,viz,sampleHit,q,paths,light,withFilters=false){
  const step=cursor(b,p.swing),at=b*4
  const envelope=(i,l)=>{
@@ -118,12 +119,13 @@ export function motionSignals(p,b,viz,sampleHit,q,paths,light,withFilters=false)
  }
  const chord=p.keys.steps[step%16]?.notes||[]
  const extra=[Math.max(0,...chord.map(n=>n.velocity/127)),...viz.bands,viz.groove.pulse,.5-.5*Math.cos(Math.PI*2*b/q.wave),sampleHit,...paths,...light]
- const get=(i,l)=>trigger(i)?envelope(i,l):i===30?light[2]||0:extra[i-9]||0
+ const auto=cycle(q.lanes?.[2])
+ const get=(i,l)=>i===36?(auto?auto[step%auto.length]/100:0):trigger(i)?envelope(i,l):i===30?light[2]||0:i===35?light[3]||0:i>=31?q.macros[i-31].value/100:extra[i-9]||0
  return q.ports.slice(4,withFilters?10:8).map((t,i)=>{
   if(t.mode==='off')return 0
   const row=p.rows[i+4],id=sources.indexOf(row?.route)
   let x=row&&t.mode==='normal'?(id===0?get(i+4):get(id<5?id-1:id+5)*row.level/100):0
-  for(const link of t.links)x+=get(link.src,link)*link.amount/100
+  for(const link of t.links)x+=mapped(link,get(link.src,link))
   return Math.min(1,Math.max(0,x))
  })
 }
@@ -180,7 +182,7 @@ export function melodic(p,q){
     }
     return [57,60,64].map(k=>note(k,92))
   })
-  return {...s,notes,levels}
+  return {...s,notes,levels,velocityLoop:cycle(q.lanes[0]),gateLoop:cycle(q.lanes[1])}
  })
 }
 export function createGroove(audio,bus,patch={active:fresh()}){
@@ -371,7 +373,15 @@ export function createGroove(audio,bus,patch={active:fresh()}){
    },
    start(at){anchor=at;perform(prepare({pattern:live,bank:liveBank}))},
    modulation(b,viz,paths=Array(8).fill(0),light=[0,0]){
-     const values=motionSignals(live,b,viz,intensity*Math.exp(-Math.max(0,audio.currentTime-lastSample)*9),patch.active,paths,[...light,Math.max(0,...heldNotes.values())/127],true)
+     const hit=intensity*Math.exp(-Math.max(0,audio.currentTime-lastSample)*9)
+     const sensors=[light[0],light[1],Math.max(0,...heldNotes.values())/127,light[2]]
+     const values=motionSignals(live,b,viz,hit,patch.active,paths,sensors,true)
+     const fade=patch.fade
+     if(fade){
+       const mix=Math.max(0,Math.min(1,(b-fade.at)/fade.beats))
+       const old=motionSignals(live,b,viz,hit,fade.from,paths,sensors,true)
+       for(let i=0;i<values.length;i++)values[i]=old[i]+(values[i]-old[i])*mix
+     }
      for(let i=0;i<2;i++){
        const param=filters[i].frequency
        const hz=20000*Math.pow(.006,values[4+i])
