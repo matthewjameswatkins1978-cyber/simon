@@ -1,0 +1,20 @@
+# POST Ears · 0.1 — stereo analysis lab
+A standalone, zero-runtime-dependency analysis candidate for SIMON / POST, based on the audited Beta 28 branch. Nothing in the current performance desk is replaced, and Ears does not own the transport, synthesize sound, or issue show commands.
+
+## Run
+From repository root: `python3 -m http.server 8765`, then open http://localhost:8765/post/ears/ (localhost allows microphone access). Choose a stereo line input/microphone, open an authorized local recording, or run a silent diagnostic fixture. The microphone is always disconnected from audible monitoring (zero-gain sink); files are explicitly played through the browser. No audio leaves the machine. Browser audio capture may be mono depending on device/driver. Stop releases streams and workers.
+
+`node --test post/ears/ears.test.mjs`
+
+## Architecture
+- `core.mjs`: deterministic causal, bounded PCM analysis with stereo power spectra (no anti-phase cancellation), nine frequency bands, RMS/peak, centroid/flatness, stereo correlation/balance/width, causal median harmonic/percussive/residual masks, adaptive spectral flux onsets, rough tempo voting, chroma/major-minor triad estimate, and short/long energy and novelty.
+- `tap.mjs`: pass-through AudioWorklet sends bounded blocks. `worker.mjs`: analysis isolated from UI, stops on backlog rather than misrepresenting time. `lab.mjs`: local-only operator UI with a diagnostic visual.
+- Frames are versioned `post.ears.v1`, measured vs inferred fields separated. Sample frame is the end of the causal analysis window; compensate capture/window/render latency in the host using measured device evidence. The confidence values are heuristic strengths, not calibrated probabilities.
+- Listening profile currently means user-selected gain, onset threshold and silence gate (API). No band-specific source calibration model yet. The UI permits gain and threshold live.
+- Source separation is a spectral mask approximation, not named stems. No vocals, instrument identity, beat phase, downbeat, chord extensions, meter, or full structure classification claims. No ML source separator or offline song analysis/cache yet.
+
+## Integration into POST
+Attach Ears to the existing selected audio input, in parallel with the current master/room analyser, never as a mandatory insert or feedback route. Keep the existing visualiser intact until acceptance. One Ears instance per selected source, reset at source changes/seek/disconnect. The pure `createEars(options)` API accepts stereo PCM chunks with `push(left,right,callback)`; use the same data-only frame contract for any offline adapter. The optional `tempoEstimator` callback accepts onset sample indices/rate/options, matching the existing `estimateTempoFromOnsets` signature exposed by post/engine.mjs; the isolated lab intentionally has no generated engine dependency. The compact typed-array FFT here serves the hot streaming path (the existing immutable Baby Maths FFT builds frozen complex records); no replacement of SIMON's core FFT. Reuse Connect's clock and ParamRegistry for approved mappings; measured/estimated fields may drive visual depth or scene modulation, but never change clock or program-cue authority by default. Use the current single clock, worker/governor and private preview/GO boundary. On discontinuity reset; on stale data decay mappings safely per host policy. No new mandatory runtime dependency.
+
+## Qualification
+Synthetic test mixes are deterministic, original, genre-inspired DSP fixtures, not full commercial recordings nor representative of all musical practice. Tests check exact known signals and broad mixed-input behavior; they are not a claim of accurate real-world recognition. Recorded human performances, noisy room inputs, gain changes, compressed masters, Pi thermal/load and hardware capture latency must be measured independently. Real music can be auditioned using the local-track picker; do not source protected recordings externally. Test against authorized supplied music.
