@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createEars} from './core.mjs';
+import {fixture,fixtureNames} from './fixtures.mjs';
+const rate=24000;
+function run(fn,seconds=2,opt={}){let e=createEars({sampleRate:rate,windowSize:2048,hopSize:1024,...opt}),result=[];for(let s=0;s<seconds*rate;s+=1024){let l=new Float32Array(1024),r=new Float32Array(1024);for(let i=0;i<1024;i++)[l[i],r[i]]=fn((s+i)/rate);e.push(l,r,x=>result.push(x))}return result}
+const sin=(f,t)=>Math.sin(2*Math.PI*f*t);
+test('silence, finite bounded values and no invented tempo',()=>{let a=run(()=>[0,0]);assert(a.every(x=>x.silent&&!x.estimated.onset&&x.estimated.bpm===null&&x.measured.level===0));assert(!JSON.stringify(a).includes('NaN'))});
+test('stereo anti-phase does not cancel analysis',()=>{let a=run(t=>[.3*sin(220,t),-.3*sin(220,t)]).at(-1);assert(a.measured.rms>.2);assert(a.measured.correlation<-.99);assert(a.measured.width>.99);assert(a.measured.bands[2]>.6)});
+test('tonal A and low/high frequency distinguish',()=>{let a=run(t=>[.4*sin(440,t),.4*sin(440,t)]).at(-1);assert(a.estimated.chroma[9]>.85);assert(a.estimated.harmonic>a.estimated.percussive);assert(Math.abs(a.measured.centroidHz-440)<15)});
+test('left right imbalance',()=>{let a=run(t=>[.4*sin(220,t),0]).at(-1);assert(a.measured.balance<-.99);assert.equal(a.measured.correlation,null)});
+test('invalid profile and invalid blocks reject',()=>{let e=createEars();assert.throws(()=>e.setProfile({gain:100}));assert.throws(()=>e.push([1],[1,2]));assert.throws(()=>createEars({windowSize:1000}))});
+test('impulse has a greater percussive share than sustained tone',()=>{let a=run(t=>[.3*sin(440,t),.3*sin(440,t)]),b=run(t=>{let x=t%0.5<.006?.6*sin(1200,t):0;return [x,x]});assert(Math.max(...b.map(x=>x.estimated.percussive))>a.at(-1).estimated.percussive+.2)});
+test('chunking is invariant',()=>{let l=Float32Array.from({length:8192},(_,i)=>sin(120,i/rate)*.1),a=[],b=[],x=createEars({sampleRate:rate}),y=createEars({sampleRate:rate});x.push(l,l,z=>a.push(z));for(let i=0;i<l.length;i+=128)y.push(l.slice(i,i+128),l.slice(i,i+128),z=>b.push(z));assert.deepEqual(a,b)});
+for(const name of fixtureNames)test('mixed '+name,()=>{let e=createEars({sampleRate:rate,windowSize:2048,hopSize:1024}),a=[];let started=performance.now();for(let [l,r] of fixture(name,{rate}))e.push(l,r,x=>a.push(x));const elapsed=performance.now()-started;let active=a.filter(x=>!x.silent),onsets=a.filter(x=>x.estimated.onset).length,last=a.at(-1),b=a.filter(x=>x.estimated.bpm!==null).map(x=>x.estimated.bpm);assert(active.length>a.length*.6);assert(a.every(x=>Number.isFinite(x.measured.centroidHz)&&x.measured.bands.every(y=>y>=0&&y<=1)));if(['rock','electronic','funk-7','swing'].includes(name))assert(onsets>=5);if(name==='ambient')assert(a.reduce((s,x)=>s+x.estimated.harmonic,0)/a.length>.3);console.log(JSON.stringify({name,frames:a.length,onsets,medianBpm:b.length?b.sort((a,b)=>a-b)[b.length>>1]:null,finalConfidence:last.estimated.tempoConfidence,processMs:Math.round(elapsed)}))});
