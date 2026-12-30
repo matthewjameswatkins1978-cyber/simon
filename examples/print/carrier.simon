@@ -1,0 +1,63 @@
+// @print
+// The Last Carrier · offset vermilion and ultramarine
+type Mark = {
+  shape: text, x: num, y: num, x1: num, y1: num, x2: num, y2: num,
+  cx: num, cy: num, r: num, width: num, height: num, strokeWidth: num,
+  size: num, opacity: num, fill: text, stroke: text, content: text,
+  transform: text, points: list<{x:num,y:num}>
+}
+
+fn pulse(i: num) -> Mark {
+  let a = -0.85 + i * 0.19
+  scene.line(767 + 64*cos(a),201 + 64*sin(a),
+    767 + (92 + 15*sin(i*2))*cos(a),201 + (92 + 15*sin(a*2))*sin(a), "#e74826", 5)
+}
+
+on render(e: {seed: num, drift: num}) -> list<action> {
+  let blue = "#182c70"
+  let red = "#ef4326"
+  let stock = "#fff1d2"
+  let seed = 48 + floor(e.seed)
+  let feather = print.curve([120,449, 238,373,297,215,478,259,
+    584,296,482,392,382,402, 313,411,208,432,120,449])
+  let bird = print.curve([108,511, 260,415,354,283,505,230,
+    537,213,510,124,604,118, 658,113,694,157,693,217,
+    686,316,703,437,546,457, 436,475,402,416,327,433,
+    231,459,160,496,108,511])
+  let vermilion = print.group([
+    scene.circle(519,269,201,red,"none"),
+    scene.polygon(print.points([686,165,778,199,683,215]),red,"none"),
+    scene.line(520,453,483,547,red,9), scene.line(483,547,518,547,red,8),
+    scene.line(595,437,560,546,red,9), scene.line(560,546,593,546,red,8)
+  ])
+  let cobalt = print.group([
+    scene.polygon(bird,blue,"none"),
+    scene.polygon(print.points([339,398,84,478,143,486,344,432]),blue,"none"),
+    scene.polygon(print.points([363,411,145,528,353,438]),blue,"none"),
+    scene.polygon(print.points([666,162,770,199,664,210]),blue,"none"),
+    scene.polyline(print.curve([0,493,365,567,705,553,960,493]),blue,7)
+  ])
+  let cord = print.curve([753,196,799,250,867,343,815,411, 746,507,712,302,802,340,
+     910,380,853,584,752,593, 609,606,468,588,375,594])
+  [
+    print.paper(960,660,stock),
+    print.layer("Underprint", print.tint(gfx.pixel_halftone(print.points([85,87,384,87,384,331,85,331]),0.84,0.05,13,0,seed),blue)),
+    print.layer("Two drums",gfx.press_riso([{scene:vermilion,hex:red},{scene:cobalt,hex:blue}],clamp(5+e.drift,0,30),0,seed)),
+    print.layer("Cut wing",print.group([scene.polygon(feather,stock,"none")])),
+    print.layer("Flight feathers",print.tint(gfx.ink_hatch(feather,0.26,-23,9,3.3,seed),blue)),
+    print.layer("Wing fold",print.group([
+      scene.polygon(print.curve([255,391,375,296,443,243,492,290, 527,324,379,372,255,391]),blue,"none"),
+      scene.polyline(print.curve([324,361,355,344,436,283,472,303]),stock,4),
+      scene.circle(628,178,26,stock,"none"),scene.circle(634,176,15,blue,"none"),
+      scene.circle(639,170,4,stock,"none"),
+      scene.line(692,198,766,198,stock,3)
+    ])),
+    print.layer("Call",print.group(0..9 |> map(pulse))),
+    print.layer("Patch cable",print.group([
+      scene.polyline(cord,red,9),scene.rect(301,578,84,31,blue,"none"),
+      scene.rect(241,587,62,13,blue,"none"),scene.rect(255,585,5,18,stock,"none"),
+      scene.rect(361,579,5,30,stock,"none"),scene.rect(373,579,3,30,stock,"none")
+    ])),
+    print.layer("Fibre",gfx.press_paper(960,660,0.9,seed))
+  ]
+}

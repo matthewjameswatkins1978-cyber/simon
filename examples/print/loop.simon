@@ -1,0 +1,57 @@
+// @print
+// Closed Circuit · reel study in three inks
+type Mark = {
+  shape: text, x: num, y: num, x1: num, y1: num, x2: num, y2: num,
+  cx: num, cy: num, r: num, width: num, height: num, strokeWidth: num,
+  size: num, opacity: num, fill: text, stroke: text, content: text,
+  transform: text, points: list<{x:num,y:num}>
+}
+
+
+fn hole(i:num, turn:num) -> Mark {
+  let t = 1.04719755*i + turn
+  scene.circle(271+123*cos(t),252+123*sin(t),41,"#f8c84f","none")
+}
+fn spindle(i:num, turn:num) -> Mark {
+  let t = 1.04719755*i - turn + 0.48
+  scene.circle(686+123*cos(t),252+123*sin(t),41,"#e8d9fc","none")
+}
+fn pulse(i:num) -> Mark {
+  let h = 6 + 31*abs(sin(i*0.21)*cos(i*1.2))
+  scene.line(54+i*9,594-h,54+i*9,594+h,"#201532",5)
+}
+
+on render(e:{seed:num,turn:num}) -> list<action> {
+  let seed = 673+floor(e.seed)
+  let dark = "#201532"
+  let red = "#fa4220"
+  let lilac = "#e8d9fc"
+  let gold = "#f8c84f"
+  [
+    print.paper(960,660,lilac),
+    print.layer("Diagonal",print.group([
+      scene.polygon(print.points([0,0,580,0,280,552,0,552]),gold,"none"),
+      scene.rect(0,552,960,108,red,"none")
+    ])),
+    print.layer("Screen",print.tint(gfx.pixel_halftone(print.points([732,0,960,0,960,536,732,536]),0.9,0.05,18,0,seed),dark)),
+    print.layer("Transport",print.group([
+      scene.polyline(print.points([75,252,75,466,271,516,686,516,882,466,882,252]),dark,7),
+      scene.circle(96,445,25,dark,"none"),scene.circle(96,445,9,lilac,"none"),
+      scene.circle(861,445,25,dark,"none"),scene.circle(861,445,9,lilac,"none"),
+      scene.rect(384,467,189,49,dark,"none"),
+      scene.rect(402,479,11,27,lilac,"none"),scene.rect(545,479,11,27,lilac,"none"),
+      scene.circle(271,252,199,dark,"none"),scene.circle(686,252,199,dark,"none"),
+      scene.circle(686,252,187,red,"none")
+    ])),
+    print.layer("Supply",print.group(0..6 |> map_ctx(e.turn,hole))),
+    print.layer("Take up",print.group(0..6 |> map_ctx(e.turn,spindle))),
+    print.layer("Hubs",print.group([
+      scene.circle(271,252,59,red,"none"),scene.circle(271,252,18,dark,"none"),
+      scene.circle(686,252,59,dark,"none"),scene.circle(686,252,18,gold,"none"),
+      scene.polygon(print.points([850,571,850,638,916,604]),dark,"none"),
+      scene.rect(783,577,16,54,dark,"none"),scene.rect(810,577,16,54,dark,"none")
+    ])),
+    print.layer("Signal",print.group(0..78 |> map(pulse))),
+    print.layer("Stock",gfx.press_paper(960,660,1,seed))
+  ]
+}

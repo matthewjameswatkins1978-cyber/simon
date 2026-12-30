@@ -1,3 +1,7 @@
+import carrier from "../examples/print/carrier.simon";
+import receiver from "../examples/print/receiver.simon";
+import sounding from "../examples/print/sounding.simon";
+import loop from "../examples/print/loop.simon";
 import loom from "../examples/generative/loom.simon";
 import orbit from "../examples/generative/orbit.simon";
 import tide from "../examples/generative/tide.simon";
@@ -9,7 +13,7 @@ import { renderSceneDom } from "./lib/safe-dom.js";
 const $ = id => document.getElementById(id);
 const source = $("src"), prompt = $("cmd"), stage = $("stage");
 const workerURL = URL.createObjectURL(new Blob([WORKER_SOURCE], {type:"text/javascript"}));
-let worker, cancel, definitions = [], revision = 0, previous = [], future = [];
+let pressURL, workerKind, worker, cancel, definitions = [], revision = 0, previous = [], future = [];
 let audio, playing = false, start = 0, cursor = 0, cycle = 0, scheduled = 0;
 let notes = [], beats = 0, tempo = 112, shapes = [], paper = [320,220];
 const engine = createWebAudioEngine(() => audio);
@@ -102,6 +106,35 @@ function updateTempo(bpm) {
   if (playing) begin(beat);
 }
 function present(result, replace) {
+  if(result.print){
+    const {width,height,layers,count,svg}=result.print;
+    const parsed=new DOMParser().parseFromString(svg,"image/svg+xml");
+    if(parsed.documentElement.localName!=="svg" || parsed.querySelector("parsererror")) throw Error("Invalid print");
+    const picture=document.importNode(parsed.documentElement,true);
+    stage.replaceChildren(picture);
+    stop();notes=[];beats=0;shapes=layers;
+    if(!stage.dataset.sized)paper=[width,height];
+    adjust(zoom);
+    $("rail").replaceChildren();$("play").disabled=true;
+    $("info").textContent=count+" marks";
+    $("meter").textContent=layers.length+" ink layers";
+    const controls=$("controls");
+    controls.hidden=false;controls.replaceChildren();
+    for(const [key,v] of Object.entries(result.parameters)){
+      const input=document.createElement("input"),label=document.createElement("label");
+      input.type="number";input.step="any";input.value=String(v);label.textContent=key;
+      input.onchange=()=>request({operation:"run",source:source.value, parameters:{...result.parameters,[key]:input.valueAsNumber}});
+      label.append(input);controls.append(label);
+    }
+    const groups=picture.querySelectorAll("g[data-layer]");
+    for(const [i,layer] of layers.entries()){
+      const input=document.createElement("input"),label=document.createElement("label");
+      input.type="checkbox";input.checked=true;input.style.width="auto";
+      input.onchange=()=>groups[i].setAttribute("display",input.checked?"inline":"none");
+      label.append(input,layer.name);controls.append(label);
+    }
+    return;
+  }
   const {actions = [], value} = result;
   const graphics = actions.filter(a => a.effect === "graphics");
   const old = replace ? [] : shapes;
@@ -179,7 +212,10 @@ function error(code,message) { return {status:"error",error:{code,message}}; }
 function dispatch(job) {
   cancel?.();
   return new Promise(resolve => {
-    const instance = worker ??= new Worker(workerURL);
+    const printing = job.operation==="run" && /^\s*\/\/\s*@print\b/.test(job.source);
+    if (printing && !pressURL) pressURL=URL.createObjectURL(new Blob([PRINT_SOURCE],{type:"text/javascript"}));
+    if(workerKind!==printing){worker?.terminate();worker=null;workerKind=printing;}
+    const instance = worker ??= new Worker(printing?pressURL:workerURL);
     const finish = (response,kill=false) => {
       clearTimeout(timer);
       if (kill) { instance.terminate(); worker = null; }
@@ -220,7 +256,7 @@ function recall(from,to) {
 }
 async function request({operation="eval",source:text="",expectedRevision,edits,version,parameters}={}) {
   if (expectedRevision !== undefined && expectedRevision !== revision) return error("STALE_REVISION","Read state again.");
-  if (operation === "state") return {...state(),draftVersion,accepted,parameters:{...last?.parameters},profile:last?.segments?"plate":"console"};
+  if (operation === "state") return {...state(),draftVersion,accepted,parameters:{...last?.parameters},profile:last?.print?"print":last?.segments?"plate":"console"};
   if (operation === "layers") return structuredClone({shapes,notes,paper});
   if (operation === "result") return structuredClone(last);
   if (operation === "catalog") return structuredClone(catalog);
@@ -250,8 +286,9 @@ async function request({operation="eval",source:text="",expectedRevision,edits,v
     const symbol=catalog.find(c=>c.name===text);
     if(symbol) return {status:"ok",symbol:structuredClone(symbol),revision};
   }
-  if (operation==="inspect" && last?.segments) return structuredClone({status:"ok", profile:"plate",parameters:last.parameters,actions:last.actions,metrics:last.metrics});
+  if (operation==="inspect" && (last?.segments||last?.print)) return structuredClone({status:"ok", profile:last.print?"print":"plate",parameters:last.parameters,actions:last.actions,metrics:last.metrics});
   if (operation==="cartridge") {
+    if(last?.print){const r=error("PROFILE","Export print source and SVG instead of a console cartridge.");report(r);return r;}
     if(last?.segments){const r=error("PROFILE","Use the editorial pipeline to package a plate.");report(r);return r;}
     text=accepted;
   }
@@ -288,7 +325,7 @@ async function command(raw) {
   log("› "+text,"prompt");
   history.push(text);while(history.length>100||history.reduce((n,x)=>n+x.length,0)>65536)history.shift();position=history.length;
   const arg=text.slice(text.indexOf(" ")+1).trim();
-  if(text===":inspect" && last?.segments){$("inspect").click();return;}
+  if(text===":inspect" && (last?.segments||last?.print)){$("inspect").click();return;}
   if(text===":defs"){log(definitions.map(d=>d.source).join("\n")||"No definitions");return;}
   if(text===":help"){ $("guide").showModal();return; }
   if(text.startsWith(":help ")||text.startsWith(":find ")){
@@ -320,7 +357,7 @@ function cursorLabel(){
 function setSource(text){source.value=text;source.scrollTop=source.scrollLeft=0;draftVersion++;paint();}
 source.oninput=()=>{draftVersion++;paint();$("status").textContent="Edited";};
 source.onscroll=sync;source.onkeyup=source.onclick=cursorLabel;
-const sketches=[orbit,tide,bells,garden,loom,""];
+const sketches=[orbit,tide,bells,garden,loom,carrier,receiver,sounding,loop,""];
 $("examples").onchange=()=>{setSource(sketches[$("examples").selectedIndex]);if(source.value) $("run").click();else source.focus();};
 $("run").onclick=()=>request({operation:"run",source:source.value});
 $("cancel").onclick=()=>request({operation:"cancel"});
@@ -458,7 +495,7 @@ window.onpagehide=()=>{stop();cancel?.();worker?.terminate();worker=null;};
 async function init(){
   setSource(orbit);
   const inventory=await dispatch({operation:"catalog",source:"",definitions:[]});
-  catalog=inventory.catalog??[];
+  catalog=[...(inventory.catalog??[]),...PRINT_CATALOG];
   if(!draftVersion||draftVersion===1) await request({operation:"run",source:orbit});
 }
 init();

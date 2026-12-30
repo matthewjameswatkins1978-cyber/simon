@@ -1,0 +1,91 @@
+// @print
+// Sounding · a two-block maritime print
+type Mark = {
+  shape: text, x: num, y: num, x1: num, y1: num, x2: num, y2: num,
+  cx: num, cy: num, r: num, width: num, height: num, strokeWidth: num,
+  size: num, opacity: num, fill: text, stroke: text, content: text,
+  transform: text, points: list<{x:num,y:num}>
+}
+
+fn curl(i:num, depth:num) -> Mark {
+  let y = depth + i * 12
+  let d = 0.1 * i
+  scene.polyline(print.curve([-12,y, 130,y-98+6*i,243,y+98,403,y+6,
+    552,y-86,635,y-83+3*i,749,y-23, 823,y+14,910,y+10,980,y-61]),
+    "#f4eacb",2.4+1.6*sin(i*1.8))
+}
+
+fn score(i:num) -> Mark {
+  let u = i/12
+  scene.polyline(print.curve([96+14*i,345+7*i,
+    124+13*i,385+5*i,225+12*i,448+4*i,385+56*u,433-3*i]),"#103e41",3+2*u)
+}
+fn ray(i:num) -> Mark {
+  let a = 3.33+i*0.089
+  scene.line(472+152*cos(a),257+152*sin(a),472+(186+13*cos(13*a))*cos(a),257+(186+13*cos(13*a))*sin(a),"#d87532",3)
+}
+fn blow(i:num) -> Mark {
+  let a = i*2.4
+  let d = 9+sqrt(i)*8
+  let x = 247+d*cos(a)
+  let y = 106+d*sin(a)*0.66
+  scene.line(x,y,x+0.1*(x-247),y+3+rand.hash(88,i)*4,"#103e41",1.4+rand.hash(45,i)*3.5)
+}
+fn barnacle(i:num, seed:num) -> Mark {
+  let x = 154+rand.hash(seed,i)*230
+  let y = 287+rand.hash(seed+1,i)*42-0.22*(x-154)
+  scene.circle(x,y,0.7+rand.hash(seed+2,i)*1.75,"#f4eacb","none")
+}
+
+on render(e:{seed:num, tide:num}) -> list<action> {
+  let seed = 52+floor(e.seed)
+  let ink = "#103e41"
+  let gold = "#d87532"
+  let stock = "#f4eacb"
+  let tide = clamp(e.tide,-25,25)
+  let sun = print.curve([608,257,608,332,547,393,472,393,397,393,336,332,336,257,
+    336,182,397,121,472,121,547,121,608,182,608,257])
+  let whale = print.curve([64,333, 65,274,172,234,245,224, 394,179,511,235,624,323,
+    696,380,752,326,772,266, 769,212,682,229,641,135,
+    714,162,767,114,805,203, 825,119,875,139,920,92,
+    901,192,849,192,817,259, 784,453,677,483,511,459,
+    310,514,64,473,64,333])
+  let chin = print.curve([75,337, 110,344,224,407,378,382,
+    412,377,460,392,481,424, 341,489,107,457,75,337])
+  let flipper = print.curve([422,344,494,328,513,437,649,473,
+    528,511,432,438,422,344])
+  let water = print.curve([-12,488+tide,130,390+tide,243,586+tide,403,494+tide,
+    552,402+tide,635,405+tide,749,465+tide,823,502+tide,910,498+tide,980,427+tide,
+    980,513,980,601,980,690,500,690,234,690,-12,690])
+  [
+    print.paper(960,660,stock),
+    print.layer("Autumn sky", print.group(0..32 |> map(ray))),
+    print.layer("Ochre block",print.group([scene.circle(472,257,136,gold,"none")])),
+    print.layer("Sun cuts",print.tint(gfx.press_woodcut(sun,0.39,23,-6,3.9,seed),stock)),
+    print.layer("Breath",print.group(0..88 |> map(blow))),
+    print.layer("Fountain",print.group([
+      scene.polyline(print.curve([246,227,249,169,221,100,161,142]),ink,8),
+      scene.polyline(print.curve([246,225,275,125,323,103,347,161]),ink,6),
+      scene.polyline(print.curve([248,219,252,168,234,111,242,73]),ink,4),
+      scene.polyline(print.curve([236,224,225,174,190,132,170,170]),ink,3)
+    ])),
+    print.layer("Key block",print.group([
+      scene.polygon(whale,ink,ink),
+      scene.polygon(print.points([550,286,623,270,608,312,651,347,590,320]),ink,"none"),
+      scene.polygon(chin,stock,"none"),
+      scene.polyline(print.curve([80,327,129,333,252,392,360,369]),stock,4),
+      scene.circle(338,337,14,stock,"none"),scene.circle(340,337,9,ink,"none"),
+      scene.circle(344,334,3,stock,"none"),
+      scene.polyline(print.curve([303,320,334,293,358,299,377,324]),stock,3),
+      scene.polyline(print.curve([685,166,733,184,780,158,795,238]),stock,5),
+      scene.polyline(print.curve([889,135,868,172,828,160,807,238]),stock,4)
+    ])),
+    print.layer("Throat pleats",print.group(0..13 |> map(score))),
+    print.layer("Salt",print.group(0..96 |> map_ctx(seed,barnacle))),
+    print.layer("Fin",print.group([scene.style(scene.polygon(flipper,ink,stock),ink,stock,1,5)])),
+    print.layer("Cut fin",print.tint(gfx.press_woodcut(flipper,0.66,19,29,2.2,seed),stock)),
+    print.layer("Swell",print.group([scene.style(scene.polygon(water,ink,stock),ink,stock,1,7)])),
+    print.layer("Current",print.group(0..19 |> map_ctx(502+tide,curl))),
+    print.layer("Deckle",gfx.press_paper(960,660,1,seed))
+  ]
+}

@@ -122,6 +122,17 @@ try {
     report.png=image.width===512&&image.height===384&&canvas.toDataURL().startsWith("data:image/png;base64,");
     report.prompt=(await ask({operation:"define",source:"let base = 7"})).status;
     report.value=(await ask({operation:"eval",source:"base * 3"})).value;
+    report.prints=[];
+    for(const i of [5,6,7,8]){
+      const rev=(await state()).revision;
+      selected.selectedIndex=i;selected.dispatchEvent(new Event("change"));
+      for(let j=0;j<100&&(await state()).revision===rev;j++)await wait(40);
+      const r=await ask({operation:"result"});
+      const layers=document.querySelectorAll("g[data-layer]");
+      report.prints.push([r.print?.count,layers.length]);
+      document.querySelector('#controls input[type=checkbox]')?.click();
+      if(layers[0]?.getAttribute("display")!=="none")throw Error("Layer failed "+i+" "+document.getElementById("status").textContent);
+    }
     return report;
   })()`);
   if(process.argv[2]){
@@ -144,6 +155,7 @@ try {
     assert.deepEqual(trial,{count:90,distinct:8,repeat:true});
   }
   console.log(JSON.stringify(result));
+  assert.deepEqual(result.prints,[[769,8],[1646,15],[609,13],[800,8]]);
   assert.deepEqual(result.plate,[144,true,2]);
   assert.ok(result.png);assert.equal(result.value,21);
   assert.deepEqual(consoleErrors,[]);
