@@ -1,3 +1,4 @@
+import { lex, TokenKind } from "../core/lexer.js";
 import readline from "node:readline";
 import { ModuleResolver } from "../core/types.js";
 import { createSessionManager, SessionManager } from "./session.js";
@@ -16,23 +17,44 @@ export interface TerminalStepOutput {
   readonly text: string;
 }
 
-export function isBalancedInput(src: string): boolean {
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-  for (let i = 0; i < src.length; i++) {
-    const ch = src[i]!;
-    if (inString) {
-      if (escaped) escaped = false;
-      else if (ch === "\\") escaped = true;
-      else if (ch === '"') inString = false;
-      continue;
+const closing: Partial<Record<TokenKind, TokenKind>> = {
+  LPAREN: "RPAREN", LBRACE: "RBRACE", LBRACKET: "RBRACKET",
+};
+
+function inputState(src: string): "complete" | "incomplete" | "invalid" {
+  const { tokens, diagnostics } = lex(src);
+  if (diagnostics.length) return "invalid";
+  const stack: TokenKind[] = [];
+  for (const { kind } of tokens) {
+    const end = closing[kind];
+    if (end) stack.push(end);
+    else if (kind === "RPAREN" || kind === "RBRACE" || kind === "RBRACKET") {
+      if (stack.pop() !== kind) return "invalid";
     }
-    if (ch === '"') inString = true;
-    else if (ch === "{" || ch === "[" || ch === "(") depth++;
-    else if (ch === "}" || ch === "]" || ch === ")") depth = Math.max(0, depth - 1);
   }
-  return !inString && depth === 0;
+  return stack.length ? "incomplete" : "complete";
+}
+
+export function isBalancedInput(src: string): boolean {
+  return inputState(src) === "complete";
+}
+
+// Both scripted and interactive sessions must release invalid input to
+// the parser immediately. Waiting for another line cannot repair it.
+function createInputBuffer() {
+  let pending = "";
+  return (raw: string): string | undefined => {
+    const command = raw.trim();
+    if ([":cancel", ":q", ":quit", ":exit"].includes(command)) {
+      pending = "";
+      return command === ":cancel" ? "" : command;
+    }
+    pending = pending ? pending + "\n" + raw : raw;
+    if (inputState(pending) === "incomplete") return undefined;
+    const ready = pending;
+    pending = "";
+    return ready;
+  };
 }
 
 export function formatTerminalResponse(res: SessionResponse): string {
@@ -97,7 +119,7 @@ export function createTerminalCommandHandler(opts: TerminalReplOptions = {}) {
     isClosed: () => closed,
     executeLine(rawLine: string): TerminalStepOutput | null {
       const line = rawLine.trim();
-      if (line.length === 0) return null;
+      if (line.length === 0 || line.split("\n").every(part => !part.trim() || part.trimStart().startsWith("//"))) return null;
 
       if (line === ":quit" || line === ":q" || line === ":exit") {
         const res = manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, operation: "close" });
@@ -136,7 +158,7 @@ export function createTerminalCommandHandler(opts: TerminalReplOptions = {}) {
       }
       if (line.startsWith(":type ")) {
         const expr = line.slice(6).trim();
-        const res = manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, operation: "eval", arguments: { expr } });
+        const res = manager.handle({ requestId: nextId(), requestSeq: nextSeq(), sessionId, operation: "check", arguments: { expr } });
         const text = res.status === "ok" ? (res.typeString ?? "unknown") : formatTerminalResponse(res);
         return { input: line, response: res, text };
       }
@@ -156,7 +178,7 @@ export function createTerminalCommandHandler(opts: TerminalReplOptions = {}) {
         });
         const prefix = sym
           ? ""
-          : "Commands: :type <expr> | :find <q> | :help [sym] | :inspect | :refresh | :delete <name> | :undo | :redo | :export | :reset | :quit\n";
+          : "Commands: :type <expr> | :find <q> | :help [sym] | :inspect | :refresh | :delete <name> | :undo | :redo | :export | :reset | :cancel | :quit\n";
         return { input: line, response: res, text: prefix + formatTerminalResponse(res) };
       }
 
@@ -177,12 +199,11 @@ export function createTerminalCommandHandler(opts: TerminalReplOptions = {}) {
 export function runTerminalCommands(lines: readonly string[], opts: TerminalReplOptions = {}): TerminalStepOutput[] {
   const handler = createTerminalCommandHandler(opts);
   const outputs: TerminalStepOutput[] = [];
-  let buffer = "";
+  const collect = createInputBuffer();
   for (const raw of lines) {
-    buffer = buffer ? `${buffer}\n${raw}` : raw;
-    if (!isBalancedInput(buffer)) continue;
+    const buffer = collect(raw);
+    if (buffer === undefined) continue;
     const out = handler.executeLine(buffer);
-    buffer = "";
     if (out) outputs.push(out);
     if (handler.isClosed()) break;
   }
@@ -192,21 +213,20 @@ export function runTerminalCommands(lines: readonly string[], opts: TerminalRepl
 export function startTerminalRepl(opts: TerminalReplOptions = {}): void {
   const handler = createTerminalCommandHandler(opts);
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: "simon> " });
-  let buffer = "";
+  const collect = createInputBuffer();
 
-  console.log(`Simon Interactive REPL (session=${handler.sessionId}). Type :help for commands, :quit to exit.`);
+  console.log(`Simon Interactive REPL (session=${handler.sessionId}). Type :help for commands, :cancel to discard input, :quit to exit.`);
   rl.prompt();
 
   rl.on("line", (line) => {
-    buffer = buffer ? `${buffer}\n${line}` : line;
-    if (!isBalancedInput(buffer)) {
+    const buffer = collect(line);
+    if (buffer === undefined) {
       rl.setPrompt("...    ");
       rl.prompt();
       return;
     }
     rl.setPrompt("simon> ");
     const out = handler.executeLine(buffer);
-    buffer = "";
     if (out) console.log(out.text);
     if (handler.isClosed()) {
       rl.close();

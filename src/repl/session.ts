@@ -127,7 +127,7 @@ function parseDefinitionHeader(rawSource: string): { readonly ok: true; readonly
   return { ok: false, message: "Definition must begin with 'import <mod>', 'let <name> =', 'fn <name>(', 'type <Name> =', or 'on <event>('" };
 }
 
-function buildModuleSource(defs: readonly SessionDefinition[], evalExpr?: string): string {
+export function buildModuleSource(defs: readonly SessionDefinition[], evalExpr?: string): string {
   const importDecls = defs.filter((d) => d.kind === "import").map((d) => d.source);
   const topDecls = defs.filter((d) => d.kind !== "let" && d.kind !== "import").map((d) => d.source);
   const letDecls = defs.filter((d) => d.kind === "let").map((d) => d.source);
@@ -263,6 +263,7 @@ function inferExprTypeAndCheck(
 ): {
   readonly checked: CheckedProgram;
   readonly inferredType?: SimonType;
+  readonly expressionDiagnostics?: readonly Diagnostic[];
 } {
   const importDecls = defs.filter((d) => d.kind === "import").map((d) => d.source);
   const topDecls = [...importDecls, ...defs.filter((d) => d.kind !== "let" && d.kind !== "import").map((d) => d.source)];
@@ -270,8 +271,8 @@ function inferExprTypeAndCheck(
   const ctx = { manifest, libraries, ...(moduleResolver ? { moduleResolver } : {}) };
 
   // Probe inside a dummy fn/handler using block lets so check() infers __repl_probe's exact type
-  const probeLines = [...letDecls, `let __repl_probe = ${expr}`, `()`];
-  const probeSrc = [...topDecls, `fn __repl_typecheck() -> unit {\n  ${probeLines.join("\n  ")}\n}`].join("\n\n");
+  const probePrefix = [...topDecls, `fn __repl_typecheck() -> unit {\n  ${[...letDecls, "let __repl_probe = "].join("\n  ")}`].join("\n\n");
+  const probeSrc = probePrefix + expr + "\n  ()\n}";
   const probeChecked = check(probeSrc, ctx);
 
   let inferredType: SimonType | undefined;
@@ -284,12 +285,32 @@ function inferExprTypeAndCheck(
 
   // Filter out the synthetic __repl_typecheck signature mismatch if expr parsed cleanly
   if (probeChecked.status !== "valid" || !inferredType) {
-    return { checked: probeChecked, inferredType };
+    // Keep checked.source and its node spans intact. Only the diagnostics
+    // returned to expression clients use coordinates within their input.
+    const start = probePrefix.length;
+    const end = start + expr.length;
+    const expressionDiagnostics = probeChecked.diagnostics.map((d) => {
+      const span = d.span;
+      if (d.moduleId || span.moduleId || span.start < start) return d;
+      // An unfinished expression may consume the probe's trailing unit
+      // literal. Report the end of the user's text, never the wrapper.
+      const offset = Math.min(span.start, end) - start;
+      const prefix = expr.slice(0, offset);
+      const detail = span.start > end && d.code === "EMPTY_BLOCK"
+        ? { code: "EXPECTED_EXPR", message: "Expected an expression at the end of the input",
+            suggestions: ["Complete the expression after the operator"] }
+        : {};
+      return { ...d, ...detail, span: {
+        start: offset, end: Math.min(span.end, end) - start,
+        line: prefix.split("\n").length, col: offset - prefix.lastIndexOf("\n"),
+      } };
+    });
+    return { checked: probeChecked, inferredType, expressionDiagnostics };
   }
 
   const typeStr = typeToString(inferredType);
   if (typeStr === "action") {
-    const actSrc = [...topDecls, `on __repl_eval() -> list<action> {\n  ${[...letDecls, `[${expr}]`].join("\n  ")}\n}`].join("\n\n");
+    const actSrc = [...topDecls, `on __repl_eval() -> list<action> {\n  ${[...letDecls, `[${expr}\n]`].join("\n  ")}\n}`].join("\n\n");
     return { checked: check(actSrc, ctx), inferredType };
   }
 
@@ -1211,22 +1232,24 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
         const pinnedResolver = makeSnapshotResolver(current.resolvedDependencies);
 
         if (req.operation === "check") {
-          const checked =
-            expr !== undefined
-              ? inferExprTypeAndCheck(current.definitions, expr, s.manifest, s.libraries, pinnedResolver).checked
-              : checkCandidate(current.definitions, s, pinnedResolver);
+          const probe = expr === undefined ? undefined
+            : inferExprTypeAndCheck(current.definitions, expr, s.manifest, s.libraries, pinnedResolver);
+          const checked = probe?.checked ?? checkCandidate(current.definitions, s, pinnedResolver);
+          const diagnostics = probe?.expressionDiagnostics ?? checked.diagnostics;
           const idx = makeIndex(s);
           return {
             requestId: req.requestId,
             sessionId: sid,
             operation: "check",
+            ...(checked.status === "valid" && probe?.inferredType
+              ? { typeString: typeToString(probe.inferredType) } : {}),
             status: checked.status === "valid" ? "ok" : "validation_error",
             revision: current.revision,
             committed: false,
             canUndo: s.historyIndex > 0,
             canRedo: s.historyIndex < s.history.length - 1,
-            diagnostics: checked.diagnostics,
-            guidance: checked.diagnostics.map((d) => idx.diagnoseWithContract(d, undefined, current.revision)),
+            diagnostics,
+            guidance: diagnostics.map((d) => idx.diagnoseWithContract(d, undefined, current.revision)),
           };
         }
 
@@ -1333,7 +1356,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
         if (!expr || expr.trim().length === 0) {
           return errResp(req, sid, current.revision, "validation_error", "EMPTY_EXPR", "Expected expression to evaluate", s);
         }
-        const { checked, inferredType } = inferExprTypeAndCheck(
+        const { checked, inferredType, expressionDiagnostics } = inferExprTypeAndCheck(
           current.definitions,
           expr,
           s.manifest,
@@ -1342,6 +1365,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
         );
         if (checked.status !== "valid") {
           const idx = makeIndex(s);
+          const diagnostics = (expressionDiagnostics ?? checked.diagnostics).slice(0, limits.maxDiagnostics);
           return {
             requestId: req.requestId,
             sessionId: sid,
@@ -1351,8 +1375,8 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
             committed: false,
             canUndo: s.historyIndex > 0,
             canRedo: s.historyIndex < s.history.length - 1,
-            diagnostics: checked.diagnostics.slice(0, limits.maxDiagnostics),
-            guidance: checked.diagnostics.slice(0, limits.maxDiagnostics).map((d) => idx.diagnoseWithContract(d, undefined, current.revision)),
+            diagnostics,
+            guidance: diagnostics.map((d) => idx.diagnoseWithContract(d, undefined, current.revision)),
           };
         }
         const planned = plan(checked, "__repl_eval", null, null);

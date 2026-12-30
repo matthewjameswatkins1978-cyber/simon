@@ -1,0 +1,20 @@
+// Change the seed, then press Ctrl + Enter.
+fn petal(i: num, notes: list<num>) -> list<action> {
+  let a = i * 6.283185 / 24
+  let pitch = at(notes, i)
+  let radius = 62 + 19 * sin(a * 5)
+  let ink = at(["#f8c76a", "#79dfca", "#baa2fc"], i % 3)
+  let x = 160 + radius * cos(a)
+  let y = 110 + radius * sin(a)
+  [
+    console.draw_line(160, 110, x, y, ink),
+    console.draw_circle(x, y, 3 + pitch / 110, ink),
+    console.play_tone(pitch, 1, 4, "sine", 0.22)
+  ]
+}
+
+let seed = 17
+let scale = [220, 277, 330, 415, 494, 554]
+let melody = gather(scale, rand.permutation(seed, 6))
+
+0..24 |> map_ctx(cycle(melody, 24), petal) |> flatten()

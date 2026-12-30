@@ -1,5 +1,5 @@
 import { DataBoundaryError } from "../core/data.js";
-import { PureLibrary, TYPE_NUM, typeRecord } from "../core/types.js";
+import { PureLibrary, TYPE_NUM, typeList, typeRecord } from "../core/types.js";
 
 const TYPE_RAND_RES = typeRecord({ value: TYPE_NUM, seed: TYPE_NUM });
 const TYPE_PT_2D = typeRecord({ x: TYPE_NUM, y: TYPE_NUM });
@@ -34,6 +34,18 @@ function mulberryStep(seedRaw: number): { value: number; seed: number } {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   const u = (t ^ (t >>> 14)) >>> 0;
   return { value: u / 4294967296, seed: nextSeed };
+}
+
+function sample(seed: number, x: number): number {
+  let h = ((seed) ^ Math.imul(x, 0x9e3779b1)) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function checkedSeed(raw: unknown): number {
+  if (!Number.isSafeInteger(raw)) throw new DataBoundaryError("INVALID_ARGUMENT", "Expected a safe integer seed");
+  return (raw as number) >>> 0;
 }
 
 export const STD_RAND: PureLibrary = {
@@ -85,10 +97,76 @@ export const STD_RAND: PureLibrary = {
         if (!Number.isSafeInteger(seedRaw) || !Number.isSafeInteger(xRaw)) {
           throw new DataBoundaryError("INVALID_ARGUMENT", "rand.hash requires safe integer seed and x");
         }
-        let h = ((seedRaw as number) ^ Math.imul(xRaw as number, 0x9e3779b1)) >>> 0;
-        h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
-        h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
-        return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+        return sample(seedRaw as number, xRaw as number);
+      },
+    },
+    {
+      name: "rand.permutation", library: "std.rand", version: "1",
+      params: [{ name: "seed", type: TYPE_NUM }, { name: "count", type: TYPE_NUM }],
+      returnType: typeList(TYPE_NUM),
+      summary: "Shuffle indices 0..count without replacement. Apply with gather(list, indices).",
+      impl: ([seed, count], ctx) => {
+        let state = checkedSeed(seed);
+        const n = count as number;
+        if (!Number.isSafeInteger(n) || n < 0 || n > ctx.limits.maxListLength) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", "Permutation size must be an integer from 0 to maxListLength");
+        }
+        ctx.burnFuel(Math.max(1, n));
+        ctx.alloc(1);
+        const order = Array.from({ length: n }, (_, i) => i);
+        for (let i = n - 1; i > 0; i--) {
+          const r = mulberryStep(state);
+          state = r.seed;
+          const j = Math.floor(r.value * (i + 1));
+          [order[i], order[j]] = [order[j]!, order[i]!];
+        }
+        return Object.freeze(order);
+      },
+    },
+    {
+      name: "rand.weighted", library: "std.rand", version: "1",
+      params: [{ name: "seed", type: TYPE_NUM }, { name: "weights", type: typeList(TYPE_NUM) }],
+      returnType: TYPE_RAND_RES,
+      summary: "Draw a zero-based index by relative weight and return {value, seed}. Zero weights never win.",
+      impl: ([seed, raw], ctx) => {
+        const r = mulberryStep(checkedSeed(seed));
+        const weights = raw as readonly number[];
+        ctx.burnFuel(Math.max(1, 2 * weights.length));
+        let sum = 0;
+        for (const w of weights) {
+          if (w < 0 || !Number.isFinite(w)) throw new DataBoundaryError("INVALID_ARGUMENT", "Weights must be finite and non-negative");
+          sum += w;
+        }
+        if (!Number.isFinite(sum) || sum <= 0) throw new DataBoundaryError("INVALID_ARGUMENT", "Weights need a positive finite sum");
+        const target = r.value * sum;
+        let cumulative = 0, value = 0;
+        for (let i = 0; i < weights.length; i++) {
+          const w = weights[i]!;
+          if (!w) continue;
+          value = i;
+          cumulative += w;
+          if (target < cumulative) break;
+        }
+        ctx.alloc(1);
+        return Object.freeze(Object.assign(Object.create(null), { value, seed: r.seed }));
+      },
+    },
+    {
+      name: "rand.noise", library: "std.rand", version: "1",
+      params: [{ name: "seed", type: TYPE_NUM }, { name: "x", type: TYPE_NUM }],
+      returnType: TYPE_NUM,
+      summary: "Smooth seeded value noise in [0,1] through rand.hash at integer coordinates.",
+      impl: ([raw, position], ctx) => {
+        const seed = checkedSeed(raw);
+        const x = position as number;
+        const i = Math.floor(x);
+        if (!Number.isSafeInteger(i) || !Number.isSafeInteger(i + 1)) {
+          throw new DataBoundaryError("INVALID_ARGUMENT", "Noise needs two safe integer neighbours");
+        }
+        ctx.burnFuel(2);
+        const t = x - i;
+        const a = sample(seed, i);
+        return a + (sample(seed, i + 1) - a) * t * t * (3 - 2 * t);
       },
     },
     {

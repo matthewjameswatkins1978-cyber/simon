@@ -1,0 +1,52 @@
+// @print
+// Drift · suspended pigment and luminous threads
+type Mark = {
+  shape: text, x: num, y: num, x1: num, y1: num, x2: num, y2: num,
+  cx: num, cy: num, r: num, width: num, height: num, strokeWidth: num,
+  size: num, opacity: num, fill: text, stroke: text, content: text,
+  transform: text, points: list<{x:num,y:num}>
+}
+
+
+fn filament(i:num,phase:num) -> Mark {
+  let x=338+17*i
+  let a=96*sin(i*1.62+phase)
+  let b=47*cos(i*2.1+phase)
+  let y=602+110*cos(i*3.71)
+  let t=print.curve([x,266,x+a,314,x-a,330,x-43,398,x-164+b,485,x-38,568,x-210+a,y])
+  scene.style(scene.polyline(t,"#80eae4",1),"none","#8ef1ed",0.72+0.26*sin(i),2+1.3*cos(2*i))
+}
+fn lace(i:num) -> Mark {
+  let y=301+i*3
+  let x=425+44*sin(i*0.093)-i*1.6
+  scene.style(scene.circle(x+13*cos(i*0.52),y,10+7*sin(i*0.37),"none","#ffefc4"),"none","#ffefc4",0.69,1.1)
+}
+fn nerve(i:num) -> Mark {
+  let x=268+i*25
+  scene.polyline(print.curve([509,93,489+(x-490)*0.69,92, x+23,180,x,271-12*cos(i*1.06)]),"#e2faf1",0.95)
+}
+fn snow(i:num,p:num) -> Mark {
+  let x=480+480*sin(i*13.425+i*i)
+  let y=330+330*sin(i*8.76+p)
+  scene.style(scene.circle(x,y,1+1.4*abs(cos(i*23)),"#d3ffff","none"),"#d3ffff","none",0.4+0.34*sin(i),1)
+}
+on render(e:{seed:num,wetness:num,steps:num,current:num}) -> list<action> {
+  let s=179+floor(e.seed)
+  let w=clamp(0.7+e.wetness,0,1)
+  let n=clamp(9+floor(e.steps),1,24)
+  let bell=print.curve([261,263,284,29,714,32,732,252,690,312,338,330,261,263])
+  let rim=print.curve([260,263,327,229,374,304,438,270,501,227,556,293,621,269,680,243,711,272,732,252])
+  [
+    print.paper(960,660,"#08172f"),
+    print.layer("Deep water",gfx.pigment_diffuse(print.points([208,333,354,435,528,433,721,288,807,135]),960,660,"#114d82",w,16,s)),
+    print.layer("Oral arms",gfx.pigment_diffuse(print.points([442,254,472,327,386,382,369,451,306,477,555,318,559,380,511,452,553,544]),960,660,"#9461e5",w,n,s+1)),
+    print.layer("Bell",print.tint(gfx.pigment_wash(bell,0.65,6,s),"#50d0cc")),
+    print.layer("Cyan",gfx.pigment_diffuse(print.points([319,206,389,154,456,113,554,112,646,160,683,221]),960,660,"#50f6fa",w,n,s+4)),
+    print.layer("Rose",gfx.pigment_diffuse(print.points([397,216,475,192,562,203,624,215]),960,660,"#fc5593",w,n,s+2)),
+    print.layer("Tentacles",print.group(0..19 |> map_ctx(e.current,filament))),
+    print.layer("Radial canals",print.group(0..19 |> map(nerve))),
+    print.layer("Frill",print.group([scene.polyline(rim,"#f6eacf",3),scene.polyline(bell,"#a1eefa",1.6)])),
+    print.layer("Lace",print.group(0..95 |> map(lace))),
+    print.layer("Plankton",print.group(0..321 |> map_ctx(e.current,snow)))
+  ]
+}

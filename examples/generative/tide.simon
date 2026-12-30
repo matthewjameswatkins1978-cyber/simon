@@ -1,0 +1,12 @@
+// A single smooth curve controls height and pitch.
+fn swell(i: num) -> list<action> {
+  let n = rand.noise(42, i / 6)
+  let h = 12 + 164 * n
+  let color = if n > 0.5 { "#f69d85" } else { "#75ded6" }
+  [
+    console.draw_rect(10 + i * 7.5, 198 - h, 5, h, color),
+    console.play_tone(165 + 330 * n, 1, 4, "triangle", 0.18)
+  ]
+}
+
+0..40 |> map(swell) |> flatten()

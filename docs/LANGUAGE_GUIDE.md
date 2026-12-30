@@ -27,6 +27,29 @@ npm run simon -- check examples/exhibit_cross_media.simon --std
 npm run simon -- plan examples/w1_turtle_star.simon --event draw --payload '{"steps":4}'
 ```
 
+### Trying expressions in the terminal
+
+After `npm run build`, run `node dist/src/cli.js repl`. Enter each line in turn.
+
+```text
+fn beat(speed: num) -> num = speed * 2
+:type beat(speed: 3)
+beat(sped: 3)
+beat(speed: 3)
+```
+
+The type check returns `num` without evaluating the call. The misspelt argument
+produces a suggestion at line 1, column 6 of the expression. The corrected
+call returns `6`. The function stays available after the failed call.
+
+Continue unfinished brackets on another line. Use `:cancel` to discard pending
+input while keeping your definitions, or `:quit` to exit. A `//` comment lasts
+to the end of its line. Quotes and brackets in comments do not affect the prompt.
+
+For session clients, a successful `check` request with `arguments.expr` includes
+`typeString` when inferred. Diagnostic offsets inside that expression are
+zero-based and relative to the supplied text. Line and column numbers start at 1.
+
 ## 2. Operators & Precedence (Lowest to Highest)
 
 | Precedence | Operators | Meaning |

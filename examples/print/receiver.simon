@@ -1,0 +1,87 @@
+// @print
+// The Listening Hill · nocturne in brass and indigo
+type Mark = {
+  shape: text, x: num, y: num, x1: num, y1: num, x2: num, y2: num,
+  cx: num, cy: num, r: num, width: num, height: num, strokeWidth: num,
+  size: num, opacity: num, fill: text, stroke: text, content: text,
+  transform: text, points: list<{x:num,y:num}>
+}
+
+fn star(i: num, s: num) -> Mark {
+  let x = 40+880*rand.hash(s,i)
+  let y = 40+410*rand.hash(s+1,i)
+  let v = rand.hash(s+4,i)
+  scene.circle(x,y,0.35+1.65*v*v*v,"#efe2bc","none")
+}
+fn chart(i:num) -> Mark {
+  let r = 89 + i * 23
+  scene.style(scene.circle(745,149,r,"none","#d2a664"),"none","#d2a664",0.55,0.8)
+}
+fn ridge(i:num, s:num) -> {x:num,y:num} {
+  let x = i*8
+  {x,y:485+54*sin(i/14)+31*sin(i/8)-48*rand.noise(s,i/3)-10*rand.hash(s,i)}
+}
+fn brace(i:num) -> Mark {
+  let a = i/25
+  let b = 1-a
+  let x = b*b*b*242+3*b*b*a*180+3*b*a*a*490+a*a*a*668
+  let y = b*b*b*142+3*b*b*a*368+3*b*a*a*560+a*a*a*450
+  scene.line(x,y,455,296,"#151f31",1.5)
+}
+fn fir(i:num,s:num) -> Mark {
+  let x = i*6
+  let y = 608-0.00038*(x-480)*(x-480)+rand.hash(s,i)*33
+  let h = 15 + 55*rand.hash(s+1,i)
+  scene.polygon(print.points([x,y-h,x-4,y-h*0.57,x-2,y-h*0.61,x-8,y-h*0.25,
+    x-5,y-h*0.29,x-12,y+3,x+10,y+3,x+4,y-h*0.28,x+8,y-h*0.22,
+    x+2,y-h*0.61,x+4,y-h*0.58]),"#101a28","none")
+}
+on render(e: {seed:num, orbit:num}) -> list<action> {
+  let s = 137 + floor(e.seed)
+  let sky = "#142338"
+  let paper = "#f1e4bd"
+  let brass = "#eab661"
+  let peaks = concat(0..121 |> map_ctx(s,ridge), print.points([960,660,0,660]))
+  let dish = print.curve([242,142,180,368,490,560,668,450])
+  let base = print.points([348,414,426,444,485,584,262,584])
+  let landscape = print.points([0,526,96,553,200,573,310,592,435,604,631,588,780,566,960,518,960,660,0,660])
+  let a = e.orbit+2.6
+  [
+    print.paper(960,660,sky),
+    print.layer("Sidereal grid",print.group(0..12 |> map(chart))),
+    print.layer("Fixed stars",print.group(0..380 |> map_ctx(s,star))),
+    print.layer("Transit",print.group([
+      scene.circle(745,149,63,brass,"none"),scene.circle(764,132,58,sky,"none"),
+      scene.circle(745+181*cos(a),149+181*sin(a),6,paper,"none"),
+      scene.line(86,147,139,87,brass,1),scene.line(139,87,211,95,brass,1),
+      scene.line(211,95,170,163,brass,1),scene.line(170,163,86,147,brass,1),
+      scene.circle(86,147,4,paper,"none"),scene.circle(139,87,3,paper,"none"),
+      scene.circle(211,95,3,paper,"none"),scene.circle(170,163,5,paper,"none")
+    ])),
+    print.layer("Horizon",print.group([scene.polygon(peaks,"#506479",paper)])),
+    print.layer("Stone",print.tint(gfx.ink_hatch(peaks,0.28,-31,5,1.7,s),sky)),
+    print.layer("Tower",print.group([scene.polygon(base,paper,sky)])),
+    print.layer("Masonry",print.tint(gfx.ink_hatch(base,0.7,0,5.5,0.9,s),sky)),
+    print.layer("Axle",print.group([
+      scene.line(350,453,288,580,sky,8),scene.line(409,450,461,580,sky,8),
+      scene.rect(255,568,244,23,sky,"none"),scene.rect(264,571,226,3,brass,"none"),
+      scene.circle(382,434,45,sky,paper),scene.circle(382,434,34,brass,sky),
+      scene.circle(382,434,23,sky,paper),scene.circle(382,434,7,paper,"none")
+    ])),
+    print.layer("Reflector",print.group([scene.polygon(dish,paper,sky)])),
+    print.layer("Ruled steel",print.tint(gfx.ink_engrave(dish,0.02,1,35.9,2.4,s),sky)),
+    print.layer("Trusses",print.group(0..26 |> map(brace))),
+    print.layer("Focal point",print.group([
+      scene.polyline(dish,brass,2.5),
+      scene.line(242,142,564,145,paper,2),scene.line(668,450,564,145,paper,2),
+      scene.line(455,296,564,145,paper,3),scene.line(242,142,668,450,sky,10),
+      scene.line(242,142,668,450,brass,4),scene.line(556,156,574,131,brass,14),
+      scene.line(550,151,562,160,paper,3),scene.line(587,113,609,83,brass,1.4),
+      scene.line(569,109,575,83,brass,1.4),scene.line(595,131,623,116,brass,1.4)
+    ])),
+    print.layer("Treeline",print.group(0..161 |> map_ctx(s,fir))),
+    print.layer("Valley",print.group([scene.polygon(landscape,"#101a28","none"),
+      scene.rect(23,23,914,614,"none",brass),scene.rect(29,29,902,602,"none","#96754c")])),
+    print.layer("Plate grain",gfx.press_paper(960,660,0.8,s))
+  ]
+}

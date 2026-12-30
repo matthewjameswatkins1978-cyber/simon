@@ -2,6 +2,10 @@ import { BUILTINS } from "./builtins.js";
 import { describeCapabilityConstraints } from "./callables.js";
 import { CapabilityManifest, CapabilityParam, Context, DEFAULT_LIMITS, PureLibrary, typeToString } from "./types.js";
 
+function referenceLimits(limits: typeof DEFAULT_LIMITS): string {
+  return `Limits: fuel=${limits.maxFuel}, callDepth=${limits.maxCallDepth}, listLen=${limits.maxListLength}, actions=${limits.maxActions}.`;
+}
+
 function formatParam(p: CapabilityParam): string {
   const bounds = describeCapabilityConstraints(p);
   const suffix = bounds.length > 0 ? ` (${bounds.join(", ")})` : "";
@@ -22,7 +26,7 @@ export function describeCore(context: Context): string {
     "Types: `num` (finite IEEE-754), `bool`, `text`, `unit` (`()`), `action`, `list<T>`, `{ k: T }`, `Option<T>` (`Some(v)|None`), `Outcome<T>` (`Ok(v)|Err(m)`).",
     "Syntax: `fn f(p: T = d) -> R = expr` | `{ let { a } = r; expr }`, `type V = A | B { x: num }`, `match v { ... }`, `if c { ... } else { ... }`, `0..n`, `v @ 1/4r`, `x |> f(y)`, `?hole`.",
     "Modules: `module id`, `import id [@ \"sha256:...\"] [as alias]`, `export type|fn`.",
-    `Limits: fuel=${limits.maxFuel}, callDepth=${limits.maxCallDepth}, listLen=${limits.maxListLength}, actions=${limits.maxActions}.`,
+    referenceLimits(limits),
     `Active capabilities: ${capNames.length > 0 ? capNames.join(", ") : "(none)"}`,
     ...(libNames.length > 0 ? [`Active pure libraries: ${libNames.join(", ")}`] : []),
   ].join("\n");
@@ -47,20 +51,20 @@ export function describe(context: Context): string {
     "",
     "## Rules",
     "- Types: `num` (finite; `-0`->`0`; `/0`/non-finite fail), `bool`, `text`, `unit` (`()`), `action`, `list<T>`, `{ k: T }`, `Option<T>` (`Some(v)|None`), `Outcome<T>` (`Ok(v)|Err(m)`).",
-    "- No implicit coercion, truthiness, null, mutation, loops, recursion, or closures.",
+    "- No coercion, null, mutation, loops, recursion or closures.",
     "- Ops: `+ - * / %`, `++` (text), `..` (range), `@` (`hold`), `== != < <= > >=`, `&& || !`, `|>` (pipe).",
     "- Literals/bindings: `1/4r`, `{ a, b: x }`, `{ ..s, a: x }`, `let { a, b: x } = r`, `if c { ... } else { ... }`.",
     "- Variants/match: `type S = C { r: num } | D`; `C { r: 5 }`; `match s { C { r } => r, D => 0 }` (exhaustive).",
-    "- Calls/decls: `fn f(p: T, q: T = d) -> R = e`, `on ev(...) -> R { ... }`; named args work on fns, libs, built-ins, and capabilities.",
+    "- Calls/decls: `fn f(p: T, q: T = d) -> R = e`, `on ev(...) -> R { ... }`; calls accept named arguments.",
     "- Modules: `module id`, `import id [@ \"sha256:...\"] [as alias] [{ sym [as l] }]`, `export type|fn` (private default).",
     "- Holes: `?name` checks statically; incomplete programs cannot `plan()`.",
-    `- Limits: fuel=${limits.maxFuel}, callDepth=${limits.maxCallDepth}, listLen=${limits.maxListLength}, actions=${limits.maxActions}.`,
+    "- " + referenceLimits(limits),
     "",
-    "## Built-ins (pass named `fn` to combinators; `Option`/`Outcome` helpers short-circuit)",
+    "## Built-ins (use named functions for callbacks)",
     ...builtins,
     ...(pureFns.length > 0 ? ["", "## Active Pure Libraries", ...pureFns] : []),
     "",
-    "## Active Capabilities (construct immutable `action` values)",
+    "## Active Capabilities",
     ...(caps.length > 0 ? caps : ["- (none)"]),
     "",
     "## Example",

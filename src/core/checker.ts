@@ -76,26 +76,35 @@ export function isCheckedProgramAuthentic(cp: CheckedProgram): boolean {
   return VALID_CHECKED_PROGRAMS.has(cp);
 }
 
-function levenshtein(a: string, b: string): number {
-  const dp = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
-  for (let i = 0; i <= a.length; i++) dp[i]![0] = i;
-  for (let j = 0; j <= b.length; j++) dp[0]![j] = j;
+// Score short names only. Three rolling rows count adjacent swaps
+// as one edit without allocating a matrix for every candidate.
+function typoDistance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  let older: number[] = [], row: number[] = [];
   for (let i = 1; i <= a.length; i++) {
+    row[0] = i;
     for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      dp[i]![j] = Math.min(dp[i - 1]![j]! + 1, dp[i]![j - 1]! + 1, dp[i - 1]![j - 1]! + cost);
+      row[j] = Math.min(prev[j]! + 1, row[j - 1]! + 1,
+        prev[j - 1]! + Number(a[i - 1] !== b[j - 1]));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        row[j] = Math.min(row[j]!, older[j - 2]! + 1);
+      }
     }
+    [older, prev, row] = [prev, row, older];
   }
-  return dp[a.length]![b.length]!;
+  return prev[b.length]!;
 }
 
 function closestNames(target: string, candidates: Iterable<string>): string[] {
+  if (target.length > 128) return [];
+  const limit = Math.min(3, Math.max(1, Math.floor(target.length / 2)));
   const scored: { name: string; d: number }[] = [];
-  for (const name of candidates) {
-    const d = levenshtein(target, name);
-    if (d <= Math.max(2, Math.floor(target.length / 2))) scored.push({ name, d });
+  for (const name of new Set(candidates)) {
+    if (Math.abs(target.length - name.length) > limit) continue;
+    const d = typoDistance(target, name);
+    if (d <= limit) scored.push({ name, d });
   }
-  scored.sort((a, b) => a.d - b.d || a.name.localeCompare(b.name));
+  scored.sort((a, b) => a.d - b.d || (a.name < b.name ? -1 : 1));
   return scored.slice(0, 3).map((s) => s.name);
 }
 
@@ -1242,6 +1251,7 @@ function checkSingleModule(params: {
         }
         return TYPE_HOLE;
       }
+      case "scan":
       case "fold": {
         const listT = expectListArg(0);
         const initT = checkArg(1, undefined);
@@ -1250,20 +1260,21 @@ function checkSingleModule(params: {
           expectType(initT, fnSig.params[0]!.type, argSpan(1), scope);
           if (listT?.kind === "list") expectType(listT.item, fnSig.params[1]!.type, argSpan(0), scope);
           expectType(fnSig.returnType, fnSig.params[0]!.type, argSpan(2), scope);
-          return fnSig.returnType;
         }
-        return initT;
+        const result = fnSig?.returnType ?? initT;
+        return callee === "scan" ? typeList(result) : result;
       }
       case "repeat":
         expectType(checkArg(0, TYPE_NUM), TYPE_NUM, argSpan(0), scope);
         return typeList(checkArg(1, undefined));
+      case "interleave":
       case "concat": {
         const a = expectListArg(0);
         const b = expectListArg(1);
         if (!a || !b) return TYPE_HOLE;
         const u = unifyTypes(a, b);
         if (!u) {
-          err("TYPE_MISMATCH", `Cannot concat '${typeToString(a)}' and '${typeToString(b)}'`, span, {
+          err("TYPE_MISMATCH", `Cannot ${callee} '${typeToString(a)}' and '${typeToString(b)}'`, span, {
             expected: typeToString(a),
             found: typeToString(b),
           });
@@ -1320,6 +1331,12 @@ function checkSingleModule(params: {
       case "len":
         expectListArg(0);
         return TYPE_NUM;
+      case "gather": {
+        const list = expectListArg(0);
+        const indices = typeList(TYPE_NUM);
+        expectType(checkArg(1, indices), indices, argSpan(1), scope);
+        return list ?? TYPE_HOLE;
+      }
       case "at": {
         const a = expectListArg(0);
         expectType(checkArg(1, TYPE_NUM), TYPE_NUM, argSpan(1), scope);
@@ -1465,20 +1482,6 @@ function checkSingleModule(params: {
         }
         return TYPE_BOOL;
       }
-      case "interleave": {
-        const a = expectListArg(0);
-        const b = expectListArg(1);
-        if (!a || !b) return TYPE_HOLE;
-        const u = unifyTypes(a, b);
-        if (!u) {
-          err("TYPE_MISMATCH", `Cannot interleave '${typeToString(a)}' and '${typeToString(b)}'`, span, {
-            expected: typeToString(a),
-            found: typeToString(b),
-          });
-          return a;
-        }
-        return u;
-      }
       case "zip_with": {
         const a = expectListArg(0);
         const b = expectListArg(1);
@@ -1489,18 +1492,6 @@ function checkSingleModule(params: {
           return typeList(fnSig.returnType);
         }
         return TYPE_HOLE;
-      }
-      case "scan": {
-        const a = expectListArg(0);
-        const initT = checkArg(1, undefined);
-        const fnSig = checkNamedFnArg(argExprAt(2), scope, 2);
-        if (fnSig) {
-          expectType(initT, fnSig.params[0]!.type, argSpan(1), scope);
-          if (a?.kind === "list") expectType(a.item, fnSig.params[1]!.type, argSpan(0), scope);
-          expectType(fnSig.returnType, fnSig.params[0]!.type, argSpan(2), scope);
-          return typeList(fnSig.returnType);
-        }
-        return typeList(initT);
       }
       default:
         return TYPE_HOLE;
@@ -2302,13 +2293,18 @@ function checkSingleModule(params: {
 
     if (namedArgs) {
       const paramNames = formalParams.map((p) => p.name);
+      const supplied = new Set(namedArgs.map((arg) => arg.name));
+      const available = paramNames.filter((name, i) => bindings[i] === null && !supplied.has(name));
       for (let ni = 0; ni < namedArgs.length; ni++) {
         const na = namedArgs[ni]!;
         const pIdx = formalParams.findIndex((p) => p.name === na.name);
         if (pIdx < 0) {
           hasErr = true;
           err("UNKNOWN_NAMED_ARG", `Unknown parameter '${na.name}' for '${calleeName}'`, na.span, {
-            suggestions: [`Valid parameters: ${paramNames.join(", ")}`],
+            suggestions: [
+              ...closestNames(na.name, available).map((name) => `Did you mean '${name}:'?`),
+              `Valid parameters: ${paramNames.join(", ")}`,
+            ],
           });
           if (!skipTypeCheck) checkExpr(na.value, scope, undefined, depth + 1);
           continue;

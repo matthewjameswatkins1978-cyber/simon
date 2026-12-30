@@ -22,21 +22,7 @@ await esbuild.build({
   platform: "browser",
 });
 
-await esbuild.build({
-  entryPoints: ["exhibit/repl.ts"],
-  outfile: "exhibit/repl.bundle.js",
-  bundle: true,
-  format: "esm",
-  platform: "browser",
-});
-
-await esbuild.build({
-  entryPoints: ["exhibit/repl-worker.ts"],
-  outfile: "exhibit/repl-worker.bundle.js",
-  bundle: true,
-  format: "esm",
-  platform: "browser",
-});
+await import("./build-repl.mjs");
 
 await esbuild.build({
   entryPoints: ["exhibit/console.ts"],

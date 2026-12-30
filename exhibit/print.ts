@@ -1,0 +1,144 @@
+import { diffuse } from "./diffusion.js";
+import { PIGMENT_FUNCTIONS } from "../src/baby/graphics/pigment.js";
+import { studies } from "./print-studies.js";
+// Optional, authoring-only press. The only host effects are in-memory paper and layers.
+import { check, plan, TYPE_NUM, TYPE_TEXT, typeList, typeToString } from "../src/core/index.js";
+import type { CapabilityContract, PureLibrary, SimonValue } from "../src/core/types.js";
+import { createManifest } from "../src/host/registry.js";
+import { run } from "../src/host/runner.js";
+import { ALL_STD_LIBRARIES } from "../src/stdlib/index.js";
+import { INK_FUNCTIONS } from "../src/baby/graphics/ink.js";
+import { PRESS_FUNCTIONS, screenContract } from "../src/baby/graphics/press.js";
+import { halftoneContract } from "../src/baby/graphics/pixel.js";
+import { TYPE_PT, TYPE_SCENE, TYPE_SCENE_EL, mkScene, mkEl, assertElementCount } from "../src/baby/graphics/element.js";
+import { sceneBody, wrapSvg, esc } from "../src/baby/graphics/svg.js";
+import type { SceneRec } from "../src/baby/graphics/svg.js";
+import { assertHex } from "../src/baby/graphics/color.js";
+
+const stock: PureLibrary = {
+  id:"baby.graphics", version:"1", functions:[
+    ...INK_FUNCTIONS, ...PIGMENT_FUNCTIONS, diffuse, ...PRESS_FUNCTIONS.map(f=>f.name==="gfx.press_screen"?screenContract("2"):f), halftoneContract("2")
+  ]
+};
+// Compact coordinates for hand-drawn silhouettes and open paths.
+// Flatten each cubic to 16 chords, bounded by the scene point ceiling.
+const paths = (["points","curve"] as const).map(kind => ({
+  name:"print."+kind, library:"std.print", version:"1",
+  params:[{name:"coordinates",type:typeList(TYPE_NUM)}],
+  returnType:typeList(TYPE_PT),
+  summary:kind==="curve" ? "Start x,y then cubic segments (control 1, control 2, endpoint), up to 15 segments."
+    : "Turn flat x,y pairs into 1 to 256 points.",
+  impl:([raw]:readonly SimonValue[],ctx:import("../src/core/types.js").PureFnContext)=>{
+    const v=raw as readonly number[], cubic=kind==="curve";
+    const n=cubic?1+(v.length-2)/6*16:v.length/2;
+    if(n<(cubic?2:1)||n>256||(cubic?(v.length-2)%6:v.length%2))throw Error("Invalid "+kind+" coordinates");
+    ctx.burnFuel(n*3);ctx.alloc(n+1);
+    const pts=[];
+    for(let i=0;i<v.length;i+=cubic&&i?6:2){
+      if(!cubic||!i){pts.push(Object.freeze({x:v[i]!,y:v[i+1]!}));continue;}
+      for(let j=1;j<=16;j++){
+        const t=j/16,u=1-t;
+        const axis=(k:number)=>u*u*u*v[k-2]!+3*u*u*t*v[k]!+3*u*t*t*v[k+2]!+t*t*t*v[k+4]!;
+        pts.push(Object.freeze({x:axis(i),y:axis(i+1)}));
+      }
+    }
+    return Object.freeze(pts) as SimonValue;
+  }
+}));
+const tools: PureLibrary = {
+  id:"std.print", version:"1", functions:[
+    ...paths,
+    { name:"print.tint",library:"std.print",version:"1",params:[{name:"scene",type:TYPE_SCENE},{name:"ink",type:TYPE_TEXT}],
+      returnType:TYPE_SCENE,summary:"Re-ink visible strokes and fills without changing opacity or geometry.",
+      impl:([raw,color],ctx)=>{
+        const scene=raw as unknown as SceneRec;
+        const ink=assertHex(color,"ink");
+        assertElementCount(scene.elements.length,"print.tint");
+        ctx.burnFuel(scene.elements.length+1);ctx.alloc(scene.elements.length+1);
+        return mkScene("none",scene.elements.map(e=>mkEl({...e,
+          fill:e.fill==="none"?"none":ink,stroke:e.stroke==="none"?"none":ink})));
+      }
+    },
+    { name:"print.group",library:"std.print",version:"1",params:[{name:"marks",type:typeList(TYPE_SCENE_EL)}],
+      returnType:TYPE_SCENE,summary:"Make a transparent scene from a list of marks.",
+      impl:([raw],ctx)=>{
+        const marks=raw as readonly SimonValue[];
+        assertElementCount(marks.length,"print.group");
+        ctx.burnFuel(marks.length+1);ctx.alloc(1);
+        return mkScene("none",marks);
+      }
+    }
+  ]
+};
+const contracts: CapabilityContract[]=[
+  {name:"print.paper",version:"1",effect:"graphics",description:"Begin a sheet with dimensions and paper colour.",result:"action",
+    parameters:[{name:"width",type:TYPE_NUM,integer:true,min:1,max:1600},{name:"height",type:TYPE_NUM,integer:true,min:1,max:1600},{name:"color",type:TYPE_TEXT,format:"hex_color"}]},
+  {name:"print.layer",version:"1",effect:"graphics",description:"Lay the scene's marks over the paper, ignoring its background.",result:"action",
+    parameters:[{name:"name",type:TYPE_TEXT,maxLength:64},{name:"scene",type:TYPE_SCENE}]}
+];
+const manifest=createManifest(contracts);
+const libraries=[...ALL_STD_LIBRARIES,stock,tools];
+const limits={maxFuel:1500000,maxAllocations:80000,maxActions:33,maxActionPayloadBytes:2000000,maxAstNodes:6000};
+const compact=(type: typeof TYPE_NUM):string=>type===TYPE_SCENE?"Scene":type===TYPE_SCENE_EL?"Mark":
+  type.kind==="list"?"list<"+compact(type.item)+">":typeToString(type).replaceAll(typeToString(TYPE_SCENE),"Scene");
+export const printCatalog = [
+  ...[stock,tools].flatMap(l=>l.functions.map(f=>({name:f.name,profile:"print",exampleId:studies.find(a=>a.name===f.name)?.id,summary:f.summary,version:f.version,module:l.id,
+    signature:f.name+"("+f.params.map(p=>p.name+": "+compact(p.type)).join(", ")+") -> "+compact(f.returnType)}))),
+  ...contracts.map(c=>({name:c.name,profile:"print",summary:c.description,version:c.version,module:"cap.print",effect:c.effect,
+    signature:c.name+"("+c.parameters.map(p=>p.name+": "+compact(p.type)).join(", ")+") -> action"}))
+];
+
+export function proof(source:string, supplied:Record<string,number>={}) {
+  const c=check(source,{manifest,libraries,limits});
+  if(c.status!=="valid")return {status:"validation_error",diagnostics:c.diagnostics};
+  const handler=c.handlers.get("render");
+  if(!handler||handler.stateType||(handler.eventType&&handler.eventType.kind!=="record"))throw Error("Use on render() or a numeric event record");
+  const parameters:Record<string,number>=Object.create(null);
+  if(!supplied || typeof supplied!=="object" || Array.isArray(supplied))throw Error("Expected named numeric controls");
+  if(handler.eventType?.kind==="record"){
+    const fields=Object.entries(handler.eventType.fields);
+    if(fields.length>16)throw Error("Up to 16 controls");
+    for(const [key,t] of fields){
+      const value=Object.hasOwn(supplied,key)?supplied[key]!:0;
+      if(t.kind!=="num"||!Number.isFinite(value))throw Error("Expected numeric control "+key);
+      parameters[key]=value;
+    }
+  }
+  for(const key of Object.keys(supplied)){
+    if(!Object.hasOwn(parameters,key))throw Error("Unknown control "+key+". Available: "+Object.keys(parameters).join(", "));
+  }
+  const p=plan(c,"render",handler.eventType?parameters:null);
+  if(!p.ok)return {status:"validation_error",error:p.error};
+  let width=0,height=0,count=0;
+  const layers:{name:string;marks:number}[]=[], body:string[]=[];
+  const result=run(p,manifest,{allowedCapabilities:new Set(contracts.map(c=>c.name)),allowedEffects:new Set(["graphics"]),
+    maxActions:limits.maxActions,maxPayloadBytes:limits.maxActionPayloadBytes},{
+    "print.paper":([w,h,color])=>{
+      if(width)throw Error("One paper per print");
+      width=w as number;height=h as number;
+      body.push('<rect width="100%" height="100%" fill="'+assertHex(color,"paper")+'"/>');
+      return "ok";
+    },
+    "print.layer":([name,value])=>{
+      if(!width)throw Error("Begin with print.paper");
+      const layer=value as unknown as SceneRec;
+      if(layer.kind!=="scene"||!String(name).trim()||layers.some(l=>l.name===name))throw Error("Use a scene and a unique layer name");
+      assertElementCount(layer.elements.length,"layer");
+      count+=layer.elements.length;
+      if(count>3500)throw Error("Sheet exceeds 3500 marks");
+      for(const e of layer.elements){
+        for(const ink of [e.fill,e.stroke])if(ink!=="none")assertHex(ink,"paint");
+        if(typeof e.transform!=="string"||!/^(?:(?:translate|rotate|scale|matrix)\([0-9eE.+, \-]+\)\s*)*$/.test(e.transform))throw Error("Invalid transform");
+        if((e.points as unknown[]).length>256)throw Error("Too many points");
+      }
+      layers.push({name:name as string,marks:layer.elements.length});
+      body.push('<g data-layer="'+esc(name as string)+'">',...sceneBody(layer,width,height,false),"</g>");
+      return "ok";
+    }
+  });
+  if(result.status!=="ok"||!width||!layers.length)throw Error(result.error||result.violations.join(", ")||"Expected paper and named layers");
+  const svg=wrapSvg(width,height,body,1300000);
+  return {status:"ok",operation:"print",parameters,print:{svg,width,height,layers,count},metrics:p.metrics,
+    actions:p.actions.map(a=>({capability:a.capability,index:a.index,name:a.capability==="print.layer"?a.args[0]:"paper"})),
+    actionSpans:p.actionSpans,definitions:[]};
+}

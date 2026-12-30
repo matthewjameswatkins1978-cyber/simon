@@ -1,0 +1,16 @@
+// A woven plate. Vary the turn or phase in the output panel.
+type Thread = { turn: num, phase: num }
+
+fn thread(i: num, p: Thread) -> action {
+  let a = i * 6.283185 / 144
+  let b = a * p.turn + p.phase
+  let radius = 88 + 8 * sin(a * 6)
+  let ink = if i % 3 == 0 { "#f8bf70" } else { "#64b9c0" }
+  gfx.segment(radius * cos(a), radius * sin(a),
+    60 * cos(b), 60 * sin(b), ink, 0.42)
+}
+
+on render(e: Thread) -> list<action> {
+  let turn = 3 + clamp(e.turn, -2, 9)
+  0..144 |> map_ctx({turn, phase: e.phase}, thread)
+}
