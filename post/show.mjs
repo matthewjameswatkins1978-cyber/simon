@@ -2,6 +2,7 @@ import {prepareStudio} from './studio-file.mjs'
 import {clipFor} from './film.mjs'
 import {initialFX,restoreFX} from './living.mjs'
 import {decodeLocal} from './materials.mjs'
+import {restoreOptical} from './optical.mjs'
 const requireValue=(ok,msg)=>{if(!ok)throw Error(msg)}
 function normalized(v){
  requireValue(Number.isFinite(v)&&v>=0&&v<=1,'Invalid mix or opacity')
@@ -13,7 +14,7 @@ function cleanLook(raw,assets){
  const b=raw.b===undefined?'tide':raw.b
  const inkA=raw.inkA===undefined?false:raw.inkA,inkB=raw.inkB===undefined?true:raw.inkB
  requireValue(assets.get(b)?.frames&&typeof inkA==='boolean'&&typeof inkB==='boolean','Invalid deck source')
- return {b,inkA,inkB,fxA:restoreFX(raw.fxA===undefined?initialFX:raw.fxA),clipB:clipFor(raw.clipB,assets.get(b).frames.length),clip:clipFor(raw.clip,assets.get(raw.a).frames.length),fx:restoreFX(raw.fx),a:raw.a,overlay:raw.overlay,opacity:normalized(raw.opacity)}
+ return {b,inkA,inkB,optical:restoreOptical(raw.optical),fxA:restoreFX(raw.fxA===undefined?initialFX:raw.fxA),clipB:clipFor(raw.clipB,assets.get(b).frames.length),clip:clipFor(raw.clip,assets.get(raw.a).frames.length),fx:restoreFX(raw.fx),a:raw.a,overlay:raw.overlay,opacity:normalized(raw.opacity)}
 }
 export function snapshot(live,work,mix,previewMix,sound,direction,assets,slots=[],directionB=1){
  const ids=new Set([live.a,live.b,live.overlay,work.a,work.b,work.overlay,sound])
@@ -67,3 +68,4 @@ export async function stageShow(files,assets,audio,progress){
      sound:show.sound,directionB:show.directionB??1,direction:show.direction,mix:normalized(show.mix),previewMix:normalized(show.previewMix)}
  }catch(e){release();throw e}
 }
+

@@ -13,6 +13,7 @@ import {createVisualiser} from './visualiser.mjs'
 import {initialFX,names,label,surface,morphAt,advanceAt,phaseAt,prepareFX,restoreFX} from './living.mjs'
 import {snapshot,download,stageShow} from './show.mjs'
 import {decodeLocal} from './materials.mjs'
+import {opticalDefault,restoreOptical,opticalPreset,sameOptical,printOptical,describeFrame} from './optical.mjs'
 import {SharedClock,ParamRegistry,PerformanceConsole,makeRat,materialFieldCreate,materialStep} from './engine.js'
 import {Governor} from './governor.mjs'
 import {port,humanCommands} from './contract.mjs'
@@ -176,7 +177,7 @@ const artSide=()=>editSide||'b',mediaSide=()=>editSide||'a'
 const privateFx=()=>fxOf(work,artSide())
 const liveFx=()=>fxOf(live,artTarget)
 const filmDirection=()=>filmTarget==='a'?direction:transportB.direction
-const cloneLook=look=>({...look,fx:restoreFX(look.fx),fxA:restoreFX(look.fxA)})
+const cloneLook=look=>({...look,fx:restoreFX(look.fx),fxA:restoreFX(look.fxA),optical:restoreOptical(look.optical)})
 function sourceName(look,side){
  return usesInk(look,side)?title(fxOf(look,side)):assets.get(look[side])?.name||'Media'
 }
@@ -203,7 +204,7 @@ function route(side,id){
  }
  return chooseVisual(id,side)
 }
-let live={b:'tide',inkA:false,inkB:true,fxA:{...initialFX,from:'field_flow',to:'field_phyllotaxis'},clipB:whole,clip:whole,a:'tide',overlay:'',opacity:.65,fx:initialFX},work={...live},sound='pulse',workRevision=0
+let live={b:'tide',inkA:false,inkB:true,fxA:{...initialFX,from:'field_flow',to:'field_phyllotaxis'},clipB:whole,clip:whole,a:'tide',overlay:'',opacity:.65,fx:initialFX,optical:opticalDefault},work={...live},sound='pulse',workRevision=0
 const factoryLook=structuredClone(live)
 let slots=Array(4).fill(null),tray,syncFilm,grid=4,hold=null
 function slotAction(action,n){
@@ -635,7 +636,7 @@ function paint(b){
  ctx.lineWidth=2.8;ctx.stroke()
  }
 }
-const main=target(),preview=target(),held=target(),outgoing=target(),effect=target()
+const main=target(),preview=target(),held=target(),outgoing=target(),effect=target(),opticalSource=target()
 const analysis=[0,0,0],probe=document.createElement('canvas')
 probe.width=16;probe.height=9
 const scan=probe.getContext('2d',{willReadFrequently:true})
@@ -720,7 +721,7 @@ const fxKeys=Object.keys(initialFX)
 function matchesProgram(v){
  return !hold&&sameClip(work.clip,live.clip)&&!desk.consoleState.blackoutLevel&&!desk.consoleState.visualFrozen&&previewMix===v&&
    work.a===live.a&&work.b===live.b&&work.inkA===live.inkA&&work.inkB===live.inkB&&sameClip(work.clipB,live.clipB)&&work.overlay===live.overlay&&work.opacity===live.opacity&&
-   fxKeys.every(k=>work.fx[k]===live.fx[k]&&work.fxA[k]===live.fxA[k])
+   sameOptical(work.optical,live.optical)&&fxKeys.every(k=>work.fx[k]===live.fx[k]&&work.fxA[k]===live.fxA[k])
 }
 function channelFrame(look,side,b,renderArt){
  const ink=usesInk(look,side),fx=fxOf(look,side)
@@ -734,13 +735,24 @@ function channelFrame(look,side,b,renderArt){
  const frame=layer?filmBlend(chordFilm,frames,bed,playingSlices):bed
  return ink?renderArt(fx,inkBeat,frame,fx.cycle==='music'?viz.state:null):frame
 }
-function draw(c,v,look,b,renderArt){
+function drawRaw(c,v,look,b,renderArt){
  c.fillStyle='black';c.fillRect(0,0,640,360)
  if(v<1)c.drawImage(channelFrame(look,'a',b,renderArt),0,0)
  if(v>0){
    c.globalAlpha=v;c.drawImage(channelFrame(look,'b',b,renderArt),0,0);c.globalAlpha=1
  }
  if(look.overlay){c.globalAlpha=look.opacity;c.drawImage(assets.get(look.overlay).frames[0],0,0);c.globalAlpha=1}
+}
+// Same cue-owned look is used for Preview, Program and outgoing dissolve.
+function draw(c,v,look,b,renderArt){
+ const config=look.optical??opticalDefault
+ if(config.preset==='off'){drawRaw(c,v,look,b,renderArt);return}
+ drawRaw(opticalSource,v,look,b,renderArt)
+ const side=v<.5?'a':'b',asset=usesInk(look,side)?null:assets.get(look[side])
+ // Existing analyser only: no second analyser or tempo authority. Ears is a later adapter.
+ const [low,mid,high]=viz.state.bands
+ const input=source?{energy:(low+mid+high)/3,attack:viz.state.groove.pulse,brightness:high,texture:0,width:0}:{}
+ printOptical(c,opticalSource.canvas,config,now()/1000,input,asset?.optical??null)
 }
 function render(force=false){
  try{compose(force)}
@@ -1009,8 +1021,17 @@ function setBlack(on){
  }
  rev++;syncControls();render(true)
 }
+function syncOptical(){
+ if(!ui)return
+ const o=work.optical??opticalDefault
+ $('opticalPreset').value=o.preset;$('opticalWarpMode').value=o.warpMode
+ $('opticalWarpMode').disabled=o.preset==='off'
+ for(const key of ['wear','warp','exposure','graft','response']){
+  const slider=$('optical-'+key);slider.value=Math.round(o[key]*100);slider.disabled=o.preset==='off'
+ }
+}
 function syncControls(){
- vizSync();syncArt()
+ vizSync();syncArt();syncOptical()
  $('freeze').setAttribute('aria-pressed',desk.consoleState.visualFrozen)
  $('freeze').textContent=desk.consoleState.visualFrozen?'Release':'Freeze'
  $('mute').setAttribute('aria-pressed',muted);$('mute').textContent=muted?'Unmute':'Mute audio'
@@ -1196,6 +1217,12 @@ const actions={
  freeze,save:saveShow,open:openShow,cut:()=>arm(previewMix,true),
  import:ingest,deck:id=>chooseVisual(id,'a'),layer:id=>chooseVisual(id,'overlay'),
  sound:chooseAudio,remove:removeAsset,
+ optical(value){
+   if(!ready||viz.state.on)return receipt('optical','refused','Return to the desk with prepared media')
+   work={...work,optical:restoreOptical(value)};workRevision++;rev++;dirty=true
+   syncOptical();render(true)
+   return receipt('optical','applied','Private optical look · '+work.optical.preset)
+ },
  opacity(value){work={...work,opacity:value};workRevision++;dirty=true;cueControls()},
  preview(value){workRevision++;previewMix=value;syncControls();dirty=true;if(!source)render(true)},
  arm:()=>arm(previewMix),
@@ -1310,6 +1337,9 @@ function attach(){
      $(usesInk(work,side)?'artTab':'mediaTab').click()
    }
  }
+ $('opticalPreset').onchange=e=>send('optical',opticalPreset(e.target.value,(work.optical??opticalDefault).seed))
+ $('opticalWarpMode').onchange=e=>send('optical',{...(work.optical??opticalDefault),warpMode:e.target.value})
+ for(const key of ['wear','warp','exposure','graft','response'])$('optical-'+key).onchange=e=>send('optical',{...(work.optical??opticalDefault),[key]:Number(e.target.value)/100})
  $('layer').onchange=e=>send('layer',e.target.value)
  $('alpha').oninput=e=>send('opacity',+e.target.value/100)
  $('sound').onchange=e=>send('selectLoop',e.target.value)
@@ -1481,7 +1511,7 @@ async function prepare(){
  stats.uniqueFrames=seen.size
  }finally{URL.revokeObjectURL(url);v.removeAttribute('src');v.load()}
  stats.prepMs=performance.now()-begin;stats.cacheBytes=cache.length*640*360*4
- assets.set('tide',{id:'tide',builtin:true,kind:'video',name:'Solar tide',frames:cache,start:0,duration:4})
+ assets.set('tide',{id:'tide',builtin:true,kind:'video',name:'Solar tide',frames:cache,start:0,duration:4,optical:describeFrame(cache[0],document.createElement('canvas'))})
  assets.set('pulse',{id:'pulse',builtin:true,kind:'audio',name:'Pulse',buffer,duration:4})
  tape.init(grooveBox.init());returns.init(tape.output())
  if(location.hash==='#studio'){grooveBox.studio();grooveView?.sync()}
@@ -1495,3 +1525,4 @@ async function prepare(){
  loop()
 }
 prepare().catch(e=>{ready=false;cache.splice(0).forEach(x=>x.close());stats.startupError=String(e.message||'Unknown startup error').slice(0,160);$('health').textContent='Startup failed · '+stats.startupError;receipt('prepare','refused',stats.startupError)})
+

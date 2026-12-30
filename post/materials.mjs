@@ -1,4 +1,5 @@
 // Decode user-selected local data into bounded, immutable show resources.
+import {describeFrame} from './optical.mjs'
 const fail=message=>{throw new Error(message)}
 const checkSize=(w,h,max)=>{if(!w||!h||w*h>max||Math.max(w,h)>8192)fail('Image dimensions exceed the preview budget')}
 function imageSize(view){
@@ -109,12 +110,14 @@ export async function decodeLocal(file,start,audio,existing,progress){
  canvas.width=640;canvas.height=360
  if(video){
    const frames=await movie(new Blob([data],{type:'video/mp4'}),canvas,start,progress)
-   return {...base,frames,duration:frames.length/24}
+   try{return {...base,frames,duration:frames.length/24,optical:describeFrame(frames[0],document.createElement('canvas'))}}catch(e){for(const f of frames)f.close();throw e}
  }
  const [w,h,type]=imageSize(v)
  checkSize(w,h,16000000)
  const image=await createImageBitmap(new Blob([data],{type}))
  try{fit(canvas.getContext('2d'),image,image.width,image.height,true)}
  finally{image.close()}
- return {...base,frames:[await createImageBitmap(canvas)]}
+ const frame=await createImageBitmap(canvas)
+ try{return {...base,frames:[frame],optical:describeFrame(frame,document.createElement('canvas'))}}catch(e){frame.close();throw e}
 }
+
