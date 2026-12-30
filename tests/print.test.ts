@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { proof, printCatalog } from "../exhibit/print.js";
 
-for(const file of ["carrier","receiver","sounding","loop","moth","filament","watch","poppies","medusa"]){
+for(const file of ["carrier","receiver","sounding","loop","moth","filament","watch","poppies","medusa","phase","vortex","fern","echo"]){
   test("print room / "+file,()=>{
     const source=readFileSync("examples/print/"+file+".simon","utf8");
     assert.match(source,/^\/\/ @print/);
@@ -101,4 +101,36 @@ on render() -> list<action> {
     assert.equal(result.status,"validation_error");
     assert.equal(result.print,undefined);
   }
+});
+
+test("optical exposure scales linear light, clips highlights and preserves empty paint",()=>{
+  const expose=(ev:number)=>proof(`on render() -> list<action> {
+    let disc=print.group([scene.circle(10,10,7,"#808080","none")])
+    [print.paper(20,20,"#ffffff"),print.layer("x",gfx.optics_expose(disc,${ev}))]
+  }`);
+  for(const [ev,colour] of [[0,"#808080"],[1,"#b0b0b0"],[-1,"#5c5c5c"],[6,"#ffffff"]] as const){
+    assert.ok(expose(ev).print?.svg.match(/<circle[^>]+>/)?.[0].includes(colour));
+  }
+  assert.equal(expose(7).status,"validation_error");
+});
+
+test("masks are independent across layers and reject short outlines",()=>{
+  const src=`on render() -> list<action> {
+    let box=print.group([scene.rect(0,0,60,60,"#223344","none")])
+    [print.paper(60,60,"#ffffff"),
+     print.mask("West",box,print.points([0,0,0,60,30,30])),
+     print.mask("East",box,print.points([60,0,60,60,30,30]))]
+  }`;
+  const r=proof(src);
+  assert.deepEqual(r.print?.layers.map(l=>l.masked),[true,true]);
+  for(const id of [0,1]){
+    assert.ok(r.print?.svg.includes('id="aperture-'+id+'"'));
+    assert.ok(r.print?.svg.includes('url(#aperture-'+id+')'));
+  }
+  assert.throws(()=>proof(src.replace("0,0,0,60,30,30","0,0,0,60")),/outline/);
+});
+
+test("expanded optical scenes never silently drop the tail",()=>{
+  const src=readFileSync("examples/print/vortex.simon","utf8").replace("0..105","0..180");
+  assert.equal(proof(src).status,"validation_error");
 });

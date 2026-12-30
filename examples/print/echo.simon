@@ -1,0 +1,52 @@
+// @print
+// A Place Remembered · double exposure
+type Mark = {
+  shape: text, x: num, y: num, x1: num, y1: num, x2: num, y2: num,
+  cx: num, cy: num, r: num, width: num, height: num, strokeWidth: num,
+  size: num, opacity: num, fill: text, stroke: text, content: text,
+  transform: text, points: list<{x:num,y:num}>
+}
+
+
+fn tree(i:num,q:num) -> Mark {
+  let x=106+i*3
+  let y=449+54*sin(i*0.029+q)+26*cos(i*0.067)
+  let h=28+72*abs(sin(i*i*0.017))
+  scene.polygon(print.points([x-9,y,x-3,y-h*0.26,x-7,y-h*0.25,x-2,y-h*0.53,x-5,y-h*0.44,x,y-h,x+4,y-h*0.48,x+2,y-h*0.52,x+7,y-h*0.23,x+3,y-h*0.26,x+9,y,x+9,680,x-9,680]),"#102731","none")
+}
+fn bird(i:num,q:num) -> Mark {
+  let x=530+51*i
+  let y=237-19*i+17*cos(i*2.47+q)
+  let k=10+7*cos(2*i)
+  scene.polyline(print.curve([x-k,y-k*0.36,x-0.6*k,y-0.55*k,x-0.25*k,y-0.28*k,x,y,x+0.2*k,y-0.54*k,x+0.56*k,y-0.51*k,x+k,y-0.48*k]),"#162934",2.3)
+}
+fn dust(i:num,s:num) -> Mark {
+  scene.style(scene.circle(470+370*sin(i*i+s),330+330*sin(i*17),0.4+abs(cos(i*3)),"#fff4bd","none"),"#fff4bd","none",0.44,1)
+}
+on render(e:{seed:num,exposure:num,flight:num}) -> list<action> {
+  let s=15+floor(e.seed)
+  let ev=clamp(e.exposure,-4,2)
+  let face=print.curve([113,660,
+    126,559,334,577,324,435,323,374,207,332,242,181,
+    275,18,487,-7,583,74,647,118,641,171,651,204,
+    668,239,637,238,656,270,674,299,716,329,671,337,
+    645,340,686,362,653,373,669,385,646,388,650,401,
+    654,422,673,471,605,469,557,467,510,435,507,490,
+    499,562,636,555,758,660])
+  let sky=print.group([scene.rect(60,0,790,672,"#ce7760","none"),
+    scene.circle(430,228,127,"#ffe2a7","none")])
+  let ridge=print.points([80,248,211,225,276,245,346,202,401,242,429,229,495,283,589,245,626,281,749,232,749,680,80,680])
+  let slope=print.curve([66,317,214,235,302,264,411,312,511,361,625,253,760,323,760,480,757,629,760,675,465,695,146,688,66,680])
+  let fog=print.curve([110,405,322,434,379,297,542,342,622,362,695,359,777,349,744,528,304,604,110,405])
+  [
+    print.paper(960,660,"#f1e7d6"),
+    print.mask("First exposure",gfx.optics_expose(sky,ev),face),
+    print.mask("Peaks",gfx.optics_expose(print.group([scene.polygon(ridge,"#995853","none")]),ev),face),
+    print.mask("Valley",gfx.optics_expose(print.group([scene.polygon(slope,"#375161","none")]),ev),face),
+    print.mask("Mist",print.tint(gfx.pigment_wash(fog,0.6,6,s),"#b9cfbd"),face),
+    print.mask("Second exposure",gfx.optics_grain(print.group(0..226 |> map_ctx(e.flight,tree)),0.16,s),face),
+    print.mask("Silver",print.group(0..478 |> map_ctx(s,dust)),face),
+    print.layer("Flock",print.group(0..7 |> map_ctx(e.flight,bird))),
+    print.layer("Stock",gfx.press_paper(960,660,0.9,s))
+  ]
+}

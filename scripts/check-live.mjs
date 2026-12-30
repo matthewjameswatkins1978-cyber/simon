@@ -135,7 +135,7 @@ try {
     }
     const original=await state(), shown=simon.svg();
     if(!(await simon.printInfo()).declarations.Mark?.endsWith("}"))throw Error("Missing Mark declaration");
-    const entries=(await ask({operation:"catalog"})).filter(a=>a.exampleId);
+    const entries=(await ask({operation:"catalog"})).filter(a=>a.exampleId&&a.name.startsWith("gfx."));
     const list=await ask({operation:"examples"});
     const durations=[];
     for(const item of entries){
@@ -176,9 +176,9 @@ try {
     if((await ask({...change,expectedRevision:after.revision})).error?.code!=="STALE_REVISION")throw Error("Stale layer");
     report.moth=job.print.count;
     report.paint=[];
-    for(const id of ["filament","watch","poppies","medusa"]){
+    for(const id of ["phase","vortex","fern","echo","filament","watch","poppies","medusa"]){
       const {source,variation,techniques}=await ask({operation:"example",id});
-      if(!techniques.some(t=>t.startsWith("gfx.pigment_")))throw Error("Missing techniques "+id);
+      if(!techniques.length)throw Error("Missing techniques "+id);
       const alternate=await ask({operation:"preview",source,parameters:variation});
       const r=await ask({operation:"run",source});
       if(!r.print || (await state()).profile!=="print")throw Error(id+" "+JSON.stringify(r).slice(0,260));
@@ -189,6 +189,12 @@ try {
       const c=document.createElement("canvas");c.width=320;c.height=220;
       c.getContext("2d").drawImage(img,0,0,320,220);
       if(c.toDataURL().length<3000)throw Error("Blank raster "+id);
+      if(id==="echo"){
+        const layers=await ask({operation:"layers"});
+        if(!layers.layers.some(l=>l.masked))throw Error("Missing mask metadata");
+        const pixel=(x,y)=>c.getContext("2d").getImageData(x,y,1,1).data;
+        if(pixel(12,100)[0]<200 || pixel(160,100)[0]>210)throw Error("Mask coverage "+id);
+      }
       report.paint.push([id,r.print.count,r.ms]);
     }
     const saved=simon.svg(), livePrint=await state();
@@ -216,7 +222,7 @@ try {
     assert.deepEqual(trial,{count:90,distinct:8,repeat:true});
   }
   console.log(JSON.stringify(result));
-  assert.equal(result.studies.count,25);assert.equal(result.moth,722);
+  assert.equal(result.studies.count,35);assert.equal(result.moth,722);
   assert.deepEqual(result.prints,[[769,8],[1646,15],[609,13],[800,8]]);
   assert.deepEqual(result.plate,[144,true,2]);
   assert.ok(result.png);assert.equal(result.value,21);

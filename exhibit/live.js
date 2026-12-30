@@ -1,3 +1,7 @@
+import phase from "../examples/print/phase.simon";
+import vortex from "../examples/print/vortex.simon";
+import fern from "../examples/print/fern.simon";
+import echo from "../examples/print/echo.simon";
 import filament from "../examples/print/filament.simon";
 import watch from "../examples/print/watch.simon";
 import poppies from "../examples/print/poppies.simon";
@@ -395,30 +399,35 @@ function cursorLabel(){
 function setSource(text){source.value=text;source.scrollTop=source.scrollLeft=0;draftVersion++;paint();}
 source.oninput=()=>{draftVersion++;paint();$("status").textContent="Edited";};
 source.onscroll=sync;source.onkeyup=source.onclick=cursorLabel;
-const sketches=[orbit,tide,bells,garden,loom,carrier,receiver,sounding,loop,moth,filament,watch,poppies,medusa];
-const examples=["orbit","tide","bells","garden","loom","carrier","receiver","sounding","loop","moth","filament","watch","poppies","medusa"].map((id,i)=>({
+const sketches=[orbit,tide,bells,garden,loom,carrier,receiver,sounding,loop,moth,filament,watch,poppies,medusa,phase,vortex,fern,echo];
+const examples=["orbit","tide","bells","garden","loom","carrier","receiver","sounding","loop","moth","filament","watch","poppies","medusa","phase","vortex","fern","echo"].map((id,i)=>({
   id,title:$("examples").options[i].text,profile:i<4?"console":i===4?"plate":"print",source:sketches[i]
 }));
 const group=document.createElement("optgroup");
 group.label="Print techniques";
 const paintGroup=document.createElement("optgroup");
 paintGroup.label="Drawing and pigment";
+const opticsGroup=document.createElement("optgroup");
+opticsGroup.label="Optics and exposure";
 for(const item of studies){
   const title=item.id.replaceAll("_"," ");
-  (item.id.startsWith("pigment_")?paintGroup:group).append(new Option(title,item.id));
+  (item.id.startsWith("optics_")?opticsGroup:item.id.startsWith("pigment_")?paintGroup:group).append(new Option(title,item.id));
   examples.push({id:item.id,title,profile:"print",source:item.source});
   sketches.push(item.source);
 }
 $("examples").insertBefore(group,$("examples").lastElementChild);
 $("examples").insertBefore(paintGroup,$("examples").lastElementChild);
+$("examples").insertBefore(opticsGroup,$("examples").lastElementChild);
 sketches.push("");
 // Suggested offsets for a first comparison. They never change the current proof.
 const variations={
+  phase:{shift:36,pitch:-0.3}, vortex:{twist:-5,orbit:1.2},
+  fern:{exposure:-1.3,curl:41}, echo:{exposure:-1.5,flight:0.85},
   filament:{skyline:1.4}, watch:{wind:0.95}, poppies:{sway:-75},
   medusa:{wetness:-0.52,steps:-5,current:0.6}
 };
 for(const example of examples){
-  example.techniques=[...new Set(example.source.match(/gfx\.[a-z_]+/g)??[])];
+  example.techniques=[...new Set(example.source.match(/(?:gfx\.[a-z_]+|print\.mask)/g)??[])];
   if(Object.hasOwn(variations,example.id))example.variation=variations[example.id];
 }
 $("examples").onchange=()=>{setSource(sketches[$("examples").selectedIndex]);if(source.value) $("run").click();else source.focus();};

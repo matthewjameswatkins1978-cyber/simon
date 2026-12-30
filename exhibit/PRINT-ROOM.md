@@ -107,3 +107,36 @@ for (const parameters of [{},variation]) {
 The press starts with an empty 32 × 24 Baby Graphics material field. It injects all drops on the first step, advances diffusion and seeded flow, then traces sixteen density levels into translucent polygons. This is an artistic approximation. The contours are deliberately visible, closed loops are filled individually, and separate inks overlap optically. It does not model chemical mixing or elapsed drying time. The original wash tool uses layered insets and dark edges. Both effects remain editable as vectors.
 
 Regenerate the four sources, SVGs and proof sheet with `node scripts/print-proofs.mjs dist/pigment --pigment`. Add `--png` for optional Inkscape rendering at 2880 × 1980 per piece. The standalone browser requires no Inkscape installation.
+
+## Toolglass · Series 03 · Optics and exposure
+
+Open the standalone HTML in a desktop browser. Select 15–18 from Source, change a number and press Enter. Each control starts at zero. Hide one layer at a time to see how the composition works.
+
+| Example | Try | Look for |
+| --- | --- | --- |
+| 15 · Phase Portrait | shift 36, pitch -0.3 | The two families of rings move apart. Turn off Vermilion to isolate the source of the interference. |
+| 16 · The Vanishing Floor | twist -5, orbit 1.2 | The spiral reverses. The moving yellow points have displaced red and blue edges. |
+| 17 · Sun Paper | exposure -1.3, curl 41 | The blue coating darkens while the fern changes shape. Toggle Sensitiser for the mottled ground. |
+| 18 · A Place Remembered | exposure -1.5, flight 0.85 | The sunset darkens inside the silhouette. Hide Second exposure to reveal the ridge beneath. |
+
+These are original vector studies in optical and photographic processes. They use procedurally drawn subjects and require no image files. The cyanotype and double exposure are artistic interpretations. Contrast and apparent interference change with the zoom level. Inspect the SVG at full size for the finest lines.
+
+### Composing a print
+
+Try `:find optics_` in the prompt. The Optics and exposure menu contains ten editable studies. Use `gfx.optics_expose(scene, stops)` to adjust fill and stroke colours in linear light from -6 to +6 stops. One stop doubles light, with channels clipped at white. Opacity is preserved. Paper colour belongs to the host, so expose a filled rectangle to adjust the ground. Bokeh, prism and cross-star effects can expand a scene. Split positive effects across layers above 480 output marks.
+
+Use `print.mask(name, scene, outline)` in place of a layer when the exposure must stay inside a polygon. Give 3–256 points in paper coordinates. The SVG keeps the source geometry inside a named group with a clip path. A mask is visual and does not redact underlying data.
+
+### AI workflow
+
+```js
+const ask = simon.request
+const options = await ask({operation:"examples"})
+const masked = options.filter(x => x.techniques.includes("print.mask"))
+const {source,variation} = await ask({operation:"example",id:"echo"})
+const candidate = await ask({operation:"preview",source,parameters:variation})
+if(candidate.print) console.table(candidate.print.layers.filter(l=>l.masked))
+else console.log(candidate.diagnostics,candidate.error)
+```
+
+The preview includes the complete SVG. Compare with a second preview using an empty parameters object. To regenerate from the repository root, run `node scripts/print-proofs.mjs dist/optics --optics`. Add `--png` for Inkscape raster exports. The standalone REPL also exports PNGs directly.

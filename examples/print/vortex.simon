@@ -1,0 +1,53 @@
+// @print
+// The Vanishing Floor · a twisted chequerboard
+type Mark = {
+  shape: text, x: num, y: num, x1: num, y1: num, x2: num, y2: num,
+  cx: num, cy: num, r: num, width: num, height: num, strokeWidth: num,
+  size: num, opacity: num, fill: text, stroke: text, content: text,
+  transform: text, points: list<{x:num,y:num}>
+}
+
+
+fn point(u:num,v:num,spin:num) -> {x:num,y:num} {
+  let x=u*33-528
+  let y=v*33-396
+  let t=clamp(1-(x*x+y*y)/156000,0,1)
+  let a=spin*t*t
+  let k=1-0.58*t*t
+  {x:480+k*(x*cos(a)-y*sin(a)),y:330+k*(x*sin(a)+y*cos(a))}
+}
+fn tile(i:num,spin:num) -> Mark {
+  let v=floor(i/16)
+  let u=2*(i-16*v)+v-2*floor(v/2)
+  scene.polygon([point(u+0,v+0,spin),
+    point(u+0.25,v+0,spin),
+    point(u+0.5,v+0,spin),
+    point(u+0.75,v+0,spin),
+    point(u+1,v+0,spin),
+    point(u+1,v+0.25,spin),
+    point(u+1,v+0.5,spin),
+    point(u+1,v+0.75,spin),
+    point(u+1,v+1,spin),
+    point(u+0.75,v+1,spin),
+    point(u+0.5,v+1,spin),
+    point(u+0.25,v+1,spin),
+    point(u+0,v+1,spin),
+    point(u+0,v+0.75,spin),
+    point(u+0,v+0.5,spin),
+    point(u+0,v+0.25,spin)],"#121321","none")
+}
+fn bead(i:num,t:num) -> Mark {
+  let a=i*0.14+t
+  let r=8+i*2.7
+  scene.circle(480+r*cos(a),330+r*sin(a),2+i*0.14,"#eeff31","none")
+}
+on render(e:{seed:num,twist:num,orbit:num}) -> list<action> {
+  let s=25+floor(e.seed)
+  let a=clamp(3.4+e.twist,-5,5)
+  [
+    print.paper(960,660,"#efebff"),
+    print.layer("Funnel",print.group(0..384 |> map_ctx(a,tile))),
+    print.layer("Afterimage",gfx.optics_prism(print.group(0..105 |> map_ctx(e.orbit,bead)),0.89,s)),
+    print.layer("Pin",print.group([scene.circle(480,330,11,"#121321","none")]))
+  ]
+}

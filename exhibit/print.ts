@@ -1,22 +1,55 @@
+import { OPTICS_FUNCTIONS } from "../src/baby/graphics/optics.js";
 import { diffuse } from "./diffusion.js";
 import { PIGMENT_FUNCTIONS } from "../src/baby/graphics/pigment.js";
 import { studies } from "./print-studies.js";
 // Optional, authoring-only press. The only host effects are in-memory paper and layers.
 import { check, plan, TYPE_NUM, TYPE_TEXT, typeList, typeToString } from "../src/core/index.js";
-import type { CapabilityContract, PureLibrary, SimonValue } from "../src/core/types.js";
+import type { CapabilityContract, PureLibrary, SimonValue, PureFnContract } from "../src/core/types.js";
 import { createManifest } from "../src/host/registry.js";
 import { run } from "../src/host/runner.js";
 import { ALL_STD_LIBRARIES } from "../src/stdlib/index.js";
 import { INK_FUNCTIONS } from "../src/baby/graphics/ink.js";
 import { PRESS_FUNCTIONS, screenContract } from "../src/baby/graphics/press.js";
 import { halftoneContract } from "../src/baby/graphics/pixel.js";
-import { TYPE_PT, TYPE_SCENE, TYPE_SCENE_EL, mkScene, mkEl, assertElementCount } from "../src/baby/graphics/element.js";
+import { TYPE_PT, TYPE_SCENE, TYPE_SCENE_EL, mkScene, mkEl, ptsFrom, assertElementCount } from "../src/baby/graphics/element.js";
 import { sceneBody, wrapSvg, esc } from "../src/baby/graphics/svg.js";
 import type { SceneRec } from "../src/baby/graphics/svg.js";
-import { assertHex } from "../src/baby/graphics/color.js";
+import { assertHex, hexToRgb, rgbToHex, srgbToLinear, linearToSrgb } from "../src/baby/graphics/color.js";
 
+// These Baby effects may stop after expanding 480 marks. Refuse a partial
+// exposure in the authoring profile so the caller can split the source.
+function completeOptics(fn:PureFnContract):PureFnContract {
+  if(!["gfx.optics_bokeh","gfx.optics_prism","gfx.optics_crossstar"].includes(fn.name))return fn;
+  return {...fn,summary:fn.summary+" Split positive effects above 480 output marks across layers.",
+    impl:(args,ctx)=>{
+      const result=fn.impl(args,ctx);
+      if((args[1] as number)>0 && (result as unknown as SceneRec).elements.length>480)
+        throw Error(fn.name+" exceeds 480 marks. Split the source across layers.");
+      return result;
+    }};
+}
 const stock: PureLibrary = {
   id:"baby.graphics", version:"1", functions:[
+    ...OPTICS_FUNCTIONS.map(completeOptics),
+    {name:"gfx.optics_expose",library:"baby.graphics",version:"1",
+      summary:"Adjust visible fills and strokes in linear light by -6 to +6 stops. Preserve transparent channels and opacity.",
+      params:[{name:"scene",type:TYPE_SCENE},{name:"stops",type:TYPE_NUM}],returnType:TYPE_SCENE,
+      impl:([value,stops],ctx)=>{
+        const scene=value as unknown as SceneRec;
+        const ev=stops as number;
+        if(!Number.isFinite(ev)||Math.abs(ev)>6)throw Error("Exposure must be within -6..6 stops");
+        assertElementCount(scene.elements.length,"exposure");
+        ctx.alloc(scene.elements.length+1);ctx.burnFuel(8*scene.elements.length+1);
+        const gain=2**ev;
+        const scale=(v:number)=>linearToSrgb(Math.min(1,srgbToLinear(v)*gain));
+        function expose(ink:unknown){
+          if(ink==="none")return ink;
+          const {r,g,b}=hexToRgb(assertHex(ink,"paint"));
+          return rgbToHex(scale(r),scale(g),scale(b));
+        }
+        return mkScene(scene.background,scene.elements.map(e=>mkEl({...e,fill:expose(e.fill),stroke:expose(e.stroke)})));
+      }
+    },
     ...INK_FUNCTIONS, ...PIGMENT_FUNCTIONS, diffuse, ...PRESS_FUNCTIONS.map(f=>f.name==="gfx.press_screen"?screenContract("2"):f), halftoneContract("2")
   ]
 };
@@ -73,6 +106,8 @@ const tools: PureLibrary = {
 const contracts: CapabilityContract[]=[
   {name:"print.paper",version:"1",effect:"graphics",description:"Begin a sheet with dimensions and paper colour.",result:"action",
     parameters:[{name:"width",type:TYPE_NUM,integer:true,min:1,max:1600},{name:"height",type:TYPE_NUM,integer:true,min:1,max:1600},{name:"color",type:TYPE_TEXT,format:"hex_color"}]},
+  {name:"print.mask",version:"1",effect:"graphics",description:"Clip a named layer to a polygon of 3-256 points in paper coordinates.",result:"action",
+    parameters:[{name:"name",type:TYPE_TEXT,maxLength:64},{name:"scene",type:TYPE_SCENE},{name:"outline",type:typeList(TYPE_PT)}]},
   {name:"print.layer",version:"1",effect:"graphics",description:"Lay the scene's marks over the paper, ignoring its background.",result:"action",
     parameters:[{name:"name",type:TYPE_TEXT,maxLength:64},{name:"scene",type:TYPE_SCENE}]}
 ];
@@ -84,7 +119,7 @@ const compact=(type: typeof TYPE_NUM):string=>type===TYPE_SCENE?"Scene":type===T
 export const printCatalog = [
   ...[stock,tools].flatMap(l=>l.functions.map(f=>({name:f.name,profile:"print",exampleId:studies.find(a=>a.name===f.name)?.id,summary:f.summary,version:f.version,module:l.id,
     signature:f.name+"("+f.params.map(p=>p.name+": "+compact(p.type)).join(", ")+") -> "+compact(f.returnType)}))),
-  ...contracts.map(c=>({name:c.name,profile:"print",summary:c.description,version:c.version,module:"cap.print",effect:c.effect,
+  ...contracts.map(c=>({name:c.name,profile:"print",exampleId:c.name==="print.mask"?"echo":undefined,summary:c.description,version:c.version,module:"cap.print",effect:c.effect,
     signature:c.name+"("+c.parameters.map(p=>p.name+": "+compact(p.type)).join(", ")+") -> action"}))
 ];
 
@@ -110,7 +145,30 @@ export function proof(source:string, supplied:Record<string,number>={}) {
   const p=plan(c,"render",handler.eventType?parameters:null);
   if(!p.ok)return {status:"validation_error",error:p.error};
   let width=0,height=0,count=0;
-  const layers:{name:string;marks:number}[]=[], body:string[]=[];
+  const layers:{name:string;marks:number;masked:boolean}[]=[], body:string[]=[];
+  function draw(name:unknown,value:unknown,mask?:unknown){
+    if(!width)throw Error("Begin with print.paper");
+    const layer=value as unknown as SceneRec;
+    if(layer.kind!=="scene"||!String(name).trim()||layers.some(l=>l.name===name))throw Error("Use a scene and a unique layer name");
+    assertElementCount(layer.elements.length,"layer");
+    count+=layer.elements.length;
+    if(count>3500)throw Error("Sheet exceeds 3500 marks");
+    for(const e of layer.elements){
+      for(const ink of [e.fill,e.stroke])if(ink!=="none")assertHex(ink,"paint");
+      if(typeof e.transform!=="string"||!/^(?:(?:translate|rotate|scale|matrix)\([0-9eE.+, \-]+\)\s*)*$/.test(e.transform))throw Error("Invalid transform");
+      if((e.points as unknown[]).length>256)throw Error("Too many points");
+    }
+    let clip="";
+    if(mask!==undefined){
+      const points=ptsFrom(mask,"outline",3,256);
+      const id="aperture-"+layers.length;
+      body.push('<defs><clipPath id="'+id+'"><polygon points="'+points.map(p=>p.x+","+p.y).join(" ")+'"/></clipPath></defs>');
+      clip=' clip-path="url(#'+id+')"';
+    }
+    layers.push({name:name as string,marks:layer.elements.length,masked:mask!==undefined});
+    body.push('<g data-layer="'+esc(name as string)+'"'+clip+'>',...sceneBody(layer,width,height,false),"</g>");
+    return "ok" as const;
+  }
   const result=run(p,manifest,{allowedCapabilities:new Set(contracts.map(c=>c.name)),allowedEffects:new Set(["graphics"]),
     maxActions:limits.maxActions,maxPayloadBytes:limits.maxActionPayloadBytes},{
     "print.paper":([w,h,color])=>{
@@ -119,26 +177,12 @@ export function proof(source:string, supplied:Record<string,number>={}) {
       body.push('<rect width="100%" height="100%" fill="'+assertHex(color,"paper")+'"/>');
       return "ok";
     },
-    "print.layer":([name,value])=>{
-      if(!width)throw Error("Begin with print.paper");
-      const layer=value as unknown as SceneRec;
-      if(layer.kind!=="scene"||!String(name).trim()||layers.some(l=>l.name===name))throw Error("Use a scene and a unique layer name");
-      assertElementCount(layer.elements.length,"layer");
-      count+=layer.elements.length;
-      if(count>3500)throw Error("Sheet exceeds 3500 marks");
-      for(const e of layer.elements){
-        for(const ink of [e.fill,e.stroke])if(ink!=="none")assertHex(ink,"paint");
-        if(typeof e.transform!=="string"||!/^(?:(?:translate|rotate|scale|matrix)\([0-9eE.+, \-]+\)\s*)*$/.test(e.transform))throw Error("Invalid transform");
-        if((e.points as unknown[]).length>256)throw Error("Too many points");
-      }
-      layers.push({name:name as string,marks:layer.elements.length});
-      body.push('<g data-layer="'+esc(name as string)+'">',...sceneBody(layer,width,height,false),"</g>");
-      return "ok";
-    }
+    "print.layer":([name,value])=>draw(name,value),
+    "print.mask":([name,value,outline])=>draw(name,value,outline)
   });
   if(result.status!=="ok"||!width||!layers.length)throw Error(result.error||result.violations.join(", ")||"Expected paper and named layers");
   const svg=wrapSvg(width,height,body,1300000);
   return {status:"ok",operation:"print",parameters,print:{svg,width,height,layers,count},metrics:p.metrics,
-    actions:p.actions.map(a=>({capability:a.capability,index:a.index,name:a.capability==="print.layer"?a.args[0]:"paper"})),
+    actions:p.actions.map(a=>({capability:a.capability,index:a.index,name:a.capability==="print.paper"?"paper":a.args[0]})),
     actionSpans:p.actionSpans,definitions:[]};
 }
