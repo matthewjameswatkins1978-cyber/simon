@@ -1,3 +1,4 @@
+import { studies } from "./print-studies.js";
 // Optional, authoring-only press. The only host effects are in-memory paper and layers.
 import { check, plan, TYPE_NUM, TYPE_TEXT, typeList, typeToString } from "../src/core/index.js";
 import type { CapabilityContract, PureLibrary, SimonValue } from "../src/core/types.js";
@@ -5,8 +6,8 @@ import { createManifest } from "../src/host/registry.js";
 import { run } from "../src/host/runner.js";
 import { ALL_STD_LIBRARIES } from "../src/stdlib/index.js";
 import { INK_FUNCTIONS } from "../src/baby/graphics/ink.js";
-import { PRESS_FUNCTIONS } from "../src/baby/graphics/press.js";
-import { PIXEL_FUNCTIONS } from "../src/baby/graphics/pixel.js";
+import { PRESS_FUNCTIONS, screenContract } from "../src/baby/graphics/press.js";
+import { halftoneContract } from "../src/baby/graphics/pixel.js";
 import { TYPE_PT, TYPE_SCENE, TYPE_SCENE_EL, mkScene, mkEl, assertElementCount } from "../src/baby/graphics/element.js";
 import { sceneBody, wrapSvg, esc } from "../src/baby/graphics/svg.js";
 import type { SceneRec } from "../src/baby/graphics/svg.js";
@@ -14,7 +15,7 @@ import { assertHex } from "../src/baby/graphics/color.js";
 
 const stock: PureLibrary = {
   id:"baby.graphics", version:"1", functions:[
-    ...INK_FUNCTIONS, ...PRESS_FUNCTIONS, ...PIXEL_FUNCTIONS.filter(f=>f.name==="gfx.pixel_halftone")
+    ...INK_FUNCTIONS, ...PRESS_FUNCTIONS.map(f=>f.name==="gfx.press_screen"?screenContract("2"):f), halftoneContract("2")
   ]
 };
 // Compact coordinates for hand-drawn silhouettes and open paths.
@@ -77,11 +78,11 @@ const manifest=createManifest(contracts);
 const libraries=[...ALL_STD_LIBRARIES,stock,tools];
 const limits={maxFuel:1500000,maxAllocations:80000,maxActions:33,maxActionPayloadBytes:2000000,maxAstNodes:6000};
 const compact=(type: typeof TYPE_NUM):string=>type===TYPE_SCENE?"Scene":type===TYPE_SCENE_EL?"Mark":
-  type.kind==="list"?"list<"+compact(type.item)+">":typeToString(type);
+  type.kind==="list"?"list<"+compact(type.item)+">":typeToString(type).replaceAll(typeToString(TYPE_SCENE),"Scene");
 export const printCatalog = [
-  ...[stock,tools].flatMap(l=>l.functions.map(f=>({name:f.name,summary:f.summary,version:f.version,module:l.id,
+  ...[stock,tools].flatMap(l=>l.functions.map(f=>({name:f.name,profile:"print",exampleId:studies.find(a=>a.name===f.name)?.id,summary:f.summary,version:f.version,module:l.id,
     signature:f.name+"("+f.params.map(p=>p.name+": "+compact(p.type)).join(", ")+") -> "+compact(f.returnType)}))),
-  ...contracts.map(c=>({name:c.name,summary:c.description,version:c.version,module:"cap.print",effect:c.effect,
+  ...contracts.map(c=>({name:c.name,profile:"print",summary:c.description,version:c.version,module:"cap.print",effect:c.effect,
     signature:c.name+"("+c.parameters.map(p=>p.name+": "+compact(p.type)).join(", ")+") -> action"}))
 ];
 
@@ -91,6 +92,7 @@ export function proof(source:string, supplied:Record<string,number>={}) {
   const handler=c.handlers.get("render");
   if(!handler||handler.stateType||(handler.eventType&&handler.eventType.kind!=="record"))throw Error("Use on render() or a numeric event record");
   const parameters:Record<string,number>=Object.create(null);
+  if(!supplied || typeof supplied!=="object" || Array.isArray(supplied))throw Error("Expected named numeric controls");
   if(handler.eventType?.kind==="record"){
     const fields=Object.entries(handler.eventType.fields);
     if(fields.length>16)throw Error("Up to 16 controls");
@@ -99,6 +101,9 @@ export function proof(source:string, supplied:Record<string,number>={}) {
       if(t.kind!=="num"||!Number.isFinite(value))throw Error("Expected numeric control "+key);
       parameters[key]=value;
     }
+  }
+  for(const key of Object.keys(supplied)){
+    if(!Object.hasOwn(parameters,key))throw Error("Unknown control "+key+". Available: "+Object.keys(parameters).join(", "));
   }
   const p=plan(c,"render",handler.eventType?parameters:null);
   if(!p.ok)return {status:"validation_error",error:p.error};

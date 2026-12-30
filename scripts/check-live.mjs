@@ -133,6 +133,48 @@ try {
       document.querySelector('#controls input[type=checkbox]')?.click();
       if(layers[0]?.getAttribute("display")!=="none")throw Error("Layer failed "+i+" "+document.getElementById("status").textContent);
     }
+    const original=await state(), shown=simon.svg();
+    if(!(await simon.printInfo()).declarations.Mark?.endsWith("}"))throw Error("Missing Mark declaration");
+    const entries=(await ask({operation:"catalog"})).filter(a=>a.exampleId);
+    const list=await ask({operation:"examples"});
+    const durations=[];
+    for(const item of entries){
+      const example=await ask({operation:"example",id:item.exampleId});
+      if(!example.source.includes(item.name+"(")||!list.some(l=>l.id===example.id))throw Error(item.name);
+      const p=await ask({operation:"preview",source:example.source,parameters:{seed:4}});
+      if(!p.print?.count)throw Error(item.name+JSON.stringify(p).slice(0,180));
+      const img=new Image();
+      img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(p.print.svg);
+      await img.decode();
+      if(img.width!==300||img.height!==200)throw Error("Study dimensions");
+      durations.push(p.ms);
+    }
+    const specimen=await ask({operation:"example",id:"moth"});
+    const invalid=await ask({operation:"preview",source:specimen.source,parameters:{sead:4}});
+    if(!invalid.error?.message.includes("sead"))throw Error("Control typo");
+    const rejected=await ask({operation:"preview",source:specimen.source.replace("print.paper","print.papr")});
+    if(!rejected.diagnostics?.[0]?.span?.line)throw Error("Missing diagnostics");
+    const after=await state();
+    if(original.revision!==after.revision||original.source!==after.source||shown!==simon.svg())throw Error("Preview changed work");
+    durations.sort((a,b)=>a-b);
+    report.studies={count:entries.length,median:durations[8],max:durations.at(-1)};
+    const job=await ask({operation:"run",source:specimen.source,expectedRevision:after.revision});
+    const live=await state();
+    const at=live.source.indexOf("#9dd0ad");
+    const patchProof=await ask({operation:"preview",expectedRevision:live.revision,version:live.draftVersion,
+      edits:[{start:at,end:at+7,insert:"#ffbb88"}]});
+    if(!patchProof.print?.svg.includes("#ffbb88") || simon.svg().includes("#ffbb88"))throw Error("Patch proof failed");
+    const starter=await ask({operation:"example",id:"carrier"});
+    const typed=starter.source.replace(/type Mark = [\\s\\S]*?\\n}/,(await simon.printInfo()).declarations.Mark);
+    if(!(await ask({operation:"preview",source:typed})).print)throw Error("Invalid Mark type");
+    const change={operation:"visibility",layer:"Crown",visible:false,expectedRevision:job.revision};
+    const full=simon.svg();
+    await ask(change);
+    const hidden=(await ask({operation:"layers"})).layers.find(l=>l.name==="Crown");
+    if(hidden.visible!==false||full===simon.svg())throw Error("Hide layer");
+    await ask({...change,visible:true});
+    if((await ask({...change,expectedRevision:after.revision})).error?.code!=="STALE_REVISION")throw Error("Stale layer");
+    report.moth=job.print.count;
     return report;
   })()`);
   if(process.argv[2]){
@@ -155,6 +197,7 @@ try {
     assert.deepEqual(trial,{count:90,distinct:8,repeat:true});
   }
   console.log(JSON.stringify(result));
+  assert.equal(result.studies.count,17);assert.equal(result.moth,722);
   assert.deepEqual(result.prints,[[769,8],[1646,15],[609,13],[800,8]]);
   assert.deepEqual(result.plate,[144,true,2]);
   assert.ok(result.png);assert.equal(result.value,21);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { proof, printCatalog } from "../exhibit/print.js";
 
-for(const file of ["carrier","receiver","sounding","loop"]){
+for(const file of ["carrier","receiver","sounding","loop","moth"]){
   test("print room / "+file,()=>{
     const source=readFileSync("examples/print/"+file+".simon","utf8");
     assert.match(source,/^\/\/ @print/);
@@ -32,4 +32,52 @@ test("print room / authority, curves and layer validation",()=>{
   for(const name of ["print.curve","gfx.press_riso","gfx.ink_hatch","print.layer"]){
     assert.ok(printCatalog.some(f=>f.name===name&&f.signature.includes(name)));
   }
+});
+
+
+import { studies } from "../exhibit/print-studies.js";
+
+test("every advertised ink and press operation has a runnable study",()=>{
+  const gfx=printCatalog.filter(f=>f.name.startsWith("gfx."));
+  assert.deepEqual(gfx.map(f=>f.name).sort(),studies.map(s=>s.name).sort());
+  assert.equal(new Set(studies.map(s=>s.id)).size,studies.length);
+});
+for(const {name,source} of studies){
+  test(name+" / reproducible across multiple seeds",()=>{
+    assert.ok(source.includes(name+"("));
+    for(const seed of [0,1,27,83]){
+      const p=proof(source,{seed}).print;
+      assert.ok(p && p.count>0 && p.count<=500);
+      assert.ok(!/NaN|Infinity|undefined/.test(p.svg));
+      assert.ok(p.svg===proof(source,{seed}).print?.svg);
+    }
+  });
+}
+
+test("control errors are explicit",()=>{
+  const src=studies[0]!.source;
+  assert.throws(()=>proof(src,{sead:2}),/Unknown control sead.*seed/);
+  assert.throws(()=>proof(src,{seed:Infinity}),/numeric control seed/);
+});
+
+test("rotated plates cover all four quadrants in each ink",()=>{
+  const field="print.points([0,0,180,0,180,120,0,120])";
+  const render=(expression:string)=>proof('on render() -> list<action> { [print.paper(180,120,"#ffffff"),print.layer("dots",'+expression+')] }');
+  function coverage(expression:string, inks:string[]){
+    const svg=render(expression).print!.svg;
+    for(const ink of inks){
+      const counts=[0,0,0,0];
+      for(const [tag,x,y] of svg.matchAll(/<circle[^>]* cx="([^"]+)" cy="([^"]+)"[^>]*>/g)){
+        if(!tag.includes(ink))continue;
+        assert.ok(Number(x)>=0 && Number(x)<=180 && Number(y)>=0 && Number(y)<=120);
+        counts[Number(Number(x)>90)+2*Number(Number(y)>60)]!++;
+      }
+      assert.ok(counts.every(n=>n>=20),ink+" "+counts);
+    }
+  }
+  coverage('gfx.press_screen('+field+',0.6,"#e73524","#00508b",12,5)',["#e73524","#00508b"]);
+  for(const angle of [-75,0,28,90,175,270]){
+    coverage("gfx.pixel_halftone("+field+",0.6,0.6,12,"+angle+",5)",["#1a1410"]);
+  }
+  assert.equal(render('gfx.press_screen('+field+',0.6,"#e73524","#00508b",6,5)').print,undefined);
 });

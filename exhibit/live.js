@@ -1,3 +1,5 @@
+import { studies } from "./print-studies.ts";
+import moth from "../examples/print/moth.simon";
 import carrier from "../examples/print/carrier.simon";
 import receiver from "../examples/print/receiver.simon";
 import sounding from "../examples/print/sounding.simon";
@@ -19,7 +21,7 @@ let notes = [], beats = 0, tempo = 112, shapes = [], paper = [320,220];
 const engine = createWebAudioEngine(() => audio);
 const state = () => ({
   revision, playing, tempo, loop: $("loop").checked, beats, scheduled,
-  audio: audio?.state ?? "locked", notes: notes.length, shapes: shapes.length,
+  audio: audio?.state ?? "locked", notes: notes.length, shapes: last?.print?.count ?? shapes.length,
   definitions: definitions.map(({kind,name}) => ({kind,name})), source: source.value,
   beat: playing ? ((audio.currentTime - start) * tempo / 60 + beats) % beats : 0
 });
@@ -212,7 +214,7 @@ function error(code,message) { return {status:"error",error:{code,message}}; }
 function dispatch(job) {
   cancel?.();
   return new Promise(resolve => {
-    const printing = job.operation==="run" && /^\s*\/\/\s*@print\b/.test(job.source);
+    const printing = ["run","preview","check"].includes(job.operation) && /^\s*\/\/\s*@print\b/.test(job.source);
     if (printing && !pressURL) pressURL=URL.createObjectURL(new Blob([PRINT_SOURCE],{type:"text/javascript"}));
     if(workerKind!==printing){worker?.terminate();worker=null;workerKind=printing;}
     const instance = worker ??= new Worker(printing?pressURL:workerURL);
@@ -254,9 +256,34 @@ function recall(from,to) {
   revision++;
   return {status:"ok",revision};
 }
-async function request({operation="eval",source:text="",expectedRevision,edits,version,parameters}={}) {
+async function request({operation="eval",source:text="",expectedRevision,edits,version,parameters,id:exampleId,layer,visible}={}) {
   if (expectedRevision !== undefined && expectedRevision !== revision) return error("STALE_REVISION","Read state again.");
   if (operation === "state") return {...state(),draftVersion,accepted,parameters:{...last?.parameters},profile:last?.print?"print":last?.segments?"plate":"console"};
+  if (operation === "examples") return examples.map(({id,title,profile})=>({id,title,profile}));
+  if (operation === "example") {
+    const item=examples.find(a=>a.id===exampleId);
+    return item?{status:"ok",...item}:error("EXAMPLE","Use examples to list IDs");
+  }
+  if (operation === "printInfo") return {
+    declarations:{Mark:MARK_DECLARATION},
+    header:"// @print", handler:"on render(e:{seed:num}) -> list<action>",
+    workflow:["examples","example","preview","run","inspect","layers","visibility","result"],
+    examples:"Use example with id from examples or catalog exampleId.",
+    preview:"Supply complete print source and optional numeric parameters. No changes to the current proof.",
+    visibility:"Provide layer name, boolean visible and expectedRevision. Read simon.svg() for the visible export.",
+    offsets:"UTF-16", patch:"Use state.revision as expectedRevision and state.draftVersion as version.",
+    limits:{source:65536,controls:16,layers:32,marksPerLayer:500,marks:3500,side:1600,timeoutMs:3000}
+  };
+  if (operation === "visibility") {
+    if(!last?.print||expectedRevision!==revision||typeof visible!=="boolean") return error("VISIBILITY","Supply current revision and boolean visible for a print");
+    const i=last.print.layers.findIndex(l=>l.name===layer);
+    const input=$("controls").querySelectorAll('input[type="checkbox"]')[i];
+    if(!input)return error("LAYER","Use layers to list names");
+    input.checked=visible;input.onchange();
+    return {status:"ok",layer,visible,revision};
+  }
+  if (operation === "layers" && last?.print) return structuredClone({paper,shapes,notes,
+    layers:last.print.layers.map((l,i)=>({...l,visible:$("controls").querySelectorAll('input[type="checkbox"]')[i]?.checked}))});
   if (operation === "layers") return structuredClone({shapes,notes,paper});
   if (operation === "result") return structuredClone(last);
   if (operation === "catalog") return structuredClone(catalog);
@@ -268,7 +295,7 @@ async function request({operation="eval",source:text="",expectedRevision,edits,v
     const r = operation === "undo" ? recall(previous,future) : recall(future,previous);
     report({...r,ms:0});return r;
   }
-  if (operation === "patch") {
+  if (operation === "patch" || (operation==="preview" && edits!==undefined)) {
     if (version !== draftVersion || expectedRevision !== revision) return error("STALE_DRAFT","Read state before patching.");
     if (!Array.isArray(edits) || !edits.length || edits.length>64) return error("PATCH","Provide 1–64 edits");
     text = source.value;
@@ -278,9 +305,9 @@ async function request({operation="eval",source:text="",expectedRevision,edits,v
         return error("PATCH","Use non-overlapping UTF-16 offsets");
       text = text.slice(0,start)+insert+text.slice(end); bound=start;
     }
-    operation="run";
+    if(operation==="patch")operation="run";
   }
-  if (!["run","define","eval","check","inspect","describe","cartridge"].includes(operation) || typeof text!=="string")
+  if (!["run","preview","define","eval","check","inspect","describe","cartridge"].includes(operation) || typeof text!=="string")
     return error("OPERATION","Unknown operation or invalid source");
   if (operation==="describe"){
     const symbol=catalog.find(c=>c.name===text);
@@ -293,6 +320,13 @@ async function request({operation="eval",source:text="",expectedRevision,edits,v
     text=accepted;
   }
   if (text.length>65536) return error("SIZE","Input exceeds 65536 characters");
+  if(operation==="preview" || (operation==="check" && /^\s*\/\/\s*@print\b/.test(text))){
+    if(!/^\s*\/\/\s*@print\b/.test(text))return error("PROFILE","Preview expects // @print");
+    if(cancel)return error("BUSY","Wait for the active request or cancel it");
+    const start=performance.now();
+    const result=await dispatch({operation,source:text,parameters:parameters??(edits?last?.parameters:undefined)});
+    return {...result,ms:Math.round(performance.now()-start),revision,draftVersion};
+  }
   const t = performance.now(), id = ++task, draft = draftVersion;
   $("status").textContent = "Evaluating…";
   if (operation==="run" && !text.trim()) { const r=error("EMPTY","Enter a SIMON expression or program.");report(r);return r; }
@@ -357,7 +391,20 @@ function cursorLabel(){
 function setSource(text){source.value=text;source.scrollTop=source.scrollLeft=0;draftVersion++;paint();}
 source.oninput=()=>{draftVersion++;paint();$("status").textContent="Edited";};
 source.onscroll=sync;source.onkeyup=source.onclick=cursorLabel;
-const sketches=[orbit,tide,bells,garden,loom,carrier,receiver,sounding,loop,""];
+const sketches=[orbit,tide,bells,garden,loom,carrier,receiver,sounding,loop,moth];
+const examples=["orbit","tide","bells","garden","loom","carrier","receiver","sounding","loop","moth"].map((id,i)=>({
+  id,title:$("examples").options[i].text,profile:i<4?"console":i===4?"plate":"print",source:sketches[i]
+}));
+const group=document.createElement("optgroup");
+group.label="Print techniques";
+for(const item of studies){
+  const title=item.id.replaceAll("_"," ");
+  group.append(new Option(title,item.id));
+  examples.push({id:item.id,title,profile:"print",source:item.source});
+  sketches.push(item.source);
+}
+$("examples").insertBefore(group,$("examples").lastElementChild);
+sketches.push("");
 $("examples").onchange=()=>{setSource(sketches[$("examples").selectedIndex]);if(source.value) $("run").click();else source.focus();};
 $("run").onclick=()=>request({operation:"run",source:source.value});
 $("cancel").onclick=()=>request({operation:"cancel"});
@@ -490,7 +537,7 @@ $("export").onchange=async e=>{
     c.toBlob(blob=>{if(blob)save(blob,"artwork.png");});
   }catch(e){log(e.message,"err");}
 };
-window.simon=Object.freeze({request,svg:svgText,version:1});
+window.simon=Object.freeze({request,svg:svgText,version:1,printInfo:()=>request({operation:"printInfo"})});
 window.onpagehide=()=>{stop();cancel?.();worker?.terminate();worker=null;};
 async function init(){
   setSource(orbit);

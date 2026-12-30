@@ -40,3 +40,38 @@ console.log(r.status, r.print?.layers, r.diagnostics, r.error)
 Inspect returns the accepted plan summary. Result includes the complete proof. Layer checkboxes affect the visible export from simon.svg(), leaving the complete result intact. Use the existing revision-checked patch operation for source edits. Print authoring uses the SIMON kernel and Baby Graphics in a separate worker with paper and layer authority only. This profile is for authoring and static exports. It cannot issue a magazine cartridge or change Toolglass's pinned runtime.
 
 To regenerate from the repository root, run `npm run build:repl` and `node scripts/print-proofs.mjs dist/proofs`. Append `--png` for optional Inkscape rasterisation.
+
+## Ink and Press studies
+
+Select **Print techniques** in the Source menu to open any of the 17 single-process examples. For a multi-layer composition, open **10 · Nocturne**. Change petals to 6 and compare the crown with the two upper eyes. Switch off Dust L and Dust R to see the original silhouette. Control values are offsets, so returning to zero restores the first proof.
+
+The authoring profile opts into version 2 of gfx.press_screen and gfx.pixel_halftone. Version 2 calculates grid bounds in the rotated frame. Dense two-ink screens that exceed 500 dots return an error instead of losing a plate. Increase cell size if that happens. Version 1 stays available in the existing Baby Graphics library. Re-rendering older angled screens in this authoring page may add dots in previously unfilled areas.
+
+### A short agent workflow
+
+Use `await simon.printInfo()` for the profile, limits and reusable Mark declaration. The catalogue includes exampleId for every ink, press and halftone operation. Example lookup and preview leave your editor, playback and undo history alone. Preview returns the full SVG, parameters, named layers, planned actions and evaluation metrics on success. Read diagnostics and error on failure. Use one job at a time.
+
+```js
+const ask = simon.request
+const options = await ask({operation:"examples"})
+const example = await ask({operation:"example", id:"press_screen"})
+const trial = await ask({operation:"preview", source:example.source, parameters:{seed:27}})
+console.log(trial.print?.layers, trial.diagnostics, trial.error)
+```
+
+To try an edit to the current draft, open Nocturne first. This changes the wing colour only in the returned proof.
+
+```js
+const current = await ask({operation:"state"})
+const start = current.source.indexOf("#9dd0ad")
+const edit = {expectedRevision:current.revision, version:current.draftVersion,
+  edits:[{start,end:start+7,insert:"#ffbb88"}]}
+const candidate = await ask({operation:"preview", ...edit})
+console.log(candidate.status, candidate.print?.count)
+// After reviewing candidate.print.svg, accept the same edit with
+// await ask({operation:"patch", ...edit})
+```
+
+Use `layers` to read each name, mark count and visibility. To hide a layer, request `{operation:"visibility", layer:"Crown", visible:false, expectedRevision:current.revision}`. Re-read state after committing an edit. Visibility changes only affect the current view and reset on rerender.
+
+Run `npm run build` then `node scripts/print-studies.mjs` to write all 18 sources, individual SVGs and the proof sheet to dist/studies.
