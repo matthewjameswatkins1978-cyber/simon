@@ -1,6 +1,6 @@
 # POST · Current Windows and web beta
 
-**0.8.0 beta 13** lives on [post/living-graphics](https://github.com/matthewjameswatkins1978-cyber/simon/tree/post/living-graphics/post). Keep the SIMON baseline at 6cec1f3. This branch owns the current POST work.
+**Optical instrument candidate, based on 0.8.0 beta 28 + Ears 0.1.** See [The Optical Instrument](OPTICAL-PRINTER.md) for the new visual-first architecture, five initial warp families and draft qualification. This is not a packaged release. The legacy runtime and its established tempo matcher are retained while the visual-only pivot is qualified.
 
 [Start playing the eight-part Groovebox](GROOVEBOX.md) · [Live VJ controls, research and test sequence](VJ-WORKFLOW.md)
 
@@ -51,3 +51,4 @@ A browser process crash still stops playback. No physical xrun, GPU, thermal, WP
 - [Historical First Jam and platform evidence](RUNTIME.md)
 - [Desk](DESK-04.md) and [film performance](RHYTHM-05.md)
 - [Archived terminal-only workflow](TERMINAL-A.md)
+

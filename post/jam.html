@@ -62,6 +62,15 @@
 <select id=mode aria-label="Play mode"><option value=loop>Loop</option><option value=bounce>Ping-pong</option><option value=beat>Beat reset</option><option value=bar>Bar reset</option></select>
 <select id=speed aria-label="Film speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
 <div id=slices></div><div class="row compact"><small id=clipSide>PRIVATE A</small><i></i><small id=clipInfo></small></div>
+<details open><summary>Optical printer · private look</summary>
+<div class="row compact"><select id=opticalPreset aria-label="Optical look"><option value=off>Untreated</option><option value=daylight>16mm Daylight</option><option value=contact>Contact print</option><option value=night>Noir optical print</option><option value=collage>Folded collage</option><option value=ribbon>Ribbon distortion</option><option value=flight>Optical flight</option></select>
+<select id=opticalWarpMode aria-label="Spatial warp"><option value=lens>Lens</option><option value=ribbon>Ribbon</option><option value=fold>Fold</option><option value=material>Material edges</option><option value=flight>Flight</option></select></div>
+<div class=morph><label for=optical-wear>Wear</label><input id=optical-wear type=range min=0 max=100 value=0></div>
+<div class=morph><label for=optical-warp>Warp depth</label><input id=optical-warp type=range min=0 max=100 value=0></div>
+<div class=morph><label for=optical-exposure>Exposure</label><input id=optical-exposure type=range min=0 max=100 value=0></div>
+<div class=morph><label for=optical-graft>Palette wash</label><input id=optical-graft type=range min=0 max=100 value=0></div>
+<div class=morph><label for=optical-response>Music response</label><input id=optical-response type=range min=0 max=100 value=0></div>
+</details>
 </div>
 <div id=bucketPanel hidden>
 <div class="row compact"><input id=searchBucket type=search placeholder="Search media and art" aria-label="Search Bucket"><select id=bucketKind aria-label="Filter Bucket"><option value="">All</option><option value=art>Art</option><option value=video>Film</option><option value=still>Stills</option><option value=audio>Loops</option></select></div>
@@ -74,3 +83,4 @@
 </div><iframe hidden title="SIMON terminal" src="index.html"></iframe>
 <div class="row compact"><button id=deskMusic disabled>Music…</button><select id=sound aria-label="Loop for next start"></select><button id=applyAudio disabled>Use loop</button></div><canvas id=scope width=576 height=40 title="Audio activity · bass / mid / high · white marks are detected attacks" aria-label="Live audio activity"></canvas><output id=status role=status>Preparing the four-second loop</output><details><summary>System &amp; materials · 0.8.0 beta 13</summary><div class="row compact"><select id=unused aria-label="Remove unused material"></select><button id=erase disabled>Remove</button></div><p id=performanceState role=status>Sampling performance…</p><p id=metrics>Reading local counters…</p><p>Ctrl + Alt + B blackout · M mute · S stop · R reload operator</p><button id=recover hidden>Reload operator</button></details></aside></main>
 <script type=module src=boot.mjs></script></html>
+
