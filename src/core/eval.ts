@@ -633,15 +633,25 @@ export function plan(
           tracker.alloc(1, span);
           return Object.freeze(out);
         }
+        case "scan":
         case "fold": {
           const list = evalArg(0) as readonly SimonValue[];
           let acc = evalArg(1);
           const fnSig = resolveFnArg(2);
+          let out: SimonValue[] | undefined;
+          if (name === "scan") {
+            if (list.length + 1 > limits.maxListLength) {
+              throw new EvalError("LIST_TOO_LONG", `scan output exceeds maxListLength (${limits.maxListLength})`, span);
+            }
+            tracker.alloc(1, span);
+            out = [acc];
+          }
           for (const item of list) {
             tracker.burnFuel(1, span);
             acc = invokeUserFn(fnSig, [acc, item], span);
+            out?.push(acc);
           }
-          return acc;
+          return out ? Object.freeze(out) : acc;
         }
         case "repeat": {
           const count = evalArg(0) as number;
@@ -705,13 +715,20 @@ export function plan(
         }
         case "len":
           return (evalArg(0) as readonly SimonValue[]).length;
+        case "gather":
         case "at": {
           const list = evalArg(0) as readonly SimonValue[];
-          const idx = evalArg(1) as number;
-          if (!Number.isInteger(idx) || idx < 0 || idx >= list.length) {
-            throw new EvalError("INDEX_OUT_OF_BOUNDS", `Index ${idx} out of bounds for list of length ${list.length}`, span);
-          }
-          return list[idx]!;
+          const at = (idx: number) => {
+            if (!Number.isInteger(idx) || idx < 0 || idx >= list.length) {
+              throw new EvalError("INDEX_OUT_OF_BOUNDS", `Index ${idx} out of bounds for list of length ${list.length}`, span);
+            }
+            return list[idx]!;
+          };
+          if (name === "at") return at(evalArg(1) as number);
+          const indices = evalArg(1) as readonly number[];
+          tracker.burnFuel(indices.length, span);
+          tracker.alloc(1, span);
+          return Object.freeze(indices.map(at));
         }
         case "at_or": {
           const list = evalArg(0) as readonly SimonValue[];
@@ -832,22 +849,6 @@ export function plan(
           for (let i = 0; i < a.length; i++) {
             tracker.burnFuel(1, span);
             out.push(invokeUserFn(fnSig, [a[i]!, b[i]!], span));
-          }
-          tracker.alloc(1, span);
-          return Object.freeze(out);
-        }
-        case "scan": {
-          const list = evalArg(0) as readonly SimonValue[];
-          let acc = evalArg(1);
-          const fnSig = resolveFnArg(2);
-          if (list.length + 1 > limits.maxListLength) {
-            throw new EvalError("LIST_TOO_LONG", `scan output exceeds maxListLength (${limits.maxListLength})`, span);
-          }
-          const out: SimonValue[] = [acc];
-          for (const item of list) {
-            tracker.burnFuel(1, span);
-            acc = invokeUserFn(fnSig, [acc, item], span);
-            out.push(acc);
           }
           tracker.alloc(1, span);
           return Object.freeze(out);

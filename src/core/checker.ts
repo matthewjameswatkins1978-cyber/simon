@@ -1251,6 +1251,7 @@ function checkSingleModule(params: {
         }
         return TYPE_HOLE;
       }
+      case "scan":
       case "fold": {
         const listT = expectListArg(0);
         const initT = checkArg(1, undefined);
@@ -1259,20 +1260,21 @@ function checkSingleModule(params: {
           expectType(initT, fnSig.params[0]!.type, argSpan(1), scope);
           if (listT?.kind === "list") expectType(listT.item, fnSig.params[1]!.type, argSpan(0), scope);
           expectType(fnSig.returnType, fnSig.params[0]!.type, argSpan(2), scope);
-          return fnSig.returnType;
         }
-        return initT;
+        const result = fnSig?.returnType ?? initT;
+        return callee === "scan" ? typeList(result) : result;
       }
       case "repeat":
         expectType(checkArg(0, TYPE_NUM), TYPE_NUM, argSpan(0), scope);
         return typeList(checkArg(1, undefined));
+      case "interleave":
       case "concat": {
         const a = expectListArg(0);
         const b = expectListArg(1);
         if (!a || !b) return TYPE_HOLE;
         const u = unifyTypes(a, b);
         if (!u) {
-          err("TYPE_MISMATCH", `Cannot concat '${typeToString(a)}' and '${typeToString(b)}'`, span, {
+          err("TYPE_MISMATCH", `Cannot ${callee} '${typeToString(a)}' and '${typeToString(b)}'`, span, {
             expected: typeToString(a),
             found: typeToString(b),
           });
@@ -1329,6 +1331,12 @@ function checkSingleModule(params: {
       case "len":
         expectListArg(0);
         return TYPE_NUM;
+      case "gather": {
+        const list = expectListArg(0);
+        const indices = typeList(TYPE_NUM);
+        expectType(checkArg(1, indices), indices, argSpan(1), scope);
+        return list ?? TYPE_HOLE;
+      }
       case "at": {
         const a = expectListArg(0);
         expectType(checkArg(1, TYPE_NUM), TYPE_NUM, argSpan(1), scope);
@@ -1474,20 +1482,6 @@ function checkSingleModule(params: {
         }
         return TYPE_BOOL;
       }
-      case "interleave": {
-        const a = expectListArg(0);
-        const b = expectListArg(1);
-        if (!a || !b) return TYPE_HOLE;
-        const u = unifyTypes(a, b);
-        if (!u) {
-          err("TYPE_MISMATCH", `Cannot interleave '${typeToString(a)}' and '${typeToString(b)}'`, span, {
-            expected: typeToString(a),
-            found: typeToString(b),
-          });
-          return a;
-        }
-        return u;
-      }
       case "zip_with": {
         const a = expectListArg(0);
         const b = expectListArg(1);
@@ -1498,18 +1492,6 @@ function checkSingleModule(params: {
           return typeList(fnSig.returnType);
         }
         return TYPE_HOLE;
-      }
-      case "scan": {
-        const a = expectListArg(0);
-        const initT = checkArg(1, undefined);
-        const fnSig = checkNamedFnArg(argExprAt(2), scope, 2);
-        if (fnSig) {
-          expectType(initT, fnSig.params[0]!.type, argSpan(1), scope);
-          if (a?.kind === "list") expectType(a.item, fnSig.params[1]!.type, argSpan(0), scope);
-          expectType(fnSig.returnType, fnSig.params[0]!.type, argSpan(2), scope);
-          return typeList(fnSig.returnType);
-        }
-        return typeList(initT);
       }
       default:
         return TYPE_HOLE;

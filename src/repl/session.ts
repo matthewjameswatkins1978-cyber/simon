@@ -127,7 +127,7 @@ function parseDefinitionHeader(rawSource: string): { readonly ok: true; readonly
   return { ok: false, message: "Definition must begin with 'import <mod>', 'let <name> =', 'fn <name>(', 'type <Name> =', or 'on <event>('" };
 }
 
-function buildModuleSource(defs: readonly SessionDefinition[], evalExpr?: string): string {
+export function buildModuleSource(defs: readonly SessionDefinition[], evalExpr?: string): string {
   const importDecls = defs.filter((d) => d.kind === "import").map((d) => d.source);
   const topDecls = defs.filter((d) => d.kind !== "let" && d.kind !== "import").map((d) => d.source);
   const letDecls = defs.filter((d) => d.kind === "let").map((d) => d.source);

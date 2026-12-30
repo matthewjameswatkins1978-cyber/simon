@@ -1,0 +1,464 @@
+import loom from "../examples/generative/loom.simon";
+import orbit from "../examples/generative/orbit.simon";
+import tide from "../examples/generative/tide.simon";
+import bells from "../examples/generative/bells.simon";
+import garden from "../examples/generative/garden.simon";
+import { createWebAudioEngine, extractSceneFromValueAndActions, extractScore } from "./lib/repl-media.js";
+import { renderSceneDom } from "./lib/safe-dom.js";
+
+const $ = id => document.getElementById(id);
+const source = $("src"), prompt = $("cmd"), stage = $("stage");
+const workerURL = URL.createObjectURL(new Blob([WORKER_SOURCE], {type:"text/javascript"}));
+let worker, cancel, definitions = [], revision = 0, previous = [], future = [];
+let audio, playing = false, start = 0, cursor = 0, cycle = 0, scheduled = 0;
+let notes = [], beats = 0, tempo = 112, shapes = [], paper = [320,220];
+const engine = createWebAudioEngine(() => audio);
+const state = () => ({
+  revision, playing, tempo, loop: $("loop").checked, beats, scheduled,
+  audio: audio?.state ?? "locked", notes: notes.length, shapes: shapes.length,
+  definitions: definitions.map(({kind,name}) => ({kind,name})), source: source.value,
+  beat: playing ? ((audio.currentTime - start) * tempo / 60 + beats) % beats : 0
+});
+function log(text, cls = "") {
+  const row = document.createElement("div");
+  row.className = cls;
+  row.textContent = String(text).slice(0, 3000);
+  $("log").append(row);
+  while ($("log").childElementCount > 120) $("log").firstChild.remove();
+  $("log").scrollTop = $("log").scrollHeight;
+}
+function stop() {
+  playing = false;
+  engine.stopAll();
+  $("state").textContent = "Stopped";
+  $("play").setAttribute("aria-pressed","false");
+  $("play").textContent = "▶ Play sound";
+  document.querySelectorAll(".lit").forEach(node => node.classList.remove("lit"));
+}
+function begin(phase = 0) {
+  engine.stopAll();
+  if (!notes.length) return stop();
+  playing = true;
+  cycle = cursor = scheduled = 0;
+  start = audio.currentTime + .035 - phase * 60 / tempo;
+  while (cursor < notes.length && notes[cursor].beat < phase) cursor++;
+  $("play").textContent = "↻ Restart";
+  $("play").setAttribute("aria-pressed","true");
+  tick();
+}
+async function play() {
+  if (!notes.length) throw Error("Run a sketch with tones or a score first.");
+  if (!audio && !navigator.userActivation?.isActive) throw Error("Press Play sound once to enable audio.");
+  audio ??= new AudioContext();
+  await audio.resume();
+  if (audio.state !== "running") throw Error("Audio is suspended. Press Play sound.");
+  begin();
+}
+// Schedule against the audio clock, independently of editor and paint work.
+function tick() {
+  if (!playing) return;
+  const now = audio.currentTime, unit = 60 / tempo;
+  const position = (now - start) / unit;
+  if (!$("loop").checked && position >= beats) return stop();
+  if (position > (cycle + 1) * beats) {
+    cycle = Math.floor(position / beats);
+    cursor = 0;
+  }
+  for (let budget = 128; budget > 0; budget--) {
+    if (cursor === notes.length) {
+      if (!$("loop").checked) break;
+      cycle++; cursor = 0;
+    }
+    const n = notes[cursor], atSec = start + (cycle * beats + n.beat) * unit;
+    if (atSec > now + .1) break;
+    if (atSec >= now - .025) {
+      engine.scheduleNoteAt({...n, atSec, durSec: n.duration * unit});
+      scheduled++;
+    }
+    cursor++;
+  }
+}
+setInterval(tick, 24);
+function light() {
+  if (playing) {
+    const beat = state().beat;
+    $("state").textContent = "Playing  ·  Beat " + (beat + 1).toFixed(2);
+    const marks = stage.querySelector("svg")?.children;
+    notes.forEach((n,i) => {
+      const on = beat >= n.beat && beat < n.beat + n.duration;
+      $("rail").children[i]?.classList.toggle("lit",on);
+      if (marks && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+        for (const k of n.marks ?? []) marks[k+1]?.classList.toggle("lit",on);
+    });
+  }
+  requestAnimationFrame(light);
+}
+light();
+function updateTempo(bpm) {
+  if (!Number.isFinite(bpm) || bpm < 20 || bpm > 400) throw Error("Tempo must be 20–400 BPM.");
+  const beat = state().beat;
+  tempo = bpm;
+  $("bpm").value = String(bpm);
+  if (playing) begin(beat);
+}
+function present(result, replace) {
+  const {actions = [], value} = result;
+  const graphics = actions.filter(a => a.effect === "graphics");
+  const old = replace ? [] : shapes;
+  const scene = result.segments ? {
+    width:220,height:220,viewBoxX:-110,viewBoxY:-110,
+    elements:result.segments.map(({x1,x2,y1,y2,color,width}) =>
+      ({type:"line",x1,x2,y1,y2,stroke:color,"stroke-width":width,"stroke-linecap":"round"}))
+  } : extractSceneFromValueAndActions(value, graphics, old);
+  const next = scene?.elements ?? [];
+  const score = extractScore(value);
+  const sequence = [];
+  let length = 0, group = [], index = old.length;
+  for (const a of actions) {
+    if (a.capability === "console.clear") { group = []; index = 0; }
+    else if (a.effect === "graphics") group.push(index++);
+    else if (a.capability === "console.play_tone") {
+      const [hz,n,d,waveform,gain] = a.args;
+      if (n/d < 1/32 || n/d > 32) throw Error("Use tones between 1/32 and 32 beats.");
+      sequence.push({hz,waveform,gain:gain*.58,duration:n/d,beat:length,marks:group});
+      group = [];
+      length += n/d;
+    }
+  }
+  if (score) {
+    length = score.totalBeats;
+    for (const n of score.notes) sequence.push({...n,beat:n.onsetBeat.n/n.onsetBeat.d,duration:n.durBeat.n/n.durBeat.d});
+    sequence.sort((a,b) => a.beat-b.beat);
+  }
+  if (sequence.length > 256 || length > 4096 || sequence.some(n =>
+      !(n.hz >= 20 && n.hz <= 16000 && n.beat >= 0 && n.duration > 0 && Number.isFinite(n.duration))))
+    throw Error("Score exceeds playback bounds. Use up to 256 notes, 4096 beats and 20–16000 Hz.");
+  if (sequence.some((n,i) => i >= 16 && n.beat - sequence[i-16].beat < .125))
+    throw Error("Too many simultaneous notes. Spread the chord or reduce its voices.");
+  if (scene) {
+    if(![scene.width,scene.height].every(n=>Number.isInteger(n)&&n>=1&&n<=1600)) throw Error("Canvas dimensions must be integers in 1..1600.");
+    const bg = (result.segments || graphics.length) ? "#10121b" : scene.background;
+    const rendered = renderSceneDom(stage,{...scene,background:bg},document,{responsive:true,label:"SIMON output"});
+    if (!rendered.ok) throw Error(rendered.error.message);
+    shapes = next;
+    if(!stage.dataset.sized) paper = [scene.width,scene.height];
+    adjust(zoom);
+  } else if (replace || graphics.length) {
+    stage.replaceChildren(); shapes = [];
+  }
+  if (replace || sequence.length || score) {
+    const phase = playing && length > 0 ? state().beat % length : 0;
+    notes = sequence; beats = length;
+    if (score) { tempo = score.bpm; $("bpm").value = String(tempo); }
+    $("rail").replaceChildren(...notes.map(n => {
+      const el = document.createElement("i");
+      el.style.height = Math.min(100,Math.max(8,Math.log2(n.hz/55)*21))+"%";
+      el.title = n.hz.toFixed(1)+" Hz"; return el;
+    }));
+    if (playing) begin(phase);
+    else if (!replace && audio?.state === "running" && sequence.length && navigator.userActivation?.isActive) begin();
+  }
+  $("meter").textContent = notes.length+" notes  ·  "+Number(beats.toFixed(2))+" beats";
+  if (replace) {
+    const controls=$("controls");
+    controls.hidden=!result.parameters;
+    controls.replaceChildren();
+    for (const [name,value] of Object.entries(result.parameters??{})) {
+      const label=document.createElement("label"), input=document.createElement("input");
+      input.type="number";input.step="any";input.value=String(value);
+      label.textContent=name;label.append(input);controls.append(label);
+      input.onchange=()=>request({operation:"run",source:source.value,
+        parameters:{...result.parameters,[name]:input.valueAsNumber}});
+    }
+  }
+  $("info").textContent = shapes.length+" marks";
+  $("play").disabled = !notes.length;
+}
+let accepted = "", last = null, task = 0, catalog = [], draftVersion = 0;
+function error(code,message) { return {status:"error",error:{code,message}}; }
+function dispatch(job) {
+  cancel?.();
+  return new Promise(resolve => {
+    const instance = worker ??= new Worker(workerURL);
+    const finish = (response,kill=false) => {
+      clearTimeout(timer);
+      if (kill) { instance.terminate(); worker = null; }
+      cancel = null;
+      resolve(response);
+    };
+    cancel = () => finish(error("CANCELLED","Cancelled. Previous output retained."),true);
+    const timer = setTimeout(() => finish(error("TIMEOUT","Time limit reached. Previous output retained."),true),3000);
+    instance.onmessage = event => finish(event.data);
+    instance.onerror = e => finish(error("WORKER", e.message),true);
+    instance.postMessage(job);
+  });
+}
+function report(r) {
+  const d = r.diagnostics?.[0];
+  if (r.status !== "ok") {
+    const message = d ? "L"+d.span.line+":"+d.span.col+"  "+d.message+"  "+(d.suggestions?.[0]??"") : r.error?.message??r.status;
+    log(message,"err"); $("status").textContent = "Edit rejected · previous result retained";
+  } else {
+    const summary = r.discovery?.compact ?? (r.operation === "check" ? r.typeString :
+      r.actions?.length ? r.actions.length+" actions" :
+      r.value !== undefined ? JSON.stringify(r.value) + (r.typeString ? "  ·  "+r.typeString:"") :
+      definitions.map(d=>d.name).join(", ") || "Ready");
+    log(summary,"ok");
+    $("status").textContent = "r"+revision+"  ·  "+r.ms+" ms";
+  }
+}
+function snapshot() { return {source:accepted,definitions,last}; }
+function recall(from,to) {
+  const target = from.pop();
+  if (!target) return error("HISTORY","No more revisions");
+  to.push(snapshot());
+  ({source:accepted, definitions,last}=target);
+  setSource(accepted);
+  present(last ?? {}, true);
+  revision++;
+  return {status:"ok",revision};
+}
+async function request({operation="eval",source:text="",expectedRevision,edits,version,parameters}={}) {
+  if (expectedRevision !== undefined && expectedRevision !== revision) return error("STALE_REVISION","Read state again.");
+  if (operation === "state") return {...state(),draftVersion,accepted,parameters:{...last?.parameters},profile:last?.segments?"plate":"console"};
+  if (operation === "layers") return structuredClone({shapes,notes,paper});
+  if (operation === "result") return structuredClone(last);
+  if (operation === "catalog") return structuredClone(catalog);
+  if (operation === "stop") { stop(); return state(); }
+  if (operation === "cancel") { cancel?.(); return {status:"ok"}; }
+  if (operation === "play") { try {await play();return state();}catch(e){return error("AUDIO",e.message);} }
+  if (operation === "undo" || operation === "redo") {
+    cancel?.(); task++;
+    const r = operation === "undo" ? recall(previous,future) : recall(future,previous);
+    report({...r,ms:0});return r;
+  }
+  if (operation === "patch") {
+    if (version !== draftVersion || expectedRevision !== revision) return error("STALE_DRAFT","Read state before patching.");
+    if (!Array.isArray(edits) || !edits.length || edits.length>64) return error("PATCH","Provide 1–64 edits");
+    text = source.value;
+    let bound = text.length;
+    for (const {start,end,insert} of [...edits].sort((a,b)=>b.start-a.start)) {
+      if (!Number.isInteger(start)||!Number.isInteger(end)||start<0||start>end||end>bound||typeof insert!=="string"||insert.length>65536)
+        return error("PATCH","Use non-overlapping UTF-16 offsets");
+      text = text.slice(0,start)+insert+text.slice(end); bound=start;
+    }
+    operation="run";
+  }
+  if (!["run","define","eval","check","inspect","describe","cartridge"].includes(operation) || typeof text!=="string")
+    return error("OPERATION","Unknown operation or invalid source");
+  if (operation==="describe"){
+    const symbol=catalog.find(c=>c.name===text);
+    if(symbol) return {status:"ok",symbol:structuredClone(symbol),revision};
+  }
+  if (operation==="inspect" && last?.segments) return structuredClone({status:"ok", profile:"plate",parameters:last.parameters,actions:last.actions,metrics:last.metrics});
+  if (operation==="cartridge") {
+    if(last?.segments){const r=error("PROFILE","Use the editorial pipeline to package a plate.");report(r);return r;}
+    text=accepted;
+  }
+  if (text.length>65536) return error("SIZE","Input exceeds 65536 characters");
+  const t = performance.now(), id = ++task, draft = draftVersion;
+  $("status").textContent = "Evaluating…";
+  if (operation==="run" && !text.trim()) { const r=error("EMPTY","Enter a SIMON expression or program.");report(r);return r; }
+  const r = await dispatch({operation,source:text,definitions,
+    parameters:parameters??(text===accepted || edits ? last?.parameters : undefined)});
+  if (id!==task) return error("CANCELLED","Superseded");
+  if (operation==="run" && draft!==draftVersion) { $("status").textContent="Draft changed";return error("STALE_DRAFT","Draft changed during run"); }
+  const ms = Math.round(performance.now()-t);
+  if (r.status==="ok" && ["run","eval","define"].includes(operation)) {
+    const media = r.segments || r.actions?.length || r.value?.elements || r.value?.tracks || r.value?.scene || r.value?.score;
+    try { if (media || operation==="run") present(r,operation==="run"); }
+    catch(e) { const failure=error("PREVIEW",e.message); report(failure);return failure; }
+    if (operation!=="eval") {
+      previous.push(snapshot()); if(previous.length>32) previous.shift();future=[];
+      definitions = r.definitions ?? [];
+      if(operation==="run") { accepted=text; if(source.value!==text) setSource(text); }
+      revision++;
+    }
+    if (media || operation==="run") last = r;
+  }
+  const result={...r,ms,revision, draftVersion};
+  report(result);
+  return structuredClone(result);
+}
+const history = [];
+let position = 0;
+async function command(raw) {
+  const text=raw.trim();
+  if(!text)return;
+  log("› "+text,"prompt");
+  history.push(text);while(history.length>100||history.reduce((n,x)=>n+x.length,0)>65536)history.shift();position=history.length;
+  const arg=text.slice(text.indexOf(" ")+1).trim();
+  if(text===":inspect" && last?.segments){$("inspect").click();return;}
+  if(text===":defs"){log(definitions.map(d=>d.source).join("\n")||"No definitions");return;}
+  if(text===":help"){ $("guide").showModal();return; }
+  if(text.startsWith(":help ")||text.startsWith(":find ")){
+    const matches = catalog.filter(c=>c.name.includes(arg)||c.module.includes(arg));
+    if(matches.length){log(matches.slice(0,12).map(c=>c.signature+"  "+c.summary).join("\n"),"ok");return;}
+  }
+  const op=({":help":"describe",":find":"describe",":type":"check",":undo":"undo",":redo":"redo",":stop":"stop",":inspect":"inspect"})[text.split(" ")[0]];
+  return request({operation:op??(/^(fn|let|on|type)\s/.test(text)?"define":"eval"),source:op?arg:text});
+}
+function paint() {
+  const text=source.value;
+  $("nums").textContent = text.split("\n").map((_,i)=>i+1).join("\n");
+  const frag=document.createDocumentFragment();
+  const tokens=/(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*")|\b(fn|on|type|let|if|else|match|true|false|num|list|text|bool|action)\b|\b(\d+(?:\.\d+)?(?:\/\d+r)?)|([\w.]+)(?=\()/g;
+  let i=0;
+  for(const m of text.matchAll(tokens)){
+    frag.append(text.slice(i,m.index)); const span=document.createElement("span");
+    span.className=m[1]?"comment":m[2]?"str":m[3]?"kw":m[4]?"num":"fn";
+    span.textContent=m[0];frag.append(span);i=m.index+m[0].length;
+  }
+  frag.append(text.slice(i)+"\n");$("paint").replaceChildren(frag);
+  sync(); cursorLabel();
+}
+function sync(){ $("nums").scrollTop=$("paint").scrollTop=source.scrollTop; $("paint").scrollLeft=source.scrollLeft; }
+function cursorLabel(){
+  const lines=source.value.slice(0,source.selectionStart).split("\n");
+  $("cursor").textContent="Ln "+lines.length+"   Col "+(lines.at(-1).length+1);
+}
+function setSource(text){source.value=text;source.scrollTop=source.scrollLeft=0;draftVersion++;paint();}
+source.oninput=()=>{draftVersion++;paint();$("status").textContent="Edited";};
+source.onscroll=sync;source.onkeyup=source.onclick=cursorLabel;
+const sketches=[orbit,tide,bells,garden,loom,""];
+$("examples").onchange=()=>{setSource(sketches[$("examples").selectedIndex]);if(source.value) $("run").click();else source.focus();};
+$("run").onclick=()=>request({operation:"run",source:source.value});
+$("cancel").onclick=()=>request({operation:"cancel"});
+$("undo").onclick=()=>request({operation:"undo"});
+$("redo").onclick=()=>request({operation:"redo"});
+$("play").onclick=()=>play().catch(e=>log(e.message,"err"));
+$("stop").onclick=stop;
+$("bpm").onchange=()=>{try{updateTempo(Number($("bpm").value));}catch(e){$("bpm").value=tempo;log(e.message,"err");}};
+$("full").onclick=()=>document.fullscreenElement?document.exitFullscreen():stage.requestFullscreen();
+$("clear").onclick=()=>$("log").replaceChildren();
+$("help").onclick=()=>$("guide").showModal();
+$("close").onclick=()=>$("guide").close();
+$("inspect").onclick=()=>{
+  $("details").textContent=JSON.stringify({session:state(),variables:definitions, layers:shapes, notes, result:last},null,2);
+  $("inspector").showModal();
+};
+document.querySelector("form").onsubmit=e=>{e.preventDefault();command(prompt.value);prompt.value="";};
+function complete(input){
+  const end=input.selectionStart, word=input.value.slice(0,end).match(/[\w.]+$/)?.[0]??"";
+  const options=[...definitions,...catalog].filter(c=>c.name.startsWith(word)).slice(0,12);
+  if(!options.length) return log("No matches. Try :find followed by a word.");
+  const box=document.createElement("select");box.size=Math.min(7,options.length+1);
+  box.style.cssText="position:fixed;left:5vw;bottom:12vh;max-width:85vw;z-index:5;font-family:var(--mono)";
+  for(const c of options) box.add(new Option(c.signature??c.name,c.name));
+  box.selectedIndex=0;
+  const accept=()=>{input.setRangeText(box.value,end-word.length,end,"end");input.dispatchEvent(new Event("input"));box.remove();input.focus();};
+  box.onkeydown=e=>{if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();accept();}else if(e.key==="Escape"){box.remove();input.focus();}};
+  box.onclick=accept;box.onblur=()=>box.remove();document.body.append(box);box.focus();
+}
+document.addEventListener("keydown",e=>{
+  const ctrl=e.ctrlKey||e.metaKey;
+  if(ctrl && e.key==="."){e.preventDefault();stop();return;}
+  if(ctrl && e.code==="Space" && [source,prompt].includes(e.target)){e.preventDefault();complete(e.target);return;}
+  if(e.target===prompt && ["ArrowUp","ArrowDown"].includes(e.key)){
+    e.preventDefault();position=Math.max(0,Math.min(history.length,position+(e.key==="ArrowUp"?-1:1)));
+    prompt.value=history[position]??"";return;
+  }
+  if(ctrl&&e.key==="Enter"){e.preventDefault();$("run").click();}
+  else if(e.target===source&&e.key==="Enter"&&e.shiftKey){
+    e.preventDefault();
+    const a=source.selectionStart,b=source.selectionEnd;
+    command(a===b?source.value.slice(0,a).split("\n").pop()+source.value.slice(a).split("\n")[0]:source.value.slice(a,b));
+  }
+});
+let zoom=1,dx=0,dy=0,drag;
+function adjust(z){
+  zoom=Math.min(10,Math.max(.3,z));
+  const svg=stage.querySelector("svg");
+  if(svg)svg.style.transform="translate("+dx+"px,"+dy+"px) scale("+zoom+")";
+}
+$("fit").onclick=()=>{dx=dy=0;adjust(1);};
+$("zoomIn").onclick=()=>adjust(zoom*1.25);
+$("zoomOut").onclick=()=>adjust(zoom/1.25);
+stage.onwheel=e=>{e.preventDefault();adjust(zoom*(e.deltaY>0?.9:1.1));};
+stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);drag=[e.clientX-dx,e.clientY-dy];};
+stage.onpointermove=e=>{if(drag){dx=e.clientX-drag[0];dy=e.clientY-drag[1];adjust(zoom);}};
+stage.onlostpointercapture=()=>drag=null;
+function save(data,name){
+  const a=document.createElement("a"); a.download=name;
+  a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:"text/plain;charset=utf-8"}));
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+$("save").onclick=()=>save(source.value,"sketch.simon");
+$("open").onclick=()=>$("file").click();
+$("file").onchange=async()=>{
+  const f=$("file").files[0];$("file").value="";
+  if(!f)return;
+  try{
+    if(f.size>524288)throw Error("File too large");
+    const text=await f.text();
+    if(f.name.endsWith(".json")){
+      const s=JSON.parse(text);
+      if(s.format!=="simon.session.1"||typeof s.source!=="string"||!Array.isArray(s.history))throw Error("Expected a SIMON session file.");
+      if(s.source.length>65536 || !Number.isFinite(s.tempo)||s.tempo<20||s.tempo>400) throw Error("Invalid session bounds.");
+      setSource(s.source);updateTempo(s.tempo);$("loop").checked=!!s.loop;
+      history.splice(0,history.length,...s.history.filter(x=>typeof x==="string").slice(-100));position=history.length;
+      stop();
+      const restored=await request({operation:"run",source:s.accepted??s.source,parameters:s.parameters});
+      if(restored.status==="ok" && Array.isArray(s.definitions) && s.definitions.length<=128 && s.definitions.every(x=>typeof x==="string")) {
+        if(s.definitions.length)await request({operation:"define",source:s.definitions.join("\n\n")});
+      }
+      if(source.value!==s.source)setSource(s.source);
+      log("Session opened. Playback is stopped.");
+    }else setSource(text);
+  }catch(e){log(e.message,"err");}
+};
+$("resize").onclick=()=>{
+  $("width").value=paper[0];$("height").value=paper[1];
+  $("sizeMessage").textContent="";$("dimensions").showModal();
+};
+$("cancelSize").onclick=()=>$("dimensions").close();
+$("applySize").onclick=()=>{
+  const size=[$("width").valueAsNumber,$("height").valueAsNumber];
+  if(!size.every(n=>Number.isInteger(n)&&n>=1&&n<=1600)){
+    $("sizeMessage").textContent="Choose integers from 1 to 1600.";return;
+  }
+  paper=size;stage.dataset.sized="yes";$("dimensions").close();
+  log("Export size "+paper.join(" x ")+". PNG scales up to 4x.","ok");
+};
+function svgText(){
+  const svg=stage.querySelector("svg")?.cloneNode(true);
+  if(!svg)throw Error("No artwork to export");
+  svg.removeAttribute("style");svg.querySelectorAll("[class]").forEach(n=>{
+    n.classList.remove("lit");
+    if(!n.classList.length)n.removeAttribute("class");
+  });
+  const [width,height]=paper;
+  svg.setAttribute("width",width);svg.setAttribute("height",height);
+  return new XMLSerializer().serializeToString(svg);
+}
+$("export").onchange=async e=>{
+  const kind=e.target.value;e.target.value="";
+  try{
+    if(!kind)return;
+    if(kind==="Session")return save(JSON.stringify({format:"simon.session.1",source:source.value,accepted,parameters:last?.parameters,definitions:definitions.map(d=>d.source),history,tempo,loop:$("loop").checked}),"sketch.session.json");
+    if(kind==="Result JSON")return save(JSON.stringify(last,null,2),"result.json");
+    if(kind==="Cartridge"){
+      if(accepted!==source.value||!accepted)throw Error("Run your current sketch before exporting.");
+      const r=await request({operation:"cartridge"});
+      if(r.json)save(r.json,"sketch.cartridge.json");return;
+    }
+    const svg=svgText();
+    if(kind==="SVG")return save(svg,"artwork.svg");
+    const img=new Image();img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+    await img.decode();
+    const c=document.createElement("canvas");
+    const scale=Math.min(4,4096/Math.max(img.width,img.height));
+    c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    c.toBlob(blob=>{if(blob)save(blob,"artwork.png");});
+  }catch(e){log(e.message,"err");}
+};
+window.simon=Object.freeze({request,svg:svgText,version:1});
+window.onpagehide=()=>{stop();cancel?.();worker?.terminate();worker=null;};
+async function init(){
+  setSource(orbit);
+  const inventory=await dispatch({operation:"catalog",source:"",definitions:[]});
+  catalog=inventory.catalog??[];
+  if(!draftVersion||draftVersion===1) await request({operation:"run",source:orbit});
+}
+init();

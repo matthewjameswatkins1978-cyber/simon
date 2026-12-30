@@ -1,0 +1,159 @@
+// Exercise the standalone file in a fresh browser profile. Requires Node 22+.
+import { spawn } from "node:child_process";
+import { readFileSync, mkdtempSync, rmSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import assert from "node:assert/strict";
+const browser=[process.env.CHROME_PATH,"C:/Program Files/Google/Chrome/Application/chrome.exe","/usr/bin/google-chrome","/usr/bin/chromium"].find(p=>p&&existsSync(p));
+if(!browser)throw Error("Set CHROME_PATH");
+const profile=mkdtempSync(join(tmpdir(),"simon-test-"));
+const pageUrl=pathToFileURL("exhibit/repl.html").href;
+let chrome,ws;
+try {
+  // Launch Chrome with CDP on ephemeral port
+  chrome = spawn(browser, [
+    "--headless=new", "--disable-gpu", "--window-size=1440,900",
+    "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank",
+  ], { windowsHide:true, stdio: ["ignore", "ignore", "pipe"] });
+  let wsUrl = null;
+  let stderrBuf = "";
+  chrome.stderr.on("data", (d) => {
+    stderrBuf += d.toString();
+    const m = /DevTools listening on (ws:\/\/[^\s]+)/.exec(stderrBuf);
+    if (m) wsUrl = m[1];
+  });
+  const waitStart = Date.now();
+  while (!wsUrl && Date.now() - waitStart < 15000) await new Promise((r) => setTimeout(r, 100));
+  if (!wsUrl) { console.error("Chrome did not report CDP endpoint", stderrBuf.slice(0, 1000)); throw Error("No browser"); }
+  // CDP client
+  ws = new WebSocket(wsUrl);
+  await new Promise((res, rej) => { ws.onopen = () => res(); ws.onerror = (e) => rej(e); });
+  let nextId = 1;
+  const pending = new Map();
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.id && pending.has(msg.id)) { const p = pending.get(msg.id); pending.delete(msg.id); p.resolve(msg); }
+  };
+  const cdp = (method, params = {}, sessionId) => new Promise((resolveCdp, rejectCdp) => {
+    const id = nextId++;
+    const timer = setTimeout(() => { pending.delete(id); rejectCdp(new Error(`CDP timeout ${method}`)); }, 30000);
+    pending.set(id, { resolve: (m) => { clearTimeout(timer); if (m.error) rejectCdp(new Error(`${method}: ${m.error.message}`)); else resolveCdp(m.result); } });
+    ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+  });
+  const { targetId } = await cdp("Target.createTarget", { url: pageUrl });
+  const { sessionId } = await cdp("Target.attachToTarget", { targetId, flatten: true });
+  await cdp("Runtime.enable", {}, sessionId);
+  const consoleErrors = [];
+  ws.addEventListener("message", (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.method === "Runtime.exceptionThrown") consoleErrors.push(msg.params?.exceptionDetails?.text ?? "exception");
+    if (msg.method === "Runtime.consoleAPICalled" && msg.params?.type === "error") consoleErrors.push(JSON.stringify(msg.params.args));
+  });
+  const js=async expression=>{
+    const r=await cdp("Runtime.evaluate",{expression,awaitPromise:true,userGesture:true,returnByValue:true},sessionId);
+    if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description??r.exceptionDetails.text);
+    return r.result.value;
+  };
+  await js(`(async()=>{for(let i=0;i<100;i++){
+    if(window.simon && (await simon.request({operation:"state"})).revision) return;
+    await new Promise(r=>setTimeout(r,50));
+  }throw Error(document.body.innerText.slice(-550))})()`);
+  const result=await js(`(async()=>{
+    const ask=simon.request, wait=ms=>new Promise(r=>setTimeout(r,ms)), state=()=>ask({operation:"state"});
+    const first=await state(), svg=simon.svg();
+    const report={initial:[first.shapes,first.notes],catalog:(await ask({operation:"catalog"})).length};
+    const times=[];
+    for(let i=0;i<21;i++){
+      const r=await ask({operation:"eval",source:"melody"});
+      if(r.status!=="ok")throw Error(JSON.stringify(r));
+      times.push(r.ms);
+    }
+    times.sort((a,b)=>a-b);
+    report.median=times[10];report.p95=times[19];
+    const cart=await ask({operation:"cartridge"});
+    report.cartridge=cart.json?.length??cart.error;
+    // Tap the actual Web Audio graph during this isolated browser test.
+    const connect=GainNode.prototype.connect, taps=[];
+    GainNode.prototype.connect=function(dest){
+      const a=this.context.createAnalyser();connect.call(this,a);taps.push(a);
+      return connect.call(this,dest);
+    };
+    document.getElementById("play").click();
+    await wait(350);
+    report.peak=0;
+    for(const a of taps){const data=new Float32Array(a.fftSize);a.getFloatTimeDomainData(data);report.peak=Math.max(report.peak,...data);}
+    report.scheduled=(await state()).scheduled;
+    const bad=await ask({operation:"run",source:"bad_name(123)"});
+    report.edit=[bad.status,svg===simon.svg(),(await state()).playing];
+    report.retained=bad.status!=="ok" && svg===simon.svg() && (await state()).playing;
+    const spot=first.source.indexOf("17");
+    const patch={operation:"patch",version:first.draftVersion,expectedRevision:first.revision,edits:[{start:spot,end:spot+2,insert:"71"}]};
+    report.patch=(await ask(patch)).status;report.stale=(await ask(patch)).error?.code;
+    await ask({operation:"stop"});
+    const pending=ask({operation:"eval",source:"1 + 1"});await ask({operation:"cancel"});
+    report.cancel=(await pending).error?.code;
+    report.recovered=(await ask({operation:"eval",source:"1 + 2"})).value;
+    report.overflow=document.documentElement.scrollWidth>innerWidth;
+    report.demos=[];
+    for(const i of [1,2,3,0]){
+      const select=document.getElementById("examples"), rev=(await state()).revision;
+      select.selectedIndex=i;select.dispatchEvent(new Event("change"));
+      for(let j=0;j<60&&(await state()).revision===rev;j++)await wait(40);
+      const s=await state();report.demos.push([s.shapes,s.notes]);
+    }
+    const selected=document.getElementById("examples");
+    const before=(await state()).revision;
+    selected.selectedIndex=4;selected.dispatchEvent(new Event("change"));
+    for(let j=0;j<60&&(await state()).revision===before;j++)await wait(40);
+    const line=await state(), artwork=simon.svg();
+    await ask({operation:"run",source:line.source,parameters:{phase:2,turn:1}});
+    report.plate=[line.shapes,artwork!==simon.svg(),document.querySelectorAll("#controls input").length];
+    document.getElementById("resize").click();
+    document.getElementById("width").value=512;
+    document.getElementById("height").value=384;
+    document.getElementById("applySize").click();
+    const image=new Image();
+    image.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(simon.svg());
+    await image.decode();
+    const canvas=document.createElement("canvas");
+    canvas.width=image.width;canvas.height=image.height;
+    canvas.getContext("2d").drawImage(image,0,0);
+    report.png=image.width===512&&image.height===384&&canvas.toDataURL().startsWith("data:image/png;base64,");
+    report.prompt=(await ask({operation:"define",source:"let base = 7"})).status;
+    report.value=(await ask({operation:"eval",source:"base * 3"})).value;
+    return report;
+  })()`);
+  if(process.argv[2]){
+    const source=readFileSync(process.argv[2],"utf8");
+    const trial=await js(`(async()=>{
+      const source=${JSON.stringify(source)}, run=async (phase,angle,pitch)=>{
+        const r=await simon.request({operation:"run",source,parameters:{phase,angle,pitch}});
+        if(r.status!=="ok")throw Error(JSON.stringify(r));
+        return [r.segments.length,simon.svg()];
+      };
+      const [count,first]=await run(0,7,4.6);
+      const corners=[];
+      for(const phase of [0,1])for(const angle of [1,18])for(const pitch of [3,7]){
+        const [n,svg]=await run(phase,angle,pitch);
+        corners.push([n,svg]);
+      }
+      return {count,distinct:new Set(corners.map(c=>c[1])).size,repeat:first===(await run(0,7,4.6))[1]};
+    })()`);
+    console.log(trial);
+    assert.deepEqual(trial,{count:90,distinct:8,repeat:true});
+  }
+  console.log(JSON.stringify(result));
+  assert.deepEqual(result.plate,[144,true,2]);
+  assert.ok(result.png);assert.equal(result.value,21);
+  assert.deepEqual(consoleErrors,[]);
+  assert.deepEqual(result.initial,[48,24]);
+  assert.ok(result.peak>0 && result.scheduled>=2 && result.retained && !result.overflow);
+  assert.equal(result.patch,"ok");assert.equal(result.stale,"STALE_REVISION");
+  assert.equal(result.cancel,"CANCELLED");assert.equal(result.recovered,3);
+  assert.ok(result.cartridge>0);
+  assert.deepEqual(result.demos,[[40,40],[16,16],[196,0],[48,24]]);
+} finally {
+  ws?.close(); chrome?.kill();
+  rmSync(profile,{recursive:true,force:true,maxRetries:8,retryDelay:150});
+}

@@ -1,0 +1,13 @@
+// Relative weights control which bell rings.
+fn bell(i: num) -> list<action> {
+  let choice = rand.weighted(91 + i, [8, 4, 2, 1])
+  let hz = at([196, 294, 392, 588], choice.value)
+  let x = 25 + 18 * i
+  let y = 168 - 38 * choice.value
+  [
+    console.draw_circle(x, y, 7, "#e9b5f8"),
+    console.play_tone(hz, 1, 2, "sine", 0.26)
+  ]
+}
+
+0..16 |> map(bell) |> flatten()

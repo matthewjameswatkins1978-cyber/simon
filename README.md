@@ -10,6 +10,12 @@ Simon is an independent, open-source research and engineering project by Matthew
 
 **Status:** Simon `main` tracks the experimental 0.2 development snapshot. The previous qualified Simon/Greyhound 0.1 release remains the baseline; package metadata remains `0.1.0-exp` pending a versioned release. MIT licensed · Source available now.
 
+## Try the live REPL
+
+Download [repl.html](exhibit/repl.html) with GitHub's **Download raw file** button and open it in a desktop browser. Press **Play sound** to hear Orbit. Change the seed and press Ctrl+Enter to run your edit. The five examples and worker are embedded in the file.
+
+The [REPL guide and agent API](docs/LIVE-REPL.md) covers expressions, structured editing, drawing, audio, exports and offline use. The [creative authoring audit](docs/CREATIVE-AUTHORING-AUDIT.md) records the Toolglass trial and the separate publication boundary.
+
 ## What changed since 0.1?
 
 The 0.2 development line brings all four optional Baby frameworks into one integrated creative runtime:

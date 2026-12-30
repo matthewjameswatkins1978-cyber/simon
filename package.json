@@ -169,6 +169,8 @@
   "scripts": {
     "build": "tsc && node scripts/copy-bridges.mjs",
     "gen:schema": "node scripts/gen-node-schema.mjs",
+    "check:repl": "npm run build:repl && node scripts/check-live.mjs",
+    "build:repl": "node scripts/build-repl.mjs",
     "build:exhibit": "npm run build && node scripts/build-exhibit.mjs",
     "build:greyhound": "npm run build && node scripts/build-greyhound.mjs",
     "build:realtime": "node scripts/build-realtime-host.mjs",
