@@ -307,4 +307,4 @@ export const COLOR_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
   },
 ]);
 
-export { rgbToHex, hexToRgb, rgbToOklab, oklabToRgb, oklabToOklch, oklchToOklab, relativeLuminance, assertHex, assertFinite, clamp01, freezeRec };
+export { srgbToLinear, linearToSrgb, rgbToHex, hexToRgb, rgbToOklab, oklabToRgb, oklabToOklch, oklchToOklab, relativeLuminance, assertHex, assertFinite, clamp01, freezeRec };

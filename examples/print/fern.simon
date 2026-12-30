@@ -1,0 +1,63 @@
+// @print
+// Sun Paper · a botanical contact print
+type Mark = {
+  shape: text, x: num, y: num, x1: num, y1: num, x2: num, y2: num,
+  cx: num, cy: num, r: num, width: num, height: num, strokeWidth: num,
+  size: num, opacity: num, fill: text, stroke: text, content: text,
+  transform: text, points: list<{x:num,y:num}>
+}
+
+
+type Stem = {x:num,y:num,dx:num,dy:num,bow:num,scale:num}
+fn leaf(i:num,p:Stem) -> Mark {
+  let j=floor(i/2)
+  let d=1-2*(i-j*2)
+  let t=0.12+j/48
+  let x=p.x+p.dx*t+p.bow*sin(t*3.14159)
+  let y=p.y+p.dy*t
+  let a=p.dx+p.bow*3.14159*cos(3.14159*t)
+  let b=p.dy
+  let k=p.scale*(0.14+sin(t*3.14)*0.9)*(1+0.08*sin(i*5.1))
+  let u=k*(a*0.13-d*b*0.23)
+  let v=k*(b*0.13+d*a*0.23)
+  let r=6.9*p.scale*(1.1-0.48*t)
+  let m=0-v*r/(115*k)
+  let n=u*r/(115*k)
+  let h=x+u
+  let z=y+v
+  scene.polygon(print.curve([x,y,x+u*0.27+m,y+v*0.33+n,h-u*0.14+m,z-v*0.29+n,h,z,
+    h-u*0.14-m,z-v*0.27-n,x+u*0.27-m,y+v*0.33-n,x,y]),"#e0f6ee","none")
+}
+fn vein(i:num,p:Stem) -> Mark {
+  let t=i/60
+  let a=(i+1)/60
+  scene.line(p.x+p.dx*t+p.bow*sin(t*3.14159),p.y+p.dy*t,p.x+p.dx*a+p.bow*sin(a*3.14159),p.y+p.dy*a,"#ecf8de",5-4*t)
+}
+fn speck(i:num,s:num) -> Mark {
+  scene.style(scene.circle(480+446*sin(i*i+s),330+296*cos(i*19+s),0.3+1.5*abs(sin(i)),"#c3e4ed","none"),"#c3e4ed","none",0.32,1)
+}
+on render(e:{seed:num,exposure:num,curl:num}) -> list<action> {
+  let s=87+floor(e.seed)
+  let ev=clamp(e.exposure,-3,1)
+  let bend=clamp(e.curl,-50,50)
+  let a={x:407,y:611,dx:45,dy:-546,bow:-53+bend,scale:1.13}
+  let b={x:418,y:612,dx:-310,dy:-393,bow:-11,scale:0.84}
+  let c={x:432,y:606,dx:348,dy:-485,bow:65-bend,scale:0.94}
+  let d={x:491,y:618,dx:356,dy:-250,bow:4,scale:0.65}
+  let field=print.points([34,31,927,31,927,629,34,629])
+  [
+    print.paper(960,660,"#efe9d5"),
+    print.layer("Coating",gfx.optics_expose(print.group([scene.polygon(field,"#084381","none")]),ev)),
+    print.mask("Sensitiser",gfx.pigment_diffuse(print.points([284,307,588,358,509,209]),960,660,"#0c2858",0.92,20,s),field),
+    print.layer("Spines",print.group(0..60 |> map_ctx(a,vein))),
+    print.layer("Left",print.group(0..60 |> map_ctx(b,vein))),
+    print.layer("Right",print.group(0..60 |> map_ctx(c,vein))),
+    print.layer("New shoot",print.group(0..60 |> map_ctx(d,vein))),
+    print.layer("Frond A",gfx.optics_grain(print.group(0..84 |> map_ctx(a,leaf)),0.28,s)),
+    print.layer("Frond B",gfx.optics_grain(print.group(0..84 |> map_ctx(b,leaf)),0.52,s+1)),
+    print.layer("Frond C",gfx.optics_grain(print.group(0..84 |> map_ctx(c,leaf)),0.36,s+2)),
+    print.layer("Frond D",gfx.optics_grain(print.group(0..84 |> map_ctx(d,leaf)),0.59,s+3)),
+    print.layer("Dust",print.group(0..450 |> map_ctx(s,speck))),
+    print.layer("Paper",gfx.press_paper(960,660,0.97,s))
+  ]
+}
