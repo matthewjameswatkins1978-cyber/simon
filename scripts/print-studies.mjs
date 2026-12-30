@@ -13,7 +13,7 @@ const panels=[
   '<text x="984" y="56" font-family="monospace" font-size="16" letter-spacing="2" text-anchor="end">SIMON   /   INK &amp; PRESS   /   STUDIES 01–18</text>',
   '<path d="M36 78H984" stroke="#211930" stroke-width="2"/>'
 ];
-const items=[...studies,{id:"moth",name:"Nocturne",source:readFileSync("examples/print/moth.simon","utf8")}];
+const items=[...studies.filter(s=>!s.id.startsWith("pigment_")),{id:"moth",name:"Nocturne",source:readFileSync("examples/print/moth.simon","utf8")}];
 for(const [i,{id,name,source}] of items.entries()){
   const p=proof(source);
   if(!p.print)throw Error(JSON.stringify(p));

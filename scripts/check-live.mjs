@@ -157,7 +157,7 @@ try {
     const after=await state();
     if(original.revision!==after.revision||original.source!==after.source||shown!==simon.svg())throw Error("Preview changed work");
     durations.sort((a,b)=>a-b);
-    report.studies={count:entries.length,median:durations[8],max:durations.at(-1)};
+    report.studies={count:entries.length,median:durations[Math.floor(durations.length/2)],max:durations.at(-1)};
     const job=await ask({operation:"run",source:specimen.source,expectedRevision:after.revision});
     const live=await state();
     const at=live.source.indexOf("#9dd0ad");
@@ -175,6 +175,25 @@ try {
     await ask({...change,visible:true});
     if((await ask({...change,expectedRevision:after.revision})).error?.code!=="STALE_REVISION")throw Error("Stale layer");
     report.moth=job.print.count;
+    report.paint=[];
+    for(const id of ["filament","watch","poppies","medusa"]){
+      const {source,variation,techniques}=await ask({operation:"example",id});
+      if(!techniques.some(t=>t.startsWith("gfx.pigment_")))throw Error("Missing techniques "+id);
+      const alternate=await ask({operation:"preview",source,parameters:variation});
+      const r=await ask({operation:"run",source});
+      if(!r.print || (await state()).profile!=="print")throw Error(id+" "+JSON.stringify(r).slice(0,260));
+      if(!alternate.print || alternate.print.svg===r.print.svg)throw Error("Variation failed "+id);
+      const img=new Image();
+      img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(simon.svg());
+      await img.decode();
+      const c=document.createElement("canvas");c.width=320;c.height=220;
+      c.getContext("2d").drawImage(img,0,0,320,220);
+      if(c.toDataURL().length<3000)throw Error("Blank raster "+id);
+      report.paint.push([id,r.print.count,r.ms]);
+    }
+    const saved=simon.svg(), livePrint=await state();
+    const wet=await ask({operation:"preview",source:livePrint.source,parameters:{steps:15,wetness:0.3}});
+    if(!wet.print || wet.print.svg===(await ask({operation:"result"})).print.svg || saved!==simon.svg())throw Error("Diffusion preview");
     return report;
   })()`);
   if(process.argv[2]){
@@ -197,7 +216,7 @@ try {
     assert.deepEqual(trial,{count:90,distinct:8,repeat:true});
   }
   console.log(JSON.stringify(result));
-  assert.equal(result.studies.count,17);assert.equal(result.moth,722);
+  assert.equal(result.studies.count,25);assert.equal(result.moth,722);
   assert.deepEqual(result.prints,[[769,8],[1646,15],[609,13],[800,8]]);
   assert.deepEqual(result.plate,[144,true,2]);
   assert.ok(result.png);assert.equal(result.value,21);

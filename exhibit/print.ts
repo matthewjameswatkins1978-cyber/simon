@@ -1,3 +1,5 @@
+import { diffuse } from "./diffusion.js";
+import { PIGMENT_FUNCTIONS } from "../src/baby/graphics/pigment.js";
 import { studies } from "./print-studies.js";
 // Optional, authoring-only press. The only host effects are in-memory paper and layers.
 import { check, plan, TYPE_NUM, TYPE_TEXT, typeList, typeToString } from "../src/core/index.js";
@@ -15,7 +17,7 @@ import { assertHex } from "../src/baby/graphics/color.js";
 
 const stock: PureLibrary = {
   id:"baby.graphics", version:"1", functions:[
-    ...INK_FUNCTIONS, ...PRESS_FUNCTIONS.map(f=>f.name==="gfx.press_screen"?screenContract("2"):f), halftoneContract("2")
+    ...INK_FUNCTIONS, ...PIGMENT_FUNCTIONS, diffuse, ...PRESS_FUNCTIONS.map(f=>f.name==="gfx.press_screen"?screenContract("2"):f), halftoneContract("2")
   ]
 };
 // Compact coordinates for hand-drawn silhouettes and open paths.
@@ -25,11 +27,11 @@ const paths = (["points","curve"] as const).map(kind => ({
   params:[{name:"coordinates",type:typeList(TYPE_NUM)}],
   returnType:typeList(TYPE_PT),
   summary:kind==="curve" ? "Start x,y then cubic segments (control 1, control 2, endpoint), up to 15 segments."
-    : "Turn flat x,y pairs into 2 to 256 points.",
+    : "Turn flat x,y pairs into 1 to 256 points.",
   impl:([raw]:readonly SimonValue[],ctx:import("../src/core/types.js").PureFnContext)=>{
     const v=raw as readonly number[], cubic=kind==="curve";
     const n=cubic?1+(v.length-2)/6*16:v.length/2;
-    if(n<2||n>256||(cubic?(v.length-2)%6:v.length%2))throw Error("Invalid "+kind+" coordinates");
+    if(n<(cubic?2:1)||n>256||(cubic?(v.length-2)%6:v.length%2))throw Error("Invalid "+kind+" coordinates");
     ctx.burnFuel(n*3);ctx.alloc(n+1);
     const pts=[];
     for(let i=0;i<v.length;i+=cubic&&i?6:2){

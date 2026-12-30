@@ -1,0 +1,61 @@
+// @print
+// A City of Light · pencil study
+type Mark = {
+  shape: text, x: num, y: num, x1: num, y1: num, x2: num, y2: num,
+  cx: num, cy: num, r: num, width: num, height: num, strokeWidth: num,
+  size: num, opacity: num, fill: text, stroke: text, content: text,
+  transform: text, points: list<{x:num,y:num}>
+}
+
+
+fn thread(i:num) -> Mark {
+  let y=473+i*14
+  scene.polyline(print.curve([397,y,401,y-13,561,y-26,566,y-15,570,y-2,400,y+14,397,y]),"#383939",2)
+}
+fn tower(i:num,h:num) -> Mark {
+  let top=252+54*sin(i*4.3+h)+23*cos(i*3.2)
+  scene.rect(326+17*i,top,16,354-top,"#3c4142","#303536")
+}
+fn light(i:num,h:num) -> Mark {
+  let j=floor(i/8)
+  let y=252+54*sin(j*4.3+h)+23*cos(j*3.2)
+  scene.rect(329+j*17+7*(i-2*floor(i/2)),y+6+floor((i-8*j)/2)*9,3,5,"#faf6e9","none")
+}
+fn ray(i:num) -> Mark {
+  let a=2.32+0.062*i
+  let d=256+17*cos(i*3.14)+26*cos(5*a)
+  scene.line(480+229*cos(a),272+229*sin(a),480+d*cos(a),272+d*sin(a),"#646363",0.8)
+}
+fn tick(i:num) -> Mark {
+  scene.line(153,59+9*i,159+9*cos(i*1.257),59+9*i,"#505657",0.8)
+}
+on render(e:{seed:num,skyline:num}) -> list<action> {
+  let s=43+floor(e.seed)
+  let paper="#f8f5e9"
+  let ink="#333839"
+  let shade=print.curve([408,465,403,392,272,359,272,227,272,123,367,51,480,53,397,71,303,150,324,249,339,326,421,382,450,463])
+  let glass=print.curve([404,461,401,394,273,356,273,228,273,127,355,53,480,53,605,53,687,127,687,228,687,356,559,394,556,461])
+  let foot=print.points([401,464,558,452,554,563,516,581,448,581,403,568])
+  let shadow=print.curve([230,604,231,572,718,571,733,599,744,626,244,630,230,604])
+  [
+    print.paper(960,660,paper),
+    print.layer("Datum",print.group([scene.line(480,12,480,641,ink,0.6),scene.line(117,225,852,225,ink,0.6),
+      scene.line(158,51,158,602,ink,1),scene.line(142,53,471,53,ink,0.6),scene.line(139,600,757,600,ink,0.6),
+      scene.line(92,354,871,354,ink,0.7),scene.circle(480,225,207,"none","#a5a49f")])),
+    print.layer("Divisions",print.group(0..61 |> map(tick))),
+    print.layer("Radiance",print.group(0..78 |> map(ray))),
+    print.layer("Contact",gfx.pigment_graphite(shadow,0.63,-4,2.1,s)),
+    print.layer("Glass",print.group([scene.polygon(glass,paper,ink),scene.polyline(glass,ink,2.6),scene.polyline(shade,ink,0.7)])),
+    print.layer("Soft lead",gfx.pigment_graphite(shade,0.64,43,4.7,s)),
+    print.layer("Reflection",gfx.pigment_graphite(shade,0.37,19,4.4,s+1)),
+    print.layer("Tungsten",print.group([scene.line(450,468,379,353,ink,4),scene.line(510,468,580,353,ink,4),
+      scene.line(480,468,480,361,ink,3),scene.circle(480,359,8,paper,ink),scene.line(325,354,634,354,ink,3),
+      scene.circle(536,155,39,"none",ink),scene.line(430,306,430,122,ink,2),scene.circle(430,121,4,ink,"none")])),
+    print.layer("City",print.group(0..18 |> map_ctx(e.skyline,tower))),
+    print.layer("Windows",print.group(0..144 |> map_ctx(e.skyline,light))),
+    print.layer("Cap",print.group([scene.polygon(foot,paper,ink),scene.polygon(print.points([433,576,454,601,506,601,530,575]),ink,"none")])),
+    print.layer("Knurling",gfx.pigment_graphite(foot,0.96,82,1.9,s)),
+    print.layer("Thread",print.group(0..7 |> map(thread))),
+    print.layer("Fibre",gfx.press_paper(960,660,0.84,s))
+  ]
+}

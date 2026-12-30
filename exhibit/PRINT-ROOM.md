@@ -75,3 +75,35 @@ console.log(candidate.status, candidate.print?.count)
 Use `layers` to read each name, mark count and visibility. To hide a layer, request `{operation:"visibility", layer:"Crown", visible:false, expectedRevision:current.revision}`. Re-read state after committing an edit. Visibility changes only affect the current view and reset on rerender.
 
 Run `npm run build` then `node scripts/print-studies.mjs` to write all 18 sources, individual SVGs and the proof sheet to dist/studies.
+
+## Toolglass · Series 02 · Drawing and pigment
+
+Open the standalone HTML file and use the Source menu to try the four pieces. All numbers below are offsets from the original composition. Restore zero to return to the proof. The eight shorter examples under **Drawing and pigment** isolate one process at a time.
+
+| Example | Try | Look for |
+| --- | --- | --- |
+| 11 · A City of Light | skyline 1.4 | Towers and their windows change together inside the graphite shell. |
+| 12 · Last Watch | wind 0.95 | Rain changes direction against a fixed charcoal cloud bank. |
+| 13 · Field Notes | sway -75 | Poppy stalks bend while the washes keep their registration. Toggle the individual petal layers. |
+| 14 · Drift | wetness -0.52, steps -5, current 0.6 | Compare the tighter pools of cyan and pink. Current moves the threads and plankton. |
+
+Ask the prompt for `:find pigment_`. For agents, `examples` lists technique names mentioned in each source. The four new `example` records also include a suggested variation. This example compares two proofs without changing the accepted drawing.
+
+```js
+const request = simon.request
+const menu = await request({operation:"examples"})
+const wet = menu.filter(x => x.techniques.includes("gfx.pigment_diffuse"))
+const {source,variation} = await request({operation:"example",id:"medusa"})
+for (const parameters of [{},variation]) {
+  const result = await request({operation:"preview",source,parameters})
+  console.log(result.print?.layers, result.ms, result.diagnostics, result.error)
+}
+```
+
+### Pigment diffusion
+
+`gfx.pigment_diffuse(drops,width,height,ink,wetness,steps,seed)` accepts 1–16 positions in paper coordinates, integer sides 1–1600, a hex colour, wetness 0–1 and 1–24 whole steps. Place a single drop with `print.points([160,120])`. Use separate layers for different colours. An integer seed repeats the texture.
+
+The press starts with an empty 32 × 24 Baby Graphics material field. It injects all drops on the first step, advances diffusion and seeded flow, then traces sixteen density levels into translucent polygons. This is an artistic approximation. The contours are deliberately visible, closed loops are filled individually, and separate inks overlap optically. It does not model chemical mixing or elapsed drying time. The original wash tool uses layered insets and dark edges. Both effects remain editable as vectors.
+
+Regenerate the four sources, SVGs and proof sheet with `node scripts/print-proofs.mjs dist/pigment --pigment`. Add `--png` for optional Inkscape rendering at 2880 × 1980 per piece. The standalone browser requires no Inkscape installation.

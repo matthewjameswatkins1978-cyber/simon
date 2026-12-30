@@ -1,0 +1,59 @@
+// @print
+// Field Notes · poppies in transparent washes
+type Mark = {
+  shape: text, x: num, y: num, x1: num, y1: num, x2: num, y2: num,
+  cx: num, cy: num, r: num, width: num, height: num, strokeWidth: num,
+  size: num, opacity: num, fill: text, stroke: text, content: text,
+  transform: text, points: list<{x:num,y:num}>
+}
+
+
+fn pollen(i:num,p:{x:num,y:num,k:num}) -> Mark {
+  let r=p.k*(25+7*sin(i*2.44))
+  scene.circle(p.x+r*cos(i*2.4),p.y+r*sin(i*2.4),p.k*(2+sin(i)),"#322838","none")
+}
+on render(e:{seed:num,sway:num}) -> list<action> {
+  let s=231+floor(e.seed)
+  let w=clamp(e.sway,-90,90)
+  let green="#566924"
+  let ink="#302434"
+  let blade=print.curve([456,669,382,505,238,540,140,381,231,433,361,395,456,669])
+  let leaf=print.curve([531,671,687,485,752,599,897,447,837,584,698,553,531,671])
+  let bud=print.curve([157,308,203,275,237,241,185,222,146,218,143,282,157,308])
+  [
+    print.paper(960,660,"#fcf5df"),
+    print.layer("Stems",print.group([
+      scene.polyline(print.curve([432,680,328+w,501,510,376,364,227]),green,6),
+      scene.polyline(print.curve([544,680,577+w,541,550,530,693,367]),green,4),
+      scene.polyline(print.curve([500,680,632+w,450,486,386,571,133]),green,3),
+      scene.polyline(print.curve([308,689,233+w,471,265,116,181,230]),green,3)
+    ])),
+    print.layer("Fold",gfx.pigment_glaze(blade,"#a6ad31","#245c51",6,s)),
+    print.layer("Leaf",print.tint(gfx.pigment_wash(leaf,0.93,8,s),green)),
+    print.layer("Veins",print.tint(gfx.pigment_drybrush(blade,0.36,21,s),green)),
+    print.layer("Bud",gfx.pigment_glaze(bud,"#245c51","#c6bd34",6,s)),
+    print.layer("Petal 1.1",print.tint(gfx.pigment_wash(print.curve([354,216,291,133,326,55,360,50,408,41,408,79,446,75,522,62,562,136,491,190,444,230,403,234,354,216]),0.76,5,s+0),"#ed3c29")),
+    print.layer("Petal 1.2",print.tint(gfx.pigment_wash(print.curve([367,215,403,133,475,126,493,149,520,180,492,196,511,222,553,274,516,334,445,305,396,288,376,259,367,215]),0.91,6,s+1),"#e94b17")),
+    print.layer("Petal 1.3",print.tint(gfx.pigment_wash(print.curve([375,224,457,215,496,269,486,294,473,330,448,315,436,343,414,400,348,398,339,328,331,281,344,251,375,224]),0.76,7,s+2),"#c42147")),
+    print.layer("Petal 1.4",print.tint(gfx.pigment_wash(print.curve([374,237,434,319,401,394,368,399,322,407,322,371,285,375,211,387,172,316,241,263,286,224,326,220,374,237]),0.91,8,s+3),"#ed3c29")),
+    print.layer("Petal 1.5",print.tint(gfx.pigment_wash(print.curve([360,240,322,330,242,338,223,313,193,278,224,261,202,232,156,176,197,109,275,142,329,161,351,192,360,240]),0.76,5,s+4),"#e94b17")),
+    print.layer("Petal 1.6",print.tint(gfx.pigment_wash(print.curve([353,230,273,239,234,186,244,161,257,126,282,141,294,114,315,58,379,60,388,128,397,174,384,203,353,230]),0.91,6,s+5),"#c42147")),
+    print.layer("Petal 2.1",print.tint(gfx.pigment_wash(print.curve([687,358,653,293,686,243,711,243,745,243,740,269,767,270,822,270,841,326,786,356,749,378,720,376,687,358]),0.76,5,s+10),"#ec6d29")),
+    print.layer("Petal 2.2",print.tint(gfx.pigment_wash(print.curve([699,359,752,305,811,322,818,345,829,378,803,382,810,408,827,461,779,497,733,453,700,424,692,396,699,359]),0.91,6,s+11),"#eb3933")),
+    print.layer("Petal 2.3",print.tint(gfx.pigment_wash(print.curve([701,370,755,397,758,447,741,458,719,475,709,456,690,468,654,494,614,466,637,419,650,387,671,374,701,370]),0.76,7,s+12),"#c92a23")),
+    print.layer("Petal 2.4",print.tint(gfx.pigment_wash(print.curve([693,377,683,443,631,463,613,449,588,431,605,414,586,399,545,369,561,318,618,326,658,329,678,346,693,377]),0.91,8,s+13),"#ec6d29")),
+    print.layer("Petal 2.5",print.tint(gfx.pigment_wash(print.curve([682,370,606,383,566,333,574,309,585,274,610,287,620,261,638,206,700,205,712,270,722,315,711,343,682,370]),0.76,5,s+14),"#eb3933")),
+    print.layer("Petal 3.1",print.tint(gfx.pigment_wash(print.curve([569,128,557,92,578,69,590,72,608,74,603,87,617,90,645,95,650,125,619,135,598,143,584,140,569,128]),0.76,5,s+20),"#f8a42b")),
+    print.layer("Petal 3.2",print.tint(gfx.pigment_wash(print.curve([576,129,612,102,646,118,648,132,651,153,635,153,637,169,642,203,610,219,586,188,569,168,568,150,576,129]),0.91,6,s+21),"#d4471d")),
+    print.layer("Petal 3.3",print.tint(gfx.pigment_wash(print.curve([576,136,608,159,604,191,592,196,576,205,572,191,559,197,532,210,510,188,529,161,542,141,556,135,576,136]),0.76,7,s+22),"#f9730b")),
+    print.layer("Petal 3.4",print.tint(gfx.pigment_wash(print.curve([570,138,559,172,531,177,523,169,511,157,522,150,513,140,494,122,507,96,536,105,556,110,565,121,570,138]),0.91,8,s+23),"#f8a42b")),
+    print.layer("Petal 3.5",print.tint(gfx.pigment_wash(print.curve([565,134,521,134,504,103,511,90,520,72,532,82,541,68,555,39,590,44,590,82,592,107,583,122,565,134]),0.76,5,s+24),"#d4471d")),
+    print.layer("Heart 1",print.group([scene.circle(364,227,27,ink,"none"),scene.circle(364,227,12,"#8c9945","none")])),
+    print.layer("Pollen 1",print.group(0..67 |> map_ctx({x:364,y:227,k:1.22},pollen))),
+    print.layer("Heart 2",print.group([scene.circle(693,367,20,ink,"none"),scene.circle(693,367,9,"#8c9945","none")])),
+    print.layer("Pollen 2",print.group(0..67 |> map_ctx({x:693,y:367,k:0.91},pollen))),
+    print.layer("Heart 3",print.group([scene.circle(571,133,12,ink,"none"),scene.circle(571,133,5,"#8c9945","none")])),
+    print.layer("Pollen 3",print.group(0..67 |> map_ctx({x:571,y:133,k:0.53},pollen))),
+    print.layer("Paper",gfx.press_paper(960,660,0.92,s))
+  ]
+}

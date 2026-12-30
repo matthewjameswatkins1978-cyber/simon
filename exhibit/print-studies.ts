@@ -16,7 +16,15 @@ const samples: Record<string,string> = {
   press_paper:"300,200,1,seed",
   press_screen:'field,0.65,"#e73524","#00508b",12,seed',
   press_emboss:"block,1,seed",
-  pixel_halftone:"field,0.95,0.04,10,28,seed"
+  pixel_halftone:"field,0.95,0.04,10,28,seed",
+  pigment_graphite:"field,0.82,-33,3,seed",
+  pigment_charcoal:"field,0.87,42,seed",
+  pigment_wash:"field,0.82,7,seed",
+  pigment_drybrush:"field,0.64,41,seed",
+  pigment_smudge:"block,0.88,seed",
+  pigment_glaze:'field,"#f8a247","#d33a63",6,seed',
+  pigment_gouache:'field,"#156c76",0.9,3,seed',
+  pigment_diffuse:'print.points([70,80,135,110,193,88,220,124]),300,200,"#264cb5",0.85,10,seed'
 };
 
 export const studies = Object.entries(samples).map(([id,args])=>{

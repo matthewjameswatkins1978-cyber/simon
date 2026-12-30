@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { proof, printCatalog } from "../exhibit/print.js";
 
-for(const file of ["carrier","receiver","sounding","loop","moth"]){
+for(const file of ["carrier","receiver","sounding","loop","moth","filament","watch","poppies","medusa"]){
   test("print room / "+file,()=>{
     const source=readFileSync("examples/print/"+file+".simon","utf8");
     assert.match(source,/^\/\/ @print/);
@@ -80,4 +80,25 @@ test("rotated plates cover all four quadrants in each ink",()=>{
     coverage("gfx.pixel_halftone("+field+",0.6,0.6,12,"+angle+",5)",["#1a1410"]);
   }
   assert.equal(render('gfx.press_screen('+field+',0.6,"#e73524","#00508b",6,5)').print,undefined);
+});
+
+test("single pigment drop spreads with wetness, rejects invalid controls and dense input",()=>{
+  const source=(coords:string,wet:number,steps:number)=>`// @print
+on render() -> list<action> {
+  [print.paper(320,240,"#ffffff"),print.layer("Drop",
+    gfx.pigment_diffuse(print.points([${coords}]),320,240,"#133484",${wet},${steps},11))]
+}`;
+  function extent(wet:number){
+    const svg=proof(source("160,120",wet,12)).print!.svg;
+    const coords=Array.from(svg.matchAll(/points="([^"]+)"/g)).flatMap(m=>m[1]!.split(/\s+/).map(p=>Number(p.split(",")[0])));
+    assert.ok(coords.length>8);
+    return Math.max(...coords)-Math.min(...coords);
+  }
+  assert.ok(extent(1)>extent(0));
+  for(const bad of [source("321,100",1,12),source("10,10",2,12),source("5,5",1,25),
+    source("50,30",1,1.5),source(Array(17).fill("32,41").join(","),1,5)]){
+    const result=proof(bad);
+    assert.equal(result.status,"validation_error");
+    assert.equal(result.print,undefined);
+  }
 });

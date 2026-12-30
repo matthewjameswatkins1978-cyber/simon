@@ -1,3 +1,7 @@
+import filament from "../examples/print/filament.simon";
+import watch from "../examples/print/watch.simon";
+import poppies from "../examples/print/poppies.simon";
+import medusa from "../examples/print/medusa.simon";
 import { studies } from "./print-studies.ts";
 import moth from "../examples/print/moth.simon";
 import carrier from "../examples/print/carrier.simon";
@@ -259,10 +263,10 @@ function recall(from,to) {
 async function request({operation="eval",source:text="",expectedRevision,edits,version,parameters,id:exampleId,layer,visible}={}) {
   if (expectedRevision !== undefined && expectedRevision !== revision) return error("STALE_REVISION","Read state again.");
   if (operation === "state") return {...state(),draftVersion,accepted,parameters:{...last?.parameters},profile:last?.print?"print":last?.segments?"plate":"console"};
-  if (operation === "examples") return examples.map(({id,title,profile})=>({id,title,profile}));
+  if (operation === "examples") return examples.map(({id,title,profile,techniques})=>({id,title,profile,techniques:techniques?.slice()}));
   if (operation === "example") {
     const item=examples.find(a=>a.id===exampleId);
-    return item?{status:"ok",...item}:error("EXAMPLE","Use examples to list IDs");
+    return item?structuredClone({status:"ok",...item}):error("EXAMPLE","Use examples to list IDs");
   }
   if (operation === "printInfo") return {
     declarations:{Mark:MARK_DECLARATION},
@@ -391,20 +395,32 @@ function cursorLabel(){
 function setSource(text){source.value=text;source.scrollTop=source.scrollLeft=0;draftVersion++;paint();}
 source.oninput=()=>{draftVersion++;paint();$("status").textContent="Edited";};
 source.onscroll=sync;source.onkeyup=source.onclick=cursorLabel;
-const sketches=[orbit,tide,bells,garden,loom,carrier,receiver,sounding,loop,moth];
-const examples=["orbit","tide","bells","garden","loom","carrier","receiver","sounding","loop","moth"].map((id,i)=>({
+const sketches=[orbit,tide,bells,garden,loom,carrier,receiver,sounding,loop,moth,filament,watch,poppies,medusa];
+const examples=["orbit","tide","bells","garden","loom","carrier","receiver","sounding","loop","moth","filament","watch","poppies","medusa"].map((id,i)=>({
   id,title:$("examples").options[i].text,profile:i<4?"console":i===4?"plate":"print",source:sketches[i]
 }));
 const group=document.createElement("optgroup");
 group.label="Print techniques";
+const paintGroup=document.createElement("optgroup");
+paintGroup.label="Drawing and pigment";
 for(const item of studies){
   const title=item.id.replaceAll("_"," ");
-  group.append(new Option(title,item.id));
+  (item.id.startsWith("pigment_")?paintGroup:group).append(new Option(title,item.id));
   examples.push({id:item.id,title,profile:"print",source:item.source});
   sketches.push(item.source);
 }
 $("examples").insertBefore(group,$("examples").lastElementChild);
+$("examples").insertBefore(paintGroup,$("examples").lastElementChild);
 sketches.push("");
+// Suggested offsets for a first comparison. They never change the current proof.
+const variations={
+  filament:{skyline:1.4}, watch:{wind:0.95}, poppies:{sway:-75},
+  medusa:{wetness:-0.52,steps:-5,current:0.6}
+};
+for(const example of examples){
+  example.techniques=[...new Set(example.source.match(/gfx\.[a-z_]+/g)??[])];
+  if(Object.hasOwn(variations,example.id))example.variation=variations[example.id];
+}
 $("examples").onchange=()=>{setSource(sketches[$("examples").selectedIndex]);if(source.value) $("run").click();else source.focus();};
 $("run").onclick=()=>request({operation:"run",source:source.value});
 $("cancel").onclick=()=>request({operation:"cancel"});

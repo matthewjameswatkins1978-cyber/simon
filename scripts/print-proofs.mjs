@@ -13,7 +13,13 @@ function save(name,svg,width){
   writeFileSync(path+".svg",svg);
   if(process.argv.includes("--png")) execFileSync("inkscape",[path+".svg","-w",String(width),"-o",path+".png"],{windowsHide:true});
 }
-const prints=[
+const pigment=process.argv.includes("--pigment");
+const prints=pigment?[
+  ["filament","A City of Light","GRAPHITE  /  PAPER TOOTH"],
+  ["watch","Last Watch","CHARCOAL  /  BROKEN STROKES"],
+  ["poppies","Field Notes","WATERCOLOUR  /  GLAZE"],
+  ["medusa","Drift","PIGMENT  /  DIFFUSION"]
+]:[
   ["carrier","The Last Carrier","RISOGRAPH  /  TWO DRUMS"],
   ["receiver","The Listening Hill","ENGRAVING  /  NIGHT SKY"],
   ["sounding","Sounding","WOODCUT  /  TWO BLOCKS"],
@@ -22,7 +28,7 @@ const prints=[
 const sheet=['<svg xmlns="http://www.w3.org/2000/svg" width="2070" height="1660" viewBox="0 0 2070 1660">',
   '<rect width="2070" height="1660" fill="#faf6ec"/>',
   '<text x="56" y="93" font-family="Georgia,serif" font-weight="bold" font-size="76">Toolglass</text>',
-  '<text x="2010" y="85" text-anchor="end" font-family="monospace" letter-spacing="4" font-size="27">SIMON   /   PRINT ROOM    +    SERIES 01</text>',
+  '<text x="2010" y="85" text-anchor="end" font-family="monospace" letter-spacing="4" font-size="27">SIMON   /   PRINT ROOM    +    SERIES '+(pigment?"02":"01")+'</text>',
   '<path d="M60 122H2010" stroke="#181715" stroke-width="3"/>'];
 for(const [i,[slug,title,technique]] of prints.entries()){
   const src=readFileSync("examples/print/"+slug+".simon","utf8");
@@ -39,4 +45,4 @@ for(const [i,[slug,title,technique]] of prints.entries()){
     '<text x="'+x+'" y="'+(y+47+660)+'" font-family="Georgia,serif" font-size="36">'+title+'</text>',
     '<text x="'+(x+960)+'" y="'+(y+45+660)+'" text-anchor="end" font-family="monospace" font-size="21" letter-spacing="2">'+technique+'</text>');
 }
-save("Toolglass-Print-Room",sheet.join("\n")+"</svg>",2070);
+save(pigment?"Toolglass-Pigment":"Toolglass-Print-Room",sheet.join("\n")+"</svg>",2070);
