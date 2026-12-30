@@ -83,6 +83,14 @@ class Parser {
     while (this.peek().kind === "NEWLINE") this.pos++;
   }
 
+  private consumeComma(): boolean {
+    this.skipNewlines();
+    if (this.peek().kind !== "COMMA") return false;
+    this.advance();
+    this.skipNewlines();
+    return true;
+  }
+
   private peekSkippingNewlines(): Token {
     let p = this.pos;
     while (this.tokens[p]?.kind === "NEWLINE") p++;
@@ -113,7 +121,10 @@ class Parser {
     if (this.delimiterDepth > 0) this.skipNewlines();
     const t = this.peek();
     if (t.kind === kind) return this.advance();
-    this.error("UNEXPECTED_TOKEN", `Expected ${what}, found '${t.value || t.kind}'`, t.span);
+    const suggestions = ["RPAREN", "RBRACKET", "RBRACE"].includes(kind)
+      && ["RPAREN", "RBRACKET", "RBRACE", "EOF"].includes(t.kind)
+      ? [`Check for a missing ${what}`] : undefined;
+    this.error("UNEXPECTED_TOKEN", `Expected ${what}, found '${t.value || t.kind}'`, t.span, suggestions);
     throw new ParseAbort();
   }
 
@@ -424,13 +435,7 @@ class Parser {
             if (fields.length > this.limits.maxRecordFields) {
               this.error("RECORD_TOO_LARGE", `Constructor exceeds maxRecordFields (${this.limits.maxRecordFields})`, lb.span);
             }
-            this.skipNewlines();
-            if (this.peek().kind === "COMMA") {
-              this.advance();
-              this.skipNewlines();
-            } else {
-              break;
-            }
+            if (!this.consumeComma()) break;
           }
           this.delimiterDepth--;
           const rb = this.expect("RBRACE", "'}'");
@@ -606,13 +611,7 @@ class Parser {
           if (fields.length > this.limits.maxRecordFields) {
             this.error("RECORD_TOO_LARGE", `Record type exceeds maxRecordFields (${this.limits.maxRecordFields})`, fname.span);
           }
-          this.skipNewlines();
-          if (this.peek().kind === "COMMA") {
-            this.advance();
-            this.skipNewlines();
-          } else {
-            break;
-          }
+          if (!this.consumeComma()) break;
         }
         this.delimiterDepth--;
         const rbrace = this.expect("RBRACE", "'}'");
@@ -634,13 +633,7 @@ class Parser {
         if (this.peek().kind !== "GT") {
           while (true) {
             args.push(this.parseTypeExpr());
-            this.skipNewlines();
-            if (this.peek().kind === "COMMA") {
-              this.advance();
-              this.skipNewlines();
-            } else {
-              break;
-            }
+            if (!this.consumeComma()) break;
           }
         }
         this.delimiterDepth--;
@@ -953,22 +946,28 @@ class Parser {
     return { args, ...(namedArgs.length > 0 ? { namedArgs } : {}), endSpan: rp.span };
   }
 
-  private parseFieldInitList(): {
-    fields: { name: string; value: Expr; shorthand?: boolean; span: Span }[];
-    endSpan: Span;
-  } {
+  private parseFieldInitList() {
     const lb = this.expect("LBRACE", "'{'");
     this.delimiterDepth++;
     this.skipNewlines();
+    return this.parseFields(lb, false);
+  }
+
+  // Both callers have consumed the opening brace and any record base.
+  private parseFields(lb: Token, record: boolean) {
     const fields: { name: string; value: Expr; shorthand?: boolean; span: Span }[] = [];
     const seen = new Set<string>();
     while (this.peek().kind !== "RBRACE") {
-      const fname = this.expect("IDENT", "field name");
+      if (record && this.peek().kind === "DOTDOT") {
+        this.error("MULTIPLE_RECORD_BASES", "Record update supports only one '..base'", this.peek().span);
+        throw new ParseAbort();
+      }
+      const fname = this.expect("IDENT", record ? "record field name" : "field name");
       if (FORBIDDEN_KEYS.has(fname.value)) {
         this.error("FORBIDDEN_KEY", `Field name '${fname.value}' is reserved`, fname.span);
       }
       if (seen.has(fname.value)) {
-        this.error("DUPLICATE_FIELD", `Duplicate field '${fname.value}'`, fname.span);
+        this.error("DUPLICATE_FIELD", `Duplicate field '${fname.value}'${record ? " in record literal" : ""}`, fname.span);
       }
       seen.add(fname.value);
       this.skipNewlines();
@@ -981,15 +980,9 @@ class Parser {
         fields.push({ name: fname.value, value, shorthand: true, span: fname.span });
       }
       if (fields.length > this.limits.maxRecordFields) {
-        this.error("RECORD_TOO_LARGE", `Field count exceeds maxRecordFields (${this.limits.maxRecordFields})`, lb.span);
+        this.error("RECORD_TOO_LARGE", `${record ? "Record literal" : "Field count"} exceeds maxRecordFields (${this.limits.maxRecordFields})`, record ? fname.span : lb.span);
       }
-      this.skipNewlines();
-      if (this.peek().kind === "COMMA") {
-        this.advance();
-        this.skipNewlines();
-      } else {
-        break;
-      }
+      if (!this.consumeComma()) break;
     }
     this.delimiterDepth--;
     const rb = this.expect("RBRACE", "'}'");
@@ -1026,13 +1019,7 @@ class Parser {
         if (fields.length > this.limits.maxRecordFields) {
           this.error("RECORD_TOO_LARGE", `Pattern exceeds maxRecordFields (${this.limits.maxRecordFields})`, lb.span);
         }
-        this.skipNewlines();
-        if (this.peek().kind === "COMMA") {
-          this.advance();
-          this.skipNewlines();
-        } else {
-          break;
-        }
+        if (!this.consumeComma()) break;
       }
       const rb = this.expect("RBRACE", "'}'");
       return { id: this.allocId(lb.span), kind: "RecordPat", fields, span: this.spanFrom(lb.span, rb.span) };
@@ -1271,13 +1258,7 @@ class Parser {
             this.error("LIST_TOO_LONG", `List literal exceeds maxListLength (${this.limits.maxListLength})`, lb.span);
             throw new ParseAbort();
           }
-          this.skipNewlines();
-          if (this.peek().kind === "COMMA") {
-            this.advance();
-            this.skipNewlines();
-          } else {
-            break;
-          }
+          if (!this.consumeComma()) break;
         }
         this.delimiterDepth--;
         const rb = this.expect("RBRACKET", "']'");
@@ -1296,43 +1277,7 @@ class Parser {
           this.expect("COMMA", "',' after record update base");
           this.skipNewlines();
         }
-        const fields: { name: string; value: Expr; shorthand?: boolean; span: Span }[] = [];
-        const seen = new Set<string>();
-        while (this.peek().kind !== "RBRACE") {
-          if (this.peek().kind === "DOTDOT") {
-            this.error("MULTIPLE_RECORD_BASES", "Record update supports only one '..base'", this.peek().span);
-            throw new ParseAbort();
-          }
-          const fname = this.expect("IDENT", "record field name");
-          if (FORBIDDEN_KEYS.has(fname.value)) {
-            this.error("FORBIDDEN_KEY", `Field name '${fname.value}' is reserved`, fname.span);
-          }
-          if (seen.has(fname.value)) {
-            this.error("DUPLICATE_FIELD", `Duplicate field '${fname.value}' in record literal`, fname.span);
-          }
-          seen.add(fname.value);
-          this.skipNewlines();
-          if (this.peek().kind === "COLON") {
-            this.advance();
-            const value = this.parseExpr(0);
-            fields.push({ name: fname.value, value, shorthand: false, span: this.spanFrom(fname.span, value.span) });
-          } else {
-            const value: Expr = { id: this.allocId(fname.span), kind: "Ident", name: fname.value, span: fname.span };
-            fields.push({ name: fname.value, value, shorthand: true, span: fname.span });
-          }
-          if (fields.length > this.limits.maxRecordFields) {
-            this.error("RECORD_TOO_LARGE", `Record literal exceeds maxRecordFields (${this.limits.maxRecordFields})`, fname.span);
-          }
-          this.skipNewlines();
-          if (this.peek().kind === "COMMA") {
-            this.advance();
-            this.skipNewlines();
-          } else {
-            break;
-          }
-        }
-        this.delimiterDepth--;
-        const rb = this.expect("RBRACE", "'}'");
+        const { fields, endSpan } = this.parseFields(lb, true);
         if (updateBase) {
           if (fields.length === 0) {
             this.error("EMPTY_RECORD_UPDATE", "Record update must specify at least one updated field", lb.span);
@@ -1342,10 +1287,10 @@ class Parser {
             kind: "RecordUpdateExpr",
             base: updateBase,
             fields,
-            span: this.spanFrom(lb.span, rb.span),
+            span: this.spanFrom(lb.span, endSpan),
           };
         }
-        return { id: this.allocId(lb.span), kind: "RecordLit", fields, span: this.spanFrom(lb.span, rb.span) };
+        return { id: this.allocId(lb.span), kind: "RecordLit", fields, span: this.spanFrom(lb.span, endSpan) };
       }
 
       this.error("EXPECTED_EXPR", `Expected expression, found '${t.value || t.kind}'`, t.span);
