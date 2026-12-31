@@ -1,5 +1,7 @@
 # Simon
 
+[Publish a still or animated SVG](docs/PUBLISHING.md) with `simon render clock.simon --svg`. [Example source](examples/publishing/clock.simon) and [finished edition](examples/publishing/tide-dial/).
+
 **A small, embeddable programming language designed for artificial intelligence and creative computing.**
 
 Simon takes inspiration from Lisp's economy of ideas, Lua's embeddability and Processing's approach to creative work. It explores what a programming language might look like if AI systems were among its principal authors, while humans remained able to read, inspect and understand what those systems produce.

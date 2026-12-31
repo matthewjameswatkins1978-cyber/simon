@@ -1,0 +1,486 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 480 480">
+<defs>
+<g id="part0"><rect width="100%" height="100%" fill="#f7e7ba"/></g>
+<g id="part1"><g data-layer="Circle 0">
+<circle data-el="0" cx="240" cy="240" r="212" fill="#112d38" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part2"><g data-layer="Hours">
+<line data-el="0" x1="404" y1="240" x2="421" y2="240" fill="none" stroke="#f7e7ba" stroke-width="5" opacity="1"/>
+<line data-el="1" x1="382.028" y1="322" x2="396.751" y2="330.5" fill="none" stroke="#f7e7ba" stroke-width="5" opacity="1"/>
+<line data-el="2" x1="322" y1="382.028" x2="330.5" y2="396.751" fill="none" stroke="#f7e7ba" stroke-width="5" opacity="1"/>
+<line data-el="3" x1="240" y1="404" x2="240" y2="421" fill="none" stroke="#f7e7ba" stroke-width="5" opacity="1"/>
+<line data-el="4" x1="158" y1="382.028" x2="149.5" y2="396.751" fill="none" stroke="#f7e7ba" stroke-width="5" opacity="1"/>
+<line data-el="5" x1="97.972" y1="322" x2="83.249" y2="330.5" fill="none" stroke="#f7e7ba" stroke-width="5" opacity="1"/>
+<line data-el="6" x1="76" y1="240" x2="59" y2="240" fill="none" stroke="#f7e7ba" stroke-width="5" opacity="1"/>
+<line data-el="7" x1="97.972" y1="158" x2="83.249" y2="149.5" fill="none" stroke="#f7e7ba" stroke-width="5" opacity="1"/>
+<line data-el="8" x1="158" y1="97.972" x2="149.5" y2="83.249" fill="none" stroke="#f7e7ba" stroke-width="5" opacity="1"/>
+<line data-el="9" x1="240" y1="76" x2="240" y2="59" fill="none" stroke="#f7e7ba" stroke-width="5" opacity="1"/>
+<line data-el="10" x1="322" y1="97.972" x2="330.5" y2="83.249" fill="none" stroke="#f7e7ba" stroke-width="5" opacity="1"/>
+<line data-el="11" x1="382.028" y1="158" x2="396.751" y2="149.5" fill="none" stroke="#f7e7ba" stroke-width="5" opacity="1"/>
+</g></g>
+<g id="part3"><g data-layer="Sun">
+<circle data-el="0" cx="240" cy="226" r="85" fill="#ed663e" stroke="none" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part4"><style>@media(max-width:95.99px){.simon-detail-96{display:none}}</style>
+<g data-layer="Tide" class="simon-detail-96">
+<line data-el="0" x1="94.574" y1="250.189" x2="385.221" y2="250.248" fill="none" stroke="#72c4b9" stroke-width="1.766" opacity="0.932"/>
+<line data-el="1" x1="96.118" y1="254.756" x2="383.937" y2="254.706" fill="none" stroke="#72c4b9" stroke-width="2.115" opacity="0.865"/>
+<line data-el="2" x1="97.448" y1="259.331" x2="382.568" y2="259.352" fill="none" stroke="#72c4b9" stroke-width="2.403" opacity="0.944"/>
+<line data-el="3" x1="98.767" y1="263.728" x2="381.217" y2="263.747" fill="none" stroke="#72c4b9" stroke-width="2.07" opacity="0.863"/>
+<line data-el="4" x1="100.344" y1="268.313" x2="379.746" y2="268.266" fill="none" stroke="#72c4b9" stroke-width="2.29" opacity="0.865"/>
+<line data-el="5" x1="101.641" y1="272.741" x2="378.277" y2="272.771" fill="none" stroke="#72c4b9" stroke-width="2.252" opacity="0.888"/>
+<line data-el="6" x1="102.965" y1="277.246" x2="376.939" y2="277.399" fill="none" stroke="#72c4b9" stroke-width="1.849" opacity="0.915"/>
+<line data-el="7" x1="104.466" y1="281.896" x2="375.701" y2="281.839" fill="none" stroke="#72c4b9" stroke-width="1.978" opacity="0.93"/>
+<line data-el="8" x1="105.775" y1="286.276" x2="374.237" y2="286.231" fill="none" stroke="#72c4b9" stroke-width="1.885" opacity="0.908"/>
+<line data-el="9" x1="107.179" y1="290.855" x2="372.712" y2="290.739" fill="none" stroke="#72c4b9" stroke-width="2.466" opacity="0.875"/>
+<line data-el="10" x1="108.636" y1="295.33" x2="371.359" y2="295.486" fill="none" stroke="#72c4b9" stroke-width="1.5" opacity="0.983"/>
+<line data-el="11" x1="110.051" y1="299.778" x2="369.977" y2="299.934" fill="none" stroke="#72c4b9" stroke-width="1.969" opacity="0.973"/>
+<line data-el="12" x1="113.248" y1="304.324" x2="366.642" y2="304.358" fill="none" stroke="#72c4b9" stroke-width="2.281" opacity="0.855"/>
+<line data-el="13" x1="116.85" y1="308.916" x2="363.307" y2="308.795" fill="none" stroke="#72c4b9" stroke-width="2.323" opacity="0.937"/>
+<line data-el="14" x1="120.148" y1="313.367" x2="359.813" y2="313.405" fill="none" stroke="#72c4b9" stroke-width="2.225" opacity="0.85"/>
+<line data-el="15" x1="123.685" y1="317.953" x2="356.274" y2="317.867" fill="none" stroke="#72c4b9" stroke-width="1.696" opacity="0.991"/>
+<line data-el="16" x1="127.016" y1="322.504" x2="352.94" y2="322.448" fill="none" stroke="#72c4b9" stroke-width="2.087" opacity="0.901"/>
+<line data-el="17" x1="130.508" y1="326.959" x2="349.493" y2="326.89" fill="none" stroke="#72c4b9" stroke-width="1.959" opacity="0.933"/>
+<line data-el="18" x1="133.972" y1="331.342" x2="346.065" y2="331.497" fill="none" stroke="#72c4b9" stroke-width="2.283" opacity="0.862"/>
+<line data-el="19" x1="137.323" y1="336.054" x2="342.488" y2="336.011" fill="none" stroke="#72c4b9" stroke-width="2.339" opacity="0.868"/>
+<line data-el="20" x1="140.942" y1="340.551" x2="339.215" y2="340.557" fill="none" stroke="#72c4b9" stroke-width="2.227" opacity="0.873"/>
+<line data-el="21" x1="146.665" y1="344.927" x2="333.413" y2="344.995" fill="none" stroke="#72c4b9" stroke-width="2.427" opacity="0.966"/>
+<line data-el="22" x1="153.564" y1="349.46" x2="326.279" y2="349.568" fill="none" stroke="#72c4b9" stroke-width="2.32" opacity="0.978"/>
+<line data-el="23" x1="160.59" y1="354.056" x2="319.33" y2="353.927" fill="none" stroke="#72c4b9" stroke-width="2.454" opacity="0.992"/>
+<line data-el="24" x1="167.675" y1="358.537" x2="312.449" y2="358.426" fill="none" stroke="#72c4b9" stroke-width="2.331" opacity="0.951"/>
+<line data-el="25" x1="174.495" y1="362.972" x2="305.493" y2="362.963" fill="none" stroke="#72c4b9" stroke-width="1.556" opacity="0.862"/>
+<line data-el="26" x1="181.455" y1="367.63" x2="298.54" y2="367.547" fill="none" stroke="#72c4b9" stroke-width="1.836" opacity="0.967"/>
+<line data-el="27" x1="188.612" y1="372.147" x2="291.405" y2="372.074" fill="none" stroke="#72c4b9" stroke-width="2.268" opacity="0.938"/>
+<line data-el="28" x1="209.823" y1="376.524" x2="270.15" y2="376.608" fill="none" stroke="#72c4b9" stroke-width="1.666" opacity="0.998"/>
+<line data-el="29" x1="234.87" y1="381.084" x2="245.023" y2="381.058" fill="none" stroke="#72c4b9" stroke-width="1.582" opacity="0.86"/>
+</g></g>
+<g id="part5"><style>@media(max-width:259.99px){.simon-detail-260{display:none}}</style>
+<g data-layer="Foundry" class="simon-detail-260">
+<text data-el="0" x="197" y="119" font-size="15" font-family="serif" fill="#f7e7ba" opacity="1">T I D E   /   XII</text>
+</g></g>
+<g id="part6"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="240" y2="94" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part7"><g data-layer="Circle 6">
+<circle data-el="0" cx="240" cy="94" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part8"><g data-layer="Circle 7">
+<circle data-el="0" cx="240" cy="240" r="9" fill="#112d38" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part9"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="255.261" y2="94.8" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part10"><g data-layer="Circle 6">
+<circle data-el="0" cx="255.261" cy="94.8" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part11"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="270.355" y2="97.19" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part12"><g data-layer="Circle 6">
+<circle data-el="0" cx="270.355" cy="97.19" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part13"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="285.116" y2="101.146" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part14"><g data-layer="Circle 6">
+<circle data-el="0" cx="285.116" cy="101.146" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part15"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="299.384" y2="106.622" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part16"><g data-layer="Circle 6">
+<circle data-el="0" cx="299.384" cy="106.622" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part17"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="313" y2="113.56" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part18"><g data-layer="Circle 6">
+<circle data-el="0" cx="313" cy="113.56" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part19"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="325.817" y2="121.884" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part20"><g data-layer="Circle 6">
+<circle data-el="0" cx="325.817" cy="121.884" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part21"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="337.693" y2="131.501" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part22"><g data-layer="Circle 6">
+<circle data-el="0" cx="337.693" cy="131.501" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part23"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="348.499" y2="142.307" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part24"><g data-layer="Circle 6">
+<circle data-el="0" cx="348.499" cy="142.307" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part25"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="358.116" y2="154.183" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part26"><g data-layer="Circle 6">
+<circle data-el="0" cx="358.116" cy="154.183" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part27"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="366.44" y2="167" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part28"><g data-layer="Circle 6">
+<circle data-el="0" cx="366.44" cy="167" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part29"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="373.378" y2="180.616" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part30"><g data-layer="Circle 6">
+<circle data-el="0" cx="373.378" cy="180.616" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part31"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="378.854" y2="194.884" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part32"><g data-layer="Circle 6">
+<circle data-el="0" cx="378.854" cy="194.884" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part33"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="382.81" y2="209.645" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part34"><g data-layer="Circle 6">
+<circle data-el="0" cx="382.81" cy="209.645" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part35"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="385.2" y2="224.739" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part36"><g data-layer="Circle 6">
+<circle data-el="0" cx="385.2" cy="224.739" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part37"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="386" y2="240" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part38"><g data-layer="Circle 6">
+<circle data-el="0" cx="386" cy="240" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part39"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="385.2" y2="255.261" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part40"><g data-layer="Circle 6">
+<circle data-el="0" cx="385.2" cy="255.261" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part41"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="382.81" y2="270.355" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part42"><g data-layer="Circle 6">
+<circle data-el="0" cx="382.81" cy="270.355" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part43"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="378.854" y2="285.116" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part44"><g data-layer="Circle 6">
+<circle data-el="0" cx="378.854" cy="285.116" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part45"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="373.378" y2="299.384" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part46"><g data-layer="Circle 6">
+<circle data-el="0" cx="373.378" cy="299.384" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part47"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="366.44" y2="313" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part48"><g data-layer="Circle 6">
+<circle data-el="0" cx="366.44" cy="313" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part49"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="358.116" y2="325.817" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part50"><g data-layer="Circle 6">
+<circle data-el="0" cx="358.116" cy="325.817" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part51"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="348.499" y2="337.693" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part52"><g data-layer="Circle 6">
+<circle data-el="0" cx="348.499" cy="337.693" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part53"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="337.693" y2="348.499" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part54"><g data-layer="Circle 6">
+<circle data-el="0" cx="337.693" cy="348.499" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part55"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="325.817" y2="358.116" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part56"><g data-layer="Circle 6">
+<circle data-el="0" cx="325.817" cy="358.116" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part57"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="313" y2="366.44" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part58"><g data-layer="Circle 6">
+<circle data-el="0" cx="313" cy="366.44" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part59"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="299.384" y2="373.378" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part60"><g data-layer="Circle 6">
+<circle data-el="0" cx="299.384" cy="373.378" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part61"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="285.116" y2="378.854" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part62"><g data-layer="Circle 6">
+<circle data-el="0" cx="285.116" cy="378.854" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part63"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="270.355" y2="382.81" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part64"><g data-layer="Circle 6">
+<circle data-el="0" cx="270.355" cy="382.81" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part65"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="255.261" y2="385.2" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part66"><g data-layer="Circle 6">
+<circle data-el="0" cx="255.261" cy="385.2" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part67"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="240" y2="386" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part68"><g data-layer="Circle 6">
+<circle data-el="0" cx="240" cy="386" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part69"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="224.739" y2="385.2" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part70"><g data-layer="Circle 6">
+<circle data-el="0" cx="224.739" cy="385.2" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part71"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="209.645" y2="382.81" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part72"><g data-layer="Circle 6">
+<circle data-el="0" cx="209.645" cy="382.81" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part73"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="194.884" y2="378.854" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part74"><g data-layer="Circle 6">
+<circle data-el="0" cx="194.884" cy="378.854" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part75"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="180.616" y2="373.378" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part76"><g data-layer="Circle 6">
+<circle data-el="0" cx="180.616" cy="373.378" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part77"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="167" y2="366.44" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part78"><g data-layer="Circle 6">
+<circle data-el="0" cx="167" cy="366.44" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part79"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="154.183" y2="358.116" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part80"><g data-layer="Circle 6">
+<circle data-el="0" cx="154.183" cy="358.116" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part81"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="142.307" y2="348.499" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part82"><g data-layer="Circle 6">
+<circle data-el="0" cx="142.307" cy="348.499" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part83"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="131.501" y2="337.693" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part84"><g data-layer="Circle 6">
+<circle data-el="0" cx="131.501" cy="337.693" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part85"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="121.884" y2="325.817" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part86"><g data-layer="Circle 6">
+<circle data-el="0" cx="121.884" cy="325.817" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part87"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="113.56" y2="313" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part88"><g data-layer="Circle 6">
+<circle data-el="0" cx="113.56" cy="313" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part89"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="106.622" y2="299.384" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part90"><g data-layer="Circle 6">
+<circle data-el="0" cx="106.622" cy="299.384" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part91"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="101.146" y2="285.116" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part92"><g data-layer="Circle 6">
+<circle data-el="0" cx="101.146" cy="285.116" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part93"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="97.19" y2="270.355" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part94"><g data-layer="Circle 6">
+<circle data-el="0" cx="97.19" cy="270.355" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part95"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="94.8" y2="255.261" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part96"><g data-layer="Circle 6">
+<circle data-el="0" cx="94.8" cy="255.261" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part97"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="94" y2="240" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part98"><g data-layer="Circle 6">
+<circle data-el="0" cx="94" cy="240" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part99"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="94.8" y2="224.739" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part100"><g data-layer="Circle 6">
+<circle data-el="0" cx="94.8" cy="224.739" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part101"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="97.19" y2="209.645" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part102"><g data-layer="Circle 6">
+<circle data-el="0" cx="97.19" cy="209.645" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part103"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="101.146" y2="194.884" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part104"><g data-layer="Circle 6">
+<circle data-el="0" cx="101.146" cy="194.884" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part105"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="106.622" y2="180.616" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part106"><g data-layer="Circle 6">
+<circle data-el="0" cx="106.622" cy="180.616" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part107"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="113.56" y2="167" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part108"><g data-layer="Circle 6">
+<circle data-el="0" cx="113.56" cy="167" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part109"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="121.884" y2="154.183" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part110"><g data-layer="Circle 6">
+<circle data-el="0" cx="121.884" cy="154.183" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part111"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="131.501" y2="142.307" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part112"><g data-layer="Circle 6">
+<circle data-el="0" cx="131.501" cy="142.307" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part113"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="142.307" y2="131.501" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part114"><g data-layer="Circle 6">
+<circle data-el="0" cx="142.307" cy="131.501" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part115"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="154.183" y2="121.884" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part116"><g data-layer="Circle 6">
+<circle data-el="0" cx="154.183" cy="121.884" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part117"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="167" y2="113.56" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part118"><g data-layer="Circle 6">
+<circle data-el="0" cx="167" cy="113.56" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part119"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="180.616" y2="106.622" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part120"><g data-layer="Circle 6">
+<circle data-el="0" cx="180.616" cy="106.622" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part121"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="194.884" y2="101.146" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part122"><g data-layer="Circle 6">
+<circle data-el="0" cx="194.884" cy="101.146" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part123"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="209.645" y2="97.19" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part124"><g data-layer="Circle 6">
+<circle data-el="0" cx="209.645" cy="97.19" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+<g id="part125"><g data-layer="Hand">
+<line data-el="0" x1="240" y1="240" x2="224.739" y2="94.8" fill="none" stroke="#f7e7ba" stroke-width="6" opacity="1"/>
+</g></g>
+<g id="part126"><g data-layer="Circle 6">
+<circle data-el="0" cx="224.739" cy="94.8" r="14" fill="#f7e7ba" stroke="#0f172a" stroke-width="1.5" opacity="1"/>
+</g></g>
+</defs>
+<style>@media (prefers-reduced-motion:no-preference){@keyframes show0{0.00000000%{opacity:1}1.66666667%{opacity:0}}.frame0{animation:show0 12000ms steps(1,end) infinite}@keyframes show1{0%{opacity:0}1.66666667%{opacity:1}3.33333333%{opacity:0}}.frame1{animation:show1 12000ms steps(1,end) infinite}@keyframes show2{0%{opacity:0}3.33333333%{opacity:1}5.00000000%{opacity:0}}.frame2{animation:show2 12000ms steps(1,end) infinite}@keyframes show3{0%{opacity:0}5.00000000%{opacity:1}6.66666667%{opacity:0}}.frame3{animation:show3 12000ms steps(1,end) infinite}@keyframes show4{0%{opacity:0}6.66666667%{opacity:1}8.33333333%{opacity:0}}.frame4{animation:show4 12000ms steps(1,end) infinite}@keyframes show5{0%{opacity:0}8.33333333%{opacity:1}10.00000000%{opacity:0}}.frame5{animation:show5 12000ms steps(1,end) infinite}@keyframes show6{0%{opacity:0}10.00000000%{opacity:1}11.66666667%{opacity:0}}.frame6{animation:show6 12000ms steps(1,end) infinite}@keyframes show7{0%{opacity:0}11.66666667%{opacity:1}13.33333333%{opacity:0}}.frame7{animation:show7 12000ms steps(1,end) infinite}@keyframes show8{0%{opacity:0}13.33333333%{opacity:1}15.00000000%{opacity:0}}.frame8{animation:show8 12000ms steps(1,end) infinite}@keyframes show9{0%{opacity:0}15.00000000%{opacity:1}16.66666667%{opacity:0}}.frame9{animation:show9 12000ms steps(1,end) infinite}@keyframes show10{0%{opacity:0}16.66666667%{opacity:1}18.33333333%{opacity:0}}.frame10{animation:show10 12000ms steps(1,end) infinite}@keyframes show11{0%{opacity:0}18.33333333%{opacity:1}20.00000000%{opacity:0}}.frame11{animation:show11 12000ms steps(1,end) infinite}@keyframes show12{0%{opacity:0}20.00000000%{opacity:1}21.66666667%{opacity:0}}.frame12{animation:show12 12000ms steps(1,end) infinite}@keyframes show13{0%{opacity:0}21.66666667%{opacity:1}23.33333333%{opacity:0}}.frame13{animation:show13 12000ms steps(1,end) infinite}@keyframes show14{0%{opacity:0}23.33333333%{opacity:1}25.00000000%{opacity:0}}.frame14{animation:show14 12000ms steps(1,end) infinite}@keyframes show15{0%{opacity:0}25.00000000%{opacity:1}26.66666667%{opacity:0}}.frame15{animation:show15 12000ms steps(1,end) infinite}@keyframes show16{0%{opacity:0}26.66666667%{opacity:1}28.33333333%{opacity:0}}.frame16{animation:show16 12000ms steps(1,end) infinite}@keyframes show17{0%{opacity:0}28.33333333%{opacity:1}30.00000000%{opacity:0}}.frame17{animation:show17 12000ms steps(1,end) infinite}@keyframes show18{0%{opacity:0}30.00000000%{opacity:1}31.66666667%{opacity:0}}.frame18{animation:show18 12000ms steps(1,end) infinite}@keyframes show19{0%{opacity:0}31.66666667%{opacity:1}33.33333333%{opacity:0}}.frame19{animation:show19 12000ms steps(1,end) infinite}@keyframes show20{0%{opacity:0}33.33333333%{opacity:1}35.00000000%{opacity:0}}.frame20{animation:show20 12000ms steps(1,end) infinite}@keyframes show21{0%{opacity:0}35.00000000%{opacity:1}36.66666667%{opacity:0}}.frame21{animation:show21 12000ms steps(1,end) infinite}@keyframes show22{0%{opacity:0}36.66666667%{opacity:1}38.33333333%{opacity:0}}.frame22{animation:show22 12000ms steps(1,end) infinite}@keyframes show23{0%{opacity:0}38.33333333%{opacity:1}40.00000000%{opacity:0}}.frame23{animation:show23 12000ms steps(1,end) infinite}@keyframes show24{0%{opacity:0}40.00000000%{opacity:1}41.66666667%{opacity:0}}.frame24{animation:show24 12000ms steps(1,end) infinite}@keyframes show25{0%{opacity:0}41.66666667%{opacity:1}43.33333333%{opacity:0}}.frame25{animation:show25 12000ms steps(1,end) infinite}@keyframes show26{0%{opacity:0}43.33333333%{opacity:1}45.00000000%{opacity:0}}.frame26{animation:show26 12000ms steps(1,end) infinite}@keyframes show27{0%{opacity:0}45.00000000%{opacity:1}46.66666667%{opacity:0}}.frame27{animation:show27 12000ms steps(1,end) infinite}@keyframes show28{0%{opacity:0}46.66666667%{opacity:1}48.33333333%{opacity:0}}.frame28{animation:show28 12000ms steps(1,end) infinite}@keyframes show29{0%{opacity:0}48.33333333%{opacity:1}50.00000000%{opacity:0}}.frame29{animation:show29 12000ms steps(1,end) infinite}@keyframes show30{0%{opacity:0}50.00000000%{opacity:1}51.66666667%{opacity:0}}.frame30{animation:show30 12000ms steps(1,end) infinite}@keyframes show31{0%{opacity:0}51.66666667%{opacity:1}53.33333333%{opacity:0}}.frame31{animation:show31 12000ms steps(1,end) infinite}@keyframes show32{0%{opacity:0}53.33333333%{opacity:1}55.00000000%{opacity:0}}.frame32{animation:show32 12000ms steps(1,end) infinite}@keyframes show33{0%{opacity:0}55.00000000%{opacity:1}56.66666667%{opacity:0}}.frame33{animation:show33 12000ms steps(1,end) infinite}@keyframes show34{0%{opacity:0}56.66666667%{opacity:1}58.33333333%{opacity:0}}.frame34{animation:show34 12000ms steps(1,end) infinite}@keyframes show35{0%{opacity:0}58.33333333%{opacity:1}60.00000000%{opacity:0}}.frame35{animation:show35 12000ms steps(1,end) infinite}@keyframes show36{0%{opacity:0}60.00000000%{opacity:1}61.66666667%{opacity:0}}.frame36{animation:show36 12000ms steps(1,end) infinite}@keyframes show37{0%{opacity:0}61.66666667%{opacity:1}63.33333333%{opacity:0}}.frame37{animation:show37 12000ms steps(1,end) infinite}@keyframes show38{0%{opacity:0}63.33333333%{opacity:1}65.00000000%{opacity:0}}.frame38{animation:show38 12000ms steps(1,end) infinite}@keyframes show39{0%{opacity:0}65.00000000%{opacity:1}66.66666667%{opacity:0}}.frame39{animation:show39 12000ms steps(1,end) infinite}@keyframes show40{0%{opacity:0}66.66666667%{opacity:1}68.33333333%{opacity:0}}.frame40{animation:show40 12000ms steps(1,end) infinite}@keyframes show41{0%{opacity:0}68.33333333%{opacity:1}70.00000000%{opacity:0}}.frame41{animation:show41 12000ms steps(1,end) infinite}@keyframes show42{0%{opacity:0}70.00000000%{opacity:1}71.66666667%{opacity:0}}.frame42{animation:show42 12000ms steps(1,end) infinite}@keyframes show43{0%{opacity:0}71.66666667%{opacity:1}73.33333333%{opacity:0}}.frame43{animation:show43 12000ms steps(1,end) infinite}@keyframes show44{0%{opacity:0}73.33333333%{opacity:1}75.00000000%{opacity:0}}.frame44{animation:show44 12000ms steps(1,end) infinite}@keyframes show45{0%{opacity:0}75.00000000%{opacity:1}76.66666667%{opacity:0}}.frame45{animation:show45 12000ms steps(1,end) infinite}@keyframes show46{0%{opacity:0}76.66666667%{opacity:1}78.33333333%{opacity:0}}.frame46{animation:show46 12000ms steps(1,end) infinite}@keyframes show47{0%{opacity:0}78.33333333%{opacity:1}80.00000000%{opacity:0}}.frame47{animation:show47 12000ms steps(1,end) infinite}@keyframes show48{0%{opacity:0}80.00000000%{opacity:1}81.66666667%{opacity:0}}.frame48{animation:show48 12000ms steps(1,end) infinite}@keyframes show49{0%{opacity:0}81.66666667%{opacity:1}83.33333333%{opacity:0}}.frame49{animation:show49 12000ms steps(1,end) infinite}@keyframes show50{0%{opacity:0}83.33333333%{opacity:1}85.00000000%{opacity:0}}.frame50{animation:show50 12000ms steps(1,end) infinite}@keyframes show51{0%{opacity:0}85.00000000%{opacity:1}86.66666667%{opacity:0}}.frame51{animation:show51 12000ms steps(1,end) infinite}@keyframes show52{0%{opacity:0}86.66666667%{opacity:1}88.33333333%{opacity:0}}.frame52{animation:show52 12000ms steps(1,end) infinite}@keyframes show53{0%{opacity:0}88.33333333%{opacity:1}90.00000000%{opacity:0}}.frame53{animation:show53 12000ms steps(1,end) infinite}@keyframes show54{0%{opacity:0}90.00000000%{opacity:1}91.66666667%{opacity:0}}.frame54{animation:show54 12000ms steps(1,end) infinite}@keyframes show55{0%{opacity:0}91.66666667%{opacity:1}93.33333333%{opacity:0}}.frame55{animation:show55 12000ms steps(1,end) infinite}@keyframes show56{0%{opacity:0}93.33333333%{opacity:1}95.00000000%{opacity:0}}.frame56{animation:show56 12000ms steps(1,end) infinite}@keyframes show57{0%{opacity:0}95.00000000%{opacity:1}96.66666667%{opacity:0}}.frame57{animation:show57 12000ms steps(1,end) infinite}@keyframes show58{0%{opacity:0}96.66666667%{opacity:1}98.33333333%{opacity:0}}.frame58{animation:show58 12000ms steps(1,end) infinite}@keyframes show59{0%{opacity:0}98.33333333%{opacity:1}100.00000000%{opacity:0}}.frame59{animation:show59 12000ms steps(1,end) infinite}}</style>
+<g class="frame0" opacity="1"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part6"/><use href="#part7"/><use href="#part8"/></g>
+<g class="frame1" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part9"/><use href="#part10"/><use href="#part8"/></g>
+<g class="frame2" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part11"/><use href="#part12"/><use href="#part8"/></g>
+<g class="frame3" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part13"/><use href="#part14"/><use href="#part8"/></g>
+<g class="frame4" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part15"/><use href="#part16"/><use href="#part8"/></g>
+<g class="frame5" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part17"/><use href="#part18"/><use href="#part8"/></g>
+<g class="frame6" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part19"/><use href="#part20"/><use href="#part8"/></g>
+<g class="frame7" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part21"/><use href="#part22"/><use href="#part8"/></g>
+<g class="frame8" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part23"/><use href="#part24"/><use href="#part8"/></g>
+<g class="frame9" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part25"/><use href="#part26"/><use href="#part8"/></g>
+<g class="frame10" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part27"/><use href="#part28"/><use href="#part8"/></g>
+<g class="frame11" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part29"/><use href="#part30"/><use href="#part8"/></g>
+<g class="frame12" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part31"/><use href="#part32"/><use href="#part8"/></g>
+<g class="frame13" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part33"/><use href="#part34"/><use href="#part8"/></g>
+<g class="frame14" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part35"/><use href="#part36"/><use href="#part8"/></g>
+<g class="frame15" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part37"/><use href="#part38"/><use href="#part8"/></g>
+<g class="frame16" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part39"/><use href="#part40"/><use href="#part8"/></g>
+<g class="frame17" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part41"/><use href="#part42"/><use href="#part8"/></g>
+<g class="frame18" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part43"/><use href="#part44"/><use href="#part8"/></g>
+<g class="frame19" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part45"/><use href="#part46"/><use href="#part8"/></g>
+<g class="frame20" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part47"/><use href="#part48"/><use href="#part8"/></g>
+<g class="frame21" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part49"/><use href="#part50"/><use href="#part8"/></g>
+<g class="frame22" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part51"/><use href="#part52"/><use href="#part8"/></g>
+<g class="frame23" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part53"/><use href="#part54"/><use href="#part8"/></g>
+<g class="frame24" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part55"/><use href="#part56"/><use href="#part8"/></g>
+<g class="frame25" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part57"/><use href="#part58"/><use href="#part8"/></g>
+<g class="frame26" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part59"/><use href="#part60"/><use href="#part8"/></g>
+<g class="frame27" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part61"/><use href="#part62"/><use href="#part8"/></g>
+<g class="frame28" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part63"/><use href="#part64"/><use href="#part8"/></g>
+<g class="frame29" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part65"/><use href="#part66"/><use href="#part8"/></g>
+<g class="frame30" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part67"/><use href="#part68"/><use href="#part8"/></g>
+<g class="frame31" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part69"/><use href="#part70"/><use href="#part8"/></g>
+<g class="frame32" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part71"/><use href="#part72"/><use href="#part8"/></g>
+<g class="frame33" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part73"/><use href="#part74"/><use href="#part8"/></g>
+<g class="frame34" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part75"/><use href="#part76"/><use href="#part8"/></g>
+<g class="frame35" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part77"/><use href="#part78"/><use href="#part8"/></g>
+<g class="frame36" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part79"/><use href="#part80"/><use href="#part8"/></g>
+<g class="frame37" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part81"/><use href="#part82"/><use href="#part8"/></g>
+<g class="frame38" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part83"/><use href="#part84"/><use href="#part8"/></g>
+<g class="frame39" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part85"/><use href="#part86"/><use href="#part8"/></g>
+<g class="frame40" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part87"/><use href="#part88"/><use href="#part8"/></g>
+<g class="frame41" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part89"/><use href="#part90"/><use href="#part8"/></g>
+<g class="frame42" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part91"/><use href="#part92"/><use href="#part8"/></g>
+<g class="frame43" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part93"/><use href="#part94"/><use href="#part8"/></g>
+<g class="frame44" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part95"/><use href="#part96"/><use href="#part8"/></g>
+<g class="frame45" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part97"/><use href="#part98"/><use href="#part8"/></g>
+<g class="frame46" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part99"/><use href="#part100"/><use href="#part8"/></g>
+<g class="frame47" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part101"/><use href="#part102"/><use href="#part8"/></g>
+<g class="frame48" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part103"/><use href="#part104"/><use href="#part8"/></g>
+<g class="frame49" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part105"/><use href="#part106"/><use href="#part8"/></g>
+<g class="frame50" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part107"/><use href="#part108"/><use href="#part8"/></g>
+<g class="frame51" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part109"/><use href="#part110"/><use href="#part8"/></g>
+<g class="frame52" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part111"/><use href="#part112"/><use href="#part8"/></g>
+<g class="frame53" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part113"/><use href="#part114"/><use href="#part8"/></g>
+<g class="frame54" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part115"/><use href="#part116"/><use href="#part8"/></g>
+<g class="frame55" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part117"/><use href="#part118"/><use href="#part8"/></g>
+<g class="frame56" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part119"/><use href="#part120"/><use href="#part8"/></g>
+<g class="frame57" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part121"/><use href="#part122"/><use href="#part8"/></g>
+<g class="frame58" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part123"/><use href="#part124"/><use href="#part8"/></g>
+<g class="frame59" opacity="0"><use href="#part0"/><use href="#part1"/><use href="#part2"/><use href="#part3"/><use href="#part4"/><use href="#part5"/><use href="#part125"/><use href="#part126"/><use href="#part8"/></g>
+</svg>

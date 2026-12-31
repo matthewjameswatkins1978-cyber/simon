@@ -4,6 +4,7 @@
   "description": "Experimental tiny, embeddable, AI-first programming language kernel",
   "license": "MIT",
   "private": true,
+  "bin": { "simon": "dist/src/cli.js" },
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -40,6 +41,10 @@
     "./embedded": {
       "types": "./dist/src/embedded.d.ts",
       "import": "./dist/src/embedded.js"
+    },
+    "./publish": {
+      "types": "./dist/src/publish.d.ts",
+      "import": "./dist/src/publish.js"
     },
     "./summary": {
       "types": "./dist/src/core/summary.d.ts",

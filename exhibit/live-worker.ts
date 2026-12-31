@@ -1,3 +1,4 @@
+import { clockLibrary } from "./clock.js";
 import { BABY_CONNECT_LIBRARY } from "../src/baby/connect/library.js";
 import { CONTROL_INFO } from "../src/baby/connect/controls.js";
 import { BABY_MATHS_LIBRARY, MATHS_CALLABLE_OVERLAYS } from "../src/baby/maths/callables.js";
@@ -26,7 +27,7 @@ const lineContracts = EXHIBIT_CAPABILITIES.filter(c => c.name === "gfx.segment")
 const lineManifest = createManifest(lineContracts);
 
 function plate(source: string, supplied: Record<string,number> = {}) {
-  const c = check(source, { manifest:lineManifest, libraries:ALL_STD_LIBRARIES });
+  const c = check(source, { manifest:lineManifest, libraries:[...ALL_STD_LIBRARIES,clockLibrary] });
   if (c.status !== "valid") return {status:"validation_error",diagnostics:c.diagnostics};
   const handler = c.handlers.get("render");
   if (!handler || handler.stateType || (handler.eventType && handler.eventType.kind !== "record")) {
@@ -79,7 +80,7 @@ export function evaluate(job: Job) {
   if (job.operation === "catalog") {
     return { status: "ok", controlInfo:CONTROL_INFO, catalog: [
       ...BUILTINS.map(b => ({ name:b.name, signature:b.signature, summary:b.summary, module:"core" })),
-      ...[...ALL_STD_LIBRARIES,BABY_MATHS_LIBRARY,BABY_CONNECT_LIBRARY].flatMap(lib => lib.functions.map(f => ({
+      ...[...ALL_STD_LIBRARIES,BABY_MATHS_LIBRARY,BABY_CONNECT_LIBRARY,clockLibrary].flatMap(lib => lib.functions.map(f => ({
         ...(lib === BABY_MATHS_LIBRARY ? {contract:MATHS_CALLABLE_OVERLAYS[f.name]} : {}),
         name:f.name, module:lib.id, version:lib.version, summary:f.summary,
         signature:f.name+"("+f.params.map(p => p.name+": "+typeToString(p.type)).join(", ")+") -> "+typeToString(f.returnType)
@@ -96,7 +97,7 @@ export function evaluate(job: Job) {
       tokens[i+1]?.kind === "DOT" && tokens[i+2]?.value === "segment" &&
       tokens[i+3]?.kind === "LPAREN")) return plate(job.source,job.parameters);
   }
-  const manager = createSessionManager({additionalLibraries:[BABY_MATHS_LIBRARY,BABY_CONNECT_LIBRARY]});
+  const manager = createSessionManager({additionalLibraries:[BABY_MATHS_LIBRARY,BABY_CONNECT_LIBRARY,clockLibrary]});
   let sequence = 0;
   let sessionId: string | undefined, revision: string | undefined;
   function send(operation: SessionOperation, args: Record<string, unknown>) {
@@ -142,7 +143,7 @@ export function evaluate(job: Job) {
     } else if (!definitions.some(d => d.kind==="on" && d.name==="render") || body.length)
       throw Error("Use a final action expression or standalone render handler.");
     const program = top.join("\n\n");
-    const libraries = [...ALL_STD_LIBRARIES,BABY_MATHS_LIBRARY,BABY_CONNECT_LIBRARY];
+    const libraries = [...ALL_STD_LIBRARIES,BABY_MATHS_LIBRARY,BABY_CONNECT_LIBRARY,clockLibrary];
     const checked = check(program, {manifest:host.manifest, libraries});
     if (checked.status !== "valid") throw Error(checked.diagnostics[0]?.message);
     const exported = exportCartridge({

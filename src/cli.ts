@@ -97,7 +97,15 @@ const cmd = process.argv[2];
 const filePath = process.argv[3];
 const moduleResolver = createOfflineCliModuleResolver(flags("--module-dir"), flags("--module"));
 
-if (cmd === "doctor") {
+if (cmd === "render" || cmd === "verify") {
+  try {
+    const {publish}=await import("./publish.js");
+    console.log(JSON.stringify(publish(cmd,process.argv.slice(3))));
+  } catch (error) {
+    console.error(JSON.stringify({status:"error",message:error instanceof Error?error.message:String(error),diagnostics:(error as {diagnostics?:unknown})?.diagnostics}));
+    process.exitCode=1;
+  }
+} else if (cmd === "doctor") {
   const eco = createDefaultEcosystem();
   const report = validateLibraryEcosystem(eco, {
     pureLibraries: [...ALL_STD_LIBRARIES, STD_MUSIC_VOICING],
@@ -106,9 +114,7 @@ if (cmd === "doctor") {
   });
   console.log(JSON.stringify(report, null, 2));
   process.exit(report.ok ? 0 : 1);
-}
-
-if (cmd === "test") {
+} else if (cmd === "test") {
   if (!filePath || !fs.existsSync(filePath)) {
     console.error("Usage: simon test <suite.json> [--json] [--seed N] [--module-dir dir] [--module id=path]");
     process.exit(1);
@@ -143,14 +149,12 @@ if (cmd === "test") {
     console.log(formatTestReportHuman(report));
   }
   process.exit(report.status === "passed" ? 0 : 1);
-}
-
-if (cmd === "repl") {
+} else if (cmd === "repl") {
   const useStd = process.argv.includes("--std") || !process.argv.includes("--no-std");
   startTerminalRepl({ withStdlib: useStd, ...(moduleResolver ? { moduleResolver } : {}) });
 } else {
   if (!cmd || !filePath) {
-    console.error("Usage: simon <repl|doctor|check|format|inspect|plan|patch> [file.simon] [--std] [--exhibit] [--module-dir dir] [--module id=path] [--event ev] [--payload json] [--state json] [--holes|--caps|--modules|--at N] [--rev sha] [--node id] [--replace expr]");
+    console.error("Usage: simon <render|verify|repl|doctor|check|format|inspect|plan|patch> [file.simon] [--std] [--exhibit] [--module-dir dir] [--module id=path] [--event ev] [--payload json] [--state json] [--holes|--caps|--modules|--at N] [--rev sha] [--node id] [--replace expr]");
     process.exit(1);
   }
 

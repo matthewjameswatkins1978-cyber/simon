@@ -27,6 +27,7 @@ const maths = ["maths","connect"].flatMap(module=>{
     id:module+"_"+id,title,group,source:readFileSync(recipes+id+".simon","utf8").replaceAll("\r\n","\n")
   }));
 });
+maths.push({id:"tide_dial",profile:"print",title:"Tide dial",group:"Publishing",source:readFileSync("examples/publishing/clock.simon","utf8")});
 const app = await bundle("exhibit/live.js", { MATH_RECIPES:JSON.stringify(maths), DARKROOM_SOURCE:JSON.stringify(darkroom), DARKROOM_CONTRACTS:JSON.stringify(contracts), WORKER_SOURCE: JSON.stringify(worker), PRINT_SOURCE:JSON.stringify(press), PRINT_CATALOG:JSON.stringify(printCatalog), MARK_DECLARATION:JSON.stringify(markDeclaration) });
 const template = readFileSync("exhibit/live.template.html", "utf8");
 const page = template.replace("/* SIMON_APP */", () => app.replace(/<\/script/gi, "<\\/script"));

@@ -482,7 +482,7 @@ for(const label of new Set(MATH_RECIPES.map(item=>item.group))){
   section.label=label;
   for(const item of MATH_RECIPES.filter(r=>r.group===label)){
     section.append(new Option(item.title,item.id));
-    examples.push({...item,profile:"console"});
+    examples.push({...item,profile:item.profile??"console"});
     sketches.push(item.source);
   }
   $("examples").insertBefore(section,$("examples").lastElementChild);
@@ -496,7 +496,7 @@ const variations={
   medusa:{wetness:-0.52,steps:-5,current:0.6}
 };
 for(const example of examples){
-  example.techniques=[...new Set(example.source.match(/(?:(?:maths|connect)\.[a-z_0-9]+|gfx\.[a-z_]+|print\.mask)/g)??[])];
+  example.techniques=[...new Set(example.source.match(/(?:(?:maths|connect|clock)\.[a-z_0-9]+|gfx\.[a-z_]+|print\.mask)/g)??[])];
   if(Object.hasOwn(variations,example.id))example.variation=variations[example.id];
 }
 $("examples").onchange=()=>{setSource(sketches[$("examples").selectedIndex]);if(source.value) $("run").click();else source.focus();};
@@ -677,8 +677,8 @@ async function init(){
   setSource(orbit);
   const inventory=await dispatch({operation:"catalog",source:"",definitions:[]});
   controlInfo=inventory.controlInfo;
-  catalog=[...(inventory.catalog??[]),...PRINT_CATALOG];
-  for(const item of catalog.filter(c=>c.module==="baby.maths" || c.module==="baby.connect")){
+  catalog=[...(inventory.catalog??[]),...PRINT_CATALOG.filter(p=>!inventory.catalog?.some(c=>c.name===p.name))];
+  for(const item of catalog.filter(c=>c.module==="baby.maths" || c.module==="baby.connect" || c.module==="std.clock")){
     item.exampleIds=examples.filter(e=>e.techniques.includes(item.name)).map(e=>e.id);
   }
   if(!draftVersion||draftVersion===1) await request({operation:"run",source:orbit});

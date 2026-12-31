@@ -1,0 +1,29 @@
+// @print
+// Tide dial. A twelve-second orbit, with fine engraving for larger pages.
+type Mark = {
+  shape: text, x: num, y: num, x1: num, y1: num, x2: num, y2: num,
+  cx: num, cy: num, r: num, width: num, height: num, strokeWidth: num,
+  size: num, opacity: num, fill: text, stroke: text, content: text,
+  transform: text, points: list<{x:num,y:num}>
+}
+
+fn tick(i:num) -> Mark {
+  let a=i*0.523598775598
+  scene.line(240+164*cos(a),240+164*sin(a),240+181*cos(a),240+181*sin(a),"#f7e7ba",5)
+}
+
+on render(e:{time_ms:num,seed:num}) -> list<action> {
+  let a=6.28318530718*clock.phase(e.time_ms,12000)-1.57079632679
+  let sea=print.points([94,248,386,248,370,300,338,342,290,373,240,382,190,373,142,342,110,300])
+  [
+    print.paper(480,480,"#f7e7ba"),
+    console.draw_circle(240,240,212,"#112d38"),
+    print.layer("Hours",print.group(0..12 |> map(tick))),
+    print.layer("Sun",print.group([scene.circle(240,226,85,"#ed663e","none")])),
+    print.detail("Tide",print.tint(gfx.ink_hatch(sea,0.22,0,6,2,e.seed),"#72c4b9"),96),
+    print.detail("Foundry",print.group([scene.text(197,119,"T I D E   /   XII","#f7e7ba",15)]),260),
+    print.layer("Hand",print.group([scene.line(240,240,240+146*cos(a),240+146*sin(a),"#f7e7ba",6)])),
+    console.draw_circle(240+146*cos(a),240+146*sin(a),14,"#f7e7ba"),
+    console.draw_circle(240,240,9,"#112d38")
+  ]
+}

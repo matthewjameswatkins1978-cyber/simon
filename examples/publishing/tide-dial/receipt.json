@@ -1,0 +1,14 @@
+{
+  "format": "simon.render/1",
+  "width": 480,
+  "height": 480,
+  "frames": 60,
+  "stepMs": 200,
+  "sha256": {
+    "source.simon": "f2ed4bfbea0d128cbe5c477f3a231e52aa570edd64ceb660489b578bee19fd6f",
+    "parameters.json": "432f4c09981c052dbf68a36961de5d2550eeba2ef9380017565c82f5812a2d14",
+    "artwork.svg": "19cbaa8702ba73885bba8820f4f5c9c43d03760509f2b5d2fbc2fc7d2b0fa987",
+    "replay.svg": "2bba017702efdbcec118e7f3dfb0c3f5fc412a47283e51c90569eec85ffe2a12",
+    "proof.html": "6052bd47a99524eece23b8e927272d60f8bc42c6038caf0ee1b2625e210adaae"
+  }
+}

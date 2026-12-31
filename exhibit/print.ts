@@ -1,3 +1,5 @@
+import { clockLibrary } from "./clock.js";
+import { CONSOLE_CAPABILITIES } from "../src/host/console-capabilities.js";
 import { OPTICS_FUNCTIONS } from "../src/baby/graphics/optics.js";
 import { diffuse } from "./diffusion.js";
 import { PIGMENT_FUNCTIONS } from "../src/baby/graphics/pigment.js";
@@ -104,6 +106,9 @@ const tools: PureLibrary = {
   ]
 };
 const contracts: CapabilityContract[]=[
+  ...CONSOLE_CAPABILITIES.filter(c=>["console.draw_circle","console.draw_rect","console.draw_line"].includes(c.name)),
+  {name:"print.detail",version:"1",effect:"graphics",description:"Show a named scene only above a minimum SVG viewport width in CSS pixels.",result:"action",
+    parameters:[{name:"name",type:TYPE_TEXT,maxLength:64},{name:"scene",type:TYPE_SCENE},{name:"min_px",type:TYPE_NUM,integer:true,min:1,max:1600}]},
   {name:"print.paper",version:"1",effect:"graphics",description:"Begin a sheet with dimensions and paper colour.",result:"action",
     parameters:[{name:"width",type:TYPE_NUM,integer:true,min:1,max:1600},{name:"height",type:TYPE_NUM,integer:true,min:1,max:1600},{name:"color",type:TYPE_TEXT,format:"hex_color"}]},
   {name:"print.mask",version:"1",effect:"graphics",description:"Clip a named layer to a polygon of 3-256 points in paper coordinates.",result:"action",
@@ -112,18 +117,18 @@ const contracts: CapabilityContract[]=[
     parameters:[{name:"name",type:TYPE_TEXT,maxLength:64},{name:"scene",type:TYPE_SCENE}]}
 ];
 const manifest=createManifest(contracts);
-const libraries=[...ALL_STD_LIBRARIES,stock,tools];
+const libraries=[...ALL_STD_LIBRARIES,stock,tools,clockLibrary];
 const limits={maxFuel:1500000,maxAllocations:80000,maxActions:33,maxActionPayloadBytes:2000000,maxAstNodes:6000};
 const compact=(type: typeof TYPE_NUM):string=>type===TYPE_SCENE?"Scene":type===TYPE_SCENE_EL?"Mark":
   type.kind==="list"?"list<"+compact(type.item)+">":typeToString(type).replaceAll(typeToString(TYPE_SCENE),"Scene");
 export const printCatalog = [
-  ...[stock,tools].flatMap(l=>l.functions.map(f=>({name:f.name,profile:"print",exampleId:studies.find(a=>a.name===f.name)?.id,summary:f.summary,version:f.version,module:l.id,
+  ...[stock,tools,clockLibrary].flatMap(l=>l.functions.map(f=>({name:f.name,profile:"print",exampleId:studies.find(a=>a.name===f.name)?.id,summary:f.summary,version:f.version,module:l.id,
     signature:f.name+"("+f.params.map(p=>p.name+": "+compact(p.type)).join(", ")+") -> "+compact(f.returnType)}))),
   ...contracts.map(c=>({name:c.name,profile:"print",exampleId:c.name==="print.mask"?"echo":undefined,summary:c.description,version:c.version,module:"cap.print",effect:c.effect,
     signature:c.name+"("+c.parameters.map(p=>p.name+": "+compact(p.type)).join(", ")+") -> action"}))
 ];
 
-export function proof(source:string, supplied:Record<string,number>={}) {
+export function proof(source:string, supplied:Record<string,number>={}, parts?:string[]) {
   const c=check(source,{manifest,libraries,limits});
   if(c.status!=="valid")return {status:"validation_error",diagnostics:c.diagnostics};
   const handler=c.handlers.get("render");
@@ -146,7 +151,7 @@ export function proof(source:string, supplied:Record<string,number>={}) {
   if(!p.ok)return {status:"validation_error",error:p.error};
   let width=0,height=0,count=0;
   const layers:{name:string;marks:number;masked:boolean}[]=[], body:string[]=[];
-  function draw(name:unknown,value:unknown,mask?:unknown){
+  function draw(name:unknown,value:unknown,mask?:unknown,minPx=0){
     if(!width)throw Error("Begin with print.paper");
     const layer=value as unknown as SceneRec;
     if(layer.kind!=="scene"||!String(name).trim()||layers.some(l=>l.name===name))throw Error("Use a scene and a unique layer name");
@@ -158,6 +163,7 @@ export function proof(source:string, supplied:Record<string,number>={}) {
       if(typeof e.transform!=="string"||!/^(?:(?:translate|rotate|scale|matrix)\([0-9eE.+, \-]+\)\s*)*$/.test(e.transform))throw Error("Invalid transform");
       if((e.points as unknown[]).length>256)throw Error("Too many points");
     }
+    const begin=body.length;
     let clip="";
     if(mask!==undefined){
       const points=ptsFrom(mask,"outline",3,256);
@@ -165,8 +171,14 @@ export function proof(source:string, supplied:Record<string,number>={}) {
       body.push('<defs><clipPath id="'+id+'"><polygon points="'+points.map(p=>p.x+","+p.y).join(" ")+'"/></clipPath></defs>');
       clip=' clip-path="url(#'+id+')"';
     }
+    if(minPx){
+      const key="simon-detail-"+minPx;
+      body.push('<style>@media(max-width:'+(minPx-0.01)+'px){.'+key+'{display:none}}</style>');
+      clip+=' class="'+key+'"';
+    }
     layers.push({name:name as string,marks:layer.elements.length,masked:mask!==undefined});
     body.push('<g data-layer="'+esc(name as string)+'"'+clip+'>',...sceneBody(layer,width,height,false),"</g>");
+    parts?.push(body.slice(begin).join("\n"));
     return "ok" as const;
   }
   const result=run(p,manifest,{allowedCapabilities:new Set(contracts.map(c=>c.name)),allowedEffects:new Set(["graphics"]),
@@ -175,14 +187,19 @@ export function proof(source:string, supplied:Record<string,number>={}) {
       if(width)throw Error("One paper per print");
       width=w as number;height=h as number;
       body.push('<rect width="100%" height="100%" fill="'+assertHex(color,"paper")+'"/>');
+      parts?.push(body[0]!);
       return "ok";
     },
+    "console.draw_circle":([cx,cy,r,fill])=>draw("Circle "+layers.length,mkScene("none",[mkEl({shape:"circle",cx,cy,r,fill,stroke:"#0f172a",strokeWidth:1.5})])),
+    "console.draw_rect":([x,y,width,height,fill])=>draw("Rectangle "+layers.length,mkScene("none",[mkEl({shape:"rect",x,y,width,height,fill,stroke:"#0f172a",strokeWidth:1.5})])),
+    "console.draw_line":([x1,y1,x2,y2,stroke])=>draw("Line "+layers.length,mkScene("none",[mkEl({shape:"line",x1,y1,x2,y2,stroke,strokeWidth:2.5})])),
+    "print.detail":([name,value,min])=>draw(name,value,undefined,min as number),
     "print.layer":([name,value])=>draw(name,value),
     "print.mask":([name,value,outline])=>draw(name,value,outline)
   });
   if(result.status!=="ok"||!width||!layers.length)throw Error(result.error||result.violations.join(", ")||"Expected paper and named layers");
   const svg=wrapSvg(width,height,body,1300000);
   return {status:"ok",operation:"print",parameters,print:{svg,width,height,layers,count},metrics:p.metrics,
-    actions:p.actions.map(a=>({capability:a.capability,index:a.index,name:a.capability==="print.paper"?"paper":a.args[0]})),
+    actions:p.actions.map(a=>({capability:a.capability,index:a.index,name:a.capability==="print.paper"?"paper":a.capability.startsWith("console.")?layers[a.index-1]?.name:a.args[0]})),
     actionSpans:p.actionSpans,definitions:[]};
 }
