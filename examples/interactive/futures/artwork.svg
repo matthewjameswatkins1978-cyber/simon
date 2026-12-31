@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="420" viewBox="0 0 780 420">
+<rect width="100%" height="100%" fill="#f0eee3"/>
+<g data-layer="Ruling">
+<line data-el="0" x1="60" y1="56" x2="720" y2="56" fill="none" stroke="#b5b3a9" stroke-width="1" opacity="1"/>
+<line data-el="1" x1="60" y1="128.5" x2="720" y2="128.5" fill="none" stroke="#d0cec3" stroke-width="1" opacity="1"/>
+<line data-el="2" x1="60" y1="201" x2="720" y2="201" fill="none" stroke="#b5b3a9" stroke-width="1" opacity="1"/>
+<line data-el="3" x1="60" y1="273.5" x2="720" y2="273.5" fill="none" stroke="#d0cec3" stroke-width="1" opacity="1"/>
+<line data-el="4" x1="60" y1="346" x2="720" y2="346" fill="none" stroke="#252e34" stroke-width="2" opacity="1"/>
+<text data-el="5" x="28" y="62" font-size="20" font-family="serif" fill="#252e34" opacity="1">1</text>
+<text data-el="6" x="13" y="207" font-size="20" font-family="serif" fill="#252e34" opacity="1">0.5</text>
+<text data-el="7" x="28" y="352" font-size="20" font-family="serif" fill="#252e34" opacity="1">0</text>
+<text data-el="8" x="56" y="379" font-size="20" font-family="serif" fill="#252e34" opacity="1">0</text>
+<text data-el="9" x="272" y="379" font-size="20" font-family="serif" fill="#252e34" opacity="1">20</text>
+<text data-el="10" x="492" y="379" font-size="20" font-family="serif" fill="#252e34" opacity="1">40</text>
+<text data-el="11" x="712" y="379" font-size="20" font-family="serif" fill="#252e34" opacity="1">60</text>
+<text data-el="12" x="60" y="32" font-size="15" font-family="serif" fill="#252e34" opacity="1">P O P U L A T I O N</text>
+</g>
+<g data-layer="Two histories">
+<line data-el="0" x1="456" y1="48" x2="456" y2="346" fill="none" stroke="#757967" stroke-width="1" opacity="1"/>
+<polyline data-el="1" points="60,288 71,160.4 82,78.736 93,262.186 104,107.638 115,176.228 126,64.464 137,313.132 148,229.428 159,67.147 170,303.127 181,199.862 192,56.018 203,345.929 214,345.714 225,344.859 236,341.452 247,328.094 258,278.798 269,139.484 280,108.196 291,174.794 302,65.472 313,309.349 324,217.923 335,59.95 346,330.415 357,287.01 368,158.037 379,81.46 390,253.101 401,93.441 412,215.571 423,58.929 434,334.404 445,301.471 456,195.234" fill="none" stroke="#17589e" stroke-width="5" opacity="1"/>
+<polyline data-el="2" points="60,288 71,160.4 82,78.736 93,262.186 104,107.637 115,176.229 126,64.463 137,313.135 148,229.437 159,67.154 170,303.101 181,199.788 192,56.02 203,345.919 214,345.676 225,344.705 236,340.843 247,325.739 258,270.618 269,122.851 280,140.239 291,106.923 302,178.076 313,63.249 324,317.73 335,243.944 346,81.437 357,253.177 368,93.551 379,215.244 390,58.799 401,334.913 412,303.349 423,200.486 434,56.004 445,345.985 456,345.942" fill="none" stroke="#e14224" stroke-width="2.6" opacity="1"/>
+<circle data-el="3" cx="456" cy="195.234" r="7" fill="#17589e" stroke="none" stroke-width="1.5" opacity="1"/>
+<circle data-el="4" cx="456" cy="345.942" r="5" fill="#e14224" stroke="none" stroke-width="1.5" opacity="1"/>
+</g>
+</svg>

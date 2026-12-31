@@ -1,0 +1,1043 @@
+{
+  "spec": {
+    "title": "Two futures",
+    "question": "How long can two populations share the same fate?",
+    "caption": "Blue starts at 0.2 and red at 0.2000001. Each generation follows x = r x (1 - x). Try 2.8, then 4. At first the red line almost entirely covers the blue.",
+    "alt": "Blue and red lines show two populations from generation zero to the selected generation.",
+    "stepMs": 480,
+    "controls": [
+      {
+        "name": "rate",
+        "label": "Growth rate",
+        "values": [
+          2.8,
+          3.2,
+          3.5,
+          3.7,
+          3.9,
+          4
+        ],
+        "start": 4
+      },
+      {
+        "name": "steps",
+        "label": "Generation",
+        "values": [
+          4,
+          8,
+          12,
+          16,
+          20,
+          24,
+          28,
+          32,
+          36,
+          40,
+          44,
+          48,
+          52,
+          56,
+          60
+        ],
+        "start": 36
+      }
+    ]
+  },
+  "imports": [
+    "baby.maths",
+    "baby.connect"
+  ],
+  "initial": 83,
+  "states": [
+    {
+      "parameters": {
+        "rate": 2.8,
+        "steps": 4
+      },
+      "readouts": {
+        "Blue": 0.674023291536932,
+        "Red": 0.6740233199723087,
+        "Distance apart": 2.8435376719926353e-8
+      }
+    },
+    {
+      "parameters": {
+        "rate": 2.8,
+        "steps": 8
+      },
+      "readouts": {
+        "Blue": 0.655720302950561,
+        "Red": 0.6557203144312369,
+        "Distance apart": 1.1480675854436129e-8
+      }
+    },
+    {
+      "parameters": {
+        "rate": 2.8,
+        "steps": 12
+      },
+      "readouts": {
+        "Blue": 0.6481793494318208,
+        "Red": 0.6481793542073336,
+        "Distance apart": 4.7755128740334385e-9
+      }
+    },
+    {
+      "parameters": {
+        "rate": 2.8,
+        "steps": 16
+      },
+      "readouts": {
+        "Blue": 0.6450487460266111,
+        "Red": 0.6450487480019873,
+        "Distance apart": 1.9753761959506733e-9
+      }
+    },
+    {
+      "parameters": {
+        "rate": 2.8,
+        "steps": 20
+      },
+      "readouts": {
+        "Blue": 0.6437569649010565,
+        "Red": 0.6437569657139246,
+        "Distance apart": 8.128681061592147e-10
+      }
+    },
+    {
+      "parameters": {
+        "rate": 2.8,
+        "steps": 24
+      },
+      "readouts": {
+        "Blue": 0.6432260826161957,
+        "Red": 0.6432260829498124,
+        "Distance apart": 3.3361668982934134e-10
+      }
+    },
+    {
+      "parameters": {
+        "rate": 2.8,
+        "steps": 28
+      },
+      "readouts": {
+        "Blue": 0.6430083240312955,
+        "Red": 0.643008324168059,
+        "Distance apart": 1.3676348942226468e-10
+      }
+    },
+    {
+      "parameters": {
+        "rate": 2.8,
+        "steps": 32
+      },
+      "readouts": {
+        "Blue": 0.6429190773750922,
+        "Red": 0.6429190774311299,
+        "Distance apart": 5.6037618989535076e-11
+      }
+    },
+    {
+      "parameters": {
+        "rate": 2.8,
+        "steps": 36
+      },
+      "readouts": {
+        "Blue": 0.6428825130367796,
+        "Red": 0.642882513059736,
+        "Distance apart": 2.295641454708175e-11
+      }
+    },
+    {
+      "parameters": {
+        "rate": 2.8,
+        "steps": 40
+      },
+      "readouts": {
+        "Blue": 0.6428675347851972,
+        "Red": 0.6428675347946007,
+        "Distance apart": 9.403477996272613e-12
+      }
+    },
+    {
+      "parameters": {
+        "rate": 2.8,
+        "steps": 44
+      },
+      "readouts": {
+        "Blue": 0.6428613994416417,
+        "Red": 0.6428613994454935,
+        "Distance apart": 3.851807761634518e-12
+      }
+    },
+    {
+      "parameters": {
+        "rate": 2.8,
+        "steps": 48
+      },
+      "readouts": {
+        "Blue": 0.6428588863626724,
+        "Red": 0.6428588863642501,
+        "Distance apart": 1.57773794029481e-12
+      }
+    },
+    {
+      "parameters": {
+        "rate": 2.8,
+        "steps": 52
+      },
+      "readouts": {
+        "Blue": 0.642857856998437,
+        "Red": 0.6428578569990832,
+        "Distance apart": 6.461498003318411e-13
+      }
+    },
+    {
+      "parameters": {
+        "rate": 2.8,
+        "steps": 56
+      },
+      "readouts": {
+        "Blue": 0.6428574353696568,
+        "Red": 0.6428574353699215,
+        "Distance apart": 2.646771690706373e-13
+      }
+    },
+    {
+      "parameters": {
+        "rate": 2.8,
+        "steps": 60
+      },
+      "readouts": {
+        "Blue": 0.6428572626703086,
+        "Red": 0.6428572626704173,
+        "Distance apart": 1.0869083411080283e-13
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.2,
+        "steps": 4
+      },
+      "readouts": {
+        "Blue": 0.7994688034800593,
+        "Red": 0.7994688011491116,
+        "Distance apart": 2.330947768136582e-9
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.2,
+        "steps": 8
+      },
+      "readouts": {
+        "Blue": 0.7994558309027286,
+        "Red": 0.7994558308431887,
+        "Distance apart": 5.95399285430176e-11
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.2,
+        "steps": 12
+      },
+      "readouts": {
+        "Blue": 0.7994554991822682,
+        "Red": 0.799455499180744,
+        "Distance apart": 1.5242251905078774e-12
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.2,
+        "steps": 16
+      },
+      "readouts": {
+        "Blue": 0.7994554906904713,
+        "Red": 0.7994554906904322,
+        "Distance apart": 3.907985046680551e-14
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.2,
+        "steps": 20
+      },
+      "readouts": {
+        "Blue": 0.7994554904730814,
+        "Red": 0.7994554904730805,
+        "Distance apart": 8.881784197001252e-16
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.2,
+        "steps": 24
+      },
+      "readouts": {
+        "Blue": 0.7994554904675163,
+        "Red": 0.7994554904675162,
+        "Distance apart": 1.1102230246251565e-16
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.2,
+        "steps": 28
+      },
+      "readouts": {
+        "Blue": 0.7994554904673739,
+        "Red": 0.7994554904673739,
+        "Distance apart": 0
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.2,
+        "steps": 32
+      },
+      "readouts": {
+        "Blue": 0.7994554904673701,
+        "Red": 0.7994554904673701,
+        "Distance apart": 0
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.2,
+        "steps": 36
+      },
+      "readouts": {
+        "Blue": 0.7994554904673701,
+        "Red": 0.7994554904673701,
+        "Distance apart": 0
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.2,
+        "steps": 40
+      },
+      "readouts": {
+        "Blue": 0.7994554904673701,
+        "Red": 0.7994554904673701,
+        "Distance apart": 0
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.2,
+        "steps": 44
+      },
+      "readouts": {
+        "Blue": 0.7994554904673701,
+        "Red": 0.7994554904673701,
+        "Distance apart": 0
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.2,
+        "steps": 48
+      },
+      "readouts": {
+        "Blue": 0.7994554904673701,
+        "Red": 0.7994554904673701,
+        "Distance apart": 0
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.2,
+        "steps": 52
+      },
+      "readouts": {
+        "Blue": 0.7994554904673701,
+        "Red": 0.7994554904673701,
+        "Distance apart": 0
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.2,
+        "steps": 56
+      },
+      "readouts": {
+        "Blue": 0.7994554904673701,
+        "Red": 0.7994554904673701,
+        "Distance apart": 0
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.2,
+        "steps": 60
+      },
+      "readouts": {
+        "Blue": 0.7994554904673701,
+        "Red": 0.7994554904673701,
+        "Distance apart": 0
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.5,
+        "steps": 4
+      },
+      "readouts": {
+        "Blue": 0.8499095593877504,
+        "Red": 0.8499096919967618,
+        "Distance apart": 1.3260901143841153e-7
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.5,
+        "steps": 8
+      },
+      "readouts": {
+        "Blue": 0.8458796363731905,
+        "Red": 0.8458798349047447,
+        "Distance apart": 1.9853155419635726e-7
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.5,
+        "steps": 12
+      },
+      "readouts": {
+        "Blue": 0.8401488550434658,
+        "Red": 0.8401491199325472,
+        "Distance apart": 2.648890813361504e-7
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.5,
+        "steps": 16
+      },
+      "readouts": {
+        "Blue": 0.8334329701111468,
+        "Red": 0.833433232719535,
+        "Distance apart": 2.626083881462904e-7
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.5,
+        "steps": 20
+      },
+      "readouts": {
+        "Blue": 0.8284245987073696,
+        "Red": 0.8284247269000092,
+        "Distance apart": 1.2819263961461047e-7
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.5,
+        "steps": 24
+      },
+      "readouts": {
+        "Blue": 0.8269826430654204,
+        "Red": 0.8269826542521475,
+        "Distance apart": 1.1186727100209737e-8
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.5,
+        "steps": 28
+      },
+      "readouts": {
+        "Blue": 0.8269394968651751,
+        "Red": 0.8269394965609788,
+        "Distance apart": 3.04196334788287e-10
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.5,
+        "steps": 32
+      },
+      "readouts": {
+        "Blue": 0.8269407435457478,
+        "Red": 0.8269407435550548,
+        "Distance apart": 9.306999615432687e-12
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.5,
+        "steps": 36
+      },
+      "readouts": {
+        "Blue": 0.8269407054643868,
+        "Red": 0.8269407054641029,
+        "Distance apart": 2.8388402739665253e-13
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.5,
+        "steps": 40
+      },
+      "readouts": {
+        "Blue": 0.8269407066258138,
+        "Red": 0.8269407066258224,
+        "Distance apart": 8.659739592076221e-15
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.5,
+        "steps": 44
+      },
+      "readouts": {
+        "Blue": 0.8269407065903901,
+        "Red": 0.82694070659039,
+        "Distance apart": 1.1102230246251565e-16
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.5,
+        "steps": 48
+      },
+      "readouts": {
+        "Blue": 0.8269407065914708,
+        "Red": 0.8269407065914708,
+        "Distance apart": 0
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.5,
+        "steps": 52
+      },
+      "readouts": {
+        "Blue": 0.8269407065914375,
+        "Red": 0.8269407065914375,
+        "Distance apart": 0
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.5,
+        "steps": 56
+      },
+      "readouts": {
+        "Blue": 0.8269407065914387,
+        "Red": 0.8269407065914387,
+        "Distance apart": 0
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.5,
+        "steps": 60
+      },
+      "readouts": {
+        "Blue": 0.8269407065914387,
+        "Red": 0.8269407065914387,
+        "Distance apart": 0
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.7,
+        "steps": 4
+      },
+      "readouts": {
+        "Blue": 0.8434617104302653,
+        "Red": 0.8434621941151361,
+        "Distance apart": 4.836848708222874e-7
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.7,
+        "steps": 8
+      },
+      "readouts": {
+        "Blue": 0.7087044902879637,
+        "Red": 0.708705076992745,
+        "Distance apart": 5.867047813135073e-7
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.7,
+        "steps": 12
+      },
+      "readouts": {
+        "Blue": 0.5431248058439931,
+        "Red": 0.5431300170933301,
+        "Distance apart": 0.000005211249336944945
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.7,
+        "steps": 16
+      },
+      "readouts": {
+        "Blue": 0.7066968384421287,
+        "Red": 0.7066816537575367,
+        "Distance apart": 0.000015184684592051134
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.7,
+        "steps": 20
+      },
+      "readouts": {
+        "Blue": 0.5253962762308745,
+        "Red": 0.525263046232255,
+        "Distance apart": 0.00013322999861953289
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.7,
+        "steps": 24
+      },
+      "readouts": {
+        "Blue": 0.7471804030929715,
+        "Red": 0.7474014764705156,
+        "Distance apart": 0.00022107337754406764
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.7,
+        "steps": 28
+      },
+      "readouts": {
+        "Blue": 0.8546629105193847,
+        "Red": 0.8559099927494244,
+        "Distance apart": 0.0012470822300396645
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.7,
+        "steps": 32
+      },
+      "readouts": {
+        "Blue": 0.7386055186485387,
+        "Red": 0.7438153534513685,
+        "Distance apart": 0.005209834802829771
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.7,
+        "steps": 36
+      },
+      "readouts": {
+        "Blue": 0.799179991559443,
+        "Red": 0.8344891201835352,
+        "Distance apart": 0.03530912862409219
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.7,
+        "steps": 40
+      },
+      "readouts": {
+        "Blue": 0.8474064324230989,
+        "Red": 0.7084980214522735,
+        "Distance apart": 0.1389084109708254
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.7,
+        "steps": 44
+      },
+      "readouts": {
+        "Blue": 0.7155657599112112,
+        "Red": 0.5412919200998858,
+        "Distance apart": 0.17427383981132538
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.7,
+        "steps": 48
+      },
+      "readouts": {
+        "Blue": 0.6048218350306372,
+        "Red": 0.7119166144207376,
+        "Distance apart": 0.10709477939010037
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.7,
+        "steps": 52
+      },
+      "readouts": {
+        "Blue": 0.4176032271625974,
+        "Red": 0.5718628689045799,
+        "Distance apart": 0.15425964174198253
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.7,
+        "steps": 56
+      },
+      "readouts": {
+        "Blue": 0.5407741033837202,
+        "Red": 0.5943128214147411,
+        "Distance apart": 0.05353871803102084
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.7,
+        "steps": 60
+      },
+      "readouts": {
+        "Blue": 0.7133476056438472,
+        "Red": 0.4756929377063331,
+        "Distance apart": 0.23765466793751416
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.9,
+        "steps": 4
+      },
+      "readouts": {
+        "Blue": 0.8239731430433209,
+        "Red": 0.8239742676452041,
+        "Distance apart": 0.0000011246018831734261
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.9,
+        "steps": 8
+      },
+      "readouts": {
+        "Blue": 0.5141811824451928,
+        "Red": 0.514167235913065,
+        "Distance apart": 0.000013946532127828704
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.9,
+        "steps": 12
+      },
+      "readouts": {
+        "Blue": 0.8808639988340473,
+        "Red": 0.8808423239614986,
+        "Distance apart": 0.00002167487254867151
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.9,
+        "steps": 16
+      },
+      "readouts": {
+        "Blue": 0.6469532920837424,
+        "Red": 0.646597217611611,
+        "Distance apart": 0.00035607447213137355
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.9,
+        "steps": 20
+      },
+      "readouts": {
+        "Blue": 0.2925514593858962,
+        "Red": 0.296380231288803,
+        "Distance apart": 0.003828771902906758
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.9,
+        "steps": 24
+      },
+      "readouts": {
+        "Blue": 0.2528210690133635,
+        "Red": 0.21356684526508984,
+        "Distance apart": 0.03925422374827364
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.9,
+        "steps": 28
+      },
+      "readouts": {
+        "Blue": 0.7888154243399773,
+        "Red": 0.9420446062432102,
+        "Distance apart": 0.15322918190323287
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.9,
+        "steps": 32
+      },
+      "readouts": {
+        "Blue": 0.9269740925817491,
+        "Red": 0.4029381442810553,
+        "Distance apart": 0.5240359483006938
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.9,
+        "steps": 36
+      },
+      "readouts": {
+        "Blue": 0.7933449197630892,
+        "Red": 0.8457506350627364,
+        "Distance apart": 0.052405715299647215
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.9,
+        "steps": 40
+      },
+      "readouts": {
+        "Blue": 0.8912413094464976,
+        "Red": 0.33901247923811634,
+        "Distance apart": 0.5522288302083813
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.9,
+        "steps": 44
+      },
+      "readouts": {
+        "Blue": 0.8141285676124946,
+        "Red": 0.1650128040406616,
+        "Distance apart": 0.649115763571833
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.9,
+        "steps": 48
+      },
+      "readouts": {
+        "Blue": 0.643839809124402,
+        "Red": 0.3972551653290761,
+        "Distance apart": 0.24658464379532585
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.9,
+        "steps": 52
+      },
+      "readouts": {
+        "Blue": 0.3267709860879445,
+        "Red": 0.79746195850987,
+        "Distance apart": 0.4706909724219255
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.9,
+        "steps": 56
+      },
+      "readouts": {
+        "Blue": 0.10389097184892901,
+        "Red": 0.8514857263365477,
+        "Distance apart": 0.7475947544876187
+      }
+    },
+    {
+      "parameters": {
+        "rate": 3.9,
+        "steps": 60
+      },
+      "readouts": {
+        "Blue": 0.8814209848341189,
+        "Red": 0.3376172044825416,
+        "Distance apart": 0.5438037803515773
+      }
+    },
+    {
+      "parameters": {
+        "rate": 4,
+        "steps": 4
+      },
+      "readouts": {
+        "Blue": 0.8219392261226504,
+        "Red": 0.8219407563755146,
+        "Distance apart": 0.0000015302528642013868
+      }
+    },
+    {
+      "parameters": {
+        "rate": 4,
+        "steps": 8
+      },
+      "readouts": {
+        "Blue": 0.40197384929750063,
+        "Red": 0.40194247051116744,
+        "Distance apart": 0.00003137878633319158
+      }
+    },
+    {
+      "parameters": {
+        "rate": 4,
+        "steps": 12
+      },
+      "readouts": {
+        "Blue": 0.9999384200124961,
+        "Red": 0.9999301225237096,
+        "Distance apart": 0.000008297488786501717
+      }
+    },
+    {
+      "parameters": {
+        "rate": 4,
+        "steps": 16
+      },
+      "readouts": {
+        "Blue": 0.015682131364248682,
+        "Red": 0.017782632017689478,
+        "Distance apart": 0.002100500653440796
+      }
+    },
+    {
+      "parameters": {
+        "rate": 4,
+        "steps": 20
+      },
+      "readouts": {
+        "Blue": 0.8200138733533968,
+        "Red": 0.7095212014213126,
+        "Distance apart": 0.11049267193208423
+      }
+    },
+    {
+      "parameters": {
+        "rate": 4,
+        "steps": 24
+      },
+      "readouts": {
+        "Blue": 0.44164542078755753,
+        "Red": 0.09748228113894264,
+        "Distance apart": 0.3441631396486149
+      }
+    },
+    {
+      "parameters": {
+        "rate": 4,
+        "steps": 28
+      },
+      "readouts": {
+        "Blue": 0.6481496408927195,
+        "Red": 0.8705127508678872,
+        "Distance apart": 0.22236310997516762
+      }
+    },
+    {
+      "parameters": {
+        "rate": 4,
+        "steps": 32
+      },
+      "readouts": {
+        "Blue": 0.44975463412069594,
+        "Red": 0.14707370946507634,
+        "Distance apart": 0.3026809246556196
+      }
+    },
+    {
+      "parameters": {
+        "rate": 4,
+        "steps": 36
+      },
+      "readouts": {
+        "Blue": 0.5198816926689969,
+        "Red": 0.00020097670073708764,
+        "Distance apart": 0.5196807159682598
+      }
+    },
+    {
+      "parameters": {
+        "rate": 4,
+        "steps": 40
+      },
+      "readouts": {
+        "Blue": 0.09787440407733101,
+        "Red": 0.050577027626940864,
+        "Distance apart": 0.04729737645039015
+      }
+    },
+    {
+      "parameters": {
+        "rate": 4,
+        "steps": 44
+      },
+      "readouts": {
+        "Blue": 0.8633353611135227,
+        "Red": 0.21961876181630657,
+        "Distance apart": 0.6437165992972161
+      }
+    },
+    {
+      "parameters": {
+        "rate": 4,
+        "steps": 48
+      },
+      "readouts": {
+        "Blue": 0.049568126930954914,
+        "Red": 0.9974958638263217,
+        "Distance apart": 0.9479277368953668
+      }
+    },
+    {
+      "parameters": {
+        "rate": 4,
+        "steps": 52
+      },
+      "readouts": {
+        "Blue": 0.18977243842908956,
+        "Red": 0.5155953591221801,
+        "Distance apart": 0.3258229206930906
+      }
+    },
+    {
+      "parameters": {
+        "rate": 4,
+        "steps": 56
+      },
+      "readouts": {
+        "Blue": 0.6412540941796753,
+        "Red": 0.06100092027028145,
+        "Distance apart": 0.5802531739093938
+      }
+    },
+    {
+      "parameters": {
+        "rate": 4,
+        "steps": 60
+      },
+      "readouts": {
+        "Blue": 0.5647496971457725,
+        "Red": 0.5658766496800999,
+        "Distance apart": 0.0011269525343273745
+      }
+    }
+  ]
+}

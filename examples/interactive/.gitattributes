@@ -1,0 +1,2 @@
+*.simon text eol=lf
+*/** -text

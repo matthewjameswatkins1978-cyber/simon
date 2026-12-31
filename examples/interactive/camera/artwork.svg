@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="420" viewBox="0 0 780 420">
+<rect width="100%" height="100%" fill="#eee3c8"/>
+<g data-layer="Chamber">
+<rect data-el="0" x="390" y="24" width="360" height="372" fill="#173d43" stroke="none" stroke-width="1.5" opacity="1"/>
+<line data-el="1" x1="42" y1="210" x2="746" y2="210" fill="none" stroke="#91a295" stroke-width="1" opacity="1"/>
+<line data-el="2" x1="588" y1="46" x2="588" y2="374" fill="none" stroke="#e5d5aa" stroke-width="3" opacity="1"/>
+<line data-el="3" x1="390" y1="24" x2="390" y2="204" fill="none" stroke="#081f2d" stroke-width="9" opacity="1"/>
+<line data-el="4" x1="390" y1="216" x2="390" y2="396" fill="none" stroke="#081f2d" stroke-width="9" opacity="1"/>
+<text data-el="5" x="44" y="62" font-size="16" font-family="serif" fill="#203c40" opacity="1">O B J E C T</text>
+<text data-el="6" x="416" y="62" font-size="16" font-family="serif" fill="#fff2cf" opacity="1">I M A G E</text>
+<text data-el="7" x="276" y="379" font-size="23" font-family="serif" fill="#203c40" opacity="1">Pinhole</text>
+<line data-el="8" x1="328" y1="349" x2="387" y2="220" fill="none" stroke="#203c40" stroke-width="1" opacity="1"/>
+</g>
+<g data-layer="Light">
+<line data-el="0" x1="126" y1="126" x2="588" y2="273" fill="none" stroke="#f26436" stroke-width="2.5" opacity="1"/>
+<line data-el="1" x1="126" y1="274" x2="588" y2="162" fill="none" stroke="#38a6c4" stroke-width="2.5" opacity="1"/>
+<circle data-el="2" cx="390" cy="210" r="5" fill="#fff5c8" stroke="none" stroke-width="1.5" opacity="1"/>
+</g>
+<g data-layer="Object">
+<line data-el="0" x1="126" y1="274" x2="126" y2="154" fill="none" stroke="#216581" stroke-width="12" opacity="1"/>
+<circle data-el="1" cx="126" cy="274" r="11" fill="#216581" stroke="none" stroke-width="1.5" opacity="1"/>
+<polygon data-el="2" points="126,126 150,166 102,166" fill="#e04c24" stroke="none" stroke-width="1.5" opacity="1"/>
+</g>
+<g data-layer="Projection">
+<line data-el="0" x1="588" y1="162" x2="588" y2="252" fill="none" stroke="#79cce8" stroke-width="9" opacity="1"/>
+<circle data-el="1" cx="588" cy="162" r="8.25" fill="#79cce8" stroke="none" stroke-width="1.5" opacity="1"/>
+<polygon data-el="2" points="588,273 606,243 570,243" fill="#ff7747" stroke="none" stroke-width="1.5" opacity="1"/>
+</g>
+</svg>

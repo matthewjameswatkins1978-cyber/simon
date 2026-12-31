@@ -389,6 +389,9 @@ try {
   assert.equal(result.cancel,"CANCELLED");assert.equal(result.recovered,3);
   assert.ok(result.cartridge>0);
   assert.deepEqual(result.demos,[[40,40],[16,16],[196,0],[48,24]]);
+  const {checkFigures}=await import("./check-figures.mjs");
+  await checkFigures({cdp,sessionId,js,readFileSync,pathToFileURL,assert});
+  assert.deepEqual(consoleErrors,[]);
 } finally {
   ws?.close(); chrome?.kill();
   rmSync(profile,{recursive:true,force:true,maxRetries:8,retryDelay:150});

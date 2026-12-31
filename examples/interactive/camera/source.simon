@@ -1,0 +1,37 @@
+// @print
+// @figure {"title":"The world upside down","question":"What happens when you move the screen away from a pinhole?","caption":"Follow the two rays from the red tip and blue foot of the arrow. They cross at the pinhole. Double the screen distance and the inverted image doubles in height.","alt":"A red and blue arrow projects through a pinhole onto a screen. Rays show the inversion.","stepMs":450,"controls":[{"name":"distance","label":"Object distance (cm)","values":[18,20,22,24,26,28],"start":24},{"name":"depth","label":"Screen distance (cm)","values":[4,6,8,10,12,14,16,18,20,22,24,26,28],"start":18}]}
+on render(e:{distance:num,depth:num}) -> list<action> {
+  let x=390-e.distance*11
+  let y=390+e.depth*11
+  let scale=e.depth/e.distance
+  let tip=210+84*scale
+  let foot=210-64*scale
+  [
+    print.paper(780,420,"#eee3c8"),
+    print.layer("Chamber",print.group([
+      scene.rect(390,24,360,372,"#173d43","none"),
+      scene.line(42,210,746,210,"#91a295",1),
+      scene.line(y,46,y,374,"#e5d5aa",3),
+      scene.line(390,24,390,204,"#081f2d",9),scene.line(390,216,390,396,"#081f2d",9),
+      scene.text(44,62,"O B J E C T","#203c40",16),scene.text(416,62,"I M A G E","#fff2cf",16),
+      scene.text(276,379,"Pinhole","#203c40",23),
+      scene.line(328,349,387,220,"#203c40",1)
+    ])),
+    print.layer("Light",print.group([
+      scene.line(x,126,y,tip,"#f26436",2.5),
+      scene.line(x,274,y,foot,"#38a6c4",2.5),
+      scene.circle(390,210,5,"#fff5c8","none")
+    ])),
+    print.layer("Object",print.group([
+      scene.line(x,274,x,154,"#216581",12),
+      scene.circle(x,274,11,"#216581","none"),
+      scene.polygon(print.points([x,126,x+24,166,x-24,166]),"#e04c24","none")
+    ])),
+    print.layer("Projection",print.group([
+      scene.line(y,foot,y,tip-28*scale,"#79cce8",12*scale),
+      scene.circle(y,foot,11*scale,"#79cce8","none"),
+      scene.polygon(print.points([y,tip,y+24*scale,tip-40*scale,y-24*scale,tip-40*scale]),"#ff7747","none")
+    ])),
+    print.readout("Magnification",scale),print.readout("Tip to centre (cm)",148*scale/11)
+  ]
+}

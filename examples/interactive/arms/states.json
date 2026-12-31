@@ -1,0 +1,1258 @@
+{
+  "spec": {
+    "title": "A machine for flowers",
+    "question": "How many petals can two rotating arms draw?",
+    "caption": "The long arm makes one turn. The short arm spins the other way. Count the lobes, change the number of reverse turns and try to predict the next shape.",
+    "alt": "A gold and coral linkage traces a turquoise rosette on a dark field.",
+    "stepMs": 150,
+    "controls": [
+      {
+        "name": "ratio",
+        "label": "Reverse turns",
+        "values": [
+          2,
+          3,
+          4,
+          6,
+          9
+        ],
+        "start": 6
+      },
+      {
+        "name": "sweep",
+        "label": "Sweep (degrees)",
+        "values": [
+          15,
+          30,
+          45,
+          60,
+          75,
+          90,
+          105,
+          120,
+          135,
+          150,
+          165,
+          180,
+          195,
+          210,
+          225,
+          240,
+          255,
+          270,
+          285,
+          300,
+          315,
+          330,
+          345,
+          360
+        ],
+        "start": 270
+      }
+    ]
+  },
+  "imports": [],
+  "initial": 89,
+  "states": [
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 15
+      },
+      "readouts": {
+        "Long arm (degrees)": 15,
+        "Short arm (degrees)": -30
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 30
+      },
+      "readouts": {
+        "Long arm (degrees)": 30,
+        "Short arm (degrees)": -60
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 45
+      },
+      "readouts": {
+        "Long arm (degrees)": 45,
+        "Short arm (degrees)": -90
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 60
+      },
+      "readouts": {
+        "Long arm (degrees)": 60,
+        "Short arm (degrees)": -120
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 75
+      },
+      "readouts": {
+        "Long arm (degrees)": 75,
+        "Short arm (degrees)": -150
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 90
+      },
+      "readouts": {
+        "Long arm (degrees)": 90,
+        "Short arm (degrees)": -180
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 105
+      },
+      "readouts": {
+        "Long arm (degrees)": 105,
+        "Short arm (degrees)": -210
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 120
+      },
+      "readouts": {
+        "Long arm (degrees)": 120,
+        "Short arm (degrees)": -240
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 135
+      },
+      "readouts": {
+        "Long arm (degrees)": 135,
+        "Short arm (degrees)": -270
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 150
+      },
+      "readouts": {
+        "Long arm (degrees)": 150,
+        "Short arm (degrees)": -300
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 165
+      },
+      "readouts": {
+        "Long arm (degrees)": 165,
+        "Short arm (degrees)": -330
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 180
+      },
+      "readouts": {
+        "Long arm (degrees)": 180,
+        "Short arm (degrees)": -360
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 195
+      },
+      "readouts": {
+        "Long arm (degrees)": 195,
+        "Short arm (degrees)": -390
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 210
+      },
+      "readouts": {
+        "Long arm (degrees)": 210,
+        "Short arm (degrees)": -420
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 225
+      },
+      "readouts": {
+        "Long arm (degrees)": 225,
+        "Short arm (degrees)": -450
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 240
+      },
+      "readouts": {
+        "Long arm (degrees)": 240,
+        "Short arm (degrees)": -480
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 255
+      },
+      "readouts": {
+        "Long arm (degrees)": 255,
+        "Short arm (degrees)": -510
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 270
+      },
+      "readouts": {
+        "Long arm (degrees)": 270,
+        "Short arm (degrees)": -540
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 285
+      },
+      "readouts": {
+        "Long arm (degrees)": 285,
+        "Short arm (degrees)": -570
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 300
+      },
+      "readouts": {
+        "Long arm (degrees)": 300,
+        "Short arm (degrees)": -600
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 315
+      },
+      "readouts": {
+        "Long arm (degrees)": 315,
+        "Short arm (degrees)": -630
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 330
+      },
+      "readouts": {
+        "Long arm (degrees)": 330,
+        "Short arm (degrees)": -660
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 345
+      },
+      "readouts": {
+        "Long arm (degrees)": 345,
+        "Short arm (degrees)": -690
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 2,
+        "sweep": 360
+      },
+      "readouts": {
+        "Long arm (degrees)": 360,
+        "Short arm (degrees)": -720
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 15
+      },
+      "readouts": {
+        "Long arm (degrees)": 15,
+        "Short arm (degrees)": -45
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 30
+      },
+      "readouts": {
+        "Long arm (degrees)": 30,
+        "Short arm (degrees)": -90
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 45
+      },
+      "readouts": {
+        "Long arm (degrees)": 45,
+        "Short arm (degrees)": -135
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 60
+      },
+      "readouts": {
+        "Long arm (degrees)": 60,
+        "Short arm (degrees)": -180
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 75
+      },
+      "readouts": {
+        "Long arm (degrees)": 75,
+        "Short arm (degrees)": -225
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 90
+      },
+      "readouts": {
+        "Long arm (degrees)": 90,
+        "Short arm (degrees)": -270
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 105
+      },
+      "readouts": {
+        "Long arm (degrees)": 105,
+        "Short arm (degrees)": -315
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 120
+      },
+      "readouts": {
+        "Long arm (degrees)": 120,
+        "Short arm (degrees)": -360
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 135
+      },
+      "readouts": {
+        "Long arm (degrees)": 135,
+        "Short arm (degrees)": -405
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 150
+      },
+      "readouts": {
+        "Long arm (degrees)": 150,
+        "Short arm (degrees)": -450
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 165
+      },
+      "readouts": {
+        "Long arm (degrees)": 165,
+        "Short arm (degrees)": -495
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 180
+      },
+      "readouts": {
+        "Long arm (degrees)": 180,
+        "Short arm (degrees)": -540
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 195
+      },
+      "readouts": {
+        "Long arm (degrees)": 195,
+        "Short arm (degrees)": -585
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 210
+      },
+      "readouts": {
+        "Long arm (degrees)": 210,
+        "Short arm (degrees)": -630
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 225
+      },
+      "readouts": {
+        "Long arm (degrees)": 225,
+        "Short arm (degrees)": -675
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 240
+      },
+      "readouts": {
+        "Long arm (degrees)": 240,
+        "Short arm (degrees)": -720
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 255
+      },
+      "readouts": {
+        "Long arm (degrees)": 255,
+        "Short arm (degrees)": -765
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 270
+      },
+      "readouts": {
+        "Long arm (degrees)": 270,
+        "Short arm (degrees)": -810
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 285
+      },
+      "readouts": {
+        "Long arm (degrees)": 285,
+        "Short arm (degrees)": -855
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 300
+      },
+      "readouts": {
+        "Long arm (degrees)": 300,
+        "Short arm (degrees)": -900
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 315
+      },
+      "readouts": {
+        "Long arm (degrees)": 315,
+        "Short arm (degrees)": -945
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 330
+      },
+      "readouts": {
+        "Long arm (degrees)": 330,
+        "Short arm (degrees)": -990
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 345
+      },
+      "readouts": {
+        "Long arm (degrees)": 345,
+        "Short arm (degrees)": -1035
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 3,
+        "sweep": 360
+      },
+      "readouts": {
+        "Long arm (degrees)": 360,
+        "Short arm (degrees)": -1080
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 15
+      },
+      "readouts": {
+        "Long arm (degrees)": 15,
+        "Short arm (degrees)": -60
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 30
+      },
+      "readouts": {
+        "Long arm (degrees)": 30,
+        "Short arm (degrees)": -120
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 45
+      },
+      "readouts": {
+        "Long arm (degrees)": 45,
+        "Short arm (degrees)": -180
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 60
+      },
+      "readouts": {
+        "Long arm (degrees)": 60,
+        "Short arm (degrees)": -240
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 75
+      },
+      "readouts": {
+        "Long arm (degrees)": 75,
+        "Short arm (degrees)": -300
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 90
+      },
+      "readouts": {
+        "Long arm (degrees)": 90,
+        "Short arm (degrees)": -360
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 105
+      },
+      "readouts": {
+        "Long arm (degrees)": 105,
+        "Short arm (degrees)": -420
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 120
+      },
+      "readouts": {
+        "Long arm (degrees)": 120,
+        "Short arm (degrees)": -480
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 135
+      },
+      "readouts": {
+        "Long arm (degrees)": 135,
+        "Short arm (degrees)": -540
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 150
+      },
+      "readouts": {
+        "Long arm (degrees)": 150,
+        "Short arm (degrees)": -600
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 165
+      },
+      "readouts": {
+        "Long arm (degrees)": 165,
+        "Short arm (degrees)": -660
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 180
+      },
+      "readouts": {
+        "Long arm (degrees)": 180,
+        "Short arm (degrees)": -720
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 195
+      },
+      "readouts": {
+        "Long arm (degrees)": 195,
+        "Short arm (degrees)": -780
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 210
+      },
+      "readouts": {
+        "Long arm (degrees)": 210,
+        "Short arm (degrees)": -840
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 225
+      },
+      "readouts": {
+        "Long arm (degrees)": 225,
+        "Short arm (degrees)": -900
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 240
+      },
+      "readouts": {
+        "Long arm (degrees)": 240,
+        "Short arm (degrees)": -960
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 255
+      },
+      "readouts": {
+        "Long arm (degrees)": 255,
+        "Short arm (degrees)": -1020
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 270
+      },
+      "readouts": {
+        "Long arm (degrees)": 270,
+        "Short arm (degrees)": -1080
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 285
+      },
+      "readouts": {
+        "Long arm (degrees)": 285,
+        "Short arm (degrees)": -1140
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 300
+      },
+      "readouts": {
+        "Long arm (degrees)": 300,
+        "Short arm (degrees)": -1200
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 315
+      },
+      "readouts": {
+        "Long arm (degrees)": 315,
+        "Short arm (degrees)": -1260
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 330
+      },
+      "readouts": {
+        "Long arm (degrees)": 330,
+        "Short arm (degrees)": -1320
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 345
+      },
+      "readouts": {
+        "Long arm (degrees)": 345,
+        "Short arm (degrees)": -1380
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 4,
+        "sweep": 360
+      },
+      "readouts": {
+        "Long arm (degrees)": 360,
+        "Short arm (degrees)": -1440
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 15
+      },
+      "readouts": {
+        "Long arm (degrees)": 15,
+        "Short arm (degrees)": -90
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 30
+      },
+      "readouts": {
+        "Long arm (degrees)": 30,
+        "Short arm (degrees)": -180
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 45
+      },
+      "readouts": {
+        "Long arm (degrees)": 45,
+        "Short arm (degrees)": -270
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 60
+      },
+      "readouts": {
+        "Long arm (degrees)": 60,
+        "Short arm (degrees)": -360
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 75
+      },
+      "readouts": {
+        "Long arm (degrees)": 75,
+        "Short arm (degrees)": -450
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 90
+      },
+      "readouts": {
+        "Long arm (degrees)": 90,
+        "Short arm (degrees)": -540
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 105
+      },
+      "readouts": {
+        "Long arm (degrees)": 105,
+        "Short arm (degrees)": -630
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 120
+      },
+      "readouts": {
+        "Long arm (degrees)": 120,
+        "Short arm (degrees)": -720
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 135
+      },
+      "readouts": {
+        "Long arm (degrees)": 135,
+        "Short arm (degrees)": -810
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 150
+      },
+      "readouts": {
+        "Long arm (degrees)": 150,
+        "Short arm (degrees)": -900
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 165
+      },
+      "readouts": {
+        "Long arm (degrees)": 165,
+        "Short arm (degrees)": -990
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 180
+      },
+      "readouts": {
+        "Long arm (degrees)": 180,
+        "Short arm (degrees)": -1080
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 195
+      },
+      "readouts": {
+        "Long arm (degrees)": 195,
+        "Short arm (degrees)": -1170
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 210
+      },
+      "readouts": {
+        "Long arm (degrees)": 210,
+        "Short arm (degrees)": -1260
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 225
+      },
+      "readouts": {
+        "Long arm (degrees)": 225,
+        "Short arm (degrees)": -1350
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 240
+      },
+      "readouts": {
+        "Long arm (degrees)": 240,
+        "Short arm (degrees)": -1440
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 255
+      },
+      "readouts": {
+        "Long arm (degrees)": 255,
+        "Short arm (degrees)": -1530
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 270
+      },
+      "readouts": {
+        "Long arm (degrees)": 270,
+        "Short arm (degrees)": -1620
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 285
+      },
+      "readouts": {
+        "Long arm (degrees)": 285,
+        "Short arm (degrees)": -1710
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 300
+      },
+      "readouts": {
+        "Long arm (degrees)": 300,
+        "Short arm (degrees)": -1800
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 315
+      },
+      "readouts": {
+        "Long arm (degrees)": 315,
+        "Short arm (degrees)": -1890
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 330
+      },
+      "readouts": {
+        "Long arm (degrees)": 330,
+        "Short arm (degrees)": -1980
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 345
+      },
+      "readouts": {
+        "Long arm (degrees)": 345,
+        "Short arm (degrees)": -2070
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 6,
+        "sweep": 360
+      },
+      "readouts": {
+        "Long arm (degrees)": 360,
+        "Short arm (degrees)": -2160
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 15
+      },
+      "readouts": {
+        "Long arm (degrees)": 15,
+        "Short arm (degrees)": -135
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 30
+      },
+      "readouts": {
+        "Long arm (degrees)": 30,
+        "Short arm (degrees)": -270
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 45
+      },
+      "readouts": {
+        "Long arm (degrees)": 45,
+        "Short arm (degrees)": -405
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 60
+      },
+      "readouts": {
+        "Long arm (degrees)": 60,
+        "Short arm (degrees)": -540
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 75
+      },
+      "readouts": {
+        "Long arm (degrees)": 75,
+        "Short arm (degrees)": -675
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 90
+      },
+      "readouts": {
+        "Long arm (degrees)": 90,
+        "Short arm (degrees)": -810
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 105
+      },
+      "readouts": {
+        "Long arm (degrees)": 105,
+        "Short arm (degrees)": -945
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 120
+      },
+      "readouts": {
+        "Long arm (degrees)": 120,
+        "Short arm (degrees)": -1080
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 135
+      },
+      "readouts": {
+        "Long arm (degrees)": 135,
+        "Short arm (degrees)": -1215
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 150
+      },
+      "readouts": {
+        "Long arm (degrees)": 150,
+        "Short arm (degrees)": -1350
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 165
+      },
+      "readouts": {
+        "Long arm (degrees)": 165,
+        "Short arm (degrees)": -1485
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 180
+      },
+      "readouts": {
+        "Long arm (degrees)": 180,
+        "Short arm (degrees)": -1620
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 195
+      },
+      "readouts": {
+        "Long arm (degrees)": 195,
+        "Short arm (degrees)": -1755
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 210
+      },
+      "readouts": {
+        "Long arm (degrees)": 210,
+        "Short arm (degrees)": -1890
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 225
+      },
+      "readouts": {
+        "Long arm (degrees)": 225,
+        "Short arm (degrees)": -2025
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 240
+      },
+      "readouts": {
+        "Long arm (degrees)": 240,
+        "Short arm (degrees)": -2160
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 255
+      },
+      "readouts": {
+        "Long arm (degrees)": 255,
+        "Short arm (degrees)": -2295
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 270
+      },
+      "readouts": {
+        "Long arm (degrees)": 270,
+        "Short arm (degrees)": -2430
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 285
+      },
+      "readouts": {
+        "Long arm (degrees)": 285,
+        "Short arm (degrees)": -2565
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 300
+      },
+      "readouts": {
+        "Long arm (degrees)": 300,
+        "Short arm (degrees)": -2700
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 315
+      },
+      "readouts": {
+        "Long arm (degrees)": 315,
+        "Short arm (degrees)": -2835
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 330
+      },
+      "readouts": {
+        "Long arm (degrees)": 330,
+        "Short arm (degrees)": -2970
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 345
+      },
+      "readouts": {
+        "Long arm (degrees)": 345,
+        "Short arm (degrees)": -3105
+      }
+    },
+    {
+      "parameters": {
+        "ratio": 9,
+        "sweep": 360
+      },
+      "readouts": {
+        "Long arm (degrees)": 360,
+        "Short arm (degrees)": -3240
+      }
+    }
+  ]
+}

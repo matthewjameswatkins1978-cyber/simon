@@ -1,3 +1,5 @@
+import {composeFigure,figureInfo} from "./figure.js";
+export {composeFigure,describeFigure,figureInfo} from "./figure.js";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -69,27 +71,32 @@ export function publish(cmd:string,args:string[]){
   if(cmd!=="render"&&cmd!=="verify")throw Error("Use render or verify.");
   if(args[0]==="--help"||args[0]==="--describe")return {
     status:"ok",format:"simon.render/1",
-    usage:["simon render file.simon --svg [--params file.json] [--param name=number] [--frames N --step-ms N] [--out new-folder] [--dry-run]","simon verify folder"],
+    usage:["simon render file.simon --svg [--params file.json] [--param name=number] [--frames N --step-ms N] [--out new-folder] [--dry-run] [--interactive]","simon verify folder"],
+    interactive:figureInfo,
     example:"examples/publishing/clock.simon",limits:{frames:[1,120],stepMs:[16,60000],sourceBytes:65536,bakeBytes:12000000},
     inputs:["console drawing","scene","segment plate","// @print with optional numeric controls"],
     animation:"Use a // @print render event with time_ms:num. Each step advances simulated time by stepMs.",
-    functions:args[0]==="--describe"?printCatalog:undefined
+    functions:args[0]==="--describe"?printCatalog.filter(f=>!args[1]||f.name.startsWith(args[1])):undefined
   };
   const input=args.shift();
   if(!input)throw Error("Use simon render file.simon --svg or simon verify directory");
   if(cmd==="verify"){
     if(args.length)throw Error("Unexpected arguments");
-    const {frames,stepMs}=JSON.parse(read(path.join(input,"receipt.json"),4096));
-    const parameters=controls(read(path.join(input,"parameters.json"),4096));
-    const files=compose(read(path.join(input,"source.simon"),65536),{parameters,frames,stepMs});
+    const {format,frames,stepMs}=JSON.parse(read(path.join(input,"receipt.json"),4096));
+    const parameters=controls(read(path.join(input,"parameters.json"),65536));
+    const source=read(path.join(input,"source.simon"),65536);
+    const files=format===figureInfo.format?composeFigure(source,parameters):compose(source,{parameters,frames,stepMs});
     compare(input,files);
-    return {status:"verified",directory:input,frames};
+    return {status:"verified",directory:input,frames,format,states:JSON.parse(files["receipt.json"]!).states};
   }
+  let interactive=false,baking=false;
   let dry=false,base:Controls={};
   let out=input.replace(/\.simon$/i,"")+".render",frames=1,stepMs=100;
   const parameters:Controls=Object.create(null);
   while(args.length){
     const key=args.shift();
+    if(key==="--interactive"){interactive=true;continue;}
+    if(key==="--frames"||key==="--step-ms"||key==="--svg")baking=true;
     if(key==="--svg")continue;
     if(key==="--dry-run"){dry=true;continue;}
     const value=args.shift();
@@ -105,11 +112,13 @@ export function publish(cmd:string,args:string[]){
       parameters[name]=Number(v);
     }else throw Error("Unknown argument "+key);
   }
-  const files=compose(read(input,65536),{parameters:{...base,...parameters},frames,stepMs});
-  const image=frames>1?"replay.svg":"artwork.svg";
-  const report={directory:out,files:Object.keys(files),frames,receipt:JSON.parse(files["receipt.json"]!),
+  if(interactive&&baking)throw Error("Interactive editions use the controls in @figure. Omit --svg, --step-ms and --frames.");
+  const source=read(input,65536),settings={...base,...parameters};
+  const files=interactive?composeFigure(source,settings):compose(source,{parameters:settings,frames,stepMs});
+  const image=interactive?"figure.html":frames>1?"replay.svg":"artwork.svg";
+  const report={directory:out,files:Object.keys(files),frames:interactive?undefined:frames,receipt:JSON.parse(files["receipt.json"]!),
     parameters:controls(files["parameters.json"]!),image,bytes:Buffer.byteLength(files[image]!),
-    embed:'<img src="'+image+'" width="160" alt="">',verify:["simon","verify",out]};
+    embed:interactive?'<iframe sandbox="allow-scripts" src="figure.html" title="Interactive figure" width="100%" height="740"></iframe>':'<img src="'+image+'" width="160" alt="">',verify:["simon","verify",out]};
   if(dry)return {status:"preview",...report,exists:fs.existsSync(out)};
   if(fs.existsSync(out))throw Error("Destination already exists. Choose a fresh folder with --out.");
   fs.mkdirSync(out);

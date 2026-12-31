@@ -1,0 +1,14 @@
+{
+  "format": "simon.figure/1",
+  "width": 660,
+  "height": 480,
+  "states": 120,
+  "imports": [],
+  "sha256": {
+    "source.simon": "6795bd708fe099b67b573e920ca0e0c1c84b03e8dc0ee16ea5c0b3ef255e53ac",
+    "parameters.json": "dc21c9901c248565a2ff65f6f281997c53403abae05f817621319da7b324fc64",
+    "artwork.svg": "997d84c071ff9ef1416bb110b507de3c0e14b973c74ad2c2c3d04b13b7a11122",
+    "figure.html": "6da194c5108812545466809be7e894d9a27068716326a2ea47534f7b1568f630",
+    "states.json": "22aea20e62a161c23996b2ad15124c64e43424af496e32bd333bcdcdc574f513"
+  }
+}

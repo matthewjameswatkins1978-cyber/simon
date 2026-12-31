@@ -1,0 +1,34 @@
+// @print
+// @figure {"title":"Two futures","question":"How long can two populations share the same fate?","caption":"Blue starts at 0.2 and red at 0.2000001. Each generation follows x = r x (1 - x). Try 2.8, then 4. At first the red line almost entirely covers the blue.","alt":"Blue and red lines show two populations from generation zero to the selected generation.","stepMs":480,"controls":[{"name":"rate","label":"Growth rate","values":[2.8,3.2,3.5,3.7,3.9,4],"start":4},{"name":"steps","label":"Generation","values":[4,8,12,16,20,24,28,32,36,40,44,48,52,56,60],"start":36}]}
+fn invert(v:num) -> num { 1-v }
+
+on render(e:{rate:num,steps:num}) -> list<action> {
+  let first=maths.dyn_logistic(0.2,e.rate,e.steps)
+  let second=maths.dyn_logistic(0.2000001,e.rate,e.steps)
+  let a=first.values |> map(invert) |> connect.route(56,346,1,0)
+  let b=second.values |> map(invert) |> connect.route(56,346,1,0)
+  let edge= 60 + e.steps*11
+  [
+    print.paper(780,420,"#f0eee3"),
+    print.layer("Ruling",print.group([
+      scene.line(60,56,720,56,"#b5b3a9",1),
+      scene.line(60,128.5,720,128.5,"#d0cec3",1),
+      scene.line(60,201,720,201,"#b5b3a9",1),
+      scene.line(60,273.5,720,273.5,"#d0cec3",1),
+      scene.line(60,346,720,346,"#252e34",2),
+      scene.text(28,62,"1","#252e34",20),scene.text(13,207,"0.5","#252e34",20),
+      scene.text(28,352,"0","#252e34",20),scene.text(56,379,"0","#252e34",20),
+      scene.text(272,379,"20","#252e34",20),scene.text(492,379,"40","#252e34",20),
+      scene.text(712,379,"60","#252e34",20),scene.text(60,32,"P O P U L A T I O N","#252e34",15)
+    ])),
+    print.layer("Two histories",print.group([
+      scene.line(edge,48,edge,346,"#757967",1),
+      a |> print.trace(60,edge,"#17589e",5),
+      b |> print.trace(60,edge,"#e14224",2.6),
+      scene.circle(edge,at(a,e.steps),7,"#17589e","none"),
+      scene.circle(edge,at(b,e.steps),5,"#e14224","none")
+    ])),
+    print.readout("Blue",first.final),print.readout("Red",second.final),
+    print.readout("Distance apart",abs(first.final-second.final))
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "format": "simon.figure/1",
+  "width": 780,
+  "height": 420,
+  "states": 90,
+  "imports": [
+    "baby.maths",
+    "baby.connect"
+  ],
+  "sha256": {
+    "source.simon": "ee34b0f42dcff3e8642a209bbfc6823139b0014186e3f6fd82c118b623d3129f",
+    "parameters.json": "36577634e8d3239e29949f438af3192401ff6689095b29f477d4cf6b0da14338",
+    "artwork.svg": "fde1554195fb6ae0fe4a7124556451d735fd25376d864835eafd9649e995a828",
+    "figure.html": "3861ab9a130da90f56ac1187297a77752ee717b0b27a6bd64bbf50df854adc30",
+    "states.json": "767fbff38ce10324eadc7ea3e2ea532519f53ce786afa188bc28bbdd4f65f8aa"
+  }
+}

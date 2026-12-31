@@ -1,5 +1,7 @@
 # Simon
 
+[Interactive publishing guide](docs/INTERACTIVE.md) and [three offline experiments](examples/interactive/index.html) for Toolglass.
+
 [Publish a still or animated SVG](docs/PUBLISHING.md) with `simon render clock.simon --svg`. [Example source](examples/publishing/clock.simon) and [finished edition](examples/publishing/tide-dial/).
 
 **A small, embeddable programming language designed for artificial intelligence and creative computing.**

@@ -179,7 +179,9 @@ if (rootStat.size > DEFAULT_LIMITS.maxSourceBytes) {
 const source = fs.readFileSync(filePath, "utf8");
 const useStd = process.argv.includes("--std");
 const useExhibit = process.argv.includes("--exhibit");
-const checked = check(source, {
+const profile = (cmd==="check" || cmd==="inspect") && !useExhibit && /^\s*\/\/\s*@print\b/.test(source)
+  ? (await import("../exhibit/print.js")).checkPrint(source) : undefined;
+const checked = profile?.checked ?? check(source, {
   manifest: useExhibit ? EXHIBIT_MANIFEST : REFERENCE_MANIFEST,
   libraries: useStd ? ALL_STD_LIBRARIES : [],
   ...(moduleResolver ? { moduleResolver } : {}),
@@ -188,6 +190,7 @@ const checked = check(source, {
 if (cmd === "check") {
   console.log(JSON.stringify({
     status: checked.status,
+    ...(profile?{profile:"print",imports:profile.imports}:{}),
     revision: checked.revision,
     diagnostics: checked.diagnostics,
     holes: checked.holes,

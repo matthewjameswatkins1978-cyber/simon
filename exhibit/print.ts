@@ -1,3 +1,7 @@
+import { defaults } from "../src/figure-spec.js";
+import { BABY_MATHS_LIBRARY } from "../src/baby/maths/callables.js";
+import { BABY_CONNECT_LIBRARY } from "../src/baby/connect/library.js";
+import { lex } from "../src/core/lexer.js";
 import { clockLibrary } from "./clock.js";
 import { CONSOLE_CAPABILITIES } from "../src/host/console-capabilities.js";
 import { OPTICS_FUNCTIONS } from "../src/baby/graphics/optics.js";
@@ -83,6 +87,19 @@ const paths = (["points","curve"] as const).map(kind => ({
 const tools: PureLibrary = {
   id:"std.print", version:"1", functions:[
     ...paths,
+    {name:"print.trace",library:"std.print",version:"1",
+      summary:"Plot 2..256 vertical coordinates in pixels, evenly spaced from left to right. Pipe a list from connect.route.",
+      params:[{name:"values",type:typeList(TYPE_NUM)},{name:"left",type:TYPE_NUM},{name:"right",type:TYPE_NUM},
+        {name:"ink",type:TYPE_TEXT},{name:"weight",type:TYPE_NUM}],
+      returnType:TYPE_SCENE_EL,
+      impl:([raw,l,r,color,w],ctx)=>{
+        const values=raw as readonly number[],left=l as number,right=r as number;
+        if(values.length<2||values.length>256||!(right>left)||!((w as number)>0))throw Error("Expected 2..256 samples, right > left and positive weight");
+        ctx.alloc(values.length+2);ctx.burnFuel(4*values.length);
+        const points=Object.freeze(values.map((y,i)=>Object.freeze({x:left+(right-left)*i/(values.length-1),y})));
+        return mkEl({shape:"polyline",points,stroke:assertHex(color,"ink"),strokeWidth:w}) as SimonValue;
+      }
+    },
     { name:"print.tint",library:"std.print",version:"1",params:[{name:"scene",type:TYPE_SCENE},{name:"ink",type:TYPE_TEXT}],
       returnType:TYPE_SCENE,summary:"Re-ink visible strokes and fills without changing opacity or geometry.",
       impl:([raw,color],ctx)=>{
@@ -109,6 +126,8 @@ const contracts: CapabilityContract[]=[
   ...CONSOLE_CAPABILITIES.filter(c=>["console.draw_circle","console.draw_rect","console.draw_line"].includes(c.name)),
   {name:"print.detail",version:"1",effect:"graphics",description:"Show a named scene only above a minimum SVG viewport width in CSS pixels.",result:"action",
     parameters:[{name:"name",type:TYPE_TEXT,maxLength:64},{name:"scene",type:TYPE_SCENE},{name:"min_px",type:TYPE_NUM,integer:true,min:1,max:1600}]},
+  {name:"print.readout",version:"1",effect:"graphics",description:"Expose a named numeric measurement alongside a proof. Use the unit in the label.",result:"action",
+    parameters:[{name:"label",type:TYPE_TEXT,maxLength:64},{name:"value",type:TYPE_NUM}]},
   {name:"print.paper",version:"1",effect:"graphics",description:"Begin a sheet with dimensions and paper colour.",result:"action",
     parameters:[{name:"width",type:TYPE_NUM,integer:true,min:1,max:1600},{name:"height",type:TYPE_NUM,integer:true,min:1,max:1600},{name:"color",type:TYPE_TEXT,format:"hex_color"}]},
   {name:"print.mask",version:"1",effect:"graphics",description:"Clip a named layer to a polygon of 3-256 points in paper coordinates.",result:"action",
@@ -118,18 +137,45 @@ const contracts: CapabilityContract[]=[
 ];
 const manifest=createManifest(contracts);
 const libraries=[...ALL_STD_LIBRARIES,stock,tools,clockLibrary];
+const optional=[BABY_MATHS_LIBRARY,BABY_CONNECT_LIBRARY];
+// Bind pure modules by qualified calls only. Comments and quoted labels grant nothing.
+export function printImports(source:string){
+  const {tokens}=lex(source);
+  const calls=new Set<string>();
+  for(let i=0;i<tokens.length-3;i++){
+    const token=tokens[i]!;
+    if(token.kind==="IDENT"&&tokens[i+1]?.kind==="DOT"&&tokens[i+3]?.kind==="LPAREN")
+      calls.add(token.value+"."+tokens[i+2]?.value);
+  }
+  return optional.filter(lib=>lib.functions.some(fn=>calls.has(fn.name)));
+}
 const limits={maxFuel:1500000,maxAllocations:80000,maxActions:33,maxActionPayloadBytes:2000000,maxAstNodes:6000};
 const compact=(type: typeof TYPE_NUM):string=>type===TYPE_SCENE?"Scene":type===TYPE_SCENE_EL?"Mark":
   type.kind==="list"?"list<"+compact(type.item)+">":typeToString(type).replaceAll(typeToString(TYPE_SCENE),"Scene");
 export const printCatalog = [
-  ...[stock,tools,clockLibrary].flatMap(l=>l.functions.map(f=>({name:f.name,profile:"print",exampleId:studies.find(a=>a.name===f.name)?.id,summary:f.summary,version:f.version,module:l.id,
+  ...[stock,tools,clockLibrary,...optional].flatMap(l=>l.functions.map(f=>({name:f.name,profile:"print",exampleId:studies.find(a=>a.name===f.name)?.id,summary:f.summary,version:f.version,module:l.id,
     signature:f.name+"("+f.params.map(p=>p.name+": "+compact(p.type)).join(", ")+") -> "+compact(f.returnType)}))),
   ...contracts.map(c=>({name:c.name,profile:"print",exampleId:c.name==="print.mask"?"echo":undefined,summary:c.description,version:c.version,module:"cap.print",effect:c.effect,
     signature:c.name+"("+c.parameters.map(p=>p.name+": "+compact(p.type)).join(", ")+") -> action"}))
 ];
 
-export function proof(source:string, supplied:Record<string,number>={}, parts?:string[]) {
-  const c=check(source,{manifest,libraries,limits});
+export function checkPrint(source:string){
+  const extra=printImports(source);
+  return {checked:check(source,{manifest,libraries:[...libraries,...extra],limits}),imports:extra.map(l=>l.id)};
+}
+
+export function proof(source:string,supplied:Record<string,number>={},parts?:string[]){
+  return prepareProof(source)(supplied,parts);
+}
+
+export function prepareProof(source:string){
+  const {checked:c,imports}=checkPrint(source);
+  const initial=defaults(source);
+  return (supplied:Record<string,number>,parts?:string[])=>renderProof(c,imports,initial,supplied,parts);
+}
+
+function renderProof(c:ReturnType<typeof check>,imports:string[],initial:Record<string,number>,
+    supplied:Record<string,number>,parts?:string[]){
   if(c.status!=="valid")return {status:"validation_error",diagnostics:c.diagnostics};
   const handler=c.handlers.get("render");
   if(!handler||handler.stateType||(handler.eventType&&handler.eventType.kind!=="record"))throw Error("Use on render() or a numeric event record");
@@ -139,16 +185,17 @@ export function proof(source:string, supplied:Record<string,number>={}, parts?:s
     const fields=Object.entries(handler.eventType.fields);
     if(fields.length>16)throw Error("Up to 16 controls");
     for(const [key,t] of fields){
-      const value=Object.hasOwn(supplied,key)?supplied[key]!:0;
+      const value=Object.hasOwn(supplied,key)?supplied[key]!:Object.hasOwn(initial,key)?initial[key]!:0;
       if(t.kind!=="num"||!Number.isFinite(value))throw Error("Expected numeric control "+key);
       parameters[key]=value;
     }
   }
-  for(const key of Object.keys(supplied)){
+  for(const key of [...Object.keys(initial),...Object.keys(supplied)]){
     if(!Object.hasOwn(parameters,key))throw Error("Unknown control "+key+". Available: "+Object.keys(parameters).join(", "));
   }
   const p=plan(c,"render",handler.eventType?parameters:null);
   if(!p.ok)return {status:"validation_error",error:p.error};
+  const readouts:Record<string,number>=Object.create(null);
   let width=0,height=0,count=0;
   const layers:{name:string;marks:number;masked:boolean}[]=[], body:string[]=[];
   function draw(name:unknown,value:unknown,mask?:unknown,minPx=0){
@@ -183,6 +230,13 @@ export function proof(source:string, supplied:Record<string,number>={}, parts?:s
   }
   const result=run(p,manifest,{allowedCapabilities:new Set(contracts.map(c=>c.name)),allowedEffects:new Set(["graphics"]),
     maxActions:limits.maxActions,maxPayloadBytes:limits.maxActionPayloadBytes},{
+    "print.readout":([label,n])=>{
+      const key=String(label);
+      if(!key.trim()||Object.hasOwn(readouts,key)||Object.keys(readouts).length>=8||!Number.isFinite(n))
+        throw Error("Use up to eight unique finite readouts.");
+      readouts[key]=n as number;
+      return "ok";
+    },
     "print.paper":([w,h,color])=>{
       if(width)throw Error("One paper per print");
       width=w as number;height=h as number;
@@ -199,7 +253,7 @@ export function proof(source:string, supplied:Record<string,number>={}, parts?:s
   });
   if(result.status!=="ok"||!width||!layers.length)throw Error(result.error||result.violations.join(", ")||"Expected paper and named layers");
   const svg=wrapSvg(width,height,body,1300000);
-  return {status:"ok",operation:"print",parameters,print:{svg,width,height,layers,count},metrics:p.metrics,
-    actions:p.actions.map(a=>({capability:a.capability,index:a.index,name:a.capability==="print.paper"?"paper":a.capability.startsWith("console.")?layers[a.index-1]?.name:a.args[0]})),
+  return {status:"ok",operation:"print",parameters,readouts,imports,print:{svg,width,height,layers,count},metrics:p.metrics,
+    actions:p.actions.map(a=>({capability:a.capability,index:a.index,name:a.capability==="print.paper"?"paper":a.capability.startsWith("console.")?layers[p.actions.slice(0,a.index).filter(x=>x.capability!=="print.readout").length-1]?.name:a.args[0]})),
     actionSpans:p.actionSpans,definitions:[]};
 }

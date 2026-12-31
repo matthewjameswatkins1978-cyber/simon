@@ -1,0 +1,36 @@
+// @print
+// @figure {"title":"A machine for flowers","question":"How many petals can two rotating arms draw?","caption":"The long arm makes one turn. The short arm spins the other way. Count the lobes, change the number of reverse turns and try to predict the next shape.","alt":"A gold and coral linkage traces a turquoise rosette on a dark field.","stepMs":150,"controls":[{"name":"ratio","label":"Reverse turns","values":[2,3,4,6,9],"start":6},{"name":"sweep","label":"Sweep (degrees)","values":[15,30,45,60,75,90,105,120,135,150,165,180,195,210,225,240,255,270,285,300,315,330,345,360],"start":270}]}
+fn point(i:num,k:num) -> {x:num,y:num} {
+  let t=i*0.02617993877991494
+  {x:330+132*cos(t)+72*cos(k*t),y:240+132*sin(t)-72*sin(k*t)}
+}
+
+on render(e:{ratio:num,sweep:num}) -> list<action> {
+  let t=e.sweep*0.017453292519943295
+  let x=330+132*cos(t)
+  let y=240+132*sin(t)
+  let tip={x:x+72*cos(e.ratio*t),y:y-72*sin(e.ratio*t)}
+  let count=floor(e.sweep/1.5)+1
+  let trail=0..count |> map_ctx(e.ratio,point)
+  [
+    print.paper(660,480,"#101e2f"),
+    print.layer("Lathe",print.group([
+      scene.circle(330,240,204,"none","#344d60"),
+      scene.circle(330,240,132,"none","#344d60"),
+      scene.circle(330,240,60,"none","#344d60"),
+      scene.line(75,240,585,240,"#344d60",1),
+      scene.line(330,18,330,462,"#344d60",1)
+    ])),
+    print.layer("Trace",print.group([scene.polyline(trail,"#67e3c9",3)])),
+    print.layer("Linkage",print.group([
+      scene.circle(x,y,72,"none","#8a6563"),
+      scene.line(330,240,x,y,"#ffce75",6),
+      scene.line(x,y,tip.x,tip.y,"#ff765b",5),
+      scene.circle(330,240,11,"#ffce75","none"),
+      scene.circle(x,y,8,"#101e2f","#ffce75"),
+      scene.circle(tip.x,tip.y,8,"#ff765b","#ffeece")
+    ])),
+    print.readout("Long arm (degrees)",e.sweep),
+    print.readout("Short arm (degrees)",0-e.sweep*e.ratio)
+  ]
+}

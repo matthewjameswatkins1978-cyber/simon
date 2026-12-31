@@ -1,5 +1,7 @@
 # Publish an illustration
 
+For diagrams and simulations with reader controls, see [interactive editions](INTERACTIVE.md).
+
 Build once with `npm ci`, `npm run build` and optionally `npm link` in the repository. Without linking, use `node dist/src/cli.js` in place of `simon`. No REPL, account or server is required.
 
 ```sh

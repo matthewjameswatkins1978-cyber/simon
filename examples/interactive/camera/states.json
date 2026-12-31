@@ -1,0 +1,828 @@
+{
+  "spec": {
+    "title": "The world upside down",
+    "question": "What happens when you move the screen away from a pinhole?",
+    "caption": "Follow the two rays from the red tip and blue foot of the arrow. They cross at the pinhole. Double the screen distance and the inverted image doubles in height.",
+    "alt": "A red and blue arrow projects through a pinhole onto a screen. Rays show the inversion.",
+    "stepMs": 450,
+    "controls": [
+      {
+        "name": "distance",
+        "label": "Object distance (cm)",
+        "values": [
+          18,
+          20,
+          22,
+          24,
+          26,
+          28
+        ],
+        "start": 24
+      },
+      {
+        "name": "depth",
+        "label": "Screen distance (cm)",
+        "values": [
+          4,
+          6,
+          8,
+          10,
+          12,
+          14,
+          16,
+          18,
+          20,
+          22,
+          24,
+          26,
+          28
+        ],
+        "start": 18
+      }
+    ]
+  },
+  "imports": [],
+  "initial": 46,
+  "states": [
+    {
+      "parameters": {
+        "distance": 18,
+        "depth": 4
+      },
+      "readouts": {
+        "Magnification": 0.2222222222222222,
+        "Tip to centre (cm)": 2.9898989898989896
+      }
+    },
+    {
+      "parameters": {
+        "distance": 18,
+        "depth": 6
+      },
+      "readouts": {
+        "Magnification": 0.3333333333333333,
+        "Tip to centre (cm)": 4.484848484848484
+      }
+    },
+    {
+      "parameters": {
+        "distance": 18,
+        "depth": 8
+      },
+      "readouts": {
+        "Magnification": 0.4444444444444444,
+        "Tip to centre (cm)": 5.979797979797979
+      }
+    },
+    {
+      "parameters": {
+        "distance": 18,
+        "depth": 10
+      },
+      "readouts": {
+        "Magnification": 0.5555555555555556,
+        "Tip to centre (cm)": 7.474747474747475
+      }
+    },
+    {
+      "parameters": {
+        "distance": 18,
+        "depth": 12
+      },
+      "readouts": {
+        "Magnification": 0.6666666666666666,
+        "Tip to centre (cm)": 8.969696969696969
+      }
+    },
+    {
+      "parameters": {
+        "distance": 18,
+        "depth": 14
+      },
+      "readouts": {
+        "Magnification": 0.7777777777777778,
+        "Tip to centre (cm)": 10.464646464646465
+      }
+    },
+    {
+      "parameters": {
+        "distance": 18,
+        "depth": 16
+      },
+      "readouts": {
+        "Magnification": 0.8888888888888888,
+        "Tip to centre (cm)": 11.959595959595958
+      }
+    },
+    {
+      "parameters": {
+        "distance": 18,
+        "depth": 18
+      },
+      "readouts": {
+        "Magnification": 1,
+        "Tip to centre (cm)": 13.454545454545455
+      }
+    },
+    {
+      "parameters": {
+        "distance": 18,
+        "depth": 20
+      },
+      "readouts": {
+        "Magnification": 1.1111111111111112,
+        "Tip to centre (cm)": 14.94949494949495
+      }
+    },
+    {
+      "parameters": {
+        "distance": 18,
+        "depth": 22
+      },
+      "readouts": {
+        "Magnification": 1.2222222222222223,
+        "Tip to centre (cm)": 16.444444444444446
+      }
+    },
+    {
+      "parameters": {
+        "distance": 18,
+        "depth": 24
+      },
+      "readouts": {
+        "Magnification": 1.3333333333333333,
+        "Tip to centre (cm)": 17.939393939393938
+      }
+    },
+    {
+      "parameters": {
+        "distance": 18,
+        "depth": 26
+      },
+      "readouts": {
+        "Magnification": 1.4444444444444444,
+        "Tip to centre (cm)": 19.434343434343432
+      }
+    },
+    {
+      "parameters": {
+        "distance": 18,
+        "depth": 28
+      },
+      "readouts": {
+        "Magnification": 1.5555555555555556,
+        "Tip to centre (cm)": 20.92929292929293
+      }
+    },
+    {
+      "parameters": {
+        "distance": 20,
+        "depth": 4
+      },
+      "readouts": {
+        "Magnification": 0.2,
+        "Tip to centre (cm)": 2.690909090909091
+      }
+    },
+    {
+      "parameters": {
+        "distance": 20,
+        "depth": 6
+      },
+      "readouts": {
+        "Magnification": 0.3,
+        "Tip to centre (cm)": 4.036363636363636
+      }
+    },
+    {
+      "parameters": {
+        "distance": 20,
+        "depth": 8
+      },
+      "readouts": {
+        "Magnification": 0.4,
+        "Tip to centre (cm)": 5.381818181818182
+      }
+    },
+    {
+      "parameters": {
+        "distance": 20,
+        "depth": 10
+      },
+      "readouts": {
+        "Magnification": 0.5,
+        "Tip to centre (cm)": 6.7272727272727275
+      }
+    },
+    {
+      "parameters": {
+        "distance": 20,
+        "depth": 12
+      },
+      "readouts": {
+        "Magnification": 0.6,
+        "Tip to centre (cm)": 8.072727272727272
+      }
+    },
+    {
+      "parameters": {
+        "distance": 20,
+        "depth": 14
+      },
+      "readouts": {
+        "Magnification": 0.7,
+        "Tip to centre (cm)": 9.418181818181818
+      }
+    },
+    {
+      "parameters": {
+        "distance": 20,
+        "depth": 16
+      },
+      "readouts": {
+        "Magnification": 0.8,
+        "Tip to centre (cm)": 10.763636363636364
+      }
+    },
+    {
+      "parameters": {
+        "distance": 20,
+        "depth": 18
+      },
+      "readouts": {
+        "Magnification": 0.9,
+        "Tip to centre (cm)": 12.109090909090911
+      }
+    },
+    {
+      "parameters": {
+        "distance": 20,
+        "depth": 20
+      },
+      "readouts": {
+        "Magnification": 1,
+        "Tip to centre (cm)": 13.454545454545455
+      }
+    },
+    {
+      "parameters": {
+        "distance": 20,
+        "depth": 22
+      },
+      "readouts": {
+        "Magnification": 1.1,
+        "Tip to centre (cm)": 14.8
+      }
+    },
+    {
+      "parameters": {
+        "distance": 20,
+        "depth": 24
+      },
+      "readouts": {
+        "Magnification": 1.2,
+        "Tip to centre (cm)": 16.145454545454545
+      }
+    },
+    {
+      "parameters": {
+        "distance": 20,
+        "depth": 26
+      },
+      "readouts": {
+        "Magnification": 1.3,
+        "Tip to centre (cm)": 17.490909090909092
+      }
+    },
+    {
+      "parameters": {
+        "distance": 20,
+        "depth": 28
+      },
+      "readouts": {
+        "Magnification": 1.4,
+        "Tip to centre (cm)": 18.836363636363636
+      }
+    },
+    {
+      "parameters": {
+        "distance": 22,
+        "depth": 4
+      },
+      "readouts": {
+        "Magnification": 0.18181818181818182,
+        "Tip to centre (cm)": 2.4462809917355375
+      }
+    },
+    {
+      "parameters": {
+        "distance": 22,
+        "depth": 6
+      },
+      "readouts": {
+        "Magnification": 0.2727272727272727,
+        "Tip to centre (cm)": 3.6694214876033056
+      }
+    },
+    {
+      "parameters": {
+        "distance": 22,
+        "depth": 8
+      },
+      "readouts": {
+        "Magnification": 0.36363636363636365,
+        "Tip to centre (cm)": 4.892561983471075
+      }
+    },
+    {
+      "parameters": {
+        "distance": 22,
+        "depth": 10
+      },
+      "readouts": {
+        "Magnification": 0.45454545454545453,
+        "Tip to centre (cm)": 6.115702479338842
+      }
+    },
+    {
+      "parameters": {
+        "distance": 22,
+        "depth": 12
+      },
+      "readouts": {
+        "Magnification": 0.5454545454545454,
+        "Tip to centre (cm)": 7.338842975206611
+      }
+    },
+    {
+      "parameters": {
+        "distance": 22,
+        "depth": 14
+      },
+      "readouts": {
+        "Magnification": 0.6363636363636364,
+        "Tip to centre (cm)": 8.561983471074381
+      }
+    },
+    {
+      "parameters": {
+        "distance": 22,
+        "depth": 16
+      },
+      "readouts": {
+        "Magnification": 0.7272727272727273,
+        "Tip to centre (cm)": 9.78512396694215
+      }
+    },
+    {
+      "parameters": {
+        "distance": 22,
+        "depth": 18
+      },
+      "readouts": {
+        "Magnification": 0.8181818181818182,
+        "Tip to centre (cm)": 11.008264462809917
+      }
+    },
+    {
+      "parameters": {
+        "distance": 22,
+        "depth": 20
+      },
+      "readouts": {
+        "Magnification": 0.9090909090909091,
+        "Tip to centre (cm)": 12.231404958677684
+      }
+    },
+    {
+      "parameters": {
+        "distance": 22,
+        "depth": 22
+      },
+      "readouts": {
+        "Magnification": 1,
+        "Tip to centre (cm)": 13.454545454545455
+      }
+    },
+    {
+      "parameters": {
+        "distance": 22,
+        "depth": 24
+      },
+      "readouts": {
+        "Magnification": 1.0909090909090908,
+        "Tip to centre (cm)": 14.677685950413222
+      }
+    },
+    {
+      "parameters": {
+        "distance": 22,
+        "depth": 26
+      },
+      "readouts": {
+        "Magnification": 1.1818181818181819,
+        "Tip to centre (cm)": 15.900826446280991
+      }
+    },
+    {
+      "parameters": {
+        "distance": 22,
+        "depth": 28
+      },
+      "readouts": {
+        "Magnification": 1.2727272727272727,
+        "Tip to centre (cm)": 17.123966942148762
+      }
+    },
+    {
+      "parameters": {
+        "distance": 24,
+        "depth": 4
+      },
+      "readouts": {
+        "Magnification": 0.16666666666666666,
+        "Tip to centre (cm)": 2.242424242424242
+      }
+    },
+    {
+      "parameters": {
+        "distance": 24,
+        "depth": 6
+      },
+      "readouts": {
+        "Magnification": 0.25,
+        "Tip to centre (cm)": 3.3636363636363638
+      }
+    },
+    {
+      "parameters": {
+        "distance": 24,
+        "depth": 8
+      },
+      "readouts": {
+        "Magnification": 0.3333333333333333,
+        "Tip to centre (cm)": 4.484848484848484
+      }
+    },
+    {
+      "parameters": {
+        "distance": 24,
+        "depth": 10
+      },
+      "readouts": {
+        "Magnification": 0.4166666666666667,
+        "Tip to centre (cm)": 5.606060606060606
+      }
+    },
+    {
+      "parameters": {
+        "distance": 24,
+        "depth": 12
+      },
+      "readouts": {
+        "Magnification": 0.5,
+        "Tip to centre (cm)": 6.7272727272727275
+      }
+    },
+    {
+      "parameters": {
+        "distance": 24,
+        "depth": 14
+      },
+      "readouts": {
+        "Magnification": 0.5833333333333334,
+        "Tip to centre (cm)": 7.8484848484848495
+      }
+    },
+    {
+      "parameters": {
+        "distance": 24,
+        "depth": 16
+      },
+      "readouts": {
+        "Magnification": 0.6666666666666666,
+        "Tip to centre (cm)": 8.969696969696969
+      }
+    },
+    {
+      "parameters": {
+        "distance": 24,
+        "depth": 18
+      },
+      "readouts": {
+        "Magnification": 0.75,
+        "Tip to centre (cm)": 10.090909090909092
+      }
+    },
+    {
+      "parameters": {
+        "distance": 24,
+        "depth": 20
+      },
+      "readouts": {
+        "Magnification": 0.8333333333333334,
+        "Tip to centre (cm)": 11.212121212121213
+      }
+    },
+    {
+      "parameters": {
+        "distance": 24,
+        "depth": 22
+      },
+      "readouts": {
+        "Magnification": 0.9166666666666666,
+        "Tip to centre (cm)": 12.333333333333332
+      }
+    },
+    {
+      "parameters": {
+        "distance": 24,
+        "depth": 24
+      },
+      "readouts": {
+        "Magnification": 1,
+        "Tip to centre (cm)": 13.454545454545455
+      }
+    },
+    {
+      "parameters": {
+        "distance": 24,
+        "depth": 26
+      },
+      "readouts": {
+        "Magnification": 1.0833333333333333,
+        "Tip to centre (cm)": 14.575757575757574
+      }
+    },
+    {
+      "parameters": {
+        "distance": 24,
+        "depth": 28
+      },
+      "readouts": {
+        "Magnification": 1.1666666666666667,
+        "Tip to centre (cm)": 15.696969696969699
+      }
+    },
+    {
+      "parameters": {
+        "distance": 26,
+        "depth": 4
+      },
+      "readouts": {
+        "Magnification": 0.15384615384615385,
+        "Tip to centre (cm)": 2.06993006993007
+      }
+    },
+    {
+      "parameters": {
+        "distance": 26,
+        "depth": 6
+      },
+      "readouts": {
+        "Magnification": 0.23076923076923078,
+        "Tip to centre (cm)": 3.104895104895105
+      }
+    },
+    {
+      "parameters": {
+        "distance": 26,
+        "depth": 8
+      },
+      "readouts": {
+        "Magnification": 0.3076923076923077,
+        "Tip to centre (cm)": 4.13986013986014
+      }
+    },
+    {
+      "parameters": {
+        "distance": 26,
+        "depth": 10
+      },
+      "readouts": {
+        "Magnification": 0.38461538461538464,
+        "Tip to centre (cm)": 5.174825174825175
+      }
+    },
+    {
+      "parameters": {
+        "distance": 26,
+        "depth": 12
+      },
+      "readouts": {
+        "Magnification": 0.46153846153846156,
+        "Tip to centre (cm)": 6.20979020979021
+      }
+    },
+    {
+      "parameters": {
+        "distance": 26,
+        "depth": 14
+      },
+      "readouts": {
+        "Magnification": 0.5384615384615384,
+        "Tip to centre (cm)": 7.244755244755245
+      }
+    },
+    {
+      "parameters": {
+        "distance": 26,
+        "depth": 16
+      },
+      "readouts": {
+        "Magnification": 0.6153846153846154,
+        "Tip to centre (cm)": 8.27972027972028
+      }
+    },
+    {
+      "parameters": {
+        "distance": 26,
+        "depth": 18
+      },
+      "readouts": {
+        "Magnification": 0.6923076923076923,
+        "Tip to centre (cm)": 9.314685314685313
+      }
+    },
+    {
+      "parameters": {
+        "distance": 26,
+        "depth": 20
+      },
+      "readouts": {
+        "Magnification": 0.7692307692307693,
+        "Tip to centre (cm)": 10.34965034965035
+      }
+    },
+    {
+      "parameters": {
+        "distance": 26,
+        "depth": 22
+      },
+      "readouts": {
+        "Magnification": 0.8461538461538461,
+        "Tip to centre (cm)": 11.384615384615385
+      }
+    },
+    {
+      "parameters": {
+        "distance": 26,
+        "depth": 24
+      },
+      "readouts": {
+        "Magnification": 0.9230769230769231,
+        "Tip to centre (cm)": 12.41958041958042
+      }
+    },
+    {
+      "parameters": {
+        "distance": 26,
+        "depth": 26
+      },
+      "readouts": {
+        "Magnification": 1,
+        "Tip to centre (cm)": 13.454545454545455
+      }
+    },
+    {
+      "parameters": {
+        "distance": 26,
+        "depth": 28
+      },
+      "readouts": {
+        "Magnification": 1.0769230769230769,
+        "Tip to centre (cm)": 14.48951048951049
+      }
+    },
+    {
+      "parameters": {
+        "distance": 28,
+        "depth": 4
+      },
+      "readouts": {
+        "Magnification": 0.14285714285714285,
+        "Tip to centre (cm)": 1.922077922077922
+      }
+    },
+    {
+      "parameters": {
+        "distance": 28,
+        "depth": 6
+      },
+      "readouts": {
+        "Magnification": 0.21428571428571427,
+        "Tip to centre (cm)": 2.883116883116883
+      }
+    },
+    {
+      "parameters": {
+        "distance": 28,
+        "depth": 8
+      },
+      "readouts": {
+        "Magnification": 0.2857142857142857,
+        "Tip to centre (cm)": 3.844155844155844
+      }
+    },
+    {
+      "parameters": {
+        "distance": 28,
+        "depth": 10
+      },
+      "readouts": {
+        "Magnification": 0.35714285714285715,
+        "Tip to centre (cm)": 4.805194805194805
+      }
+    },
+    {
+      "parameters": {
+        "distance": 28,
+        "depth": 12
+      },
+      "readouts": {
+        "Magnification": 0.42857142857142855,
+        "Tip to centre (cm)": 5.766233766233766
+      }
+    },
+    {
+      "parameters": {
+        "distance": 28,
+        "depth": 14
+      },
+      "readouts": {
+        "Magnification": 0.5,
+        "Tip to centre (cm)": 6.7272727272727275
+      }
+    },
+    {
+      "parameters": {
+        "distance": 28,
+        "depth": 16
+      },
+      "readouts": {
+        "Magnification": 0.5714285714285714,
+        "Tip to centre (cm)": 7.688311688311688
+      }
+    },
+    {
+      "parameters": {
+        "distance": 28,
+        "depth": 18
+      },
+      "readouts": {
+        "Magnification": 0.6428571428571429,
+        "Tip to centre (cm)": 8.64935064935065
+      }
+    },
+    {
+      "parameters": {
+        "distance": 28,
+        "depth": 20
+      },
+      "readouts": {
+        "Magnification": 0.7142857142857143,
+        "Tip to centre (cm)": 9.61038961038961
+      }
+    },
+    {
+      "parameters": {
+        "distance": 28,
+        "depth": 22
+      },
+      "readouts": {
+        "Magnification": 0.7857142857142857,
+        "Tip to centre (cm)": 10.571428571428571
+      }
+    },
+    {
+      "parameters": {
+        "distance": 28,
+        "depth": 24
+      },
+      "readouts": {
+        "Magnification": 0.8571428571428571,
+        "Tip to centre (cm)": 11.532467532467532
+      }
+    },
+    {
+      "parameters": {
+        "distance": 28,
+        "depth": 26
+      },
+      "readouts": {
+        "Magnification": 0.9285714285714286,
+        "Tip to centre (cm)": 12.493506493506494
+      }
+    },
+    {
+      "parameters": {
+        "distance": 28,
+        "depth": 28
+      },
+      "readouts": {
+        "Magnification": 1,
+        "Tip to centre (cm)": 13.454545454545455
+      }
+    }
+  ]
+}
