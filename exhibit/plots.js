@@ -8,11 +8,9 @@ export function plotResult(v) {
   if(grid){
     if(!Array.isArray(v.rows)||!v.rows.length||v.rows.length>128||
        !v.rows.every(r=>typeof r==="string" && r.length<=191 && r.length===v.rows[0].length && /^[01]+$/.test(r)))return null;
-  }else if(v.plot==="field"||v.plot==="flock"){
-    // Validated below before constructing any marks.
   }else if(orbit){
     if(!numeric(v.x)||!numeric(v.y)||v.x.length!==v.y.length)return null;
-  }else if(!numeric(v.a)||(v.b!==undefined&&(!numeric(v.b)||v.b.length!==v.a.length)))return null;
+  }else if(v.plot==="series" && (!numeric(v.a)||(v.b!==undefined&&(!numeric(v.b)||v.b.length!==v.a.length))))return null;
 
   function node(tag,attrs) {
     const el=document.createElementNS("http://www.w3.org/2000/svg",tag);

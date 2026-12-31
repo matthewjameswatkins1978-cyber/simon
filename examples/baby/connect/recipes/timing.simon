@@ -1,0 +1,7 @@
+// Time in two languages
+// empo. The second probe checks why a slower destination requires resampling.
+let bpm = 120
+let beats = [0,0.25,0.5,1,2,4]
+
+{ seconds: connect.convert(beats,"beat_to_sec",bpm),
+  wire: connect.check("sec","sec",100,24) }

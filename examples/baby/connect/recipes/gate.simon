@@ -1,0 +1,8 @@
+// At the audio boundary
+// has offsets 0 to 127. Test late arrivals using the supplied host position.
+let offset = 127
+
+{ inside: connect.mask_frame(offset,128),
+  late: connect.envelope_stale(1000,1065,64),
+  panic: connect.envelope_priority("panic"),
+  note: connect.envelope_priority("noteOn") }

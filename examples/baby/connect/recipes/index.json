@@ -1,0 +1,37 @@
+[
+  {
+    "id": "wire",
+    "title": "A cable that will not fit",
+    "group": "Baby Connect"
+  },
+  {
+    "id": "timing",
+    "title": "Time in two languages",
+    "group": "Baby Connect"
+  },
+  {
+    "id": "scent",
+    "title": "From scent to signal",
+    "group": "Baby Connect"
+  },
+  {
+    "id": "blend",
+    "title": "Two currents",
+    "group": "Baby Connect"
+  },
+  {
+    "id": "flight",
+    "title": "Flight recorder",
+    "group": "Baby Connect"
+  },
+  {
+    "id": "gate",
+    "title": "At the audio boundary",
+    "group": "Baby Connect"
+  },
+  {
+    "id": "envelope",
+    "title": "A message in a bottle",
+    "group": "Baby Connect"
+  }
+]
