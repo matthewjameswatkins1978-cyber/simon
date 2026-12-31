@@ -1,8 +1,44 @@
 # Baby Maths in the SIMON REPL
 
-Open the standalone HTML in desktop Chrome or Edge. In the menu beside REPL choose **Probability and simulation** or **Baby Maths**. Change the inputs, then press Ctrl+Enter. The result appears above the programme. Save your draft before choosing another recipe. Use **Export > Result JSON** for a machine-readable record. All examples use illustrative data.
+Open the standalone HTML in desktop Chrome or Edge. In the menu beside REPL choose **Dynamics and emergence**, **Probability and simulation** or **Baby Maths**. Change the inputs, then press Ctrl+Enter. The result appears above the programme. Save your draft before choosing another recipe. Use **Export > Result JSON** for a machine-readable record. All examples use illustrative data.
 
-## Six experiments
+## Dynamics and emergence
+
+Select a recipe, change one quantity and press Ctrl+Enter. Choose **Data** for the samples behind a graph and **Plot** to return. Use Export for SVG, PNG or Result JSON. The playable recipe uses the existing sound controls.
+
+| Experiment | What to try |
+| --- | --- |
+| Two futures | Two initial values differ by 0.0000001. Compare rate 4 with 2.8. The trajectories split in one case and converge in the other. |
+| The alternating orchard | Try rates 2.7, 3.2 and 3.5. Count the levels the model visits after the initial transient. This is a feedback model with no measured harvest data. |
+| Weather without a forecast | Follow the orange endpoint in the Lorenz x-z plane. Compare rho 28 and 10. The plot joins successive samples. |
+| A loom with one thread | Start with one live cell. Try rule 90, then 30 and 150. Every row is a generation, starting at the top. |
+| The phantom traffic jam | Follow the moving gaps along a ring road. A car moves one space if the space to its right is empty. Inspect alive to check the car count. |
+| Reef at midnight | Change one digit in the seed for rule 110. Watch where the new interactions reach the opposite edge. |
+| When fireflies agree | Compare independent and coupled oscillators with the same starting phases. One means perfect alignment. Zero means the phase vectors cancel. |
+| A rhythm from feedback | Press Play sound. Change rate from 3.95 to 3.2 and rerun. Height gives the feedback value and larger dots indicate louder notes. |
+
+All four functions include the initial sample at index zero. A finite plot alone cannot prove chaos. Rounding and integration error affect long trajectories. Compare short time intervals at smaller steps before interpreting a model.
+
+* `maths.dyn_logistic(initial, rate, steps)` applies x next = rate times x times (1 minus x). Initial is in [0,1], rate in [0,4], and steps in 1..1024.
+* `maths.dyn_lorenz(x,y,z,rho,dt,steps)` uses fourth-order Runge-Kutta with sigma 10 and beta 8/3. Initial coordinates are in [-50,50], rho in [0,50], dt in [0.0001,0.025], steps in 1..768. The return record contains xs, ys and zs.
+* `maths.dyn_cells(rule,width,seed,steps,wrap)` applies a Wolfram rule 0..255 to 3..191 cells for 1..127 steps. The three-bit neighbourhood, leftmost bit first, selects the corresponding bit of the rule. Supply a centred binary string no wider than the row. False fixes exterior cells to zero. True joins the edges. Returns rows and live counts.
+* `maths.dyn_synchrony(frequencies,phases,coupling,dt,steps)` advances 2..32 globally coupled Kuramoto oscillators by simultaneous Euler steps. Use matching lists in radians per time unit and radians. Coupling is in [0,10], dt in [0.001,0.05], steps in 1..512 with at most 4096 oscillator updates. Returns order over time and final unwrapped phases.
+
+### Structured plotting
+
+In the page console, try the following. Preview returns samples without changing the display. Use the same source with run to display a graph.
+
+```js
+const api = window.simon.request
+const formats = await api({operation:"plotInfo"})
+const experiment = await api({operation:"example",id:formats.formats.series.exampleId})
+const preview = await api({operation:"preview",source:experiment.source})
+console.log(preview.value, preview.diagnostics, preview.error)
+```
+
+After a successful run use `plotView` with source `data` or `plot` and the current expectedRevision. Read `result.value` on the result response or call `simon.svg()` for the plot. The series, orbit and cells formats accept ordinary SIMON records, so other functions can supply the samples. A malformed plot record stays visible as data.
+
+## Probability and simulation
 
 | Recipe | Question | Try this |
 | --- | --- | --- |

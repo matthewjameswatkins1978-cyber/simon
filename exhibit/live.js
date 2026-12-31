@@ -1,3 +1,4 @@
+import { plotResult } from "./plots.js";
 import { installDarkroom } from "./darkroom-ui.js";
 import phase from "../examples/print/phase.simon";
 import vortex from "../examples/print/vortex.simon";
@@ -121,12 +122,28 @@ function present(result,replace){
   const numeric=result.value!==undefined && !result.actions?.length && !result.value?.elements &&
     !result.value?.tracks && !result.value?.scene && !result.value?.score && !result.print && !result.segments;
   document.body.classList.toggle("numeric",numeric);
+  const toggle=$("plotView");
+  toggle.hidden=true;
+  toggle.onclick=null;
   if(!numeric)return;
   const pre=document.createElement("pre");
   pre.textContent=JSON.stringify(result.value,null,2);
   pre.tabIndex=0;
   stage.replaceChildren(pre);
   $("info").textContent="Result";
+  const plot=plotResult(result.value);
+  if(plot){
+    pre.hidden=true;
+    stage.append(plot);
+    toggle.hidden=false;
+    toggle.textContent="Data";
+    $("info").textContent=result.value.plot;
+    toggle.onclick=()=>{
+      pre.hidden=!pre.hidden;
+      plot.style.display=pre.hidden?"":"none";
+      toggle.textContent=pre.hidden?"Data":"Plot";
+    };
+  }
 }
 function showMedia(result, replace) {
   if(result.print){
@@ -260,6 +277,7 @@ function report(r) {
   } else {
     const summary = r.discovery?.compact ?? (r.operation === "check" ? r.typeString :
       r.actions?.length ? r.actions.length+" actions" :
+      r.value?.plot && !$("plotView").hidden ? "Plot ready. Select Data to inspect values." :
       r.value !== undefined ? JSON.stringify(r.value) + (r.typeString ? "  ·  "+r.typeString:"") :
       definitions.map(d=>d.name).join(", ") || "Ready");
     log(summary,"ok");
@@ -282,10 +300,28 @@ async function request({operation="eval",source:text="",expectedRevision,edits,v
   if(photoMode && ["run","undo","redo","patch","define","eval","visibility","play"].includes(operation))return error("MODE","Use simon.darkroom.request or switch back to sketches");
   if (operation === "state" && photoMode)return {...await darkroom.request(),workspace:"darkroom"};
   if (operation === "state") return {...state(),workspace:photoMode?"darkroom":"sketch",draftVersion,accepted,parameters:{...last?.parameters},profile:last?.print?"print":last?.segments?"plate":"console"};
-  if (operation === "examples") return examples.map(({id,title,profile,techniques})=>({id,title,profile,techniques:techniques?.slice()}));
+  if (operation === "examples") return examples.map(({id,title,profile,group,techniques})=>({id,title,profile,group,techniques:techniques?.slice()}));
   if (operation === "example") {
     const item=examples.find(a=>a.id===exampleId);
     return item?structuredClone({status:"ok",...item}):error("EXAMPLE","Use examples to list IDs");
+  }
+  if (operation === "plotInfo") return {
+    formats:{
+      series:{required:["a"],optional:["b","labelA","labelB"],exampleId:"maths_twins"},
+      orbit:{required:["x","y"],optional:["labelA","labelB"],exampleId:"maths_wings"},
+      cells:{required:["rows"],optional:["rule"],exampleId:"maths_loom90"}
+    },
+    limits:{samples:[2,2000],absoluteValue:1e12,rows:[1,128],binaryColumns:[1,191]},
+    record:"Set plot to the format name. Use equal-length numeric lists or equal-width binary strings. Optional title. Unrecognised shapes display as data.",
+    workflow:["example","preview","run","result","plotView"],
+    export:"simon.svg() for SVG, result.value for samples",
+    view:photoMode || $("plotView").hidden ? null : stage.querySelector("pre")?.hidden ? "plot" : "data"
+  };
+  if (operation === "plotView") {
+    if(photoMode || $("plotView").hidden || !["plot","data"].includes(text))
+      return error("PLOT","Run a plot first and use source 'plot' or 'data'.");
+    if(stage.querySelector("pre").hidden !== (text==="plot"))$("plotView").click();
+    return {status:"ok",view:text,revision};
   }
   if (operation === "printInfo") return {
     declarations:{Mark:MARK_DECLARATION},
@@ -597,7 +633,7 @@ function svgText(){
     n.classList.remove("lit");
     if(!n.classList.length)n.removeAttribute("class");
   });
-  const [width,height]=paper;
+  const [width,height]=stage.querySelector("pre")?[960,440]:paper;
   svg.setAttribute("width",width);svg.setAttribute("height",height);
   return new XMLSerializer().serializeToString(svg);
 }

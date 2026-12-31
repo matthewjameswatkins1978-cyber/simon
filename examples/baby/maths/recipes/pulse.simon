@@ -1,0 +1,18 @@
+// A rhythm from feedback
+// Press Play sound. The feedback value sets pitch and accent. Change rate
+// from 3.95 to 3.2 for a repeating phrase.
+fn beat(i: num, values: list<num>) -> list<action> {
+  let v = at(values,i + 1)
+  let hz = at([110,165,220,247,330,440],min(5,floor(v * 6)))
+  let accent = if v > 0.6 { 0.23 } else { 0.08 }
+  let x = 17 + 19 * i
+  let y = 182 - 142 * v
+  [console.draw_line(x,190,x,y,"#486788"),
+   console.draw_circle(x,y,3 + 20 * accent,"#ffc46b"),
+   console.play_tone(hz,1,4,"sine",accent)]
+}
+
+let rate = 3.95
+let pulse = maths.dyn_logistic(0.23,rate,16)
+
+0..16 |> map_ctx(pulse.values, beat) |> flatten()

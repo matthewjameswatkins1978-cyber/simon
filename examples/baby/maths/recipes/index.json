@@ -1,5 +1,45 @@
 [
   {
+    "id": "twins",
+    "title": "Two futures",
+    "group": "Dynamics and emergence"
+  },
+  {
+    "id": "orchard",
+    "title": "The alternating orchard",
+    "group": "Dynamics and emergence"
+  },
+  {
+    "id": "wings",
+    "title": "Weather without a forecast",
+    "group": "Dynamics and emergence"
+  },
+  {
+    "id": "loom90",
+    "title": "A loom with one thread",
+    "group": "Dynamics and emergence"
+  },
+  {
+    "id": "traffic",
+    "title": "The phantom traffic jam",
+    "group": "Dynamics and emergence"
+  },
+  {
+    "id": "reef",
+    "title": "Reef at midnight",
+    "group": "Dynamics and emergence"
+  },
+  {
+    "id": "fireflies",
+    "title": "When fireflies agree",
+    "group": "Dynamics and emergence"
+  },
+  {
+    "id": "pulse",
+    "title": "A rhythm from feedback",
+    "group": "Dynamics and emergence"
+  },
+  {
     "id": "capacity",
     "title": "The last seat",
     "group": "Probability and simulation"

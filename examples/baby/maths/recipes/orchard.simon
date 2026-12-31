@@ -1,0 +1,8 @@
+// The alternating orchard
+// Compare two growth rates in a toy feedback model. One settles at a level,
+// the other alternates between high and low harvests.
+let steady = maths.dyn_logistic(0.12,2.7,44)
+let alternating = maths.dyn_logistic(0.12,3.2,44)
+
+{ plot: "series", title: "The alternating orchard", a: steady.values, b: alternating.values,
+  labelA: "Rate 2.7", labelB: "Rate 3.2" }

@@ -1,0 +1,7 @@
+// Reef at midnight
+// Change one starting cell and watch interactions spread. The left and right
+// edges are joined.
+let reef = maths.dyn_cells(110,137,"1001000110101011111000101",78,true)
+
+{ plot: "cells", title: "Reef at midnight", rows: reef.rows,
+  rule: reef.rule, alive: reef.counts }

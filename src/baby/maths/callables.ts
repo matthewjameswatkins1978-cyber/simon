@@ -28,6 +28,7 @@
 // Zero runtime dependencies. Browser + Node pure: no node:* imports, no eval,
 // no Function, no dynamic code generation.
 
+import { logistic, lorenz, cells, synchrony } from "./dynamics.js";
 import { binomial, simulateBinomial, bootstrapMean, markov } from "./probability.js";
 import { DataBoundaryError } from "../../core/data.js";
 import {
@@ -278,6 +279,101 @@ const precharge = (ctx: PureFnContext, fuel: number, alloc: number): void => {
 };
 
 export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
+  {
+    name: "maths.dyn_logistic", library: "baby.maths", version: "1",
+    params: [
+      { name: "initial", type: TYPE_NUM },
+      { name: "rate", type: TYPE_NUM },
+      { name: "steps", type: TYPE_NUM }
+    ],
+    returnType: typeRecord({
+      values: typeList(TYPE_NUM), final: TYPE_NUM, rate: TYPE_NUM, steps: TYPE_NUM
+    }),
+    summary: "Iterate x = rate*x*(1-x). Index zero holds the initial value.",
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const initial = asNum(args[0], "initial");
+      const rate = asNum(args[1], "rate");
+      const steps = asNum(args[2], "steps");
+      const n = metered(steps,1,1024);
+      if (n) precharge(ctx, 32+4*n, n+4);
+      return rec({ ...logistic(initial, rate, steps) });
+    },
+  },
+  {
+    name: "maths.dyn_lorenz", library: "baby.maths", version: "1",
+    params: [
+      { name: "x", type: TYPE_NUM },
+      { name: "y", type: TYPE_NUM },
+      { name: "z", type: TYPE_NUM },
+      { name: "rho", type: TYPE_NUM },
+      { name: "dt", type: TYPE_NUM },
+      { name: "steps", type: TYPE_NUM }
+    ],
+    returnType: typeRecord({
+      xs: typeList(TYPE_NUM), ys: typeList(TYPE_NUM), zs: typeList(TYPE_NUM), dt: TYPE_NUM, rho: TYPE_NUM, steps: TYPE_NUM
+    }),
+    summary: "Lorenz RK4 with sigma 10, beta 8/3. Index zero is the starting point. Finite trajectories approximate the continuous flow.",
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const x = asNum(args[0], "x");
+      const y = asNum(args[1], "y");
+      const z = asNum(args[2], "z");
+      const rho = asNum(args[3], "rho");
+      const dt = asNum(args[4], "dt");
+      const steps = asNum(args[5], "steps");
+      const n = metered(steps,1,768);
+      if (n) precharge(ctx, 32+60*n, 8*n+8);
+      return rec({ ...lorenz(x, y, z, rho, dt, steps) });
+    },
+  },
+  {
+    name: "maths.dyn_cells", library: "baby.maths", version: "1",
+    params: [
+      { name: "rule", type: TYPE_NUM },
+      { name: "width", type: TYPE_NUM },
+      { name: "seed", type: TYPE_TEXT },
+      { name: "steps", type: TYPE_NUM },
+      { name: "wrap", type: TYPE_BOOL }
+    ],
+    returnType: typeRecord({
+      rows: typeList(TYPE_TEXT), counts: typeList(TYPE_NUM), width: TYPE_NUM, steps: TYPE_NUM, rule: TYPE_NUM, wrap: TYPE_BOOL
+    }),
+    summary: "Elementary cellular automaton. Centre the binary seed, update synchronously, wrap or use fixed zero edges. Row zero is the seed.",
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const rule = asNum(args[0], "rule");
+      const width = asNum(args[1], "width");
+      const seed = args[2];
+      if (typeof seed !== "string") return fail("BAD_INPUT","seed must be binary text");
+      const steps = asNum(args[3], "steps");
+      const wrap = asBool(args[4], "wrap");
+      const n = metered(steps,1,127);
+      if (n && Number.isInteger(width) && width>=3 && width<=191) precharge(ctx, 32+n*width+width, 6*n+12);
+      return rec({ ...cells(rule, width, seed, steps, wrap) });
+    },
+  },
+  {
+    name: "maths.dyn_synchrony", library: "baby.maths", version: "1",
+    params: [
+      { name: "frequencies", type: typeList(TYPE_NUM) },
+      { name: "phases", type: typeList(TYPE_NUM) },
+      { name: "coupling", type: TYPE_NUM },
+      { name: "dt", type: TYPE_NUM },
+      { name: "steps", type: TYPE_NUM }
+    ],
+    returnType: typeRecord({
+      order: typeList(TYPE_NUM), phases: typeList(TYPE_NUM), steps: TYPE_NUM, dt: TYPE_NUM, coupling: TYPE_NUM
+    }),
+    summary: "Kuramoto mean field, simultaneous Euler steps. Order runs from incoherent (0) to aligned (1), including time zero. Returns final unwrapped phases.",
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const frequencies = asNums(args[0], "frequencies");
+      const phases = asNums(args[1], "phases");
+      const coupling = asNum(args[2], "coupling");
+      const dt = asNum(args[3], "dt");
+      const steps = asNum(args[4], "steps");
+      const n = metered(steps,1,512);
+      if (n && frequencies.length<=32 && frequencies.length*n<=4096) precharge(ctx, 32+10*n*frequencies.length+2*frequencies.length, n+4*frequencies.length+10);
+      return rec({ ...synchrony(frequencies, phases, coupling, dt, steps) });
+    },
+  },
   {
     name: "maths.prob_binomial", library: "baby.maths", version: "1",
     params: [
@@ -980,6 +1076,34 @@ const overlay = (
   });
 
 export const MATHS_CALLABLE_OVERLAYS: Readonly<Record<string, ContractOverlay>> = Object.freeze({
+  "maths.dyn_logistic": overlay(
+    ["evaluator"], ["Iterate x = rate*x*(1-x). Index zero holds the initial value.", "Deterministic bounded evolution"],
+    "linear", "32 + 4*n where n = steps", "at most 1025 samples per trace",
+    { initial: "0..1", rate: "0..4", steps: "integer 1..1024" },
+    { initial: ["0..1"], rate: ["0..4"], steps: ["integer 1..1024"] },
+    "Return a selected trace or compose with maths.stats_summarize."
+  ),
+  "maths.dyn_lorenz": overlay(
+    ["evaluator"], ["Lorenz RK4 with sigma 10, beta 8/3. Index zero is the starting point. Finite trajectories approximate the continuous flow.", "Deterministic bounded evolution"],
+    "linear", "32 + 60*n where n = steps", "at most 769 samples per trace",
+    { x: "-50..50", y: "-50..50", z: "-50..50", rho: "0..50", dt: "0.0001..0.025", steps: "integer 1..768" },
+    { x: ["-50..50"], y: ["-50..50"], z: ["-50..50"], rho: ["0..50"], dt: ["0.0001..0.025"], steps: ["integer 1..768"] },
+    "Return a selected trace or compose with maths.stats_summarize."
+  ),
+  "maths.dyn_cells": overlay(
+    ["evaluator"], ["Elementary cellular automaton. Centre the binary seed, update synchronously, wrap or use fixed zero edges. Row zero is the seed.", "Deterministic bounded evolution"],
+    "linear", "32 + n*width+width where n = steps", "at most 128 samples per trace",
+    { rule: "integer 0..255", width: "integer 3..191", seed: "1..width binary digits", steps: "integer 1..127", wrap: "true for periodic edges" },
+    { rule: ["integer 0..255"], width: ["integer 3..191"], seed: ["1..width binary digits"], steps: ["integer 1..127"], wrap: ["true for periodic edges"] },
+    "Return a selected trace or compose with maths.stats_summarize."
+  ),
+  "maths.dyn_synchrony": overlay(
+    ["evaluator"], ["Kuramoto mean field, simultaneous Euler steps. Order runs from incoherent (0) to aligned (1), including time zero. Returns final unwrapped phases.", "Deterministic bounded evolution"],
+    "linear", "32 + 10*n*frequencies.length+2*frequencies.length where n = steps", "at most 513 samples per trace",
+    { frequencies: "2..32 values in -10..10 rad/time, length times steps <= 4096", phases: "same length as frequencies, -100..100 radians", coupling: "0..10", dt: "0.001..0.05", steps: "integer 1..512" },
+    { frequencies: ["2..32 values in -10..10 rad/time, length times steps <= 4096"], phases: ["same length as frequencies, -100..100 radians"], coupling: ["0..10"], dt: ["0.001..0.05"], steps: ["integer 1..512"] },
+    "Return a selected trace or compose with maths.stats_summarize."
+  ),
   "maths.prob_binomial": overlay(
     ["evaluator"], ["Binomial mass at threshold and inclusive upper tail for independent trials with fixed p.", "Bounded deterministic result"],
     "linear", "trials <= 128", "fixed record",

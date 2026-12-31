@@ -1,0 +1,8 @@
+// The phantom traffic jam
+// Cars move right if the next space is free. Try a denser starting string.
+// The road wraps around and the car count stays constant.
+let road = "111111110000000001000101011111100000100101010001"
+let traffic = maths.dyn_cells(184,48,road,27,true)
+
+{ plot: "cells", title: "The phantom traffic jam", rows: traffic.rows,
+  rule: traffic.rule, alive: traffic.counts }
