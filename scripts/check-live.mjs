@@ -55,6 +55,12 @@ try {
     if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description??r.exceptionDetails.text);
     return r.result.value;
   };
+  // Chrome may attach to about:blank before the standalone page commits.
+  for(let i=0;i<150;i++){
+    try{ if(await js("location.href")===pageUrl)break; }
+    catch(e){if(!String(e).includes("context was destroyed"))throw e;}
+    await new Promise(r=>setTimeout(r,50));
+  }
   await js(`(async()=>{for(let i=0;i<100;i++){
     if(window.simon && (await simon.request({operation:"state"})).revision) return;
     await new Promise(r=>setTimeout(r,50));
@@ -200,6 +206,46 @@ try {
     const saved=simon.svg(), livePrint=await state();
     const wet=await ask({operation:"preview",source:livePrint.source,parameters:{steps:15,wetness:0.3}});
     if(!wet.print || wet.print.svg===(await ask({operation:"result"})).print.svg || saved!==simon.svg())throw Error("Diffusion preview");
+    document.getElementById("drLaunch").click();
+    if(!document.getElementById("drDialog").open)throw Error("Missing Darkroom dialog");
+    const dr=simon.darkroom.request;
+    const droriginal=document.createElement("canvas");
+    droriginal.width=96;droriginal.height=64;
+    const drpen=droriginal.getContext("2d");
+    drpen.fillStyle="#888888";drpen.fillRect(0,0,96,64);
+    drpen.fillStyle="#ff6644";drpen.fillRect(0,0,48,32);
+    for(const mime of ["image/jpeg","image/png"]){
+      const file=await new Promise(resolve=>droriginal.toBlob(resolve,mime));
+      const opened=await dr({operation:"open",file});
+      if(opened.stats?.count!==6144)throw Error("Import "+JSON.stringify(opened));
+    }
+    const drcatalogue=await dr({operation:"catalog"});
+    const drinitial=await dr();
+    for(const example of drcatalogue.examples){
+      const p=await dr({operation:"preview",source:example.source});
+      if(p.frame?.data.length!==96*64*4)throw Error("Recipe "+example.title+" "+JSON.stringify(p.error));
+    }
+    if((await dr()).revision!==drinitial.revision)throw Error("Preview mutated state");
+    const dredit={start:0,end:drinitial.source.length,insert:drcatalogue.examples[1].source};
+    const patchPhoto={operation:"run",expectedRevision:drinitial.revision,draftVersion:drinitial.draftVersion,edit:dredit};
+    const drapplied=await dr(patchPhoto);
+    if(drapplied.status!=="ok"||(await dr(patchPhoto)).error?.code!=="STALE_REVISION")throw Error("Darkroom dredit");
+    const drtypo=await dr({operation:"run",source:dredit.insert.replace("photo.tint","photo.timt")});
+    if(!drtypo.diagnostics?.[0]?.span?.line)throw Error("Missing photo diagnostic");
+    const drbroken=await dr({operation:"open",file:new Blob(["bad"])});
+    if(drbroken.status==="ok"||(await dr()).revision!==drapplied.revision)throw Error("Invalid import");
+    const drtrying=dr({operation:"run"});
+    await dr({operation:"cancel"});
+    if((await drtrying).error?.code!=="CANCELLED")throw Error("Darkroom cancel");
+    const droutput=await dr({operation:"export"});
+    if(droutput.blob?.type!=="image/png"||droutput.source!==dredit.insert)throw Error("Export");
+    await dr({operation:"undo"});
+    const drrestored=await dr();
+    if(drrestored.after.median!==drinitial.before.median||drrestored.accepted)throw Error("Photo undo");
+    await dr({operation:"reset"});
+    document.getElementById("drClose").click();
+    if((await dr()).before)throw Error("Reset");
+    report.darkroom={recipes:drcatalogue.examples.length,operations:drcatalogue.contracts.length};
     return report;
   })()`);
   if(process.argv[2]){
