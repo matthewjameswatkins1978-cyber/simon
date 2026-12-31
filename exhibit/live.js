@@ -247,7 +247,7 @@ function showMedia(result, replace) {
   $("info").textContent = shapes.length+" marks";
   $("play").disabled = !notes.length;
 }
-let accepted = "", last = null, task = 0, catalog = [], draftVersion = 0;
+let accepted = "", last = null, task = 0, catalog = [], controlInfo, draftVersion = 0;
 function error(code,message) { return {status:"error",error:{code,message}}; }
 function dispatch(job) {
   cancel?.();
@@ -305,14 +305,20 @@ async function request({operation="eval",source:text="",expectedRevision,edits,v
     const item=examples.find(a=>a.id===exampleId);
     return item?structuredClone({status:"ok",...item}):error("EXAMPLE","Use examples to list IDs");
   }
+  if (operation === "connectInfo") return structuredClone({...controlInfo,
+    functions:catalog.filter(c=>c.module==="baby.connect"),
+    examples:examples.filter(e=>e.id.startsWith("connect_")).map(e=>e.id)
+  });
   if (operation === "plotInfo") return {
     formats:{
+      field:{required:["rows","palette"],palettes:["forest","pigment"],exampleId:"maths_wood"},
+      flock:{required:["birds","x","y"],order:"time-major, unit coordinates",exampleId:"maths_murmuration"},
       series:{required:["a"],optional:["b","labelA","labelB"],exampleId:"maths_twins"},
       orbit:{required:["x","y"],optional:["labelA","labelB"],exampleId:"maths_wings"},
       cells:{required:["rows"],optional:["rule"],exampleId:"maths_loom90"}
     },
     limits:{samples:[2,2000],absoluteValue:1e12,rows:[1,128],binaryColumns:[1,191]},
-    record:"Set plot to the format name. Use equal-length numeric lists or equal-width binary strings. Optional title. Unrecognised shapes display as data.",
+    record:"Set plot to the format name. Use equal-length lists, binary rows for cells, hex rows for fields, or time-major x and y coordinates for flocks. Optional title. Unrecognised shapes display as data.",
     workflow:["example","preview","run","result","plotView"],
     export:"simon.svg() for SVG, result.value for samples",
     view:photoMode || $("plotView").hidden ? null : stage.querySelector("pre")?.hidden ? "plot" : "data"
@@ -490,7 +496,7 @@ const variations={
   medusa:{wetness:-0.52,steps:-5,current:0.6}
 };
 for(const example of examples){
-  example.techniques=[...new Set(example.source.match(/(?:maths\.[a-z_0-9]+|gfx\.[a-z_]+|print\.mask)/g)??[])];
+  example.techniques=[...new Set(example.source.match(/(?:(?:maths|connect)\.[a-z_0-9]+|gfx\.[a-z_]+|print\.mask)/g)??[])];
   if(Object.hasOwn(variations,example.id))example.variation=variations[example.id];
 }
 $("examples").onchange=()=>{setSource(sketches[$("examples").selectedIndex]);if(source.value) $("run").click();else source.focus();};
@@ -670,8 +676,9 @@ window.onpagehide=()=>{stop();cancel?.();worker?.terminate();worker=null;};
 async function init(){
   setSource(orbit);
   const inventory=await dispatch({operation:"catalog",source:"",definitions:[]});
+  controlInfo=inventory.controlInfo;
   catalog=[...(inventory.catalog??[]),...PRINT_CATALOG];
-  for(const item of catalog.filter(c=>c.module==="baby.maths")){
+  for(const item of catalog.filter(c=>c.module==="baby.maths" || c.module==="baby.connect")){
     item.exampleIds=examples.filter(e=>e.techniques.includes(item.name)).map(e=>e.id);
   }
   if(!draftVersion||draftVersion===1) await request({operation:"run",source:orbit});

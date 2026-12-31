@@ -9,8 +9,8 @@
  * `src/library/registry.ts`).
  *
  * - `BABY_CONNECT_LIBRARY` (module `baby.connect`): finite PURE operations over
- *   the live-envelope contract, each returning a structured refusal record
- *   (`{ ok, ..., error }`) instead of throwing; no mutators, no state, no
+ *   envelopes and control lists. Invalid list operations report boundary
+ *   errors. Wire checks return structured suggestions. No mutators, no
  *   transport access, bounded fuel/alloc, browser + Node pure.
  * - `BABY_CONNECT_ADAPTERS`: granted HOST capability entries (explicit
  *   host-scoped adapters). Constructing them in SIMON yields immutable
@@ -18,13 +18,13 @@
  *   No capability here performs I/O inside the interpreter.
  *
  * Projection conventions (documented contract, not silent coercion):
- * - Envelope optional numeric fields are carried in the canonical SIMON record
- *   as `-1` = absent; optional text fields as `""` = absent. Exported
- *   conversion never invents values: validation runs on the canonical form.
+ * - Envelope optional fields have explicit has_* flags. Conversion never
+ *   invents values. Validation runs on the canonical form.
  * - The record shapes below use the final v1 field names — no aliases (v2
  *   schemas, if ever, would get their own names).
  */
 
+import { CONTROL_FUNCTIONS } from "./controls.js";
 import {
   type CapabilityContract,
   type CapabilityManifest,
@@ -153,6 +153,7 @@ export const BABY_CONNECT_LIBRARY: PureLibrary = Object.freeze({
   id: "baby.connect",
   version: "1",
   functions: [
+    ...CONTROL_FUNCTIONS,
     {
       name: "connect.envelope_priority",
       library: "baby.connect",

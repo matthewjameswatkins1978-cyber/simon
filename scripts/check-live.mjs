@@ -261,7 +261,7 @@ try {
     report.darkroom={recipes:drcatalogue.examples.length,operations:drcatalogue.contracts.length};
     async function checkMaths(){
       const mathEntries=(await ask({operation:"catalog"})).filter(c=>c.module==="baby.maths");
-      if(mathEntries.length<24 || mathEntries.some(c=>!c.exampleIds?.length || !c.contract?.paramConstraints))
+      if(mathEntries.length<28 || mathEntries.some(c=>!c.exampleIds?.length || !c.contract?.paramConstraints))
         throw Error("Missing Maths metadata");
       const mathList=list.filter(e=>e.id.startsWith("maths_"));
       const mathTimes=[];
@@ -272,13 +272,15 @@ try {
         if(p.status!=="ok" || rev!==(await state()).revision)throw Error("Preview "+item.id);
         const run=await ask({operation:"run",source});
         if(run.status!=="ok" || JSON.stringify(run.value)!==JSON.stringify(p.value))throw Error("Run "+item.id);
-        if(item.id==="maths_pulse"){
+        if(item.id==="maths_chorus"){
+          if((await state()).notes!==40 || run.actions.length!==80)throw Error("Choir score");
+        }else if(item.id==="maths_pulse"){
           if((await state()).notes!==16 || run.actions.length!==48)throw Error("Feedback score");
         }else if(document.querySelector("#stage pre")?.textContent!==JSON.stringify(run.value,null,2))throw Error("Data "+item.id);
         if(run.value?.plot){
           const toggle=document.getElementById("plotView");
           const svg=simon.svg();
-          if(toggle.hidden || !svg.includes("path") || !svg.includes(run.value.title))throw Error("Plot "+item.id);
+          if(toggle.hidden || !svg.includes("path") && run.value.plot!=="field" || !svg.includes(run.value.title))throw Error("Plot "+item.id);
           const meta=await ask({operation:"plotInfo"});
           if(!meta.formats[run.value.plot] || meta.view!=="plot")throw Error("Missing format");
           await ask({operation:"plotView",source:"data",expectedRevision:run.revision});
@@ -309,6 +311,49 @@ try {
       report.maths={recipes:mathTimes.length,functions:mathEntries.length,median:mathTimes.sort((a,b)=>a-b)[Math.floor(mathTimes.length/2)]};
     }
     await checkMaths();
+    async function checkConnect(){
+      const controls=(await ask({operation:"catalog"})).filter(c=>c.module==="baby.connect");
+      const info=await ask({operation:"connectInfo"});
+      if(controls.length<8 || !info.adapters.some(a=>a.id==="midi_to_hz") ||
+        controls.some(c=>!c.exampleIds.length))throw Error("Connect discovery");
+      const recipes=list.filter(e=>e.id.startsWith("connect_"));
+      for(const e of recipes){
+        const {source}=await ask({operation:"example",id:e.id});
+        const before=await state();
+        const p=await ask({operation:"preview",source});
+        if(p.status!=="ok"||(await state()).revision!==before.revision)throw Error("Connect preview "+e.id);
+        const r=await ask({operation:"run",source});
+        if(r.status!=="ok"||JSON.stringify(r.value)!==JSON.stringify(p.value))throw Error("Connect run "+e.id);
+        if(e.id==="connect_wire" && (r.value.rejected.code!=="UNIT_MISMATCH" || r.value.frequencies.at(-1)!==440 ||
+            !r.value.corrected.ok))throw Error("Adapter mismatch");
+        if(e.id==="connect_flight" && (await state()).notes!==24)throw Error("Flight score");
+        if(e.id==="connect_envelope" && !r.value.ok)throw Error("Envelope refused");
+      }
+      const retained=await state();
+      const blocked=await ask({operation:"preview",source:'connect.convert([69],"audio_envelope_follow",120)'});
+      if(blocked.status==="ok" || retained.revision!==(await state()).revision)throw Error("Connect host boundary");
+      report.connect={functions:controls.length,recipes:recipes.length};
+    }
+    await checkConnect();
+    report.collectiveAudio=[];
+    for(const id of ["maths_chorus","connect_flight"]){
+      const {source}=await ask({operation:"example",id});
+      await ask({operation:"run",source});
+      await ask({operation:"play"});
+      let peak=0;
+      for(let i=0;i<5;i++){
+        await wait(55);
+        for(const tap of taps){
+          const data=new Float32Array(tap.fftSize);
+          tap.getFloatTimeDomainData(data);
+          peak=Math.max(peak,...data);
+        }
+      }
+      if(!(peak>0 && (await state()).playing))throw Error("Silent "+id);
+      report.collectiveAudio.push({id,peak});
+      await ask({operation:"stop"});
+    }
+    GainNode.prototype.connect=connect;
     return report;
   })()`);
   if(process.argv[2]){
@@ -331,7 +376,8 @@ try {
     assert.deepEqual(trial,{count:90,distinct:8,repeat:true});
   }
   console.log(JSON.stringify(result));
-  assert.ok(result.maths.recipes>=27);
+  assert.ok(result.connect.recipes>=7);
+  assert.ok(result.maths.recipes>=33);
   assert.equal(result.studies.count,35);assert.equal(result.moth,722);
   assert.deepEqual(result.prints,[[769,8],[1646,15],[609,13],[800,8]]);
   assert.deepEqual(result.plate,[144,true,2]);

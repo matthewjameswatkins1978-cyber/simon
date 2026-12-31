@@ -1,0 +1,11 @@
+// A message in a bottle
+// a key of 128. Presence flags distinguish unused fields from genuine zeros.
+let eventData = { schema: "simon.connect.live-envelope.v1", seq: 1,
+  onsetSample: 1200, kind: "noteOn", channel: 0, sourceId: "score",
+  has_offset: false, offsetInBlock: 0, has_key: true, key: 69,
+  has_value: true, value: 96, has_target: false, target: "",
+  has_arrival_order: false, arrivalOrder: 0, has_id: false, id: "",
+  has_stale_frames: false, staleAfterFrames: 0,
+  has_priority: false, priority: 0, has_epoch: false, epoch: 0 }
+
+connect.envelope_check(eventData)

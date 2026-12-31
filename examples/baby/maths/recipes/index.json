@@ -1,5 +1,35 @@
 [
   {
+    "id": "murmuration",
+    "title": "At the edge of dusk",
+    "group": "Collective behaviour"
+  },
+  {
+    "id": "ants",
+    "title": "A fork in the trail",
+    "group": "Collective behaviour"
+  },
+  {
+    "id": "wood",
+    "title": "After the lightning",
+    "group": "Collective behaviour"
+  },
+  {
+    "id": "canopy",
+    "title": "How a canopy recovers",
+    "group": "Collective behaviour"
+  },
+  {
+    "id": "bloom",
+    "title": "A slow bloom",
+    "group": "Collective behaviour"
+  },
+  {
+    "id": "chorus",
+    "title": "The gathering choir",
+    "group": "Collective behaviour"
+  },
+  {
     "id": "twins",
     "title": "Two futures",
     "group": "Dynamics and emergence"

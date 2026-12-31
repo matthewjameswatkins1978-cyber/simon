@@ -1,0 +1,6 @@
+// A slow bloom
+// s. Compare 8, 24 and 42 steps. The image encodes field B in sixteen shades.
+let wash = maths.eco_pigment(4,42,0.035,0.061)
+
+{ plot: "field", palette: "pigment", title: "A slow bloom",
+  rows: wash.rows, mean: wash.mean, concentration: wash.values }

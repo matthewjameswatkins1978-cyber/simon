@@ -1,0 +1,8 @@
+// Two currents
+// uences, then route the mixture into a slower control. Change the two gains.
+let a = maths.dyn_logistic(0.22,3.8,75)
+let b = maths.dyn_logistic(0.31,3.6,75)
+let mixed = connect.mix(a.values,b.values,0.7,0.3)
+
+{ plot: "series", title: "Two currents", a: mixed,
+  b: connect.route(mixed,0,1,25,80), labelA: "Mix", labelB: "Control" }

@@ -1,0 +1,6 @@
+// How a canopy recovers
+// live trees and by flames. Growth and lightning are probabilities per tick.
+let wood = maths.eco_forest(7,22,0.12,0.006)
+
+{ plot: "series", title: "How a canopy recovers", a: wood.cover,
+  b: wood.fire, labelA: "Canopy", labelB: "Fire" }

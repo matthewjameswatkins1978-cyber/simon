@@ -1,0 +1,16 @@
+// Flight recorder
+// it to a MIDI pitch and converts to hertz. No physical MIDI device is used.
+fn chime(i: num, pitches: list<num>) -> list<action> {
+  let hz = at(pitches,i)
+  let x = 16 + 12 * i
+  let y = 190 - hz * 0.25
+  [console.draw_line(x,190,x,y,"#37668f"),
+   console.draw_circle(x,y,4,"#80f1cf"),
+   console.play_tone(hz,1,8,"sine",0.16)]
+}
+
+let birds = maths.eco_flock(7,14,23,0.44,0.23)
+let pitches = connect.route(birds.order,48,84,60,80)
+let hzList = connect.convert(pitches,"midi_to_hz",120)
+
+0..24 |> map_ctx(hzList, chime) |> flatten()

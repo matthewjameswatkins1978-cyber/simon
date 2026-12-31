@@ -1,0 +1,6 @@
+// At the edge of dusk
+// avoiding close neighbours. Change alignment from 0.44 to 0. The edges wrap.
+let flight = maths.eco_flock(7,14,86,0.44,0.23)
+
+{ plot: "flock", title: "At the edge of dusk", birds: flight.birds,
+  x: flight.xs, y: flight.ys, order: flight.order }

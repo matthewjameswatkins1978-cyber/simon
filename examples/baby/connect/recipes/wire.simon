@@ -1,0 +1,7 @@
+// A cable that will not fit
+// , convert explicitly, then check the corrected wire. No hardware is opened.
+let direct = connect.check("midi","hz",100,100)
+let notes = [57,60,64,69]
+let pitches = connect.convert(notes,"midi_to_hz",120)
+
+{ rejected: direct, frequencies: pitches, corrected: connect.check("hz","hz",100,100) }
