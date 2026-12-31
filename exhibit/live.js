@@ -116,7 +116,19 @@ function updateTempo(bpm) {
   $("bpm").value = String(bpm);
   if (playing) begin(beat);
 }
-function present(result, replace) {
+function present(result,replace){
+  showMedia(result,replace);
+  const numeric=result.value!==undefined && !result.actions?.length && !result.value?.elements &&
+    !result.value?.tracks && !result.value?.scene && !result.value?.score && !result.print && !result.segments;
+  document.body.classList.toggle("numeric",numeric);
+  if(!numeric)return;
+  const pre=document.createElement("pre");
+  pre.textContent=JSON.stringify(result.value,null,2);
+  pre.tabIndex=0;
+  stage.replaceChildren(pre);
+  $("info").textContent="Result";
+}
+function showMedia(result, replace) {
   if(result.print){
     const {width,height,layers,count,svg}=result.print;
     const parsed=new DOMParser().parseFromString(svg,"image/svg+xml");
@@ -332,11 +344,13 @@ async function request({operation="eval",source:text="",expectedRevision,edits,v
   }
   if (text.length>65536) return error("SIZE","Input exceeds 65536 characters");
   if(operation==="preview" || (operation==="check" && /^\s*\/\/\s*@print\b/.test(text))){
-    if(!/^\s*\/\/\s*@print\b/.test(text))return error("PROFILE","Preview expects // @print");
+    const consolePreview=operation==="preview" && !/^\s*\/\/\s*@print\b/.test(text);
     if(cancel)return error("BUSY","Wait for the active request or cancel it");
     const start=performance.now();
-    const result=await dispatch({operation,source:text,parameters:parameters??(edits?last?.parameters:undefined)});
-    return {...result,ms:Math.round(performance.now()-start),revision,draftVersion};
+    const result=consolePreview
+      ? await dispatch({operation:"run",source:text,definitions:[]})
+      : await dispatch({operation,source:text,parameters:parameters??(edits?last?.parameters:undefined)});
+    return {...result,operation,ms:Math.round(performance.now()-start),revision,draftVersion};
   }
   const t = performance.now(), id = ++task, draft = draftVersion;
   $("status").textContent = "Evaluating…";
@@ -347,7 +361,7 @@ async function request({operation="eval",source:text="",expectedRevision,edits,v
   if (operation==="run" && draft!==draftVersion) { $("status").textContent="Draft changed";return error("STALE_DRAFT","Draft changed during run"); }
   const ms = Math.round(performance.now()-t);
   if (r.status==="ok" && ["run","eval","define"].includes(operation)) {
-    const media = r.segments || r.actions?.length || r.value?.elements || r.value?.tracks || r.value?.scene || r.value?.score;
+    const media = (operation==="eval" && r.value!==undefined && document.body.classList.contains("numeric")) || r.segments || r.actions?.length || r.value?.elements || r.value?.tracks || r.value?.scene || r.value?.score;
     try { if (media || operation==="run") present(r,operation==="run"); }
     catch(e) { const failure=error("PREVIEW",e.message); report(failure);return failure; }
     if (operation!=="eval") {
@@ -421,6 +435,16 @@ for(const item of studies){
 $("examples").insertBefore(group,$("examples").lastElementChild);
 $("examples").insertBefore(paintGroup,$("examples").lastElementChild);
 $("examples").insertBefore(opticsGroup,$("examples").lastElementChild);
+for(const label of new Set(MATH_RECIPES.map(item=>item.group))){
+  const section=document.createElement("optgroup");
+  section.label=label;
+  for(const item of MATH_RECIPES.filter(r=>r.group===label)){
+    section.append(new Option(item.title,item.id));
+    examples.push({...item,profile:"console"});
+    sketches.push(item.source);
+  }
+  $("examples").insertBefore(section,$("examples").lastElementChild);
+}
 sketches.push("");
 // Suggested offsets for a first comparison. They never change the current proof.
 const variations={
@@ -430,7 +454,7 @@ const variations={
   medusa:{wetness:-0.52,steps:-5,current:0.6}
 };
 for(const example of examples){
-  example.techniques=[...new Set(example.source.match(/(?:gfx\.[a-z_]+|print\.mask)/g)??[])];
+  example.techniques=[...new Set(example.source.match(/(?:maths\.[a-z_0-9]+|gfx\.[a-z_]+|print\.mask)/g)??[])];
   if(Object.hasOwn(variations,example.id))example.variation=variations[example.id];
 }
 $("examples").onchange=()=>{setSource(sketches[$("examples").selectedIndex]);if(source.value) $("run").click();else source.focus();};
@@ -516,8 +540,8 @@ function adjust(z){
 $("fit").onclick=()=>{dx=dy=0;adjust(1);};
 $("zoomIn").onclick=()=>adjust(zoom*1.25);
 $("zoomOut").onclick=()=>adjust(zoom/1.25);
-stage.onwheel=e=>{e.preventDefault();adjust(zoom*(e.deltaY>0?.9:1.1));};
-stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);drag=[e.clientX-dx,e.clientY-dy];};
+stage.onwheel=e=>{if(stage.querySelector("pre"))return;e.preventDefault();adjust(zoom*(e.deltaY>0?.9:1.1));};
+stage.onpointerdown=e=>{if(stage.querySelector("pre"))return;stage.setPointerCapture(e.pointerId);drag=[e.clientX-dx,e.clientY-dy];};
 stage.onpointermove=e=>{if(drag){dx=e.clientX-drag[0];dy=e.clientY-drag[1];adjust(zoom);}};
 stage.onlostpointercapture=()=>drag=null;
 function save(data,name){
@@ -611,6 +635,9 @@ async function init(){
   setSource(orbit);
   const inventory=await dispatch({operation:"catalog",source:"",definitions:[]});
   catalog=[...(inventory.catalog??[]),...PRINT_CATALOG];
+  for(const item of catalog.filter(c=>c.module==="baby.maths")){
+    item.exampleIds=examples.filter(e=>e.techniques.includes(item.name)).map(e=>e.id);
+  }
   if(!draftVersion||draftVersion===1) await request({operation:"run",source:orbit});
 }
 init();

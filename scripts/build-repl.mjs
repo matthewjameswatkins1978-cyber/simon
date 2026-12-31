@@ -21,7 +21,11 @@ const moduleBuild = await build({stdin:{contents:`
   export const markDeclaration = "type Mark = " + typeToString(TYPE_SCENE_EL);
 `,resolveDir:process.cwd()},bundle:true,platform:"node",format:"esm",write:false});
 const {contracts,printCatalog,markDeclaration}=await import("data:text/javascript;base64,"+Buffer.from(moduleBuild.outputFiles[0].contents).toString("base64"));
-const app = await bundle("exhibit/live.js", { DARKROOM_SOURCE:JSON.stringify(darkroom), DARKROOM_CONTRACTS:JSON.stringify(contracts), WORKER_SOURCE: JSON.stringify(worker), PRINT_SOURCE:JSON.stringify(press), PRINT_CATALOG:JSON.stringify(printCatalog), MARK_DECLARATION:JSON.stringify(markDeclaration) });
+const recipes = "examples/baby/maths/recipes/";
+const maths = JSON.parse(readFileSync(recipes+"index.json","utf8")).map(({id,title,group})=>({
+  id:"maths_"+id,title,group,source:readFileSync(recipes+id+".simon","utf8").replaceAll("\r\n","\n")
+}));
+const app = await bundle("exhibit/live.js", { MATH_RECIPES:JSON.stringify(maths), DARKROOM_SOURCE:JSON.stringify(darkroom), DARKROOM_CONTRACTS:JSON.stringify(contracts), WORKER_SOURCE: JSON.stringify(worker), PRINT_SOURCE:JSON.stringify(press), PRINT_CATALOG:JSON.stringify(printCatalog), MARK_DECLARATION:JSON.stringify(markDeclaration) });
 const template = readFileSync("exhibit/live.template.html", "utf8");
 const page = template.replace("/* SIMON_APP */", () => app.replace(/<\/script/gi, "<\\/script"));
 writeFileSync("exhibit/repl.html", page);

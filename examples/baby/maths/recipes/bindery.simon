@@ -1,0 +1,7 @@
+// A day in the bindery
+// Resample eight independent binding times in minutes. The interval describes
+// the uncertainty in the mean, not a single new job.
+let minutes = [11,12,9,15,11,10,14,22]
+let estimate = maths.sim_bootstrap_mean(81,500,minutes)
+
+{ averageMinutes: estimate.mean, lowerMean: estimate.low95, upperMean: estimate.high95 }

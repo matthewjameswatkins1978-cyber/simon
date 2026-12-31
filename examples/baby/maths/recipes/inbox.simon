@@ -1,0 +1,6 @@
+// Letters to the editor
+// Count article lengths in four 500-word bands, plus anything beyond the
+// range. Change the cutoff to suit your section.
+let words = [250,330,420,680,790,1200,1350,1450,1750,2300]
+
+maths.stats_histogram(words,4,0,2000)

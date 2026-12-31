@@ -1,0 +1,97 @@
+[
+  {
+    "id": "capacity",
+    "title": "The last seat",
+    "group": "Probability and simulation"
+  },
+  {
+    "id": "archive",
+    "title": "The elusive recording",
+    "group": "Probability and simulation"
+  },
+  {
+    "id": "dice",
+    "title": "A six in four throws",
+    "group": "Probability and simulation"
+  },
+  {
+    "id": "bindery",
+    "title": "A day in the bindery",
+    "group": "Probability and simulation"
+  },
+  {
+    "id": "rain",
+    "title": "A fortnight of rain",
+    "group": "Probability and simulation"
+  },
+  {
+    "id": "silence",
+    "title": "The shape of silence",
+    "group": "Probability and simulation"
+  },
+  {
+    "id": "tempo",
+    "title": "Tap tempo",
+    "group": "Baby Maths"
+  },
+  {
+    "id": "edition",
+    "title": "Print run",
+    "group": "Baby Maths"
+  },
+  {
+    "id": "latency",
+    "title": "Where the delay hides",
+    "group": "Baby Maths"
+  },
+  {
+    "id": "inbox",
+    "title": "Letters to the editor",
+    "group": "Baby Maths"
+  },
+  {
+    "id": "soundcheck",
+    "title": "Soundcheck jitter",
+    "group": "Baby Maths"
+  },
+  {
+    "id": "cues",
+    "title": "Unpredictable entrances",
+    "group": "Baby Maths"
+  },
+  {
+    "id": "studio",
+    "title": "L-shaped studio",
+    "group": "Baby Maths"
+  },
+  {
+    "id": "trigger",
+    "title": "Installation trigger",
+    "group": "Baby Maths"
+  },
+  {
+    "id": "route",
+    "title": "Field recording walk",
+    "group": "Baby Maths"
+  },
+  {
+    "id": "turn",
+    "title": "Which way to turn",
+    "group": "Baby Maths"
+  },
+  {
+    "id": "garden",
+    "title": "Field samples",
+    "group": "Baby Maths"
+  },
+  {
+    "id": "fade",
+    "title": "Smooth fader",
+    "group": "Baby Maths"
+  },
+  {
+    "id": "colour",
+    "title": "A reproducible ink colour",
+    "group": "Baby Maths"
+  }
+]

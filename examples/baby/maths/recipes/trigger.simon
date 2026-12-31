@@ -1,0 +1,8 @@
+// Installation trigger
+// Move the visitor to x = 4 or 5. An exact boundary gets its own reading.
+// Only the strict interior activates the sound cue.
+let zone = [{x:0,y:0},{x:4,y:0},{x:4,y:3},{x:0,y:3}]
+let visitor = {x:3,y:1}
+let hit = maths.predicates_point_in_polygon(visitor,zone,0.000001)
+
+{ location: hit.location, playCue: if hit.onBoundary { false } else { hit.inside } }

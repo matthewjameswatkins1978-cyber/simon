@@ -259,6 +259,40 @@ try {
     document.getElementById("drLaunch").click();
     if((await dr()).before)throw Error("Reset");
     report.darkroom={recipes:drcatalogue.examples.length,operations:drcatalogue.contracts.length};
+    async function checkMaths(){
+      const mathEntries=(await ask({operation:"catalog"})).filter(c=>c.module==="baby.maths");
+      if(mathEntries.length<20 || mathEntries.some(c=>!c.exampleIds?.length || !c.contract?.paramConstraints))
+        throw Error("Missing Maths metadata");
+      const mathList=list.filter(e=>e.id.startsWith("maths_"));
+      const mathTimes=[];
+      for(const item of mathList){
+        const {source}=await ask({operation:"example",id:item.id});
+        const rev=(await state()).revision;
+        const p=await ask({operation:"preview",source});
+        if(p.status!=="ok" || rev!==(await state()).revision)throw Error("Preview "+item.id);
+        const run=await ask({operation:"run",source});
+        if(run.status!=="ok" || JSON.stringify(run.value)!==JSON.stringify(p.value) ||
+           document.querySelector("#stage pre")?.textContent!==JSON.stringify(run.value,null,2))throw Error("Run "+item.id);
+        mathTimes.push(run.ms);
+      }
+      const picker=document.getElementById("examples");
+      const oldRev=(await state()).revision;
+      picker.value="maths_capacity"; picker.dispatchEvent(new Event("change"));
+      for(let i=0;i<60 && (await state()).revision===oldRev;i++)await wait(40);
+      const cap=await state(), resultBefore=await ask({operation:"result"});
+      if(Math.abs(resultBefore.value.predicted-0.274877906944)>1e-12 || resultBefore.value.nights!==300)throw Error("Capacity");
+      const offset=cap.source.indexOf("71,300");
+      const mathChange={version:cap.draftVersion,expectedRevision:cap.revision,edits:[{start:offset,end:offset+2,insert:"123"}]};
+      const mathVariation=await ask({operation:"preview",...mathChange});
+      const bad=await ask({operation:"preview",source:"maths.sim_binomial(42,1024,128,0.5,1)"});
+      if(bad.status==="ok" || (await state()).revision!==cap.revision ||
+         mathVariation.value.predicted!==resultBefore.value.predicted || mathVariation.value.observed===resultBefore.value.observed)
+         throw Error("Seeded preview or limits");
+      const commit=await ask({operation:"patch",...mathChange});
+      if(commit.value.observed!==mathVariation.value.observed)throw Error("Maths patch");
+      report.maths={recipes:mathTimes.length,functions:mathEntries.length,median:mathTimes.sort((a,b)=>a-b)[Math.floor(mathTimes.length/2)]};
+    }
+    await checkMaths();
     return report;
   })()`);
   if(process.argv[2]){
@@ -281,6 +315,7 @@ try {
     assert.deepEqual(trial,{count:90,distinct:8,repeat:true});
   }
   console.log(JSON.stringify(result));
+  assert.ok(result.maths.recipes>=19);
   assert.equal(result.studies.count,35);assert.equal(result.moth,722);
   assert.deepEqual(result.prints,[[769,8],[1646,15],[609,13],[800,8]]);
   assert.deepEqual(result.plate,[144,true,2]);

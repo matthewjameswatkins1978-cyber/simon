@@ -1,0 +1,6 @@
+// Which way to turn
+// Use east as positive x and north as positive y. Move the last waypoint
+// south for a right turn, or onto the line to continue straight.
+let turn = maths.predicates_orient2d({x:0,y:0},{x:3,y:0},{x:4,y:2},0.000001)
+
+if turn.withinTolerance { "straight" } else { if turn.sign > 0 { "left" } else { "right" } }

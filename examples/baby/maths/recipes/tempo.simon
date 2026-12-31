@@ -1,0 +1,7 @@
+// Tap tempo
+// Change the gaps between taps in milliseconds. A missed tap doubles one gap.
+// Compare the two estimates.
+let gaps = [500,495,505,1000,498,502,500]
+let timing = maths.stats_summarize(gaps)
+
+{ robustBpm: 60000 / timing.median, meanBpm: 60000 / timing.mean, longestGapMs: timing.max }

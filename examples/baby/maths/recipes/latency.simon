@@ -1,0 +1,7 @@
+// Where the delay hides
+// Enter measured render times in milliseconds. The median describes a typical
+// run. Compare the slow tail with a 60 Hz frame budget.
+let times = [7,8,10,8,7,9,8,11,12,30,44]
+let cuts = maths.stats_percentiles(times,[0.5,0.9,1])
+
+{ medianMs: at(cuts.values,0), p90Ms: at(cuts.values,1), worstMs: at(cuts.values,2), p90FitsFrame: at(cuts.values,1) <= 1000 / 60 }

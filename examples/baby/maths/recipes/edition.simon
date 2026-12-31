@@ -1,0 +1,7 @@
+// Print run
+// Each copy takes four sheets. Enter recent turnout figures and change 0.9 to
+// explore another planning percentile. This is a sample estimate.
+let readers = [85,92,110,87,98,101,120,93,106,95,104]
+let copies = ceil(maths.stats_quantile(readers,0.9))
+
+{ copies: copies, sheets: 4 * copies, spareFrom500: 500 - 4 * copies }

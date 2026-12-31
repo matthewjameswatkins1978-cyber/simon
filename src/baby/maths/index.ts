@@ -38,6 +38,7 @@ export * from "./fit.js";
 export * from "./complex.js";
 export * from "./vecmat.js";
 export * from "./stats.js";
+export * from "./probability.js";
 export * from "./signal.js";
 export * from "./correlation.js";
 export * from "./controlTransfer.js";

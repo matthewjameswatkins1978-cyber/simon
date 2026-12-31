@@ -1,0 +1,7 @@
+// Smooth fader
+// Move a normalised control from zero to one at 100 samples per second.
+// Increase smoothTime to soften the response.
+let smoothTime = 0.2
+let fade = maths.spring_trajectory(0,1,0,smoothTime,0.01,100,1,10)
+
+{ after100ms: at(fade.xs,10), after500ms: at(fade.xs,50), after1s: at(fade.xs,100) }

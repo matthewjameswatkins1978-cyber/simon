@@ -1,0 +1,7 @@
+// A reproducible ink colour
+// Test an OKLCH colour against the sRGB screen gamut. Compare the raw
+// channels with a chroma-reduced web colour. This is not a CMYK proof.
+let ink = maths.gamut_map_oklch(0.68,0.32,34)
+let raw = maths.gamut_oklch_srgb(0.68,0.32,34)
+
+{ fits: maths.gamut_is_in_srgb(0.68,0.32,34), rawRgb: raw, screenHex: ink.hex, chromaKept: ink.chromaScale }

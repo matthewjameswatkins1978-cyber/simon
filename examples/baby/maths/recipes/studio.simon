@@ -1,0 +1,7 @@
+// L-shaped studio
+// Coordinates are metres. Change the corners to price flooring by area and
+// measure the skirting before door deductions.
+let corners = [{x:0,y:0},{x:6,y:0},{x:6,y:3},{x:4,y:3},{x:4,y:5},{x:0,y:5}]
+let room = maths.predicates_polygon_area(corners,0.000001)
+
+{ squareMetres: room.area, withTenPercentWaste: room.area * 1.1, skirtingMetres: room.perimeter }

@@ -328,6 +328,8 @@ function inferExprTypeAndCheck(
 }
 
 export interface SessionManagerOptions {
+  /** Optional pure libraries selected by a trusted host, never by request data. */
+  readonly additionalLibraries?: readonly PureLibrary[];
   readonly limits?: Partial<SessionLimits>;
   readonly presentationRegistry?: PresentationRegistry;
   readonly libraryIndex?: LibraryIndex;
@@ -587,7 +589,7 @@ export function createSessionManager(opts: SessionManagerOptions = {}): SessionM
               : profile === "console"
                 ? CONSOLE_MANIFEST
                 : REFERENCE_MANIFEST;
-        const libraries = withStdlib ? ALL_STD_LIBRARIES : [];
+        const libraries = withStdlib ? [...ALL_STD_LIBRARIES, ...(opts.additionalLibraries ?? [])] : [];
 
         let grants = opts.grants;
         let executors = opts.executors;

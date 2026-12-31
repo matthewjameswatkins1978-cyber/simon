@@ -1,0 +1,9 @@
+// A six in four throws
+// Four independent throws of a fair die. Is at least one six more likely than
+// none? Change the seed to repeat the experiment.
+let throws = 4
+let chance = 1 / 6
+let model = maths.prob_binomial(throws,chance,1)
+let trial = maths.sim_binomial(42,1000,throws,chance,1)
+
+{ exactlyOne: model.exactly, anySix: model.atLeast, simulated: trial.estimate, moreLikelyThanNot: model.atLeast > 0.5 }

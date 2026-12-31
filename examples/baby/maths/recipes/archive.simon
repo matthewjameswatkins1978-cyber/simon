@@ -1,0 +1,7 @@
+// The elusive recording
+// Each independent field visit has a one in twenty chance of capturing the
+// call. Compare two lengths of expedition.
+let week = maths.prob_binomial(7,0.05,1)
+let month = maths.prob_binomial(30,0.05,1)
+
+{ sevenVisits: week.atLeast, thirtyVisits: month.atLeast, expectedCallsInThirty: month.expected }

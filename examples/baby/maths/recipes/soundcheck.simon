@@ -1,0 +1,7 @@
+// Soundcheck jitter
+// Simulate 128 timing errors centred on zero with 4 ms standard deviation.
+// Change the seed or spread. These are synthetic values.
+let errors = maths.stats_sample_normal(77,128,0,4)
+let tails = maths.stats_percentiles(errors.values,[0.05,0.95])
+
+{ earlyMs: at(tails.values,0), lateMs: at(tails.values,1), seed: errors.seed }

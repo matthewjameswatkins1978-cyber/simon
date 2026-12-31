@@ -1,0 +1,12 @@
+// The last seat
+// Twelve people book a ten-seat reading. Assume each turns up independently
+// with probability 0.8. How often do we need extra chairs?
+let bookings = 12
+let attendance = 0.8
+let seats = 10
+let model = maths.prob_binomial(bookings,attendance,seats + 1)
+let experiment = maths.sim_binomial(71,300,bookings,attendance,seats + 1)
+
+{ predicted: model.atLeast,
+  observed: experiment.estimate, extraChairNights: experiment.hits,
+  nights: experiment.runs, low95: experiment.low95, high95: experiment.high95 }
