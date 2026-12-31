@@ -113,6 +113,8 @@ See the [Greyhound Authoring Guide](docs/GREYHOUND-AUTHORING-GUIDE.md) for the m
 
 ## Getting started
 
+New to Simon or programming? Start with [First Steps](docs/handbook/QUICK-START.md), then read [The SIMON Book](docs/handbook/MANUAL.md) for the full teaching manual, creative examples, core reference and formal grammar. The handbook examples can be rechecked with `node docs/handbook/verify-examples.mjs` after building.
+
 You will need Git, Node.js 22 or later and npm.
 
 ```sh
