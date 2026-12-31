@@ -6,6 +6,12 @@ const $=id=>document.getElementById(id);
 const controls=spec.controls;
 const inputs=[];
 let current=0, timer=null;
+function format(name,value){
+  const f=Object.hasOwn(spec.readouts??{},name)?spec.readouts[name]:{};
+  const n=Math.abs(value)<=(f.nearZero??0)?0:value;
+  const text=f.precision===undefined?String(Number(n.toPrecision(5))):n.toFixed(f.precision);
+  return text.replace(/^-0(?:\.0+)?$/,s=>s.slice(1))+(f.unit?" "+f.unit:"");
+}
 function read(){
   const {parts,...state}=states[current];
   return structuredClone({...state,index:current,playing:timer!==null});
@@ -24,7 +30,7 @@ function paint(index){
   $("results").replaceChildren();
   for(const [name,value] of Object.entries(state.readouts)){
     const dt=document.createElement("dt"),dd=document.createElement("dd");
-    dt.textContent=name;dd.textContent=Number(value.toPrecision(5)).toString();
+    dt.textContent=name;dd.textContent=format(name,value);dd.title=String(value);
     $("results").append(dt,dd);
   }
   $("pos").textContent=(controls.at(-1).values.indexOf(state.parameters[controls.at(-1).name])+1)+" / "+controls.at(-1).values.length;
@@ -72,4 +78,19 @@ $("next").onclick=()=>{pause();step(1)};
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});
 window.simonFigure=Object.freeze({describe:()=>structuredClone({...spec,states:states.length,imports:data.imports}),read,set,reset,play,pause});
 reset();
+if(parent!==window){
+  let previous=0;
+  const resize=()=>{
+    const height=Math.ceil(document.body.getBoundingClientRect().height);
+    if(height!==previous&&height>0){
+      previous=height;
+      parent.postMessage({type:"simon.figure.resize/1",height},"*");
+    }
+  };
+  new ResizeObserver(resize).observe(document.body);
+  window.addEventListener("message",e=>{
+    if(e.source===parent&&e.data==="simon.figure.measure/1"){document.documentElement.style.overflow="hidden";previous=0;resize()}
+  });
+  resize();
+}
 `;

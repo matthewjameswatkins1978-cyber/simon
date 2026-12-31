@@ -1,0 +1,12 @@
+[
+  {
+    "channel": "billing",
+    "label": "count",
+    "value": 2
+  },
+  {
+    "channel": "billing",
+    "label": "total_cents",
+    "value": 2160
+  }
+]

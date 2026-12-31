@@ -1,2 +1,3 @@
 clock.simon text eol=lf
 tide-dial/* -text
+billing/* -text

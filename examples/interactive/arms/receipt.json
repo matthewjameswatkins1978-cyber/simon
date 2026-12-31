@@ -1,14 +1,26 @@
 {
   "format": "simon.figure/1",
+  "compilerVersion": "0.1.0-exp",
+  "semanticsVersion": "simon-sem/2",
+  "frameworks": {
+    "baby.graphics": "1",
+    "std.print": "1",
+    "std.clock": "1",
+    "cap.print": "1"
+  },
+  "event": "render",
   "width": 660,
   "height": 480,
   "states": 120,
   "imports": [],
   "sha256": {
-    "source.simon": "6795bd708fe099b67b573e920ca0e0c1c84b03e8dc0ee16ea5c0b3ef255e53ac",
+    "source.simon": "036c7f358304869cfd5d1d6ca420474c3e541393b5367b87f3793c1bb185cc8c",
     "parameters.json": "dc21c9901c248565a2ff65f6f281997c53403abae05f817621319da7b324fc64",
     "artwork.svg": "997d84c071ff9ef1416bb110b507de3c0e14b973c74ad2c2c3d04b13b7a11122",
-    "figure.html": "6da194c5108812545466809be7e894d9a27068716326a2ea47534f7b1568f630",
-    "states.json": "22aea20e62a161c23996b2ad15124c64e43424af496e32bd333bcdcdc574f513"
+    "figure.html": "99dd868075f1f3f0e56dbc50f7ea102d640342403b2f8c955550e3ca478b128a",
+    "embed.js": "a090068e98b3f4b80dec0c7f707f8313b3909115071af7f4f681c8521a5e9e01",
+    "embed.html": "ef97904dc976358cc4f4ef8fc25fa3706e9ebfd1fe629e1dc4cca1ba9ca8cf8f",
+    "states.csv": "b5c3e9e795c45888b344a4b2014e4a722824f306b4a7597f8156e60e93fce195",
+    "states.json": "9fb8262e9ef5e18e75efbb4b0095ce9eccb848b8a3a69ab068f035527b294c32"
   }
 }

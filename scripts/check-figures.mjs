@@ -44,6 +44,30 @@ export async function checkFigures({cdp,sessionId,js,readFileSync,pathToFileURL,
     })()`);
     assert.deepEqual(result.actual,expected.states);
     for(const [key,bool] of Object.entries(result))if(key!=="actual")assert.equal(bool,true,id+" "+key);
+    const heights=[];
+    for(const width of [320,390,600,980]){
+      await cdp("Emulation.setDeviceMetricsOverride",{width,height:900,deviceScaleFactor:1,mobile:false},sessionId);
+      await js("document.querySelector('img').decode()");
+      const size=await js("[document.documentElement.scrollWidth,Math.ceil(document.body.getBoundingClientRect().height)]");
+      assert.ok(size[0]<=width,id+" horizontal overflow at "+width);
+      heights.push([width,size[1]]);
+    }
+    if(id==="futures"){
+      const tiny=expected.states.find(s=>s.readouts["Distance apart"]>0&&s.readouts["Distance apart"]<1e-10);
+      const raw=await js("simonFigure.set("+JSON.stringify(tiny.parameters)+").readouts");
+      assert.deepEqual(raw,tiny.readouts);
+      assert.equal(await js("document.querySelector('dd:last-child').textContent"),"0.00000000");
+    }
+    if(id==="camera")assert.equal(await js("document.querySelector('dd').textContent"),"0.75 x");
+    await cdp("Page.navigate",{url:pathToFileURL(root+"embed.html").href},sessionId);
+    await new Promise(r=>setTimeout(r,350));
+    for(const [width,h] of heights){
+      await cdp("Emulation.setDeviceMetricsOverride",{width,height:900,deviceScaleFactor:1,mobile:false},sessionId);
+      await new Promise(r=>setTimeout(r,200));
+      const frameHeight=await js("document.querySelector('iframe').offsetHeight");
+      console.log(id,width,h,frameHeight);
+      assert.ok(Math.abs(frameHeight-h)<=2,id+" embedded height mismatch at "+width);
+    }
     console.log("Figure",id,result.actual.length,"states decoded and checked");
   }
 }

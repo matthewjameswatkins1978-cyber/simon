@@ -32,6 +32,7 @@ export interface BabyTrack {
   readonly chokeGroup?: string;
   readonly channel?: number; // MIDI 0..15
   readonly rootStep?: number;
+  readonly semantics?: BabySemanticControls;
 }
 
 export interface BabyPattern {
@@ -143,6 +144,7 @@ export function expandPattern(p: BabyPattern): BabyEvent[] {
         step: st.step ?? track.rootStep ?? 0,
         velocity, accent: st.accent ?? false, ratchet: st.ratchet ?? 1,
         channel: track.channel ?? 0,
+        ...(track.semantics ? {sem:track.semantics} : {}),
       }));
     }
   }

@@ -1,0 +1,15 @@
+{
+  "format": "simon.table/1",
+  "compilerVersion": "0.1.0-exp",
+  "semanticsVersion": "simon-sem/2",
+  "frameworks": {},
+  "event": "summarize",
+  "rows": 2,
+  "sha256": {
+    "source.simon": "ca1013a6bab1644c832c577ddfe484bcd32d2bed1eb134ca511fc1742c95100b",
+    "parameters.json": "36d9e1556f5dc5b06880863ed4de2e5045104a37aa4028129b894eed22ef180e",
+    "data.json": "9036eb7114b2ae82c98d3131e9e8ffea0fe738267695071920bb5d33ec18a0ab",
+    "data.csv": "c0a92e774f72f427c5c705667be2520899ee62aa59fb6ee1a09319b0c673c9be",
+    "result.json": "c8f67bf1ccb742917589078f04aee34df429e27e2b4503ad53e3837fd8175ede"
+  }
+}

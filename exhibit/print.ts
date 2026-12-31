@@ -168,17 +168,18 @@ export function proof(source:string,supplied:Record<string,number>={},parts?:str
   return prepareProof(source)(supplied,parts);
 }
 
-export function prepareProof(source:string){
+export function prepareProof(source:string,event="render"){
   const {checked:c,imports}=checkPrint(source);
   const initial=defaults(source);
-  return (supplied:Record<string,number>,parts?:string[])=>renderProof(c,imports,initial,supplied,parts);
+  return (supplied:Record<string,number>,parts?:string[])=>renderProof(c,imports,initial,supplied,event,parts);
 }
 
 function renderProof(c:ReturnType<typeof check>,imports:string[],initial:Record<string,number>,
-    supplied:Record<string,number>,parts?:string[]){
+    supplied:Record<string,number>,event:string,parts?:string[]){
   if(c.status!=="valid")return {status:"validation_error",diagnostics:c.diagnostics};
-  const handler=c.handlers.get("render");
-  if(!handler||handler.stateType||(handler.eventType&&handler.eventType.kind!=="record"))throw Error("Use on render() or a numeric event record");
+  const handler=c.handlers.get(event);
+  if(!handler)throw Error("Unknown event "+event+". Available: "+[...c.handlers.keys()].join(", "));
+  if(handler.stateType||(handler.eventType&&handler.eventType.kind!=="record"))throw Error("Use on render() or a numeric event record");
   const parameters:Record<string,number>=Object.create(null);
   if(!supplied || typeof supplied!=="object" || Array.isArray(supplied))throw Error("Expected named numeric controls");
   if(handler.eventType?.kind==="record"){
@@ -193,7 +194,7 @@ function renderProof(c:ReturnType<typeof check>,imports:string[],initial:Record<
   for(const key of [...Object.keys(initial),...Object.keys(supplied)]){
     if(!Object.hasOwn(parameters,key))throw Error("Unknown control "+key+". Available: "+Object.keys(parameters).join(", "));
   }
-  const p=plan(c,"render",handler.eventType?parameters:null);
+  const p=plan(c,event,handler.eventType?parameters:null);
   if(!p.ok)return {status:"validation_error",error:p.error};
   const readouts:Record<string,number>=Object.create(null);
   let width=0,height=0,count=0;

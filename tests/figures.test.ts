@@ -33,7 +33,7 @@ test("camera geometry, chosen start and loose inputs",()=>{
   assert.equal(JSON.parse(files["parameters.json"]!).depth,8);
   assert.throws(()=>composeFigure(camera,{depth:7}));
   assert.throws(()=>composeFigure(camera,{typo:1}));
-  assert.throws(()=>proof(camera.replace('"Magnification"','"Tip to centre (cm)"')));
+  assert.throws(()=>proof(camera.replace('print.readout("Magnification"','print.readout("Tip to centre"')));
 });
 test("figure refuses invalid grids and safely quotes supplied text",()=>{
   assert.throws(()=>describeFigure(camera.replace('"start":24','"start":0')));

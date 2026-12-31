@@ -189,6 +189,7 @@ export function babySoundContributionDigest(): string {
 
 export { FACTORY_PRESETS, getFactoryPreset, resolvePresetParams, BABY_SOUND_LIMITS, BabySoundError, modulateSemantics, SEMANTIC_CONTROL_NAMES } from "./presets.js";
 export type { BabyPreset, BabyPresetParams, BabySemanticControls, BabyPresetCategory } from "./presets.js";
+export { makePattern, type PatternInput } from "./pattern.js";
 export { expandPattern, buildScore, analyseScore, encodeMidi, beatsToSeconds, validatePattern, seededRandom, GROOVE_TEMPLATES, getGrooveTemplate, applyGroove, chainSections, makeFillBar, varyTrack, eventsForGraphicsFold } from "./groovebox.js";
 export type { GraphicsFoldEvent } from "./groovebox.js";
 export type { ChainedScore } from "./groovebox.js";

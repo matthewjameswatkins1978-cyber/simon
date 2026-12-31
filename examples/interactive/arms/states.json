@@ -49,7 +49,17 @@
         ],
         "start": 270
       }
-    ]
+    ],
+    "readouts": {
+      "Long arm": {
+        "unit": "deg",
+        "precision": 0
+      },
+      "Short arm": {
+        "unit": "deg",
+        "precision": 0
+      }
+    }
   },
   "imports": [],
   "initial": 89,
@@ -60,8 +70,8 @@
         "sweep": 15
       },
       "readouts": {
-        "Long arm (degrees)": 15,
-        "Short arm (degrees)": -30
+        "Long arm": 15,
+        "Short arm": -30
       }
     },
     {
@@ -70,8 +80,8 @@
         "sweep": 30
       },
       "readouts": {
-        "Long arm (degrees)": 30,
-        "Short arm (degrees)": -60
+        "Long arm": 30,
+        "Short arm": -60
       }
     },
     {
@@ -80,8 +90,8 @@
         "sweep": 45
       },
       "readouts": {
-        "Long arm (degrees)": 45,
-        "Short arm (degrees)": -90
+        "Long arm": 45,
+        "Short arm": -90
       }
     },
     {
@@ -90,8 +100,8 @@
         "sweep": 60
       },
       "readouts": {
-        "Long arm (degrees)": 60,
-        "Short arm (degrees)": -120
+        "Long arm": 60,
+        "Short arm": -120
       }
     },
     {
@@ -100,8 +110,8 @@
         "sweep": 75
       },
       "readouts": {
-        "Long arm (degrees)": 75,
-        "Short arm (degrees)": -150
+        "Long arm": 75,
+        "Short arm": -150
       }
     },
     {
@@ -110,8 +120,8 @@
         "sweep": 90
       },
       "readouts": {
-        "Long arm (degrees)": 90,
-        "Short arm (degrees)": -180
+        "Long arm": 90,
+        "Short arm": -180
       }
     },
     {
@@ -120,8 +130,8 @@
         "sweep": 105
       },
       "readouts": {
-        "Long arm (degrees)": 105,
-        "Short arm (degrees)": -210
+        "Long arm": 105,
+        "Short arm": -210
       }
     },
     {
@@ -130,8 +140,8 @@
         "sweep": 120
       },
       "readouts": {
-        "Long arm (degrees)": 120,
-        "Short arm (degrees)": -240
+        "Long arm": 120,
+        "Short arm": -240
       }
     },
     {
@@ -140,8 +150,8 @@
         "sweep": 135
       },
       "readouts": {
-        "Long arm (degrees)": 135,
-        "Short arm (degrees)": -270
+        "Long arm": 135,
+        "Short arm": -270
       }
     },
     {
@@ -150,8 +160,8 @@
         "sweep": 150
       },
       "readouts": {
-        "Long arm (degrees)": 150,
-        "Short arm (degrees)": -300
+        "Long arm": 150,
+        "Short arm": -300
       }
     },
     {
@@ -160,8 +170,8 @@
         "sweep": 165
       },
       "readouts": {
-        "Long arm (degrees)": 165,
-        "Short arm (degrees)": -330
+        "Long arm": 165,
+        "Short arm": -330
       }
     },
     {
@@ -170,8 +180,8 @@
         "sweep": 180
       },
       "readouts": {
-        "Long arm (degrees)": 180,
-        "Short arm (degrees)": -360
+        "Long arm": 180,
+        "Short arm": -360
       }
     },
     {
@@ -180,8 +190,8 @@
         "sweep": 195
       },
       "readouts": {
-        "Long arm (degrees)": 195,
-        "Short arm (degrees)": -390
+        "Long arm": 195,
+        "Short arm": -390
       }
     },
     {
@@ -190,8 +200,8 @@
         "sweep": 210
       },
       "readouts": {
-        "Long arm (degrees)": 210,
-        "Short arm (degrees)": -420
+        "Long arm": 210,
+        "Short arm": -420
       }
     },
     {
@@ -200,8 +210,8 @@
         "sweep": 225
       },
       "readouts": {
-        "Long arm (degrees)": 225,
-        "Short arm (degrees)": -450
+        "Long arm": 225,
+        "Short arm": -450
       }
     },
     {
@@ -210,8 +220,8 @@
         "sweep": 240
       },
       "readouts": {
-        "Long arm (degrees)": 240,
-        "Short arm (degrees)": -480
+        "Long arm": 240,
+        "Short arm": -480
       }
     },
     {
@@ -220,8 +230,8 @@
         "sweep": 255
       },
       "readouts": {
-        "Long arm (degrees)": 255,
-        "Short arm (degrees)": -510
+        "Long arm": 255,
+        "Short arm": -510
       }
     },
     {
@@ -230,8 +240,8 @@
         "sweep": 270
       },
       "readouts": {
-        "Long arm (degrees)": 270,
-        "Short arm (degrees)": -540
+        "Long arm": 270,
+        "Short arm": -540
       }
     },
     {
@@ -240,8 +250,8 @@
         "sweep": 285
       },
       "readouts": {
-        "Long arm (degrees)": 285,
-        "Short arm (degrees)": -570
+        "Long arm": 285,
+        "Short arm": -570
       }
     },
     {
@@ -250,8 +260,8 @@
         "sweep": 300
       },
       "readouts": {
-        "Long arm (degrees)": 300,
-        "Short arm (degrees)": -600
+        "Long arm": 300,
+        "Short arm": -600
       }
     },
     {
@@ -260,8 +270,8 @@
         "sweep": 315
       },
       "readouts": {
-        "Long arm (degrees)": 315,
-        "Short arm (degrees)": -630
+        "Long arm": 315,
+        "Short arm": -630
       }
     },
     {
@@ -270,8 +280,8 @@
         "sweep": 330
       },
       "readouts": {
-        "Long arm (degrees)": 330,
-        "Short arm (degrees)": -660
+        "Long arm": 330,
+        "Short arm": -660
       }
     },
     {
@@ -280,8 +290,8 @@
         "sweep": 345
       },
       "readouts": {
-        "Long arm (degrees)": 345,
-        "Short arm (degrees)": -690
+        "Long arm": 345,
+        "Short arm": -690
       }
     },
     {
@@ -290,8 +300,8 @@
         "sweep": 360
       },
       "readouts": {
-        "Long arm (degrees)": 360,
-        "Short arm (degrees)": -720
+        "Long arm": 360,
+        "Short arm": -720
       }
     },
     {
@@ -300,8 +310,8 @@
         "sweep": 15
       },
       "readouts": {
-        "Long arm (degrees)": 15,
-        "Short arm (degrees)": -45
+        "Long arm": 15,
+        "Short arm": -45
       }
     },
     {
@@ -310,8 +320,8 @@
         "sweep": 30
       },
       "readouts": {
-        "Long arm (degrees)": 30,
-        "Short arm (degrees)": -90
+        "Long arm": 30,
+        "Short arm": -90
       }
     },
     {
@@ -320,8 +330,8 @@
         "sweep": 45
       },
       "readouts": {
-        "Long arm (degrees)": 45,
-        "Short arm (degrees)": -135
+        "Long arm": 45,
+        "Short arm": -135
       }
     },
     {
@@ -330,8 +340,8 @@
         "sweep": 60
       },
       "readouts": {
-        "Long arm (degrees)": 60,
-        "Short arm (degrees)": -180
+        "Long arm": 60,
+        "Short arm": -180
       }
     },
     {
@@ -340,8 +350,8 @@
         "sweep": 75
       },
       "readouts": {
-        "Long arm (degrees)": 75,
-        "Short arm (degrees)": -225
+        "Long arm": 75,
+        "Short arm": -225
       }
     },
     {
@@ -350,8 +360,8 @@
         "sweep": 90
       },
       "readouts": {
-        "Long arm (degrees)": 90,
-        "Short arm (degrees)": -270
+        "Long arm": 90,
+        "Short arm": -270
       }
     },
     {
@@ -360,8 +370,8 @@
         "sweep": 105
       },
       "readouts": {
-        "Long arm (degrees)": 105,
-        "Short arm (degrees)": -315
+        "Long arm": 105,
+        "Short arm": -315
       }
     },
     {
@@ -370,8 +380,8 @@
         "sweep": 120
       },
       "readouts": {
-        "Long arm (degrees)": 120,
-        "Short arm (degrees)": -360
+        "Long arm": 120,
+        "Short arm": -360
       }
     },
     {
@@ -380,8 +390,8 @@
         "sweep": 135
       },
       "readouts": {
-        "Long arm (degrees)": 135,
-        "Short arm (degrees)": -405
+        "Long arm": 135,
+        "Short arm": -405
       }
     },
     {
@@ -390,8 +400,8 @@
         "sweep": 150
       },
       "readouts": {
-        "Long arm (degrees)": 150,
-        "Short arm (degrees)": -450
+        "Long arm": 150,
+        "Short arm": -450
       }
     },
     {
@@ -400,8 +410,8 @@
         "sweep": 165
       },
       "readouts": {
-        "Long arm (degrees)": 165,
-        "Short arm (degrees)": -495
+        "Long arm": 165,
+        "Short arm": -495
       }
     },
     {
@@ -410,8 +420,8 @@
         "sweep": 180
       },
       "readouts": {
-        "Long arm (degrees)": 180,
-        "Short arm (degrees)": -540
+        "Long arm": 180,
+        "Short arm": -540
       }
     },
     {
@@ -420,8 +430,8 @@
         "sweep": 195
       },
       "readouts": {
-        "Long arm (degrees)": 195,
-        "Short arm (degrees)": -585
+        "Long arm": 195,
+        "Short arm": -585
       }
     },
     {
@@ -430,8 +440,8 @@
         "sweep": 210
       },
       "readouts": {
-        "Long arm (degrees)": 210,
-        "Short arm (degrees)": -630
+        "Long arm": 210,
+        "Short arm": -630
       }
     },
     {
@@ -440,8 +450,8 @@
         "sweep": 225
       },
       "readouts": {
-        "Long arm (degrees)": 225,
-        "Short arm (degrees)": -675
+        "Long arm": 225,
+        "Short arm": -675
       }
     },
     {
@@ -450,8 +460,8 @@
         "sweep": 240
       },
       "readouts": {
-        "Long arm (degrees)": 240,
-        "Short arm (degrees)": -720
+        "Long arm": 240,
+        "Short arm": -720
       }
     },
     {
@@ -460,8 +470,8 @@
         "sweep": 255
       },
       "readouts": {
-        "Long arm (degrees)": 255,
-        "Short arm (degrees)": -765
+        "Long arm": 255,
+        "Short arm": -765
       }
     },
     {
@@ -470,8 +480,8 @@
         "sweep": 270
       },
       "readouts": {
-        "Long arm (degrees)": 270,
-        "Short arm (degrees)": -810
+        "Long arm": 270,
+        "Short arm": -810
       }
     },
     {
@@ -480,8 +490,8 @@
         "sweep": 285
       },
       "readouts": {
-        "Long arm (degrees)": 285,
-        "Short arm (degrees)": -855
+        "Long arm": 285,
+        "Short arm": -855
       }
     },
     {
@@ -490,8 +500,8 @@
         "sweep": 300
       },
       "readouts": {
-        "Long arm (degrees)": 300,
-        "Short arm (degrees)": -900
+        "Long arm": 300,
+        "Short arm": -900
       }
     },
     {
@@ -500,8 +510,8 @@
         "sweep": 315
       },
       "readouts": {
-        "Long arm (degrees)": 315,
-        "Short arm (degrees)": -945
+        "Long arm": 315,
+        "Short arm": -945
       }
     },
     {
@@ -510,8 +520,8 @@
         "sweep": 330
       },
       "readouts": {
-        "Long arm (degrees)": 330,
-        "Short arm (degrees)": -990
+        "Long arm": 330,
+        "Short arm": -990
       }
     },
     {
@@ -520,8 +530,8 @@
         "sweep": 345
       },
       "readouts": {
-        "Long arm (degrees)": 345,
-        "Short arm (degrees)": -1035
+        "Long arm": 345,
+        "Short arm": -1035
       }
     },
     {
@@ -530,8 +540,8 @@
         "sweep": 360
       },
       "readouts": {
-        "Long arm (degrees)": 360,
-        "Short arm (degrees)": -1080
+        "Long arm": 360,
+        "Short arm": -1080
       }
     },
     {
@@ -540,8 +550,8 @@
         "sweep": 15
       },
       "readouts": {
-        "Long arm (degrees)": 15,
-        "Short arm (degrees)": -60
+        "Long arm": 15,
+        "Short arm": -60
       }
     },
     {
@@ -550,8 +560,8 @@
         "sweep": 30
       },
       "readouts": {
-        "Long arm (degrees)": 30,
-        "Short arm (degrees)": -120
+        "Long arm": 30,
+        "Short arm": -120
       }
     },
     {
@@ -560,8 +570,8 @@
         "sweep": 45
       },
       "readouts": {
-        "Long arm (degrees)": 45,
-        "Short arm (degrees)": -180
+        "Long arm": 45,
+        "Short arm": -180
       }
     },
     {
@@ -570,8 +580,8 @@
         "sweep": 60
       },
       "readouts": {
-        "Long arm (degrees)": 60,
-        "Short arm (degrees)": -240
+        "Long arm": 60,
+        "Short arm": -240
       }
     },
     {
@@ -580,8 +590,8 @@
         "sweep": 75
       },
       "readouts": {
-        "Long arm (degrees)": 75,
-        "Short arm (degrees)": -300
+        "Long arm": 75,
+        "Short arm": -300
       }
     },
     {
@@ -590,8 +600,8 @@
         "sweep": 90
       },
       "readouts": {
-        "Long arm (degrees)": 90,
-        "Short arm (degrees)": -360
+        "Long arm": 90,
+        "Short arm": -360
       }
     },
     {
@@ -600,8 +610,8 @@
         "sweep": 105
       },
       "readouts": {
-        "Long arm (degrees)": 105,
-        "Short arm (degrees)": -420
+        "Long arm": 105,
+        "Short arm": -420
       }
     },
     {
@@ -610,8 +620,8 @@
         "sweep": 120
       },
       "readouts": {
-        "Long arm (degrees)": 120,
-        "Short arm (degrees)": -480
+        "Long arm": 120,
+        "Short arm": -480
       }
     },
     {
@@ -620,8 +630,8 @@
         "sweep": 135
       },
       "readouts": {
-        "Long arm (degrees)": 135,
-        "Short arm (degrees)": -540
+        "Long arm": 135,
+        "Short arm": -540
       }
     },
     {
@@ -630,8 +640,8 @@
         "sweep": 150
       },
       "readouts": {
-        "Long arm (degrees)": 150,
-        "Short arm (degrees)": -600
+        "Long arm": 150,
+        "Short arm": -600
       }
     },
     {
@@ -640,8 +650,8 @@
         "sweep": 165
       },
       "readouts": {
-        "Long arm (degrees)": 165,
-        "Short arm (degrees)": -660
+        "Long arm": 165,
+        "Short arm": -660
       }
     },
     {
@@ -650,8 +660,8 @@
         "sweep": 180
       },
       "readouts": {
-        "Long arm (degrees)": 180,
-        "Short arm (degrees)": -720
+        "Long arm": 180,
+        "Short arm": -720
       }
     },
     {
@@ -660,8 +670,8 @@
         "sweep": 195
       },
       "readouts": {
-        "Long arm (degrees)": 195,
-        "Short arm (degrees)": -780
+        "Long arm": 195,
+        "Short arm": -780
       }
     },
     {
@@ -670,8 +680,8 @@
         "sweep": 210
       },
       "readouts": {
-        "Long arm (degrees)": 210,
-        "Short arm (degrees)": -840
+        "Long arm": 210,
+        "Short arm": -840
       }
     },
     {
@@ -680,8 +690,8 @@
         "sweep": 225
       },
       "readouts": {
-        "Long arm (degrees)": 225,
-        "Short arm (degrees)": -900
+        "Long arm": 225,
+        "Short arm": -900
       }
     },
     {
@@ -690,8 +700,8 @@
         "sweep": 240
       },
       "readouts": {
-        "Long arm (degrees)": 240,
-        "Short arm (degrees)": -960
+        "Long arm": 240,
+        "Short arm": -960
       }
     },
     {
@@ -700,8 +710,8 @@
         "sweep": 255
       },
       "readouts": {
-        "Long arm (degrees)": 255,
-        "Short arm (degrees)": -1020
+        "Long arm": 255,
+        "Short arm": -1020
       }
     },
     {
@@ -710,8 +720,8 @@
         "sweep": 270
       },
       "readouts": {
-        "Long arm (degrees)": 270,
-        "Short arm (degrees)": -1080
+        "Long arm": 270,
+        "Short arm": -1080
       }
     },
     {
@@ -720,8 +730,8 @@
         "sweep": 285
       },
       "readouts": {
-        "Long arm (degrees)": 285,
-        "Short arm (degrees)": -1140
+        "Long arm": 285,
+        "Short arm": -1140
       }
     },
     {
@@ -730,8 +740,8 @@
         "sweep": 300
       },
       "readouts": {
-        "Long arm (degrees)": 300,
-        "Short arm (degrees)": -1200
+        "Long arm": 300,
+        "Short arm": -1200
       }
     },
     {
@@ -740,8 +750,8 @@
         "sweep": 315
       },
       "readouts": {
-        "Long arm (degrees)": 315,
-        "Short arm (degrees)": -1260
+        "Long arm": 315,
+        "Short arm": -1260
       }
     },
     {
@@ -750,8 +760,8 @@
         "sweep": 330
       },
       "readouts": {
-        "Long arm (degrees)": 330,
-        "Short arm (degrees)": -1320
+        "Long arm": 330,
+        "Short arm": -1320
       }
     },
     {
@@ -760,8 +770,8 @@
         "sweep": 345
       },
       "readouts": {
-        "Long arm (degrees)": 345,
-        "Short arm (degrees)": -1380
+        "Long arm": 345,
+        "Short arm": -1380
       }
     },
     {
@@ -770,8 +780,8 @@
         "sweep": 360
       },
       "readouts": {
-        "Long arm (degrees)": 360,
-        "Short arm (degrees)": -1440
+        "Long arm": 360,
+        "Short arm": -1440
       }
     },
     {
@@ -780,8 +790,8 @@
         "sweep": 15
       },
       "readouts": {
-        "Long arm (degrees)": 15,
-        "Short arm (degrees)": -90
+        "Long arm": 15,
+        "Short arm": -90
       }
     },
     {
@@ -790,8 +800,8 @@
         "sweep": 30
       },
       "readouts": {
-        "Long arm (degrees)": 30,
-        "Short arm (degrees)": -180
+        "Long arm": 30,
+        "Short arm": -180
       }
     },
     {
@@ -800,8 +810,8 @@
         "sweep": 45
       },
       "readouts": {
-        "Long arm (degrees)": 45,
-        "Short arm (degrees)": -270
+        "Long arm": 45,
+        "Short arm": -270
       }
     },
     {
@@ -810,8 +820,8 @@
         "sweep": 60
       },
       "readouts": {
-        "Long arm (degrees)": 60,
-        "Short arm (degrees)": -360
+        "Long arm": 60,
+        "Short arm": -360
       }
     },
     {
@@ -820,8 +830,8 @@
         "sweep": 75
       },
       "readouts": {
-        "Long arm (degrees)": 75,
-        "Short arm (degrees)": -450
+        "Long arm": 75,
+        "Short arm": -450
       }
     },
     {
@@ -830,8 +840,8 @@
         "sweep": 90
       },
       "readouts": {
-        "Long arm (degrees)": 90,
-        "Short arm (degrees)": -540
+        "Long arm": 90,
+        "Short arm": -540
       }
     },
     {
@@ -840,8 +850,8 @@
         "sweep": 105
       },
       "readouts": {
-        "Long arm (degrees)": 105,
-        "Short arm (degrees)": -630
+        "Long arm": 105,
+        "Short arm": -630
       }
     },
     {
@@ -850,8 +860,8 @@
         "sweep": 120
       },
       "readouts": {
-        "Long arm (degrees)": 120,
-        "Short arm (degrees)": -720
+        "Long arm": 120,
+        "Short arm": -720
       }
     },
     {
@@ -860,8 +870,8 @@
         "sweep": 135
       },
       "readouts": {
-        "Long arm (degrees)": 135,
-        "Short arm (degrees)": -810
+        "Long arm": 135,
+        "Short arm": -810
       }
     },
     {
@@ -870,8 +880,8 @@
         "sweep": 150
       },
       "readouts": {
-        "Long arm (degrees)": 150,
-        "Short arm (degrees)": -900
+        "Long arm": 150,
+        "Short arm": -900
       }
     },
     {
@@ -880,8 +890,8 @@
         "sweep": 165
       },
       "readouts": {
-        "Long arm (degrees)": 165,
-        "Short arm (degrees)": -990
+        "Long arm": 165,
+        "Short arm": -990
       }
     },
     {
@@ -890,8 +900,8 @@
         "sweep": 180
       },
       "readouts": {
-        "Long arm (degrees)": 180,
-        "Short arm (degrees)": -1080
+        "Long arm": 180,
+        "Short arm": -1080
       }
     },
     {
@@ -900,8 +910,8 @@
         "sweep": 195
       },
       "readouts": {
-        "Long arm (degrees)": 195,
-        "Short arm (degrees)": -1170
+        "Long arm": 195,
+        "Short arm": -1170
       }
     },
     {
@@ -910,8 +920,8 @@
         "sweep": 210
       },
       "readouts": {
-        "Long arm (degrees)": 210,
-        "Short arm (degrees)": -1260
+        "Long arm": 210,
+        "Short arm": -1260
       }
     },
     {
@@ -920,8 +930,8 @@
         "sweep": 225
       },
       "readouts": {
-        "Long arm (degrees)": 225,
-        "Short arm (degrees)": -1350
+        "Long arm": 225,
+        "Short arm": -1350
       }
     },
     {
@@ -930,8 +940,8 @@
         "sweep": 240
       },
       "readouts": {
-        "Long arm (degrees)": 240,
-        "Short arm (degrees)": -1440
+        "Long arm": 240,
+        "Short arm": -1440
       }
     },
     {
@@ -940,8 +950,8 @@
         "sweep": 255
       },
       "readouts": {
-        "Long arm (degrees)": 255,
-        "Short arm (degrees)": -1530
+        "Long arm": 255,
+        "Short arm": -1530
       }
     },
     {
@@ -950,8 +960,8 @@
         "sweep": 270
       },
       "readouts": {
-        "Long arm (degrees)": 270,
-        "Short arm (degrees)": -1620
+        "Long arm": 270,
+        "Short arm": -1620
       }
     },
     {
@@ -960,8 +970,8 @@
         "sweep": 285
       },
       "readouts": {
-        "Long arm (degrees)": 285,
-        "Short arm (degrees)": -1710
+        "Long arm": 285,
+        "Short arm": -1710
       }
     },
     {
@@ -970,8 +980,8 @@
         "sweep": 300
       },
       "readouts": {
-        "Long arm (degrees)": 300,
-        "Short arm (degrees)": -1800
+        "Long arm": 300,
+        "Short arm": -1800
       }
     },
     {
@@ -980,8 +990,8 @@
         "sweep": 315
       },
       "readouts": {
-        "Long arm (degrees)": 315,
-        "Short arm (degrees)": -1890
+        "Long arm": 315,
+        "Short arm": -1890
       }
     },
     {
@@ -990,8 +1000,8 @@
         "sweep": 330
       },
       "readouts": {
-        "Long arm (degrees)": 330,
-        "Short arm (degrees)": -1980
+        "Long arm": 330,
+        "Short arm": -1980
       }
     },
     {
@@ -1000,8 +1010,8 @@
         "sweep": 345
       },
       "readouts": {
-        "Long arm (degrees)": 345,
-        "Short arm (degrees)": -2070
+        "Long arm": 345,
+        "Short arm": -2070
       }
     },
     {
@@ -1010,8 +1020,8 @@
         "sweep": 360
       },
       "readouts": {
-        "Long arm (degrees)": 360,
-        "Short arm (degrees)": -2160
+        "Long arm": 360,
+        "Short arm": -2160
       }
     },
     {
@@ -1020,8 +1030,8 @@
         "sweep": 15
       },
       "readouts": {
-        "Long arm (degrees)": 15,
-        "Short arm (degrees)": -135
+        "Long arm": 15,
+        "Short arm": -135
       }
     },
     {
@@ -1030,8 +1040,8 @@
         "sweep": 30
       },
       "readouts": {
-        "Long arm (degrees)": 30,
-        "Short arm (degrees)": -270
+        "Long arm": 30,
+        "Short arm": -270
       }
     },
     {
@@ -1040,8 +1050,8 @@
         "sweep": 45
       },
       "readouts": {
-        "Long arm (degrees)": 45,
-        "Short arm (degrees)": -405
+        "Long arm": 45,
+        "Short arm": -405
       }
     },
     {
@@ -1050,8 +1060,8 @@
         "sweep": 60
       },
       "readouts": {
-        "Long arm (degrees)": 60,
-        "Short arm (degrees)": -540
+        "Long arm": 60,
+        "Short arm": -540
       }
     },
     {
@@ -1060,8 +1070,8 @@
         "sweep": 75
       },
       "readouts": {
-        "Long arm (degrees)": 75,
-        "Short arm (degrees)": -675
+        "Long arm": 75,
+        "Short arm": -675
       }
     },
     {
@@ -1070,8 +1080,8 @@
         "sweep": 90
       },
       "readouts": {
-        "Long arm (degrees)": 90,
-        "Short arm (degrees)": -810
+        "Long arm": 90,
+        "Short arm": -810
       }
     },
     {
@@ -1080,8 +1090,8 @@
         "sweep": 105
       },
       "readouts": {
-        "Long arm (degrees)": 105,
-        "Short arm (degrees)": -945
+        "Long arm": 105,
+        "Short arm": -945
       }
     },
     {
@@ -1090,8 +1100,8 @@
         "sweep": 120
       },
       "readouts": {
-        "Long arm (degrees)": 120,
-        "Short arm (degrees)": -1080
+        "Long arm": 120,
+        "Short arm": -1080
       }
     },
     {
@@ -1100,8 +1110,8 @@
         "sweep": 135
       },
       "readouts": {
-        "Long arm (degrees)": 135,
-        "Short arm (degrees)": -1215
+        "Long arm": 135,
+        "Short arm": -1215
       }
     },
     {
@@ -1110,8 +1120,8 @@
         "sweep": 150
       },
       "readouts": {
-        "Long arm (degrees)": 150,
-        "Short arm (degrees)": -1350
+        "Long arm": 150,
+        "Short arm": -1350
       }
     },
     {
@@ -1120,8 +1130,8 @@
         "sweep": 165
       },
       "readouts": {
-        "Long arm (degrees)": 165,
-        "Short arm (degrees)": -1485
+        "Long arm": 165,
+        "Short arm": -1485
       }
     },
     {
@@ -1130,8 +1140,8 @@
         "sweep": 180
       },
       "readouts": {
-        "Long arm (degrees)": 180,
-        "Short arm (degrees)": -1620
+        "Long arm": 180,
+        "Short arm": -1620
       }
     },
     {
@@ -1140,8 +1150,8 @@
         "sweep": 195
       },
       "readouts": {
-        "Long arm (degrees)": 195,
-        "Short arm (degrees)": -1755
+        "Long arm": 195,
+        "Short arm": -1755
       }
     },
     {
@@ -1150,8 +1160,8 @@
         "sweep": 210
       },
       "readouts": {
-        "Long arm (degrees)": 210,
-        "Short arm (degrees)": -1890
+        "Long arm": 210,
+        "Short arm": -1890
       }
     },
     {
@@ -1160,8 +1170,8 @@
         "sweep": 225
       },
       "readouts": {
-        "Long arm (degrees)": 225,
-        "Short arm (degrees)": -2025
+        "Long arm": 225,
+        "Short arm": -2025
       }
     },
     {
@@ -1170,8 +1180,8 @@
         "sweep": 240
       },
       "readouts": {
-        "Long arm (degrees)": 240,
-        "Short arm (degrees)": -2160
+        "Long arm": 240,
+        "Short arm": -2160
       }
     },
     {
@@ -1180,8 +1190,8 @@
         "sweep": 255
       },
       "readouts": {
-        "Long arm (degrees)": 255,
-        "Short arm (degrees)": -2295
+        "Long arm": 255,
+        "Short arm": -2295
       }
     },
     {
@@ -1190,8 +1200,8 @@
         "sweep": 270
       },
       "readouts": {
-        "Long arm (degrees)": 270,
-        "Short arm (degrees)": -2430
+        "Long arm": 270,
+        "Short arm": -2430
       }
     },
     {
@@ -1200,8 +1210,8 @@
         "sweep": 285
       },
       "readouts": {
-        "Long arm (degrees)": 285,
-        "Short arm (degrees)": -2565
+        "Long arm": 285,
+        "Short arm": -2565
       }
     },
     {
@@ -1210,8 +1220,8 @@
         "sweep": 300
       },
       "readouts": {
-        "Long arm (degrees)": 300,
-        "Short arm (degrees)": -2700
+        "Long arm": 300,
+        "Short arm": -2700
       }
     },
     {
@@ -1220,8 +1230,8 @@
         "sweep": 315
       },
       "readouts": {
-        "Long arm (degrees)": 315,
-        "Short arm (degrees)": -2835
+        "Long arm": 315,
+        "Short arm": -2835
       }
     },
     {
@@ -1230,8 +1240,8 @@
         "sweep": 330
       },
       "readouts": {
-        "Long arm (degrees)": 330,
-        "Short arm (degrees)": -2970
+        "Long arm": 330,
+        "Short arm": -2970
       }
     },
     {
@@ -1240,8 +1250,8 @@
         "sweep": 345
       },
       "readouts": {
-        "Long arm (degrees)": 345,
-        "Short arm (degrees)": -3105
+        "Long arm": 345,
+        "Short arm": -3105
       }
     },
     {
@@ -1250,8 +1260,8 @@
         "sweep": 360
       },
       "readouts": {
-        "Long arm (degrees)": 360,
-        "Short arm (degrees)": -3240
+        "Long arm": 360,
+        "Short arm": -3240
       }
     }
   ]

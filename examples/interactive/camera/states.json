@@ -39,7 +39,17 @@
         ],
         "start": 18
       }
-    ]
+    ],
+    "readouts": {
+      "Magnification": {
+        "precision": 2,
+        "unit": "x"
+      },
+      "Tip to centre": {
+        "unit": "cm",
+        "precision": 2
+      }
+    }
   },
   "imports": [],
   "initial": 46,
@@ -51,7 +61,7 @@
       },
       "readouts": {
         "Magnification": 0.2222222222222222,
-        "Tip to centre (cm)": 2.9898989898989896
+        "Tip to centre": 2.9898989898989896
       }
     },
     {
@@ -61,7 +71,7 @@
       },
       "readouts": {
         "Magnification": 0.3333333333333333,
-        "Tip to centre (cm)": 4.484848484848484
+        "Tip to centre": 4.484848484848484
       }
     },
     {
@@ -71,7 +81,7 @@
       },
       "readouts": {
         "Magnification": 0.4444444444444444,
-        "Tip to centre (cm)": 5.979797979797979
+        "Tip to centre": 5.979797979797979
       }
     },
     {
@@ -81,7 +91,7 @@
       },
       "readouts": {
         "Magnification": 0.5555555555555556,
-        "Tip to centre (cm)": 7.474747474747475
+        "Tip to centre": 7.474747474747475
       }
     },
     {
@@ -91,7 +101,7 @@
       },
       "readouts": {
         "Magnification": 0.6666666666666666,
-        "Tip to centre (cm)": 8.969696969696969
+        "Tip to centre": 8.969696969696969
       }
     },
     {
@@ -101,7 +111,7 @@
       },
       "readouts": {
         "Magnification": 0.7777777777777778,
-        "Tip to centre (cm)": 10.464646464646465
+        "Tip to centre": 10.464646464646465
       }
     },
     {
@@ -111,7 +121,7 @@
       },
       "readouts": {
         "Magnification": 0.8888888888888888,
-        "Tip to centre (cm)": 11.959595959595958
+        "Tip to centre": 11.959595959595958
       }
     },
     {
@@ -121,7 +131,7 @@
       },
       "readouts": {
         "Magnification": 1,
-        "Tip to centre (cm)": 13.454545454545455
+        "Tip to centre": 13.454545454545455
       }
     },
     {
@@ -131,7 +141,7 @@
       },
       "readouts": {
         "Magnification": 1.1111111111111112,
-        "Tip to centre (cm)": 14.94949494949495
+        "Tip to centre": 14.94949494949495
       }
     },
     {
@@ -141,7 +151,7 @@
       },
       "readouts": {
         "Magnification": 1.2222222222222223,
-        "Tip to centre (cm)": 16.444444444444446
+        "Tip to centre": 16.444444444444446
       }
     },
     {
@@ -151,7 +161,7 @@
       },
       "readouts": {
         "Magnification": 1.3333333333333333,
-        "Tip to centre (cm)": 17.939393939393938
+        "Tip to centre": 17.939393939393938
       }
     },
     {
@@ -161,7 +171,7 @@
       },
       "readouts": {
         "Magnification": 1.4444444444444444,
-        "Tip to centre (cm)": 19.434343434343432
+        "Tip to centre": 19.434343434343432
       }
     },
     {
@@ -171,7 +181,7 @@
       },
       "readouts": {
         "Magnification": 1.5555555555555556,
-        "Tip to centre (cm)": 20.92929292929293
+        "Tip to centre": 20.92929292929293
       }
     },
     {
@@ -181,7 +191,7 @@
       },
       "readouts": {
         "Magnification": 0.2,
-        "Tip to centre (cm)": 2.690909090909091
+        "Tip to centre": 2.690909090909091
       }
     },
     {
@@ -191,7 +201,7 @@
       },
       "readouts": {
         "Magnification": 0.3,
-        "Tip to centre (cm)": 4.036363636363636
+        "Tip to centre": 4.036363636363636
       }
     },
     {
@@ -201,7 +211,7 @@
       },
       "readouts": {
         "Magnification": 0.4,
-        "Tip to centre (cm)": 5.381818181818182
+        "Tip to centre": 5.381818181818182
       }
     },
     {
@@ -211,7 +221,7 @@
       },
       "readouts": {
         "Magnification": 0.5,
-        "Tip to centre (cm)": 6.7272727272727275
+        "Tip to centre": 6.7272727272727275
       }
     },
     {
@@ -221,7 +231,7 @@
       },
       "readouts": {
         "Magnification": 0.6,
-        "Tip to centre (cm)": 8.072727272727272
+        "Tip to centre": 8.072727272727272
       }
     },
     {
@@ -231,7 +241,7 @@
       },
       "readouts": {
         "Magnification": 0.7,
-        "Tip to centre (cm)": 9.418181818181818
+        "Tip to centre": 9.418181818181818
       }
     },
     {
@@ -241,7 +251,7 @@
       },
       "readouts": {
         "Magnification": 0.8,
-        "Tip to centre (cm)": 10.763636363636364
+        "Tip to centre": 10.763636363636364
       }
     },
     {
@@ -251,7 +261,7 @@
       },
       "readouts": {
         "Magnification": 0.9,
-        "Tip to centre (cm)": 12.109090909090911
+        "Tip to centre": 12.109090909090911
       }
     },
     {
@@ -261,7 +271,7 @@
       },
       "readouts": {
         "Magnification": 1,
-        "Tip to centre (cm)": 13.454545454545455
+        "Tip to centre": 13.454545454545455
       }
     },
     {
@@ -271,7 +281,7 @@
       },
       "readouts": {
         "Magnification": 1.1,
-        "Tip to centre (cm)": 14.8
+        "Tip to centre": 14.8
       }
     },
     {
@@ -281,7 +291,7 @@
       },
       "readouts": {
         "Magnification": 1.2,
-        "Tip to centre (cm)": 16.145454545454545
+        "Tip to centre": 16.145454545454545
       }
     },
     {
@@ -291,7 +301,7 @@
       },
       "readouts": {
         "Magnification": 1.3,
-        "Tip to centre (cm)": 17.490909090909092
+        "Tip to centre": 17.490909090909092
       }
     },
     {
@@ -301,7 +311,7 @@
       },
       "readouts": {
         "Magnification": 1.4,
-        "Tip to centre (cm)": 18.836363636363636
+        "Tip to centre": 18.836363636363636
       }
     },
     {
@@ -311,7 +321,7 @@
       },
       "readouts": {
         "Magnification": 0.18181818181818182,
-        "Tip to centre (cm)": 2.4462809917355375
+        "Tip to centre": 2.4462809917355375
       }
     },
     {
@@ -321,7 +331,7 @@
       },
       "readouts": {
         "Magnification": 0.2727272727272727,
-        "Tip to centre (cm)": 3.6694214876033056
+        "Tip to centre": 3.6694214876033056
       }
     },
     {
@@ -331,7 +341,7 @@
       },
       "readouts": {
         "Magnification": 0.36363636363636365,
-        "Tip to centre (cm)": 4.892561983471075
+        "Tip to centre": 4.892561983471075
       }
     },
     {
@@ -341,7 +351,7 @@
       },
       "readouts": {
         "Magnification": 0.45454545454545453,
-        "Tip to centre (cm)": 6.115702479338842
+        "Tip to centre": 6.115702479338842
       }
     },
     {
@@ -351,7 +361,7 @@
       },
       "readouts": {
         "Magnification": 0.5454545454545454,
-        "Tip to centre (cm)": 7.338842975206611
+        "Tip to centre": 7.338842975206611
       }
     },
     {
@@ -361,7 +371,7 @@
       },
       "readouts": {
         "Magnification": 0.6363636363636364,
-        "Tip to centre (cm)": 8.561983471074381
+        "Tip to centre": 8.561983471074381
       }
     },
     {
@@ -371,7 +381,7 @@
       },
       "readouts": {
         "Magnification": 0.7272727272727273,
-        "Tip to centre (cm)": 9.78512396694215
+        "Tip to centre": 9.78512396694215
       }
     },
     {
@@ -381,7 +391,7 @@
       },
       "readouts": {
         "Magnification": 0.8181818181818182,
-        "Tip to centre (cm)": 11.008264462809917
+        "Tip to centre": 11.008264462809917
       }
     },
     {
@@ -391,7 +401,7 @@
       },
       "readouts": {
         "Magnification": 0.9090909090909091,
-        "Tip to centre (cm)": 12.231404958677684
+        "Tip to centre": 12.231404958677684
       }
     },
     {
@@ -401,7 +411,7 @@
       },
       "readouts": {
         "Magnification": 1,
-        "Tip to centre (cm)": 13.454545454545455
+        "Tip to centre": 13.454545454545455
       }
     },
     {
@@ -411,7 +421,7 @@
       },
       "readouts": {
         "Magnification": 1.0909090909090908,
-        "Tip to centre (cm)": 14.677685950413222
+        "Tip to centre": 14.677685950413222
       }
     },
     {
@@ -421,7 +431,7 @@
       },
       "readouts": {
         "Magnification": 1.1818181818181819,
-        "Tip to centre (cm)": 15.900826446280991
+        "Tip to centre": 15.900826446280991
       }
     },
     {
@@ -431,7 +441,7 @@
       },
       "readouts": {
         "Magnification": 1.2727272727272727,
-        "Tip to centre (cm)": 17.123966942148762
+        "Tip to centre": 17.123966942148762
       }
     },
     {
@@ -441,7 +451,7 @@
       },
       "readouts": {
         "Magnification": 0.16666666666666666,
-        "Tip to centre (cm)": 2.242424242424242
+        "Tip to centre": 2.242424242424242
       }
     },
     {
@@ -451,7 +461,7 @@
       },
       "readouts": {
         "Magnification": 0.25,
-        "Tip to centre (cm)": 3.3636363636363638
+        "Tip to centre": 3.3636363636363638
       }
     },
     {
@@ -461,7 +471,7 @@
       },
       "readouts": {
         "Magnification": 0.3333333333333333,
-        "Tip to centre (cm)": 4.484848484848484
+        "Tip to centre": 4.484848484848484
       }
     },
     {
@@ -471,7 +481,7 @@
       },
       "readouts": {
         "Magnification": 0.4166666666666667,
-        "Tip to centre (cm)": 5.606060606060606
+        "Tip to centre": 5.606060606060606
       }
     },
     {
@@ -481,7 +491,7 @@
       },
       "readouts": {
         "Magnification": 0.5,
-        "Tip to centre (cm)": 6.7272727272727275
+        "Tip to centre": 6.7272727272727275
       }
     },
     {
@@ -491,7 +501,7 @@
       },
       "readouts": {
         "Magnification": 0.5833333333333334,
-        "Tip to centre (cm)": 7.8484848484848495
+        "Tip to centre": 7.8484848484848495
       }
     },
     {
@@ -501,7 +511,7 @@
       },
       "readouts": {
         "Magnification": 0.6666666666666666,
-        "Tip to centre (cm)": 8.969696969696969
+        "Tip to centre": 8.969696969696969
       }
     },
     {
@@ -511,7 +521,7 @@
       },
       "readouts": {
         "Magnification": 0.75,
-        "Tip to centre (cm)": 10.090909090909092
+        "Tip to centre": 10.090909090909092
       }
     },
     {
@@ -521,7 +531,7 @@
       },
       "readouts": {
         "Magnification": 0.8333333333333334,
-        "Tip to centre (cm)": 11.212121212121213
+        "Tip to centre": 11.212121212121213
       }
     },
     {
@@ -531,7 +541,7 @@
       },
       "readouts": {
         "Magnification": 0.9166666666666666,
-        "Tip to centre (cm)": 12.333333333333332
+        "Tip to centre": 12.333333333333332
       }
     },
     {
@@ -541,7 +551,7 @@
       },
       "readouts": {
         "Magnification": 1,
-        "Tip to centre (cm)": 13.454545454545455
+        "Tip to centre": 13.454545454545455
       }
     },
     {
@@ -551,7 +561,7 @@
       },
       "readouts": {
         "Magnification": 1.0833333333333333,
-        "Tip to centre (cm)": 14.575757575757574
+        "Tip to centre": 14.575757575757574
       }
     },
     {
@@ -561,7 +571,7 @@
       },
       "readouts": {
         "Magnification": 1.1666666666666667,
-        "Tip to centre (cm)": 15.696969696969699
+        "Tip to centre": 15.696969696969699
       }
     },
     {
@@ -571,7 +581,7 @@
       },
       "readouts": {
         "Magnification": 0.15384615384615385,
-        "Tip to centre (cm)": 2.06993006993007
+        "Tip to centre": 2.06993006993007
       }
     },
     {
@@ -581,7 +591,7 @@
       },
       "readouts": {
         "Magnification": 0.23076923076923078,
-        "Tip to centre (cm)": 3.104895104895105
+        "Tip to centre": 3.104895104895105
       }
     },
     {
@@ -591,7 +601,7 @@
       },
       "readouts": {
         "Magnification": 0.3076923076923077,
-        "Tip to centre (cm)": 4.13986013986014
+        "Tip to centre": 4.13986013986014
       }
     },
     {
@@ -601,7 +611,7 @@
       },
       "readouts": {
         "Magnification": 0.38461538461538464,
-        "Tip to centre (cm)": 5.174825174825175
+        "Tip to centre": 5.174825174825175
       }
     },
     {
@@ -611,7 +621,7 @@
       },
       "readouts": {
         "Magnification": 0.46153846153846156,
-        "Tip to centre (cm)": 6.20979020979021
+        "Tip to centre": 6.20979020979021
       }
     },
     {
@@ -621,7 +631,7 @@
       },
       "readouts": {
         "Magnification": 0.5384615384615384,
-        "Tip to centre (cm)": 7.244755244755245
+        "Tip to centre": 7.244755244755245
       }
     },
     {
@@ -631,7 +641,7 @@
       },
       "readouts": {
         "Magnification": 0.6153846153846154,
-        "Tip to centre (cm)": 8.27972027972028
+        "Tip to centre": 8.27972027972028
       }
     },
     {
@@ -641,7 +651,7 @@
       },
       "readouts": {
         "Magnification": 0.6923076923076923,
-        "Tip to centre (cm)": 9.314685314685313
+        "Tip to centre": 9.314685314685313
       }
     },
     {
@@ -651,7 +661,7 @@
       },
       "readouts": {
         "Magnification": 0.7692307692307693,
-        "Tip to centre (cm)": 10.34965034965035
+        "Tip to centre": 10.34965034965035
       }
     },
     {
@@ -661,7 +671,7 @@
       },
       "readouts": {
         "Magnification": 0.8461538461538461,
-        "Tip to centre (cm)": 11.384615384615385
+        "Tip to centre": 11.384615384615385
       }
     },
     {
@@ -671,7 +681,7 @@
       },
       "readouts": {
         "Magnification": 0.9230769230769231,
-        "Tip to centre (cm)": 12.41958041958042
+        "Tip to centre": 12.41958041958042
       }
     },
     {
@@ -681,7 +691,7 @@
       },
       "readouts": {
         "Magnification": 1,
-        "Tip to centre (cm)": 13.454545454545455
+        "Tip to centre": 13.454545454545455
       }
     },
     {
@@ -691,7 +701,7 @@
       },
       "readouts": {
         "Magnification": 1.0769230769230769,
-        "Tip to centre (cm)": 14.48951048951049
+        "Tip to centre": 14.48951048951049
       }
     },
     {
@@ -701,7 +711,7 @@
       },
       "readouts": {
         "Magnification": 0.14285714285714285,
-        "Tip to centre (cm)": 1.922077922077922
+        "Tip to centre": 1.922077922077922
       }
     },
     {
@@ -711,7 +721,7 @@
       },
       "readouts": {
         "Magnification": 0.21428571428571427,
-        "Tip to centre (cm)": 2.883116883116883
+        "Tip to centre": 2.883116883116883
       }
     },
     {
@@ -721,7 +731,7 @@
       },
       "readouts": {
         "Magnification": 0.2857142857142857,
-        "Tip to centre (cm)": 3.844155844155844
+        "Tip to centre": 3.844155844155844
       }
     },
     {
@@ -731,7 +741,7 @@
       },
       "readouts": {
         "Magnification": 0.35714285714285715,
-        "Tip to centre (cm)": 4.805194805194805
+        "Tip to centre": 4.805194805194805
       }
     },
     {
@@ -741,7 +751,7 @@
       },
       "readouts": {
         "Magnification": 0.42857142857142855,
-        "Tip to centre (cm)": 5.766233766233766
+        "Tip to centre": 5.766233766233766
       }
     },
     {
@@ -751,7 +761,7 @@
       },
       "readouts": {
         "Magnification": 0.5,
-        "Tip to centre (cm)": 6.7272727272727275
+        "Tip to centre": 6.7272727272727275
       }
     },
     {
@@ -761,7 +771,7 @@
       },
       "readouts": {
         "Magnification": 0.5714285714285714,
-        "Tip to centre (cm)": 7.688311688311688
+        "Tip to centre": 7.688311688311688
       }
     },
     {
@@ -771,7 +781,7 @@
       },
       "readouts": {
         "Magnification": 0.6428571428571429,
-        "Tip to centre (cm)": 8.64935064935065
+        "Tip to centre": 8.64935064935065
       }
     },
     {
@@ -781,7 +791,7 @@
       },
       "readouts": {
         "Magnification": 0.7142857142857143,
-        "Tip to centre (cm)": 9.61038961038961
+        "Tip to centre": 9.61038961038961
       }
     },
     {
@@ -791,7 +801,7 @@
       },
       "readouts": {
         "Magnification": 0.7857142857142857,
-        "Tip to centre (cm)": 10.571428571428571
+        "Tip to centre": 10.571428571428571
       }
     },
     {
@@ -801,7 +811,7 @@
       },
       "readouts": {
         "Magnification": 0.8571428571428571,
-        "Tip to centre (cm)": 11.532467532467532
+        "Tip to centre": 11.532467532467532
       }
     },
     {
@@ -811,7 +821,7 @@
       },
       "readouts": {
         "Magnification": 0.9285714285714286,
-        "Tip to centre (cm)": 12.493506493506494
+        "Tip to centre": 12.493506493506494
       }
     },
     {
@@ -821,7 +831,7 @@
       },
       "readouts": {
         "Magnification": 1,
-        "Tip to centre (cm)": 13.454545454545455
+        "Tip to centre": 13.454545454545455
       }
     }
   ]

@@ -1,4 +1,6 @@
-import {composeFigure,figureInfo} from "./figure.js";
+import {composeTable} from "./table.js";
+export {composeTable,type TableOptions} from "./table.js";
+import {composeFigure,figureInfo,embedTag} from "./figure.js";
 export {composeFigure,describeFigure,figureInfo} from "./figure.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -32,11 +34,13 @@ function vector(scene:SvgSceneDescriptor) {
   return serializeNode(result.root);
 }
 
-function still(source:string,parameters:Controls,parts:string[]){
-  if(/^\s*\/\/\s*@print\b/.test(source))return printFrame(source,parameters,parts);
-  const r=evaluate({operation:"run",definitions:[],source,parameters});
+function still(source:string,parameters:Controls,parts:string[],event="render"){
+  if(/^\s*\/\/\s*@print\b/.test(source))return printFrame(source,parameters,parts,event);
+  const r=evaluate({operation:"run",definitions:[],source,event,parameters:Object.keys(parameters).length?parameters:undefined});
   if(r.status!=="ok")throw Object.assign(Error("Invalid drawing"),{diagnostics:"diagnostics" in r?r.diagnostics:[r]});
-  const actual="parameters" in r?r.parameters??{}:{};
+  const handler="definitions" in r&&r.definitions?.some(d=>d.kind==="on"&&d.name===event);
+  if(event!=="render"&&!handler&&!("segments" in r))throw Error("Unknown drawing event "+event);
+  const actual="parameters" in r?r.parameters??{}:handler?parameters:{};
   for(const key of Object.keys(parameters))if(!Object.hasOwn(actual,key))throw Error("Unknown control "+key);
   const actions="actions" in r?r.actions??[]:[];
   if(actions.some(a=>a.effect!=="graphics"))throw Error("Only graphics can be published.");
@@ -71,8 +75,8 @@ export function publish(cmd:string,args:string[]){
   if(cmd!=="render"&&cmd!=="verify")throw Error("Use render or verify.");
   if(args[0]==="--help"||args[0]==="--describe")return {
     status:"ok",format:"simon.render/1",
-    usage:["simon render file.simon --svg [--params file.json] [--param name=number] [--frames N --step-ms N] [--out new-folder] [--dry-run] [--interactive]","simon verify folder"],
-    interactive:figureInfo,
+    usage:["simon render file.simon --svg [--params file.json] [--param name=number] [--frames N --step-ms N] [--out new-folder] [--dry-run] [--interactive | --table] [--event name] [--payload json] [--state json]","simon verify folder"],
+    interactive:figureInfo,table:{files:["data.json","data.csv","result.json"],events:"Use --event name with optional --payload and --state JSON. Only data.emit is granted."},
     example:"examples/publishing/clock.simon",limits:{frames:[1,120],stepMs:[16,60000],sourceBytes:65536,bakeBytes:12000000},
     inputs:["console drawing","scene","segment plate","// @print with optional numeric controls"],
     animation:"Use a // @print render event with time_ms:num. Each step advances simulated time by stepMs.",
@@ -82,19 +86,22 @@ export function publish(cmd:string,args:string[]){
   if(!input)throw Error("Use simon render file.simon --svg or simon verify directory");
   if(cmd==="verify"){
     if(args.length)throw Error("Unexpected arguments");
-    const {format,frames,stepMs}=JSON.parse(read(path.join(input,"receipt.json"),4096));
-    const parameters=controls(read(path.join(input,"parameters.json"),65536));
+    const {format,frames,stepMs,event}=JSON.parse(read(path.join(input,"receipt.json"),4096));
+    const raw=read(path.join(input,"parameters.json"),65536);
     const source=read(path.join(input,"source.simon"),65536);
-    const files=format===figureInfo.format?composeFigure(source,parameters):compose(source,{parameters,frames,stepMs});
+    const files=format==="simon.table/1"?composeTable(source,JSON.parse(raw))
+      :format===figureInfo.format?composeFigure(source,controls(raw),event)
+      :compose(source,{parameters:controls(raw),frames,stepMs,event});
     compare(input,files);
     return {status:"verified",directory:input,frames,format,states:JSON.parse(files["receipt.json"]!).states};
   }
-  let interactive=false,baking=false;
+  let interactive=false,baking=false,table=false,event:string|undefined,payload:unknown,state:unknown;
   let dry=false,base:Controls={};
   let out=input.replace(/\.simon$/i,"")+".render",frames=1,stepMs=100;
   const parameters:Controls=Object.create(null);
   while(args.length){
     const key=args.shift();
+    if(key==="--table"||key==="--csv"){table=true;continue;}
     if(key==="--interactive"){interactive=true;continue;}
     if(key==="--frames"||key==="--step-ms"||key==="--svg")baking=true;
     if(key==="--svg")continue;
@@ -102,6 +109,9 @@ export function publish(cmd:string,args:string[]){
     const value=args.shift();
     if(!value)throw Error("Missing argument for "+key);
     if(key==="--out")out=value;
+    else if(key==="--event")event=value;
+    else if(key==="--payload")payload=JSON.parse(value);
+    else if(key==="--state")state=JSON.parse(value);
     else if(key==="--params")base=controls(read(value,4096));
     else if(key==="--frames")frames=Number(value);
     else if(key==="--step-ms")stepMs=Number(value);
@@ -114,12 +124,24 @@ export function publish(cmd:string,args:string[]){
   }
   if(interactive&&baking)throw Error("Interactive editions use the controls in @figure. Omit --svg, --step-ms and --frames.");
   const source=read(input,65536),settings={...base,...parameters};
-  const files=interactive?composeFigure(source,settings):compose(source,{parameters:settings,frames,stepMs});
+  if(table&&(interactive||baking))throw Error("Use --table alone for data output");
+  if(!table&&(state!==undefined||payload!==undefined))throw Error("Use --table for --state or --payload. Graphics use --param.");
+  if(payload!==undefined&&Object.keys(settings).length)throw Error("Choose --payload or numeric controls");
+  const files=table?composeTable(source,{event,payload:payload===undefined&&Object.keys(settings).length?settings:payload,state})
+    :interactive?composeFigure(source,settings,event):compose(source,{parameters:settings,frames,stepMs,event});
+  if(table){
+    if(!dry)writeEdition(out,files);
+    return {status:dry?"preview":"ok",directory:out,files:Object.keys(files),receipt:JSON.parse(files["receipt.json"]!),verify:["simon","verify",out]};
+  }
   const image=interactive?"figure.html":frames>1?"replay.svg":"artwork.svg";
   const report={directory:out,files:Object.keys(files),frames:interactive?undefined:frames,receipt:JSON.parse(files["receipt.json"]!),
     parameters:controls(files["parameters.json"]!),image,bytes:Buffer.byteLength(files[image]!),
-    embed:interactive?'<iframe sandbox="allow-scripts" src="figure.html" title="Interactive figure" width="100%" height="740"></iframe>':'<img src="'+image+'" width="160" alt="">',verify:["simon","verify",out]};
+    embed:interactive?embedTag:'<img src="'+image+'" width="160" alt="">',verify:["simon","verify",out]};
   if(dry)return {status:"preview",...report,exists:fs.existsSync(out)};
+  writeEdition(out,files);
+  return {status:"ok",...report};
+}
+function writeEdition(out:string,files:Record<string,string>){
   if(fs.existsSync(out))throw Error("Destination already exists. Choose a fresh folder with --out.");
   fs.mkdirSync(out);
   try{
@@ -128,5 +150,4 @@ export function publish(cmd:string,args:string[]){
   }catch(error){
     throw Error("Incomplete render in "+out+": "+String(error));
   }
-  return {status:"ok",...report};
 }

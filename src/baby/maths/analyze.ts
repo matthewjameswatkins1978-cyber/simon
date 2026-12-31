@@ -24,7 +24,7 @@
 // outputs.
 
 import { DataBoundaryError } from "../../core/data.js";
-import { fftReal } from "./signal.js";
+import { fftReal, isRealSamples, type RealSamples } from "./signal.js";
 
 export const ANALYSIS_LIMITS = Object.freeze({
   /** Maximum analysable window (audit commitment for Sound-facing FFT). */
@@ -115,8 +115,8 @@ export interface AnalyzeSpectrumOptions {
  * claimed). Claims are bounded to the analysed windows — nothing outside
  * them, and no between-bin behaviour, is implied.
  */
-export function analyzeSpectrum(samples: readonly number[], opts: AnalyzeSpectrumOptions): SpectrumAnalysis {
-  if (!Array.isArray(samples)) fail("BAD_INPUT", "samples must be an array of numbers");
+export function analyzeSpectrum(samples: RealSamples, opts: AnalyzeSpectrumOptions): SpectrumAnalysis {
+  if (!isRealSamples(samples)) fail("BAD_INPUT", "Expected number[], Float32Array or Float64Array");
   const nRaw = samples.length;
   if (nRaw < 2) fail("BAD_INPUT", "samples must contain at least 2 values");
   if (nRaw > ANALYSIS_LIMITS.maxSamples) {

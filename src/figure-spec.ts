@@ -1,8 +1,10 @@
 interface Axis {name:string;label:string;values:number[];start:number}
-interface Spec {title:string;question:string;caption:string;alt:string;stepMs:number;controls:Axis[]}
+interface ReadoutFormat {unit?:string; precision?:number; nearZero?:number}
+interface Spec {readouts?:Record<string,ReadoutFormat>;title:string;question:string;caption:string;alt:string;stepMs:number;controls:Axis[]}
 export const figureInfo={
   format:"simon.figure/1",header:"// @print followed by // @figure and one line of JSON",
   fields:["title","question","caption","alt","stepMs","controls"],
+  readouts:{optional:true,key:"exact print.readout label",unit:"text",precision:"decimal places 0..15",nearZero:"absolute inclusive threshold, display only"},
   axis:{name:"render field",label:"reader-facing label",values:"2..120 distinct numbers",start:"one value"},
   limits:{states:120,controls:3,ms:[80,5000],svgBytes:12000000},
   api:["describe","read","set","play","pause","reset"],example:"examples/interactive/futures.simon"
@@ -20,6 +22,16 @@ export function describeFigure(source:string):Spec{
     !Number.isInteger(spec.stepMs)||spec.stepMs<80||spec.stepMs>5000||
     !Array.isArray(spec.controls)||spec.controls.length<1||spec.controls.length>3)
     throw Error("Expected title, question, alt, caption, stepMs (80..5000) and 1..3 controls");
+  if(spec.readouts!==undefined){
+    if(!spec.readouts||typeof spec.readouts!=="object"||Array.isArray(spec.readouts))throw Error("Expected readout formats keyed by label");
+    for(const [key,f] of Object.entries(spec.readouts)){
+      if(!key.trim()||!f||typeof f!=="object"||Array.isArray(f)||Object.keys(f).some(k=>!["unit","precision","nearZero"].includes(k))
+        ||(f.unit!==undefined&&(typeof f.unit!=="string"||f.unit.length>32))
+        ||(f.precision!==undefined&&(!Number.isInteger(f.precision)||f.precision<0||f.precision>15))
+        ||(f.nearZero!==undefined&&(!Number.isFinite(f.nearZero)||f.nearZero<0)))
+        throw Error("Invalid readout format for "+key);
+    }
+  }
   const names=new Set<string>();
   let count=1;
   for(const a of spec.controls){

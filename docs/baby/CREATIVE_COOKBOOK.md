@@ -3,27 +3,30 @@
 **Frameworks:** `baby.sound` · `baby.graphics` · `baby.maths` · `baby.connect`  
 **Player:** Greyhound `0.1` (`greyhound.exhibit.v1`, Profile B opaque sandbox)
 
-Every Baby framework is standalone, deterministic from explicit seeds and rational timebases (`{ n, d }`), browser + Node pure (zero `node:*` imports, `eval`, or `Function`), and carries zero runtime dependencies. You do not need to learn Simon's internal compiler to compose with these modules: each recipe below runs directly against `dist/` after `npm run build`.
+Every Baby framework is standalone, deterministic from explicit seeds and rational timebases (`{ n, d }`), browser + Node pure (zero `node:*` imports, `eval`, or `Function`), and carries zero runtime dependencies. You do not need to learn Simon's internal compiler to compose with these modules: run sections 1 to 7 from the repository root after `npm run build`. Section 8 describes a separate Greyhound project.
 
 ---
 
 ## 1. Musical Composition (`simon-lang/baby/sound`)
 
+Use `makePattern` with an explicit integer seed. Positions are zero-based. Omitted positions are rests. Pitch is in tuning steps and durationSteps counts grid positions. Defaults are one bar, 16 steps, four quarter beats and no swing. Shorter lengthSteps repeat independently.
+
 Build patterns with named factory presets (`48` presets across bass, lead, keys, pads, plucked, drums, and experimental voices), semantic timbral controls (`brightness`, `body`, `attack`, `decay`, `movement`, `space` in `[0, 1]`), standard MIDI 1.0 export, and host-granted offline WAV rendering:
 
 ```js
 import { makeRat } from "./dist/src/core/rational.js";
-import { buildScore, encodeMidi, analyseScore } from "./dist/src/baby/sound/index.js";
+import { makePattern, buildScore, encodeMidi, analyseScore } from "./dist/src/baby/sound/index.js";
 import { renderBabyScore, analyseSamples } from "./dist/src/host/baby-sound-render.js";
 
-const pattern = {
+const pattern = makePattern({
+  seed: 42,
   id: "warm-motif",
   stepsPerBar: 16,
   bars: 2,
   tracks: [
     {
       id: "bass",
-      presetId: "bass_sub_funk",
+      presetId: "bass_sub_round",
       semantics: { brightness: 0.45, body: 0.85, decay: 0.4 },
       steps: [
         { index: 0, pitch: -12, durationSteps: 3, velocity: 0.9, accent: true },
@@ -32,7 +35,7 @@ const pattern = {
       ],
     },
   ],
-};
+});
 
 const score = buildScore(pattern, "12-edo", makeRat(98, 1));
 const midiBytes = encodeMidi(score, 480); // Standard MIDI File (SMF)
@@ -51,22 +54,11 @@ const audioReport = analyseSamples(rendered.samples, rendered.sampleRate, render
 Combine groove microtiming templates (`GROOVE_TEMPLATES`, e.g. `house_push`), section chaining, constrained 4-voice chord voice-leading (`solveGlobalVoicing`), and harmonic/syncopation analysis:
 
 ```js
-import { solveGlobalVoicing } from "./dist/src/stdlib/music-voicing.js";
-import {
-  applyGroove, chainSections, analyseHarmony, analyseSyncopation, velvetFunkScore,
-} from "./dist/src/baby/sound/index.js";
+import { buildFourBarDemo, applyGroove, buildScore, analyseHarmony, analyseSyncopation } from "./dist/src/baby/sound/index.js";
 
-// Constrained voice-leading across ii - V - I in C (MIDI pitch classes, bounded register)
-const progression = [
-  { root: 2, intervals: [0, 3, 7, 10] }, // Dm7
-  { root: 7, intervals: [0, 4, 7, 10] }, // G7
-  { root: 0, intervals: [0, 4, 7, 11] }, // Cmaj7
-];
-const voiced = solveGlobalVoicing(progression, { minMidi: 48, maxMidi: 76, voices: 4 });
-
-// Inspect groove microtiming, harmonic tension, and syncopation on Velvet Funk
-const { score } = velvetFunkScore();
-const pushed = applyGroove(score, "house_push");
+// The demo calls solveGlobalVoicing with explicit voice ranges and harmony.
+const { score, pattern, voicing } = buildFourBarDemo();
+const pushed = buildScore(applyGroove(pattern, "house_push", 0.5), score.tuning, score.tempoBpm);
 const harmony = analyseHarmony(pushed);
 const syncopation = analyseSyncopation(pushed);
 ```
@@ -115,13 +107,16 @@ import {
 
 const lfo = lfoControl({ waveform: "triangle", freqHz: 1.5, amp: 0.8, dt: 0.02, steps: 100, phaseTurns: 0 });
 const env = adsrControl({ attackT: 0.08, decayT: 0.2, sustainT: 0.5, releaseT: 0.22, sustain: 0.6, dt: 0.02, level: 1 });
-const filtered = biquadControl(lfo, { mode: "lowpass", cutoffHz: 4.0, q: 0.707 });
+const filtered = biquadControl(lfo, { kind: "lowpass2", cutoffHz: 4.0, q: 0.707 });
 
 const traj = runOscillator({ omega0: 6.28, gamma: 0.35, dt: 0.02, x0: 1, v0: 0 }, 120);
 const spiralPts = phasePlanePoints(traj);
 
 // Bounded Hann-window radix-2 FFT (windowSize <= 2048, topK <= 4)
-const spectrum = analyzeSpectrum(rendered.samples.slice(0, 2048), {
+// For recipe 1 use rendered.samples.subarray(0,2048) and rendered.sampleRate.
+// Use a bounded view for long recordings. This example makes a reference tone.
+const samples = Float64Array.from({length:2048}, (_,i) => Math.sin(2*Math.PI*375*i/48000));
+const spectrum = analyzeSpectrum(samples, {
   sampleRateHz: 48_000,
   windowSize: 2048,
   hop: 2048,
@@ -133,20 +128,19 @@ const spectrum = analyzeSpectrum(rendered.samples.slice(0, 2048), {
 
 ## 5. Generative Graphics & Artificial Eyes (`simon-lang/baby/graphics`)
 
-Call Baby Graphics functions directly (or inside Simon programs) to build vector plates, engravings, symmetries, editable SVG, and structural visual critiques:
+Build an engraved plate and inspect the structural metrics of the resulting scene:
 
 ```js
 import { INK_FUNCTIONS } from "./dist/src/baby/graphics/ink.js";
-import { GEOMETRY_FUNCTIONS } from "./dist/src/baby/graphics/geometry.js";
 import { SVG_FUNCTIONS } from "./dist/src/baby/graphics/svg.js";
 import { EYES_FUNCTIONS } from "./dist/src/baby/graphics/eyes.js";
 
-const GFX = [...INK_FUNCTIONS, ...GEOMETRY_FUNCTIONS, ...SVG_FUNCTIONS, ...EYES_FUNCTIONS];
-const callGfx = (name, args) => GFX.find((f) => f.name === name).impl(args, { burnFuel() {} });
+const GFX = [...INK_FUNCTIONS, ...SVG_FUNCTIONS, ...EYES_FUNCTIONS];
+const callGfx = (name, args) => GFX.find((f) => f.name === name).impl(args, { burnFuel() {}, alloc() {} });
 
-const hatch = callGfx("gfx.ink_hatch", [40, 40, 240, 180, 8, 35, "#d49b38", 1.2]);
-const symmetry = callGfx("gfx.geometry_rosette", [160, 130, 72, 7, "#f4b942", 1.5]);
-const scene = { width: 320, height: 260, background: "#111318", elements: [...hatch, ...symmetry] };
+const region = [{x:40,y:40},{x:280,y:40},{x:280,y:220},{x:40,y:220}];
+const hatch = callGfx("gfx.ink_hatch", [region, 0.5, 35, 8, 1.2, 42]);
+const scene = {...hatch, background:"#f8eacb"};
 
 const svgMarkup = callGfx("gfx.scene_svg", [scene, 320, 260]);
 const eyesReport = callGfx("gfx.analyse_scene", [scene, "plate-01"]); // balance, density, overlap metrics
@@ -160,43 +154,29 @@ Bridge exact rational score events into frame-accurate visual modulation without
 
 ```js
 import { makeRat } from "./dist/src/core/rational.js";
-import { eventsForGraphicsFold } from "./dist/src/baby/sound/index.js";
+import { buildFourBarDemo, eventsForGraphicsFold } from "./dist/src/baby/sound/index.js";
 import { ANIMATION_FUNCTIONS } from "./dist/src/baby/graphics/animation.js";
 
 const foldValueFn = ANIMATION_FUNCTIONS.find((f) => f.name === "gfx.event_fold_value").impl;
+const { score } = buildFourBarDemo();
 const velocityFold = eventsForGraphicsFold(score.events, "velocity");
 
-// Sample smoothed audio-event envelope at beat 4.5 (rational 9/2) at 98 BPM, 30 fps:
-const pulseAtBeat4_5 = foldValueFn([velocityFold, makeRat(98, 1), 30, makeRat(9, 2)], { burnFuel() {} });
+// Sample the most recent velocity at beat 4.5 (rational 9/2) at the score tempo, 30 fps:
+const pulseAtBeat4_5 = foldValueFn([velocityFold, score.tempoBpm, 30, makeRat(9, 2)], { burnFuel() {} });
 ```
 
 ---
 
 ## 7. Connected Cross-Framework Patches (`simon-lang/baby/connect`)
 
-Inspect port compatibility with `describePatch`, insert explicit unit/range adapters (`bipolar_to_norm`) with `repairWires`, execute deterministically with `timestamp_gated` event delivery, and save/reopen as a portable `simon.cartridge.v1` project:
+Use a seeded four-framework patch with its own registry, connected kernels, event schedule and cartridge round trip. Inspect the Connect report and confirm that reloading gives the same media.
 
 ```js
-import {
-  connectRegistry, describePatch, repairWires, executePatch,
-  exportBabyProject, importBabyProject, runBabyProject,
-} from "./dist/src/baby/connect/index.js";
+import { runHarmonicEngravingPipeline } from "./examples/baby/harmonic_engraving/pipeline.mjs";
 
-// Inspect any patch graph for incompatible sockets and suggested adapters:
-const diagnosis = describePatch(graph, connectRegistry);
-const repaired = diagnosis.mismatches.length > 0
-  ? repairWires(graph, diagnosis.mismatches.map((m) => ({ wireId: m.wireId, adapterIds: m.suggestedAdapters })), connectRegistry)
-  : graph;
-
-const runOut = executePatch({
-  graph: repaired,
-  registry: connectRegistry,
-  kernels,
-  steps: 60,
-  dtMs: 50,
-  events: queuedEvents,
-  eventDelivery: "timestamp_gated",
-});
+const result = runHarmonicEngravingPipeline({seed:42});
+if (!result.reloadMediaMatches) throw Error("Reloaded media differs");
+const report = result.reports.connect;
 ```
 
 Run the two full 4-framework reference pipelines from the repository root:

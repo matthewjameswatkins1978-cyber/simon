@@ -1,0 +1,21 @@
+{
+  "event": "summarize",
+  "payload": {
+    "items": [
+      {
+        "name": "Ink",
+        "qty": 4,
+        "price": 3.25,
+        "active": true
+      },
+      {
+        "name": "Paper",
+        "qty": 2,
+        "price": 5.5,
+        "active": true
+      }
+    ],
+    "discount": 0.1
+  },
+  "state": null
+}

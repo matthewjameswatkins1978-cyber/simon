@@ -1,5 +1,14 @@
 {
   "format": "simon.render/1",
+  "compilerVersion": "0.1.0-exp",
+  "semanticsVersion": "simon-sem/2",
+  "frameworks": {
+    "baby.graphics": "1",
+    "std.print": "1",
+    "std.clock": "1",
+    "cap.print": "1"
+  },
+  "event": "render",
   "width": 480,
   "height": 480,
   "frames": 60,

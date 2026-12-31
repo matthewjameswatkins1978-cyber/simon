@@ -41,7 +41,19 @@
         ],
         "start": 36
       }
-    ]
+    ],
+    "readouts": {
+      "Distance apart": {
+        "precision": 8,
+        "nearZero": 1e-10
+      },
+      "Blue": {
+        "precision": 7
+      },
+      "Red": {
+        "precision": 7
+      }
+    }
   },
   "imports": [
     "baby.maths",

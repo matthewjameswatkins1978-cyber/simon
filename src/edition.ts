@@ -1,15 +1,16 @@
-import {proof} from "../exhibit/print.js";
+import {versions} from "./publication-meta.js";
+import {prepareProof} from "../exhibit/print.js";
 import {sha256Hex as hash} from "./core/hash.js";
 import {wrapSvg} from "./baby/graphics/svg.js";
 
 const size=(s:string)=>new TextEncoder().encode(s).length;
 export type Controls=Record<string,number>;
-type Options={parameters:Controls,frames:number,stepMs:number};
+type Options={event?:string;parameters:Controls,frames:number,stepMs:number};
 
 const json=(obj:unknown)=>JSON.stringify(obj,null,2)+"\n";
 
-export function printFrame(source:string,parameters:Controls,parts:string[]){
-  const r=proof(source,parameters,parts);
+export function printFrame(source:string,parameters:Controls,parts:string[],event="render"){
+  const r=prepareProof(source,event)(parameters,parts);
   if(!r.print)throw Object.assign(Error("Invalid print programme"),{diagnostics:r.diagnostics??[r.error]});
   return {width:r.print.width,height:r.print.height,svg:r.print.svg,parameters:r.parameters!};
 }
@@ -39,19 +40,19 @@ function replay(frames:string[][],step:number,width:number,height:number){
     "<style>@media (prefers-reduced-motion:no-preference){"+css.join("")+"}</style>",...groups],12000000);
 }
 
-export function edition(source:string,{parameters,frames,stepMs}:Options,still=printFrame){
+export function edition(source:string,{parameters,frames,stepMs,event="render"}:Options,still=printFrame){
   if(!Number.isInteger(frames)||frames<1||frames>120||!Number.isInteger(stepMs)||stepMs<16||stepMs>60000)
     throw Error("Use 1..120 frames and 16..60000 milliseconds per frame.");
   if(size(source)>65536)throw Error("Source exceeds 64 KiB.");
   if(frames>1&&!/^\s*\/\/\s*@print\b/.test(source))throw Error("Bake a // @print programme with a time_ms control.");
   const parts:string[][]=[[]];
-  const first=still(source,parameters,parts[0]!);
+  const first=still(source,parameters,parts[0]!,event);
   const files:Record<string,string>={"source.simon":source,"parameters.json":json(first.parameters),"artwork.svg":first.svg};
   if(frames>1&&!Object.hasOwn(first.parameters,"time_ms"))throw Error("Declare time_ms:num on the render event to bake frames.");
   let bytes=size(first.svg);
   for(let i=1;i<frames;i++){
     const layer:string[]=[];
-    const next=still(source,{...first.parameters,time_ms:(first.parameters.time_ms??0)+stepMs*i},layer);
+    const next=still(source,{...first.parameters,time_ms:(first.parameters.time_ms??0)+stepMs*i},layer,event);
     if(next.width!==first.width||next.height!==first.height)throw Error("Keep paper size constant while baking.");
     bytes+=size(next.svg);
     if(bytes>12000000)throw Error("Bake exceeds 12 MB. Use fewer frames or simpler layers.");
@@ -61,7 +62,7 @@ export function edition(source:string,{parameters,frames,stepMs}:Options,still=p
   for(const content of Object.values(files))if(/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(content))throw Error("Invalid XML control character.");
   files["proof.html"]=sheet(files);
   const sha256=Object.fromEntries(Object.entries(files).map(([k,s])=>[k,hash(s)]));
-  files["receipt.json"]=json({format:"simon.render/1",width:first.width,height:first.height,frames,stepMs,sha256});
+  files["receipt.json"]=json({format:"simon.render/1",...versions(source),event,width:first.width,height:first.height,frames,stepMs,sha256});
   return files;
 }
 

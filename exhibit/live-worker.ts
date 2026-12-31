@@ -20,16 +20,17 @@ type Job = {
   source: string;
   definitions: SessionDefinition[];
   parameters?: Record<string,number>;
+  event?:string;
 };
 
 // An authoring-only profile. Neither the public worker nor its grants are modified.
 const lineContracts = EXHIBIT_CAPABILITIES.filter(c => c.name === "gfx.segment");
 const lineManifest = createManifest(lineContracts);
 
-function plate(source: string, supplied: Record<string,number> = {}) {
+function plate(source: string, supplied: Record<string,number> = {},event="render") {
   const c = check(source, { manifest:lineManifest, libraries:[...ALL_STD_LIBRARIES,clockLibrary] });
   if (c.status !== "valid") return {status:"validation_error",diagnostics:c.diagnostics};
-  const handler = c.handlers.get("render");
+  const handler = c.handlers.get(event);
   if (!handler || handler.stateType || (handler.eventType && handler.eventType.kind !== "record")) {
     throw Error("A plate requires on render() or a numeric record event.");
   }
@@ -43,7 +44,7 @@ function plate(source: string, supplied: Record<string,number> = {}) {
       parameters[name] = value;
     }
   }
-  const result = plan(c,"render",handler.eventType ? parameters : null);
+  const result = plan(c,event,handler.eventType ? parameters : null);
   if (!result.ok) return {status:"validation_error",error:result.error};
   const host = createExhibitHost();
   const outcome = run(result,lineManifest,{
@@ -95,7 +96,7 @@ export function evaluate(job: Job) {
     const { tokens } = lex(job.source);
     if (tokens.some((t,i) => t.kind === "IDENT" && t.value === "gfx" &&
       tokens[i+1]?.kind === "DOT" && tokens[i+2]?.value === "segment" &&
-      tokens[i+3]?.kind === "LPAREN")) return plate(job.source,job.parameters);
+      tokens[i+3]?.kind === "LPAREN")) return plate(job.source,job.parameters,job.event);
   }
   const manager = createSessionManager({additionalLibraries:[BABY_MATHS_LIBRARY,BABY_CONNECT_LIBRARY,clockLibrary]});
   let sequence = 0;
@@ -165,8 +166,8 @@ export function evaluate(job: Job) {
   if (job.operation === "check") return locate(send("check", { expr }), input, definitions, expr);
   if (!expr && job.operation === "define") return { ...restored, definitions };
   const res = expr ? send("eval", { expr }) :
-    definitions.some(d => d.kind === "on" && d.name === "render")
-      ? send("plan", { event: "render", payload: null, state: null, execute: false }) : restored;
+    definitions.some(d => d.kind === "on" && d.name === (job.event??"render"))
+      ? send("plan", { event: job.event??"render", payload: job.parameters??null, state: null, execute: false }) : restored;
   if (res.status !== "ok") return locate(res, input, definitions, expr || undefined);
   if (res.actions?.length) {
     const host = createConsoleHost();

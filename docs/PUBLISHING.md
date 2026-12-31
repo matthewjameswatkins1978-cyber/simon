@@ -42,3 +42,19 @@ The [dial programme](../examples/publishing/clock.simon) declares a numeric time
 | clock.seek_ms(900,500,2000) | 2400 ms after jumping to 2000 at 500 |
 
 These are pure time mappings for composing programmes. They do not give the static image interactive transport controls. Existing public Toolglass and Greyhound players are unchanged.
+
+## Named events and tables
+
+Use `--event name` for an alternative entry point in a print, segment or console drawing. Graphics accept numeric controls via `--param` and `--params`. The default handler remains render. Examples of data exports follow.
+
+```sh
+simon render examples/interactive/camera.simon --table --param depth=8 --out optics-data
+simon render examples/w5_data_transform.simon --table --event summarize --payload '{"items":[{"name":"Ink","price":3.25,"qty":4,"active":true}],"discount":0.1}' --out billing-data
+simon verify billing-data
+```
+
+The second example uses shell quoting for a POSIX shell. In Node use `composeTable(source, {event:"summarize", payload:{items:[], discount:0}})` from `simon-lang/publish`. The [saved billing example](../examples/publishing/billing/) includes inputs, output state, rows and a receipt.
+
+Table mode accepts a pure expression, print readouts or a checked named handler with optional JSON payload and initial state (`--state`). The named data host grants only data.emit. Each emission becomes a row. Without emissions, a list produces one row per item and a single record produces one row. Nested values use JSON in CSV. Text beginning with spreadsheet formula characters is prefixed with an apostrophe in CSV. Use data.json for exact rows and result.json for the original result or returned state.
+
+New receipts include the compiler package version, language semantics version, framework contract versions and entry event. Verification replays with the installed compiler. Keep old packages intact and rebuild into a fresh directory when comparing editions produced before versioned receipts.

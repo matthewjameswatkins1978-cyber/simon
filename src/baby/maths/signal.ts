@@ -115,10 +115,16 @@ export function fft(input: readonly Complex[]): readonly Complex[] {
   return Object.freeze(out);
 }
 
+export type RealSamples = readonly number[] | Float32Array | Float64Array;
+export function isRealSamples(input: unknown): input is RealSamples {
+  return Array.isArray(input) || input instanceof Float32Array || input instanceof Float64Array;
+}
+
 /** FFT of a real signal; imaginary parts are exactly zero. */
-export function fftReal(input: readonly number[]): readonly Complex[] {
-  if (!Array.isArray(input)) fail("BAD_INPUT", "fftReal needs an array of numbers");
-  const asC: Complex[] = input.map((v, i) => {
+export function fftReal(input: RealSamples): readonly Complex[] {
+  if (!isRealSamples(input)) fail("BAD_INPUT", "fftReal needs an array of numbers");
+  if(input.length>SIGNAL_LIMITS.maxPoints)fail("SIZE_LIMIT","fftReal input exceeds the FFT limit");
+  const asC: Complex[] = Array.from(input, (v, i) => {
     if (typeof v !== "number" || !Number.isFinite(v)) fail("NON_FINITE", `values[${i}] is not finite`);
     return makeComplex(v, 0);
   });
@@ -143,8 +149,8 @@ export function ifft(input: readonly Complex[]): readonly Complex[] {
  * power-of-two length (the FFT path demands it). The convention is asserted by
  * tests against a naive O(N^2) oracle.
  */
-export function correlate(a: readonly number[], b: readonly number[]): readonly number[] {
-  if (!Array.isArray(a) || !Array.isArray(b)) fail("BAD_INPUT", "correlate needs arrays of numbers");
+export function correlate(a: RealSamples, b: RealSamples): readonly number[] {
+  if (!isRealSamples(a) || !isRealSamples(b)) fail("BAD_INPUT", "correlate needs arrays of numbers");
   const n = a.length;
   if (b.length !== n) fail("BAD_DIM", `correlate needs equal lengths, got ${n} and ${b.length}`);
   const A = fftReal(a);
@@ -165,8 +171,8 @@ export function correlate(a: readonly number[], b: readonly number[]): readonly 
  * Full linear convolution with an explicit FIR taps array (length 1..512).
  * Output length is x.length + taps.length - 1.
  */
-export function convolve(x: readonly number[], taps: readonly number[]): readonly number[] {
-  if (!Array.isArray(x) || !Array.isArray(taps)) fail("BAD_INPUT", "convolve needs arrays of numbers");
+export function convolve(x: RealSamples, taps: RealSamples): readonly number[] {
+  if (!isRealSamples(x) || !isRealSamples(taps)) fail("BAD_INPUT", "convolve needs arrays of numbers");
   const n = x.length;
   const m = taps.length;
   if (n < 1 || m < 1) fail("BAD_INPUT", "convolve needs non-empty inputs");
@@ -198,8 +204,8 @@ export function convolve(x: readonly number[], taps: readonly number[]): readonl
  * Causal moving average with an honest warm-up edge: the divisor is the
  * actual window length min(i + 1, w), so early outputs are true means.
  */
-export function movingAverage(x: readonly number[], window: number): readonly number[] {
-  if (!Array.isArray(x)) fail("BAD_INPUT", "movingAverage needs an array of numbers");
+export function movingAverage(x: RealSamples, window: number): readonly number[] {
+  if (!isRealSamples(x)) fail("BAD_INPUT", "movingAverage needs an array of numbers");
   if (!Number.isInteger(window) || window < 2 || window > x.length) fail("BAD_WINDOW", `window must be an integer in [2, n], got ${window}`);
   const n = x.length;
   if (n < 2) fail("BAD_INPUT", "movingAverage needs at least 2 values");
@@ -223,8 +229,8 @@ export function movingAverage(x: readonly number[], window: number): readonly nu
 /**
  * One-pole exponential smoothing; alpha = 1 returns x unchanged.
  */
-export function expSmooth(x: readonly number[], alpha: number): readonly number[] {
-  if (!Array.isArray(x)) fail("BAD_INPUT", "expSmooth needs an array of numbers");
+export function expSmooth(x: RealSamples, alpha: number): readonly number[] {
+  if (!isRealSamples(x)) fail("BAD_INPUT", "expSmooth needs an array of numbers");
   if (typeof alpha !== "number" || !(alpha > 0) || alpha > 1 || !Number.isFinite(alpha)) {
     fail("BAD_ALPHA", `alpha must be in (0, 1], got ${alpha}`);
   }

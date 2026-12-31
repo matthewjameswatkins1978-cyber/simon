@@ -45,3 +45,17 @@ For example, pipe normalised values through `connect.route(56,346,1,0)` to get v
 - Read states.json to inspect defaults, imports, input combinations and full-precision measurements without a browser. The player rounds only the visible readouts.
 - Inside the figure, call `window.simonFigure.describe()`, `read()`, `set({rate:4,steps:36})`, `play()`, `pause()` or `reset()`. A change emits simonchange with the current state on the figure window. Unknown values are rejected before mutation. A sandboxed parent cannot directly script the figure.
 - These are bounded simulations sampled ahead of time. Sliders select listed values. Change the SIMON source and rebuild for a new range, equation or continuous input model.
+
+## Responsive embeds and readouts
+
+Copy figure.html and embed.js together for a magazine column. Use the markup in embed.html or the CLI's embed field. If the files live in a subdirectory, update both paths. The script belongs immediately after its iframe. It accepts a height only from that frame's window, without same-origin access. The initial height is a fallback. The child reports changes to its actual content height, including on phone rotation. Only the height and message type cross the sandbox. A standalone figure needs no parent script.
+
+Add an optional readouts object to the second-line JSON, keyed by the exact measurement label.
+
+```json
+{"readouts":{"Distance":{"unit":"cm","precision":3,"nearZero":0.00001}}}
+```
+
+Precision means decimal places from 0 to 15. A nonnegative nearZero threshold displays a value as zero when its absolute magnitude is at or below the threshold. Other values still round to the chosen precision. Without a precision setting the display uses five significant digits. The tooltip, read() API, states.json and states.csv retain the original numbers. The CSV distinguishes parameter and readout columns with prefixes. Use the JSON for the unit metadata.
+
+Use `--event focus` for a handler named focus instead of render. For example, a camera with an `on focus` handler can produce a still, a table of its readouts or a complete interactive edition with the same source.

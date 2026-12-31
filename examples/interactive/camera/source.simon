@@ -1,5 +1,5 @@
 // @print
-// @figure {"title":"The world upside down","question":"What happens when you move the screen away from a pinhole?","caption":"Follow the two rays from the red tip and blue foot of the arrow. They cross at the pinhole. Double the screen distance and the inverted image doubles in height.","alt":"A red and blue arrow projects through a pinhole onto a screen. Rays show the inversion.","stepMs":450,"controls":[{"name":"distance","label":"Object distance (cm)","values":[18,20,22,24,26,28],"start":24},{"name":"depth","label":"Screen distance (cm)","values":[4,6,8,10,12,14,16,18,20,22,24,26,28],"start":18}]}
+// @figure {"title":"The world upside down","question":"What happens when you move the screen away from a pinhole?","caption":"Follow the two rays from the red tip and blue foot of the arrow. They cross at the pinhole. Double the screen distance and the inverted image doubles in height.","alt":"A red and blue arrow projects through a pinhole onto a screen. Rays show the inversion.","stepMs":450,"controls":[{"name":"distance","label":"Object distance (cm)","values":[18,20,22,24,26,28],"start":24},{"name":"depth","label":"Screen distance (cm)","values":[4,6,8,10,12,14,16,18,20,22,24,26,28],"start":18}],"readouts":{"Magnification":{"precision":2,"unit":"x"},"Tip to centre":{"unit":"cm","precision":2}}}
 on render(e:{distance:num,depth:num}) -> list<action> {
   let x=390-e.distance*11
   let y=390+e.depth*11
@@ -32,6 +32,6 @@ on render(e:{distance:num,depth:num}) -> list<action> {
       scene.circle(y,foot,11*scale,"#79cce8","none"),
       scene.polygon(print.points([y,tip,y+24*scale,tip-40*scale,y-24*scale,tip-40*scale]),"#ff7747","none")
     ])),
-    print.readout("Magnification",scale),print.readout("Tip to centre (cm)",148*scale/11)
+    print.readout("Magnification",scale),print.readout("Tip to centre",148*scale/11)
   ]
 }

@@ -1,5 +1,16 @@
 {
   "format": "simon.figure/1",
+  "compilerVersion": "0.1.0-exp",
+  "semanticsVersion": "simon-sem/2",
+  "frameworks": {
+    "baby.maths": "1",
+    "baby.connect": "1",
+    "baby.graphics": "1",
+    "std.print": "1",
+    "std.clock": "1",
+    "cap.print": "1"
+  },
+  "event": "render",
   "width": 780,
   "height": 420,
   "states": 90,
@@ -8,10 +19,13 @@
     "baby.connect"
   ],
   "sha256": {
-    "source.simon": "ee34b0f42dcff3e8642a209bbfc6823139b0014186e3f6fd82c118b623d3129f",
+    "source.simon": "3562b078f0a7dfdd44e8ab1faa66d5d357511121b808b2f1c62207071baff455",
     "parameters.json": "36577634e8d3239e29949f438af3192401ff6689095b29f477d4cf6b0da14338",
     "artwork.svg": "fde1554195fb6ae0fe4a7124556451d735fd25376d864835eafd9649e995a828",
-    "figure.html": "3861ab9a130da90f56ac1187297a77752ee717b0b27a6bd64bbf50df854adc30",
-    "states.json": "767fbff38ce10324eadc7ea3e2ea532519f53ce786afa188bc28bbdd4f65f8aa"
+    "figure.html": "8c22e226faff7159869ebdf76d5d87c0c600f34c55f3ef794c7207882ac2056c",
+    "embed.js": "a090068e98b3f4b80dec0c7f707f8313b3909115071af7f4f681c8521a5e9e01",
+    "embed.html": "ef97904dc976358cc4f4ef8fc25fa3706e9ebfd1fe629e1dc4cca1ba9ca8cf8f",
+    "states.csv": "7a3e5248c4fb94f4d3cf8e82d7d5ec50445aae5f367ce05f875c1c1fb9203d1a",
+    "states.json": "cac931d7c19c0b3b5d583e61d9a381bec2e68e22f87a47862a42becad6c997ed"
   }
 }
