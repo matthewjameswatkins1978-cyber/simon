@@ -261,7 +261,7 @@ try {
     report.darkroom={recipes:drcatalogue.examples.length,operations:drcatalogue.contracts.length};
     async function checkMaths(){
       const mathEntries=(await ask({operation:"catalog"})).filter(c=>c.module==="baby.maths");
-      if(mathEntries.length<24 || mathEntries.some(c=>!c.exampleIds?.length || !c.contract?.paramConstraints))
+      if(mathEntries.length<28 || mathEntries.some(c=>!c.exampleIds?.length || !c.contract?.paramConstraints))
         throw Error("Missing Maths metadata");
       const mathList=list.filter(e=>e.id.startsWith("maths_"));
       const mathTimes=[];
@@ -272,13 +272,15 @@ try {
         if(p.status!=="ok" || rev!==(await state()).revision)throw Error("Preview "+item.id);
         const run=await ask({operation:"run",source});
         if(run.status!=="ok" || JSON.stringify(run.value)!==JSON.stringify(p.value))throw Error("Run "+item.id);
-        if(item.id==="maths_pulse"){
+        if(item.id==="maths_chorus"){
+          if((await state()).notes!==40 || run.actions.length!==80)throw Error("Choir score");
+        }else if(item.id==="maths_pulse"){
           if((await state()).notes!==16 || run.actions.length!==48)throw Error("Feedback score");
         }else if(document.querySelector("#stage pre")?.textContent!==JSON.stringify(run.value,null,2))throw Error("Data "+item.id);
         if(run.value?.plot){
           const toggle=document.getElementById("plotView");
           const svg=simon.svg();
-          if(toggle.hidden || !svg.includes("path") || !svg.includes(run.value.title))throw Error("Plot "+item.id);
+          if(toggle.hidden || !svg.includes("path") && run.value.plot!=="field" || !svg.includes(run.value.title))throw Error("Plot "+item.id);
           const meta=await ask({operation:"plotInfo"});
           if(!meta.formats[run.value.plot] || meta.view!=="plot")throw Error("Missing format");
           await ask({operation:"plotView",source:"data",expectedRevision:run.revision});
@@ -331,7 +333,7 @@ try {
     assert.deepEqual(trial,{count:90,distinct:8,repeat:true});
   }
   console.log(JSON.stringify(result));
-  assert.ok(result.maths.recipes>=27);
+  assert.ok(result.maths.recipes>=33);
   assert.equal(result.studies.count,35);assert.equal(result.moth,722);
   assert.deepEqual(result.prints,[[769,8],[1646,15],[609,13],[800,8]]);
   assert.deepEqual(result.plate,[144,true,2]);

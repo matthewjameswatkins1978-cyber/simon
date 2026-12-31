@@ -1,0 +1,15 @@
+// The gathering choir
+// cing between two voices. As alignment increases the voices approach unison.
+fn duet(i: num, values: list<num>) -> list<action> {
+  let unity = at(values,i * 12)
+  let x = 16 + i * 15
+  let y = 95 * (1 - unity)
+  [console.draw_circle(x,110 - y,4,"#80ecd9"),
+   console.draw_circle(x,110 + y,4,"#ffb567"),
+   console.play_tone(220,1,8,"sine",0.16),
+   console.play_tone(220 + 110 * (1 - unity),1,8,"sine",0.16)]
+}
+
+let group = maths.dyn_synchrony([1,1.15,0.9,1.08,0.94,1.12],[0,1,2,3,4,5],1.4,0.04,240)
+
+0..20 |> map_ctx(group.order, duet) |> flatten()

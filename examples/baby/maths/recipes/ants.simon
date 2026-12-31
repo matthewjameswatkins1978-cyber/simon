@@ -1,0 +1,6 @@
+// A fork in the trail
+// s. Scent fades after each choice. Compare seeds 2 and 3 with equal rewards.
+let colony = maths.eco_trails(6,180,0.18,1)
+
+{ plot: "series", title: "A fork in the trail", a: colony.probability,
+  b: colony.share, labelA: "Chance of A", labelB: "Visits to A" }

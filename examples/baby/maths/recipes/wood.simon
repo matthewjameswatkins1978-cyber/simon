@@ -1,0 +1,6 @@
+// After the lightning
+// tes can regrow. Change the step count to see the same wood at another time.
+let wood = maths.eco_forest(7,22,0.12,0.006)
+
+{ plot: "field", palette: "forest", title: "After the lightning",
+  rows: wood.rows, trees: wood.cover, burning: wood.fire }

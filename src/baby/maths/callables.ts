@@ -28,6 +28,7 @@
 // Zero runtime dependencies. Browser + Node pure: no node:* imports, no eval,
 // no Function, no dynamic code generation.
 
+import { trails, flock, forest, pigment } from "./ecology.js";
 import { logistic, lorenz, cells, synchrony } from "./dynamics.js";
 import { binomial, simulateBinomial, bootstrapMean, markov } from "./probability.js";
 import { DataBoundaryError } from "../../core/data.js";
@@ -279,6 +280,96 @@ const precharge = (ctx: PureFnContext, fuel: number, alloc: number): void => {
 };
 
 export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
+  {
+    name: "maths.eco_trails", library: "baby.maths", version: "1",
+    params: [
+      { name: "seed", type: TYPE_NUM },
+      { name: "steps", type: TYPE_NUM },
+      { name: "evaporation", type: TYPE_NUM },
+      { name: "reward", type: TYPE_NUM }
+    ],
+    returnType: typeRecord({
+      share: typeList(TYPE_NUM), probability: typeList(TYPE_NUM), visits: TYPE_NUM, steps: TYPE_NUM, seed: TYPE_NUM
+    }),
+    summary: "Two routes with squared scent reinforcement. Chance of route A before each choice and cumulative share after it. Reward for B is one.",
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const seed = asNum(args[0], "seed");
+      const steps = asNum(args[1], "steps");
+      const evaporation = asNum(args[2], "evaporation");
+      const reward = asNum(args[3], "reward");
+      const n = metered(steps,1,512);
+      if (n) precharge(ctx, 32+8*n, 4*n+12);
+      return rec({ ...trails(seed, steps, evaporation, reward) });
+    },
+  },
+  {
+    name: "maths.eco_flock", library: "baby.maths", version: "1",
+    params: [
+      { name: "seed", type: TYPE_NUM },
+      { name: "birds", type: TYPE_NUM },
+      { name: "steps", type: TYPE_NUM },
+      { name: "alignment", type: TYPE_NUM },
+      { name: "radius", type: TYPE_NUM }
+    ],
+    returnType: typeRecord({
+      xs: typeList(TYPE_NUM), ys: typeList(TYPE_NUM), birds: TYPE_NUM, steps: TYPE_NUM, seed: TYPE_NUM, order: typeList(TYPE_NUM)
+    }),
+    summary: "Local alignment, cohesion and avoidance on a unit torus. Time-major positions and heading agreement include frame zero.",
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const seed = asNum(args[0], "seed");
+      const birds = asNum(args[1], "birds");
+      const steps = asNum(args[2], "steps");
+      const alignment = asNum(args[3], "alignment");
+      const radius = asNum(args[4], "radius");
+      const n = metered(steps,1,128);
+      if (n && birds>=2 && birds<=24 && birds*birds*n<=18000) precharge(ctx, 32+2*n*birds*birds+10*birds, 6*n*birds+10*birds+20);
+      return rec({ ...flock(seed, birds, steps, alignment, radius) });
+    },
+  },
+  {
+    name: "maths.eco_forest", library: "baby.maths", version: "1",
+    params: [
+      { name: "seed", type: TYPE_NUM },
+      { name: "steps", type: TYPE_NUM },
+      { name: "growth", type: TYPE_NUM },
+      { name: "lightning", type: TYPE_NUM }
+    ],
+    returnType: typeRecord({
+      rows: typeList(TYPE_TEXT), cover: typeList(TYPE_NUM), fire: typeList(TYPE_NUM), seed: TYPE_NUM, steps: TYPE_NUM
+    }),
+    summary: "24 by 16 toroidal forest. Empty cells regrow, fire consumes trees in one tick. Final rows encode empty 0, tree 1, fire 2.",
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const seed = asNum(args[0], "seed");
+      const steps = asNum(args[1], "steps");
+      const growth = asNum(args[2], "growth");
+      const lightning = asNum(args[3], "lightning");
+      const n = metered(steps,1,22);
+      if (n) precharge(ctx, 32+2*384*(n+1), 384*(n+1)+5*n+60);
+      return rec({ ...forest(seed, steps, growth, lightning) });
+    },
+  },
+  {
+    name: "maths.eco_pigment", library: "baby.maths", version: "1",
+    params: [
+      { name: "seed", type: TYPE_NUM },
+      { name: "steps", type: TYPE_NUM },
+      { name: "feed", type: TYPE_NUM },
+      { name: "loss", type: TYPE_NUM }
+    ],
+    returnType: typeRecord({
+      rows: typeList(TYPE_TEXT), values: typeList(TYPE_NUM), mean: typeList(TYPE_NUM), seed: TYPE_NUM, steps: TYPE_NUM
+    }),
+    summary: "Gray-Scott unit-step stencil on a 40 by 24 torus. Final B values in row order, quantised hex rows, mean B from step zero.",
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const seed = asNum(args[0], "seed");
+      const steps = asNum(args[1], "steps");
+      const feed = asNum(args[2], "feed");
+      const loss = asNum(args[3], "loss");
+      const n = metered(steps,1,42);
+      if (n) precharge(ctx, 32+960*(n+1), 2*n+1100);
+      return rec({ ...pigment(seed, steps, feed, loss) });
+    },
+  },
   {
     name: "maths.dyn_logistic", library: "baby.maths", version: "1",
     params: [
@@ -1076,6 +1167,34 @@ const overlay = (
   });
 
 export const MATHS_CALLABLE_OVERLAYS: Readonly<Record<string, ContractOverlay>> = Object.freeze({
+  "maths.eco_trails": overlay(
+    ["evaluator"], ["Two routes with squared scent reinforcement. Chance of route A before each choice and cumulative share after it. Reward for B is one.", "Replayable seeded simulation"],
+    "linear", "steps work units, fuel 32+8*n with n=steps", "at most 513 time samples",
+    { seed: "integer 0..4294967295", steps: "integer 1..512", evaporation: "0..1", reward: "0..4" },
+    { seed: ["integer 0..4294967295"], steps: ["integer 1..512"], evaporation: ["0..1"], reward: ["0..4"] },
+    "Use the same seed for controlled comparisons."
+  ),
+  "maths.eco_flock": overlay(
+    ["evaluator"], ["Local alignment, cohesion and avoidance on a unit torus. Time-major positions and heading agreement include frame zero.", "Replayable seeded simulation"],
+    "linear", "birds squared times steps work units, fuel 32+2*n*birds*birds+10*birds with n=steps", "at most 129 time samples",
+    { seed: "integer 0..4294967295", birds: "integer 2..24, birds squared times steps <= 18000", steps: "integer 1..128", alignment: "0..1", radius: "0 < radius <= 0.5" },
+    { seed: ["integer 0..4294967295"], birds: ["integer 2..24, birds squared times steps <= 18000"], steps: ["integer 1..128"], alignment: ["0..1"], radius: ["0 < radius <= 0.5"] },
+    "Use the same seed for controlled comparisons."
+  ),
+  "maths.eco_forest": overlay(
+    ["evaluator"], ["24 by 16 toroidal forest. Empty cells regrow, fire consumes trees in one tick. Final rows encode empty 0, tree 1, fire 2.", "Replayable seeded simulation"],
+    "linear", "384 times (steps + 1) work units, fuel 32+2*384*(n+1) with n=steps", "at most 23 time samples",
+    { seed: "integer 0..4294967295", steps: "integer 1..22", growth: "0..1", lightning: "0..1" },
+    { seed: ["integer 0..4294967295"], steps: ["integer 1..22"], growth: ["0..1"], lightning: ["0..1"] },
+    "Use the same seed for controlled comparisons."
+  ),
+  "maths.eco_pigment": overlay(
+    ["evaluator"], ["Gray-Scott unit-step stencil on a 40 by 24 torus. Final B values in row order, quantised hex rows, mean B from step zero.", "Replayable seeded simulation"],
+    "linear", "960 times (steps + 1) work units, fuel 32+960*(n+1) with n=steps", "at most 43 time samples",
+    { seed: "integer 0..4294967295", steps: "integer 1..42", feed: "0..0.1", loss: "0..0.1" },
+    { seed: ["integer 0..4294967295"], steps: ["integer 1..42"], feed: ["0..0.1"], loss: ["0..0.1"] },
+    "Use the same seed for controlled comparisons."
+  ),
   "maths.dyn_logistic": overlay(
     ["evaluator"], ["Iterate x = rate*x*(1-x). Index zero holds the initial value.", "Deterministic bounded evolution"],
     "linear", "32 + 4*n where n = steps", "at most 1025 samples per trace",

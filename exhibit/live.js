@@ -307,6 +307,8 @@ async function request({operation="eval",source:text="",expectedRevision,edits,v
   }
   if (operation === "plotInfo") return {
     formats:{
+      field:{required:["rows","palette"],palettes:["forest","pigment"],exampleId:"maths_wood"},
+      flock:{required:["birds","x","y"],order:"time-major, unit coordinates",exampleId:"maths_murmuration"},
       series:{required:["a"],optional:["b","labelA","labelB"],exampleId:"maths_twins"},
       orbit:{required:["x","y"],optional:["labelA","labelB"],exampleId:"maths_wings"},
       cells:{required:["rows"],optional:["rule"],exampleId:"maths_loom90"}
