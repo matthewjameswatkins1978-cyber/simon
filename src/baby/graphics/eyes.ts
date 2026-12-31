@@ -41,9 +41,9 @@ interface SceneRec {
   elements: ReadonlyArray<Record<string, unknown>>;
 }
 
-interface BBox { x1: number; y1: number; x2: number; y2: number }
+export interface BBox { x1: number; y1: number; x2: number; y2: number }
 
-function elBox(e: ElRec): BBox {
+export function elBox(e: ElRec): BBox {
   if (e.shape === "line") {
     return {
       x1: Math.min(e.x1, e.x2), y1: Math.min(e.y1, e.y2),

@@ -18,6 +18,40 @@ Open [the example proof](../examples/publishing/tide-dial/proof.html) locally. T
 
 Use CSS width 1em for a drop cap or 100% for a full column. Embed as an image so the media queries follow the drawing's viewport. The animated SVG reuses matching layers. CSS selects precomputed frames, with the first frame as a static fallback for reduced motion or viewers without CSS animation. No scripting, network fetches or SIMON runtime in the image. The browser still draws the vectors. In email clients that block SVG, use a separately exported raster fallback.
 
+## Offline print plates
+
+[Three studies in counter-rotation](../examples/publishing/rotations.simon) imports a [wheel](../examples/publishing/components/workshop/wheel.simon) three times with different twists and line densities. Run from the checkout.
+
+![Three studies in counter-rotation](../examples/publishing/rotations.png)
+
+```sh
+simon render --describe scene.
+simon render examples/publishing/rotations.simon --module-dir examples/publishing/components --dry-run
+simon render examples/publishing/rotations.simon --module-dir examples/publishing/components --preview phone --layer Meridian --out centre
+simon render examples/publishing/rotations.simon --module-dir examples/publishing/components --svg-size 1500x500 --png 3000x1000 --out rotations
+simon verify rotations
+```
+
+Use a fresh destination each time. Open `rotations/proof.html` to compare a 1440 px cover, 680 px article column and 360 px phone and follow the named links to individual layers without another compile. A separate `--preview cover|column|phone` writes only the selected proof image as `preview.svg` with its inputs, budget and receipt. It runs the full composition so shared work and limits are checked. It skips the PNG and separate layer files. The default proof directory is distinct from the final edition. Use `--layer` with a proof and omit both options for the final plate.
+
+- `print.paper(3000,1000,"#f6e9c8")` sets logical units. `--view-box 1000,0,1000,1000` crops to the middle wheel. `--svg-size 600x600` sets its intrinsic display size. Omitted dimensions default to the paper. SVG fits the viewBox proportionally.
+- `--png 3000x1000` rasterises the viewBox at the requested resolution using local Chrome, Edge or Chromium (or set `CHROME_PATH`). Only this option needs a browser. Maximum 8192 per side and 8,388,608 pixels, or 32 MiB of raw RGBA. Browser, encoding and other process memory are additional. Fonts and encoders vary by machine. Verification compares the archived PNG dimensions and digest, without re-encoding.
+- `--module-dir` grants local lookup under that root. Alternatively use `--module workshop.wheel=examples/publishing/components/workshop/wheel.simon`. Keep imported modules pure. The plate receipt embeds resolved source, SHA-256 and version (the content digest when no version was supplied). Verification uses only those pins. Treat the receipt as source code when sharing.
+- `simon.plate/1` identifies the compiler by a SHA-256 of the compiled CLI and publishing import graph with normalised newlines. Archive the matching compiler build with the edition. The digest identifies it but cannot recover it. A changed build fails byte comparison. Existing animation, figure and table receipts retain their own formats.
+- `simon render --describe` lists functions with module, signature, example and example kind. A programme runs as supplied. An expression fits the right side of a binding in a print event. Filter by prefix or try `simon render --describe scene.circel` for suggestions.
+- `budget.json` reports total fuel and allocation counts, the 16 most costly functions by inclusive fuel (nested costs overlap), and layer marks, path points, SVG bytes and transformed bounds before clipping. Text bounds are approximate. Allocation counts measure SIMON work, not heap bytes. The JSON dry run gives the budget without writing files.
+
+| Offline still limit | Standard | Trusted heavy print |
+| --- | ---: | ---: |
+| Fuel | 1,500,000 | 6,000,000 |
+| Allocations | 80,000 | 320,000 |
+| Actions including paper | 33 | 97 |
+| Action payload bytes | 2,000,000 | 8,000,000 |
+| Marks | 3,500 | 10,000 |
+| SVG characters | 1,300,000 | 5,000,000 |
+
+For trusted local stills only, add `--heavy-print` to both render and verify. Neither mode raises the 500 marks per layer, 256 points per mark, absolute coordinate bound of 100,000, 16,384 paper or SVG side limit, or PNG budget. These options grant no authority to a reader, interactive figure or animation.
+
 ## For agents and build scripts
 
 - `simon render --describe` gives JSON signatures for the print profile, limits and usage. A render returns JSON with resolved parameters, dimensions, file sizes for the chosen image, an embed template and verification arguments. Fill in meaningful alt text.
@@ -28,7 +62,7 @@ Use CSS width 1em for a drop cap or 100% for a full column. Embed as an image so
 
 ## Authoring
 
-Ordinary console drawings, scene values and segment plates can be stills. For mixed layers start with `// @print` and `print.paper`. Interleave console.draw_circle, console.draw_rect and console.draw_line with print.layer, print.mask and print.detail. The last takes a name, scene and minimum visible width in CSS pixels. The layer is hidden at smaller sizes, so its geometry still counts toward the budget. Use named scene layers for large batches. A sheet has at most 32 layers, 500 marks per layer and 3,500 marks in total.
+Ordinary console drawings, scene values and segment plates can be stills. For mixed layers start with `// @print` and `print.paper`. Interleave console.draw_circle, console.draw_rect and console.draw_line with print.layer, print.mask and print.detail. The last takes a name, scene and minimum visible width in CSS pixels. The layer is hidden at smaller sizes, so its geometry still counts toward the budget. Use named scene layers for large batches. A standard sheet has at most 32 layers, 500 marks per layer and 3,500 marks in total.
 
 The [dial programme](../examples/publishing/clock.simon) declares a numeric time_ms event field. Baking samples it at start + frame index times stepMs. Use 1 to 120 frames at 16 to 60,000 ms intervals, a constant paper size and up to 12 MB of sampled SVG. A 60-frame cycle at 200 ms lasts 12 seconds. It is simulated time, independent of the wall clock.
 

@@ -5,7 +5,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { check, DEFAULT_LIMITS, format, inspect, isValidModuleId, ModuleResolver, patchNode, plan } from "./core/index.js";
+import { check, DEFAULT_LIMITS, format, inspect, patchNode, plan } from "./core/index.js";
 import { EXHIBIT_MANIFEST } from "./host/exhibit-capabilities.js";
 import { REFERENCE_MANIFEST } from "./host/reference-capabilities.js";
 import { createDefaultEcosystem, validateLibraryEcosystem } from "./library/index.js";
@@ -29,69 +29,7 @@ function flags(name: string): string[] {
   return out;
 }
 
-function createOfflineCliModuleResolver(dirs: readonly string[], explicitPairs: readonly string[]): ModuleResolver | undefined {
-  if (dirs.length === 0 && explicitPairs.length === 0) return undefined;
-  const explicit = new Map<string, string>();
-  for (const pair of explicitPairs) {
-    const eq = pair.indexOf("=");
-    if (eq > 0) {
-      const id = pair.slice(0, eq);
-      const file = pair.slice(eq + 1);
-      if (isValidModuleId(id) && file.length > 0) {
-        explicit.set(id, path.resolve(file));
-      }
-    }
-  }
-  const resolvedDirs = dirs.map((d) => path.resolve(d));
-  return {
-    resolve(moduleId: string) {
-      if (!isValidModuleId(moduleId)) return null;
-      const expPath = explicit.get(moduleId);
-      if (expPath && fs.existsSync(expPath)) {
-        const st = fs.statSync(expPath);
-        if (st.isFile()) {
-          if (st.size > DEFAULT_LIMITS.maxSourceBytes) {
-            return {
-              moduleId,
-              source: "",
-              error: {
-                code: "SOURCE_TOO_LARGE",
-                message: `Module '${moduleId}' file size (${st.size} bytes) exceeds maxSourceBytes (${DEFAULT_LIMITS.maxSourceBytes})`,
-              },
-            };
-          }
-          return { moduleId, source: fs.readFileSync(expPath, "utf8") };
-        }
-      }
-      const relSlash = `${moduleId.split(".").join(path.sep)}.simon`;
-      const relUnderscore = `${moduleId.split(".").join("_")}.simon`;
-      const relDot = `${moduleId}.simon`;
-      for (const dir of resolvedDirs) {
-        for (const rel of [relSlash, relUnderscore, relDot]) {
-          const candidate = path.resolve(dir, rel);
-          if (!candidate.startsWith(dir + path.sep) && candidate !== dir) continue;
-          if (fs.existsSync(candidate)) {
-            const st = fs.statSync(candidate);
-            if (st.isFile()) {
-              if (st.size > DEFAULT_LIMITS.maxSourceBytes) {
-                return {
-                  moduleId,
-                  source: "",
-                  error: {
-                    code: "SOURCE_TOO_LARGE",
-                    message: `Module '${moduleId}' file size (${st.size} bytes) exceeds maxSourceBytes (${DEFAULT_LIMITS.maxSourceBytes})`,
-                  },
-                };
-              }
-              return { moduleId, source: fs.readFileSync(candidate, "utf8") };
-            }
-          }
-        }
-      }
-      return null;
-    },
-  };
-}
+import {createOfflineCliModuleResolver} from "./local-modules.js";
 
 const cmd = process.argv[2];
 const filePath = process.argv[3];
@@ -102,7 +40,7 @@ if (cmd === "render" || cmd === "verify") {
     const {publish}=await import("./publish.js");
     console.log(JSON.stringify(publish(cmd,process.argv.slice(3))));
   } catch (error) {
-    console.error(JSON.stringify({status:"error",message:error instanceof Error?error.message:String(error),diagnostics:(error as {diagnostics?:unknown})?.diagnostics}));
+    console.error(JSON.stringify({status:"error",message:error instanceof Error?error.message:String(error),budget:(error as {budget?:unknown})?.budget,diagnostics:(error as {diagnostics?:unknown})?.diagnostics}));
     process.exitCode=1;
   }
 } else if (cmd === "doctor") {
@@ -180,7 +118,7 @@ const source = fs.readFileSync(filePath, "utf8");
 const useStd = process.argv.includes("--std");
 const useExhibit = process.argv.includes("--exhibit");
 const profile = (cmd==="check" || cmd==="inspect") && !useExhibit && /^\s*\/\/\s*@print\b/.test(source)
-  ? (await import("../exhibit/print.js")).checkPrint(source) : undefined;
+  ? (await import("../exhibit/print.js")).checkPrint(source,{offline:true,moduleResolver}) : undefined;
 const checked = profile?.checked ?? check(source, {
   manifest: useExhibit ? EXHIBIT_MANIFEST : REFERENCE_MANIFEST,
   libraries: useStd ? ALL_STD_LIBRARIES : [],

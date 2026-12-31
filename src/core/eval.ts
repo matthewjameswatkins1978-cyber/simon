@@ -392,7 +392,8 @@ export function plan(
           throw e;
         }
       } catch (e) {
-        if (e instanceof EvalError || e instanceof DataBoundaryError) throw e;
+        if (e instanceof EvalError) throw e;
+        if (e instanceof DataBoundaryError) throw new EvalError(e.code, e.message, span);
         throw new EvalError("PURE_LIB_ERROR", e instanceof Error ? e.message : String(e), span);
       }
     };

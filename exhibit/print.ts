@@ -150,8 +150,25 @@ export function printImports(source:string){
   return optional.filter(lib=>lib.functions.some(fn=>calls.has(fn.name)));
 }
 const limits={maxFuel:1500000,maxAllocations:80000,maxActions:33,maxActionPayloadBytes:2000000,maxAstNodes:6000};
+export const offlineLimits={...limits,maxFuel:6000000,maxAllocations:320000,maxActions:97,maxActionPayloadBytes:8000000,maxTotalAstNodes:16000,maxAstNodes:12000};
+export interface PrintSettings {
+  offline?:boolean; heavy?:boolean;
+  moduleResolver?:import("../src/core/index.js").ModuleResolver;
+  hook?:import("../src/core/types.js").PlanComputeHook;
+  begin?:(name:string,metrics:unknown)=>void;
+  observe?:(name:string,scene:SceneRec,mask:unknown,part:string)=>void;
+}
+const largeManifest=createManifest(contracts.map(c=>["print.paper","print.detail"].includes(c.name)?
+  {...c,parameters:c.parameters.map(p=>p.max===1600?{...p,max:16384}:p)}:c));
 const compact=(type: typeof TYPE_NUM):string=>type===TYPE_SCENE?"Scene":type===TYPE_SCENE_EL?"Mark":
   type.kind==="list"?"list<"+compact(type.item)+">":typeToString(type).replaceAll(typeToString(TYPE_SCENE),"Scene");
+export function printArguments(name:string){
+  for(const lib of [stock,tools,clockLibrary,...optional]){
+    const fn=lib.functions.find(f=>f.name===name);
+    if(fn)return fn.params.map(p=>p.name);
+  }
+  return contracts.find(c=>c.name===name)!.parameters.map(p=>p.name);
+}
 export const printCatalog = [
   ...[stock,tools,clockLibrary,...optional].flatMap(l=>l.functions.map(f=>({name:f.name,profile:"print",exampleId:studies.find(a=>a.name===f.name)?.id,summary:f.summary,version:f.version,module:l.id,
     signature:f.name+"("+f.params.map(p=>p.name+": "+compact(p.type)).join(", ")+") -> "+compact(f.returnType)}))),
@@ -159,23 +176,27 @@ export const printCatalog = [
     signature:c.name+"("+c.parameters.map(p=>p.name+": "+compact(p.type)).join(", ")+") -> action"}))
 ];
 
-export function checkPrint(source:string){
+export function checkPrint(source:string,settings:PrintSettings={}){
   const extra=printImports(source);
-  return {checked:check(source,{manifest,libraries:[...libraries,...extra],limits}),imports:extra.map(l=>l.id)};
+  if(settings.heavy&&!settings.offline)throw Error("Heavy print is offline only");
+  const profile=settings.offline?largeManifest:manifest;
+  const policy=settings.heavy?offlineLimits:limits;
+  return {checked:check(source,{manifest:profile,libraries:[...libraries,...(settings.moduleResolver?optional:extra)],limits:policy,moduleResolver:settings.moduleResolver}),imports:extra.map(l=>l.id),profile,policy};
 }
 
 export function proof(source:string,supplied:Record<string,number>={},parts?:string[]){
   return prepareProof(source)(supplied,parts);
 }
 
-export function prepareProof(source:string,event="render"){
-  const {checked:c,imports}=checkPrint(source);
+export function prepareProof(source:string,event="render",settings:PrintSettings={}){
+  const config=checkPrint(source,settings);
   const initial=defaults(source);
-  return (supplied:Record<string,number>,parts?:string[])=>renderProof(c,imports,initial,supplied,event,parts);
+  return (supplied:Record<string,number>,parts?:string[])=>renderProof(config,settings,initial,supplied,event,parts);
 }
 
-function renderProof(c:ReturnType<typeof check>,imports:string[],initial:Record<string,number>,
+function renderProof(config:ReturnType<typeof checkPrint>,settings:PrintSettings,initial:Record<string,number>,
     supplied:Record<string,number>,event:string,parts?:string[]){
+  const {checked:c,imports,profile,policy}=config;
   if(c.status!=="valid")return {status:"validation_error",diagnostics:c.diagnostics};
   const handler=c.handlers.get(event);
   if(!handler)throw Error("Unknown event "+event+". Available: "+[...c.handlers.keys()].join(", "));
@@ -194,18 +215,19 @@ function renderProof(c:ReturnType<typeof check>,imports:string[],initial:Record<
   for(const key of [...Object.keys(initial),...Object.keys(supplied)]){
     if(!Object.hasOwn(parameters,key))throw Error("Unknown control "+key+". Available: "+Object.keys(parameters).join(", "));
   }
-  const p=plan(c,event,handler.eventType?parameters:null);
-  if(!p.ok)return {status:"validation_error",error:p.error};
+  const p=plan(c,event,handler.eventType?parameters:null,null,undefined,{computeHook:settings.hook});
+  if(!p.ok)return {status:"validation_error",error:p.error,metrics:p.metrics};
   const readouts:Record<string,number>=Object.create(null);
   let width=0,height=0,count=0;
   const layers:{name:string;marks:number;masked:boolean}[]=[], body:string[]=[];
   function draw(name:unknown,value:unknown,mask?:unknown,minPx=0){
+    settings.begin?.(String(name),p.metrics);
     if(!width)throw Error("Begin with print.paper");
     const layer=value as unknown as SceneRec;
     if(layer.kind!=="scene"||!String(name).trim()||layers.some(l=>l.name===name))throw Error("Use a scene and a unique layer name");
     assertElementCount(layer.elements.length,"layer");
     count+=layer.elements.length;
-    if(count>3500)throw Error("Sheet exceeds 3500 marks");
+    if(count>(settings.heavy?10000:3500))throw Error("Layer "+name+" exceeds the sheet mark limit at "+count);
     for(const e of layer.elements){
       for(const ink of [e.fill,e.stroke])if(ink!=="none")assertHex(ink,"paint");
       if(typeof e.transform!=="string"||!/^(?:(?:translate|rotate|scale|matrix)\([0-9eE.+, \-]+\)\s*)*$/.test(e.transform))throw Error("Invalid transform");
@@ -226,11 +248,15 @@ function renderProof(c:ReturnType<typeof check>,imports:string[],initial:Record<
     }
     layers.push({name:name as string,marks:layer.elements.length,masked:mask!==undefined});
     body.push('<g data-layer="'+esc(name as string)+'"'+clip+'>',...sceneBody(layer,width,height,false),"</g>");
-    parts?.push(body.slice(begin).join("\n"));
+    if(parts||settings.observe){
+      const part=body.slice(begin).join("\n");
+      settings.observe?.(String(name),layer,mask,part);
+      parts?.push(part);
+    }
     return "ok" as const;
   }
-  const result=run(p,manifest,{allowedCapabilities:new Set(contracts.map(c=>c.name)),allowedEffects:new Set(["graphics"]),
-    maxActions:limits.maxActions,maxPayloadBytes:limits.maxActionPayloadBytes},{
+  const result=run(p,profile,{allowedCapabilities:new Set(contracts.map(c=>c.name)),allowedEffects:new Set(["graphics"]),
+    maxActions:policy.maxActions,maxPayloadBytes:policy.maxActionPayloadBytes},{
     "print.readout":([label,n])=>{
       const key=String(label);
       if(!key.trim()||Object.hasOwn(readouts,key)||Object.keys(readouts).length>=8||!Number.isFinite(n))
@@ -253,7 +279,7 @@ function renderProof(c:ReturnType<typeof check>,imports:string[],initial:Record<
     "print.mask":([name,value,outline])=>draw(name,value,outline)
   });
   if(result.status!=="ok"||!width||!layers.length)throw Error(result.error||result.violations.join(", ")||"Expected paper and named layers");
-  const svg=wrapSvg(width,height,body,1300000);
+  const svg=wrapSvg(width,height,body,settings.heavy?5000000:1300000);
   return {status:"ok",operation:"print",parameters,readouts,imports,print:{svg,width,height,layers,count},metrics:p.metrics,
     actions:p.actions.map(a=>({capability:a.capability,index:a.index,name:a.capability==="print.paper"?"paper":a.capability.startsWith("console.")?layers[p.actions.slice(0,a.index).filter(x=>x.capability!=="print.readout").length-1]?.name:a.args[0]})),
     actionSpans:p.actionSpans,definitions:[]};

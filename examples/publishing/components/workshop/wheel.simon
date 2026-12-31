@@ -1,0 +1,20 @@
+module workshop.wheel
+
+type Mark = {
+  shape:text, x:num, y:num, x1:num, y1:num, x2:num, y2:num,
+  cx:num, cy:num, r:num, width:num, height:num, strokeWidth:num,
+  size:num, opacity:num, fill:text, stroke:text, content:text,
+  transform:text, points:list<{x:num,y:num}>
+}
+
+fn spoke(i:num,c:{x:num,y:num,r:num,n:num,twist:num,ink:text}) -> Mark {
+  let a=i*6.28318530718/c.n
+  let b=a+c.twist
+  scene.line(c.x+c.r*cos(a),c.y+c.r*sin(a),c.x+0.46*c.r*cos(b),c.y+0.46*c.r*sin(b),c.ink,3.5)
+}
+
+export fn wheel(label:text,x:num,y:num,r:num,n:num,twist:num,ink:text) -> action {
+  let settings={x:x,y:y,r:r,n:n,twist:twist,ink:ink}
+  let lines=0..n |> map_ctx(settings,spoke)
+  print.layer(label,print.group(lines))
+}
