@@ -22,7 +22,7 @@ import { createWebAudioEngine, extractSceneFromValueAndActions, extractScore } f
 import { renderSceneDom } from "./lib/safe-dom.js";
 
 const $ = id => document.getElementById(id);
-const source = $("src"), prompt = $("cmd"), stage = $("stage");
+const source = $("src"), stage = $("stage");
 const workerURL = URL.createObjectURL(new Blob([WORKER_SOURCE], {type:"text/javascript"}));
 let pressURL, workerKind, worker, cancel, definitions = [], revision = 0, previous = [], future = [];
 let audio, playing = false, start = 0, cursor = 0, cycle = 0, scheduled = 0;
@@ -267,7 +267,9 @@ function recall(from,to) {
 }
 async function request({operation="eval",source:text="",expectedRevision,edits,version,parameters,id:exampleId,layer,visible}={}) {
   if (expectedRevision !== undefined && expectedRevision !== revision) return error("STALE_REVISION","Read state again.");
-  if (operation === "state") return {...state(),draftVersion,accepted,parameters:{...last?.parameters},profile:last?.print?"print":last?.segments?"plate":"console"};
+  if(photoMode && ["run","undo","redo","patch","define","eval","visibility","play"].includes(operation))return error("MODE","Use simon.darkroom.request or switch back to sketches");
+  if (operation === "state" && photoMode)return {...await darkroom.request(),workspace:"darkroom"};
+  if (operation === "state") return {...state(),workspace:photoMode?"darkroom":"sketch",draftVersion,accepted,parameters:{...last?.parameters},profile:last?.print?"print":last?.segments?"plate":"console"};
   if (operation === "examples") return examples.map(({id,title,profile,techniques})=>({id,title,profile,techniques:techniques?.slice()}));
   if (operation === "example") {
     const item=examples.find(a=>a.id===exampleId);
@@ -432,25 +434,56 @@ for(const example of examples){
   if(Object.hasOwn(variations,example.id))example.variation=variations[example.id];
 }
 $("examples").onchange=()=>{setSource(sketches[$("examples").selectedIndex]);if(source.value) $("run").click();else source.focus();};
-$("run").onclick=()=>request({operation:"run",source:source.value});
-$("cancel").onclick=()=>request({operation:"cancel"});
-$("undo").onclick=()=>request({operation:"undo"});
+let photoMode=false,sketchDraft="",photoDraft;
+function togglePhoto(){
+  if(photoMode){
+    darkroom.request({operation:"cancel"});
+    photoDraft=source.value;
+    setSource(sketchDraft);
+  }else{
+    cancel?.();stop();
+    sketchDraft=source.value;
+    setSource(photoDraft??darkroom.initial);
+    darkroom.syncRecipe();
+  }
+  photoMode=!photoMode;
+  document.body.classList.toggle("photo",photoMode);
+  $("drLaunch").textContent=photoMode?"Back to sketches":"Darkroom";
+  $("status").textContent=photoMode?"Load A for the base. Load B for a montage or exposure.":"Sketch restored";
+  for(const o of $("export").options)o.disabled=photoMode && !["","PNG","Result JSON"].includes(o.value);
+}
+const darkroom=installDarkroom(source,setSource,()=>photoMode,togglePhoto,()=>photoMode?source.value:photoDraft??darkroom.initial);
+$("drLaunch").onclick=togglePhoto;
+$("drA").onclick=()=>$("drFile").click();
+$("drB").onclick=()=>$("drSecond").click();
+function evaluateLine(){
+  const a=source.selectionStart,b=source.selectionEnd;
+  return command(a===b?source.value.slice(0,a).split("\n").pop()+source.value.slice(a).split("\n")[0]:source.value.slice(a,b));
+}
+$("line").onclick=evaluateLine;
+$("run").onclick=()=>photoMode?darkroom.execute("run"):source.value.trim().startsWith(":")?command(source.value):request({operation:"run",source:source.value});
+$("cancel").onclick=()=>photoMode?darkroom.execute("cancel"):request({operation:"cancel"});
+$("undo").onclick=()=>photoMode?darkroom.execute("undo"):request({operation:"undo"});
 $("redo").onclick=()=>request({operation:"redo"});
 $("play").onclick=()=>play().catch(e=>log(e.message,"err"));
 $("stop").onclick=stop;
 $("bpm").onchange=()=>{try{updateTempo(Number($("bpm").value));}catch(e){$("bpm").value=tempo;log(e.message,"err");}};
-$("full").onclick=()=>document.fullscreenElement?document.exitFullscreen():stage.requestFullscreen();
+$("full").onclick=()=>document.fullscreenElement?document.exitFullscreen():(photoMode?$("drAfter"):stage).requestFullscreen();
 $("clear").onclick=()=>$("log").replaceChildren();
 $("help").onclick=()=>$("guide").showModal();
 $("close").onclick=()=>$("guide").close();
-$("inspect").onclick=()=>{
+$("inspect").onclick=async()=>{
+  if(photoMode){
+    $("details").textContent=JSON.stringify(await darkroom.request(),null,2);
+    $("inspector").showModal();return;
+  }
   $("details").textContent=JSON.stringify({session:state(),variables:definitions, layers:shapes, notes, result:last},null,2);
   $("inspector").showModal();
 };
-document.querySelector("form").onsubmit=e=>{e.preventDefault();command(prompt.value);prompt.value="";};
+let historyDraft="";
 function complete(input){
   const end=input.selectionStart, word=input.value.slice(0,end).match(/[\w.]+$/)?.[0]??"";
-  const options=[...definitions,...catalog].filter(c=>c.name.startsWith(word)).slice(0,12);
+  const options=(photoMode?DARKROOM_CONTRACTS.map(c=>({name:c.name,signature:c.name+"("+c.parameters.map(p=>p.name).join(", ")+")"})):[...definitions,...catalog]).filter(c=>c.name.startsWith(word)).slice(0,12);
   if(!options.length) return log("No matches. Try :find followed by a word.");
   const box=document.createElement("select");box.size=Math.min(7,options.length+1);
   box.style.cssText="position:fixed;left:5vw;bottom:12vh;max-width:85vw;z-index:5;font-family:var(--mono)";
@@ -463,16 +496,15 @@ function complete(input){
 document.addEventListener("keydown",e=>{
   const ctrl=e.ctrlKey||e.metaKey;
   if(ctrl && e.key==="."){e.preventDefault();stop();return;}
-  if(ctrl && e.code==="Space" && [source,prompt].includes(e.target)){e.preventDefault();complete(e.target);return;}
-  if(e.target===prompt && ["ArrowUp","ArrowDown"].includes(e.key)){
-    e.preventDefault();position=Math.max(0,Math.min(history.length,position+(e.key==="ArrowUp"?-1:1)));
-    prompt.value=history[position]??"";return;
+  if(ctrl && e.code==="Space" && e.target===source){e.preventDefault();complete(e.target);return;}
+  if(e.target===source && e.altKey && !photoMode && ["ArrowUp","ArrowDown"].includes(e.key)){
+    e.preventDefault();if(position===history.length)historyDraft=source.value;position=Math.max(0,Math.min(history.length,position+(e.key==="ArrowUp"?-1:1)));
+    setSource(history[position]??historyDraft);return;
   }
   if(ctrl&&e.key==="Enter"){e.preventDefault();$("run").click();}
   else if(e.target===source&&e.key==="Enter"&&e.shiftKey){
     e.preventDefault();
-    const a=source.selectionStart,b=source.selectionEnd;
-    command(a===b?source.value.slice(0,a).split("\n").pop()+source.value.slice(a).split("\n")[0]:source.value.slice(a,b));
+    if(photoMode)$("run").click();else evaluateLine();
   }
 });
 let zoom=1,dx=0,dy=0,drag;
@@ -493,7 +525,7 @@ function save(data,name){
   a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:"text/plain;charset=utf-8"}));
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
-$("save").onclick=()=>save(source.value,"sketch.simon");
+$("save").onclick=()=>save(source.value,photoMode?"recipe.simon":"sketch.simon");
 $("open").onclick=()=>$("file").click();
 $("file").onchange=async()=>{
   const f=$("file").files[0];$("file").value="";
@@ -501,6 +533,7 @@ $("file").onchange=async()=>{
   try{
     if(f.size>524288)throw Error("File too large");
     const text=await f.text();
+    if(photoMode && f.name.endsWith(".json"))togglePhoto();
     if(f.name.endsWith(".json")){
       const s=JSON.parse(text);
       if(s.format!=="simon.session.1"||typeof s.source!=="string"||!Array.isArray(s.history))throw Error("Expected a SIMON session file.");
@@ -514,7 +547,10 @@ $("file").onchange=async()=>{
       }
       if(source.value!==s.source)setSource(s.source);
       log("Session opened. Playback is stopped.");
-    }else setSource(text);
+    }else{
+      if(/\bphoto\.\w+\s*\(/.test(text)!==photoMode)togglePhoto();
+      setSource(text);source.dispatchEvent(new Event("input"));
+    }
   }catch(e){log(e.message,"err");}
 };
 $("resize").onclick=()=>{
@@ -545,6 +581,12 @@ $("export").onchange=async e=>{
   const kind=e.target.value;e.target.value="";
   try{
     if(!kind)return;
+    if(photoMode){
+      if(kind==="Result JSON")return save(JSON.stringify(await darkroom.request(),null,2),"photo.json");
+      const r=await darkroom.request({operation:"export"});
+      if(!r.blob){$("status").textContent=r.error?.message;return;}
+      return save(r.blob,"proof.png");
+    }
     if(kind==="Session")return save(JSON.stringify({format:"simon.session.1",source:source.value,accepted,parameters:last?.parameters,definitions:definitions.map(d=>d.source),history,tempo,loop:$("loop").checked}),"sketch.session.json");
     if(kind==="Result JSON")return save(JSON.stringify(last,null,2),"result.json");
     if(kind==="Cartridge"){
@@ -563,7 +605,7 @@ $("export").onchange=async e=>{
     c.toBlob(blob=>{if(blob)save(blob,"artwork.png");});
   }catch(e){log(e.message,"err");}
 };
-window.simon=Object.freeze({request,darkroom:installDarkroom(),svg:svgText,version:1,printInfo:()=>request({operation:"printInfo"})});
+window.simon=Object.freeze({request,darkroom,svg:svgText,version:1,printInfo:()=>request({operation:"printInfo"})});
 window.onpagehide=()=>{stop();cancel?.();worker?.terminate();worker=null;};
 async function init(){
   setSource(orbit);
