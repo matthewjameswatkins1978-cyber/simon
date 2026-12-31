@@ -10,15 +10,15 @@ const key=process.env.OPENAI_API_KEY;
 delete process.env.OPENAI_API_KEY;
 const model='gpt-6-luna', token=randomBytes(32).toString('hex');
 const html=readFileSync(join(root,'SIMON.html'),'utf8')
-  .replace('SIMON · Live REPL','SIMON · Live REPL with Luna')
+  .replace('SIMON · Live REPL','SIMON · Luna Studio')
   .replace('</head>','<link rel="stylesheet" href="/luna.css"></head>')
   .replace('</body>','<script src="/luna.js" data-session="'+token+'"></script></body>');
 const files=new Map([['/', ['text/html',html]],['/favicon.ico',['image/x-icon',readFileSync(join(root,'SIMON.ico'))]]]);
 for(const f of ['luna.js','mic.js','luna.css'])files.set('/'+f,[f.endsWith('css')?'text/css':'text/javascript',readFileSync(join(root,f))]);
 const speech=Buffer.from(readFileSync(join(root,'speech.ps1'),'utf8'),'utf16le').toString('base64');
-const rules=readFileSync(join(root,'LUNA.md'),'utf8');
-const schema={type:'object',additionalProperties:false,required:['reply','find','replace'],properties:{
-  reply:{type:'string'},find:{type:'string'},replace:{type:'string'}
+const guide=join(root,'LUNA.md');
+const schema={type:'object',additionalProperties:false,required:['intent','reply','find','replace'],properties:{
+  intent:{type:'string',enum:['build','preview','answer']},reply:{type:'string'},find:{type:'string'},replace:{type:'string'}
 }};
 const failure=message=>Object.assign(new Error(message),{public:true});
 async function ask(body,signal){
@@ -27,7 +27,7 @@ async function ask(body,signal){
   const r=await fetch('https://api.openai.com/v1/chat/completions',{
     method:'POST',redirect:'error',signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},
     body:JSON.stringify({model,store:false,reasoning_effort:'low',max_completion_tokens:2600,
-      messages:[{role:'developer',content:rules},{role:'user',content:JSON.stringify(body)}],
+      messages:[{role:'developer',content:readFileSync(guide,'utf8')},{role:'user',content:JSON.stringify(body)}],
       response_format:{type:'json_schema',json_schema:{name:'simon_luna',strict:true,schema}}})
   });
   if(!r.ok)throw failure(({401:'Check the Windows API key.',403:'This project cannot use Luna.',429:'Luna is rate limited or out of API credit. Try again later.'})[r.status]||'Luna API returned '+r.status+'. Try again.');
@@ -35,7 +35,7 @@ async function ask(body,signal){
   const msg=result.choices?.[0];
   if(msg?.finish_reason!=='stop'||!msg.message?.content)throw failure('Incomplete reply. Try a smaller change.');
   const answer=JSON.parse(msg.message.content);
-  if(!['find','replace','reply'].every(k=>typeof answer[k]==='string'))throw failure('Unexpected reply format.');
+  if(!['build','preview','answer'].includes(answer.intent)||!['find','replace','reply'].every(k=>typeof answer[k]==='string'))throw failure('Unexpected reply format.');
   return {...answer,model:result.model||model};
 }
 function transcribe(bytes,signal){
