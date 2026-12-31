@@ -1,0 +1,9 @@
+// Two futures
+// Start one ten-millionth apart. Change rate from 4 to 2.8 to compare
+// divergence with convergence.
+let rate = 4
+let first = maths.dyn_logistic(0.2,rate,54)
+let second = maths.dyn_logistic(0.2000001,rate,54)
+
+{ plot: "series", title: "Two futures", a: first.values, b: second.values,
+  labelA: "0.2", labelB: "0.2000001" }

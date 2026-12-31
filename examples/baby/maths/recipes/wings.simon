@@ -1,0 +1,8 @@
+// Weather without a forecast
+// Trace the Lorenz system in the x-z plane. Set rho to 10 for a different
+// regime. This is an idealised system, not a forecast.
+let rho = 28
+let path = maths.dyn_lorenz(0.1,1,12,rho,0.02,750)
+
+{ plot: "orbit", title: "Weather without a forecast", x: path.xs, y: path.zs,
+  labelA: "x", labelB: "z", dt: path.dt }

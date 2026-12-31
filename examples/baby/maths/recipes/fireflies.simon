@@ -1,0 +1,10 @@
+// When fireflies agree
+// Alignment near one means the oscillators are in phase. Increase coupling
+// from zero and compare the same starting phases.
+let speeds = [1,1.15,0.9,1.08,0.94,1.12]
+let phases = [0,1,2,3,4,5]
+let free = maths.dyn_synchrony(speeds,phases,0,0.04,240)
+let linked = maths.dyn_synchrony(speeds,phases,1.4,0.04,240)
+
+{ plot: "series", title: "When fireflies agree", a: linked.order, b: free.order,
+  labelA: "Linked", labelB: "Free" }

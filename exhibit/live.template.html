@@ -58,6 +58,7 @@ body.photo #drLaunch{color:var(--gold)}
 body.photo .lineHelp,body.photo #clear{display:none}
 body.numeric :is(#sound,#playStatus,#rail,#resize,#zoomIn,#zoomOut,#fit){display:none!important}
 #stage pre{margin:0;padding:16px 5%;overflow:auto;box-sizing:border-box;position:absolute;inset:0;font:16px/1.5 Consolas,monospace;color:#95e7d1;user-select:text}
+body.photo #plotView,#plotView[hidden],#stage pre[hidden]{display:none!important}
 </style></head>
 <body><main>
 <header><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="#86e2c7" stroke-width="2.5"><circle cx="12" cy="22" r="8"/><circle cx="29" cy="22" r="8"/><path d="M20 15V7"/></g><circle fill="#fac376" cx="20" cy="6" r="3"/><path stroke="#86e2c7" stroke-width="3" d="M10 22h4m13 0h4"/></svg><strong>SIMON</strong><small>Live REPL</small><span class="space"></span>
@@ -67,7 +68,7 @@ body.numeric :is(#sound,#playStatus,#rail,#resize,#zoomIn,#zoomOut,#fit){display
 <button id="drA">Load A</button><input type="file" id="drFile" accept="image/png,image/jpeg" hidden>
 <button id="drB">Load B</button><input type="file" id="drSecond" accept="image/png,image/jpeg" hidden>
 <select aria-label="View" id="drView"><option>Proof</option><option value="A">Original A</option><option value="B">Original B</option></select>
-<button id="drReset">Clear photos</button></div><span id="info"></span><span class="space"></span><button id="resize" title="Set artwork dimensions">Size</button><button id="zoomOut" aria-label="Zoom out">-</button><button id="fit">Fit</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="inspect">Inspect</button><button id="clear">Clear log</button><button id="full">Full screen</button></div>
+<button id="drReset">Clear photos</button></div><span id="info"></span><button id="plotView" hidden>Data</button><span class="space"></span><button id="resize" title="Set artwork dimensions">Size</button><button id="zoomOut" aria-label="Zoom out">-</button><button id="fit">Fit</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="inspect">Inspect</button><button id="clear">Clear log</button><button id="full">Full screen</button></div>
 <canvas id="drAfter" width="0" aria-label="Photo output"></canvas><div id="stage" aria-label="Graphics preview">Run a drawing to preview it here</div><div id="controls" hidden></div><div id="rail" aria-label="Pitch sequence"></div>
 <div class="row" id="sound"><button id="play" aria-pressed="false">▶ Play sound</button><button id="stop">■ Stop</button><label><input type="checkbox" id="loop" checked> Loop</label><span class="space"></span><label><input id="bpm" type="number" value="112" min="20" max="400"> BPM</label></div>
 <footer id="playStatus"><span id="state">Stopped</span><span class="space"></span><span id="meter">No notes</span></footer><div id="log" role="log"></div></section>
@@ -81,7 +82,7 @@ body.numeric :is(#sound,#playStatus,#rail,#resize,#zoomIn,#zoomOut,#fit){display
 <label>Width <input id="width" type="number" min="1" max="1600"></label>
 <label>Height <input id="height" type="number" min="1" max="1600"></label>
 <p id="sizeMessage"></p><button id="applySize">Apply</button><button id="cancelSize">Cancel</button></dialog>
-<dialog id="guide"><details><summary>Probability and simulation / Baby Maths</summary>
+<dialog id="guide"><details><summary>Dynamics and emergence</summary><p>Try Two futures. Compare rate 4 with 2.8, then choose Data for exact samples. In A loom with one thread try rules 90, 30 and 110. In A rhythm from feedback press Play sound. Export SVG or PNG for plots and Result JSON for recorded samples.</p></details><details><summary>Probability and simulation / Baby Maths</summary>
 <p>Choose The last seat from the REPL menu. Change the seed to repeat the experiment with a different stream. Keep the seed fixed to compare door policies. The 95% Wilson bounds describe sampling noise in the experiment. Use <code>:find maths.</code> with Shift + Enter to discover functions. Export Result JSON to keep a record.</p></details><details><summary>Darkroom / A and B</summary><p>Load A as the base photograph and B for a second exposure. Run a recipe, then use View to compare. Export PNG always saves the proof.</p><pre id="drHelp"></pre></details><button id="close">Close</button><h1>Play a sketch</h1>
 <p>Press <b>Play sound</b> to hear the first loop. Change the seed in Orbit and press <b>Ctrl + Enter</b> to replace the sketch. Invalid edits leave the last good output running. <b>Ctrl + .</b> stops playback.</p>
 <p>Examples 06-18, Optics and exposure, Print techniques and Drawing and pigment load the optional print worker. Start a print with <code>// @print</code>. Change controls or switch layers on and off below the image. Try <code>:find optics_</code>, <code>:find pigment_</code>, <code>:find ink_</code> or <code>:find press_</code>. SVG preserves named groups.</p><p>Write definitions followed by a blank line and a final expression, or define <code>on render()</code>. Use <b>Shift + Enter</b> on a selection or line to try it in the current session.</p>

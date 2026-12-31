@@ -1,0 +1,8 @@
+// A loom with one thread
+// Rule 90 lights a cell when its two neighbours disagree. Try 30, 110 or 150
+// with the same starting cell.
+let rule = 90
+let cloth = maths.dyn_cells(rule,127,"1",63,false)
+
+{ plot: "cells", title: "A loom with one thread", rows: cloth.rows,
+  rule: cloth.rule, alive: cloth.counts }
