@@ -34,7 +34,7 @@ async function open(file:Blob){
 }
 self.onmessage=async ({data})=>{
   try{
-    const result=data.file?await open(data.file):develop(data.source,data.original);
+    const result=data.file?await open(data.file):develop(data.source,data.original,data.second);
     self.postMessage(result,{transfer:result.frame?[result.frame.data.buffer]:[]});
   }catch(e){
     self.postMessage({status:"error",error:{code:"DARKROOM",message:String(e)}});

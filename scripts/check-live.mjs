@@ -206,8 +206,11 @@ try {
     const saved=simon.svg(), livePrint=await state();
     const wet=await ask({operation:"preview",source:livePrint.source,parameters:{steps:15,wetness:0.3}});
     if(!wet.print || wet.print.svg===(await ask({operation:"result"})).print.svg || saved!==simon.svg())throw Error("Diffusion preview");
+    const sketchDraftBefore=document.getElementById("src").value;
     document.getElementById("drLaunch").click();
-    if(!document.getElementById("drDialog").open)throw Error("Missing Darkroom dialog");
+    if(document.querySelectorAll("textarea").length!==1||document.querySelector("#cmd")||
+       document.querySelector("#output").getBoundingClientRect().bottom>document.querySelector("#src").getBoundingClientRect().top)throw Error("Expected one editor below the output");
+    if(!document.body.classList.contains("photo"))throw Error("Darkroom inactive");
     const dr=simon.darkroom.request;
     const droriginal=document.createElement("canvas");
     droriginal.width=96;droriginal.height=64;
@@ -221,13 +224,23 @@ try {
     }
     const drcatalogue=await dr({operation:"catalog"});
     const drinitial=await dr();
+    if((await ask({operation:"state"})).source!==drinitial.source||
+       (await ask({operation:"undo"})).error?.code!=="MODE")throw Error("Darkroom isolation");
+    document.getElementById("drLaunch").click();
+    if(document.getElementById("src").value!==sketchDraftBefore||(await dr()).source!==drinitial.source)throw Error("Sketch draft");
+    document.getElementById("drLaunch").click();
+    if(document.getElementById("src").value!==drinitial.source)throw Error("Photo draft");
+    const missing=await dr({operation:"preview",source:drcatalogue.examples.find(e=>e.requires.includes("B")).source});
+    if(missing.status==="ok")throw Error("B required");
+    await dr({operation:"open",slot:"B",file:await new Promise(resolve=>droriginal.toBlob(resolve))});
+    const pair=await dr();
     for(const example of drcatalogue.examples){
       const p=await dr({operation:"preview",source:example.source});
       if(p.frame?.data.length!==96*64*4)throw Error("Recipe "+example.title+" "+JSON.stringify(p.error));
     }
-    if((await dr()).revision!==drinitial.revision)throw Error("Preview mutated state");
+    if((await dr()).revision!==pair.revision)throw Error("Preview mutated state");
     const dredit={start:0,end:drinitial.source.length,insert:drcatalogue.examples[1].source};
-    const patchPhoto={operation:"run",expectedRevision:drinitial.revision,draftVersion:drinitial.draftVersion,edit:dredit};
+    const patchPhoto={operation:"run",expectedRevision:pair.revision,draftVersion:drinitial.draftVersion,edit:dredit};
     const drapplied=await dr(patchPhoto);
     if(drapplied.status!=="ok"||(await dr(patchPhoto)).error?.code!=="STALE_REVISION")throw Error("Darkroom dredit");
     const drtypo=await dr({operation:"run",source:dredit.insert.replace("photo.tint","photo.timt")});
@@ -243,7 +256,7 @@ try {
     const drrestored=await dr();
     if(drrestored.after.median!==drinitial.before.median||drrestored.accepted)throw Error("Photo undo");
     await dr({operation:"reset"});
-    document.getElementById("drClose").click();
+    document.getElementById("drLaunch").click();
     if((await dr()).before)throw Error("Reset");
     report.darkroom={recipes:drcatalogue.examples.length,operations:drcatalogue.contracts.length};
     return report;

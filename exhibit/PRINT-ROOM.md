@@ -13,7 +13,7 @@ All controls start at zero. Try integer seed 27, then return to 0 for the origin
 
 ## Authoring a print
 
-Start with `// @print` on the first line. Use `on render()` or a numeric event record with up to 16 fields. Return one `print.paper` followed by named `print.layer` actions. Each layer takes a scene. Its background is ignored. Try `:find ink_`, `:find press_` or `:find print.` in the prompt.
+Start with `// @print` on the first line. Use `on render()` or a numeric event record with up to 16 fields. Return one `print.paper` followed by named `print.layer` actions. Each layer takes a scene. Its background is ignored. Try `:find ink_`, `:find press_` or `:find print.` in the REPL with Shift+Enter.
 
 ```simon
 // @print
@@ -87,7 +87,7 @@ Open the standalone HTML file and use the Source menu to try the four pieces. Al
 | 13 · Field Notes | sway -75 | Poppy stalks bend while the washes keep their registration. Toggle the individual petal layers. |
 | 14 · Drift | wetness -0.52, steps -5, current 0.6 | Compare the tighter pools of cyan and pink. Current moves the threads and plankton. |
 
-Ask the prompt for `:find pigment_`. For agents, `examples` lists technique names mentioned in each source. The four new `example` records also include a suggested variation. This example compares two proofs without changing the accepted drawing.
+Evaluate `:find pigment_` with Shift+Enter. For agents, `examples` lists technique names mentioned in each source. The four new `example` records also include a suggested variation. This example compares two proofs without changing the accepted drawing.
 
 ```js
 const request = simon.request
@@ -123,7 +123,7 @@ These are original vector studies in optical and photographic processes. They us
 
 ### Composing a print
 
-Try `:find optics_` in the prompt. The Optics and exposure menu contains ten editable studies. Use `gfx.optics_expose(scene, stops)` to adjust fill and stroke colours in linear light from -6 to +6 stops. One stop doubles light, with channels clipped at white. Opacity is preserved. Paper colour belongs to the host, so expose a filled rectangle to adjust the ground. Bokeh, prism and cross-star effects can expand a scene. Split positive effects across layers above 480 output marks.
+Try `:find optics_` in the REPL with Shift+Enter. The Optics and exposure menu contains ten editable studies. Use `gfx.optics_expose(scene, stops)` to adjust fill and stroke colours in linear light from -6 to +6 stops. One stop doubles light, with channels clipped at white. Opacity is preserved. Paper colour belongs to the host, so expose a filled rectangle to adjust the ground. Bokeh, prism and cross-star effects can expand a scene. Split positive effects across layers above 480 output marks.
 
 Use `print.mask(name, scene, outline)` in place of a layer when the exposure must stay inside a polygon. Give 3–256 points in paper coordinates. The SVG keeps the source geometry inside a named group with a clip path. A mask is visual and does not redact underlying data.
 

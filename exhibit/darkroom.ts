@@ -14,6 +14,9 @@ function action(id:string,description:string,...parameters:CapabilityContract["p
   return {name:"photo."+id,description,parameters,result:"action",version:"1",effect:"graphics"};
 }
 export const contracts=[
+  action("blend","Centre-cover B over A with screen, multiply, normal or difference.",{name:"mode",type:TYPE_TEXT},amount),
+  action("montage","Place B by centre fractions, width relative to A and clockwise rotation.",num("x",-1,2),num("y",-1,2),num("width",0.01,4),num("angle",-360,360),amount),
+  action("sort","Sort selected runs by brightness along rows or columns, from low to high, reverse 1 for descending.",{name:"axis",type:TYPE_TEXT},num("low",0,255,true),num("high",0,255,true),num("span",2,8192,true),num("reverse",0,1,true)),
   action("auto","Stretch the 1st to 99th luminance percentiles. Flat images stay flat.",amount),
   action("expose","Adjust exposure in linear light.",num("stops",-4,4)),
   action("tint","Map darks, midtones and highlights to three inks.",hex("shadow"),hex("middle"),hex("light")),
@@ -57,13 +60,84 @@ function rgb(ink:unknown){
 }
 const clamp=(v:number)=>Math.min(1,Math.max(0,v));
 const wave=(v:number)=>Math.abs(v-Math.floor(v)-0.5);
-function processImage(frame:Frame){
+// A is the immutable base. B is an explicit second exposure with no file authority.
+function coverage(mask:number[]|undefined,x:number,y:number,w:number,h:number){
+  if(!mask)return 1;
+  const dx=((x+.5)/w-mask[0]!)/mask[2]!,dy=((y+.5)/h-mask[1]!)/mask[3]!;
+  return clamp((1-Math.sqrt(dx*dx+dy*dy))/Math.max(1e-8,mask[4]!));
+}
+
+// Only sort contiguous, selected pixels. Original position breaks luminance
+// ties, including in descending order. One reusable line buffer per pass.
+function sortRuns(f:Frame,args:readonly unknown[],mask?:number[]){
+  const [axis,lo,hi,span,reverse]=args as [string,number,number,number,number];
+  if(!["rows","columns"].includes(axis)||lo>hi)throw Error("Use rows or columns and low <= high.");
+  const {width:w,height:h,data:p}=f,vertical=axis==="columns";
+  const length=vertical?h:w,lines=vertical?w:h,stride=vertical?4*w:4;
+  const keys=new Uint32Array(span),colors=new Uint8ClampedArray(span*4);
+  for(let line=0;line<lines;line++){
+    const base=vertical?line*4:line*w*4;
+    const weight=(j:number)=>vertical?coverage(mask,line,j,w,h):coverage(mask,j,line,w,h);
+    let n=0;
+    for(let j=0;j<=length;j++){
+      const i=base+j*stride;
+      const v=j<length?grey(p,i):-1;
+      const ok=v>=lo&&v<=hi&&p[i+3]!==0&&weight(j)>0;
+      if(n && (!ok||n===span)){
+        if(n>1){
+          keys.subarray(0,n).sort();
+          for(let k=0;k<n;k++){
+            const dest=base+(j-n+k)*stride,src=(keys[k]!&8191)*4;
+            const a=weight(j-n+k);
+            for(let c=0;c<4;c++)p[dest+c]=p[dest+c]!*(1-a)+colors[src+c]!*a;
+          }
+        }
+        n=0;
+      }
+      if(ok){
+        keys[n]=((reverse?255-v:v)<<13)+n;
+        for(let c=0;c<4;c++)colors[4*n+c]=p[i+c]!;
+        n++;
+      }
+    }
+  }
+}
+
+function composite(f:Frame,b:Frame|undefined,args:readonly unknown[],mask:number[]|undefined,paste:boolean){
+  if(!b)throw Error("Open photograph B for this recipe.");
+  const {width:w,height:h,data:p}=f;
+  const [cx,cy,scale,angle,mix]=paste?args as number[]:[.5,.5,1,0,args[1] as number];
+  const mode=paste?"normal":String(args[0]);
+  if(!["screen","multiply","difference","normal"].includes(mode))throw Error("Use screen, multiply, difference or normal");
+  const ratio=(paste?w/b.width:Math.max(w/b.width,h/b.height))*scale!;
+  const a=angle!*Math.PI/180,cos=Math.cos(a)/ratio,sin=Math.sin(a)/ratio;
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+    const dx=x+.5-w*cx!,dy=y+.5-h*cy!;
+    const u=Math.floor(dx*cos+dy*sin+b.width/2),v=Math.floor(dy*cos-dx*sin+b.height/2);
+    if(u<0||v<0||u>=b.width||v>=b.height)continue;
+    const j=(v*b.width+u)*4;
+    const opacity=mix!*coverage(mask,x,y,w,h)*b.data[j+3]!/255;
+    if(!opacity)continue;
+    const bg=p[i+3]!/255,alpha=opacity+bg*(1-opacity);
+    for(let c=0;c<3;c++){
+      const old=p[i+c]!,next=b.data[j+c]!;
+      const blended=mode==="screen"?255-(255-old)*(255-next)/255:mode==="multiply"?old*next/255:
+        mode==="difference"?Math.abs(old-next):next;
+      p[i+c]=(old*bg*(1-opacity)+opacity*((1-bg)*next+bg*blended))/alpha;
+    }
+    p[i+3]=alpha*255;
+  }
+}
+
+function processImage(frame:Frame,second?:Frame){
   const {width:w,height:h,data:p}=frame;
   let mask:number[]|undefined;
   return (op:string,args:readonly unknown[])=>{
     const [a=0,b=0]=args as number[];
     if(op==="photo.mask"){mask=args as number[];return;}
     if(op==="photo.clear"){mask=undefined;return;}
+    if(op==="photo.sort")return sortRuns(frame,args,mask);
+    if(op==="photo.blend"||op==="photo.montage")return composite(frame,second,args,mask,op==="photo.montage");
     const auto=op==="photo.auto"?analyse(frame):null;
     const old=op==="photo.split"||op==="photo.etch"?p.slice():p;
     const inks=args.filter(x=>typeof x==="string").map(rgb);
@@ -71,12 +145,9 @@ function processImage(frame:Frame){
     const cos=Math.cos(b*Math.PI/180),sin=Math.sin(b*Math.PI/180);
     for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
       if(!p[i+3])continue;
-      let alpha=1;
-      if(mask){
-        const dx=((x+.5)/w-mask[0]!)/mask[2]!,dy=((y+.5)/h-mask[1]!)/mask[3]!;
-        alpha=clamp((1-Math.sqrt(dx*dx+dy*dy))/Math.max(1e-8,mask[4]!));
-        if(!alpha)continue;
-      }
+      const alphaMask=coverage(mask,x,y,w,h);
+      if(!alphaMask)continue;
+      let alpha=alphaMask;
       const v=grey(old,i),t=v/255;
       let mix=0,offset=0,base=0;
       switch(op){
@@ -112,15 +183,16 @@ function processImage(frame:Frame){
     }
   };
 }
-export function develop(source:string,original:Frame){
+export function develop(source:string,original:Frame,second?:Frame){
   validate(original);
+  if(second)validate(second);
   if(typeof source!=="string"||source.length>16384)throw Error("Recipe exceeds 16384 characters");
   const checked=check(source,{manifest,limits});
   if(checked.status!=="valid")return {status:"validation_error",diagnostics:checked.diagnostics};
   const p=plan(checked,"render",null);
   if(!p.ok)return {status:"validation_error",error:p.error};
   const frame={...original,data:original.data.slice()};
-  const apply=processImage(frame);
+  const apply=processImage(frame,second);
   const result=run(p,manifest,{allowedCapabilities:new Set(contracts.map(c=>c.name)),allowedEffects:new Set(["graphics"]),
     maxActions:limits.maxActions,maxPayloadBytes:limits.maxActionPayloadBytes},
     Object.fromEntries(contracts.map(c=>[c.name,(args:readonly unknown[])=>{apply(c.name,args);return "ok";}])));

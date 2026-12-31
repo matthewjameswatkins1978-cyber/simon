@@ -39,51 +39,50 @@ form{border-top:1px solid var(--edge);padding:8px 14px}#cmd{background:transpare
 @media(max-width:950px){main{height:auto;grid-template-rows:auto auto 230px;padding:10px}.grid{grid-template-columns:1fr}.grid section{height:520px}header{flex-wrap:wrap;padding:8px 0}header small,kbd{display:none}}
 #controls:not([hidden]){display:flex;flex-wrap:wrap;gap:10px;padding:8px 12px;max-height:95px;overflow:auto}#controls input{max-width:88px;margin-left:4px;padding:4px}
 #controls:not([hidden])+#rail{display:none}
-#drDialog{width:95vw;max-width:1700px;padding:20px}
-#drDialog .row{flex-wrap:wrap;margin-bottom:12px;height:auto}
-#drDialog strong,#drStatus{color:var(--mint)}
-#drRun{background:var(--mint);color:#101116}
-.drPair{display:grid;grid-template-columns:1fr 1fr;gap:16px;color:var(--gold);letter-spacing:1px;font:12px var(--mono)}
-.drPair canvas{display:block;width:100%;height:43vh;object-fit:contain;background:#0c0e11;margin-top:6px}
-#drStatus{padding:12px 0}
-#drSource,#drHelp{display:block;position:static;letter-spacing:normal;white-space:pre-wrap;overflow:auto;background:#11131b;color:var(--ink);font:14px/1.5 var(--mono);width:100%;height:19vh;min-width:0;margin:0;border:1px solid var(--edge);border-radius:6px;padding:12px}
-#drHelp{color:#b0c4d1}
+main{display:grid;height:100dvh;min-height:685px;grid-template-rows:auto minmax(0,1.6fr) minmax(0,1fr);gap:10px;padding:0 16px 12px}
+header{min-height:58px;flex-wrap:wrap}
+section{min-height:0}
+#output .row,#editor .row{min-height:42px;padding:5px 12px}
+#output footer,#editor footer{padding:6px 12px}
+#output button,#editor button,select{padding:6px 10px}
+#log{flex:0 0 auto;max-height:74px;padding:3px 12px}
+#log:empty,#rail:empty{display:none}
+#drAfter{object-fit:contain;width:100%;min-height:0;flex:1;background:#10121b}
+#drTools{padding:0!important;border:0}
+#drRecipe,#examples{max-width:25vw}
+body:not(.photo) :is(#drTools,#drAfter,#drRecipe),body.photo :is(#stage,#rail,#controls,#sound,#playStatus,#examples,#redo,#resize,#zoomOut,#zoomIn,#fit,#log,#info,#line){display:none!important}
+body.photo #drLaunch{color:var(--gold)}
+#drHelp{white-space:pre-wrap;max-height:50vh;overflow:auto}
+#drAfter:fullscreen{height:100%;background:#10121b}
+@media(max-width:900px){main{min-height:870px;padding:0 6px 8px}header{gap:5px}.row{gap:5px}#editor small{display:none}}
+body.photo .lineHelp,body.photo #clear{display:none}
 </style></head>
 <body><main>
 <header><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="#86e2c7" stroke-width="2.5"><circle cx="12" cy="22" r="8"/><circle cx="29" cy="22" r="8"/><path d="M20 15V7"/></g><circle fill="#fac376" cx="20" cy="6" r="3"/><path stroke="#86e2c7" stroke-width="3" d="M10 22h4m13 0h4"/></svg><strong>SIMON</strong><small>Live REPL</small><span class="space"></span>
 <button id="drLaunch">Darkroom</button><button id="undo">Undo</button><button id="redo">Redo</button>
 <select id="export" aria-label="Export"><option value="">Export...</option><option>SVG</option><option>PNG</option><option>Result JSON</option><option>Session</option><option>Cartridge</option></select><button id="open">Open</button><input id="file" type="file" accept=".simon,.txt,.json" hidden><button id="save">Save .simon</button><button id="help">Quick guide</button></header>
-<div class="grid"><section>
-<div class="row"><h2>Source</h2><select id="examples" aria-label="Example"><option>01 · Orbit</option><option>02 · Tide</option><option>03 · Bells</option><option>04 · Garden</option><option>05 · Loom</option><option>06 · The Last Carrier</option><option>07 · The Listening Hill</option><option>08 · Sounding</option><option>09 · Closed Circuit</option><option>10 · Nocturne</option><option>11 · A City of Light</option><option>12 · Last Watch</option><option>13 · Field Notes</option><option>14 · Drift</option><option>15 · Phase Portrait</option><option>16 · The Vanishing Floor</option><option>17 · Sun Paper</option><option>18 · A Place Remembered</option><option>Blank</option></select><span class="space"></span><kbd>Ctrl ↵</kbd><button id="cancel">Cancel</button><button id="run">▶ Run</button></div>
+<section id="output"><div class="row"><h2>Output</h2><div id="drTools" class="row">
+<button id="drA">Load A</button><input type="file" id="drFile" accept="image/png,image/jpeg" hidden>
+<button id="drB">Load B</button><input type="file" id="drSecond" accept="image/png,image/jpeg" hidden>
+<select aria-label="View" id="drView"><option>Proof</option><option value="A">Original A</option><option value="B">Original B</option></select>
+<button id="drReset">Clear photos</button></div><span id="info"></span><span class="space"></span><button id="resize" title="Set artwork dimensions">Size</button><button id="zoomOut" aria-label="Zoom out">-</button><button id="fit">Fit</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="inspect">Inspect</button><button id="clear">Clear log</button><button id="full">Full screen</button></div>
+<canvas id="drAfter" width="0" aria-label="Photo output"></canvas><div id="stage" aria-label="Graphics preview">Run a drawing to preview it here</div><div id="controls" hidden></div><div id="rail" aria-label="Pitch sequence"></div>
+<div class="row" id="sound"><button id="play" aria-pressed="false">▶ Play sound</button><button id="stop">■ Stop</button><label><input type="checkbox" id="loop" checked> Loop</label><span class="space"></span><label><input id="bpm" type="number" value="112" min="20" max="400"> BPM</label></div>
+<footer id="playStatus"><span id="state">Stopped</span><span class="space"></span><span id="meter">No notes</span></footer><div id="log" role="log"></div></section>
+<section id="editor">
+<div class="row"><h2>REPL</h2><select id="drRecipe" aria-label="Recipe"></select><select id="examples" aria-label="Example"><option>01 · Orbit</option><option>02 · Tide</option><option>03 · Bells</option><option>04 · Garden</option><option>05 · Loom</option><option>06 · The Last Carrier</option><option>07 · The Listening Hill</option><option>08 · Sounding</option><option>09 · Closed Circuit</option><option>10 · Nocturne</option><option>11 · A City of Light</option><option>12 · Last Watch</option><option>13 · Field Notes</option><option>14 · Drift</option><option>15 · Phase Portrait</option><option>16 · The Vanishing Floor</option><option>17 · Sun Paper</option><option>18 · A Place Remembered</option><option>Blank</option></select><span class="space"></span><small class="lineHelp">Shift + Enter for line &middot; Alt + &uarr; / &darr; for history</small><button id="line">Evaluate line</button><kbd>Ctrl ↵</kbd><button id="cancel">Cancel</button><button id="run">▶ Run</button></div>
 <div class="code"><pre id="paint" aria-hidden="true"></pre><pre id="nums" aria-hidden="true"></pre><textarea id="src" wrap="off" spellcheck="false" aria-label="SIMON source" autocomplete="off"></textarea></div>
 <footer><span id="cursor"></span><span class="space"></span><span id="status" role="status">Starting…</span></footer></section>
-<section><div class="row"><h2>Output</h2><span id="info"></span><span class="space"></span><button id="resize" title="Set artwork dimensions">Size</button><button id="zoomOut" aria-label="Zoom out">-</button><button id="fit">Fit</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="full">Full screen</button></div>
-<div id="stage" aria-label="Graphics preview">Run a drawing to preview it here</div><div id="controls" hidden></div><div id="rail" aria-label="Pitch sequence"></div>
-<div class="row"><button id="play" aria-pressed="false">▶ Play sound</button><button id="stop">■ Stop</button><label><input type="checkbox" id="loop" checked> Loop</label><span class="space"></span><label><input id="bpm" type="number" value="112" min="20" max="400"> BPM</label></div>
-<footer><span id="state">Stopped</span><span class="space"></span><span id="meter">No notes</span></footer></section></div>
-<section><div class="row" style="min-height:38px;padding:5px 14px"><h2>REPL</h2><small>↑ ↓ history &nbsp; · &nbsp; Shift ↵ selection &nbsp; · &nbsp; Ctrl . stop</small><span class="space"></span><button id="inspect" style="padding:3px 10px">Inspect</button><button id="clear" style="padding:3px 10px">Clear log</button></div>
-<div id="log" role="log"></div><form><b>›</b><input id="cmd" autocomplete="off" spellcheck="false" placeholder="Try melody, :type melody or :find noise" aria-label="Evaluate expression"><button>Evaluate ↵</button></form></section>
 </main>
-<dialog id="drDialog" aria-label="Baby Darkroom">
-<div class="row"><strong>SIMON &nbsp; / &nbsp; BABY DARKROOM</strong><span class="space"></span>
-<button id="drReset">Clear photo</button><button id="drClose">Close</button></div>
-<div class="row"><label>Local photo <input id="drFile" type="file" accept="image/jpeg,image/png"></label>
-<select aria-label="Recipe" id="drRecipe"></select><button id="drRun">Develop</button><button id="drCancel">Cancel</button>
-<button id="drUndo">Undo</button><button id="drLoad">Open recipe</button><input id="drText" type="file" accept=".simon,.txt" hidden><button id="drSave">Save .simon</button><button id="drPNG">Save PNG</button></div>
-<div class="drPair"><div>ORIGINAL<canvas id="drBefore" width="0"></canvas></div>
-<div>PROOF<canvas id="drAfter" width="0"></canvas></div></div>
-<div id="drStatus" role="status">Choose a local JPEG or PNG up to 8 MP. Each recipe starts from the original.</div>
-<div class="drPair"><textarea id="drSource" aria-label="SIMON darkroom recipe" spellcheck="false"></textarea><pre id="drHelp"></pre></div>
-</dialog>
 <dialog id="dimensions"><h2>Artwork dimensions</h2>
 <p>Scale the export without cropping. The drawing keeps its proportions.</p>
 <label>Width <input id="width" type="number" min="1" max="1600"></label>
 <label>Height <input id="height" type="number" min="1" max="1600"></label>
 <p id="sizeMessage"></p><button id="applySize">Apply</button><button id="cancelSize">Cancel</button></dialog>
-<dialog id="guide"><button id="close">Close</button><h1>Play a sketch</h1>
+<dialog id="guide"><details><summary>Darkroom / A and B</summary><p>Load A as the base photograph and B for a second exposure. Run a recipe, then use View to compare. Export PNG always saves the proof.</p><pre id="drHelp"></pre></details><button id="close">Close</button><h1>Play a sketch</h1>
 <p>Press <b>Play sound</b> to hear the first loop. Change the seed in Orbit and press <b>Ctrl + Enter</b> to replace the sketch. Invalid edits leave the last good output running. <b>Ctrl + .</b> stops playback.</p>
 <p>Examples 06-18, Optics and exposure, Print techniques and Drawing and pigment load the optional print worker. Start a print with <code>// @print</code>. Change controls or switch layers on and off below the image. Try <code>:find optics_</code>, <code>:find pigment_</code>, <code>:find ink_</code> or <code>:find press_</code>. SVG preserves named groups.</p><p>Write definitions followed by a blank line and a final expression, or define <code>on render()</code>. Use <b>Shift + Enter</b> on a selection or line to try it in the current session.</p>
-<p>At the prompt, try <code>let n = 6</code>, then <code>rand.permutation(17, n)</code>. Try <code>console.draw_circle(160,110,40,"#ff9156")</code> or <code>console.play_tone(330,1,2,"sine",0.2)</code>.</p>
-<p>Loom uses a separate line-only preview. Change its turn or phase below the picture. Press Ctrl + Space for completions. Scroll over the picture to zoom and drag to pan. Use <code>:type</code>, <code>:find</code>, <code>:help</code>, <code>:defs</code>, <code>:undo</code>, <code>:redo</code> or <code>:stop</code>. Save downloads the source editor. Prompt definitions live until the next full run.</p></dialog>
+<p>In the REPL, press Shift + Enter to evaluate the current line or selection. Try <code>let n = 6</code>, then <code>rand.permutation(17, n)</code>. Try <code>console.draw_circle(160,110,40,"#ff9156")</code> or <code>console.play_tone(330,1,2,"sine",0.2)</code>.</p>
+<p>Loom uses a separate line-only preview. Change its turn or phase below the picture. Press Ctrl + Space for completions. Scroll over the picture to zoom and drag to pan. Use <code>:type</code>, <code>:find</code>, <code>:help</code>, <code>:defs</code>, <code>:undo</code>, <code>:redo</code> or <code>:stop</code>. Save downloads the source editor. Line definitions live until the next full run.</p></dialog>
 <dialog id="inspector"><button onclick="this.parentNode.close()">Close</button><h2>Session &amp; output</h2><pre id="details" style="overflow:auto;max-height:60vh"></pre></dialog>
 <script>/* SIMON_APP */</script></body></html>
