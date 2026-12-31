@@ -1,3 +1,4 @@
+import { installDarkroom } from "./darkroom-ui.js";
 import phase from "../examples/print/phase.simon";
 import vortex from "../examples/print/vortex.simon";
 import fern from "../examples/print/fern.simon";
@@ -562,7 +563,7 @@ $("export").onchange=async e=>{
     c.toBlob(blob=>{if(blob)save(blob,"artwork.png");});
   }catch(e){log(e.message,"err");}
 };
-window.simon=Object.freeze({request,svg:svgText,version:1,printInfo:()=>request({operation:"printInfo"})});
+window.simon=Object.freeze({request,darkroom:installDarkroom(),svg:svgText,version:1,printInfo:()=>request({operation:"printInfo"})});
 window.onpagehide=()=>{stop();cancel?.();worker?.terminate();worker=null;};
 async function init(){
   setSource(orbit);
