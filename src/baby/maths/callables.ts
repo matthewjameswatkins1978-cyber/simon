@@ -28,6 +28,7 @@
 // Zero runtime dependencies. Browser + Node pure: no node:* imports, no eval,
 // no Function, no dynamic code generation.
 
+import { binomial, simulateBinomial, bootstrapMean, markov } from "./probability.js";
 import { DataBoundaryError } from "../../core/data.js";
 import {
   type PureFnContract,
@@ -277,6 +278,95 @@ const precharge = (ctx: PureFnContext, fuel: number, alloc: number): void => {
 };
 
 export const MATHS_FUNCTIONS: readonly PureFnContract[] = Object.freeze([
+  {
+    name: "maths.prob_binomial", library: "baby.maths", version: "1",
+    params: [
+      { name: "trials", type: TYPE_NUM },
+      { name: "p", type: TYPE_NUM },
+      { name: "threshold", type: TYPE_NUM }
+    ],
+    returnType: typeRecord({
+      trials: TYPE_NUM, p: TYPE_NUM, threshold: TYPE_NUM, expected: TYPE_NUM, exactly: TYPE_NUM, atLeast: TYPE_NUM, method: TYPE_TEXT
+    }),
+    summary: "Binomial mass at threshold and inclusive upper tail for independent trials with fixed p.",
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const trials = asNum(args[0], "trials");
+      const p = asNum(args[1], "p");
+      const threshold = asNum(args[2], "threshold");
+      const n = metered(trials, 1, 128);
+      precharge(ctx, 16 + 8*n, 2);
+      return rec({ ...binomial(trials, p, threshold) });
+    },
+  },
+  {
+    name: "maths.sim_binomial", library: "baby.maths", version: "1",
+    params: [
+      { name: "seed", type: TYPE_NUM },
+      { name: "runs", type: TYPE_NUM },
+      { name: "trials", type: TYPE_NUM },
+      { name: "p", type: TYPE_NUM },
+      { name: "threshold", type: TYPE_NUM }
+    ],
+    returnType: typeRecord({
+      seed: TYPE_NUM, runs: TYPE_NUM, hits: TYPE_NUM, estimate: TYPE_NUM, meanSuccesses: TYPE_NUM, low95: TYPE_NUM, high95: TYPE_NUM, method: TYPE_TEXT
+    }),
+    summary: "Simulate independent trials per run. A hit reaches threshold. Wilson 95% bounds measure simulation noise. Up to 4096 draws.",
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const seed = asNum(args[0], "seed");
+      const runs = asNum(args[1], "runs");
+      const trials = asNum(args[2], "trials");
+      const p = asNum(args[3], "p");
+      const threshold = asNum(args[4], "threshold");
+      const n = metered(runs*trials, 1, 4096);
+      precharge(ctx, 24 + 8*n, 8 + 2*n);
+      return rec({ ...simulateBinomial(seed, runs, trials, p, threshold) });
+    },
+  },
+  {
+    name: "maths.sim_bootstrap_mean", library: "baby.maths", version: "1",
+    params: [
+      { name: "seed", type: TYPE_NUM },
+      { name: "runs", type: TYPE_NUM },
+      { name: "values", type: typeList(TYPE_NUM) }
+    ],
+    returnType: typeRecord({
+      seed: TYPE_NUM, runs: TYPE_NUM, mean: TYPE_NUM, low95: TYPE_NUM, high95: TYPE_NUM, method: TYPE_TEXT
+    }),
+    summary: "Resample independent observations with replacement. Percentile 95% interval for the mean, not a prediction. Up to 4096 draws.",
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const seed = asNum(args[0], "seed");
+      const runs = asNum(args[1], "runs");
+      const values = asNums(args[2], "values");
+      const n = metered(runs*values.length, 1, 4096);
+      if (Number.isInteger(runs) && runs >= 1 && runs <= 1024 && values.length >= 2 && values.length <= 128 && n)
+        precharge(ctx, 32 + 6*n + sortFuel(runs) + sortFuel(values.length), 12 + 2*n + 3*runs);
+      return rec({ ...bootstrapMean(seed, runs, values) });
+    },
+  },
+  {
+    name: "maths.sim_markov", library: "baby.maths", version: "1",
+    params: [
+      { name: "seed", type: TYPE_NUM },
+      { name: "steps", type: TYPE_NUM },
+      { name: "initial", type: TYPE_NUM },
+      { name: "enter", type: TYPE_NUM },
+      { name: "stay", type: TYPE_NUM }
+    ],
+    returnType: typeRecord({
+      seed: TYPE_NUM, steps: TYPE_NUM, states: typeList(TYPE_NUM), occupied: TYPE_NUM, switches: TYPE_NUM, finalProbability: TYPE_NUM, method: TYPE_TEXT
+    }),
+    summary: "Transitions from 0 or 1 to 1 use enter or stay. States exclude initial. finalProbability is analytical.",
+    impl: (args: readonly SimonValue[], ctx: PureFnContext): SimonValue => {
+      const seed = asNum(args[0], "seed");
+      const steps = asNum(args[1], "steps");
+      const initial = asNum(args[2], "initial");
+      const enter = asNum(args[3], "enter");
+      const stay = asNum(args[4], "stay");
+      const n = metered(steps, 1, 512);
+      precharge(ctx, 16 + 8*n, 8 + 3*n);
+      return rec({ ...markov(seed, steps, initial, enter, stay) });
+    },
+  },
   {
     name: "maths.stats_summarize",
     library: "baby.maths",
@@ -890,6 +980,34 @@ const overlay = (
   });
 
 export const MATHS_CALLABLE_OVERLAYS: Readonly<Record<string, ContractOverlay>> = Object.freeze({
+  "maths.prob_binomial": overlay(
+    ["evaluator"], ["Binomial mass at threshold and inclusive upper tail for independent trials with fixed p.", "Bounded deterministic result"],
+    "linear", "trials <= 128", "fixed record",
+    {"trials":"integer 1..128","p":"probability 0..1","threshold":"integer 0..trials inclusive"},
+    {"trials":["integer 1..128"],"p":["probability 0..1"],"threshold":["integer 0..trials inclusive"]},
+    "Binomial mass at threshold and inclusive upper tail for independent trials with fixed p."
+  ),
+  "maths.sim_binomial": overlay(
+    ["evaluator"], ["Simulate independent trials per run. A hit reaches threshold. Wilson 95% bounds measure simulation noise.", "Bounded deterministic result"],
+    "linear", "runs*trials <= 4096", "fixed record",
+    {"seed":"integer 0..4294967295","runs":"integer 1..1024","trials":"integer 1..128","p":"probability 0..1","threshold":"integer 0..trials inclusive"},
+    {"seed":["integer 0..4294967295"],"runs":["integer 1..1024"],"trials":["integer 1..128"],"p":["probability 0..1"],"threshold":["integer 0..trials inclusive"]},
+    "Simulate independent trials per run. A hit reaches threshold. Wilson 95% bounds measure simulation noise. Up to 4096 draws."
+  ),
+  "maths.sim_bootstrap_mean": overlay(
+    ["evaluator"], ["Resample independent observations with replacement. Percentile 95% interval for the mean, not a prediction.", "Bounded deterministic result"],
+    "linear", "runs*values.length <= 4096 plus sample and replicate sorts", "fixed record",
+    {"seed":"integer 0..4294967295","runs":"integer 1..1024","values":"2..128 finite numbers"},
+    {"seed":["integer 0..4294967295"],"runs":["integer 1..1024"],"values":["2..128 finite numbers"]},
+    "Resample independent observations with replacement. Percentile 95% interval for the mean, not a prediction. Up to 4096 draws."
+  ),
+  "maths.sim_markov": overlay(
+    ["evaluator"], ["Transitions from 0 or 1 to 1 use enter or stay. States exclude initial. finalProbability is analytical.", "Bounded deterministic result"],
+    "linear", "steps <= 512", "record with <= 512 states",
+    {"seed":"integer 0..4294967295","steps":"integer 1..512","initial":"0 or 1","enter":"probability 0..1","stay":"probability 0..1"},
+    {"seed":["integer 0..4294967295"],"steps":["integer 1..512"],"initial":["0 or 1"],"enter":["probability 0..1"],"stay":["probability 0..1"]},
+    "Transitions from 0 or 1 to 1 use enter or stay. States exclude initial. finalProbability is analytical."
+  ),
   "maths.stats_summarize": overlay(
     ["evaluator"],
     [

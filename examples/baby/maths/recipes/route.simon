@@ -1,0 +1,9 @@
+// Field recording walk
+// A repeated waypoint is removed. Divide the walk into four equal lengths and
+// locate the halfway microphone stop in metres.
+let path = [{x:0,y:0},{x:30,y:0},{x:30,y:0},{x:30,y:50}]
+let clean = maths.predicates_remove_degenerate_edges(path,0.000001,false)
+let walk = maths.curves_resample(clean.points,false,5,0)
+let stop = at(walk.points,2)
+
+{ metres: walk.totalLength, interval: walk.totalLength / 4, halfwayX: stop.x, halfwayY: stop.y }

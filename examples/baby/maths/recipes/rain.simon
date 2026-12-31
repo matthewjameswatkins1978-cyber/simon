@@ -1,0 +1,6 @@
+// A fortnight of rain
+// Start dry. Rain begins on 20 percent of dry days and continues on 75
+// percent of wet days. The last probability averages all possible paths.
+let weather = maths.sim_markov(29,14,0,0.2,0.75)
+
+{ wetDays: weather.occupied, dailyRain: weather.states, chanceOfRainOnDay14: weather.finalProbability }

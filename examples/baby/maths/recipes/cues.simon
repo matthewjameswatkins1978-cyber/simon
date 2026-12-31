@@ -1,0 +1,7 @@
+// Unpredictable entrances
+// Generate eight repeatable cue gaps in seconds for a performance. Change the
+// seed to make a different score.
+let gaps = maths.stats_sample_uniform(42,8,2,9)
+let stats = maths.stats_summarize(gaps.values)
+
+{ waitSeconds: gaps.values, totalSeconds: stats.mean * stats.count }

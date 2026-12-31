@@ -1,0 +1,6 @@
+// Field samples
+// Request six soil sampling points on a 10 by 6 metre plot with at least two
+// metres between centres. Change the seed to reposition them.
+let sites = maths.poisson_disc_sample(10,6,2,73,6,500,false)
+
+{ count: sites.accepted, complete: sites.accepted == 6, metres: sites.points }

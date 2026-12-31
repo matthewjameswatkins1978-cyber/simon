@@ -1,0 +1,7 @@
+// The shape of silence
+// Zero is a rest and one is a note. Compare two 32-step scores with the same
+// long-run density. Lower switching makes longer phrases.
+let bursts = maths.sim_markov(24,32,0,0.1,0.9)
+let scattered = maths.sim_markov(24,32,0,0.5,0.5)
+
+{ phrase: bursts.states, jumps: bursts.switches, independent: scattered.states, independentJumps: scattered.switches }
