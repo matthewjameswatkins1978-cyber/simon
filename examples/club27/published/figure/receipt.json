@@ -1,0 +1,26 @@
+{
+  "format": "simon.figure/1",
+  "compilerVersion": "0.1.0-exp",
+  "semanticsVersion": "simon-sem/2",
+  "frameworks": {
+    "baby.graphics": "1",
+    "std.print": "1",
+    "std.clock": "1",
+    "cap.print": "1"
+  },
+  "event": "render",
+  "width": 680,
+  "height": 680,
+  "states": 72,
+  "imports": [],
+  "sha256": {
+    "source.simon": "3aa2fdd8ac8c161a71ac5255a9679d668c09325b216b88c284ce15c65dc079c5",
+    "parameters.json": "0b6cf641591a2ef11524f7f5743cb232e3992f3b886c0cbf21d071e09a42370e",
+    "artwork.svg": "0533ebd7b64db2c03c97ee82a97c2552b6cf342cd937c706f7e8c252d63fb5eb",
+    "figure.html": "713402d1d565633df60d2b9776c42ae45f58f7726b685b788baffd69ae4311da",
+    "embed.js": "a090068e98b3f4b80dec0c7f707f8313b3909115071af7f4f681c8521a5e9e01",
+    "embed.html": "ef97904dc976358cc4f4ef8fc25fa3706e9ebfd1fe629e1dc4cca1ba9ca8cf8f",
+    "states.csv": "b49744cfda3b73bc9aa867da674fa4ecd10977f8dfaa30834857b540da443605",
+    "states.json": "8bbd4e48c3630e396a92f848a6e7d563b287ff85132e7962eb2572ed5671484b"
+  }
+}

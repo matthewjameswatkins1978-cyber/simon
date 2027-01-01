@@ -1,0 +1,135 @@
+{
+  "mode": "normal",
+  "limits": {
+    "marks": 3500,
+    "fuel": 1500000,
+    "allocations": 80000,
+    "actions": 33,
+    "svgChars": 1300000,
+    "payloadBytes": 2000000
+  },
+  "layers": [
+    {
+      "name": "Registration",
+      "marks": 65,
+      "points": 0,
+      "masked": false,
+      "bounds": {
+        "x1": 79.6,
+        "y1": 61.25,
+        "x2": 1518.4,
+        "y2": 750.75
+      },
+      "svgBytes": 8267
+    },
+    {
+      "name": "Surface sections",
+      "marks": 43,
+      "points": 688,
+      "masked": false,
+      "bounds": {
+        "x1": 768.705,
+        "y1": 84.845,
+        "x2": 1381.395,
+        "y2": 730.275
+      },
+      "svgBytes": 14027
+    },
+    {
+      "name": "Fifteen pair-swaps",
+      "marks": 45,
+      "points": 0,
+      "masked": false,
+      "bounds": {
+        "x1": 764.98,
+        "y1": 79.63000000000001,
+        "x2": 1389.49,
+        "y2": 733.4699999999999
+      },
+      "svgBytes": 5521
+    },
+    {
+      "name": "Six pentagonal lines I",
+      "marks": 18,
+      "points": 0,
+      "masked": false,
+      "bounds": {
+        "x1": 811.09,
+        "y1": 113.95,
+        "x2": 1336.43,
+        "y2": 678.4
+      },
+      "svgBytes": 2226
+    },
+    {
+      "name": "Six pentagonal lines II",
+      "marks": 18,
+      "points": 0,
+      "masked": false,
+      "bounds": {
+        "x1": 818.01,
+        "y1": 137.22,
+        "x2": 1343.1299999999999,
+        "y2": 701.7199999999999
+      },
+      "svgBytes": 2233
+    },
+    {
+      "name": "Type and legend",
+      "marks": 14,
+      "points": 0,
+      "masked": false,
+      "bounds": {
+        "x1": 74,
+        "y1": 52.4,
+        "x2": 1472.4,
+        "y2": 778.4
+      },
+      "svgBytes": 1796
+    }
+  ],
+  "functionsInclusive": {
+    "section": {
+      "fuel": 20425,
+      "allocations": 1548,
+      "calls": 43
+    },
+    "project": {
+      "fuel": 17066,
+      "allocations": 742,
+      "calls": 742
+    },
+    "groupOf": {
+      "fuel": 4581,
+      "allocations": 333,
+      "calls": 3
+    },
+    "draw": {
+      "fuel": 3942,
+      "allocations": 324,
+      "calls": 27
+    },
+    "family": {
+      "fuel": 405,
+      "allocations": 0,
+      "calls": 81
+    }
+  },
+  "fuelUsed": 1243362,
+  "fuelLimit": 1500000,
+  "allocationsUsed": 4869,
+  "allocationsLimit": 80000,
+  "maxCallDepthReached": 3,
+  "actionCount": 7,
+  "marks": 203,
+  "points": 688,
+  "svgBytes": 34223,
+  "svgChars": 34223,
+  "bounds": {
+    "x1": 74,
+    "y1": 52.4,
+    "x2": 1518.4,
+    "y2": 778.4
+  },
+  "boundsMethod": "Transformed element boxes including half stroke, before clipping. Text extents estimated."
+}

@@ -1,0 +1,709 @@
+{
+  "spec": {
+    "title": "Twenty-seven lines",
+    "question": "Rotate an affine slice of the Clebsch cubic's 27 straight lines.",
+    "caption": "The same 27 clipped lines are projected at each angle. Their apparent crossings can change, but their 3D geometry does not. Three colours distinguish the 15 paired lines and two groups of six pentagonal permutations.",
+    "alt": "Twenty-seven straight lines inside a circular field, in charcoal, cobalt, and rust.",
+    "stepMs": 220,
+    "controls": [
+      {
+        "name": "tilt",
+        "label": "Tilt (degrees)",
+        "values": [
+          -30,
+          0,
+          30
+        ],
+        "start": 0
+      },
+      {
+        "name": "angle",
+        "label": "Rotation (degrees)",
+        "values": [
+          0,
+          15,
+          30,
+          45,
+          60,
+          75,
+          90,
+          105,
+          120,
+          135,
+          150,
+          165,
+          180,
+          195,
+          210,
+          225,
+          240,
+          255,
+          270,
+          285,
+          300,
+          315,
+          330,
+          345
+        ],
+        "start": 0
+      }
+    ],
+    "readouts": {
+      "Lines": {
+        "precision": 0
+      }
+    }
+  },
+  "imports": [],
+  "initial": 24,
+  "states": [
+    {
+      "parameters": {
+        "angle": 0,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 15,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 30,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 45,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 60,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 75,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 90,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 105,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 120,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 135,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 150,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 165,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 180,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 195,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 210,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 225,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 240,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 255,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 270,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 285,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 300,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 315,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 330,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 345,
+        "tilt": -30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 0,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 15,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 30,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 45,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 60,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 75,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 90,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 105,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 120,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 135,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 150,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 165,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 180,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 195,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 210,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 225,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 240,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 255,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 270,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 285,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 300,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 315,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 330,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 345,
+        "tilt": 0
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 0,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 15,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 30,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 45,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 60,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 75,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 90,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 105,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 120,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 135,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 150,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 165,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 180,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 195,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 210,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 225,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 240,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 255,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 270,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 285,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 300,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 315,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 330,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    },
+    {
+      "parameters": {
+        "angle": 345,
+        "tilt": 30
+      },
+      "readouts": {
+        "Lines": 27
+      }
+    }
+  ]
+}

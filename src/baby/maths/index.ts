@@ -546,3 +546,7 @@ export const BABY_MATHS_CONTRIBUTION: BabyFrameworkContribution = Object.freeze(
   docs: [...MATHS_DOCS, ...MATHS_CALLABLE_DOCS],
   examples: [...MATHS_EXAMPLES, ...MATHS_CALLABLE_EXAMPLES],
 });
+
+export * as spatial from './spatial.js';
+export * as implicit from './implicit.js';
+export * as euclidean from './euclidean.js';

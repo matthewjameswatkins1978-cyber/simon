@@ -1,3 +1,4 @@
+import {artFunctions} from '../src/baby/graphics/art-functions.js';
 import { defaults } from "../src/figure-spec.js";
 import { BABY_MATHS_LIBRARY } from "../src/baby/maths/callables.js";
 import { BABY_CONNECT_LIBRARY } from "../src/baby/connect/library.js";
@@ -86,7 +87,7 @@ const paths = (["points","curve"] as const).map(kind => ({
 }));
 const tools: PureLibrary = {
   id:"std.print", version:"1", functions:[
-    ...paths,
+    ...paths, ...artFunctions,
     {name:"print.trace",library:"std.print",version:"1",
       summary:"Plot 2..256 vertical coordinates in pixels, evenly spaced from left to right. Pipe a list from connect.route.",
       params:[{name:"values",type:typeList(TYPE_NUM)},{name:"left",type:TYPE_NUM},{name:"right",type:TYPE_NUM},

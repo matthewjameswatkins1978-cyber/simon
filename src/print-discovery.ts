@@ -24,6 +24,15 @@ const samples:Record<string,string>={
   "print.layer":'print.layer("Sun",print.group(['+circle+']))',
   "print.group":"print.group(["+circle+"])",
   "print.points":points,
+  "print.clebsch_lines":"print.clebsch_lines()", "print.clebsch_sections":"print.clebsch_sections()",
+  "print.project3":"print.project3([1,0,0],30,15,20,0,50,50)",
+  "print.dot":"print.dot([1,2],[3,4])", "print.cross":"print.cross([1,0,0],[0,1,0])",
+  "print.clip_ball":"print.clip_ball([0,0,0],[1,0,0],1)",
+  "print.qr":"print.qr([[1,2],[3,4]],0.000000001)",
+  "print.null_space":"print.null_space([[1,2,3]],0.000000001)",
+  "print.solve":"print.solve([[1,2],[3,4]],[2,4],0.000000001)",
+  "print.matrix_product":"print.matrix_product([[1,2]],[[3],[4]])",
+  "print.factor_square":"print.factor_square([[1,2],[3,4]],0.000000001)",
   "print.trace":'print.trace([30,70,40],0,80,"#132630",2)',
   "clock.phase":"clock.phase(1250,5000)"
 };

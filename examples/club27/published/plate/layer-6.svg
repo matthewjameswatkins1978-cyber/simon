@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="800" viewBox="0 0 1600 800">
+<rect width="100%" height="100%" fill="#f4efdf"/>
+<g data-layer="Type and legend">
+<text data-el="0" x="83" y="66" font-size="17" font-family="serif" fill="#2b3538" opacity="1">TOOLGLASS   /   NUMERICAL CURIOSITIES   /   PLATE 001</text>
+<text data-el="1" x="74" y="342" font-size="230" font-family="serif" fill="#2b3538" opacity="1">27</text>
+<text data-el="2" x="86" y="398" font-size="23" font-family="serif" fill="#2b3538" opacity="1">TWENTY-SEVEN STRAIGHT LINES</text>
+<text data-el="3" x="86" y="436" font-size="28" font-family="serif" fill="#224e94" opacity="1">on one cubic surface</text>
+<text data-el="4" x="86" y="499" font-size="36" font-family="serif" fill="#2b3538" opacity="1">15 + 6 + 6</text>
+<text data-el="5" x="86" y="543" font-size="18" font-family="serif" fill="#2b3538" opacity="1">Three families. One impossible-looking form.</text>
+<line data-el="6" x1="87" y1="585" x2="132" y2="585" fill="none" stroke="#2b3538" stroke-width="3" opacity="1"/>
+<text data-el="7" x="149" y="592" font-size="18" font-family="serif" fill="#2b3538" opacity="1">15 paired-coordinate lines</text>
+<line data-el="8" x1="87" y1="620" x2="132" y2="620" fill="none" stroke="#224e94" stroke-width="3" opacity="1"/>
+<text data-el="9" x="149" y="627" font-size="18" font-family="serif" fill="#224e94" opacity="1">6 even permutations</text>
+<line data-el="10" x1="87" y1="655" x2="132" y2="655" fill="none" stroke="#a94d33" stroke-width="3" opacity="1"/>
+<text data-el="11" x="149" y="662" font-size="18" font-family="serif" fill="#a94d33" opacity="1">6 odd permutations</text>
+<text data-el="12" x="83" y="775" font-size="15" font-family="serif" fill="#2b3538" opacity="1">CLEBSCH CUBIC   /   ORTHOGRAPHIC PROJECTION   /   SIMON</text>
+<text data-el="13" x="1435" y="775" font-size="17" font-family="serif" fill="#224e94" opacity="1">2027</text>
+</g>
+</svg>

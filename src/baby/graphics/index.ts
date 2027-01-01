@@ -913,3 +913,6 @@ export const BABY_GRAPHICS_CONTRIBUTION: BabyFrameworkContribution = Object.free
 });
 
 export type { CreativeComponentContract };
+
+export * as spatial from './spatial.js';
+export * as plot from './plot.js';

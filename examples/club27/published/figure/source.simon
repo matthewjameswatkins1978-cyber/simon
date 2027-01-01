@@ -1,0 +1,27 @@
+// @print
+// @figure {"title":"Twenty-seven lines","question":"Rotate an affine slice of the Clebsch cubic's 27 straight lines.","caption":"The same 27 clipped lines are projected at each angle. Their apparent crossings can change, but their 3D geometry does not. Three colours distinguish the 15 paired lines and two groups of six pentagonal permutations.","alt":"Twenty-seven straight lines inside a circular field, in charcoal, cobalt, and rust.","stepMs":220,"controls":[{"name":"tilt","label":"Tilt (degrees)","values":[-30,0,30],"start":0},{"name":"angle","label":"Rotation (degrees)","values":[0,15,30,45,60,75,90,105,120,135,150,165,180,195,210,225,240,255,270,285,300,315,330,345],"start":0}],"readouts":{"Lines":{"precision":0}}}
+type P={x:num,y:num,z:num}
+type Segment={a:P,b:P,f:num}
+type View={angle:num,tilt:num}
+type Mark={shape:text,x:num,y:num,x1:num,y1:num,x2:num,y2:num,cx:num,cy:num,r:num,width:num,height:num,strokeWidth:num,size:num,opacity:num,fill:text,stroke:text,content:text,transform:text,points:list<{x:num,y:num}>}
+fn projection(p:P,v:View)->{x:num,y:num} {
+ let q=print.project3([p.x,p.y,p.z],v.angle,v.tilt,280,0,340,340)
+ {x:q.x,y:q.y}
+}
+fn stroke(s:Segment,v:View)->Mark {
+ let a=projection(s.a,v) let b=projection(s.b,v)
+ let c=if s.f==0 {"#2b3538"} else {if s.f==1 {"#224e94"} else {"#a94d33"}}
+ scene.line(a.x,a.y,b.x,b.y,c,2.0)
+}
+fn showLine(s:Segment,v:View)->list<Mark> {
+ let a=projection(s.a,v) let b=projection(s.b,v)
+ let c=if s.f==0 {"#2b3538"} else {if s.f==1 {"#224e94"} else {"#a94d33"}}
+ [stroke(s,v),scene.circle(a.x,a.y,3,"#f4efdf",c),scene.circle(b.x,b.y,3,"#f4efdf",c)]
+}
+fn lines()->list<Segment>{print.clebsch_lines()}
+on render(e:View)->list<action>{[
+ print.paper(680,680,"#f4efdf"),
+ print.layer("Registration",print.group([scene.circle(340,340,291,"none","#c7beab"),scene.circle(340,340,280,"none","#b9b2a1"),scene.text(32,35,"TOOLGLASS / TWENTY-SEVEN","#2b3538",16),scene.text(32,655,"CLEBSCH CUBIC / ORTHOGRAPHIC PROJECTION","#2b3538",16)])),
+ print.layer("27 projective lines",print.group(flatten(lines() |> map_ctx(e,showLine)))),
+ print.readout("Lines",27)
+]}
